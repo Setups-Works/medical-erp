@@ -66,7 +66,8 @@ catalog::api, party::api, pricing::api, taxation::api, inventory::api, complianc
 SALES_<KIND>_NOT_FOUND / _CODE_TAKEN / _NAME_TAKEN (KIND = SALESMAN, TRANSPORTER, TERMS, NARRATION, PAYMENT_MODE), SALES_MASTER_KIND_UNKNOWN, SALES_MASTER_NAME_REQUIRED / _NAME_INVALID / _CODE_REQUIRED / _CODE_INVALID / _MOBILE_INVALID / _EMAIL_INVALID / _COMMISSION_INVALID / _GSTIN_INVALID / _BODY_REQUIRED / _BODY_INVALID,
 SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_DATE_RANGE_INVALID, SALES_BRANCH_NOT_FOUND, SALES_CUSTOMER_NOT_FOUND, SALES_INVOICE_NOT_FOUND,
 SALES_HELD_NOT_FOUND / _BRANCH_NOT_FOUND / _ITEM_NOT_FOUND / _BATCH_NOT_FOUND / _PARTY_NOT_FOUND, SALES_HELD_NOT_HELD / _LIMIT_REACHED, SALES_HELD_TOO_MANY_LINES / _ITEM_INACTIVE / _BATCH_MISMATCH / _PARTY_INACTIVE / _NO_BRANCH, SALES_HELD_SEARCH_TOO_SHORT / _STATUS_INVALID / _LINES_REQUIRED / _ITEM_REQUIRED / _BRANCH_REQUIRED / _BRANCH_INVALID / _QTY_INVALID / _FREE_QTY_INVALID / _AMOUNT_INVALID / _DISCOUNT_INVALID / _LABEL_INVALID / _NOTES_INVALID / _CUSTOMER_NAME_INVALID,
-SALES_CREDIT_LIMIT_EXCEEDED, SALES_RX_REQUIRED, SALES_ALREADY_POSTED, SALES_EDITION_REQUIRED
+SALES_CREDIT_LIMIT_EXCEEDED, SALES_RX_REQUIRED, SALES_ALREADY_POSTED, SALES_EDITION_REQUIRED,
+SALES_PHARMACIST_REQUIRED, SALES_PHARMACIST_INVALID
 
 ## Module rules
 1. Posting: price → tax → compliance check → consume stock → number → save → event, all in one transaction.
@@ -74,7 +75,8 @@ SALES_CREDIT_LIMIT_EXCEEDED, SALES_RX_REQUIRED, SALES_ALREADY_POSTED, SALES_EDIT
 3. Retail vs wholesale behaviour switched by edition, not by duplicated code.
 4. `/sales/invoices/new` creates and posts draft invoices; `sales_print_template` supplies print formats, never a hard-coded rate or GST option.
 5. GST-07 composition/bill-of-supply and GST-08 TCS/TDS are configuration-gated OFF until Prakalya/CA sign-off.
-6. Party discount defaults are copied onto sales-line snapshots; later party changes do not alter a posted document.
+6. CMP-04: invoice create requires `pharmacistId`; it must be active and serve the selected branch (or all branches). `SalesInvoiceStore` snapshots the name, registration number and council state; a posted invoice cannot lose that snapshot.
+7. Party discount defaults are copied onto sales-line snapshots; later party changes do not alter a posted document.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
 

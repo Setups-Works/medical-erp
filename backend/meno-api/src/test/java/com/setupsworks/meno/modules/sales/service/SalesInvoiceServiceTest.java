@@ -189,7 +189,8 @@ class SalesInvoiceServiceTest {
                 new BigDecimal("2.375"), BigDecimal.ZERO, new BigDecimal("1"), new BigDecimal("0.25"),
                 new BigDecimal("100"), Instant.parse("2026-12-01T05:00:00Z"), Instant.parse("2026-12-02T05:00:00Z"),
                 "Returned", "Asha", 4, "A4", false, false, BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, null, null);
+                BigDecimal.ZERO, BigDecimal.ZERO, null, null, UUID.randomUUID(),
+                "Meena Kumar", "TNPC-1001", "33");
         var l = new SalesInvoiceStore.Line(UUID.randomUUID(), null, 1, UUID.randomUUID(), "Tab", null, null,
                 new BigDecimal("2"), BigDecimal.ZERO, null, new BigDecimal("50"), BigDecimal.ZERO, BigDecimal.ZERO,
                 new BigDecimal("5"), new BigDecimal("95"), BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO,

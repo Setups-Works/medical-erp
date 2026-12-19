@@ -10700,6 +10700,8 @@ export interface components {
             /** Format: uuid */
             partyId?: string;
             paymentMode?: string;
+            /** Format: uuid */
+            pharmacistId: string;
             printTemplate: string;
             saleType: string;
             tcsAmount?: string;
@@ -16449,6 +16451,11 @@ export interface components {
             id?: string;
             lines?: components["schemas"]["SalesInvoiceDetailLine"][];
             paymentMode?: string;
+            pharmacistCouncilState?: string;
+            /** Format: uuid */
+            pharmacistId?: string;
+            pharmacistName?: string;
+            pharmacistRegNo?: string;
             /** Format: date-time */
             postedAt?: string;
             printTemplate?: string;

@@ -70,6 +70,6 @@ export const PHARMACIST_FIELD_FOR_CODE: Record<string, keyof PharmacistForm> = {
 };
 
 export const PHARMACIST_BANNER =
-  "Counter billing is not built yet, so the pharmacist on duty is not recorded on bills yet. This list is what billing will choose from. Whether the registration number must be printed on the bill is not confirmed.";
-export const PHARMACIST_NOT_BUILT = "Not built yet: recording the pharmacist on a bill, linking a pharmacist to a login, printing on bills, signatures, and matching with the pharmacist in charge entered at onboarding.";
+  "Sales invoices snapshot the active pharmacist on duty and record the pharmacist name and registration number. Whether or when the registration is printed is governed by the tenant bill-print setting.";
+export const PHARMACIST_NOT_BUILT = "Not built yet: linking a pharmacist to a login, signing the bill, and matching with the pharmacist in charge entered at onboarding.";
 export const PHARMACIST_VERSION_CONFLICT_TEXT = "Someone else changed this pharmacist. The list has been refreshed; close this form and try again.";
