@@ -4,6 +4,43 @@
  */
 
 export interface paths {
+    "/api/v1/accounting/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ledger groups and ledgers
+         * @description Creates the default chart first if it is missing.
+         */
+        get: operations["chart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/ledger-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename a ledger group */
+        put: operations["renameGroup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/ledgers": {
         parameters: {
             query?: never;
@@ -19,6 +56,23 @@ export interface paths {
          * @description A blank code is made for you.
          */
         post: operations["addLedger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/ledgers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename a ledger */
+        put: operations["renameLedger"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10736,6 +10790,21 @@ export interface components {
         ChannelSwitchRequest: {
             enabled: boolean;
         };
+        Chart: {
+            groups?: components["schemas"]["GroupView"][];
+            ledgers?: components["schemas"]["ChartLedger"][];
+        };
+        ChartLedger: {
+            code?: string;
+            /** Format: uuid */
+            groupId?: string;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            name?: string;
+            party?: boolean;
+            system?: boolean;
+        };
         Check: {
             code?: string;
             message?: string;
@@ -12748,6 +12817,16 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        GroupView: {
+            affectsGrossProfit?: boolean;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            nature?: string;
+            /** Format: uuid */
+            parentId?: string;
+            system?: boolean;
         };
         Gst: {
             cess?: string;
@@ -16508,6 +16587,9 @@ export interface components {
         ReleaseList: {
             items?: components["schemas"]["DesktopRelease"][];
         };
+        RenameRequest: {
+            name: string;
+        };
         RenameRoleRequest: {
             description?: string;
             label: string;
@@ -19263,6 +19345,70 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    chart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Groups in order, and the ledgers under them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chart"];
+                };
+            };
+        };
+    };
+    renameGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description ACCOUNTING_GROUP_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description ACCOUNTING_LEDGER_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+        };
+    };
     listLedgers: {
         parameters: {
             query?: {
@@ -19316,6 +19462,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LedgerView"];
+                };
+            };
+        };
+    };
+    renameLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartLedger"];
+                };
+            };
+            /** @description ACCOUNTING_LEDGER_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartLedger"];
+                };
+            };
+            /** @description ACCOUNTING_LEDGER_NAME_TAKEN, ACCOUNTING_LEDGER_IS_PARTY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartLedger"];
                 };
             };
         };

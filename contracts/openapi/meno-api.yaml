@@ -391,6 +391,58 @@ tags:
 - description: "MENO staff only (ADR-0020): the businesses and the dashboard."
   name: Platform customers
 paths:
+  /api/v1/accounting/chart:
+    get:
+      description: Creates the default chart first if it is missing.
+      operationId: chart
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Chart"
+          description: "Groups in order, and the ledgers under them"
+      summary: The ledger groups and ledgers
+      tags:
+      - Books
+  /api/v1/accounting/ledger-groups/{id}:
+    put:
+      operationId: renameGroup
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: ACCOUNTING_GROUP_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: ACCOUNTING_LEDGER_NAME_TAKEN
+      summary: Rename a ledger group
+      tags:
+      - Books
   /api/v1/accounting/ledgers:
     get:
       operationId: listLedgers
@@ -446,6 +498,44 @@ paths:
                 $ref: "#/components/schemas/LedgerView"
           description: "ACCOUNTING_LEDGER_NAME_TAKEN, ACCOUNTING_LEDGER_CODE_TAKEN"
       summary: Add a ledger of your own
+      tags:
+      - Books
+  /api/v1/accounting/ledgers/{id}:
+    put:
+      operationId: renameLedger
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: ACCOUNTING_LEDGER_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: "ACCOUNTING_LEDGER_NAME_TAKEN, ACCOUNTING_LEDGER_IS_PARTY"
+      summary: Rename a ledger
       tags:
       - Books
   /api/v1/accounting/ledgers/{id}/entries:
@@ -28661,6 +28751,36 @@ components:
           type: boolean
       required:
       - enabled
+    Chart:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupView"
+        ledgers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChartLedger"
+    ChartLedger:
+      type: object
+      properties:
+        code:
+          type: string
+        groupId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        party:
+          type: boolean
+        system:
+          type: boolean
     Check:
       type: object
       properties:
@@ -32752,6 +32872,23 @@ components:
           format: uuid
         name:
           type: string
+    GroupView:
+      type: object
+      properties:
+        affectsGrossProfit:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nature:
+          type: string
+        parentId:
+          type: string
+          format: uuid
+        system:
+          type: boolean
     Gst:
       type: object
       properties:
@@ -40426,6 +40563,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DesktopRelease"
+    RenameRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - name
     RenameRoleRequest:
       type: object
       properties:
