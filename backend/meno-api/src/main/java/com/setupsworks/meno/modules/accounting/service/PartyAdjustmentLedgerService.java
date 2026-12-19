@@ -29,6 +29,15 @@ class PartyAdjustmentLedgerService implements PartyAdjustmentLedgerSource, Contr
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.Map<UUID, List<Posted>> forCustomers(UUID tenantId, java.util.Collection<UUID> customerIds) {
+        java.util.Map<UUID, List<Posted>> out = new java.util.HashMap<>();
+        store.postedOfCustomers(tenantId, customerIds).forEach(e -> out.computeIfAbsent(e.getKey(), k -> new java.util.ArrayList<>())
+                .add(posted(e.getValue())));
+        return out;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Posted> forSupplier(UUID tenantId, UUID supplierId) {
         return store.posted(tenantId, supplierId, false).stream().map(PartyAdjustmentLedgerService::posted).toList();
     }

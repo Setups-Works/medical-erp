@@ -28,7 +28,7 @@ test.describe("supplier details", () => {
     // What the API cannot hold yet is said plainly; there is no edit.
     const notBuilt = page.getByTestId("supplier-not-built");
     await expect(notBuilt).toContainText("Not built yet");
-    for (const t of ["More than one bank account", "Tax details (PAN, TDS, MSME)", "Outstanding balance"]) await expect(notBuilt).toContainText(t);
+    for (const t of ["More than one bank account"]) await expect(notBuilt).toContainText(t);
     await expect(page.getByRole("button", { name: /edit/i })).toHaveCount(0);
   });
 

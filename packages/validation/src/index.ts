@@ -42,6 +42,7 @@ export * from "./reportCentre";
 export * from "./emailNotifications";
 export * from "./bankAccounts";
 export * from "./partyAdjustment";
+export * from "./partyTax";
 export * from "./partyTerms";
 export * from "./auditStream";
 export * from "./platformPlans";

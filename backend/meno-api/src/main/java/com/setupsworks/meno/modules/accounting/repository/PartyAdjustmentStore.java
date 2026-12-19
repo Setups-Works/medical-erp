@@ -140,4 +140,18 @@ public class PartyAdjustmentStore {
                         rs.getObject("doc_date", LocalDate.class), rs.getObject("branch_id", UUID.class),
                         rs.getString("branch_name"), rs.getBigDecimal("amount")));
     }
+
+    /** Posted documents of many customers (id plus the row), oldest first. */
+    public List<java.util.Map.Entry<UUID, PostedRow>> postedOfCustomers(UUID tenantId, java.util.Collection<UUID> customerIds) {
+        if (customerIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("select a.customer_id, a.id, a.kind, a.doc_no, a.doc_date, a.branch_id, b.name as branch_name, a.amount "
+                + "from party_adjustment a join branch b on b.id = a.branch_id and b.tenant_id = a.tenant_id "
+                + "where a.tenant_id = :t and a.status = 'POSTED' and a.customer_id in (:ids) order by a.doc_date, a.id",
+                new MapSqlParameterSource("t", tenantId).addValue("ids", customerIds),
+                (rs, n) -> java.util.Map.entry(rs.getObject("customer_id", UUID.class), new PostedRow(rs.getObject("id", UUID.class),
+                        rs.getString("kind"), rs.getString("doc_no"), rs.getObject("doc_date", LocalDate.class),
+                        rs.getObject("branch_id", UUID.class), rs.getString("branch_name"), rs.getBigDecimal("amount"))));
+    }
 }
