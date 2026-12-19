@@ -62,6 +62,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/party-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contra vouchers and interest notes, newest first
+         * @description Up to 200. Needs accounting.adjustment.view.
+         */
+        get: operations["list_14"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/party-adjustments/contra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a contra voucher
+         * @description Dr the supplier's ledger, Cr the customer's. Idempotency-Key replays return the first voucher with 200.
+         */
+        post: operations["contra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/party-adjustments/contra-available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How much of a linked business's balances can still be set off
+         * @description partyId is the customer or the supplier record.
+         */
+        get: operations["available"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/party-adjustments/interest-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue an interest debit note
+         * @description Charges the interest on overdue invoices that earlier notes have not billed.
+         */
+        post: operations["interestNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/party-adjustments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One contra voucher or interest note */
+        get: operations["get_16"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/party-adjustments/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a contra voucher or interest note
+         * @description Posts the mirror voucher; the document stays, marked reversed.
+         */
+        post: operations["reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/trial-balance": {
         parameters: {
             query?: never;
@@ -10266,6 +10383,30 @@ export interface components {
                 [key: string]: string;
             };
         };
+        ContraAvailable: {
+            alreadySetOff?: string;
+            /** Format: date */
+            asOf?: string;
+            available?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            payable?: string;
+            receivable?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+        };
+        ContraRequest: {
+            amount: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date */
+            date?: string;
+            narration?: string;
+            /** Format: uuid */
+            partyId: string;
+        };
         ContractRequest: {
             agreedRate?: string;
             /** Format: int32 */
@@ -12528,6 +12669,15 @@ export interface components {
             summary?: string;
             title: string;
         };
+        InterestNoteRequest: {
+            /** Format: date */
+            asOf?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            customerId: string;
+            narration?: string;
+        };
         InventoryDashboard: {
             tiles?: components["schemas"]["InventoryTile"][];
         };
@@ -13595,6 +13745,48 @@ export interface components {
             stateCode?: string;
             type?: string;
         };
+        PartyAdjustment: {
+            amount?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            interestAsOf?: string;
+            interestBasis?: string;
+            interestPct?: string;
+            kind?: string;
+            lines?: components["schemas"]["PartyAdjustmentLine"][];
+            narration?: string;
+            notes?: string[];
+            reversalReason?: string;
+            /** Format: date-time */
+            reversedAt?: string;
+            status?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+        };
+        PartyAdjustmentLine: {
+            /** Format: int64 */
+            daysOverdue?: number;
+            docNo?: string;
+            /** Format: date */
+            dueDate?: string;
+            interest?: string;
+            openAmount?: string;
+        };
+        PartyAdjustmentList: {
+            enabled?: boolean;
+            items?: components["schemas"]["PartyAdjustment"][];
+        };
         PartyContactInput: {
             designation?: string;
             email?: string;
@@ -13794,6 +13986,7 @@ export interface components {
             note?: string;
             payable?: string;
             receivable?: string;
+            setOff?: string;
             /** Format: uuid */
             supplierId?: string;
             supplierName?: string;
@@ -15685,6 +15878,9 @@ export interface components {
             items?: components["schemas"]["ReturnableInvoice"][];
             /** Format: int32 */
             limit?: number;
+        };
+        ReverseRequest: {
+            reason: string;
         };
         ReverseSupplierPaymentRequest: {
             reason: string;
@@ -18050,6 +18246,206 @@ export interface operations {
             };
         };
     };
+    list_14: {
+        parameters: {
+            query?: {
+                kind?: string;
+                customerId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustmentList"];
+                };
+            };
+        };
+    };
+    contra: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContraRequest"];
+            };
+        };
+        responses: {
+            /** @description Posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustment"];
+                };
+            };
+            /** @description ACCOUNTING_CONTRA_NOT_LINKED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustment"];
+                };
+            };
+            /** @description ACCOUNTING_CONTRA_OFF, ACCOUNTING_CONTRA_EXCEEDS, ACCOUNTING_AMOUNT_INVALID, ACCOUNTING_DATE_INVALID, ACCOUNTING_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustment"];
+                };
+            };
+        };
+    };
+    available: {
+        parameters: {
+            query: {
+                partyId: string;
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Both balances and what is left to set off */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContraAvailable"];
+                };
+            };
+            /** @description ACCOUNTING_CONTRA_NOT_LINKED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContraAvailable"];
+                };
+            };
+        };
+    };
+    interestNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterestNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustment"];
+                };
+            };
+            /** @description ACCOUNTING_INTEREST_NOTE_OFF, ACCOUNTING_INTEREST_NOTHING_NEW, REPORTING_INTEREST_OFF, REPORTING_INTEREST_NOT_SET, ACCOUNTING_DATE_INVALID, ACCOUNTING_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustment"];
+                };
+            };
+        };
+    };
+    get_16: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustment"];
+                };
+            };
+            /** @description ACCOUNTING_ADJUSTMENT_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustment"];
+                };
+            };
+        };
+    };
+    reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseRequest"];
+            };
+        };
+        responses: {
+            /** @description The reversed document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustment"];
+                };
+            };
+            /** @description ACCOUNTING_ADJUSTMENT_REVERSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyAdjustment"];
+                };
+            };
+        };
+    };
     trialBalance: {
         parameters: {
             query?: {
@@ -18963,7 +19359,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "CLEAR" | "REVERSE" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -19012,7 +19408,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "CLEAR" | "REVERSE" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;

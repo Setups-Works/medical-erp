@@ -112,6 +112,11 @@ public class VoucherStore {
 
     /** The supplier's own ledger (a liability), made the first time they are posted. */
     public UUID partyLedger(UUID tenantId, UUID partyId, String code, String name, UUID userId, Instant now) {
+        return partyLedger(tenantId, partyId, code, name, "LIABILITY", userId, now);
+    }
+
+    /** A party's own ledger of a given kind: a supplier's is a liability, a customer's an asset (what they owe us). */
+    public UUID partyLedger(UUID tenantId, UUID partyId, String code, String name, String kind, UUID userId, Instant now) {
         var found = jdbc.queryForList("select id from ledger_account where tenant_id = :tenantId and party_id = :p",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("p", partyId), UUID.class);
         if (!found.isEmpty()) {
@@ -121,9 +126,9 @@ public class VoucherStore {
         jdbc.update("""
                 insert into ledger_account (id, tenant_id, code, name, kind, party_id, created_at, created_by,
                     updated_at, updated_by)
-                values (:id, :tenantId, :code, :name, 'LIABILITY', :p, :now, :by, :now, :by)""",
+                values (:id, :tenantId, :code, :name, :kind, :p, :now, :by, :now, :by)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("code", code)
-                        .addValue("name", name).addValue("p", partyId).addValue("now", Timestamp.from(now))
+                        .addValue("name", name).addValue("kind", kind).addValue("p", partyId).addValue("now", Timestamp.from(now))
                         .addValue("by", userId, Types.OTHER));
         return id;
     }

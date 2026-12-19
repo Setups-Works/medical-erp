@@ -277,6 +277,10 @@ tags:
   name: Settings
 - description: "Record, approve, reject and cancel manual stock changes."
   name: Stock adjustments
+- description: "Contra vouchers for a business that is both customer and supplier,\
+    \ and interest debit notes on overdue invoices. Both are off until their setting\
+    \ is on; a posted document is only reversed."
+  name: Party adjustments
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
 - description: "Default transporter, transport mode and vehicle type of one supplier\
@@ -482,6 +486,202 @@ paths:
       summary: "Total opening debits and credits, and their difference"
       tags:
       - Opening balances
+  /api/v1/accounting/party-adjustments:
+    get:
+      description: Up to 200. Needs accounting.adjustment.view.
+      operationId: list_14
+      parameters:
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          pattern: CONTRA|INTEREST_NOTE
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustmentList"
+          description: The documents
+      summary: "Contra vouchers and interest notes, newest first"
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/contra:
+    post:
+      description: "Dr the supplier's ledger, Cr the customer's. Idempotency-Key replays\
+        \ return the first voucher with 200."
+      operationId: contra
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContraRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: Posted
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: ACCOUNTING_CONTRA_NOT_LINKED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: "ACCOUNTING_CONTRA_OFF, ACCOUNTING_CONTRA_EXCEEDS, ACCOUNTING_AMOUNT_INVALID,\
+            \ ACCOUNTING_DATE_INVALID, ACCOUNTING_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Post a contra voucher
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/contra-available:
+    get:
+      description: partyId is the customer or the supplier record.
+      operationId: available
+      parameters:
+      - in: query
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContraAvailable"
+          description: Both balances and what is left to set off
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContraAvailable"
+          description: ACCOUNTING_CONTRA_NOT_LINKED
+      summary: How much of a linked business's balances can still be set off
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/interest-notes:
+    post:
+      description: Charges the interest on overdue invoices that earlier notes have
+        not billed.
+      operationId: interestNote
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterestNoteRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: Posted
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: "ACCOUNTING_INTEREST_NOTE_OFF, ACCOUNTING_INTEREST_NOTHING_NEW,\
+            \ REPORTING_INTEREST_OFF, REPORTING_INTEREST_NOT_SET, ACCOUNTING_DATE_INVALID,\
+            \ ACCOUNTING_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Issue an interest debit note
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/{id}:
+    get:
+      operationId: get_16
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: The document
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: ACCOUNTING_ADJUSTMENT_NOT_FOUND (also another business's)
+      summary: One contra voucher or interest note
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/{id}/reverse:
+    post:
+      description: "Posts the mirror voucher; the document stays, marked reversed."
+      operationId: reverse
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReverseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: The reversed document
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: ACCOUNTING_ADJUSTMENT_REVERSED
+      summary: Reverse a contra voucher or interest note
+      tags:
+      - Party adjustments
   /api/v1/accounting/trial-balance:
     get:
       operationId: trialBalance
@@ -1447,6 +1647,7 @@ paths:
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
+          - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
       - in: query
@@ -1673,6 +1874,7 @@ paths:
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
+          - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
       - in: query
@@ -27357,6 +27559,53 @@ components:
             type: string
       required:
       - settings
+    ContraAvailable:
+      type: object
+      properties:
+        alreadySetOff:
+          type: string
+        asOf:
+          type: string
+          format: date
+        available:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        payable:
+          type: string
+        receivable:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+    ContraRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 20
+          minLength: 0
+        branchId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        narration:
+          type: string
+          maxLength: 200
+          minLength: 0
+        partyId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - partyId
     ContractRequest:
       type: object
       properties:
@@ -31882,6 +32131,24 @@ components:
       - severity
       - status
       - title
+    InterestNoteRequest:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        branchId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        narration:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - customerId
     InventoryDashboard:
       type: object
       properties:
@@ -34213,6 +34480,84 @@ components:
           type: string
         type:
           type: string
+    PartyAdjustment:
+      type: object
+      properties:
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        interestAsOf:
+          type: string
+          format: date
+        interestBasis:
+          type: string
+        interestPct:
+          type: string
+        kind:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyAdjustmentLine"
+        narration:
+          type: string
+        notes:
+          type: array
+          items:
+            type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+    PartyAdjustmentLine:
+      type: object
+      properties:
+        daysOverdue:
+          type: integer
+          format: int64
+        docNo:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        interest:
+          type: string
+        openAmount:
+          type: string
+    PartyAdjustmentList:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyAdjustment"
     PartyContactInput:
       type: object
       properties:
@@ -34646,6 +34991,8 @@ components:
         payable:
           type: string
         receivable:
+          type: string
+        setOff:
           type: string
         supplierId:
           type: string
@@ -38274,6 +38621,15 @@ components:
         limit:
           type: integer
           format: int32
+    ReverseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
     ReverseSupplierPaymentRequest:
       type: object
       properties:

@@ -41,6 +41,7 @@ import { platformSecurityHandlers } from "./platformSecurity";
 const mockLicenceScans: Record<string, string> = {};
 const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; birthDate?: string; allergies?: string; chronicConditions?: string; regularDoctor?: string; abhaNumber?: string; consentAt?: string; consentVersion?: string; version: number }> = {};
 const mockInterest: Record<string, { ratePct?: string; basis?: string; version: number }> = {};
+const mockPartyAdjustments: { tenantId: string; id: string; kind: string; docNo: string; docDate: string; customerId: string; customerName: string; supplierId?: string; supplierName?: string; amount: string; status: string; narration?: string; reversalReason?: string; lines: unknown[]; notes: string[] }[] = [];
 const mockRoleLinks: { id: string; tenantId: string; supplierId: string; supplierName: string; customerId: string; customerName: string }[] = [];
 const INTEREST_BASES = [{ code: "SIMPLE_365", label: "Simple interest, 365-day year" }, { code: "SIMPLE_360", label: "Simple interest, 360-day year" }, { code: "COMPOUND_MONTHLY", label: "Compound interest, monthly" }];
 const CONSENT_TEXT = "I agree that this pharmacy may record my health details to dispense medicines safely.";
@@ -2970,7 +2971,54 @@ const customerHandlers = [
     if (at >= 0) mockRoleLinks.splice(at, 1);
     return new HttpResponse(null, { status: 204 });
   })),
-  http.get(`${API}/parties/:id/net-position`, withAuth(() => HttpResponse.json({ asOf: "2026-12-19", receivable: "1000.00", payable: "400.00", net: "600.00", netSide: "DR", note: "Shown only. Setting one against the other needs their agreement and a contra entry; nothing is posted." }))),
+  // Contra vouchers (PTY-25) and interest debit notes (PTY-29): both settings are on in the mock.
+  http.get(`${API}/accounting/party-adjustments/contra-available`, withAuth(({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.view")) return denied();
+    const party = new URL(request.url).searchParams.get("partyId") ?? "";
+    const l = mockRoleLinks.find((x) => x.tenantId === tenant.id && (x.supplierId === party || x.customerId === party));
+    if (!l) return problem(404, "ACCOUNTING_CONTRA_NOT_LINKED", "This business is not linked as both a customer and a supplier.");
+    const done = mockPartyAdjustments.filter((a) => a.tenantId === tenant.id && a.customerId === l.customerId && a.kind === "CONTRA" && a.status === "POSTED").reduce((s, a) => s + Number(a.amount), 0);
+    return HttpResponse.json({ customerId: l.customerId, customerName: l.customerName, supplierId: l.supplierId, supplierName: l.supplierName, asOf: "2026-12-19", receivable: "1000.00", payable: "400.00", alreadySetOff: done.toFixed(2), available: (400 - done).toFixed(2) });
+  })),
+  http.get(`${API}/accounting/party-adjustments`, withAuth(({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.view")) return denied();
+    const q = new URL(request.url).searchParams;
+    const kind = q.get("kind");
+    const customerId = q.get("customerId");
+    return HttpResponse.json({ enabled: true, items: mockPartyAdjustments.filter((a) => a.tenantId === tenant.id && (!kind || a.kind === kind) && (!customerId || a.customerId === customerId)).reverse().map(({ tenantId: _t, ...a }) => a) });
+  })),
+  http.post(`${API}/accounting/party-adjustments/contra`, withAuth(async ({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.manage")) return denied();
+    const b = (await request.json()) as { partyId: string; amount: string; narration?: string };
+    const l = mockRoleLinks.find((x) => x.tenantId === tenant.id && (x.supplierId === b.partyId || x.customerId === b.partyId));
+    if (!l) return problem(404, "ACCOUNTING_CONTRA_NOT_LINKED", "This business is not linked as both a customer and a supplier.");
+    const done = mockPartyAdjustments.filter((a) => a.tenantId === tenant.id && a.customerId === l.customerId && a.kind === "CONTRA" && a.status === "POSTED").reduce((s, a) => s + Number(a.amount), 0);
+    if (Number(b.amount) > 400 - done) return problem(422, "ACCOUNTING_CONTRA_EXCEEDS", `You can set off at most ${(400 - done).toFixed(2)}.`, { field: "amount" });
+    const row = { tenantId: tenant.id, id: crypto.randomUUID(), kind: "CONTRA", docNo: `CNT/26-27/${String(mockPartyAdjustments.length + 1).padStart(6, "0")}`, docDate: "2026-12-19", customerId: l.customerId, customerName: l.customerName, supplierId: l.supplierId, supplierName: l.supplierName, amount: Number(b.amount).toFixed(2), status: "POSTED", narration: b.narration || undefined, lines: [], notes: ["Both balances fall by this amount. The two ledgers keep their own entries."] };
+    mockPartyAdjustments.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.post(`${API}/accounting/party-adjustments/interest-notes`, withAuth(async ({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.manage")) return denied();
+    const b = (await request.json()) as { customerId: string };
+    const already = mockPartyAdjustments.filter((a) => a.tenantId === tenant.id && a.customerId === b.customerId && a.kind === "INTEREST_NOTE" && a.status === "POSTED").reduce((s, a) => s + Number(a.amount), 0);
+    const amount = 18.02 - already;
+    if (amount <= 0) return problem(422, "ACCOUNTING_INTEREST_NOTHING_NEW", "There is no interest to charge that earlier notes haven't already billed.");
+    const row = { tenantId: tenant.id, id: crypto.randomUUID(), kind: "INTEREST_NOTE", docNo: `INN/26-27/${String(mockPartyAdjustments.length + 1).padStart(6, "0")}`, docDate: "2026-12-19", customerId: b.customerId, customerName: "Sample customer", amount: amount.toFixed(2), status: "POSTED", lines: [{ docNo: "INV/1", dueDate: "2026-07-31", openAmount: "400.00", daysOverdue: 141, interest: "18.02" }], notes: ["Interest only. GST on interest is not included: add it on the tax invoice until the rule is confirmed (R-06)."] };
+    mockPartyAdjustments.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.post(`${API}/accounting/party-adjustments/:id/reverse`, withAuth(async ({ tenant, user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.manage")) return denied();
+    const a = mockPartyAdjustments.find((x) => x.tenantId === tenant.id && x.id === params.id);
+    if (!a) return problem(404, "ACCOUNTING_ADJUSTMENT_NOT_FOUND", "This document doesn't exist.");
+    if (a.status === "REVERSED") return problem(409, "ACCOUNTING_ADJUSTMENT_REVERSED", "This document is already reversed.");
+    const b = (await request.json()) as { reason: string };
+    a.status = "REVERSED";
+    a.reversalReason = b.reason;
+    return HttpResponse.json(a);
+  })),
+  http.get(`${API}/parties/:id/net-position`, withAuth(() => HttpResponse.json({ asOf: "2026-12-19", receivable: "1000.00", payable: "400.00", setOff: "0.00", net: "600.00", netSide: "DR", note: "Shown only. Setting one against the other needs their agreement and a contra voucher." }))),
   http.get(
     `${API}/customers/:id`,
     withAuth(({ user, params }) => {
