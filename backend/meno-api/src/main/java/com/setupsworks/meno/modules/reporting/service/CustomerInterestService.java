@@ -37,11 +37,13 @@ public class CustomerInterestService {
 
     private final CustomerOutstandingService outstanding;
     private final PartyInterestTerms terms;
+    private final PartyAdjustmentDocs adjustments;
     private final SettingsFacade settings;
     private final PermissionChecker permissions;
 
     CustomerInterestService(CustomerOutstandingService outstanding, PartyInterestTerms terms, SettingsFacade settings,
-            PermissionChecker permissions) {
+            PermissionChecker permissions, PartyAdjustmentDocs adjustments) {
+        this.adjustments = adjustments;
         this.outstanding = outstanding;
         this.terms = terms;
         this.settings = settings;
@@ -72,8 +74,10 @@ public class CustomerInterestService {
         List<InterestLine> lines = new ArrayList<>();
         BigDecimal totalOpen = BigDecimal.ZERO;
         BigDecimal totalInterest = BigDecimal.ZERO;
+        // An interest note carries no interest of its own: interest is not charged on interest.
+        var noteIds = adjustments.interestNoteIds(tenantId, customerId);
         for (OutstandingInvoice i : page.invoices()) {
-            if (i.daysOverdue() <= 0) {
+            if (i.daysOverdue() <= 0 || noteIds.contains(i.docId())) {
                 continue;
             }
             BigDecimal open = new BigDecimal(i.openAmount());

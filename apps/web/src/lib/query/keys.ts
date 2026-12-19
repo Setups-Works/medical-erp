@@ -283,6 +283,8 @@ export const keys = {
     interestReport: (id: string) => ["party", "interest-report", id] as const,
     roleLink: (id: string) => ["party", "role-link", id] as const,
     netPosition: (id: string) => ["party", "net-position", id] as const,
+    adjustments: (kind: string, customerId: string) => ["party", "adjustments", kind, customerId] as const,
+    contraAvailable: (id: string) => ["party", "contra-available", id] as const,
     salesSetup: (id: string) => ["party", "sales-setup", id] as const,
     supplierBank: (id: string) => ["party", "supplier-bank", id] as const,
     customer: (id: string) => ["party", "customer", id] as const,
@@ -467,6 +469,9 @@ export const keys = {
     options: ["goods-receipts", "options"] as const,
     // pending purchase order lines (PUR-19): under this prefix so a saved or cancelled note reloads them
     pendingLines: (filter: { supplierId?: string; q?: string; orderId?: string[] }, page: number, size: number) => ["goods-receipts", "pending-lines", filter, page, size] as const,
+  },
+  pos: {
+    saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
   },
   // suspended / held bills (sales /api/v1/sales/held-bills, POS-09)
   heldBills: {

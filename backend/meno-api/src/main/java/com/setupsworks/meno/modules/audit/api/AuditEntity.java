@@ -93,6 +93,7 @@ public enum AuditEntity {
     BANK_ACCOUNT("Bank account"),
     LICENSE("License"),
     SUPPLIER_PAYMENT("Supplier payment"),
+    PARTY_ADJUSTMENT("Contra voucher or interest note"),
     LEDGER_ACCOUNT("Ledger account"),
     REPORT("Report");
 
