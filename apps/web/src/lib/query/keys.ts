@@ -338,6 +338,7 @@ export const keys = {
   // the books (accounting /api/v1/accounting, ACC-03, ACC-06, ACC-08)
   books: {
     all: ["books"] as const,
+    chart: ["books", "chart"] as const,
     ledgers: (kind: string, q: string, asOn: string) => ["books", "ledgers", kind, q, asOn] as const,
     book: (id: string, from: string, to: string) => ["books", "book", id, from, to] as const,
     trial: (asOn: string) => ["books", "trial", asOn] as const,

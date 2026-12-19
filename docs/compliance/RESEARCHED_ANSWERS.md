@@ -78,6 +78,12 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 
 ## Answers
 
+### R-63 Default chart of accounts for a pharmacy - confidence B (@prakalya to sign off, with a CA)
+- Searched 19-12-2026. TallyPrime's help describes 28 predefined groups (15 primary, 13 sub-groups) with the same structure and names MENO's chart uses (Capital Account, Current Assets, Current Liabilities, Sundry Debtors and Creditors, Duties & Taxes, Sales and Purchase Accounts, direct and indirect incomes and expenses and so on). It is bookkeeping convention, not a statutory rule.
+- MENO seeds its 24 groups and 43 ledgers of `docs/architecture/CHART_OF_ACCOUNTS.md` as configuration (`system_ledger_group`, `system_ledger`, V202612192000); every business can rename them and none can delete them.
+- To confirm: the ledger list itself, and that it is on for every business without a switch (it changes no tax and files nothing).
+- Sources: https://help.tallysolutions.com/tally-prime/accounting/groups-in-tallyprime/ - https://help.tallysolutions.com/tally-prime/accounting/charts-of-accounts-tally/
+
 ### R-01 GST rates on medicines — confidence B
 - From **22-09-2025** most drugs and medicines moved from 12 % to **5 %**; 33 life-saving drugs moved from 12 % to **Nil** and 3 from 5 % to Nil (36 in total), per Notification 9/2025 and 10/2025-Central Tax (Rate) as reported. Some medical goods remain at 18 %. The 12 % slab no longer applies to medicines.
 - MENO: seed `hsn_tax` with effective-dated rows from the notification annexures (not from blogs); the GST-15 roll-out handles the change for stock bought at the old rate. Test vectors using 12 % stay as maths examples only.

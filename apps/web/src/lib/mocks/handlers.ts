@@ -6534,7 +6534,27 @@ const mockLedgers: Record<string, unknown>[] = [
   { id: "00000000-0000-4000-8000-0000000000c2", code: "INPUT_CGST", name: "Input CGST", kind: "ASSET", system: true, supplier: false, balance: { amount: "54.00", side: "DR" } },
   { id: "00000000-0000-4000-8000-0000000000c3", code: "SUP-S1", name: "Sample Distributors", kind: "LIABILITY", system: false, supplier: true, balance: { amount: "1008.00", side: "CR" } },
 ];
+const mockChart = {
+  groups: [
+    { id: "00000000-0000-4000-8000-0000000000d1", name: "Current Assets", nature: "ASSET", affectsGrossProfit: false, system: true },
+    { id: "00000000-0000-4000-8000-0000000000d2", name: "Cash-in-hand", parentId: "00000000-0000-4000-8000-0000000000d1", nature: "ASSET", affectsGrossProfit: false, system: true },
+  ],
+  ledgers: [
+    { id: "00000000-0000-4000-8000-0000000000e1", code: "CASH", name: "Cash", kind: "ASSET", groupId: "00000000-0000-4000-8000-0000000000d2", system: true, party: false },
+    { id: "00000000-0000-4000-8000-0000000000e2", code: "PETTY_CASH", name: "Petty Cash", kind: "ASSET", groupId: "00000000-0000-4000-8000-0000000000d2", system: true, party: false },
+  ],
+};
+function renameInChart(rows: { id: string; name: string }[], id: string, name: string) {
+  const row = rows.find((r) => r.id === id);
+  if (!row) return problem(404, "ACCOUNTING_LEDGER_NOT_FOUND", "That ledger does not exist.");
+  if (rows.some((r) => r.id !== id && r.name.toLowerCase() === name.trim().toLowerCase())) return problem(409, "ACCOUNTING_LEDGER_NAME_TAKEN", "There is already one with this name.");
+  row.name = name.trim();
+  return HttpResponse.json(row);
+}
 const booksHandlers = [
+  http.get(`${API}/accounting/chart`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json(mockChart) : denied()))),
+  http.put(`${API}/accounting/ledgers/:id`, withAuth(async ({ user, params, request }) => (permissionsOf(user).includes("accounting.ledger.manage") ? renameInChart(mockChart.ledgers, String(params.id), ((await request.json()) as { name: string }).name) : denied()))),
+  http.put(`${API}/accounting/ledger-groups/:id`, withAuth(async ({ user, params, request }) => (permissionsOf(user).includes("accounting.ledger.manage") ? renameInChart(mockChart.groups, String(params.id), ((await request.json()) as { name: string }).name) : denied()))),
   http.get(`${API}/accounting/ledgers`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("accounting.books.view")) return denied();
     const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
