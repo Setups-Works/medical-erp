@@ -50,6 +50,7 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
         {(head?.branchPhone || head?.companyPhone) && <p>Phone {head?.branchPhone || head?.companyPhone}</p>}
         {head?.gstin && <p>GSTIN {head.gstin}</p>}
         {inv.sellerDl && <p>Drug licence {inv.sellerDl}</p>}
+        {view.wording?.headerLines && <p className="whitespace-pre-line" data-testid="sheet-header-lines">{view.wording.headerLines}</p>}
         <p className="mt-1 font-semibold">{gstTitle}</p>
       </header>
 
@@ -174,6 +175,31 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
       </dl>
       <p className="mt-1" data-testid="sheet-words">{amountInWords(t?.net)}</p>
 
+      {view.einvoice?.irn && (
+        <div className={`mt-2 flex items-start justify-between gap-3 ${rule} pt-1`} style={{ borderColor: "black" }} data-testid="sheet-einvoice">
+          <div className="min-w-0 break-all text-[11px]">
+            <p className="font-semibold">E-invoice</p>
+            <p>
+              IRN <span className="font-mono">{view.einvoice.irn}</span>
+            </p>
+            {view.einvoice.ackNo && (
+              <p>
+                Ack no. <span className="font-mono">{view.einvoice.ackNo}</span>
+                {view.einvoice.ackAt ? ` · ${formatStamp(view.einvoice.ackAt)}` : ""}
+              </p>
+            )}
+          </div>
+          {view.einvoice.signedQr && <InvoiceQr value={view.einvoice.signedQr} size={thermal ? 80 : 96} label="Government e-invoice QR code" />}
+        </div>
+      )}
+      {(view.wording?.terms || view.wording?.declaration || (view.wording?.bankDetails && inv.saleType !== "RETAIL")) && (
+        <div className={`mt-2 ${rule} pt-1 text-[11px]`} style={{ borderColor: "black" }} data-testid="sheet-wording">
+          {view.wording?.terms && <p className="whitespace-pre-line">{view.wording.terms}</p>}
+          {view.wording?.bankDetails && inv.saleType !== "RETAIL" && <p className="whitespace-pre-line">{view.wording.bankDetails}</p>}
+          {view.wording?.declaration && <p className="whitespace-pre-line">{view.wording.declaration}</p>}
+        </div>
+      )}
+
       <footer className={`mt-2 flex items-end justify-between gap-3 ${rule} pt-2`} style={{ borderColor: "black" }}>
         <div className="min-w-0">
           {inv.pharmacistName && (
@@ -185,7 +211,22 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
           <p className="text-[11px]">E. &amp; O.E.</p>
           {!copy && <p className="text-[11px]">Original</p>}
         </div>
-        {qrValue ? <InvoiceQr value={qrValue} size={thermal ? 72 : 88} label="Scan to verify this invoice" /> : <span className="text-[11px]" data-testid="qr-pending">QR is added when you print</span>}
+        <div className="flex shrink-0 items-end gap-2">
+          {view.upiUri && (
+            <figure className="text-center text-[11px]" data-testid="sheet-upi">
+              <InvoiceQr value={view.upiUri} size={thermal ? 72 : 88} label="Scan to pay by UPI" />
+              <figcaption>Pay by UPI</figcaption>
+            </figure>
+          )}
+          {qrValue ? (
+            <figure className="text-center text-[11px]" data-testid="sheet-verify">
+              <InvoiceQr value={qrValue} size={thermal ? 72 : 88} label="Scan to verify this invoice" />
+              <figcaption>Verify</figcaption>
+            </figure>
+          ) : (
+            <span className="text-[11px]" data-testid="qr-pending">Verification QR is added when you print</span>
+          )}
+        </div>
       </footer>
     </article>
   );

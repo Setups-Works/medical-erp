@@ -178,6 +178,44 @@ class SalesInvoicePrintIntegrationTest {
     }
 
     @Test
+    void wordingUpiAndEInvoiceComeFromSettingsAndTheInvoice() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "sprintwrd", "items-terms");
+        Books books = books(owner);
+        UUID inv = invoice(owner, books, "INV/PW1", "POSTED");
+
+        // Nothing set: empty wording, no UPI link, no e-invoice block.
+        call(get(BASE + inv + "/print"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.wording.terms").value("")).andExpect(jsonPath("$.upiUri").doesNotExist())
+                .andExpect(jsonPath("$.einvoice").doesNotExist());
+
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            for (String[] kv : new String[][] { { "invoice.header_lines", "Open 8 to 10" }, { "invoice.terms", "No returns on opened strips" },
+                    { "invoice.bank_details", "Sample Bank 000111" }, { "invoice.declaration", "Particulars are true" },
+                    { "invoice.upi_id", "shop@samplebank" } }) {
+                jdbc.update("insert into tenant_setting (tenant_id, key, value, updated_at) values (?, ?, ?, now())",
+                        owner.tenantId(), kv[0], kv[1]);
+            }
+            return null;
+        });
+        String irn = "a".repeat(64);
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                "update sales_invoice set einvoice_irn = ?, einvoice_ack_no = '112010000123', einvoice_ack_at = now(), einvoice_signed_qr = 'signed.qr.payload' where id = ?",
+                irn, inv));
+        call(get(BASE + inv + "/print"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.wording.headerLines").value("Open 8 to 10"))
+                .andExpect(jsonPath("$.wording.terms").value("No returns on opened strips"))
+                .andExpect(jsonPath("$.wording.bankDetails").value("Sample Bank 000111"))
+                .andExpect(jsonPath("$.wording.declaration").value("Particulars are true"))
+                .andExpect(jsonPath("$.upiUri").value("upi://pay?pa=shop%40samplebank&pn=Test%20Medicals&am=118.00&cu=INR&tr=INV%2FPW1&tn=INV%2FPW1"))
+                .andExpect(jsonPath("$.einvoice.irn").value(irn)).andExpect(jsonPath("$.einvoice.signedQr").value("signed.qr.payload"))
+                .andExpect(jsonPath("$.einvoice.ackNo").value("112010000123"));
+
+        // The database refuses a short IRN and an IRN without its signed QR.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update sales_invoice set einvoice_irn = 'abc' where id = ?", inv))).hasMessageContaining("einvoice");
+    }
+
+    @Test
     void anotherTenantNeverSeesOrPrintsTheInvoice() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "sprintxa", "items-terms");
         SignedUp other = CrossTenantSupport.signUp(mvc, "sprintxb", "items-terms");

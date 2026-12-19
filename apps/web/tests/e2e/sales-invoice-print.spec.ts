@@ -35,11 +35,18 @@ test.describe("bill reprint", () => {
     await expect(sheet.getByTestId("sheet-words")).toContainText(/^Rupees .* Only$/);
     await expect(sheet.getByTestId("duplicate-mark")).toBeHidden();
     await expect(sheet.getByTestId("qr-pending")).toBeVisible();
+    // The wording the business set (Settings, Printing), its UPI QR and, for no e-invoice, no IRN block.
+    await expect(sheet.getByTestId("sheet-header-lines")).toContainText("Open 8 am to 10 pm");
+    await expect(sheet.getByTestId("sheet-wording")).toContainText("Goods once sold are not taken back without the bill.");
+    await expect(sheet.getByTestId("sheet-wording")).toContainText("We declare the particulars are true and correct.");
+    await expect(sheet.getByTestId("sheet-wording")).not.toContainText("Sample Bank");
+    await expect(sheet.getByTestId("sheet-upi").getByTestId("invoice-qr")).toBeVisible();
+    await expect(sheet.getByTestId("sheet-einvoice")).toBeHidden();
 
     // Print once: the original, now with its QR.
     await page.getByTestId("print-button").click();
     await expect(page.getByTestId("print-status")).toContainText("Printed as the original.");
-    await expect(sheet.getByTestId("invoice-qr")).toBeVisible();
+    await expect(sheet.getByTestId("sheet-verify").getByTestId("invoice-qr")).toBeVisible();
     await expect(sheet.getByTestId("duplicate-mark")).toBeHidden();
     await expect.poll(() => prints(page)).toBe(1);
     await expect(page.getByTestId("print-history")).toContainText("Original");
@@ -65,6 +72,48 @@ test.describe("bill reprint", () => {
     await expect(page.getByTestId("verify-notfound")).toBeVisible();
     await page.goto("/invoice-check/");
     await expect(page.getByTestId("verify-missing")).toBeVisible();
+  });
+
+  test("an e-invoice shows its IRN, acknowledgement and the government QR", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "many");
+    await page.goto(print(5));
+    const block = page.getByTestId("sheet-einvoice");
+    await expect(block).toContainText("a".repeat(64));
+    await expect(block).toContainText("112010000123");
+    await expect(block.getByTestId("invoice-qr")).toBeVisible();
+  });
+
+  test("inside the desktop shell the bill goes to the printer without a dialog, and falls back to the dialog if the shell can't", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "many");
+    await page.goto(print(2));
+    await page.evaluate(() => {
+      const w = window as unknown as { __silent: number; __dialog: number; __ok: boolean; meno?: unknown };
+      w.__silent = 0;
+      w.__dialog = 0;
+      w.__ok = true;
+      window.print = () => {
+        w.__dialog += 1;
+      };
+      w.meno = {
+        print: {
+          silent: async () => {
+            w.__silent += 1;
+            return w.__ok ? { ok: true } : { ok: false, reason: "no-printer" };
+          },
+        },
+      };
+    });
+    const counts = () => page.evaluate(() => ({ silent: (window as unknown as { __silent: number }).__silent, dialog: (window as unknown as { __dialog: number }).__dialog }));
+    await page.getByTestId("print-button").click();
+    await expect(page.getByTestId("print-status")).toContainText("Printed as the original.");
+    await expect.poll(counts).toEqual({ silent: 1, dialog: 0 });
+    // The shell can't print (printer off): the browser dialog opens so the bill is not lost.
+    await page.evaluate(() => ((window as unknown as { __ok: boolean }).__ok = false));
+    await page.getByRole("button", { name: /Print duplicate copy 2/ }).click();
+    await expect(page.getByTestId("print-status")).toContainText("Printed as duplicate copy 2.");
+    await expect.poll(counts).toEqual({ silent: 2, dialog: 1 });
   });
 
   test("a cancelled invoice can't be printed, an unknown id is not found, and Esc goes back to the invoice", async ({ page }) => {
