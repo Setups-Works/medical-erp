@@ -9,6 +9,7 @@ test.describe("financial dashboard", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Financial dashboard" })).toBeVisible();
     await expect(page.getByTestId("tile-SALES_THIS_MONTH")).toContainText("0.00");
     await expect(page.getByTestId("tile-CASH")).toContainText("Not available yet");
+    await expect(page.getByTestId("tile-EXPENSES")).not.toContainText("Not available yet");
     await expect(page.getByText("No sales this month.")).toBeVisible();
   });
 });

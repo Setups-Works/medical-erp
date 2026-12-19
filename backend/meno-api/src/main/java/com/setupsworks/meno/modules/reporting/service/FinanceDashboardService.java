@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.meno.modules.accounting.api.ExpenseTotals;
 import com.setupsworks.meno.modules.party.api.OpeningBalances;
 import com.setupsworks.meno.modules.purchase.api.PurchaseFinanceTotals;
 import com.setupsworks.meno.modules.sales.api.SalesFinanceTotals;
@@ -19,8 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The Financial dashboard (/dashboard/finance, DSH-05). This month's sales, purchases and the tax on each come from
- * POSTED invoices (India time), before returns; opening balances come from the parties. Cash, bank, what is owed
- * now, expenses and the net GST liability have no data or no confirmed rule yet, so those tiles are
+ * POSTED invoices (India time), before returns; opening balances come from the parties. Expenses are this month's entries in the books. Cash, bank, what is owed
+ * now and the net GST liability have no data or no confirmed rule yet, so those tiles are
  * {@code NOT_AVAILABLE} with no value: nothing is netted off or shown as 0 that was never measured.
  */
 @Service
@@ -33,14 +34,16 @@ public class FinanceDashboardService {
     private final SalesFinanceTotals sales;
     private final PurchaseFinanceTotals purchases;
     private final OpeningBalances openings;
+    private final ExpenseTotals expenses;
     private final PermissionChecker permissions;
     private final Clock clock;
 
     FinanceDashboardService(SalesFinanceTotals sales, PurchaseFinanceTotals purchases, OpeningBalances openings,
-            PermissionChecker permissions, Clock clock) {
+            ExpenseTotals expenses, PermissionChecker permissions, Clock clock) {
         this.sales = sales;
         this.purchases = purchases;
         this.openings = openings;
+        this.expenses = expenses;
         this.permissions = permissions;
         this.clock = clock;
     }
@@ -72,11 +75,11 @@ public class FinanceDashboardService {
                 ready("GST_ON_PURCHASES", bought.tax()),
                 ready("OPENING_DUE_TO_YOU", opening.debit()),
                 ready("OPENING_YOU_OWE", opening.credit()),
+                ready("EXPENSES", expenses.expenses(tenantId, from, today)),
                 unavailable("CASH", "Needs the cash book (not built yet)."),
                 unavailable("BANK", "Needs bank entries (not built yet)."),
                 unavailable("RECEIVABLES", "Needs payments received against bills (not built yet)."),
                 unavailable("PAYABLES", "Needs payments made to suppliers (not built yet)."),
-                unavailable("EXPENSES", "Needs expense entries (not built yet)."),
                 unavailable("GST_LIABILITY", "Needs the GST set-off rules (not built yet)."));
         return new FinanceDashboard(from, today, tiles, sales.byPaymentMode(tenantId, from, today).stream()
                 .map(m -> new FinancePaymentMode(m.paymentMode(), m.invoices(), money(m.total()))).toList());

@@ -23,7 +23,7 @@ const TITLES: Record<string, string> = {
   BANK: "Bank balance",
   RECEIVABLES: "Receivables",
   PAYABLES: "Payables",
-  EXPENSES: "Expenses",
+  EXPENSES: "Expenses this month",
   GST_LIABILITY: "GST payable",
 };
 
@@ -68,7 +68,7 @@ export function FinanceDashboardScreen() {
     <div className="flex flex-col gap-6" data-testid="finance-dashboard">
       {header}
       <Callout tone="info">
-        {from && to ? `${formatDate(from)} to ${formatDate(to)}. ` : ""}Figures are from saved bills, before returns. Receipts, payments and expenses aren&rsquo;t built yet, so cash, bank and current dues are not available.
+        {from && to ? `${formatDate(from)} to ${formatDate(to)}. ` : ""}Figures are from saved bills, before returns. Sales and receipts aren&rsquo;t posted to the books yet, so cash, bank, current dues and net GST are not available.
       </Callout>
       <KpiGrid>
         {(dashboard.data.tiles ?? []).map((tile) => (

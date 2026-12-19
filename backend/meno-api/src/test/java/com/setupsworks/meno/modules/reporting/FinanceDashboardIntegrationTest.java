@@ -63,8 +63,9 @@ class FinanceDashboardIntegrationTest {
         mvc.perform(get(URL).header("Authorization", a.bearer())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles[0].value").value("112.00"))
                 .andExpect(jsonPath("$.tiles[4].value").value("250.00"))
-                .andExpect(jsonPath("$.tiles[6].status").value("NOT_AVAILABLE"))
-                .andExpect(jsonPath("$.tiles[6].value").doesNotExist())
+                .andExpect(jsonPath("$.tiles[6].key").value("EXPENSES"))
+                .andExpect(jsonPath("$.tiles[6].status").value("READY"))
+                .andExpect(jsonPath("$.tiles[6].value").value("0.00"))
                 .andExpect(jsonPath("$.salesByPaymentMode[0].total").value("112.00"));
         mvc.perform(get(URL).header("Authorization", b.bearer())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles[0].value").value("0.00"))
