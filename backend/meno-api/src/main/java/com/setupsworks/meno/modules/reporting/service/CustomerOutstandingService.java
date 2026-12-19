@@ -117,6 +117,11 @@ public class CustomerOutstandingService {
     @Transactional(readOnly = true)
     public CustomerOutstanding outstanding(UUID customerId, LocalDate asOfParam, UUID branchId, int page, int size) {
         permissions.require(VIEW);
+        return compute(customerId, asOfParam, branchId, page, size);
+    }
+
+    /** The same figures without the permission check, for the payment-reminder job (it runs as the system, not as a person). */
+    CustomerOutstanding compute(UUID customerId, LocalDate asOfParam, UUID branchId, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         CustomerTerms.Terms customer = customers.find(tenantId, customerId).orElseThrow(() -> new MenoException(
                 HttpStatus.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));

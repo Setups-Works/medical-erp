@@ -10,7 +10,7 @@ import { FormSheet } from "@/components/FormSheet";
 import { useIfsc } from "@/features/reference/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useSaveSupplierBank, useSupplierBank } from "../bankQueries";
+import { useDecideBankChange, useSaveSupplierBank, useSupplierBank } from "../bankQueries";
 
 const API_FIELDS = {
   PAYMENT_BANK_HOLDER_INVALID: "holderName",
@@ -92,12 +92,23 @@ export function SupplierBankCard({ supplierId }: { supplierId: string }) {
   const [open, setOpen] = useState(false);
   const canManage = permissions.has("party.bank.manage");
   const account = bank.data?.account;
+  const pending = bank.data?.pending;
+  const decide = useDecideBankChange(supplierId);
+  const [decideError, setDecideError] = useState<string | null>(null);
+  const run = async (action: () => Promise<unknown>) => {
+    setDecideError(null);
+    try {
+      await action();
+    } catch (e) {
+      setDecideError(problemMessage(e, "Couldn't save that decision."));
+    }
+  };
 
   return (
     <Card className="flex flex-col gap-3" data-testid="supplier-bank">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[13.5px] font-medium text-ink">Bank account</h2>
-        {canManage && bank.isSuccess && (
+        {canManage && bank.isSuccess && !pending && (
           <Button variant="outline" size="sm" onClick={() => setOpen(true)} data-testid="supplier-bank-edit">
             {account ? "Change account" : "Add bank account"}
           </Button>
@@ -121,6 +132,27 @@ export function SupplierBankCard({ supplierId }: { supplierId: string }) {
         </p>
       ) : (
         <p className="text-[13px] text-ink-3">No bank account recorded.</p>
+      )}
+      {decideError && <Callout tone="critical">{decideError}</Callout>}
+      {pending && (
+        <Callout tone="warning" data-testid="supplier-bank-pending">
+          <span className="block font-medium">Waiting for approval</span>
+          <span className="block text-[12.5px]">
+            {pending.holderName}, {pending.bankName}, {pending.branchName} · <span className="font-mono">{pending.ifsc}</span> · ending <span className="font-mono tabular-nums">{pending.accountLast4}</span>. The account above stays in use until a second person approves.
+          </span>
+          <span className="mt-2 flex flex-wrap gap-2">
+            {pending.mine ? (
+              <Button variant="outline" size="sm" loading={decide.withdraw.isPending} onClick={() => void run(() => decide.withdraw.mutateAsync(pending.id ?? ""))} data-testid="supplier-bank-withdraw">Withdraw my request</Button>
+            ) : permissions.has("party.bank.approve") ? (
+              <>
+                <Button size="sm" loading={decide.approve.isPending} onClick={() => void run(() => decide.approve.mutateAsync(pending.id ?? ""))} data-testid="supplier-bank-approve">Approve</Button>
+                <Button variant="outline" size="sm" loading={decide.reject.isPending} onClick={() => void run(() => decide.reject.mutateAsync({ changeId: pending.id ?? "" }))} data-testid="supplier-bank-reject">Reject</Button>
+              </>
+            ) : (
+              <span className="text-[12.5px]">Someone with approval rights has to decide it.</span>
+            )}
+          </span>
+        </Callout>
       )}
     </Card>
   );

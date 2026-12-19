@@ -19,6 +19,9 @@ public interface PartyAdjustmentLedgerSource {
     /** Contra vouchers (they reduce what the customer owes) and interest notes (they add to it) made out to the customer, oldest first. */
     List<Posted> forCustomer(UUID tenantId, UUID customerId);
 
+    /** The same for many customers in one query (the credit limit list), keyed by customer id, oldest first. */
+    java.util.Map<UUID, List<Posted>> forCustomers(UUID tenantId, java.util.Collection<UUID> customerIds);
+
     /** Contra vouchers of the same business in its supplier role (they reduce what we owe), oldest first. */
     List<Posted> forSupplier(UUID tenantId, UUID supplierId);
 }

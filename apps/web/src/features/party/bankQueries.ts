@@ -18,3 +18,14 @@ export function useSaveSupplierBank(id: string) {
     onSettled: () => qc.invalidateQueries({ queryKey: keys.party.supplierBank(id) }),
   });
 }
+
+/** A second person decides a waiting change (PTY-20). The maker can only withdraw. */
+export function useDecideBankChange(id: string) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: keys.party.supplierBank(id) });
+  return {
+    approve: useMutation({ mutationFn: (changeId: string) => api.post("/api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/approve", { params: { supplierId: id, changeId } }), onSettled: done }),
+    reject: useMutation({ mutationFn: ({ changeId, note }: { changeId: string; note?: string }) => api.post("/api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/reject", { params: { supplierId: id, changeId }, body: { note } }), onSettled: done }),
+    withdraw: useMutation({ mutationFn: (changeId: string) => api.post("/api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/withdraw", { params: { supplierId: id, changeId } }), onSettled: done }),
+  };
+}
