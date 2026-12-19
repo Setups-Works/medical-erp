@@ -1960,7 +1960,63 @@ const warehouseHandlers = [
       return HttpResponse.json({ items: rows.slice(page * size, page * size + size), page, size, total: rows.length, totalPages: Math.ceil(rows.length / size) });
     }),
   ),
+  // ---- stock by location (MKT-06): one demo batch in the head office, split over warehouses by moves
+  http.get(
+    `${API}/stock/locations`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      seedWarehouseDemo();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").toLowerCase();
+      const lines = locationLines().filter(
+        (l) =>
+          (!p.get("branchId") || l.branchId === p.get("branchId")) &&
+          (!p.get("warehouseId") || l.warehouseId === p.get("warehouseId")) &&
+          (p.get("unassigned") !== "true" || !l.warehouseId) &&
+          (!q || l.itemName.toLowerCase().includes(q) || l.batchNo.toLowerCase().includes(q)),
+      );
+      const totals = [...new Set(locationLines().map((l) => l.warehouseId ?? ""))].map((id) => {
+        const rows = locationLines().filter((l) => (l.warehouseId ?? "") === id);
+        return { warehouseId: id || undefined, warehouseCode: rows[0]?.warehouseCode, warehouseName: rows[0]?.warehouseName, qty: rows.reduce((n, r) => n + Number(r.qty), 0).toFixed(4), batches: rows.length };
+      });
+      const size = Number(p.get("size") ?? 25);
+      const page = Number(p.get("page") ?? 0);
+      return HttpResponse.json({ items: lines.slice(page * size, page * size + size), page, size, totalItems: lines.length, totalPages: Math.ceil(lines.length / size), totals });
+    }),
+  ),
+  http.post(
+    `${API}/stock/location-moves`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.location.manage")) return denied();
+      seedWarehouseDemo();
+      const b = await body(request);
+      const qty = str(b.qty) ?? "";
+      if (!/^[0-9]{1,14}(\.[0-9]{1,4})?$/.test(qty) || Number(qty) <= 0) return invalid("COMMON_VALIDATION_FAILED", "Use a number above 0 with up to 4 decimals.");
+      const from = str(b.fromWarehouseId) ?? null;
+      const to = str(b.toWarehouseId) ?? null;
+      if (from === to) return problem(422, "INVENTORY_LOCATION_SAME", "Choose two different locations.");
+      if (b.batchId !== DEMO_LOCATION_BATCH.id) return problem(404, "INVENTORY_BATCH_NOT_FOUND", "That batch doesn't exist.");
+      const target = to ? mockWarehouses.find((w) => w.id === to) : undefined;
+      if (to && !target) return problem(404, "INVENTORY_LOCATION_NOT_FOUND", "That warehouse doesn't exist.");
+      if (target && !target.active) return problem(422, "INVENTORY_LOCATION_INACTIVE", `Warehouse ${target.name} is inactive. Choose an active one.`);
+      const have = locationQty(from);
+      if (Number(qty) > have) return problem(409, "INVENTORY_LOCATION_INSUFFICIENT", `Batch ${DEMO_LOCATION_BATCH.batchNo} has only ${have.toFixed(4)} in that location.`);
+      mockLocationDeltas.push({ warehouseId: from, delta: -Number(qty) }, { warehouseId: to, delta: Number(qty) });
+      return HttpResponse.json({ id: newId(), branchId: DEMO_LOCATION_BATCH.branchId, batchId: DEMO_LOCATION_BATCH.id, batchNo: DEMO_LOCATION_BATCH.batchNo, fromWarehouseId: from ?? undefined, toWarehouseId: to ?? undefined, qty: Number(qty).toFixed(4), createdAt: new Date().toISOString() }, { status: 201 });
+    }),
+  ),
 ];
+// One demo batch (10 units, head office) whose stock the moves split over the head office's warehouses. A reload resets it.
+const DEMO_LOCATION_BATCH = { id: "00000000-0000-4000-8000-00000000c001", branchId: "00000000-0000-4000-8000-000000000b01", branchName: "Head office", itemName: "Insulin Glargine 100 IU", itemCode: "INS-001", batchNo: "INS-1", qty: 10 };
+const mockLocationDeltas: { warehouseId: string | null; delta: number }[] = [];
+const locationQty = (warehouseId: string | null) => (warehouseId ? 0 : DEMO_LOCATION_BATCH.qty) + mockLocationDeltas.filter((d) => d.warehouseId === warehouseId).reduce((n, d) => n + d.delta, 0);
+function locationLines() {
+  const ids: (string | null)[] = [null, ...mockWarehouses.filter((w) => w.branchId === DEMO_LOCATION_BATCH.branchId).map((w) => w.id)];
+  return ids
+    .map((id) => ({ id, w: mockWarehouses.find((x) => x.id === id), qty: locationQty(id) }))
+    .filter((r) => r.qty > 0)
+    .map((r) => ({ batchId: DEMO_LOCATION_BATCH.id, batchNo: DEMO_LOCATION_BATCH.batchNo, expiryDate: stockDay(400), itemId: "00000000-0000-4000-8000-00000000c002", itemCode: DEMO_LOCATION_BATCH.itemCode, itemName: DEMO_LOCATION_BATCH.itemName, branchId: DEMO_LOCATION_BATCH.branchId, branchName: DEMO_LOCATION_BATCH.branchName, warehouseId: r.id ?? undefined, warehouseCode: r.w?.code, warehouseName: r.w?.name, coldRoom: r.w?.coldRoom ?? false, qty: r.qty.toFixed(4) }));
+}
 function checkStorage(b: Json, exceptId: string | undefined) {
   const name = str(b.name);
   if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");

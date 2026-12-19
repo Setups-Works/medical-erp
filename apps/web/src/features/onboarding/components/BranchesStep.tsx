@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { BranchDetails, BranchView, OnboardingOptions } from "@meno/api-client";
@@ -57,6 +58,15 @@ export function BranchesStep() {
                   </li>
                 ))}
               </ul>
+            )}
+            {list.length > 0 && (
+              <p className="text-[12.5px] text-ink-3" data-testid="branch-warehouses-hint">
+                Keep stock in more than one place? Add each branch&rsquo;s godown, cold room or display shelf in{" "}
+                <Link href="/inventory/warehouses" className="underline underline-offset-2">
+                  Warehouse management
+                </Link>
+                ; stock can then be moved between them.
+              </p>
             )}
             {showForm ? (
               <BranchFormView

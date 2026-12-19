@@ -113,6 +113,11 @@ export type ColdChainItem = S["ColdChainItem"];
 export type ColdChainPage = S["ColdChainPage"];
 // warehouses of a branch (MKT-06, CAT-27)
 export type Warehouse = S["Warehouse"];
+export type LocationStockPage = S["LocationStockPage"];
+export type LocationLine = S["LocationLine"];
+export type LocationTotal = S["LocationTotal"];
+export type LocationMoveRequest = S["LocationMoveRequest"];
+export type LocationMoveView = S["LocationMoveView"];
 export type WarehouseRequest = S["WarehouseRequest"];
 // drug classification (CAT-03)
 export type DrugSchedule = S["DrugSchedule"];

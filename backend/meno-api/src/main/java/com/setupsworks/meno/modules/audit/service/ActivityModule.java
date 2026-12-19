@@ -35,7 +35,7 @@ public enum ActivityModule {
     PURCHASING("Purchasing", EnumSet.of(AuditEntity.GOODS_RECEIPT, AuditEntity.PURCHASE_ORDER, AuditEntity.PURCHASE_INVOICE, AuditEntity.SHORT_BOOK, AuditEntity.SUPPLIER_CLAIM,
             AuditEntity.PURCHASE_RETURN,
             AuditEntity.FREE_QTY_SCHEME, AuditEntity.TRADE_SCHEME)),
-    INVENTORY("Inventory", EnumSet.of(AuditEntity.RACK, AuditEntity.STOCK_ADJUSTMENT,
+    INVENTORY("Inventory", EnumSet.of(AuditEntity.RACK, AuditEntity.STOCK_ADJUSTMENT, AuditEntity.STOCK_LOCATION_MOVE,
             AuditEntity.ITEM_BRANCH_SETTING, AuditEntity.STOCK_RECONCILIATION,
             AuditEntity.BATCH, AuditEntity.BATCH_CATEGORY)),
     DATA("Imports and files", EnumSet.of(AuditEntity.FILE, AuditEntity.IMPORT_JOB, AuditEntity.BULK_UPDATE_JOB,

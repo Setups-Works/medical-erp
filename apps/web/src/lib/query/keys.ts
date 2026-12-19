@@ -156,6 +156,8 @@ export const keys = {
   warehouses: {
     all: ["warehouses"] as const,
     list: (filter: Record<string, string | boolean | undefined>) => ["warehouses", "list", filter] as const,
+    // stock per location (inventory /api/v1/stock/locations, MKT-06)
+    stock: (filter: Record<string, string | boolean | undefined>, page: number) => ["warehouses", "stock", filter, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
