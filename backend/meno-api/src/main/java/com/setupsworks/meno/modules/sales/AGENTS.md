@@ -105,3 +105,11 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `TransporterDirectoryService` implements `party.api.TransporterDirectory` (`find(tenantId, id)`: name and active, any state; empty for another tenant's). The interface is in `party.api`, not `sales.api`, because `sales` already depends on `party::api` and the reverse would be a module cycle.
 - The party half of PTY-26 (default transporter, mode and vehicle type) is in `party`; see its AGENTS.md. `transporter` gained `unique (id, tenant_id)` for the party's composite foreign key.
 - NOT built: "used as default by N parties" on the list, using the defaults on GRN / delivery / e-way bill documents (those pages pre-fill later), e-way bill generation or filing, no sidebar row (Nitheesh's call).
+
+## Built: counter billing (`/sales/pos`, Hub BE #1298 / FE #1299, V202612191300)
+- `GET /api/v1/pos/options`, `GET /api/v1/pos/items`, `POST /api/v1/pos/quote`, `POST /api/v1/pos/bills` (Idempotency-Key). Permission `sales.bill.create`; a batch other than the first expiry also needs `sales.bill.fefo-override` and a reason, kept on the line.
+- The server prices the bill (`domain/PosMaths` on the shared `GstCalculator`); the client sends items, batches, quantities and discounts, never money except payments. Price comes from the batch, never above its MRP; GST rate from the item's HSN.
+- Stock goes through `inventory::api` `SaleStock` in the same transaction. The document number is taken last, so a refused bill leaves no gap.
+- `api/PrescriptionCheck` is implemented by `compliance` (it already depends on sales; sales must not depend on it).
+- Customer balances count only the CREDIT part of a counter bill (`SalesLedgerQueries`).
+- Known limits: counter sales are intra-state; loose quantity is held in packs at 4 decimals; no accounting posting.

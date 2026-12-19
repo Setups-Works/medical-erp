@@ -9389,6 +9389,78 @@ const HELD_ACTIONS = [{ key: "RESUME", available: false, reason: "Resuming a hel
 const heldDetail = (b: MockHeldBill) => ({ ...heldSummary(b), discardedAt: b.discardedAt, discardedById: b.discardedById, discardedByName: b.discardedByName, lines: b.lines, actions: HELD_ACTIONS });
 const heldReply = (b: MockHeldBill, status = 200) => HttpResponse.json(heldDetail(b), { status, headers: { ETag: `"${b.version}"` } });
 
+// Counter billing (/sales/pos): two synthetic medicines, priced in whole paise, MRP including GST.
+const POS_ITEMS = [
+  { id: "a1000000-0000-4000-8000-000000000001", name: "Feverfix 500", composition: "Paracetamol 500 mg", manufacturerName: "Acme Labs", barcode: "8901234567890", packLabel: "Strip of 10", unitsPerPack: "10", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
+    batches: [{ id: "b1000000-0000-4000-8000-000000000001", batchNo: "EARLY", expiryDate: "2027-06-30", mrp: "112.00", rate: "112.00", onHandQty: "10" }, { id: "b1000000-0000-4000-8000-000000000002", batchNo: "LATE", expiryDate: "2028-03-31", mrp: "112.00", rate: "112.00", onHandQty: "10" }] },
+  { id: "a1000000-0000-4000-8000-000000000002", name: "Coughaway Syrup", composition: "Dextromethorphan", manufacturerName: "Zenith Remedies", barcode: "8901234567906", packLabel: "Bottle 100 ml", unitsPerPack: "1", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
+    batches: [{ id: "b1000000-0000-4000-8000-000000000003", batchNo: "CA1", expiryDate: "2027-12-31", mrp: "84.00", rate: "84.00", onHandQty: "4" }] },
+];
+type PosMockBill = { branchId?: string; partyId?: string; customerName?: string; billDiscountPct?: string; lines: { itemId: string; batchId: string; qty?: string; looseQty?: string; discountPct?: string; fefoReason?: string }[]; payments?: { tender: string; amount: string }[] };
+const posPaise = (v: string) => {
+  const [r = "0", f = ""] = v.split(".");
+  return BigInt(r) * 100n + BigInt((f + "00").slice(0, 2));
+};
+const posText = (v: bigint) => `${v < 0n ? "-" : ""}${(v < 0n ? -v : v) / 100n}.${String((v < 0n ? -v : v) % 100n).padStart(2, "0")}`;
+const posRound = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);
+function posPrice(body: PosMockBill) {
+  const lines = [];
+  let sub = 0n, itemDisc = 0n, billDisc = 0n, taxableSum = 0n, gstSum = 0n, total = 0n;
+  for (const l of body.lines) {
+    const item = POS_ITEMS.find((i) => i.id === l.itemId);
+    const batch = item?.batches.find((b) => b.id === l.batchId);
+    if (!item || !batch) return { error: problem(422, "SALES_POS_BATCH_NOT_SELLABLE", "This batch can't be sold here.") };
+    const units = BigInt(item.unitsPerPack);
+    const qty = l.looseQty ?? l.qty ?? "0";
+    const gross = l.looseQty ? posRound(posPaise(batch.rate) * BigInt(qty), units) : posRound(posPaise(batch.rate) * posPaise(qty), 100n);
+    const packs = l.looseQty ? posRound(BigInt(qty) * 100n, units) : posPaise(qty);
+    if (packs > posPaise(batch.onHandQty)) return { error: problem(409, "INVENTORY_STOCK_SHORT", `Batch ${batch.batchNo} has only ${batch.onHandQty} left.`) };
+    const d = posRound(gross * posPaise(l.discountPct || "0"), 10000n);
+    const b = posRound((gross - d) * posPaise(body.billDiscountPct || "0"), 10000n);
+    const amount = gross - d - b;
+    const gst = amount - posRound(amount * 100n, 100n + BigInt(item.gstRate));
+    sub += gross; itemDisc += d; billDisc += b; taxableSum += amount - gst; gstSum += gst; total += amount;
+    lines.push({ itemId: item.id, batchId: batch.id, itemName: item.name, discount: posText(d), billDiscount: posText(b), taxable: posText(amount - gst), gstRate: item.gstRate, gst: posText(gst), cess: "0.00", total: posText(amount) });
+  }
+  const grand = posRound(total, 100n) * 100n;
+  const cgst = posRound(gstSum, 2n);
+  return { lines, grand, totals: { subTotal: posText(sub), itemDiscount: posText(itemDisc), billDiscount: posText(billDisc), taxable: posText(taxableSum), cgst: posText(cgst), sgst: posText(gstSum - cgst), igst: "0.00", cess: "0.00", roundOff: posText(grand - total), grandTotal: posText(grand) } };
+}
+const posBillsByKey = new Map<string, unknown>();
+const canBill = (user: MockUser) => permissionsOf(user).includes("sales.bill.create");
+const posHandlers = [
+  http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
+    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? "c1000000-0000-4000-8000-000000000001", label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "" })
+    : denied()))),
+  http.get(`${API}/pos/items`, withAuth(({ user, request }) => {
+    if (!canBill(user)) return denied();
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    if (q.length < 2) return problem(400, "SALES_POS_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const items = POS_ITEMS.filter((i) => `${i.name} ${i.composition} ${i.manufacturerName}`.toLowerCase().includes(q) || i.barcode === q)
+      .map(({ barcode, ...i }) => ({ ...i, discontinued: false, barcodeMatch: barcode === q }));
+    return HttpResponse.json({ items });
+  })),
+  http.post(`${API}/pos/quote`, withAuth(async ({ user, request }) => {
+    if (!canBill(user)) return denied();
+    const priced = posPrice((await request.json()) as PosMockBill);
+    return "error" in priced ? priced.error! : HttpResponse.json({ lines: priced.lines, totals: priced.totals });
+  })),
+  http.post(`${API}/pos/bills`, withAuth(async ({ user, request }) => {
+    if (!canBill(user)) return denied();
+    const key = request.headers.get("Idempotency-Key") ?? "";
+    if (posBillsByKey.has(key)) return HttpResponse.json(posBillsByKey.get(key) as object);
+    const body = (await request.json()) as PosMockBill;
+    const priced = posPrice(body);
+    if ("error" in priced) return priced.error!;
+    const tendered = (body.payments ?? []).reduce((sum, p) => sum + posPaise(p.amount), 0n);
+    if (tendered < priced.grand) return problem(400, "SALES_POS_UNDERPAID", "The payments are less than the bill.");
+    const labels = [...new Set((body.payments ?? []).map((p) => (p.tender === "CASH" ? "Cash" : p.tender === "UPI" ? "UPI" : p.tender)))].join(" + ");
+    const bill = { id: newId(), docNo: `INV/26-27/${String(posBillsByKey.size + 1).padStart(6, "0")}`, docDate: new Date().toISOString().slice(0, 10), grandTotal: posText(priced.grand), tendered: posText(tendered), changeDue: posText(tendered - priced.grand), paymentLabel: labels, replayed: false };
+    posBillsByKey.set(key, bill);
+    return HttpResponse.json(bill, { status: 201 });
+  })),
+];
+
 const heldBillHandlers = [
   http.get(
     `${API}/sales/held-bills`,
@@ -10920,6 +10992,7 @@ const creditHandlers = [
   ),
 ];
 export const builtHandlers = [
+  ...posHandlers,
   ...purchaseImportHandlers,
   ...shortcutHandlers,
   // before the item routes: /items/search must not be read as /items/:id

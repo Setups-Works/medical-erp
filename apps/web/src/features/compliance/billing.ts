@@ -9,7 +9,7 @@ export const BILLING_INVOICE_VIEW = "sales.invoice.view";
 export const BILLING_MIN_SEARCH = 2;
 
 /** Said in plain words on the page, because nothing here can stop a sale (counter billing is a later page). */
-export const BILLING_NOT_BUILT_BANNER = "Counter billing is not built yet, so a sale is not stopped when a prescription is missing. The check is ready: this page uses it before you link a sale, and counter billing will call it before posting.";
+export const BILLING_NOT_BUILT_BANNER = "The billing counter asks for a prescription where one is needed. Bill this prescription at the counter, or link a sale that was already made.";
 
 /** What this page does not do, shown so nobody assumes it does. Each line waits for billing or for a confirmed rule. */
 export const BILLING_NOT_BUILT: readonly string[] = [

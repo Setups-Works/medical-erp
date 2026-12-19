@@ -631,3 +631,13 @@ export type SecurityReviewSummary = S["SecurityReviewSummary"];
 export type SecurityRule = S["SecurityRule"];
 export type SecuritySetting = S["SecuritySetting"];
 export type SecuritySeverity = S["SecuritySeverity"];
+// counter billing (/sales/pos, sales /api/v1/pos)
+export type PosOptions = S["PosOptions"];
+export type PosItems = S["PosItems"];
+export type PosItem = S["PosItem"];
+export type PosQuote = S["PosQuote"];
+export type PosTotals = S["PosTotals"];
+export type PosBill = S["PosBill"];
+export type PosBillRequest = S["PosBillRequest"];
+export type PosLineRequest = S["PosLineRequest"];
+export type PosPaymentRequest = S["PosPaymentRequest"];

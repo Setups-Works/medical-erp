@@ -295,6 +295,8 @@ tags:
 - description: "Record payments to suppliers, allocate them to bills, track cheques\
     \ and reverse a wrong payment."
   name: Supplier payments
+- description: "Find medicines and batches, price a bill and post it."
+  name: Counter billing
 - description: "Email, SMS and WhatsApp as extra channels for alerts, per role or\
     \ per person."
   name: Notification channels
@@ -15269,6 +15271,116 @@ paths:
       summary: "Change a limit (CERT-In hours, log retention, VAPT interval)"
       tags:
       - Platform security
+  /api/v1/pos/bills:
+    post:
+      operationId: posPost
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PosBillRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosBill"
+          description: "The same Idempotency-Key again: the earlier bill"
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosBill"
+          description: Posted
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosBill"
+          description: SALES_POS_* or a prescription / credit rule
+      summary: "Post a counter bill: invoice, payments and stock in one transaction"
+      tags:
+      - Counter billing
+  /api/v1/pos/items:
+    get:
+      description: "By name, brand, generic name, salt, manufacturer, code or barcode."
+      operationId: posItems
+      parameters:
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosItems"
+          description: Up to 10 medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosItems"
+          description: SALES_POS_SEARCH_TOO_SHORT
+      summary: "Medicines with their sellable batches, first expiry first"
+      tags:
+      - Counter billing
+  /api/v1/pos/options:
+    get:
+      operationId: posOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosOptions"
+          description: The options
+      summary: "Branches, payment modes and counter settings for the billing screen"
+      tags:
+      - Counter billing
+  /api/v1/pos/quote:
+    post:
+      operationId: posQuote
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PosBillRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosQuote"
+          description: Lines and totals
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosQuote"
+          description: "SALES_POS_* (batch, stock, discount, tax or MRP rule)"
+      summary: Price a bill without saving it
+      tags:
+      - Counter billing
   /api/v1/prescriptions:
     get:
       operationId: list_7
@@ -36841,6 +36953,271 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    PosBatch:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+        onHandQty:
+          type: string
+        rate:
+          type: string
+    PosBill:
+      type: object
+      properties:
+        changeDue:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        paymentLabel:
+          type: string
+        replayed:
+          type: boolean
+        tendered:
+          type: string
+    PosBillRequest:
+      type: object
+      properties:
+        billDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        branchId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosLineRequest"
+          maxItems: 100
+          minItems: 0
+        partyId:
+          type: string
+          format: uuid
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosPaymentRequest"
+          maxItems: 10
+          minItems: 0
+        prescriptionId:
+          type: string
+          format: uuid
+      required:
+      - lines
+    PosItem:
+      type: object
+      properties:
+        barcodeMatch:
+          type: boolean
+        batches:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosBatch"
+        code:
+          type: string
+        composition:
+          type: string
+        discontinued:
+          type: boolean
+        genericName:
+          type: string
+        gstRate:
+          type: string
+        hsnCode:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        schedule:
+          type: string
+        unitsPerPack:
+          type: string
+    PosItems:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosItem"
+    PosLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        fefoReason:
+          type: string
+          maxLength: 200
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        looseQty:
+          type: string
+          maxLength: 10
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - batchId
+      - itemId
+    PosLineView:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        billDiscount:
+          type: string
+        cess:
+          type: string
+        discount:
+          type: string
+        discountPct:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        gst:
+          type: string
+        gstRate:
+          type: string
+        hsnCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        looseQty:
+          type: string
+        manufacturerName:
+          type: string
+        mrp:
+          type: string
+        packLabel:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        schedule:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    PosOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    PosOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosOption"
+        fefoOverride:
+          type: boolean
+        looseSale:
+          type: boolean
+        maxDiscountPct:
+          type: string
+        tenders:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosOption"
+        upiId:
+          type: string
+    PosPaymentRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 14
+          minLength: 0
+        reference:
+          type: string
+          maxLength: 40
+          minLength: 0
+        tender:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - amount
+      - tender
+    PosQuote:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosLineView"
+        totals:
+          $ref: "#/components/schemas/PosTotals"
+    PosTotals:
+      type: object
+      properties:
+        billDiscount:
+          type: string
+        cess:
+          type: string
+        cgst:
+          type: string
+        grandTotal:
+          type: string
+        igst:
+          type: string
+        itemDiscount:
+          type: string
+        roundOff:
+          type: string
+        sgst:
+          type: string
+        subTotal:
+          type: string
+        taxable:
           type: string
     PracticeSessionView:
       type: object
