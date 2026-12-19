@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { isApiError } from "@meno/api-client";
 import { Button, Callout, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, formatCount, formatMoney } from "@meno/ui";
 import { salesInvoiceFilter } from "@meno/validation";
@@ -122,6 +123,11 @@ export function SalesInvoicesScreen() {
       <section className="flex flex-col gap-2" aria-label="Invoice actions" data-testid="si-actions">
         <h2 className="text-[13px] font-medium text-ink">Invoice actions</h2>
         <ul className="flex flex-col gap-2">
+          <li>
+            <Link href="/sales/invoices/new" className="inline-flex h-9 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover">
+              New invoice
+            </Link>
+          </li>
           {(data?.actions ?? []).map((a) => (
             <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`si-action-${(a.key ?? "").toLowerCase()}`}>
               <Button variant="outline" size="sm" disabled={!a.available}>

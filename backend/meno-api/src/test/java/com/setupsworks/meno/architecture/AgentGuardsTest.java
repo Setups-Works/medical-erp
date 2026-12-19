@@ -53,6 +53,7 @@ class AgentGuardsTest {
             Map.entry("identity.service.MobileVerificationService", "OTP send / verify; no tenant data changes besides the verified flag (follow-up)"),
             Map.entry("auth.service.PasswordResetService", "the reset itself is audited by identity PasswordAccountService"),
             Map.entry("tenancy.service.TenantService", "creates the tenant row at sign-up (follow-up with SignupService)"),
+            Map.entry("reporting.service.PaymentReminderRunner", "reads open bills and hands them to party, which sends and records the notices; it writes nothing itself"),
             Map.entry("party.service.LicenceReminderService", "sends notices and remembers which were sent; no business record changes"),
             Map.entry("reporting.service.CustomerHistoryService", "read-only history page; its prescriptions() call is writable only because the compliance facade appends the access event and audit entry per prescription shown"),
             Map.entry("platform.service.PlatformAuthService", "MENO staff realm, not tenant data"),

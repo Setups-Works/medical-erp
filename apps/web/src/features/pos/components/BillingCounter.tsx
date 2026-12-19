@@ -5,13 +5,14 @@ import { useSearchParams } from "next/navigation";
 import type { PosBill, PosOptions } from "@meno/api-client";
 import type { PosLineColumn } from "@meno/validation";
 import { Button, Callout, Field, Input, Select, formatMoney } from "@meno/ui";
-import { useCustomers } from "@/features/party/queries";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { problemMessage } from "@/lib/problem";
 import { billBody, canSellLoose, validPct, type CartLine } from "../cart";
 import { usePosQuote, usePostBill } from "../queries";
 import { PaymentDialog, type Payment } from "./PaymentDialog";
+import { PosCustomerPicker } from "./PosCustomerPicker";
 import { PosLineGrid } from "./PosLineGrid";
 import { PosSearch } from "./PosSearch";
 import { PosTotals } from "./PosTotals";
@@ -24,7 +25,9 @@ export function BillingCounter({ branchId, options, columns }: { branchId: strin
   const [current, setCurrent] = useState("");
   const [discount, setDiscount] = useState("");
   const [customer, setCustomer] = useState({ id: "", name: "" });
-  const [customerText, setCustomerText] = useState("");
+  // Bumped when a bill is saved or cleared, so the picker forgets its customer too.
+  const [round, setRound] = useState(0);
+  const permissions = usePermissions();
   const [paying, setPaying] = useState(false);
   const [done, setDone] = useState<PosBill | null>(null);
   const key = useIdempotencyKey();
@@ -38,10 +41,6 @@ export function BillingCounter({ branchId, options, columns }: { branchId: strin
   const quoteBody = debounced === JSON.stringify(body) ? body : null;
   const quote = usePosQuote(quoteBody);
   const fresh = body !== null && quoteBody !== null && quote.data && !quote.isFetching && !quote.isError;
-
-  const typed = useDebouncedValue(customerText.trim(), 200);
-  const found = useCustomers({ q: typed, active: true }, 0);
-  const matches = typed.length >= 2 && !customer.id ? (found.data?.items ?? []).slice(0, 5) : [];
 
   const change = (next: CartLine[]) => {
     setLines(next);
@@ -66,7 +65,7 @@ export function BillingCounter({ branchId, options, columns }: { branchId: strin
     change([]);
     setDiscount("");
     setCustomer({ id: "", name: "" });
-    setCustomerText("");
+    setRound((n) => n + 1);
   };
 
   const save = async (payments: Payment[]) => {
@@ -136,29 +135,13 @@ export function BillingCounter({ branchId, options, columns }: { branchId: strin
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
-        <Field label="Customer" hint="Search a saved customer, or type a walk-in name.">
-          <Input
-            value={customer.id ? customer.name : customerText}
-            maxLength={200}
-            readOnly={Boolean(customer.id)}
-            onChange={(e) => {
-              setCustomerText(e.target.value);
-              setCustomer({ id: "", name: e.target.value });
-            }}
-            data-testid="pos-customer"
-          />
-        </Field>
-        {customer.id && <Button variant="outline" size="sm" onClick={() => { setCustomer({ id: "", name: "" }); setCustomerText(""); }}>Clear customer</Button>}
-        {matches.length > 0 && (
-          <ul className="rounded-panel border border-line bg-raised" aria-label="Matching customers">
-            {matches.map((c) => (
-              <li key={c.id}>
-                <Button variant="ghost" size="sm" className="w-full justify-start" onClick={() => { setCustomer({ id: c.id!, name: c.name ?? "" }); setCustomerText(""); }}>
-                  {c.name}
-                </Button>
-              </li>
-            ))}
-          </ul>
+        {permissions.has("party.customer.view") && (
+          <PosCustomerPicker key={round} onPick={(c) => { setCustomer(c ?? { id: "", name: "" }); key.reset(); }} />
+        )}
+        {!customer.id && (
+          <Field label="Walk-in name (optional)">
+            <Input value={customer.name} maxLength={200} onChange={(e) => { setCustomer({ id: "", name: e.target.value }); key.reset(); }} data-testid="pos-walk-in-name" />
+          </Field>
         )}
         <Field label="Bill discount % (F8)" error={validPct(discount) ? undefined : "Enter 0 to 100, up to 2 decimals."}>
           <Input ref={billDiscount} inputMode="decimal" className="text-right font-mono" value={discount} onChange={(e) => { setDiscount(e.target.value.trim()); key.reset(); }} data-testid="pos-bill-discount" />

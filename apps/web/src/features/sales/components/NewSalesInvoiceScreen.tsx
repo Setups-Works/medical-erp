@@ -1,0 +1,226 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useFieldArray, Controller } from "react-hook-form";
+import { Button, Callout, Card, Checkbox, Field, Input, PageHeader, Select } from "@meno/ui";
+import { salesInvoiceCreate, type SalesInvoiceCreateValues } from "@meno/validation";
+import { useBranches } from "@/features/branches/queries";
+import { usePickBatches } from "@/features/inventory/queries";
+import { useCustomers } from "@/features/party/queries";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
+import { usePermissions } from "@/hooks/usePermissions";
+import { problemMessage } from "@/lib/problem";
+import {
+  useCreateSalesInvoice,
+  usePostSalesInvoice,
+  useSalesPrintOptions,
+} from "../queries";
+
+const SALE_TYPES = [
+  { value: "RETAIL", label: "Retail" },
+  { value: "WHOLESALE", label: "Wholesale" },
+];
+
+export function NewSalesInvoiceScreen() {
+  const router = useRouter();
+  const permissions = usePermissions();
+  const branches = useBranches(undefined, 0);
+  const printOptions = useSalesPrintOptions();
+  const customers = useCustomers({ q: "", active: true }, 0);
+  const create = useCreateSalesInvoice();
+  const idempotency = useIdempotencyKey();
+  const post = usePostSalesInvoice();
+  const [batchSearch, setBatchSearch] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const form = useForm<SalesInvoiceCreateValues>({
+    resolver: zodResolver(salesInvoiceCreate),
+    defaultValues: {
+      partyId: "",
+      branchId: "",
+      saleType: "RETAIL",
+      paymentMode: "",
+      printTemplate: "A4",
+      compositionScheme: false,
+      tcsPct: "",
+      tcsAmount: "",
+      tdsPct: "",
+      tdsAmount: "",
+      lines: [{ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "" }],
+    },
+  });
+  const branchId = form.watch("branchId");
+  const batches = usePickBatches(
+    batchSearch.trim().length >= 2 ? batchSearch : undefined,
+    branchId || undefined,
+    0,
+  );
+  const lines = useFieldArray({ control: form.control, name: "lines" });
+  const canCreate = permissions.has("sales.invoice.create");
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      const result = await create.mutateAsync({
+        idempotencyKey: idempotency.get(),
+        body: {
+          partyId: values.partyId || undefined,
+          branchId: values.branchId,
+          saleType: values.saleType,
+          paymentMode: values.paymentMode || undefined,
+          printTemplate: values.printTemplate,
+          compositionScheme: values.compositionScheme,
+          tcsPct: values.tcsPct || undefined,
+          tcsAmount: values.tcsAmount || undefined,
+          tdsPct: values.tdsPct || undefined,
+          tdsAmount: values.tdsAmount || undefined,
+          lines: values.lines.map((line) => ({
+            itemId: line.itemId,
+            batchId: line.batchId,
+            qty: line.qty,
+            discountPct: line.discountPct || undefined,
+            cashDiscountPct: line.cashDiscountPct || undefined,
+            specialDiscountPct: line.specialDiscountPct || undefined,
+          })),
+        },
+      });
+      const id = (result as { id: string }).id;
+      await post.mutateAsync({ id, version: 0 });
+      idempotency.reset();
+      router.push(`/sales/invoices/detail?id=${encodeURIComponent(id)}`);
+    } catch (error) {
+      setFormError(problemMessage(error, "Couldn't create or post this invoice."));
+    }
+  });
+
+  if (!permissions.isPending && !canCreate) {
+    return (
+      <div className="flex flex-col gap-4" data-testid="new-invoice-denied">
+        <PageHeader eyebrow="Sales" title="New sales invoice" description="Create and post a sales invoice." />
+        <Callout tone="warning">You don&rsquo;t have permission to create sales invoices.</Callout>
+      </div>
+    );
+  }
+
+  const partyOptions = [
+    { value: "", label: "Walk-in / no party" },
+    ...(customers.data?.items ?? []).map((party: { id?: string; name?: string }) => ({
+      value: party.id ?? "",
+      label: party.name ?? "",
+    })),
+  ];
+  const templateOptions = (printOptions.data ?? []).map((template) => ({
+    value: template.code,
+    label: `${template.name} (${template.paperSize})`,
+  }));
+  const branchOptions = (branches.data?.items ?? []).map((branch: { id?: string; name?: string }) => ({
+    value: branch.id ?? "",
+    label: branch.name ?? "",
+  }));
+  const batchRows = (batches.data?.items ?? []) as Array<{
+    batchId?: string;
+    itemId?: string;
+    itemName?: string;
+    batchNo?: string;
+    mrp?: string;
+    qty?: string;
+  }>;
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5" data-testid="new-invoice">
+      <PageHeader eyebrow="Sales" title="New sales invoice" description="Create a retail or wholesale invoice, post it and print in the selected format." />
+      {formError && <Callout tone="critical">{formError}</Callout>}
+
+      <Card className="grid gap-4 sm:grid-cols-2">
+        <Field label="Branch" error={form.formState.errors.branchId?.message}>
+          <Controller control={form.control} name="branchId" render={({ field }) => (
+            <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={branchOptions} placeholder="Choose a branch" />
+          )} />
+        </Field>
+        <Field label="Party / customer">
+          <Controller control={form.control} name="partyId" render={({ field }) => (
+            <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={partyOptions} />
+          )} />
+        </Field>
+        <Field label="Sale type">
+          <Controller control={form.control} name="saleType" render={({ field }) => (
+            <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={SALE_TYPES} />
+          )} />
+        </Field>
+        <Field label="Payment mode">
+          <Input maxLength={50} placeholder="Cash, credit, UPI…" {...form.register("paymentMode")} />
+        </Field>
+        <Field label="Print template" error={form.formState.errors.printTemplate?.message}>
+          <Controller control={form.control} name="printTemplate" render={({ field }) => (
+            <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={templateOptions} />
+          )} />
+        </Field>
+      </Card>
+
+      <Card className="flex flex-col gap-3">
+        <h2 className="text-[14px] font-medium text-ink">Tax options</h2>
+        <label className="flex items-center gap-2 text-[13.5px] text-ink">
+          <Checkbox {...form.register("compositionScheme")} />
+          Composition scheme — bill of supply (OFF by default)
+        </label>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="TCS %"><Input inputMode="decimal" {...form.register("tcsPct")} /></Field>
+          <Field label="TCS amount"><Input inputMode="decimal" {...form.register("tcsAmount")} /></Field>
+          <Field label="TDS %"><Input inputMode="decimal" {...form.register("tdsPct")} /></Field>
+          <Field label="TDS amount"><Input inputMode="decimal" {...form.register("tdsAmount")} /></Field>
+        </div>
+      </Card>
+
+      <Card className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[14px] font-medium text-ink">Lines</h2>
+          <Button type="button" variant="outline" size="sm" onClick={() => lines.append({ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "" })}>
+            Add line
+          </Button>
+        </div>
+        {branchId && (
+          <Field label="Search stock batch" hint="Search by medicine, code or batch number.">
+            <Input value={batchSearch} onChange={(event) => setBatchSearch(event.target.value)} placeholder="Type at least 2 characters" />
+          </Field>
+        )}
+        {lines.fields.map((line, index) => (
+          <div key={line.id} className="grid gap-3 border-t border-line pt-3 sm:grid-cols-6">
+            <Field label="Batch" error={form.formState.errors.lines?.[index]?.batchId?.message} className="sm:col-span-2">
+              <Select
+                value={form.watch(`lines.${index}.batchId`) || ""}
+                onValueChange={(batchId) => {
+                  const batch = batchRows.find((row) => row.batchId === batchId);
+                  form.setValue(`lines.${index}.batchId`, batchId, { shouldDirty: true });
+                  if (batch?.itemId) form.setValue(`lines.${index}.itemId`, batch.itemId, { shouldDirty: true });
+                }}
+                options={batchRows.map((batch) => ({
+                  value: batch.batchId ?? "",
+                  label: `${batch.itemName ?? "Medicine"} · ${batch.batchNo ?? ""} · ₹${batch.mrp ?? "0"} · stock ${batch.qty ?? "0"}`,
+                }))}
+                placeholder={branchId ? "Choose batch" : "Choose branch first"}
+                disabled={!branchId}
+              />
+            </Field>
+            <Field label="Quantity" error={form.formState.errors.lines?.[index]?.qty?.message}>
+              <Input inputMode="decimal" {...form.register(`lines.${index}.qty`)} />
+            </Field>
+            <Field label="Discount %"><Input inputMode="decimal" {...form.register(`lines.${index}.discountPct`)} /></Field>
+            <Field label="Cash %"><Input inputMode="decimal" {...form.register(`lines.${index}.cashDiscountPct`)} /></Field>
+            <Field label="Special %"><Input inputMode="decimal" {...form.register(`lines.${index}.specialDiscountPct`)} /></Field>
+            <Button type="button" variant="outline" size="sm" className="self-end" disabled={lines.fields.length === 1} onClick={() => lines.remove(index)}>
+              Remove
+            </Button>
+          </div>
+        ))}
+      </Card>
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link href="/sales/invoices" className="inline-flex h-9 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink">Cancel</Link>
+        <Button type="submit" loading={create.isPending || post.isPending} disabled={!canCreate}>Create and post</Button>
+      </div>
+    </form>
+  );
+}

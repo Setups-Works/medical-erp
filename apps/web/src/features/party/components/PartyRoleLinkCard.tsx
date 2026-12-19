@@ -8,6 +8,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomers, useSuppliers } from "../queries";
+import { ContraPanel } from "./ContraPanel";
 import { useCreateRoleLink, useNetPosition, useRemoveRoleLink, useRoleLink } from "../linkQueries";
 
 /**
@@ -46,6 +47,7 @@ export function PartyRoleLinkCard({ id, customer }: { id: string; customer: bool
               <span className="text-[12px] text-ink-3">{net.data.note}</span>
             </div>
           )}
+          {net.data && <ContraPanel customerId={l.customerId ?? ""} partyId={id} />}
           {canManage && <Button variant="ghost" size="sm" className="self-start" loading={remove.isPending} onClick={() => remove.mutate(l.id ?? "")} data-testid="role-unlink">Unlink</Button>}
         </>
       ) : (

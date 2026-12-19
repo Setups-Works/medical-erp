@@ -280,9 +280,14 @@ export const keys = {
     customerOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "customer-outstanding", id, filter, page] as const,
     customerHealth: (id: string) => ["party", "customer-health", id] as const,
     interest: (id: string) => ["party", "interest", id] as const,
+    tax: (id: string) => ["party", "tax", id] as const,
+    reminders: (id: string) => ["party", "reminders", id] as const,
+    msmePayables: ["party", "msme-payables"] as const,
     interestReport: (id: string) => ["party", "interest-report", id] as const,
     roleLink: (id: string) => ["party", "role-link", id] as const,
     netPosition: (id: string) => ["party", "net-position", id] as const,
+    adjustments: (kind: string, customerId: string) => ["party", "adjustments", kind, customerId] as const,
+    contraAvailable: (id: string) => ["party", "contra-available", id] as const,
     salesSetup: (id: string) => ["party", "sales-setup", id] as const,
     supplierBank: (id: string) => ["party", "supplier-bank", id] as const,
     customer: (id: string) => ["party", "customer", id] as const,
@@ -346,6 +351,7 @@ export const keys = {
     options: ["pos", "options"] as const,
     items: (branchId: string, q: string) => ["pos", "items", branchId, q] as const,
     quote: (bill: unknown) => ["pos", "quote", bill] as const,
+    saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
   },
   sales: {
     all: ["sales"] as const,
@@ -353,6 +359,7 @@ export const keys = {
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
     invoice: (id: string) => ["sales", "invoice", id] as const,
+    printOptions: ["sales", "print-options"] as const,
     // sales returns history (returns /api/v1/sales-returns, RET-01)
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,

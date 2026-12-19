@@ -419,6 +419,7 @@ export type BankAccountUpdateRequest = S["BankAccountUpdateRequest"];
 export type NewBankAccountRequest = S["NewBankAccountRequest"];
 export type SupplierBank = S["SupplierBank"];
 export type SupplierBankRequest = S["SupplierBankRequest"];
+export type PartyTaxRequest = S["PartyTaxRequest"];
 export type DiscountItemRow = S["DiscountItemRow"];
 export type DiscountUserRow = S["DiscountUserRow"];
 export type BatchSalesRow = S["BatchSalesRow"];

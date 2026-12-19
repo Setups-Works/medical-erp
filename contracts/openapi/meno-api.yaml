@@ -65,6 +65,8 @@ tags:
   name: Salts
 - description: JPEG or PNG photos of a medicine.
   name: Medicine photos
+- description: When to remind about a party's bills.
+  name: Payment reminders
 - description: Headline numbers for a distributor.
   name: Wholesale dashboard
 - description: What a distributor agreed for a medicine between two dates.
@@ -113,6 +115,8 @@ tags:
   name: Medicine categories
 - description: "Chart of accounts, general ledger and trial balance."
   name: Books
+- description: Open bills to micro and small suppliers against the legal payment limit.
+  name: MSME payables
 - description: "Which invoices of one customer are still open, and how old they are."
   name: Customer outstanding
 - description: "What each role may do, permission by permission."
@@ -197,6 +201,8 @@ tags:
   name: Financial dashboard
 - description: Headline counter numbers for the retail dashboard.
   name: Retail dashboard
+- description: "PAN, TDS, related party and MSME details."
+  name: Party tax details
 - description: "Current stock per medicine, its batches and its movement history."
   name: Stock
 - description: "What is owed by one customer: posted sales invoices and credit notes."
@@ -277,6 +283,10 @@ tags:
   name: Settings
 - description: "Record, approve, reject and cancel manual stock changes."
   name: Stock adjustments
+- description: "Contra vouchers for a business that is both customer and supplier,\
+    \ and interest debit notes on overdue invoices. Both are off until their setting\
+    \ is on; a posted document is only reversed."
+  name: Party adjustments
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
 - description: "Default transporter, transport mode and vehicle type of one supplier\
@@ -484,6 +494,202 @@ paths:
       summary: "Total opening debits and credits, and their difference"
       tags:
       - Opening balances
+  /api/v1/accounting/party-adjustments:
+    get:
+      description: Up to 200. Needs accounting.adjustment.view.
+      operationId: list_14
+      parameters:
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          pattern: CONTRA|INTEREST_NOTE
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustmentList"
+          description: The documents
+      summary: "Contra vouchers and interest notes, newest first"
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/contra:
+    post:
+      description: "Dr the supplier's ledger, Cr the customer's. Idempotency-Key replays\
+        \ return the first voucher with 200."
+      operationId: contra
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContraRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: Posted
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: ACCOUNTING_CONTRA_NOT_LINKED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: "ACCOUNTING_CONTRA_OFF, ACCOUNTING_CONTRA_EXCEEDS, ACCOUNTING_AMOUNT_INVALID,\
+            \ ACCOUNTING_DATE_INVALID, ACCOUNTING_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Post a contra voucher
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/contra-available:
+    get:
+      description: partyId is the customer or the supplier record.
+      operationId: available
+      parameters:
+      - in: query
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContraAvailable"
+          description: Both balances and what is left to set off
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContraAvailable"
+          description: ACCOUNTING_CONTRA_NOT_LINKED
+      summary: How much of a linked business's balances can still be set off
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/interest-notes:
+    post:
+      description: Charges the interest on overdue invoices that earlier notes have
+        not billed.
+      operationId: interestNote
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterestNoteRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: Posted
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: "ACCOUNTING_INTEREST_NOTE_OFF, ACCOUNTING_INTEREST_NOTHING_NEW,\
+            \ REPORTING_INTEREST_OFF, REPORTING_INTEREST_NOT_SET, ACCOUNTING_DATE_INVALID,\
+            \ ACCOUNTING_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Issue an interest debit note
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/{id}:
+    get:
+      operationId: get_16
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: The document
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: ACCOUNTING_ADJUSTMENT_NOT_FOUND (also another business's)
+      summary: One contra voucher or interest note
+      tags:
+      - Party adjustments
+  /api/v1/accounting/party-adjustments/{id}/reverse:
+    post:
+      description: "Posts the mirror voucher; the document stays, marked reversed."
+      operationId: reverse
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReverseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: The reversed document
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyAdjustment"
+          description: ACCOUNTING_ADJUSTMENT_REVERSED
+      summary: Reverse a contra voucher or interest note
+      tags:
+      - Party adjustments
   /api/v1/accounting/trial-balance:
     get:
       operationId: trialBalance
@@ -1355,6 +1561,7 @@ paths:
           - MERGE
           - EXPORT
           - ACTIVATE
+          - POST
           - CLEAR
           - REVERSE
           - DELETE
@@ -1442,14 +1649,15 @@ paths:
           - DOCTOR
           - PHARMACIST
           - HELD_BILL
-          - SALES_INVOICE
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
+          - SALES_INVOICE
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
+          - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
       - in: query
@@ -1582,6 +1790,7 @@ paths:
           - MERGE
           - EXPORT
           - ACTIVATE
+          - POST
           - CLEAR
           - REVERSE
           - DELETE
@@ -1669,14 +1878,15 @@ paths:
           - DOCTOR
           - PHARMACIST
           - HELD_BILL
-          - SALES_INVOICE
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
+          - SALES_INVOICE
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
+          - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
       - in: query
@@ -3260,7 +3470,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_8
+      operationId: create_9
       requestBody:
         content:
           application/json:
@@ -6041,6 +6251,41 @@ paths:
       summary: One customer or retailer (Customer details)
       tags:
       - Customers
+  /api/v1/customers/{id}/sale-check:
+    get:
+      description: A GSTIN the GST portal last showed as cancelled or suspended gives
+        a warning; the sale is never blocked. Needs party.customer.view or sales.invoice.view.
+      operationId: saleCheck
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSaleCheck"
+          description: "gstStatus (ACTIVE, CANCELLED, SUSPENDED or empty when never\
+            \ checked) and the warning text, if any"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSaleCheck"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSaleCheck"
+          description: PARTY_CUSTOMER_NOT_FOUND (also another tenant's customer)
+      summary: What to warn about when this customer is chosen for a sale (PTY-15)
+      tags:
+      - Customers
   /api/v1/dashboard/finance:
     get:
       operationId: getFinanceDashboard
@@ -6964,7 +7209,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_8
+      operationId: list_9
       parameters:
       - in: query
         name: q
@@ -7037,7 +7282,7 @@ paths:
         \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
         \ active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: create_7
+      operationId: create_8
       requestBody:
         content:
           application/json:
@@ -7188,7 +7433,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_7
+      operationId: list_8
       parameters:
       - in: query
         name: status
@@ -7281,7 +7526,7 @@ paths:
         \ counts against their pending lines, oldest order first. Send an Idempotency-Key\
         \ (UUID): repeating the request with the same key returns the same note (200)\
         \ instead of a second one."
-      operationId: create_6
+      operationId: create_7
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -12359,6 +12604,99 @@ paths:
       summary: Set or clear the opening balance
       tags:
       - Party terms
+  /api/v1/parties/{id}/reminders:
+    delete:
+      description: "If-Match: the rule's version."
+      operationId: clearPartyReminders
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+        "409":
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+      summary: Remove the payment reminders
+      tags:
+      - Payment reminders
+    get:
+      description: ETag = the rule's version (0 while none).
+      operationId: getPartyReminders
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: "The rule, or none"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: PARTY_NOT_FOUND
+      summary: Payment reminders
+      tags:
+      - Payment reminders
+    put:
+      description: "Changing an existing rule needs If-Match: its version."
+      operationId: setPartyReminders
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyReminderRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: "PARTY_REMINDERS_OFF, PARTY_REMINDER_*"
+      summary: Set the payment reminders
+      tags:
+      - Payment reminders
   /api/v1/parties/{id}/role-link:
     get:
       operationId: getPartyRoleLink
@@ -12386,6 +12724,77 @@ paths:
       summary: The link a supplier or customer is in
       tags:
       - Party role links
+  /api/v1/parties/{id}/tax:
+    get:
+      description: ETag = the party's version.
+      operationId: getPartyTax
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: The details and the choices
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: PARTY_NOT_FOUND (also a doctor or another tenant's party)
+      summary: Income-tax and MSME details
+      tags:
+      - Party tax details
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyTax
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyTaxRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: "PARTY_PAN_INVALID, PARTY_PAN_GSTIN_MISMATCH, PARTY_TDS_SECTION_REQUIRED,\
+            \ PARTY_MSME_*, PARTY_UDYAM_INVALID"
+      summary: Set the income-tax and MSME details
+      tags:
+      - Party tax details
   /api/v1/parties/{id}/terms:
     get:
       description: ETag = the party's version.
@@ -14878,7 +15287,7 @@ paths:
       - Counter billing
   /api/v1/prescriptions:
     get:
-      operationId: list_6
+      operationId: list_7
       parameters:
       - in: query
         name: purpose
@@ -14953,7 +15362,7 @@ paths:
       tags:
       - Prescriptions
     post:
-      operationId: create_5
+      operationId: create_6
       requestBody:
         content:
           application/json:
@@ -15523,7 +15932,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_5
+      operationId: list_6
       parameters:
       - in: query
         name: status
@@ -15893,7 +16302,7 @@ paths:
         \ optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order\
         \ number or supplier name, 2+ characters), from / to (order date, inclusive).\
         \ Needs purchase.order.view."
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: status
@@ -15983,7 +16392,7 @@ paths:
         \ but the server stores what is sent. Send an Idempotency-Key (UUID): repeating\
         \ the request with the same key returns the same order (200) instead of a\
         \ second one."
-      operationId: create_4
+      operationId: create_5
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -16310,7 +16719,7 @@ paths:
         \ optional): status (DRAFT, POSTED, CANCELLED), supplierId, branchId, reason\
         \ (a code from /options), q (return number or supplier name, 2+ characters),\
         \ from / to (return date, inclusive). Needs returns.purchase.view."
-      operationId: list_3
+      operationId: list_4
       parameters:
       - in: query
         name: status
@@ -16405,7 +16814,7 @@ paths:
         \ line is a batch of that branch, once, for no more than it has on hand; the\
         \ rate is per unit before GST. Nothing leaves stock. Send an Idempotency-Key\
         \ (UUID): the same key returns the same return (200)."
-      operationId: create_3
+      operationId: create_4
       parameters:
       - in: header
         name: Idempotency-Key
@@ -17316,6 +17725,47 @@ paths:
       summary: "Discount given, user by user (page envelope)"
       tags:
       - Discount report
+  /api/v1/reports/msme-payables:
+    get:
+      description: Legal due date = bill date + the supplier's agreed days (at most
+        the tenant's limit) or the tenant's default. Worst first. Off until the tenant
+        turns on party.msme_tracking_enabled.
+      operationId: getMsmePayables
+      parameters:
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsmePayablesReport"
+          description: "The bills, totals and notes"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsmePayablesReport"
+          description: REPORT_MSME_ASOF_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsmePayablesReport"
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsmePayablesReport"
+          description: REPORT_MSME_OFF
+      summary: Open bills to micro and small suppliers and their legal due date
+      tags:
+      - MSME payables
   /api/v1/reports/purchase:
     get:
       description: "Newest invoice date first. from / to are inclusive dates on the\
@@ -18542,7 +18992,7 @@ paths:
         \ netTotal (POSTED returns only) and draftCount. actions lists what can be\
         \ done on the page (NEW_RETURN, available when the person has returns.sales.manage;\
         \ EXCHANGE, not built so available false with a reason). Needs returns.sales.view."
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: q
@@ -18647,7 +19097,7 @@ paths:
         \ Amounts are a pro-rated snapshot of the sold line. A draft is a record only:\
         \ no stock comes back, no credit note. Send an Idempotency-Key (UUID): the\
         \ same key returns the same return (200)."
-      operationId: create_2
+      operationId: create_3
       parameters:
       - in: header
         name: Idempotency-Key
@@ -19156,7 +19606,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_10
+      operationId: list_2
       parameters:
       - in: query
         name: q
@@ -19242,6 +19692,44 @@ paths:
       summary: Sales invoices (page envelope)
       tags:
       - Sales invoices
+    post:
+      operationId: create_2
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResult"
+          description: OK
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/print-options:
+    get:
+      operationId: printOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PrintTemplateOption"
+          description: OK
+      tags:
+      - Sales invoices
   /api/v1/sales/invoices/{id}:
     get:
       description: "A posted or cancelled invoice of the tenant: header, customer\
@@ -19285,6 +19773,30 @@ paths:
                 $ref: "#/components/schemas/SalesInvoiceDetail"
           description: SALES_INVOICE_NOT_FOUND
       summary: One sales invoice with its lines
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}/post:
+    post:
+      operationId: post
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDetail"
+          description: OK
       tags:
       - Sales invoices
   /api/v1/salts:
@@ -20576,7 +21088,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_9
+      operationId: list_10
       parameters:
       - in: query
         name: q
@@ -22766,6 +23278,145 @@ paths:
                 $ref: "#/components/schemas/SupplierBank"
           description: PAYMENT_VAULT_NOT_CONFIGURED
       summary: Add or replace the supplier's bank account
+      tags:
+      - Supplier bank account
+  /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/approve:
+    post:
+      description: "A different person from the one who asked, holding party.bank.approve."
+      operationId: approveSupplierBankChange
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: changeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: Approved; the account is replaced
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "COMMON_PERMISSION_DENIED, PAYMENT_BANK_SELF_APPROVAL"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "PAYMENT_BANK_CHANGE_CLOSED, PAYMENT_BANK_CHANGE_STALE"
+      summary: Approve a waiting bank change
+      tags:
+      - Supplier bank account
+  /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/reject:
+    post:
+      operationId: rejectSupplierBankChange
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: changeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankChangeDecision"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: Rejected; the account in use is unchanged
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "COMMON_PERMISSION_DENIED, PAYMENT_BANK_SELF_APPROVAL"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_CLOSED
+      summary: Reject a waiting bank change
+      tags:
+      - Supplier bank account
+  /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/withdraw:
+    post:
+      operationId: withdrawSupplierBankChange
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: changeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: Withdrawn
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "COMMON_PERMISSION_DENIED, PAYMENT_BANK_NOT_YOURS"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_CLOSED
+      summary: Withdraw your own waiting bank change
       tags:
       - Supplier bank account
   /api/v1/suppliers/{supplierId}/ledger:
@@ -25333,6 +25984,13 @@ components:
       required:
       - active
       - holderName
+    BankChangeDecision:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
     BannedDrug:
       type: object
       properties:
@@ -27471,6 +28129,53 @@ components:
             type: string
       required:
       - settings
+    ContraAvailable:
+      type: object
+      properties:
+        alreadySetOff:
+          type: string
+        asOf:
+          type: string
+          format: date
+        available:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        payable:
+          type: string
+        receivable:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+    ContraRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 20
+          minLength: 0
+        branchId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        narration:
+          type: string
+          maxLength: 200
+          minLength: 0
+        partyId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - partyId
     ContractRequest:
       type: object
       properties:
@@ -27727,6 +28432,85 @@ components:
       - earlyAccessEnabled
       - enabled
       - name
+    CreateInvoiceRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        compositionScheme:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateLineRequest"
+          maxItems: 500
+          minItems: 0
+        partyId:
+          type: string
+          format: uuid
+        paymentMode:
+          type: string
+          maxLength: 50
+          minLength: 0
+        printTemplate:
+          type: string
+          maxLength: 30
+          minLength: 0
+        saleType:
+          type: string
+          maxLength: 10
+          minLength: 0
+        tcsAmount:
+          type: string
+          maxLength: 12
+          minLength: 0
+        tcsPct:
+          type: string
+          maxLength: 12
+          minLength: 0
+        tdsAmount:
+          type: string
+          maxLength: 12
+          minLength: 0
+        tdsPct:
+          type: string
+          maxLength: 12
+          minLength: 0
+      required:
+      - branchId
+      - lines
+      - printTemplate
+      - saleType
+    CreateLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        cashDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          maxLength: 13
+          minLength: 0
+        specialDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+      required:
+      - batchId
+      - itemId
+      - qty
     CreateReleaseRequest:
       type: object
       properties:
@@ -27768,6 +28552,17 @@ components:
       - changes
       - entity
       - expectedCount
+    CreateResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        replayed:
+          type: boolean
+        version:
+          type: integer
+          format: int64
     Created:
       type: object
       properties:
@@ -28738,6 +29533,21 @@ components:
         totalPages:
           type: integer
           format: int32
+    CustomerSaleCheck:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        gstCheckedOn:
+          type: string
+          format: date
+        gstStatus:
+          type: string
+        name:
+          type: string
+        warning:
+          type: string
     CustomerSummary:
       type: object
       properties:
@@ -31996,6 +32806,24 @@ components:
       - severity
       - status
       - title
+    InterestNoteRequest:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        branchId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        narration:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - customerId
     InventoryDashboard:
       type: object
       properties:
@@ -33433,6 +34261,66 @@ components:
           type: string
         outQty:
           type: string
+    MsmePayableBill:
+      type: object
+      properties:
+        category:
+          type: string
+        daysOverdue:
+          type: integer
+          format: int64
+        docDate:
+          type: string
+          format: date
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        legalDueDate:
+          type: string
+          format: date
+        limitDays:
+          type: integer
+          format: int32
+        openAmount:
+          type: string
+        overdue:
+          type: boolean
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        udyamNo:
+          type: string
+    MsmePayablesReport:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        bills:
+          type: array
+          items:
+            $ref: "#/components/schemas/MsmePayableBill"
+        defaultDays:
+          type: integer
+          format: int32
+        maxDays:
+          type: integer
+          format: int32
+        notes:
+          type: array
+          items:
+            type: string
+        openTotal:
+          type: string
+        overdueCount:
+          type: integer
+          format: int32
+        overdueTotal:
+          type: string
     MyAlert:
       type: object
       properties:
@@ -34327,6 +35215,84 @@ components:
           type: string
         type:
           type: string
+    PartyAdjustment:
+      type: object
+      properties:
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        interestAsOf:
+          type: string
+          format: date
+        interestBasis:
+          type: string
+        interestPct:
+          type: string
+        kind:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyAdjustmentLine"
+        narration:
+          type: string
+        notes:
+          type: array
+          items:
+            type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+    PartyAdjustmentLine:
+      type: object
+      properties:
+        daysOverdue:
+          type: integer
+          format: int64
+        docNo:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        interest:
+          type: string
+        openAmount:
+          type: string
+    PartyAdjustmentList:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyAdjustment"
     PartyContactInput:
       type: object
       properties:
@@ -34761,6 +35727,8 @@ components:
           type: string
         receivable:
           type: string
+        setOff:
+          type: string
         supplierId:
           type: string
           format: uuid
@@ -34835,6 +35803,50 @@ components:
           type: string
         registrationType:
           type: string
+    PartyReminderRequest:
+      type: object
+      properties:
+        daysBefore:
+          type: array
+          items:
+            type: integer
+            format: int32
+            maximum: 60
+            minimum: 0
+          maxItems: 5
+          minItems: 1
+        viaInApp:
+          type: boolean
+        viaSms:
+          type: boolean
+      required:
+      - daysBefore
+    PartyReminderView:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        daysBefore:
+          type: array
+          items:
+            type: integer
+            format: int32
+        featureOn:
+          type: boolean
+        partyId:
+          type: string
+          format: uuid
+        partyType:
+          type: string
+        smsAvailable:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        viaInApp:
+          type: boolean
+        viaSms:
+          type: boolean
     PartyRoleLinkRequest:
       type: object
       properties:
@@ -34862,6 +35874,73 @@ components:
           type: string
           format: uuid
         supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PartyTaxRequest:
+      type: object
+      properties:
+        msmeAgreementDays:
+          type: integer
+          format: int32
+          maximum: 45
+          minimum: 1
+        msmeCategory:
+          type: string
+          maxLength: 50
+          minLength: 0
+        pan:
+          type: string
+          maxLength: 10
+          minLength: 0
+        relatedParty:
+          type: boolean
+        tdsApplicable:
+          type: boolean
+        tdsSection:
+          type: string
+          maxLength: 50
+          minLength: 0
+        udyamNo:
+          type: string
+          maxLength: 30
+          minLength: 0
+    PartyTaxView:
+      type: object
+      properties:
+        gstin:
+          type: string
+        msmeAgreementDays:
+          type: integer
+          format: int32
+        msmeCategories:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        msmeCategory:
+          type: string
+        msmeMaxDays:
+          type: integer
+          format: int32
+        pan:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        partyType:
+          type: string
+        relatedParty:
+          type: boolean
+        tdsApplicable:
+          type: boolean
+        tdsSection:
+          type: string
+        tdsSections:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        udyamNo:
           type: string
         version:
           type: integer
@@ -34956,6 +36035,27 @@ components:
           maxLength: 50
           minLength: 0
           pattern: "[A-Z0-9_]*"
+    PendingBankChange:
+      type: object
+      properties:
+        accountLast4:
+          type: string
+        bankName:
+          type: string
+        branchName:
+          type: string
+        holderName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        ifsc:
+          type: string
+        mine:
+          type: boolean
+        requestedAt:
+          type: string
+          format: date-time
     PendingOrderLine:
       type: object
       properties:
@@ -36112,6 +37212,15 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    PrintTemplateOption:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        paperSize:
           type: string
     PrinterProfilePage:
       type: object
@@ -38653,6 +39762,15 @@ components:
         limit:
           type: integer
           format: int32
+    ReverseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
     ReverseSupplierPaymentRequest:
       type: object
       properties:
@@ -39099,10 +40217,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SalesInvoiceDetailAction"
+        billOfSupply:
+          type: boolean
         branchId:
           type: string
           format: uuid
         branchName:
+          type: string
+        buyerDl:
           type: string
         cancelReason:
           type: string
@@ -39114,6 +40236,8 @@ components:
           format: uuid
         companyName:
           type: string
+        compositionScheme:
+          type: boolean
         createdByName:
           type: string
         customer:
@@ -39135,9 +40259,21 @@ components:
         postedAt:
           type: string
           format: date-time
+        printTemplate:
+          type: string
         saleType:
           type: string
+        sellerDl:
+          type: string
         status:
+          type: string
+        tcsAmount:
+          type: string
+        tcsPct:
+          type: string
+        tdsAmount:
+          type: string
+        tdsPct:
           type: string
         totals:
           $ref: "#/components/schemas/SalesInvoiceDetailTotals"
@@ -40995,6 +42131,10 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/SupplierBankAccount"
+        approvalRequired:
+          type: boolean
+        pending:
+          $ref: "#/components/schemas/PendingBankChange"
     SupplierBankAccount:
       type: object
       properties:

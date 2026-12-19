@@ -40,7 +40,18 @@ import { platformSecurityHandlers } from "./platformSecurity";
 
 const mockLicenceScans: Record<string, string> = {};
 const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; birthDate?: string; allergies?: string; chronicConditions?: string; regularDoctor?: string; abhaNumber?: string; consentAt?: string; consentVersion?: string; version: number }> = {};
+// Income-tax / MSME (PTY-22, PTY-23) and payment reminders (PTY-21), per party. Settings are on in the mock.
+type MockTax = { pan?: string; relatedParty: boolean; tdsApplicable: boolean; tdsSection?: string; msmeCategory?: string; udyamNo?: string; msmeAgreementDays?: number; version: number };
+const mockTax: Record<string, MockTax> = {};
+const mockReminders: Record<string, { daysBefore: number[]; viaInApp: boolean; viaSms: boolean; version: number }> = {};
+const TDS_SECTIONS = [{ code: "194Q", label: "194Q - purchase of goods" }, { code: "194C", label: "194C - contractors" }, { code: "194J", label: "194J - professional or technical fees" }];
+const MSME_CATEGORIES = [{ code: "NOT_APPLICABLE", label: "Not applicable" }, { code: "MICRO", label: "Micro" }, { code: "SMALL", label: "Small" }, { code: "MEDIUM", label: "Medium" }];
+const taxView = (id: string, m: MockTax | undefined) => ({ partyId: id, partyType: "SUPPLIER", gstin: undefined, pan: m?.pan, relatedParty: m?.relatedParty ?? false, tdsApplicable: m?.tdsApplicable ?? false, tdsSection: m?.tdsSection, msmeCategory: m?.msmeCategory, udyamNo: m?.udyamNo, msmeAgreementDays: m?.msmeAgreementDays, msmeMaxDays: 45, version: m?.version ?? 0, tdsSections: TDS_SECTIONS, msmeCategories: MSME_CATEGORIES });
+const reminderView = (id: string, m: { daysBefore: number[]; viaInApp: boolean; viaSms: boolean; version: number } | undefined) => ({ partyId: id, partyType: "SUPPLIER", featureOn: true, configured: Boolean(m), daysBefore: m?.daysBefore ?? [], viaInApp: m?.viaInApp ?? true, viaSms: m?.viaSms ?? false, smsAvailable: false, version: m?.version ?? 0 });
+// A bank change whose holder name contains "approval" waits for a second person (the mock has one user, so it can only be withdrawn).
+const mockBankPending: Record<string, { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; requestedAt: string; mine: boolean }> = {};
 const mockInterest: Record<string, { ratePct?: string; basis?: string; version: number }> = {};
+const mockPartyAdjustments: { tenantId: string; id: string; kind: string; docNo: string; docDate: string; customerId: string; customerName: string; supplierId?: string; supplierName?: string; amount: string; status: string; narration?: string; reversalReason?: string; lines: unknown[]; notes: string[] }[] = [];
 const mockRoleLinks: { id: string; tenantId: string; supplierId: string; supplierName: string; customerId: string; customerName: string }[] = [];
 const INTEREST_BASES = [{ code: "SIMPLE_365", label: "Simple interest, 365-day year" }, { code: "SIMPLE_360", label: "Simple interest, 360-day year" }, { code: "COMPOUND_MONTHLY", label: "Compound interest, monthly" }];
 const CONSENT_TEXT = "I agree that this pharmacy may record my health details to dispense medicines safely.";
@@ -2934,6 +2945,46 @@ const customerHandlers = [
     }),
   ),
   // Interest on overdue (PTY-29), one party in both roles (PTY-25). Both settings are on in the mock.
+  http.get(`${API}/parties/:id/tax`, withAuth(({ tenant, params }) => {
+    const m = mockTax[`${tenant.id}:${String(params.id)}`];
+    return HttpResponse.json(taxView(String(params.id), m), { headers: { ETag: `"${m?.version ?? 0}"` } });
+  })),
+  http.put(`${API}/parties/:id/tax`, withAuth(async ({ tenant, user, params, request }) => {
+    if (!permissionsOf(user).includes("party.tax.manage")) return denied();
+    const key = `${tenant.id}:${String(params.id)}`;
+    const m = mockTax[key];
+    if (request.headers.get("If-Match")?.replaceAll('"', "") !== String(m?.version ?? 0)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+    const b = (await request.json()) as Omit<MockTax, "version">;
+    if (b.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(b.pan)) return problem(422, "PARTY_PAN_INVALID", "Enter a 10-character PAN like ABCDE1234F.");
+    if (b.tdsApplicable && !b.tdsSection) return problem(422, "PARTY_TDS_SECTION_REQUIRED", "Choose the TDS section from the list.");
+    if (b.msmeAgreementDays && b.msmeAgreementDays > 45) return problem(422, "PARTY_MSME_AGREEMENT_INVALID", "Agreed payment days apply to micro and small suppliers, from 1 to 45.");
+    mockTax[key] = { ...b, tdsSection: b.tdsApplicable ? b.tdsSection : undefined, version: (m?.version ?? 0) + 1 };
+    return HttpResponse.json(taxView(String(params.id), mockTax[key]), { headers: { ETag: `"${mockTax[key]!.version}"` } });
+  })),
+  http.get(`${API}/parties/:id/reminders`, withAuth(({ tenant, params }) => {
+    const m = mockReminders[`${tenant.id}:${String(params.id)}`];
+    return HttpResponse.json(reminderView(String(params.id), m), { headers: { ETag: `"${m?.version ?? 0}"` } });
+  })),
+  http.put(`${API}/parties/:id/reminders`, withAuth(async ({ tenant, user, params, request }) => {
+    if (!permissionsOf(user).includes("party.reminder.manage")) return denied();
+    const key = `${tenant.id}:${String(params.id)}`;
+    const m = mockReminders[key];
+    const shown = request.headers.get("If-Match")?.replaceAll('"', "");
+    if ((m ? String(m.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+    const b = (await request.json()) as { daysBefore: number[]; viaInApp: boolean; viaSms: boolean };
+    if (!b.viaInApp && !b.viaSms) return problem(422, "PARTY_REMINDER_CHANNEL_REQUIRED", "Choose at least one way to remind.");
+    mockReminders[key] = { ...b, daysBefore: [...b.daysBefore].sort((x, y) => x - y), version: m ? m.version + 1 : 0 };
+    return HttpResponse.json(reminderView(String(params.id), mockReminders[key]), { headers: { ETag: `"${mockReminders[key]!.version}"` } });
+  })),
+  http.delete(`${API}/parties/:id/reminders`, withAuth(({ tenant, user, params }) => {
+    if (!permissionsOf(user).includes("party.reminder.manage")) return denied();
+    delete mockReminders[`${tenant.id}:${String(params.id)}`];
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/reports/msme-payables`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("party.outstanding.view")) return denied();
+    return HttpResponse.json({ asOf: "2026-12-19", defaultDays: 15, maxDays: 45, openTotal: "1250.0000", overdueTotal: "1250.0000", overdueCount: 1, bills: [{ supplierId: "s1", supplierName: "Zeta Works", category: "SMALL", udyamNo: "UDYAM-TN-00-0000002", docId: "d1", docNo: "PI/24-25/000007", docDate: "2026-11-20", limitDays: 15, legalDueDate: "2026-12-05", openAmount: "1250.0000", daysOverdue: 14, overdue: true }], notes: ["The day of acceptance is taken as the bill date."] });
+  })),
   http.get(`${API}/parties/:id/interest`, withAuth(({ tenant, params }) => {
     const m = mockInterest[`${tenant.id}:${String(params.id)}`] ?? { version: 0 };
     return HttpResponse.json({ partyId: params.id, enabled: true, ratePct: m.ratePct, basis: m.basis, basisLabel: INTEREST_BASES.find((b) => b.code === m.basis)?.label, version: m.version, bases: INTEREST_BASES }, { headers: { ETag: `"${m.version}"` } });
@@ -2970,7 +3021,62 @@ const customerHandlers = [
     if (at >= 0) mockRoleLinks.splice(at, 1);
     return new HttpResponse(null, { status: 204 });
   })),
-  http.get(`${API}/parties/:id/net-position`, withAuth(() => HttpResponse.json({ asOf: "2026-12-19", receivable: "1000.00", payable: "400.00", net: "600.00", netSide: "DR", note: "Shown only. Setting one against the other needs their agreement and a contra entry; nothing is posted." }))),
+  // Contra vouchers (PTY-25) and interest debit notes (PTY-29): both settings are on in the mock.
+  http.get(`${API}/accounting/party-adjustments/contra-available`, withAuth(({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.view")) return denied();
+    const party = new URL(request.url).searchParams.get("partyId") ?? "";
+    const l = mockRoleLinks.find((x) => x.tenantId === tenant.id && (x.supplierId === party || x.customerId === party));
+    if (!l) return problem(404, "ACCOUNTING_CONTRA_NOT_LINKED", "This business is not linked as both a customer and a supplier.");
+    const done = mockPartyAdjustments.filter((a) => a.tenantId === tenant.id && a.customerId === l.customerId && a.kind === "CONTRA" && a.status === "POSTED").reduce((s, a) => s + Number(a.amount), 0);
+    return HttpResponse.json({ customerId: l.customerId, customerName: l.customerName, supplierId: l.supplierId, supplierName: l.supplierName, asOf: "2026-12-19", receivable: "1000.00", payable: "400.00", alreadySetOff: done.toFixed(2), available: (400 - done).toFixed(2) });
+  })),
+  http.get(`${API}/accounting/party-adjustments`, withAuth(({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.view")) return denied();
+    const q = new URL(request.url).searchParams;
+    const kind = q.get("kind");
+    const customerId = q.get("customerId");
+    return HttpResponse.json({ enabled: true, items: mockPartyAdjustments.filter((a) => a.tenantId === tenant.id && (!kind || a.kind === kind) && (!customerId || a.customerId === customerId)).reverse().map(({ tenantId: _t, ...a }) => a) });
+  })),
+  http.post(`${API}/accounting/party-adjustments/contra`, withAuth(async ({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.manage")) return denied();
+    const b = (await request.json()) as { partyId: string; amount: string; narration?: string };
+    const l = mockRoleLinks.find((x) => x.tenantId === tenant.id && (x.supplierId === b.partyId || x.customerId === b.partyId));
+    if (!l) return problem(404, "ACCOUNTING_CONTRA_NOT_LINKED", "This business is not linked as both a customer and a supplier.");
+    const done = mockPartyAdjustments.filter((a) => a.tenantId === tenant.id && a.customerId === l.customerId && a.kind === "CONTRA" && a.status === "POSTED").reduce((s, a) => s + Number(a.amount), 0);
+    if (Number(b.amount) > 400 - done) return problem(422, "ACCOUNTING_CONTRA_EXCEEDS", `You can set off at most ${(400 - done).toFixed(2)}.`, { field: "amount" });
+    const row = { tenantId: tenant.id, id: crypto.randomUUID(), kind: "CONTRA", docNo: `CNT/26-27/${String(mockPartyAdjustments.length + 1).padStart(6, "0")}`, docDate: "2026-12-19", customerId: l.customerId, customerName: l.customerName, supplierId: l.supplierId, supplierName: l.supplierName, amount: Number(b.amount).toFixed(2), status: "POSTED", narration: b.narration || undefined, lines: [], notes: ["Both balances fall by this amount. The two ledgers keep their own entries."] };
+    mockPartyAdjustments.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.post(`${API}/accounting/party-adjustments/interest-notes`, withAuth(async ({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.manage")) return denied();
+    const b = (await request.json()) as { customerId: string };
+    const already = mockPartyAdjustments.filter((a) => a.tenantId === tenant.id && a.customerId === b.customerId && a.kind === "INTEREST_NOTE" && a.status === "POSTED").reduce((s, a) => s + Number(a.amount), 0);
+    const amount = 18.02 - already;
+    if (amount <= 0) return problem(422, "ACCOUNTING_INTEREST_NOTHING_NEW", "There is no interest to charge that earlier notes haven't already billed.");
+    const row = { tenantId: tenant.id, id: crypto.randomUUID(), kind: "INTEREST_NOTE", docNo: `INN/26-27/${String(mockPartyAdjustments.length + 1).padStart(6, "0")}`, docDate: "2026-12-19", customerId: b.customerId, customerName: "Sample customer", amount: amount.toFixed(2), status: "POSTED", lines: [{ docNo: "INV/1", dueDate: "2026-07-31", openAmount: "400.00", daysOverdue: 141, interest: "18.02" }], notes: ["Interest only. GST on interest is not included: add it on the tax invoice until the rule is confirmed (R-06)."] };
+    mockPartyAdjustments.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.post(`${API}/accounting/party-adjustments/:id/reverse`, withAuth(async ({ tenant, user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.adjustment.manage")) return denied();
+    const a = mockPartyAdjustments.find((x) => x.tenantId === tenant.id && x.id === params.id);
+    if (!a) return problem(404, "ACCOUNTING_ADJUSTMENT_NOT_FOUND", "This document doesn't exist.");
+    if (a.status === "REVERSED") return problem(409, "ACCOUNTING_ADJUSTMENT_REVERSED", "This document is already reversed.");
+    const b = (await request.json()) as { reason: string };
+    a.status = "REVERSED";
+    a.reversalReason = b.reason;
+    return HttpResponse.json(a);
+  })),
+  http.get(`${API}/parties/:id/net-position`, withAuth(() => HttpResponse.json({ asOf: "2026-12-19", receivable: "1000.00", payable: "400.00", setOff: "0.00", net: "600.00", netSide: "DR", note: "Shown only. Setting one against the other needs their agreement and a contra voucher." }))),
+  // The sale check (PTY-15): one of the mock customers has a GSTIN the portal showed as cancelled.
+  http.get(`${API}/customers/:id/sale-check`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("party.customer.view") && !permissionsOf(user).includes("sales.invoice.view")) return denied();
+    const c = customersFor(user).find((m) => m.id === params.id);
+    if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+    const cancelled = c.name === "Placeholder Chemists";
+    return HttpResponse.json({ customerId: c.id, name: c.name, gstStatus: cancelled ? "CANCELLED" : undefined, gstCheckedOn: cancelled ? "2026-12-10" : undefined, warning: cancelled ? "The GST portal showed this customer's GSTIN as cancelled when it was checked on 2026-12-10. Check the GSTIN before you bill them on a tax invoice." : undefined });
+  })),
   http.get(
     `${API}/customers/:id`,
     withAuth(({ user, params }) => {
@@ -4663,9 +4769,15 @@ const bankHandlers = [
     `${API}/suppliers/:supplierId/bank-account`,
     withAuth(({ tenant, user, params }) => {
       if (!permissionsOf(user).includes("party.supplier.view")) return denied();
-      return HttpResponse.json({ account: mockSupplierBank[`${tenant.id}:${String(params.supplierId)}`] ?? null });
+      const k = `${tenant.id}:${String(params.supplierId)}`;
+      return HttpResponse.json({ account: mockSupplierBank[k] ?? null, pending: mockBankPending[k], approvalRequired: true });
     }),
   ),
+  http.post(`${API}/suppliers/:supplierId/bank-account/changes/:changeId/withdraw`, withAuth(({ tenant, params }) => {
+    const k = `${tenant.id}:${String(params.supplierId)}`;
+    delete mockBankPending[k];
+    return HttpResponse.json({ account: mockSupplierBank[k] ?? null, approvalRequired: true });
+  })),
   http.put(
     `${API}/suppliers/:supplierId/bank-account`,
     withAuth(async ({ tenant, user, request, params }) => {
@@ -4682,6 +4794,10 @@ const bankHandlers = [
       const shown = request.headers.get("If-Match")?.replaceAll('"', "");
       if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
       const account = { holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName, branchName, accountLast4: b.accountNumber.slice(-4), updatedAt: new Date().toISOString(), version: current ? current.version + 1 : 0 };
+      if (b.holderName.toLowerCase().includes("approval")) {
+        mockBankPending[key] = { id: "chg-1", holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName, branchName, accountLast4: b.accountNumber.slice(-4), requestedAt: new Date().toISOString(), mine: true };
+        return HttpResponse.json({ account: current ?? null, pending: mockBankPending[key], approvalRequired: true });
+      }
       mockSupplierBank[key] = account;
       return HttpResponse.json({ account });
     }),

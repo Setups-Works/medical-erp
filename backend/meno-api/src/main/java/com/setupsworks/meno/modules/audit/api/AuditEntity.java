@@ -85,14 +85,15 @@ public enum AuditEntity {
     DOCTOR("Doctor"),
     PHARMACIST("Pharmacist"),
     HELD_BILL("Held bill"),
-    SALES_INVOICE("Sales invoice"),
     BANNED_DRUG("Banned or recalled drug"),
     ITEM_BUNDLE("Bundle or kit"),
     RETURN_INSPECTION("Return inspection"),
     CEILING_PRICE("Ceiling price"),
+    SALES_INVOICE("Sales invoice"),
     BANK_ACCOUNT("Bank account"),
     LICENSE("License"),
     SUPPLIER_PAYMENT("Supplier payment"),
+    PARTY_ADJUSTMENT("Contra voucher or interest note"),
     LEDGER_ACCOUNT("Ledger account"),
     REPORT("Report");
 
