@@ -29117,6 +29117,9 @@ components:
           type: string
           maxLength: 50
           minLength: 0
+        pharmacistId:
+          type: string
+          format: uuid
         printTemplate:
           type: string
           maxLength: 30
@@ -29144,6 +29147,7 @@ components:
       required:
       - branchId
       - lines
+      - pharmacistId
       - printTemplate
       - saleType
     CreateLineRequest:
@@ -41250,6 +41254,15 @@ components:
           items:
             $ref: "#/components/schemas/SalesInvoiceDetailLine"
         paymentMode:
+          type: string
+        pharmacistCouncilState:
+          type: string
+        pharmacistId:
+          type: string
+          format: uuid
+        pharmacistName:
+          type: string
+        pharmacistRegNo:
           type: string
         postedAt:
           type: string

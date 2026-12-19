@@ -30,7 +30,8 @@ public class SalesInvoiceStore {
             BigDecimal gross, BigDecimal discount, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
             BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal net, String printTemplate,
             boolean composition, boolean billOfSupply, BigDecimal tcsPct, BigDecimal tcsAmount,
-            BigDecimal tdsPct, BigDecimal tdsAmount, String buyerDl, String sellerDl) {}
+            BigDecimal tdsPct, BigDecimal tdsAmount, String buyerDl, String sellerDl,
+            UUID pharmacistId, String pharmacistName, String pharmacistRegNo, String pharmacistCouncilState) {}
 
     public record CreateLine(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
             LocalDate expiry, BigDecimal qty, BigDecimal freeQty, BigDecimal mrp, BigDecimal rate,
@@ -44,6 +45,8 @@ public class SalesInvoiceStore {
     public record ItemFacts(UUID id, String name, BigDecimal gstRate, BigDecimal unitsPerPack) {}
 
     public record BatchFacts(UUID id, String batchNo, LocalDate expiry, BigDecimal mrp, BigDecimal stock) {}
+
+    public record PharmacistFacts(UUID id, String name, String regNo, String councilState) {}
 
     public record Row(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName, String customerName,
             String customerGstin, UUID partyId, String status, long lineCount, BigDecimal gross, BigDecimal discount,
@@ -65,7 +68,8 @@ public class SalesInvoiceStore {
             BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal net,
             Instant postedAt, Instant cancelledAt, String cancelReason, String createdByName, long version,
             String printTemplate, boolean composition, boolean billOfSupply, BigDecimal tcsPct,
-            BigDecimal tcsAmount, BigDecimal tdsPct, BigDecimal tdsAmount, String buyerDl, String sellerDl) {
+            BigDecimal tcsAmount, BigDecimal tdsPct, BigDecimal tdsAmount, String buyerDl, String sellerDl,
+            UUID pharmacistId, String pharmacistName, String pharmacistRegNo, String pharmacistCouncilState) {
     }
 
     /** One invoice line as stored (a snapshot: the item name, batch and tax are what was sold, not today's master). */
@@ -127,7 +131,8 @@ public class SalesInvoiceStore {
                        (select u.full_name from app_user u where u.id = i.created_by and u.tenant_id = i.tenant_id)
                            as created_by_name, i.version, i.print_template, i.composition_scheme,
                            i.bill_of_supply, i.tcs_pct, i.tcs_amount, i.tds_pct, i.tds_amount,
-                           i.buyer_dl_no, i.seller_dl_no
+                           i.buyer_dl_no, i.seller_dl_no, i.pharmacist_id, i.pharmacist_name,
+                           i.pharmacist_reg_no, i.pharmacist_council_state
                 """ + FROM + " and i.id = :id", p, SalesInvoiceStore::header).stream().findFirst();
     }
 
@@ -200,6 +205,18 @@ public class SalesInvoiceStore {
                 (rs, n) -> new BatchFacts(rs.getObject("id", UUID.class), rs.getString("batch_no"),
                         rs.getDate("expiry_date").toLocalDate(), rs.getBigDecimal("mrp"),
                         rs.getBigDecimal("stock"))).stream().findFirst();
+    }
+
+    public Optional<PharmacistFacts> pharmacist(UUID tenantId, UUID branchId, UUID pharmacistId) {
+        return jdbc.query("""
+                select id, name, reg_no, council_state
+                  from pharmacist
+                 where tenant_id = :tenantId and id = :id and is_active
+                   and (branch_id is null or branch_id = :branchId)
+                 limit 1""",
+                tenant(tenantId).addValue("branchId", branchId).addValue("id", pharmacistId),
+                (rs, n) -> new PharmacistFacts(rs.getObject("id", UUID.class), rs.getString("name"),
+                        rs.getString("reg_no"), rs.getString("council_state"))).stream().findFirst();
     }
 
     public boolean templateExists(UUID tenantId, String code) {
@@ -277,6 +294,9 @@ public class SalesInvoiceStore {
                 .addValue("tcsPct", h.tcsPct()).addValue("tcsAmount", h.tcsAmount())
                 .addValue("tdsPct", h.tdsPct()).addValue("tdsAmount", h.tdsAmount())
                 .addValue("buyerDl", h.buyerDl()).addValue("sellerDl", h.sellerDl())
+                .addValue("pharmacistId", h.pharmacistId(), Types.OTHER)
+                .addValue("pharmacistName", h.pharmacistName()).addValue("pharmacistRegNo", h.pharmacistRegNo())
+                .addValue("pharmacistCouncilState", h.pharmacistCouncilState())
                 .addValue("key", idempotencyKey, Types.OTHER).addValue("now", ts).addValue("by", userId, Types.OTHER);
         jdbc.update("""
                 insert into sales_invoice (
@@ -284,12 +304,14 @@ public class SalesInvoiceStore {
                     customer_name, customer_gstin, payment_mode_label, status, gross_total, discount_total,
                     taxable_total, cgst_total, sgst_total, igst_total, cess_total, round_off, grand_total,
                     idempotency_key, print_template, composition_scheme, bill_of_supply, tcs_pct, tcs_amount,
-                    tds_pct, tds_amount, buyer_dl_no, seller_dl_no, created_at, created_by, updated_at, updated_by
+                    tds_pct, tds_amount, buyer_dl_no, seller_dl_no, pharmacist_id, pharmacist_name,
+                    pharmacist_reg_no, pharmacist_council_state, created_at, created_by, updated_at, updated_by
                 ) values (
                     :id, :tenantId, :branchId, :companyId, :fyId, :docNo, :docDate, :saleType, :partyId,
                     :customerName, :customerGstin, :paymentMode, 'DRAFT', :gross, :discount, :taxable, :cgst,
                     :sgst, :igst, :cess, :roundOff, :net, :key, :printTemplate, :composition, :billOfSupply,
-                    :tcsPct, :tcsAmount, :tdsPct, :tdsAmount, :buyerDl, :sellerDl, :now, :by, :now, :by
+                    :tcsPct, :tcsAmount, :tdsPct, :tdsAmount, :buyerDl, :sellerDl, :pharmacistId,
+                    :pharmacistName, :pharmacistRegNo, :pharmacistCouncilState, :now, :by, :now, :by
                 )""", p);
         for (CreateLine l : lines) {
             MapSqlParameterSource lp = tenant(tenantId).addValue("id", l.id()).addValue("branchId", h.branchId())
@@ -324,7 +346,8 @@ public class SalesInvoiceStore {
                        i.customer_name, i.customer_gstin, i.payment_mode_label, i.gross_total, i.discount_total,
                        i.taxable_total, i.cgst_total, i.sgst_total, i.igst_total, i.cess_total, i.round_off,
                        i.grand_total, i.print_template, i.composition_scheme, i.bill_of_supply,
-                       i.tcs_pct, i.tcs_amount, i.tds_pct, i.tds_amount, i.buyer_dl_no, i.seller_dl_no
+                       i.tcs_pct, i.tcs_amount, i.tds_pct, i.tds_amount, i.buyer_dl_no, i.seller_dl_no,
+                       i.pharmacist_id, i.pharmacist_name, i.pharmacist_reg_no, i.pharmacist_council_state
                   from sales_invoice i
                  where i.tenant_id = :tenantId and i.id = :id and i.status = 'DRAFT'
                  limit 1""", tenant(tenantId).addValue("id", id),
@@ -341,7 +364,10 @@ public class SalesInvoiceStore {
                         rs.getBoolean("composition_scheme"), rs.getBoolean("bill_of_supply"),
                         rs.getBigDecimal("tcs_pct"), rs.getBigDecimal("tcs_amount"),
                         rs.getBigDecimal("tds_pct"), rs.getBigDecimal("tds_amount"),
-                        rs.getString("buyer_dl_no"), rs.getString("seller_dl_no"))).stream().findFirst();
+                        rs.getString("buyer_dl_no"), rs.getString("seller_dl_no"),
+                        rs.getObject("pharmacist_id", UUID.class), rs.getString("pharmacist_name"),
+                        rs.getString("pharmacist_reg_no"),
+                        rs.getString("pharmacist_council_state"))).stream().findFirst();
     }
 
     public boolean post(UUID tenantId, UUID id, long version, Instant now, UUID userId) {
@@ -426,7 +452,9 @@ public class SalesInvoiceStore {
                 rs.getLong("version"), rs.getString("print_template"), rs.getBoolean("composition_scheme"),
                 rs.getBoolean("bill_of_supply"), rs.getBigDecimal("tcs_pct"), rs.getBigDecimal("tcs_amount"),
                 rs.getBigDecimal("tds_pct"), rs.getBigDecimal("tds_amount"), rs.getString("buyer_dl_no"),
-                rs.getString("seller_dl_no"));
+                rs.getString("seller_dl_no"), rs.getObject("pharmacist_id", UUID.class),
+                rs.getString("pharmacist_name"), rs.getString("pharmacist_reg_no"),
+                rs.getString("pharmacist_council_state"));
     }
 
     private static Line line(ResultSet rs, int n) throws SQLException {
