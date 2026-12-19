@@ -201,6 +201,8 @@ tags:
   name: Damaged stock
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
+- description: "Posted purchase rates by medicine, supplier and time."
+  name: Purchase price analysis
 - description: "How much discount was given, by medicine and by user."
   name: Discount report
 - description: "Value of the stock as on a date, by branch or by medicine."
@@ -17516,6 +17518,153 @@ paths:
       summary: Cancel a draft purchase return
       tags:
       - Purchase returns
+  /api/v1/purchase/price-analysis/items:
+    get:
+      operationId: items_2
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceItemPage"
+          description: One page of medicine price summaries
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceItemPage"
+          description: PURCHASE_PRICE_RANGE_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceItemPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Medicines with purchase price changes
+      tags:
+      - Purchase price analysis
+  /api/v1/purchase/price-analysis/items/{itemId}:
+    get:
+      operationId: detail
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceDetail"
+          description: The medicine's posted purchase rate history
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceDetail"
+          description: PURCHASE_PRICE_ITEM_NOT_FOUND
+      summary: Supplier and time history for one medicine
+      tags:
+      - Purchase price analysis
   /api/v1/racks:
     get:
       description: branchId limits to one branch; q finds codes and names containing
@@ -33273,6 +33422,32 @@ components:
         serverTime:
           type: string
           format: date-time
+    HistoryRow:
+      type: object
+      properties:
+        changePct:
+          type: string
+        docNo:
+          type: string
+        invoiceDate:
+          type: string
+          format: date
+        invoiceId:
+          type: string
+          format: uuid
+        previousRate:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
     Hit:
       type: object
       properties:
@@ -39013,6 +39188,97 @@ components:
       - itemId
       - qty
       - rate
+    PurchasePriceDetail:
+      type: object
+      properties:
+        highestRate:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryRow"
+        latestRate:
+          type: string
+        lowestRate:
+          type: string
+        page:
+          type: integer
+          format: int32
+        purchaseCount:
+          type: integer
+          format: int64
+        size:
+          type: integer
+          format: int32
+        supplierCount:
+          type: integer
+          format: int64
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PurchasePriceItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchasePriceItemSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PurchasePriceItemSummary:
+      type: object
+      properties:
+        changePct:
+          type: string
+        highestRate:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        latestDate:
+          type: string
+          format: date
+        latestRate:
+          type: string
+        latestSupplierId:
+          type: string
+          format: uuid
+        latestSupplierName:
+          type: string
+        lowestRate:
+          type: string
+        previousRate:
+          type: string
+        purchaseCount:
+          type: integer
+          format: int64
+        supplierCount:
+          type: integer
+          format: int64
     PurchaseReportInvoicePage:
       type: object
       properties:
