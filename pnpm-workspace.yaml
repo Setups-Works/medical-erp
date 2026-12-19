@@ -9,3 +9,5 @@ allowBuilds:
   electron-winstaller: false
   esbuild: true
   msw: true
+  # Only prints a funding message; the OCR files the app needs are copied by apps/web/scripts/copy-ocr-assets.mjs.
+  tesseract.js: false
