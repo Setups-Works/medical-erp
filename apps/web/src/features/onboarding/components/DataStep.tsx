@@ -8,16 +8,13 @@ import { Button, Callout, ChoiceCards, Field } from "@meno/ui";
 import { dataPathForm, type DataPathForm } from "@meno/validation";
 import { problemMessage } from "@/lib/problem";
 import { useImportTypes } from "@/features/imports/queries";
+import { inImportOrder } from "@/features/imports/utils";
 import { useBusiness, useChecklist, useChooseDataPath, useOnboardingOptions, useSkipStep } from "../queries";
 import { useGoNext } from "../useGoNext";
 import { nextRoute } from "../utils";
 import { DataImportRow } from "./DataImportRow";
 import { OpeningCheckCard } from "./OpeningCheckCard";
 import { StepFrame } from "./StepFrame";
-
-/** The order a pharmacy should bring things in (ONBOARDING.md step 10): masters, then stock, then outstanding bills, then balances. Unknown types come last. */
-const ORDER = ["items", "suppliers", "customers", "opening_stock", "opening_bills", "opening_balances", "ledger_openings"];
-const rank = (code: string | undefined) => (ORDER.includes(code ?? "") ? ORDER.indexOf(code ?? "") : ORDER.length);
 
 const DESCRIPTIONS: Record<string, string> = {
   START_FRESH: "Add medicines as you buy them, with the medicine database search. Nothing to import.",
@@ -45,7 +42,7 @@ export function DataStep() {
   const software = options.data?.lists?.current_software?.find((o) => o.code === business.data?.currentSoftware)?.label;
   const step = checklist.data?.steps?.find((s) => s.code === "DATA");
   const canSkip = step?.status === "TODO" && !checklist.data?.live;
-  const list = [...(types.data ?? [])].sort((a, b) => rank(a.type) - rank(b.type));
+  const list = inImportOrder(types.data ?? []);
 
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
