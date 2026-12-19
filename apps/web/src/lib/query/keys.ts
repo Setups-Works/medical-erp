@@ -493,4 +493,11 @@ export const keys = {
     one: (id: string) => ["supplier-claims", "one", id] as const,
     options: ["supplier-claims", "options"] as const,
   },
+  // customer claims (returns /api/v1/customer-claims, WHS-13)
+  customerClaims: {
+    all: ["customer-claims"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["customer-claims", "list", filter, page] as const,
+    one: (id: string) => ["customer-claims", "one", id] as const,
+    options: ["customer-claims", "options"] as const,
+  },
 };
