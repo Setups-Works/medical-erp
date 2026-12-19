@@ -5090,7 +5090,7 @@ const financeHandlers = [
       return HttpResponse.json({
         from: `${today.slice(0, 8)}01`,
         to: today,
-        tiles: [...["SALES_THIS_MONTH", "PURCHASES_THIS_MONTH", "GST_ON_SALES", "GST_ON_PURCHASES", "OPENING_DUE_TO_YOU", "OPENING_YOU_OWE"].map(ready), missing("CASH", "Needs the cash book (not built yet)."), missing("BANK", "Needs bank entries (not built yet)."), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."), missing("PAYABLES", "Needs payments made to suppliers (not built yet)."), missing("EXPENSES", "Needs expense entries (not built yet)."), missing("GST_LIABILITY", "Needs the GST set-off rules (not built yet).")],
+        tiles: [...["SALES_THIS_MONTH", "PURCHASES_THIS_MONTH", "GST_ON_SALES", "GST_ON_PURCHASES", "OPENING_DUE_TO_YOU", "OPENING_YOU_OWE", "EXPENSES"].map(ready), missing("CASH", "Needs the cash book (not built yet)."), missing("BANK", "Needs bank entries (not built yet)."), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."), missing("PAYABLES", "Needs payments made to suppliers (not built yet)."), missing("GST_LIABILITY", "Needs the GST set-off rules (not built yet).")],
         salesByPaymentMode: [],
       });
     }),
