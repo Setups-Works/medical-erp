@@ -74,17 +74,18 @@ class AgentGuardsTest {
             Map.entry("reporting.service.ReportCentreService", "a person's own favourites, recent reports and saved filters, not business data"));
 
     /** Controller base paths without a tenant (public or MENO staff), with why. */
-    private static final Map<String, String> NO_TENANT = Map.of(
-            "/api/v1/auth", "public sign-in / refresh / verification: before a tenant is known",
-            "/api/v1/auth/password", "public password reset by link",
-            "/api/v1/auth/signup", "public sign-up creates the tenant",
-            "/api/v1/invitations/{token}", "public invitation link (the token picks the tenant)",
-            "/api/v1/platform/auth", "MENO staff realm (ADR-0020)",
-            "/api/v1/platform/reference-data", "MENO staff realm (ADR-0020)",
-            "/api/v1/platform/releases", "MENO staff realm (ADR-0020)",
-            "/api/v1/platform/security", "MENO staff realm (ADR-0020)",
-            "/api/v1/platform/plans", "MENO staff realm (ADR-0020)",
-            "/api/v1/reference", "shared reference lists (PIN codes, IFSC), the same for every tenant");
+    private static final Map<String, String> NO_TENANT = Map.ofEntries(
+            Map.entry("/api/v1/auth", "public sign-in / refresh / verification: before a tenant is known"),
+            Map.entry("/api/v1/auth/password", "public password reset by link"),
+            Map.entry("/api/v1/auth/signup", "public sign-up creates the tenant"),
+            Map.entry("/api/v1/invitations/{token}", "public invitation link (the token picks the tenant)"),
+            Map.entry("/api/v1/platform/auth", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/reference-data", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/releases", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/security", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/plans", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/reference", "shared reference lists (PIN codes, IFSC), the same for every tenant"),
+            Map.entry("/api/v1/public/invoice-verification/{token}", "public invoice QR page (the random token picks the invoice; shows no customer data)"));
 
     @Test
     void servicesThatWriteRecordAnAuditEntry() {

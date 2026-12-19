@@ -3135,7 +3135,7 @@ export interface paths {
          * Verify a GSTIN and fetch its details
          * @description Format, state, PAN and check character are checked first; only a valid GSTIN is sent to the provider. If the provider is down, enter the details by hand: saving never depends on it.
          */
-        get: operations["verify_1"];
+        get: operations["verify_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6401,6 +6401,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/invoice-verification/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a printed invoice from its QR code
+         * @description 404 SALES_VERIFICATION_NOT_FOUND for an unknown, malformed or draft token: one answer, so tokens can't be probed.
+         */
+        get: operations["verify_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-debit-notes": {
         parameters: {
             query?: never;
@@ -7842,6 +7862,46 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/invoices/{id}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything the print page shows
+         * @description The posted invoice, the letterhead, the tenant's active print layouts, the verification token (null until the first print), how many copies were printed and the history (newest first, 20). Needs sales.invoice.print. A draft, another tenant's invoice or an unknown id is 404; a cancelled invoice is 422 SALES_PRINT_NOT_POSTED.
+         */
+        get: operations["view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/invoices/{id}/prints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a print and get its copy number
+         * @description Copy 1 is the original, copy 2 onwards is a duplicate copy. Idempotency-Key makes a retry return the same copy (200, replayed true) instead of counting another reprint. 201 on a new print.
+         */
+        post: operations["print"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11307,6 +11367,11 @@ export interface components {
             claimType: string;
             /** Format: uuid */
             customerId: string;
+            /**
+             * Format: date
+             * @description The date on the customer's bill; required for a breakage return, never after today
+             */
+            invoiceDate?: string;
             /** @description The customer's bill the claim is about */
             invoiceRef?: string;
             lines: components["schemas"]["CustomerClaimLineRequest"][];
@@ -11342,6 +11407,8 @@ export interface components {
             fyId?: string;
             /** Format: uuid */
             id?: string;
+            /** Format: date */
+            invoiceDate?: string;
             invoiceRef?: string;
             lines?: components["schemas"]["CustomerClaimLine"][];
             notes?: string;
@@ -11354,6 +11421,8 @@ export interface components {
         CustomerClaimLine: {
             amount?: string;
             batchNo?: string;
+            /** Format: date */
+            expiryDate?: string;
             itemCode?: string;
             /** Format: uuid */
             itemId?: string;
@@ -11367,6 +11436,11 @@ export interface components {
         CustomerClaimLineRequest: {
             /** @description Optional: a short supply or a rate difference may not be about one batch */
             batchNo?: string;
+            /**
+             * Format: date
+             * @description The batch's expiry date; required on an expiry return
+             */
+            expiryDate?: string;
             /** Format: uuid */
             itemId: string;
             notes?: string;
@@ -11389,6 +11463,7 @@ export interface components {
             maxLines?: number;
             /** Format: int32 */
             notesMaxLength?: number;
+            policy?: components["schemas"]["Policy"];
             /** Format: int32 */
             reasonMaxLength?: number;
             statuses?: string[];
@@ -15406,6 +15481,16 @@ export interface components {
             id?: string;
             name?: string;
         };
+        Policy: {
+            /** Format: int32 */
+            breakageDays?: number;
+            breakageEnabled?: boolean;
+            /** Format: int32 */
+            expiryDaysAfter?: number;
+            /** Format: int32 */
+            expiryDaysBefore?: number;
+            expiryEnabled?: boolean;
+        };
         PosBatch: {
             batchNo?: string;
             /** Format: date */
@@ -15676,6 +15761,9 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        PrintRequest: {
+            template: string;
         };
         PrintTemplateOption: {
             code?: string;
@@ -17425,6 +17513,63 @@ export interface components {
             /** Format: int64 */
             invoiceCount?: number;
             netTotal?: string;
+        };
+        SalesInvoiceVerification: {
+            branchName?: string;
+            companyName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            net?: string;
+            status?: string;
+        };
+        SalesPrintCopy: {
+            /** Format: int32 */
+            copyNo?: number;
+            duplicate?: boolean;
+            /** Format: date-time */
+            printedAt?: string;
+            /** Format: uuid */
+            printedBy?: string;
+            printedByName?: string;
+            template?: string;
+        };
+        SalesPrintLetterhead: {
+            branchAddress?: string;
+            branchPhone?: string;
+            companyAddress?: string;
+            companyEmail?: string;
+            companyName?: string;
+            companyPhone?: string;
+            gstin?: string;
+            tradeName?: string;
+        };
+        SalesPrintResult: {
+            copy?: components["schemas"]["SalesPrintCopy"];
+            /** Format: int32 */
+            printCount?: number;
+            replayed?: boolean;
+            verifyToken?: string;
+        };
+        SalesPrintTaxRow: {
+            cgst?: string;
+            gstRate?: string;
+            igst?: string;
+            sgst?: string;
+            taxable?: string;
+        };
+        SalesPrintView: {
+            history?: components["schemas"]["SalesPrintCopy"][];
+            invoice?: components["schemas"]["SalesInvoiceDetail"];
+            letterhead?: components["schemas"]["SalesPrintLetterhead"];
+            /** Format: int32 */
+            nextCopyNo?: number;
+            /** Format: int32 */
+            printCount?: number;
+            suggestedTemplate?: string;
+            taxSummary?: components["schemas"]["SalesPrintTaxRow"][];
+            templates?: components["schemas"]["PrintTemplateOption"][];
+            verifyToken?: string;
         };
         SalesReportItemPage: {
             items?: components["schemas"]["SalesReportItemRow"][];
@@ -20676,7 +20821,7 @@ export interface operations {
         parameters: {
             query?: {
                 userId?: string;
-                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "CLEAR" | "REVERSE" | "DELETE";
+                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "DELETE";
                 entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
@@ -20725,7 +20870,7 @@ export interface operations {
             query?: {
                 format?: "CSV" | "JSON";
                 userId?: string;
-                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "CLEAR" | "REVERSE" | "DELETE";
+                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "DELETE";
                 entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 entityId?: string;
                 from?: string;
@@ -27662,7 +27807,7 @@ export interface operations {
             };
         };
     };
-    verify_1: {
+    verify_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -36394,6 +36539,28 @@ export interface operations {
             };
         };
     };
+    verify_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceVerification"];
+                };
+            };
+        };
+    };
     list_14: {
         parameters: {
             query?: {
@@ -40146,6 +40313,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesInvoiceDetail"];
+                };
+            };
+        };
+    };
+    view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesPrintView"];
+                };
+            };
+        };
+    };
+    print: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesPrintResult"];
                 };
             };
         };

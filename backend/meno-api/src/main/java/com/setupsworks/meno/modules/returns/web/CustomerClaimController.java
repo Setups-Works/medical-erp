@@ -131,9 +131,9 @@ class CustomerClaimController {
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same create")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
         Created created = service.create(new CustomerClaimService.NewClaim(r.customerId(), r.branchId(),
-                r.claimType(), r.invoiceRef(), r.notes(),
-                r.lines().stream().map(l -> new CustomerClaimService.NewLine(l.itemId(), l.batchNo(), l.qty(),
-                        l.rate(), l.notes())).toList()),
+                r.claimType(), r.invoiceRef(), r.invoiceDate(), r.notes(),
+                r.lines().stream().map(l -> new CustomerClaimService.NewLine(l.itemId(), l.batchNo(), l.expiryDate(),
+                        l.qty(), l.rate(), l.notes())).toList()),
                 idempotencyKey);
         CustomerClaimDetail claim = created.claim();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok()
@@ -204,6 +204,7 @@ class CustomerClaimController {
             @NotNull @Size(min = 1, max = 30) @Schema(description = "A code from the claim types in /options, e.g. SHORT_SUPPLY")
             String claimType,
             @Size(max = CustomerClaimRules.INVOICE_REF_MAX) @Schema(description = "The customer's bill the claim is about") String invoiceRef,
+            @Schema(description = "The date on the customer's bill; required for a breakage return, never after today") java.time.LocalDate invoiceDate,
             @Size(max = SupplierClaimRules.NOTES_MAX) String notes,
             @NotEmpty @Valid List<CustomerClaimLineRequest> lines) {
     }
@@ -212,6 +213,7 @@ class CustomerClaimController {
     record CustomerClaimLineRequest(
             @NotNull UUID itemId,
             @Size(max = CustomerClaimRules.BATCH_NO_MAX) @Schema(description = "Optional: a short supply or a rate difference may not be about one batch") String batchNo,
+            @Schema(description = "The batch's expiry date; required on an expiry return") java.time.LocalDate expiryDate,
             @NotNull @Pattern(regexp = SupplierClaimRules.QTY_PATTERN, message = SupplierClaimRules.QTY_MESSAGE)
             @Schema(description = "Above 0, decimal text, e.g. \"10\" or \"2.5\"") String qty,
             @NotNull @Pattern(regexp = SupplierClaimRules.RATE_PATTERN, message = SupplierClaimRules.RATE_MESSAGE)

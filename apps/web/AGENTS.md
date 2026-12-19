@@ -268,3 +268,5 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Books setup (`/onboarding/books`, ACX-11, ACX-15, Hub #1342 / #1343)
 - `features/onboarding/components/BooksStep.tsx` saves the year; `BooksSetupSections` under it holds `ChartSection` (`booksQueries.ts`, rename by `PUT`), the settings `BankAccountsSection`, GSTIN and `OpeningCheckCard`.
+## Data migration (`/admin/migration`, PLT-26, Hub #1350 / #1351)
+- `features/imports/components/MigrationScreen.tsx` reuses `DataImportRow` and `OpeningCheckCard` of the onboarding data step; the chosen program travels as `?source=` to the Import centre (`UploadCard`), which ignores it unless the API lists it. The import order lives in `features/imports/utils.ts` (`inImportOrder`).

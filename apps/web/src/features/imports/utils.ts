@@ -140,3 +140,10 @@ export const importHref = (type?: string, job?: string): string => {
   const s = qs.toString();
   return s ? `${IMPORT_HREF}?${s}` : IMPORT_HREF;
 };
+
+/** The order a pharmacy should bring things in (ONBOARDING.md step 10): masters, stock, outstanding bills, balances. Unknown types come last. */
+const IMPORT_ORDER = ["items", "suppliers", "customers", "opening_stock", "opening_bills", "opening_balances", "ledger_openings"];
+export const inImportOrder = <T extends { type?: string }>(types: T[]): T[] => {
+  const rank = (code = "") => (IMPORT_ORDER.includes(code) ? IMPORT_ORDER.indexOf(code) : IMPORT_ORDER.length);
+  return [...types].sort((a, b) => rank(a.type) - rank(b.type));
+};

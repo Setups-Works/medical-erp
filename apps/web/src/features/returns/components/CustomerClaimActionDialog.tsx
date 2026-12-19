@@ -6,18 +6,13 @@ import { Controller, useForm } from "react-hook-form";
 import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Textarea } from "@meno/ui";
 import { resolveCustomerClaimFormFor, supplierClaimReasonFormFor, type ResolveCustomerClaimForm } from "@meno/validation";
 import { useCustomerClaimAction } from "../customerClaimQueries";
-import { customerClaimErrorMessage, isCustomerClaimStale } from "../customerClaimUtils";
+import { customerClaimErrorMessage, isCustomerClaimStale, todayIso } from "../customerClaimUtils";
 
 export type CustomerClaimRef = { id: string; docNo: string; version: number; docDate: string };
 export type CustomerClaimDialogMode = "resolve" | "reject" | "cancel";
 export type CustomerClaimDialogState = { mode: CustomerClaimDialogMode; claim: CustomerClaimRef } | null;
 
 type Limits = { reasonMax: number; creditNoteNoMax: number };
-
-const todayIso = () => {
-  const n = new Date();
-  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
-};
 
 /**
  * The three answers that need details: the credit note we gave (resolve), our refusal (reason) and cancelling a claim

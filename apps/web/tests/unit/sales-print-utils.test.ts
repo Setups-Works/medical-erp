@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { PAPER_PAGE, amountInWords, isThermal, printHref, verifyPath } from "@/features/sales/printUtils";
+
+describe("amountInWords (Indian grouping, exact decimals)", () => {
+  it.each([
+    ["0", "Rupees Zero Only"],
+    ["1.0000", "Rupees One Only"],
+    ["118.0000", "Rupees One Hundred Eighteen Only"],
+    ["1000", "Rupees One Thousand Only"],
+    ["12345.50", "Rupees Twelve Thousand Three Hundred Forty Five and Fifty Paise Only"],
+    ["100000", "Rupees One Lakh Only"],
+    ["2550000.07", "Rupees Twenty Five Lakh Fifty Thousand and Seven Paise Only"],
+    ["10000000", "Rupees One Crore Only"],
+    ["123456789.99", "Rupees Twelve Crore Thirty Four Lakh Fifty Six Thousand Seven Hundred Eighty Nine and Ninety Nine Paise Only"],
+    ["15000000000", "Rupees One Thousand Five Hundred Crore Only"],
+  ])("%s", (amount, words) => expect(amountInWords(amount)).toBe(words));
+
+  it("reads paise from the first two decimals and never rounds up a rupee", () => {
+    expect(amountInWords("99.9999")).toBe("Rupees Ninety Nine and Ninety Nine Paise Only");
+  });
+
+  it("gives nothing for text that isn't a plain non-negative decimal", () => {
+    for (const bad of ["", "abc", "-5", "1e3", "1,000", "12.", undefined, null]) expect(amountInWords(bad as string | undefined | null)).toBe("");
+  });
+});
+
+describe("print helpers", () => {
+  it("builds the print and QR links", () => {
+    expect(printHref("a b")).toBe("/sales/invoices/print/?id=a%20b");
+    expect(verifyPath("0123456789abcdef0123456789abcdef")).toBe("/invoice-check/?token=0123456789abcdef0123456789abcdef");
+  });
+  it("tells rolls from sheets and maps every layout to a named page", () => {
+    expect(isThermal("THERMAL_2") && isThermal("THERMAL_3")).toBe(true);
+    expect(isThermal("A4") || isThermal("A5")).toBe(false);
+    expect(Object.keys(PAPER_PAGE).sort()).toEqual(["A4", "A5", "THERMAL_2", "THERMAL_3"]);
+  });
+});

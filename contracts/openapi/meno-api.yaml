@@ -54,6 +54,8 @@ tags:
     \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
     \ 4."
   name: Supplier claims
+- description: "Sales invoice list, details and printing."
+  name: Sales invoices
 - description: "Price level, delivery route and salesman of a wholesale customer."
   name: Customer sales setup
 - description: Headline stock numbers for the inventory dashboard.
@@ -1662,6 +1664,7 @@ paths:
           - EXPORT
           - ACTIVATE
           - POST
+          - PRINT
           - CLEAR
           - REVERSE
           - DELETE
@@ -1893,6 +1896,7 @@ paths:
           - EXPORT
           - ACTIVATE
           - POST
+          - PRINT
           - CLEAR
           - REVERSE
           - DELETE
@@ -8655,7 +8659,7 @@ paths:
       description: "Format, state, PAN and check character are checked first; only\
         \ a valid GSTIN is sent to the provider. If the provider is down, enter the\
         \ details by hand: saving never depends on it."
-      operationId: verify_1
+      operationId: verify_2
       parameters:
       - in: path
         name: gstin
@@ -16350,6 +16354,28 @@ paths:
       summary: Check a requested sale discount against configured caps
       tags:
       - Discount policy
+  /api/v1/public/invoice-verification/{token}:
+    get:
+      description: "404 SALES_VERIFICATION_NOT_FOUND for an unknown, malformed or\
+        \ draft token: one answer, so tokens can't be probed."
+      operationId: verify_1
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceVerification"
+          description: OK
+      security: []
+      summary: Check a printed invoice from its QR code
+      tags:
+      - Sales invoices
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -20562,6 +20588,66 @@ paths:
               schema:
                 $ref: "#/components/schemas/SalesInvoiceDetail"
           description: OK
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}/print:
+    get:
+      description: "The posted invoice, the letterhead, the tenant's active print\
+        \ layouts, the verification token (null until the first print), how many copies\
+        \ were printed and the history (newest first, 20). Needs sales.invoice.print.\
+        \ A draft, another tenant's invoice or an unknown id is 404; a cancelled invoice\
+        \ is 422 SALES_PRINT_NOT_POSTED."
+      operationId: view
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesPrintView"
+          description: OK
+      summary: Everything the print page shows
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}/prints:
+    post:
+      description: "Copy 1 is the original, copy 2 onwards is a duplicate copy. Idempotency-Key\
+        \ makes a retry return the same copy (200, replayed true) instead of counting\
+        \ another reprint. 201 on a new print."
+      operationId: print
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrintRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesPrintResult"
+          description: OK
+      summary: Record a print and get its copy number
       tags:
       - Sales invoices
   /api/v1/salts:
@@ -29920,6 +30006,11 @@ components:
         customerId:
           type: string
           format: uuid
+        invoiceDate:
+          type: string
+          format: date
+          description: "The date on the customer's bill; required for a breakage return,\
+            \ never after today"
         invoiceRef:
           type: string
           description: The customer's bill the claim is about
@@ -29990,6 +30081,9 @@ components:
         id:
           type: string
           format: uuid
+        invoiceDate:
+          type: string
+          format: date
         invoiceRef:
           type: string
         lines:
@@ -30013,6 +30107,9 @@ components:
           type: string
         batchNo:
           type: string
+        expiryDate:
+          type: string
+          format: date
         itemCode:
           type: string
         itemId:
@@ -30038,6 +30135,10 @@ components:
             \ one batch"
           maxLength: 30
           minLength: 0
+        expiryDate:
+          type: string
+          format: date
+          description: The batch's expiry date; required on an expiry return
         itemId:
           type: string
           format: uuid
@@ -30083,6 +30184,8 @@ components:
         notesMaxLength:
           type: integer
           format: int32
+        policy:
+          $ref: "#/components/schemas/Policy"
         reasonMaxLength:
           type: integer
           format: int32
@@ -38263,6 +38366,22 @@ components:
           format: uuid
         name:
           type: string
+    Policy:
+      type: object
+      properties:
+        breakageDays:
+          type: integer
+          format: int32
+        breakageEnabled:
+          type: boolean
+        expiryDaysAfter:
+          type: integer
+          format: int32
+        expiryDaysBefore:
+          type: integer
+          format: int32
+        expiryEnabled:
+          type: boolean
     PosBatch:
       type: object
       properties:
@@ -38797,6 +38916,15 @@ components:
           format: uuid
         name:
           type: string
+    PrintRequest:
+      type: object
+      properties:
+        template:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - template
     PrintTemplateOption:
       type: object
       properties:
@@ -42141,6 +42269,113 @@ components:
           type: integer
           format: int64
         netTotal:
+          type: string
+    SalesInvoiceVerification:
+      type: object
+      properties:
+        branchName:
+          type: string
+        companyName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        net:
+          type: string
+        status:
+          type: string
+    SalesPrintCopy:
+      type: object
+      properties:
+        copyNo:
+          type: integer
+          format: int32
+        duplicate:
+          type: boolean
+        printedAt:
+          type: string
+          format: date-time
+        printedBy:
+          type: string
+          format: uuid
+        printedByName:
+          type: string
+        template:
+          type: string
+    SalesPrintLetterhead:
+      type: object
+      properties:
+        branchAddress:
+          type: string
+        branchPhone:
+          type: string
+        companyAddress:
+          type: string
+        companyEmail:
+          type: string
+        companyName:
+          type: string
+        companyPhone:
+          type: string
+        gstin:
+          type: string
+        tradeName:
+          type: string
+    SalesPrintResult:
+      type: object
+      properties:
+        copy:
+          $ref: "#/components/schemas/SalesPrintCopy"
+        printCount:
+          type: integer
+          format: int32
+        replayed:
+          type: boolean
+        verifyToken:
+          type: string
+    SalesPrintTaxRow:
+      type: object
+      properties:
+        cgst:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+    SalesPrintView:
+      type: object
+      properties:
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesPrintCopy"
+        invoice:
+          $ref: "#/components/schemas/SalesInvoiceDetail"
+        letterhead:
+          $ref: "#/components/schemas/SalesPrintLetterhead"
+        nextCopyNo:
+          type: integer
+          format: int32
+        printCount:
+          type: integer
+          format: int32
+        suggestedTemplate:
+          type: string
+        taxSummary:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesPrintTaxRow"
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintTemplateOption"
+        verifyToken:
           type: string
     SalesReportItemPage:
       type: object

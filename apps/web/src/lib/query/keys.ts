@@ -363,6 +363,9 @@ export const keys = {
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
     invoice: (id: string) => ["sales", "invoice", id] as const,
     printOptions: ["sales", "print-options"] as const,
+    // bill reprint (POS-10 / POS-25 / POS-27) and the public QR page
+    printView: (id: string) => ["sales", "print", id] as const,
+    verification: (token: string) => ["sales", "verification", token] as const,
     // sales returns history (returns /api/v1/sales-returns, RET-01)
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
