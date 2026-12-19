@@ -9,8 +9,8 @@ import { toast } from "sonner";
 import { isApiError } from "@meno/api-client";
 import type { CustomerClaimOptions } from "@meno/api-client";
 import { d, fixed } from "@meno/billing-engine";
-import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Input, Select, Skeleton, Textarea, formatMoney } from "@meno/ui";
-import { CLAIM_DEFAULT_BATCH_NO_MAX, CLAIM_DEFAULT_LINE_NOTES_MAX, CLAIM_DEFAULT_MAX_LINES, CLAIM_DEFAULT_NOTES_MAX, CUSTOMER_CLAIM_DEFAULT_INVOICE_REF_MAX, customerClaimFormFor, type CustomerClaimForm, type CustomerClaimValues } from "@meno/validation";
+import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, FormPage, Input, Select, Skeleton, Textarea, formatMoney } from "@meno/ui";
+import { CUSTOMER_CLAIM_BREAKAGE_TYPE, CUSTOMER_CLAIM_EXPIRY_TYPE, CLAIM_DEFAULT_BATCH_NO_MAX, CLAIM_DEFAULT_LINE_NOTES_MAX, CLAIM_DEFAULT_MAX_LINES, CLAIM_DEFAULT_NOTES_MAX, CUSTOMER_CLAIM_DEFAULT_INVOICE_REF_MAX, customerClaimFormFor, type CustomerClaimForm, type CustomerClaimPolicy, type CustomerClaimValues } from "@meno/validation";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
@@ -20,7 +20,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreateCustomerClaim, useCustomerClaimOptions } from "../customerClaimQueries";
-import { CUSTOMER_CLAIMS_HREF, CUSTOMER_CLAIM_NOT_BUILT, CUSTOMER_CLAIM_NUMBER_SERIES_HREF, customerClaimErrorMessage, isCustomerClaimNumberSeriesMissing } from "../customerClaimUtils";
+import { CUSTOMER_CLAIMS_HREF, CUSTOMER_CLAIM_NOT_BUILT, CUSTOMER_CLAIM_NUMBER_SERIES_HREF, customerClaimErrorMessage, isCustomerClaimNumberSeriesMissing, todayIso } from "../customerClaimUtils";
 import { lineAmount } from "./ClaimLinesGrid";
 import { CustomerClaimLinesGrid } from "./CustomerClaimLinesGrid";
 
@@ -32,6 +32,9 @@ const CODE_FIELD: Partial<Record<string, string>> = {
   RETURNS_CUSTOMER_CLAIM_CUSTOMER_INACTIVE: "customerId",
   PARTY_CUSTOMER_NOT_FOUND: "customerId",
   RETURNS_CUSTOMER_CLAIM_INVOICE_REF_INVALID: "invoiceRef",
+  RETURNS_CUSTOMER_CLAIM_POLICY_OFF: "claimType",
+  RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_REQUIRED: "invoiceDate",
+  RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_INVALID: "invoiceDate",
   RETURNS_CLAIM_LINES_REQUIRED: "lines",
   RETURNS_CLAIM_TOO_MANY_LINES: "lines",
 };
@@ -94,18 +97,26 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
   const lineNotesMax = options.lineNotesMaxLength ?? CLAIM_DEFAULT_LINE_NOTES_MAX;
   const batchMax = options.batchNoMaxLength ?? CLAIM_DEFAULT_BATCH_NO_MAX;
   const refMax = options.invoiceRefMaxLength ?? CUSTOMER_CLAIM_DEFAULT_INVOICE_REF_MAX;
+  const p = options.policy;
+  const policy = useMemo<CustomerClaimPolicy | undefined>(
+    () => (p ? { expiryEnabled: p.expiryEnabled ?? false, expiryDaysBefore: p.expiryDaysBefore ?? 0, expiryDaysAfter: p.expiryDaysAfter ?? 0, breakageEnabled: p.breakageEnabled ?? false, breakageDays: p.breakageDays ?? 0 } : undefined),
+    [p],
+  );
   const schema = useMemo(
-    () => customerClaimFormFor({ maxLines, notesMaxLength: notesMax, lineNotesMaxLength: lineNotesMax, batchNoMaxLength: batchMax, invoiceRefMaxLength: refMax, branchRequired: branches.length > 1 }),
-    [maxLines, notesMax, lineNotesMax, batchMax, refMax, branches.length],
+    () => customerClaimFormFor({ maxLines, notesMaxLength: notesMax, lineNotesMaxLength: lineNotesMax, batchNoMaxLength: batchMax, invoiceRefMaxLength: refMax, branchRequired: branches.length > 1, policy }),
+    [maxLines, notesMax, lineNotesMax, batchMax, refMax, branches.length, policy],
   );
   const form = useForm<CustomerClaimForm, unknown, CustomerClaimValues>({
     resolver: zodResolver(schema),
-    defaultValues: { customerId: "", branchId: "", claimType: types.length === 1 ? (types[0]?.code ?? "") : "", invoiceRef: "", notes: "", lines: [] },
+    defaultValues: { customerId: "", branchId: "", claimType: types.length === 1 ? (types[0]?.code ?? "") : "", invoiceRef: "", invoiceDate: "", notes: "", lines: [] },
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const { errors, isSubmitting } = form.formState;
   const lines = useWatch({ control: form.control, name: "lines" });
   const notes = useWatch({ control: form.control, name: "notes" });
+  const claimType = useWatch({ control: form.control, name: "claimType" });
+  const isExpiry = claimType === CUSTOMER_CLAIM_EXPIRY_TYPE;
+  const isBreakage = claimType === CUSTOMER_CLAIM_BREAKAGE_TYPE;
 
   const create = useCreateCustomerClaim();
   const key = useIdempotencyKey();
@@ -131,7 +142,7 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
     const item = medicineHits.data?.items?.find((i) => i.id === id);
     if (!item) return;
     if (fields.length >= maxLines) return setAddError(`A claim can have at most ${maxLines} lines. Split it into two claims.`);
-    append({ itemId: id, itemName: item.name ?? "This medicine", batchNo: "", qty: "", rate: "", notes: "" }, { shouldFocus: false });
+    append({ itemId: id, itemName: item.name ?? "This medicine", batchNo: "", expiryDate: "", qty: "", rate: "", notes: "" }, { shouldFocus: false });
     setAddError(null);
     setMedicineText("");
     focusBatch(fields.length);
@@ -147,8 +158,9 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
           branchId: v.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
           claimType: v.claimType,
           invoiceRef: v.invoiceRef.trim() || undefined,
+          invoiceDate: isBreakage || v.invoiceDate ? v.invoiceDate || undefined : undefined,
           notes: v.notes.trim() || undefined,
-          lines: v.lines.map((l) => ({ itemId: l.itemId, batchNo: l.batchNo.trim() || undefined, qty: l.qty, rate: l.rate, notes: l.notes.trim() || undefined })),
+          lines: v.lines.map((l) => ({ itemId: l.itemId, batchNo: l.batchNo.trim() || undefined, expiryDate: isExpiry ? l.expiryDate || undefined : undefined, qty: l.qty, rate: l.rate, notes: l.notes.trim() || undefined })),
         },
         idempotencyKey: key.get(),
       });
@@ -250,10 +262,25 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
                 <Controller control={form.control} name="branchId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))} placeholder="Choose a branch" />} />
               </Field>
             )}
+            {isBreakage && (
+              <Field label="Their bill date" error={errors.invoiceDate?.message} hint={policy ? `Report breakage within ${policy.breakageDays} days of the bill.` : undefined} required>
+                <Controller control={form.control} name="invoiceDate" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} max={todayIso()} placeholder="Pick a date" />} />
+              </Field>
+            )}
             <Field label="Their bill no." error={errors.invoiceRef?.message} hint="The bill the claim is about." optional>
               <Input autoComplete="off" maxLength={refMax + 10} {...form.register("invoiceRef")} data-testid="ccl-invoice-ref" />
             </Field>
           </div>
+          {policy && ((isExpiry && !policy.expiryEnabled) || (isBreakage && !policy.breakageEnabled)) && (
+            <Callout tone="warning" data-testid="ccl-policy-off">
+              {isExpiry ? "Expiry returns" : "Breakage returns"} from retailers are not switched on. Ask the owner to turn them on in Settings, under Returns and claims.
+            </Callout>
+          )}
+          {policy && isExpiry && policy.expiryEnabled && (
+            <p className="text-[12.5px] text-ink-3" data-testid="ccl-policy-expiry">
+              We take back stock that expires within {policy.expiryDaysBefore} days, or expired up to {policy.expiryDaysAfter} days ago.
+            </p>
+          )}
           <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
             <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="ccl-notes" />
           </Field>
@@ -289,7 +316,7 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
               </p>
             )}
           </div>
-          <CustomerClaimLinesGrid form={form} fields={fields} onRemove={remove} onNeedAnother={() => medicineInput.current?.focus()} disabled={isSubmitting} batchMax={batchMax} lineNotesMax={lineNotesMax} />
+          <CustomerClaimLinesGrid form={form} fields={fields} onRemove={remove} onNeedAnother={() => medicineInput.current?.focus()} disabled={isSubmitting} batchMax={batchMax} lineNotesMax={lineNotesMax} showExpiry={isExpiry} />
           {linesError && (
             <p role="alert" className="text-[12.5px] text-critical" data-testid="ccl-lines-error">
               {linesError}

@@ -29886,6 +29886,11 @@ components:
         customerId:
           type: string
           format: uuid
+        invoiceDate:
+          type: string
+          format: date
+          description: "The date on the customer's bill; required for a breakage return,\
+            \ never after today"
         invoiceRef:
           type: string
           description: The customer's bill the claim is about
@@ -29956,6 +29961,9 @@ components:
         id:
           type: string
           format: uuid
+        invoiceDate:
+          type: string
+          format: date
         invoiceRef:
           type: string
         lines:
@@ -29979,6 +29987,9 @@ components:
           type: string
         batchNo:
           type: string
+        expiryDate:
+          type: string
+          format: date
         itemCode:
           type: string
         itemId:
@@ -30004,6 +30015,10 @@ components:
             \ one batch"
           maxLength: 30
           minLength: 0
+        expiryDate:
+          type: string
+          format: date
+          description: The batch's expiry date; required on an expiry return
         itemId:
           type: string
           format: uuid
@@ -30049,6 +30064,8 @@ components:
         notesMaxLength:
           type: integer
           format: int32
+        policy:
+          $ref: "#/components/schemas/Policy"
         reasonMaxLength:
           type: integer
           format: int32
@@ -38212,6 +38229,22 @@ components:
           format: uuid
         name:
           type: string
+    Policy:
+      type: object
+      properties:
+        breakageDays:
+          type: integer
+          format: int32
+        breakageEnabled:
+          type: boolean
+        expiryDaysAfter:
+          type: integer
+          format: int32
+        expiryDaysBefore:
+          type: integer
+          format: int32
+        expiryEnabled:
+          type: boolean
     PosBatch:
       type: object
       properties:

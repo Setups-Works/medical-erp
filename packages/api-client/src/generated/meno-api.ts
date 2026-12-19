@@ -11298,6 +11298,11 @@ export interface components {
             claimType: string;
             /** Format: uuid */
             customerId: string;
+            /**
+             * Format: date
+             * @description The date on the customer's bill; required for a breakage return, never after today
+             */
+            invoiceDate?: string;
             /** @description The customer's bill the claim is about */
             invoiceRef?: string;
             lines: components["schemas"]["CustomerClaimLineRequest"][];
@@ -11333,6 +11338,8 @@ export interface components {
             fyId?: string;
             /** Format: uuid */
             id?: string;
+            /** Format: date */
+            invoiceDate?: string;
             invoiceRef?: string;
             lines?: components["schemas"]["CustomerClaimLine"][];
             notes?: string;
@@ -11345,6 +11352,8 @@ export interface components {
         CustomerClaimLine: {
             amount?: string;
             batchNo?: string;
+            /** Format: date */
+            expiryDate?: string;
             itemCode?: string;
             /** Format: uuid */
             itemId?: string;
@@ -11358,6 +11367,11 @@ export interface components {
         CustomerClaimLineRequest: {
             /** @description Optional: a short supply or a rate difference may not be about one batch */
             batchNo?: string;
+            /**
+             * Format: date
+             * @description The batch's expiry date; required on an expiry return
+             */
+            expiryDate?: string;
             /** Format: uuid */
             itemId: string;
             notes?: string;
@@ -11380,6 +11394,7 @@ export interface components {
             maxLines?: number;
             /** Format: int32 */
             notesMaxLength?: number;
+            policy?: components["schemas"]["Policy"];
             /** Format: int32 */
             reasonMaxLength?: number;
             statuses?: string[];
@@ -15386,6 +15401,16 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        Policy: {
+            /** Format: int32 */
+            breakageDays?: number;
+            breakageEnabled?: boolean;
+            /** Format: int32 */
+            expiryDaysAfter?: number;
+            /** Format: int32 */
+            expiryDaysBefore?: number;
+            expiryEnabled?: boolean;
         };
         PosBatch: {
             batchNo?: string;
