@@ -93,3 +93,7 @@ Table `pharmacist` (V202612171200, RLS), `PharmacistController` -> `PharmacistSe
 - Codes (422 from `enforce`): `COMPLIANCE_PRESCRIPTION_{REQUIRED,NOT_FOUND,BRANCH_MISMATCH,LINKED_ELSEWHERE,DATE_MISSING,EXPIRED}`. Pure rules in `domain.PrescriptionGateRules`.
 - `POST /api/v1/compliance/prescription-gate/check` (`compliance.prescription.link`; body `branchId`, `itemIds` 1 to 200, optional `prescriptionId`, `invoiceId`). Read-only, nothing saved or audited. Another business's prescription answers NOT_FOUND like a missing one.
 - The validity period is researched and recorded as R-61 (no period in the Drugs Rules, confidence C), so it is a tenant setting, not a constant.
+
+## Patient profile and consent (PTY-30, Hub #1180 / #1181, V202612183300)
+- `CustomerHealthService` keeps gender, birth year / date of birth, allergies, long-term conditions, regular doctor and ABHA number (14 digits, stored as digits) in the same encrypted payload. The first save needs `consent = true`; version, time and person are stored in the clear (`customer_health.consent_*`, wording in the `patient_consent` list). `DELETE /api/v1/customers/{id}/health` is the withdrawal: it erases the profile and audits that; the access log stays. Audit and logs hold field names only, never values (the tests check this).
+- Codes: COMPLIANCE_CONSENT_REQUIRED (422), COMPLIANCE_ABHA_INVALID, COMPLIANCE_BIRTH_DATE_INVALID, COMPLIANCE_CONDITIONS_INVALID, COMPLIANCE_DOCTOR_INVALID (400), COMPLIANCE_HEALTH_NOT_FOUND (404).

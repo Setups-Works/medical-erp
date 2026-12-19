@@ -66,6 +66,14 @@ public class PurchaseEntryStore {
                 .stream().findFirst();
     }
 
+    /** The GST portal's status last fetched for the party (PTY-15), or null when it was never checked. */
+    public Optional<String[]> gstStatus(UUID tenantId, UUID partyId) {
+        return jdbc.query("select gst_status, gst_checked_at::date::text from party where tenant_id = :tenantId and id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId),
+                (rs, n) -> rs.getString("gst_status") == null ? null : new String[] {rs.getString(1), rs.getString(2)})
+                .stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
     public String branchState(UUID tenantId, UUID branchId) {
         return jdbc.queryForObject("select state_code from branch where tenant_id = :tenantId and id = :id",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", branchId), String.class);

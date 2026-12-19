@@ -1897,11 +1897,12 @@ export interface paths {
         get: operations["customerHealthStatus"];
         /**
          * Record or change the health notes
-         * @description If-Match once something is recorded.
+         * @description If-Match once something is recorded. The first save needs consent = true.
          */
         put: operations["saveCustomerHealth"];
         post?: never;
-        delete?: never;
+        /** The customer withdraws consent: the health notes are erased */
+        delete: operations["withdrawCustomerHealthConsent"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1996,6 +1997,26 @@ export interface paths {
          * @description Identity, phone, group and credit terms; number of bills, total billed (posted invoices minus posted credit notes), average bill, first and last purchase date; the closing outstanding and overdue amount as of today (only for people who may see outstanding and work at every branch); and the refill pattern: medicines bought on at least the configured number of different days in the configured window, with the median gap and the day after that gap. Figures cover only the branches the viewer works at. access says which sections the viewer may open (prescriptions are never read here). A customer merged into another answers 200 with mergedIntoId and empty figures. Only retail customers (not retailers). Money is a decimal string with 4 places.
          */
         get: operations["getCustomerHistorySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/interest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Interest on a customer's overdue invoices
+         * @description Needs the interest setting on and a rate on the customer. Before GST; nothing is posted.
+         */
+        get: operations["getCustomerInterest"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4656,6 +4677,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parties/{id}/interest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Interest on overdue
+         * @description ETag = the party's version.
+         */
+        get: operations["getPartyInterest"];
+        /**
+         * Set the interest on overdue
+         * @description If-Match: the party's version.
+         */
+        put: operations["setPartyInterest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/{id}/net-position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a customer who is also a supplier owes and is owed, netted
+         * @description Either record of the pair. Shown, never posted.
+         */
+        get: operations["getPartyNetPosition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parties/{id}/opening-balance": {
         parameters: {
             query?: never;
@@ -4669,6 +4734,23 @@ export interface paths {
          * @description If-Match: the party's version.
          */
         put: operations["setOpeningBalance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/{id}/role-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The link a supplier or customer is in */
+        get: operations["getPartyRoleLink"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4753,6 +4835,40 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/party-role-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a supplier and a customer that are the same business */
+        post: operations["createPartyRoleLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/party-role-links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a link */
+        delete: operations["removePartyRoleLink"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10636,6 +10752,30 @@ export interface components {
             outstanding?: components["schemas"]["CustomerHistoryOutstanding"];
             refill?: components["schemas"]["CustomerHistoryRefill"];
         };
+        CustomerInterestLine: {
+            /** Format: int64 */
+            daysOverdue?: number;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+            /** Format: date */
+            dueDate?: string;
+            interest?: string;
+            openAmount?: string;
+        };
+        CustomerInterestReport: {
+            /** Format: date */
+            asOf?: string;
+            basis?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            lines?: components["schemas"]["CustomerInterestLine"][];
+            notes?: string[];
+            ratePct?: string;
+            totalInterest?: string;
+            totalOverdue?: string;
+        };
         CustomerLedgerBalance: {
             amount?: string;
             side?: string;
@@ -11789,24 +11929,44 @@ export interface components {
             reason: string;
         };
         Health: {
+            abhaNumber?: string;
             allergies?: string;
+            /** Format: date */
+            birthDate?: string;
             /** Format: int32 */
             birthYear?: number;
+            chronicConditions?: string;
+            /** Format: date-time */
+            consentAt?: string;
+            consentVersion?: string;
             gender?: string;
+            regularDoctor?: string;
             /** Format: int64 */
             version?: number;
         };
         HealthRequest: {
+            abhaNumber?: string;
             allergies?: string;
+            /** Format: date */
+            birthDate?: string;
             /** Format: int32 */
             birthYear?: number;
+            chronicConditions?: string;
+            consent?: boolean;
             gender?: string;
+            regularDoctor?: string;
         };
         HealthSaved: {
             /** Format: int64 */
             version?: number;
         };
         HealthStatus: {
+            /** Format: date-time */
+            consentAt?: string;
+            consentRecorded?: boolean;
+            consentText?: string;
+            consentVersion?: string;
+            currentConsentVersion?: string;
             genders?: components["schemas"]["GenderOption"][];
             recorded?: boolean;
         };
@@ -13487,6 +13647,21 @@ export interface components {
             /** Format: uuid */
             groupId?: string;
         };
+        PartyInterestRequest: {
+            basis?: string;
+            ratePct?: string;
+        };
+        PartyInterestTermsView: {
+            bases?: components["schemas"]["LookupItem"][];
+            basis?: string;
+            basisLabel?: string;
+            enabled?: boolean;
+            /** Format: uuid */
+            partyId?: string;
+            ratePct?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         PartyIssue: {
             code?: string;
             gstin?: string;
@@ -13608,6 +13783,21 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        PartyNetPosition: {
+            /** Format: date */
+            asOf?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            net?: string;
+            netSide?: string;
+            note?: string;
+            payable?: string;
+            receivable?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+        };
         PartyOptions: {
             addressTypes?: components["schemas"]["LookupItem"][];
             contactTypes?: components["schemas"]["LookupItem"][];
@@ -13631,6 +13821,24 @@ export interface components {
             licences?: components["schemas"]["PartyLicenceView"][];
             rateMode?: string;
             registrationType?: string;
+        };
+        PartyRoleLinkRequest: {
+            /** Format: uuid */
+            customerId: string;
+            /** Format: uuid */
+            supplierId: string;
+        };
+        PartyRoleLinkView: {
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: int64 */
+            version?: number;
         };
         PartyTerms: {
             cashDiscountPct?: string;
@@ -14244,6 +14452,7 @@ export interface components {
             roundOff?: string;
             sgst?: string;
             status?: string;
+            supplierGstWarning?: string;
             /** Format: uuid */
             supplierId?: string;
             /** Format: date */
@@ -22758,7 +22967,7 @@ export interface operations {
                     "application/json": components["schemas"]["HealthSaved"];
                 };
             };
-            /** @description COMPLIANCE_GENDER_INVALID, COMPLIANCE_BIRTH_YEAR_INVALID */
+            /** @description COMPLIANCE_GENDER_INVALID, COMPLIANCE_BIRTH_YEAR_INVALID, COMPLIANCE_BIRTH_DATE_INVALID, COMPLIANCE_ABHA_INVALID */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -22785,6 +22994,15 @@ export interface operations {
                     "application/json": components["schemas"]["HealthSaved"];
                 };
             };
+            /** @description COMPLIANCE_CONSENT_REQUIRED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthSaved"];
+                };
+            };
             /** @description COMPLIANCE_VAULT_NOT_CONFIGURED */
             503: {
                 headers: {
@@ -22793,6 +23011,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthSaved"];
                 };
+            };
+        };
+    };
+    withdrawCustomerHealthConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Erased */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMPLIANCE_HEALTH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -23037,6 +23282,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerHistorySummary"];
+                };
+            };
+        };
+    };
+    getCustomerInterest: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One line per overdue invoice and the total */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInterestReport"];
+                };
+            };
+            /** @description REPORTING_INTEREST_OFF, REPORTING_INTEREST_NOT_SET */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInterestReport"];
                 };
             };
         };
@@ -30053,6 +30331,125 @@ export interface operations {
             };
         };
     };
+    getPartyInterest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The interest and the basis options; enabled says whether the tenant setting is on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyInterestTermsView"];
+                };
+            };
+            /** @description PARTY_NOT_FOUND (also a doctor or another tenant's party) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyInterestTermsView"];
+                };
+            };
+        };
+    };
+    setPartyInterest: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyInterestRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyInterestTermsView"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, PARTY_MERGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyInterestTermsView"];
+                };
+            };
+            /** @description PARTY_INTEREST_OFF, PARTY_INTEREST_INCOMPLETE, PARTY_INTEREST_RATE_INVALID, PARTY_INTEREST_BASIS_INVALID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyInterestTermsView"];
+                };
+            };
+        };
+    };
+    getPartyNetPosition: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Receivable, payable and the net */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyNetPosition"];
+                };
+            };
+            /** @description REPORTING_ROLE_LINK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyNetPosition"];
+                };
+            };
+            /** @description REPORTING_NET_OFF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyNetPosition"];
+                };
+            };
+        };
+    };
     setOpeningBalance: {
         parameters: {
             query?: never;
@@ -30086,6 +30483,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+        };
+    };
+    getPartyRoleLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyRoleLinkView"];
+                };
+            };
+            /** @description PARTY_NOT_FOUND, or PARTY_ROLE_LINK_NOT_FOUND when it has none */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyRoleLinkView"];
                 };
             };
         };
@@ -30309,6 +30737,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PartyOptions"];
                 };
+            };
+        };
+    };
+    createPartyRoleLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyRoleLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Linked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyRoleLinkView"];
+                };
+            };
+            /** @description PARTY_ROLE_LINK_EXISTS, PARTY_MERGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyRoleLinkView"];
+                };
+            };
+            /** @description PARTY_ROLE_LINK_INACTIVE, PARTY_ROLE_LINK_GSTIN_DIFFERS */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyRoleLinkView"];
+                };
+            };
+        };
+    };
+    removePartyRoleLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -589,6 +589,10 @@ export type PurchaseReturnRequest = S["PurchaseReturnCreateRequest"];
 export type CustomerHealth = S["Health"];
 export type CustomerHealthStatus = S["HealthStatus"];
 export type CustomerHealthRequest = S["HealthRequest"];
+export type PartyInterestView = S["PartyInterestTermsView"];
+export type CustomerInterestReport = S["CustomerInterestReport"];
+export type PartyRoleLinkView = S["PartyRoleLinkView"];
+export type PartyNetPosition = S["PartyNetPosition"];
 export type CustomerSalesSetup = S["SalesSetup"];
 export type CustomerSalesSetupRequest = S["SalesSetupRequest"];
 

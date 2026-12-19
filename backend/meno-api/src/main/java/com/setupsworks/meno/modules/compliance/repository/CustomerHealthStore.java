@@ -24,16 +24,20 @@ public class CustomerHealthStore {
         this.jdbc = jdbc;
     }
 
-    public record Row(UUID id, byte[] ciphertext, byte[] nonce, byte[] wrappedKey, String keyId, long version) {
+    public record Row(UUID id, byte[] ciphertext, byte[] nonce, byte[] wrappedKey, String keyId, long version,
+            Instant consentAt, String consentVersion) {
     }
 
     public Optional<Row> find(UUID tenantId, UUID partyId) {
         List<Row> rows = jdbc.query("""
-                select id, payload_ciphertext, payload_nonce, wrapped_data_key, wrapping_key_id, version
+                select id, payload_ciphertext, payload_nonce, wrapped_data_key, wrapping_key_id, version, consent_at,
+                       consent_version
                   from customer_health where tenant_id = :tenantId and party_id = :partyId""", key(tenantId, partyId),
                 (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getBytes("payload_ciphertext"),
                         rs.getBytes("payload_nonce"), rs.getBytes("wrapped_data_key"), rs.getString("wrapping_key_id"),
-                        rs.getLong("version")));
+                        rs.getLong("version"),
+                        rs.getTimestamp("consent_at") == null ? null : rs.getTimestamp("consent_at").toInstant(),
+                        rs.getString("consent_version")));
         return rows.stream().findFirst();
     }
 
@@ -47,18 +51,40 @@ public class CustomerHealthStore {
                 new MapSqlParameterSource("key", "customer_health:" + tenantId + ":" + partyId), rs -> null);
     }
 
-    public void save(UUID tenantId, UUID partyId, UUID id, PatientVaultCipher.Sealed sealed, UUID userId, Instant now) {
+    /** The wording of each consent version, newest last (an option list, never code). */
+    public List<Map<String, Object>> consentTexts() {
+        return jdbc.queryForList(
+                "select code, label from lookup_option where list_code = 'patient_consent' and active order by sort_order", Map.of());
+    }
+
+    /** Erases the profile (consent withdrawn). The access log stays. */
+    public void erase(UUID tenantId, UUID partyId) {
+        jdbc.update("delete from customer_health where tenant_id = :tenantId and party_id = :partyId", key(tenantId, partyId));
+    }
+
+    /** {@code consentVersion} is set only when consent is given now; an existing consent is kept as it was. */
+    public void save(UUID tenantId, UUID partyId, UUID id, PatientVaultCipher.Sealed sealed, String consentVersion,
+            UUID userId, Instant now) {
         jdbc.update("""
                 insert into customer_health (id, tenant_id, party_id, payload_ciphertext, payload_nonce,
-                        wrapped_data_key, wrapping_key_id, created_at, created_by, updated_at, updated_by)
-                values (:id, :tenantId, :partyId, :ciphertext, :nonce, :wrappedKey, :keyId, :now, :userId, :now, :userId)
+                        wrapped_data_key, wrapping_key_id, consent_at, consent_by, consent_version, created_at,
+                        created_by, updated_at, updated_by)
+                values (:id, :tenantId, :partyId, :ciphertext, :nonce, :wrappedKey, :keyId,
+                        case when cast(:consentVersion as varchar) is null then null else cast(:now as timestamptz) end,
+                        case when cast(:consentVersion as varchar) is null then null else cast(:userId as uuid) end,
+                        :consentVersion, :now, :userId, :now, :userId)
                 on conflict (tenant_id, party_id) do update set payload_ciphertext = excluded.payload_ciphertext,
                         payload_nonce = excluded.payload_nonce, wrapped_data_key = excluded.wrapped_data_key,
-                        wrapping_key_id = excluded.wrapping_key_id, updated_at = excluded.updated_at,
+                        wrapping_key_id = excluded.wrapping_key_id,
+                        consent_at = coalesce(customer_health.consent_at, excluded.consent_at),
+                        consent_by = coalesce(customer_health.consent_by, excluded.consent_by),
+                        consent_version = coalesce(customer_health.consent_version, excluded.consent_version),
+                        updated_at = excluded.updated_at,
                         updated_by = excluded.updated_by, version = customer_health.version + 1""",
                 key(tenantId, partyId).addValue("id", id).addValue("ciphertext", sealed.ciphertext())
                         .addValue("nonce", sealed.nonce()).addValue("wrappedKey", sealed.wrappedKey())
-                        .addValue("keyId", sealed.keyId()).addValue("now", Timestamp.from(now))
+                        .addValue("keyId", sealed.keyId()).addValue("consentVersion", consentVersion, java.sql.Types.VARCHAR)
+                        .addValue("now", Timestamp.from(now))
                         .addValue("userId", userId));
     }
 

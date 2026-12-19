@@ -134,7 +134,7 @@ public class PurchaseEntryService {
             String status, String notes, String taxable, String cgst, String sgst, String igst, String discount,
             String freight, String otherCharges, String roundOff, String grandTotal, Instant postedAt, Instant reversedAt, String reverseReason,
             long version, List<PurchaseEntryLine> lines, List<RateContractRules.Deviation> deviations,
-            List<String> possibleDuplicates) {
+            List<String> possibleDuplicates, String supplierGstWarning) {
     }
 
     public record PurchaseSaved(PurchaseEntryDetail invoice, boolean replayed) {
@@ -472,7 +472,10 @@ public class PurchaseEntryService {
                 money(h.freight()), money(h.otherCharges()), money(h.roundOff()), money(h.grandTotal()), h.postedAt(), h.reversedAt(), h.reverseReason(),
                 h.version(), lines, deviations(tenantId, h, rows),
                 store.lookAlikes(tenantId, h.supplierId(), h.id(), h.supplierInvoiceNo(), h.supplierInvoiceDate(),
-                        h.grandTotal()));
+                        h.grandTotal()),
+                store.gstStatus(tenantId, h.supplierId()).filter(g -> !"ACTIVE".equals(g[0]))
+                        .map(g -> "The GST portal showed this supplier's GSTIN as " + g[0].toLowerCase() + " when it was checked on "
+                                + g[1] + ". Input tax on this bill may not be claimable.").orElse(null));
     }
 
     /** Lines that break the supplier's rate contract on the invoice date (PTY-14): flagged, never blocked. */
