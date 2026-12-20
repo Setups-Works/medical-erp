@@ -30,7 +30,7 @@ test.describe("customer purchase history", () => {
     await expect(figures).toContainText("₹125.00 in credit notes");
     const outstanding = page.getByTestId("history-outstanding");
     await expect(outstanding).toContainText("₹1,280.75 Dr");
-    await expect(outstanding).toContainText("before receipts");
+    await expect(outstanding).toContainText("money paid at billing are taken off");
 
     const table = page.getByTestId("history-bills-table");
     await expect(table.getByRole("row")).toHaveCount(6); // header + 5 bills
