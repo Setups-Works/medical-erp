@@ -293,6 +293,14 @@ export type PurchaseOrderLine = S["OrderLine"];
 export type PurchaseOrderOptions = S["OrderOptions"];
 export type PurchaseOrderRequest = S["PurchaseOrderCreateRequest"];
 export type SupplierPage = S["SupplierPage"];
+// sales orders (WHS-01)
+export type SalesOrderSummary = S["SalesOrderSummary"];
+export type SalesOrderPage = S["SalesOrderPage"];
+export type SalesOrderDetail = S["SalesOrderDetail"];
+export type SalesOrderLine = S["SalesOrderLine"];
+export type SalesOrderOptions = S["SalesOrderOptions"];
+export type SalesOrderRequest = S["SalesOrderCreateRequest"];
+export type SalesCustomerTerms = S["SalesCustomerTerms"];
 // customers and retailers (PTY-02, PTY-03)
 export type Customer = S["CustomerSummary"];
 export type CustomerDetail = S["CustomerDetail"];

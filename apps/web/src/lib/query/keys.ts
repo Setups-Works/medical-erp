@@ -431,6 +431,15 @@ export const keys = {
     priceAnalysisDetail: (itemId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "price-analysis", "detail", itemId, filter, page] as const,
   },
 
+  // sales orders (sales /api/v1/sales-orders, WHS-01)
+  salesOrders: {
+    all: ["sales-orders"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["sales-orders", "list", filter, page] as const,
+    one: (id: string) => ["sales-orders", "one", id] as const,
+    options: ["sales-orders", "options"] as const,
+    terms: (customerId: string) => ["sales-orders", "terms", customerId] as const,
+  },
+
   // activity timeline (audit /api/v1/activity, DSH-07) — Nitheesh
   activity: {
     all: ["activity"] as const,

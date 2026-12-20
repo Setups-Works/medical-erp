@@ -1,0 +1,71 @@
+"use client";
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { SalesOrderRequest } from "@meno/api-client";
+import { api } from "@/lib/api";
+import { keys } from "@/lib/query/keys";
+
+// ---------------------------------------------------------------- sales orders (sales /api/v1/sales-orders, WHS-01)
+
+export const SALES_ORDER_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them (all optional; `q` is searched from 2 letters, dates are yyyy-MM-dd). */
+export type SalesOrderFilter = { status?: string; customerId?: string; branchId?: string; q?: string; from?: string; to?: string };
+
+/** One page of sales orders, newest first. The previous page stays on screen while the next loads. */
+export function useSalesOrders(filter: SalesOrderFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.salesOrders.list(filter, page),
+    queryFn: () => api.get("/api/v1/sales-orders", { query: { ...filter, page, size: SALES_ORDER_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** One order with its lines (the side drawer). Fetched only while a row is open. */
+export const useSalesOrder = (id: string | null) =>
+  useQuery({ queryKey: keys.salesOrders.one(id ?? ""), queryFn: () => api.get("/api/v1/sales-orders/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id) });
+
+/** Branches the person may order for, the limits, the statuses and the order sources (needs sales.order.manage). */
+export const useSalesOrderOptions = (enabled = true) =>
+  useQuery({ queryKey: keys.salesOrders.options, queryFn: () => api.get("/api/v1/sales-orders/options"), staleTime: 5 * 60_000, enabled });
+
+/** A customer's credit position and discount terms, shown once they are picked on the new-order form. */
+export const useCustomerTerms = (customerId: string) =>
+  useQuery({
+    queryKey: keys.salesOrders.terms(customerId),
+    queryFn: () => api.get("/api/v1/sales-orders/customer-terms/{customerId}", { params: { customerId } }),
+    enabled: Boolean(customerId),
+    retry: false,
+  });
+
+/**
+ * Creates a draft order. Never optimistic: it takes a number from the branch's Sales order series. `idempotencyKey` is
+ * generated once per form so a retry after a dropped connection returns the same order, not a second one.
+ */
+export function useCreateSalesOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: SalesOrderRequest; idempotencyKey: string }) => api.post("/api/v1/sales-orders", { body, idempotencyKey }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.salesOrders.all }),
+  });
+}
+
+/** DRAFT → CONFIRMED (runs the credit check) under the version the person saw (If-Match). */
+export function useConfirmSalesOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version }: { id: string; version: number }) => api.post("/api/v1/sales-orders/{id}/confirm", { params: { id }, ifMatch: version }),
+    // Settled, not success: a stale-version or credit answer means the list is out of date too.
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.salesOrders.all }),
+  });
+}
+
+/** DRAFT or CONFIRMED → CANCELLED with a reason, under the version the person saw. */
+export function useCancelSalesOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, reason }: { id: string; version: number; reason: string }) => api.post("/api/v1/sales-orders/{id}/cancel", { params: { id }, body: { reason }, ifMatch: version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.salesOrders.all }),
+  });
+}

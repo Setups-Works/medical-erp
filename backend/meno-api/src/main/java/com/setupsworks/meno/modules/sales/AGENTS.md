@@ -127,3 +127,13 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `api/PrescriptionCheck` is implemented by `compliance` (it already depends on sales; sales must not depend on it).
 - Customer balances count only the CREDIT part of a counter bill (`SalesLedgerQueries`).
 - Known limits: counter sales are intra-state; loose quantity is held in packs at 4 decimals; no accounting posting.
+
+## Built: Sales orders (`/sales/orders`, WHS-01, Hub BE #1366 / FE #1367, V202612201200)
+- `/api/v1/sales-orders`: list (status, customerId, branchId, q = order number or customer name from 2 letters, from / to), `/options` (branches, limits, statuses, order sources), `/customer-terms/{customerId}` (credit limit, owed, other confirmed orders, available, default and maximum discount), `GET /{id}` (ETag = version), `POST` (Idempotency-Key; the next number of the branch's `SO` series for the financial year of today, taken in the same transaction), `POST /{id}/confirm` and `/{id}/cancel` (If-Match; cancel needs a reason). Permissions `sales.order.view` / `sales.order.manage`.
+- Lines: qty, free qty (not charged), rate, discount %. `SalesOrderRules.amount` = qty x rate x (100 - discount) / 100 at 4 dp half up, repeated by a CHECK on `sales_order_line`. The discount may not pass the customer's cap (`PartyDiscounts`, PRC-06): `SALES_ORDER_DISCOUNT_ABOVE_CAP`. There is no selling price list master, so the rate is typed.
+- Confirm = the credit check: `CreditGate.enforce` over what the customer owes on CREDIT tenders of posted invoices (as the counter does), plus their other CONFIRMED orders, plus this order's subtotal (before GST). Over the limit and no active override: 422 `SALES_CREDIT_LIMIT_EXCEEDED`, the order stays a draft. The exposure and whether an override was used are stored on the order. Cancelling a confirmed order gives the credit back (confirmed orders are the only ones counted).
+- Statuses: DRAFT, CONFIRMED, CANCELLED only (the lifecycle order the dashboard uses). The fulfilment statuses come with dispatch (WHS-05).
+- `WholesaleOrderCountsService` implements `sales.api.WholesaleOrderCounts` for the Wholesale dashboard: every status in lifecycle order, zeros included, labels for people. `DispatchCounts` is not built (needs challans and dispatch).
+- Audit: `AuditEntity.SALES_ORDER` on create, confirm and cancel (Activity timeline, module Sales). The order is not a tax document: no GST, no stock movement.
+- NOT built: editing a draft, stock reservation, dispatch, challan, sending by WhatsApp, the pending-fulfilment statuses of WHS-02 (the page maps `?status=pending` to CONFIRMED for now), approval of a credit override (the existing override is honoured, not created here).
+
