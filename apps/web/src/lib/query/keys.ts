@@ -155,6 +155,7 @@ export const keys = {
   // warehouses of a branch (tenancy /api/v1/warehouses, MKT-06)
   warehouses: {
     all: ["warehouses"] as const,
+    settings: ["warehouses", "settings"] as const,
     list: (filter: Record<string, string | boolean | undefined>) => ["warehouses", "list", filter] as const,
     // stock per location (inventory /api/v1/stock/locations, MKT-06)
     stock: (filter: Record<string, string | boolean | undefined>, page: number) => ["warehouses", "stock", filter, page] as const,

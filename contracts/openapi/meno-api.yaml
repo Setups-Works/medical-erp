@@ -391,6 +391,8 @@ tags:
   name: Email notifications
 - description: "Fast search by name, composition, code or barcode."
   name: Medicine search
+- description: Default receiving and issuing warehouse of each branch.
+  name: Warehouse settings
 - description: Interest rate and basis on overdue payments.
   name: Party interest
 - description: "MENO staff only (ADR-0020): the businesses and the dashboard."
@@ -1852,6 +1854,7 @@ paths:
           - ITEM_CATEGORY
           - STORAGE_CONDITION
           - WAREHOUSE
+          - WAREHOUSE_SETTING
           - SALT
           - COMPOSITION
           - BRAND
@@ -2085,6 +2088,7 @@ paths:
           - ITEM_CATEGORY
           - STORAGE_CONDITION
           - WAREHOUSE
+          - WAREHOUSE_SETTING
           - SALT
           - COMPOSITION
           - BRAND
@@ -26800,6 +26804,94 @@ paths:
       summary: Change a unit (whole set of values)
       tags:
       - Units
+  /api/v1/warehouse-settings:
+    get:
+      description: A branch with no setting yet has version 0 and no defaults.
+      operationId: listWarehouseSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchSetting"
+          description: The branches
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchSetting"
+          description: COMMON_PERMISSION_DENIED
+      summary: Every branch with its default warehouses
+      tags:
+      - Warehouse settings
+  /api/v1/warehouse-settings/{branchId}:
+    put:
+      description: "If-Match: the branch's setting version (0 when it has none). Either\
+        \ default may be null to clear it. Saving without changes keeps the version."
+      operationId: updateWarehouseSetting
+      parameters:
+      - in: path
+        name: branchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseSettingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: TENANCY_DEFAULT_WAREHOUSE_INVALID (not an active warehouse
+            of this branch)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: TENANCY_BRANCH_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set a branch's default warehouses (whole set of values)
+      tags:
+      - Warehouse settings
   /api/v1/warehouses:
     get:
       description: branchId and active = true / false filter the list.
@@ -28402,6 +28494,31 @@ components:
       - name
       - pin
       - stateCode
+    BranchSetting:
+      type: object
+      properties:
+        activeWarehouses:
+          type: integer
+          format: int32
+        branchCode:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        defaultInWarehouseId:
+          type: string
+          format: uuid
+        defaultOutWarehouseId:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     BranchSettingsRequest:
       type: object
       properties:
@@ -46966,6 +47083,15 @@ components:
       - branchId
       - code
       - name
+    WarehouseSettingRequest:
+      type: object
+      properties:
+        defaultInWarehouseId:
+          type: string
+          format: uuid
+        defaultOutWarehouseId:
+          type: string
+          format: uuid
     WholesaleAgeingBucket:
       type: object
       properties:

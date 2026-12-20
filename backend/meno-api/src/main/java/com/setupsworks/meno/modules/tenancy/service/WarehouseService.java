@@ -15,6 +15,7 @@ import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.tenancy.api.WarehouseDirectory;
+import com.setupsworks.meno.modules.tenancy.repository.WarehouseSettingStore;
 import com.setupsworks.meno.modules.tenancy.repository.WarehouseStore;
 import com.setupsworks.meno.modules.tenancy.repository.WarehouseStore.Values;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -37,12 +38,14 @@ public class WarehouseService implements WarehouseDirectory {
     public static final String MANAGE = "tenancy.warehouse.manage";
 
     private final WarehouseStore store;
+    private final WarehouseSettingStore settings;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    WarehouseService(WarehouseStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    WarehouseService(WarehouseStore store, WarehouseSettingStore settings, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.store = store;
+        this.settings = settings;
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
@@ -112,6 +115,10 @@ public class WarehouseService implements WarehouseDirectory {
                 && store.nameTaken(tenantId, next.branchId(), next.name(), id)) {
             throw nameTaken();
         }
+        if (current.values().active() && !next.active() && settings.isBranchDefault(tenantId, id)) {
+            throw new MenoException(HttpStatus.CONFLICT, "TENANCY_WAREHOUSE_IS_BRANCH_DEFAULT",
+                    "This is the branch's default warehouse. Choose another default in Warehouse settings first.");
+        }
         try {
             store.update(tenantId, id, next, TenantContext.userId().orElse(null), clock.instant());
         } catch (DuplicateKeyException e) {
@@ -132,6 +139,13 @@ public class WarehouseService implements WarehouseDirectory {
     @Transactional(readOnly = true)
     public Optional<WarehouseSummary> find(UUID tenantId, UUID id) {
         return store.find(tenantId, id, false).map(WarehouseService::summary);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BranchDefaults branchDefaults(UUID tenantId, UUID branchId) {
+        return settings.find(tenantId, branchId, false).map(r -> new BranchDefaults(r.defaultInId(), r.defaultOutId()))
+                .orElse(new BranchDefaults(null, null));
     }
 
     private static WarehouseSummary summary(WarehouseStore.Row r) {

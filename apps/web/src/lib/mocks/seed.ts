@@ -283,7 +283,7 @@ ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "party.ba
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "party.bank.approve", "party.tax.manage", "party.reminder.manage"];
 ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "party.tax.manage", "party.reminder.manage"];
 // firms and branch settings (PLT-02 / PLT-03, V202612073000): owner changes both, a branch manager may look at branches.
-ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "tenancy.branch.manage", "tenancy.branch.view", "tenancy.firm.manage", "tenancy.firm.view", "tenancy.warehouse.manage", "tenancy.warehouse.view"];
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "tenancy.branch.manage", "tenancy.branch.view", "tenancy.firm.manage", "tenancy.firm.view", "tenancy.warehouse.manage", "tenancy.warehouse.view", "tenancy.warehousesetting.manage"];
 ROLE_PERMISSIONS.BRANCH_MANAGER = [...(ROLE_PERMISSIONS.BRANCH_MANAGER ?? []), "tenancy.branch.view"];
 // company profile (/admin/company, V202612121900): owner only.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "tenancy.company.manage", "tenancy.company.view"];

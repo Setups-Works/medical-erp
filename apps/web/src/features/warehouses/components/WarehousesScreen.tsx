@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Warehouse } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, PageHeader, Segmented, Skeleton } from "@meno/ui";
@@ -24,6 +25,7 @@ const STATUS_OPTIONS = [
  * checks every call.
  */
 export function WarehousesScreen() {
+  const router = useRouter();
   const permissions = usePermissions();
   const [status, setStatus] = useState<Status>("ACTIVE");
   const [drawer, setDrawer] = useState<{ warehouse?: Warehouse } | null>(null);
@@ -37,7 +39,16 @@ export function WarehousesScreen() {
       title="Warehouse management"
       description="Godowns and cold rooms of each branch."
       className="mb-0"
-      actions={canManage && <Button onClick={() => setDrawer({})} data-testid="add-warehouse">Add warehouse</Button>}
+      actions={
+        <>
+          {permissions.has("tenancy.warehousesetting.manage") && (
+            <Button variant="outline" onClick={() => router.push("/admin/warehouses")} data-testid="warehouse-settings-link">
+              Warehouse settings
+            </Button>
+          )}
+          {canManage && <Button onClick={() => setDrawer({})} data-testid="add-warehouse">Add warehouse</Button>}
+        </>
+      }
     />
   );
 

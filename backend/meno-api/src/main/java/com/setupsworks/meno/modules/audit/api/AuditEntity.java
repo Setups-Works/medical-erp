@@ -23,6 +23,7 @@ public enum AuditEntity {
     ITEM_CATEGORY("Medicine category"),
     STORAGE_CONDITION("Storage condition"),
     WAREHOUSE("Warehouse"),
+    WAREHOUSE_SETTING("Warehouse settings"),
     SALT("Salt"),
     COMPOSITION("Composition"),
     BRAND("Brand"),
