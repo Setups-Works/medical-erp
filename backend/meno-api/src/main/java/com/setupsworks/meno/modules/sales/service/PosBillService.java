@@ -42,11 +42,13 @@ import com.setupsworks.meno.modules.tenancy.api.BranchFiscalYear;
 import com.setupsworks.meno.modules.tenancy.api.LookupLists;
 import com.setupsworks.meno.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
+import com.setupsworks.meno.modules.sales.api.SalePosted;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -84,12 +86,14 @@ public class PosBillService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit,
             BranchDirectory branches, BranchAccess branchAccess, BranchFiscalYear years, NumberSeriesFacade numbers,
             SettingsFacade settings, LookupLists lookups, PermissionChecker permissions, AuditRecorder audit,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.store = store;
         this.items = items;
         this.stock = stock;
@@ -107,6 +111,7 @@ public class PosBillService {
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
+        this.events = events;
     }
 
     // ------------------------------------------------------------------ shapes (amounts and quantities as text)
@@ -273,6 +278,7 @@ public class PosBillService {
                     "This bill is already being saved. Try again in a moment.");
         }
         stock.sell(tenantId, branchId, id, takes, userId);
+        events.publishEvent(new SalePosted(tenantId, id));
         if (bill.prescriptionId() != null) {
             prescriptions.attach(bill.prescriptionId(), id, docNo);
         }

@@ -68,7 +68,7 @@ export function FinanceDashboardScreen() {
     <div className="flex flex-col gap-6" data-testid="finance-dashboard">
       {header}
       <Callout tone="info">
-        {from && to ? `${formatDate(from)} to ${formatDate(to)}. ` : ""}Figures are from saved bills, before returns. Sales and receipts aren&rsquo;t posted to the books yet, so cash, bank, current dues and net GST are not available.
+        {from && to ? `${formatDate(from)} to ${formatDate(to)}. ` : ""}Figures are from saved bills, before returns. Cash and bank are as the books stand. Customer receipts aren&rsquo;t recorded yet, so current dues and net GST are not available.
       </Callout>
       <KpiGrid>
         {(dashboard.data.tiles ?? []).map((tile) => (

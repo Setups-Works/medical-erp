@@ -103,4 +103,34 @@ public class CashEntryStore {
                 params(tenantId, type).addValue("from", Date.valueOf(from)).addValue("to", Date.valueOf(to)),
                 BigDecimal.class);
     }
+
+    /** Those of {@code ids} that have no voucher of this source yet, in the same order. */
+    public List<UUID> unposted(UUID tenantId, List<UUID> ids, String sourceType) {
+        var have = new java.util.HashSet<>(jdbc.queryForList(
+                "select source_id from voucher where tenant_id = :tenantId and source_type = :st",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("st", sourceType), UUID.class));
+        return ids.stream().filter(id -> !have.contains(id)).toList();
+    }
+
+    /** Opening balances plus vouchers up to the date of every ledger under a group, Dr positive. */
+    public BigDecimal balance(UUID tenantId, String groupCode, LocalDate asOn) {
+        return jdbc.queryForObject("""
+                with recursive under as (
+                    select id from ledger_group where tenant_id = :tenantId and system_code = :code
+                    union all
+                    select g.id from ledger_group g join under u on g.parent_id = u.id where g.tenant_id = :tenantId),
+                ledgers as (
+                    select a.id, case a.opening_side when 'DR' then a.opening_balance when 'CR' then -a.opening_balance
+                                  else 0 end as opening
+                      from ledger_account a left join system_ledger s on s.system_code = a.system_code
+                     where a.tenant_id = :tenantId and a.party_id is null
+                       and (a.group_id in (select id from under) or (a.group_id is null and s.group_code = :code)))
+                select coalesce((select sum(opening) from ledgers), 0)
+                     + coalesce((select sum(case e.side when 'DR' then e.amount else -e.amount end)
+                                   from voucher_entry e join voucher v on v.tenant_id = e.tenant_id and v.id = e.voucher_id
+                                  where e.tenant_id = :tenantId and e.ledger_id in (select id from ledgers)
+                                    and v.voucher_date <= :asOn), 0)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("code", groupCode)
+                        .addValue("asOn", Date.valueOf(asOn)), BigDecimal.class);
+    }
 }

@@ -114,6 +114,13 @@ class PosBillIntegrationTest {
         assertThat(one(owner, "select sum(qty_change) from inventory_movement where movement_type = 'SALE'",
                 BigDecimal.class)).isEqualByComparingTo("-2");
         assertThat(one(owner, "select sum(amount) from sales_payment", BigDecimal.class)).isEqualByComparingTo("224");
+        // ACC-04: the bill is one voucher, posted once: cash net of change, UPI to clearing, sales and tax credited.
+        assertThat(one(owner, "select count(*) from voucher where source_type = 'SALES_INVOICE'", Long.class)).isEqualTo(1);
+        assertThat(one(owner, "select total from voucher where source_type = 'SALES_INVOICE'", BigDecimal.class))
+                .isEqualByComparingTo("224");
+        get(owner.bearer(), "/api/v1/dashboard/finance").andExpect(status().isOk())
+                .andExpect(jsonPath("$.tiles[?(@.key == 'CASH')].value").value("124.00"))
+                .andExpect(jsonPath("$.tiles[?(@.key == 'BANK')].value").value("100.00"));
         assertThat(one(owner, "select count(*) from audit_log where entity_type = 'SALES_INVOICE'", Long.class))
                 .isEqualTo(1);
     }

@@ -25,12 +25,14 @@ import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.modules.sales.domain.SalesInvoiceRules;
 import com.setupsworks.meno.modules.sales.domain.SalesInvoiceRules.StatusFilter;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore;
+import com.setupsworks.meno.modules.sales.api.SalePosted;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,11 +98,13 @@ public class SalesInvoiceService {
     private final SettingsFacade settings;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
             PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
             NumberSeriesFacade numbers, SettingsFacade settings,
-            AuditRecorder audit, Clock clock) {
+            AuditRecorder audit, Clock clock,
+            ApplicationEventPublisher events) {
         this.store = store;
         this.permissions = permissions;
         this.properties = properties;
@@ -111,6 +115,7 @@ public class SalesInvoiceService {
         this.settings = settings;
         this.audit = audit;
         this.clock = clock;
+        this.events = events;
     }
 
     @Schema(name = "SalesInvoiceSummary")
@@ -357,6 +362,7 @@ public class SalesInvoiceService {
             issueLines.add(new StockIssues.IssueLine(line.id(), line.batchId(), line.qty()));
         }
         stockIssues.issue(tenantId, header.branchId(), id, issueLines, userId);
+        events.publishEvent(new SalePosted(tenantId, id));
         audit.record(AuditEvent.of(AuditAction.POST, AuditEntity.SALES_INVOICE, id,
                 "Posted sales invoice " + header.docNo()));
         return get(id);
