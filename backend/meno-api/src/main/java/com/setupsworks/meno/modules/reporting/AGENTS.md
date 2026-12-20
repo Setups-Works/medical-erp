@@ -104,3 +104,8 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Interest report and net position (PTY-29 / PTY-25, Hub #1180 / #1181)
 - `CustomerInterestService`: `GET /api/v1/customers/{id}/interest?asOf=` works the interest out on each overdue invoice of `CustomerOutstandingService` with `accounting.api.Interest` (simple on 365 or 360 days; compound monthly on whole 30-day months), before GST, nothing posted. 422 REPORTING_INTEREST_OFF / REPORTING_INTEREST_NOT_SET.
 - `PartyNetPositionService`: `GET /api/v1/parties/{id}/net-position` (either record of a linked pair): receivable less payable, from the customer and supplier outstanding services. 422 REPORTING_NET_OFF, 404 REPORTING_ROLE_LINK_NOT_FOUND.
+
+## Payables and GST payable on the Financial dashboard (DSH-05)
+
+- PAYABLES = the sum of the Cr balances of every supplier's outstanding page (advances are not netted). One compute per supplier.
+- GST_LIABILITY = this month's output tax less this month's input tax, set off with `common.money.GstSetOff` in the order of `gst_credit_utilisation` (CBIC Circular 98/17/2019). An estimate: it takes all purchase tax as eligible credit, carries nothing forward, and sales and purchase returns are not deducted.

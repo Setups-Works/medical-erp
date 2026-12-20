@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.reporting.service;
 
+import com.setupsworks.meno.modules.reporting.repository.GstSetOffRuleStore;
+import com.setupsworks.meno.modules.party.api.PartyDirectory;
+import com.setupsworks.meno.common.money.GstSetOff;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -39,9 +42,16 @@ public class FinanceDashboardService {
     private final CashPosition cash;
     private final PermissionChecker permissions;
     private final Clock clock;
+    private final PartyDirectory parties;
+    private final SupplierOutstandingService suppliers;
+    private final GstSetOffRuleStore setOff;
 
     FinanceDashboardService(SalesFinanceTotals sales, PurchaseFinanceTotals purchases, OpeningBalances openings,
-            ExpenseTotals expenses, CashPosition cash, PermissionChecker permissions, Clock clock) {
+            ExpenseTotals expenses, CashPosition cash, PermissionChecker permissions, Clock clock,
+            PartyDirectory parties, SupplierOutstandingService suppliers, GstSetOffRuleStore setOff) {
+        this.parties = parties;
+        this.suppliers = suppliers;
+        this.setOff = setOff;
         this.sales = sales;
         this.purchases = purchases;
         this.openings = openings;
@@ -83,10 +93,25 @@ public class FinanceDashboardService {
                 ready("CASH", money.cash()),
                 ready("BANK", money.bank()),
                 unavailable("RECEIVABLES", "Needs payments received against bills (not built yet)."),
-                unavailable("PAYABLES", "Needs payments made to suppliers (not built yet)."),
-                unavailable("GST_LIABILITY", "Needs the GST set-off rules (not built yet)."));
+                ready("PAYABLES", payables(tenantId)),
+                ready("GST_LIABILITY", GstSetOff.payable(sales.taxByHead(tenantId, from, today),
+                        purchases.taxByHead(tenantId, from, today), setOff.rulesOn(today))));
         return new FinanceDashboard(from, today, tiles, sales.byPaymentMode(tenantId, from, today).stream()
                 .map(m -> new FinancePaymentMode(m.paymentMode(), m.invoices(), money(m.total()))).toList());
+    }
+
+    /** What is owed to suppliers: the same balance as each Supplier outstanding page; advances are not netted off. */
+    private BigDecimal payables(UUID tenantId) {
+        BigDecimal owed = BigDecimal.ZERO;
+        for (var p : parties.all(tenantId)) {
+            if (p.supplier()) {
+                var totals = suppliers.compute(p.id(), null, null, 0, 1).totals();
+                if ("CR".equals(totals.outstandingSide())) {
+                    owed = owed.add(new BigDecimal(totals.outstanding()));
+                }
+            }
+        }
+        return owed;
     }
 
     private static String money(BigDecimal amount) {

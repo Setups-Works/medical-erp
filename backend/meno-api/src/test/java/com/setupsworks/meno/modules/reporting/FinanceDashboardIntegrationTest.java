@@ -59,6 +59,9 @@ class FinanceDashboardIntegrationTest {
         invoice(a, books, "INV-2", today, "RETAIL", "DRAFT", null, "Walk in", "999.00");
         TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.update(
                 "update party set opening_balance = 250, opening_side = 'DR' where id = ?", customer));
+        TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.update("""
+                insert into party (id, tenant_id, party_type, name, is_active, opening_balance, opening_side, created_at, updated_at)
+                values (?, ?, 'SUPPLIER', 'Medi Supplies', true, 300, 'CR', now(), now())""", Uuids.v7(), a.tenantId()));
 
         mvc.perform(get(URL).header("Authorization", a.bearer())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles[0].value").value("112.00"))
@@ -66,10 +69,15 @@ class FinanceDashboardIntegrationTest {
                 .andExpect(jsonPath("$.tiles[6].key").value("EXPENSES"))
                 .andExpect(jsonPath("$.tiles[6].status").value("READY"))
                 .andExpect(jsonPath("$.tiles[6].value").value("0.00"))
+                .andExpect(jsonPath("$.tiles[10].key").value("PAYABLES"))
+                .andExpect(jsonPath("$.tiles[10].value").value("300.00"))
+                .andExpect(jsonPath("$.tiles[11].key").value("GST_LIABILITY"))
+                .andExpect(jsonPath("$.tiles[11].value").value("0.00"))
                 .andExpect(jsonPath("$.salesByPaymentMode[0].total").value("112.00"));
         mvc.perform(get(URL).header("Authorization", b.bearer())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles[0].value").value("0.00"))
                 .andExpect(jsonPath("$.tiles[4].value").value("0.00"))
+                .andExpect(jsonPath("$.tiles[10].value").value("0.00"))
                 .andExpect(jsonPath("$.salesByPaymentMode").isEmpty());
         mvc.perform(get(URL).header("Authorization", staffBearer(a, "ACCOUNTANT"))).andExpect(status().isOk());
         mvc.perform(get(URL).header("Authorization", staffBearer(a, "BRANCH_MANAGER")))
