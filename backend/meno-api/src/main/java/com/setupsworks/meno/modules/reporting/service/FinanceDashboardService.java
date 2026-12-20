@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.meno.modules.accounting.api.CashPosition;
 import com.setupsworks.meno.modules.accounting.api.ExpenseTotals;
 import com.setupsworks.meno.modules.party.api.OpeningBalances;
 import com.setupsworks.meno.modules.purchase.api.PurchaseFinanceTotals;
@@ -35,15 +36,17 @@ public class FinanceDashboardService {
     private final PurchaseFinanceTotals purchases;
     private final OpeningBalances openings;
     private final ExpenseTotals expenses;
+    private final CashPosition cash;
     private final PermissionChecker permissions;
     private final Clock clock;
 
     FinanceDashboardService(SalesFinanceTotals sales, PurchaseFinanceTotals purchases, OpeningBalances openings,
-            ExpenseTotals expenses, PermissionChecker permissions, Clock clock) {
+            ExpenseTotals expenses, CashPosition cash, PermissionChecker permissions, Clock clock) {
         this.sales = sales;
         this.purchases = purchases;
         this.openings = openings;
         this.expenses = expenses;
+        this.cash = cash;
         this.permissions = permissions;
         this.clock = clock;
     }
@@ -68,6 +71,7 @@ public class FinanceDashboardService {
         var sold = sales.totals(tenantId, from, today);
         var bought = purchases.totals(tenantId, from, today);
         var opening = openings.openingTotals(tenantId);
+        var money = cash.balances(tenantId, today);
         List<FinanceTile> tiles = List.of(
                 ready("SALES_THIS_MONTH", sold.total()),
                 ready("PURCHASES_THIS_MONTH", bought.total()),
@@ -76,8 +80,8 @@ public class FinanceDashboardService {
                 ready("OPENING_DUE_TO_YOU", opening.debit()),
                 ready("OPENING_YOU_OWE", opening.credit()),
                 ready("EXPENSES", expenses.expenses(tenantId, from, today)),
-                unavailable("CASH", "Needs the cash book (not built yet)."),
-                unavailable("BANK", "Needs bank entries (not built yet)."),
+                ready("CASH", money.cash()),
+                ready("BANK", money.bank()),
                 unavailable("RECEIVABLES", "Needs payments received against bills (not built yet)."),
                 unavailable("PAYABLES", "Needs payments made to suppliers (not built yet)."),
                 unavailable("GST_LIABILITY", "Needs the GST set-off rules (not built yet)."));
