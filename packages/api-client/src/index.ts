@@ -119,6 +119,8 @@ export type LocationTotal = S["LocationTotal"];
 export type LocationMoveRequest = S["LocationMoveRequest"];
 export type LocationMoveView = S["LocationMoveView"];
 export type WarehouseRequest = S["WarehouseRequest"];
+export type WarehouseBranchSetting = S["BranchSetting"];
+export type WarehouseSettingRequest = S["WarehouseSettingRequest"];
 // drug classification (CAT-03)
 export type DrugSchedule = S["DrugSchedule"];
 export type DrugScheduleList = S["DrugScheduleList"];

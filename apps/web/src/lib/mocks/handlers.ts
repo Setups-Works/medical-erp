@@ -1817,6 +1817,7 @@ const categoryHandlers = [
       if (ifMatchOf(request) !== row.version) return conflict();
       const checked = checkStorage(await body(request), row.id);
       if (checked instanceof Response) return checked;
+      if (row.active && !checked.active && mockWarehouseDefaults.some((d) => d.inId === row.id || d.outId === row.id)) return problem(409, "TENANCY_WAREHOUSE_IS_BRANCH_DEFAULT", "This is the branch's default warehouse. Choose another default in Warehouse settings first.");
       Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
     }),
@@ -1900,7 +1901,48 @@ function checkWarehouse(b: Json, exceptId: string | undefined, branchId: string 
   if (mockWarehouses.some((w) => w.id !== exceptId && w.branchId === branchId && w.name.toLowerCase() === name.toLowerCase())) return problem(409, "TENANCY_WAREHOUSE_NAME_TAKEN", "This branch already has a warehouse with this name.");
   return { code, name, coldRoom: b.coldRoom === true, active: b.active !== false };
 }
+/** A branch's default receiving / issuing warehouse (MKT-06 settings); version 0 until a row exists. */
+type MockWarehouseDefault = { branchId: string; inId?: string; outId?: string; updatedAt: string; version: number; saved: boolean };
+const mockWarehouseDefaults: MockWarehouseDefault[] = [];
+const settingFor = (branchId: string) => {
+  let d = mockWarehouseDefaults.find((x) => x.branchId === branchId);
+  if (!d) mockWarehouseDefaults.push((d = { branchId, updatedAt: new Date().toISOString(), version: 0, saved: false }));
+  return d;
+};
+const settingView = (b: { id: string; name: string; code: string }) => {
+  const d = settingFor(b.id);
+  return { branchId: b.id, branchName: b.name, branchCode: b.code, activeWarehouses: mockWarehouses.filter((w) => w.branchId === b.id && w.active).length, defaultInWarehouseId: d.inId, defaultOutWarehouseId: d.outId, updatedAt: d.updatedAt, version: d.version };
+};
 const warehouseHandlers = [
+  http.get(
+    `${API}/warehouse-settings`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("tenancy.warehousesetting.manage")) return denied();
+      seedWarehouseDemo();
+      return HttpResponse.json(mockBranches.map(settingView));
+    }),
+  ),
+  http.put(
+    `${API}/warehouse-settings/:branchId`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.warehousesetting.manage")) return denied();
+      const branch = mockBranches.find((x) => x.id === params.branchId);
+      if (!branch) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      const d = settingFor(branch.id);
+      if (ifMatchOf(request) !== d.version) return conflict();
+      const b = await body(request);
+      const inId = str(b.defaultInWarehouseId);
+      const outId = str(b.defaultOutWarehouseId);
+      const usable = (id?: string) => !id || mockWarehouses.some((w) => w.id === id && w.branchId === branch.id && w.active);
+      if (!usable(inId) || !usable(outId)) return problem(400, "TENANCY_DEFAULT_WAREHOUSE_INVALID", "Choose an active warehouse of this branch.");
+      if (inId !== d.inId || outId !== d.outId) {
+        // The first save creates the row at version 0; later saves raise it, as the API does.
+        Object.assign(d, { inId, outId, updatedAt: new Date().toISOString(), version: d.saved ? d.version + 1 : 0, saved: true });
+      }
+      return HttpResponse.json(settingView(branch), { headers: { ETag: `"${d.version}"` } });
+    }),
+  ),
   http.get(
     `${API}/warehouses`,
     withAuth(({ user, request }) => {

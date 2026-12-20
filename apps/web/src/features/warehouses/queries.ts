@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LocationMoveRequest, WarehouseRequest } from "@meno/api-client";
+import type { LocationMoveRequest, WarehouseRequest, WarehouseSettingRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -50,5 +50,20 @@ export function useMoveStock() {
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: LocationMoveRequest; idempotencyKey: string }) => api.post("/api/v1/stock/location-moves", { body, idempotencyKey }),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: keys.warehouses.all }), qc.invalidateQueries({ queryKey: ["inventory"] })]),
+  });
+}
+
+// ------------------------------------- default warehouses per branch (tenancy /api/v1/warehouse-settings, MKT-06)
+
+/** Every branch with its default receiving and issuing warehouse (version 0 = none set yet). */
+export const useWarehouseSettings = (enabled = true) =>
+  useQuery({ queryKey: keys.warehouses.settings, queryFn: () => api.get("/api/v1/warehouse-settings"), enabled });
+
+export function useUpdateWarehouseSetting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ branchId, body, version }: { branchId: string; body: WarehouseSettingRequest; version: number }) =>
+      api.put("/api/v1/warehouse-settings/{branchId}", { params: { branchId }, body, ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.warehouses.all }),
   });
 }
