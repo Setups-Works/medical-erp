@@ -19,7 +19,7 @@ test.describe("customer ledger", () => {
     await page.getByTestId("customer-ledger-link").click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Ledger of Example Medicals" })).toBeVisible();
-    await expect(page.getByTestId("ledger-receipts-banner")).toContainText("Receipts from customers are not recorded yet");
+    await expect(page.getByTestId("ledger-receipts-banner")).toContainText("money paid when the bill was made");
     const figures = page.getByTestId("report-figures");
     await expect(figures).toContainText("₹3,750.00");
     await expect(figures).toContainText("₹300.00");

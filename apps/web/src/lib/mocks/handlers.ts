@@ -5090,7 +5090,7 @@ const financeHandlers = [
       return HttpResponse.json({
         from: `${today.slice(0, 8)}01`,
         to: today,
-        tiles: [...["SALES_THIS_MONTH", "PURCHASES_THIS_MONTH", "GST_ON_SALES", "GST_ON_PURCHASES", "OPENING_DUE_TO_YOU", "OPENING_YOU_OWE", "EXPENSES", "CASH", "BANK", "PAYABLES", "GST_LIABILITY"].map(ready), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."),],
+        tiles: [...["SALES_THIS_MONTH", "PURCHASES_THIS_MONTH", "GST_ON_SALES", "GST_ON_PURCHASES", "OPENING_DUE_TO_YOU", "OPENING_YOU_OWE", "EXPENSES", "CASH", "BANK", "PAYABLES", "GST_LIABILITY", "RECEIVABLES"].map(ready)],
         salesByPaymentMode: [],
       });
     }),
@@ -5630,6 +5630,50 @@ const payDetail = (p: MockPayment) => ({
 const payHeaders = (p: MockPayment) => ({ ETag: `"${p.version}"` });
 const payIdem: Record<string, { hash: string; id: string }> = {};
 const payField = (field: string, message: string) => problem(400, "COMMON_VALIDATION_FAILED", message, { errors: [{ field, message }] });
+// ---- customer receipts (ACC-01): an in-memory list for the Receipts page; on-account only needs no invoice rows.
+type MockReceipt = { id: string; docNo: string; customerId: string; customerName: string; branchId: string; date: string; amount: string; modeCode: string; reference?: string; status: "RECORDED" | "REVERSED"; reason?: string; createdAt: string; version: number };
+const mockReceipts: MockReceipt[] = [];
+const receiptView = (r: MockReceipt) => ({
+  id: r.id, docNo: r.docNo, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], customerId: r.customerId, customerName: r.customerName, receiptDate: r.date,
+  amount: r.amount, allocated: "0.0000", onAccount: r.amount, modeCode: r.modeCode, modeLabel: PAY_MODES.find((m) => m.code === r.modeCode)?.name ?? r.modeCode,
+  reference: r.reference, pdc: false, pendingClearance: false, status: r.status, reversalReason: r.reason, createdAt: r.createdAt, updatedAt: r.createdAt, createdByName: "Sample Owner", allocations: [], version: r.version,
+});
+const receiptTotal = (rows: MockReceipt[]) => paise4(rows.reduce((a, r) => a + payToPaise(r.amount), 0));
+const customerReceiptHandlers = [
+  http.get(`${API}/customer-receipts/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    return HttpResponse.json({ modes: PAY_MODES, chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }], limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true });
+  })),
+  http.get(`${API}/customer-receipts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const scope = mockReceipts.filter((r) => !p.get("customerId") || r.customerId === p.get("customerId"));
+    const rows = scope.filter((r) => !p.get("status") || r.status === p.get("status")).map(receiptView);
+    const live = scope.filter((r) => r.status !== "REVERSED");
+    return HttpResponse.json({ ...pageOf(rows, p), totals: { all: scope.length, recorded: live.length, cleared: 0, reversed: scope.length - live.length, paid: receiptTotal(live), onAccount: receiptTotal(live), pendingClearanceCount: 0, pendingClearanceAmount: "0.0000" } });
+  })),
+  http.get(`${API}/customer-receipts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    const r = mockReceipts.find((x) => x.id === params.id);
+    return r ? HttpResponse.json(receiptView(r), { headers: { ETag: `"${r.version}"` } }) : problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
+  })),
+  http.post(`${API}/customer-receipts`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.manage")) return denied();
+    const b = await body(request);
+    const customer = customersFor(user).find((c) => c.id === b.customerId);
+    if (!customer) return problem(404, "RECEIPT_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+    const r: MockReceipt = { id: newId(), docNo: `RCT${String(mockReceipts.length + 1).padStart(6, "0")}`, customerId: customer.id, customerName: customer.name, branchId: String(b.branchId), date: String(b.receiptDate), amount: paise4(payToPaise(String(b.amount))), modeCode: String(b.modeCode), reference: str(b.reference), status: "RECORDED", createdAt: new Date().toISOString(), version: 0 };
+    mockReceipts.unshift(r);
+    return HttpResponse.json(receiptView(r), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.post(`${API}/customer-receipts/:id/reverse`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.manage")) return denied();
+    const r = mockReceipts.find((x) => x.id === params.id);
+    if (!r) return problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
+    Object.assign(r, { status: "REVERSED", reason: str((await body(request)).reason), version: r.version + 1 });
+    return HttpResponse.json(receiptView(r), { headers: { ETag: `"${r.version}"` } });
+  })),
+];
 const supplierPaymentHandlers = [
   http.get(`${API}/supplier-payments/options`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("payment.supplier.view")) return denied();
@@ -5864,7 +5908,7 @@ const supplierLedgerHandlers = [
   ),
 ];
 // ---- customer ledger (PTY-06, customer side): synthetic posted sales invoices (Dr) and credit notes (Cr) for a few of the sample
-// customers, same running balance as the API (whole paise). Receipts from customers are not recorded, so none appear.
+// customers, same running balance as the API (whole paise). The mock's sample customers have no receipts.
 // E2E / dev switches, sessionStorage "meno.mock.customerledger" (comma separated): "empty" (every ledger is empty), "many" (the
 // retailer gets 120 more older invoices, so there is a second page), "forbidden" (403), "error" (500), "notfound" (404),
 // "merged" (the customer reads as merged into Demo Regular Customer, with nothing to list); "sample" is the default.
@@ -5944,7 +5988,7 @@ const customerLedgerHandlers = [
         totals: { invoiced: paise4(invoiced), creditNotes: paise4(credited), outstanding: paise4(balance), outstandingSide: customerSideOf(balance) },
         branches,
         notes: [
-          "Receipts from customers are not recorded yet, so the balance is before receipts.",
+          "Receipts and money paid when the bill was made are included; reversed receipts are not.",
           ...(rec ? [] : ["No opening balance is recorded for this customer."]),
           ...(branchId ? ["The opening balance belongs to the customer, not to a branch, so a branch view leaves it out."] : []),
           "Every posted invoice made out to this customer counts as owed; bills with no customer on them are not listed. Credit notes settled by refund are left out.",
@@ -6117,7 +6161,7 @@ const customerOutstandingHandlers = [
         ageing: { buckets: labels.map(([label, fromDays, toDays], i) => ({ label, ...(fromDays == null ? {} : { fromDays }), ...(toDays == null ? {} : { toDays }), amount: paise4(sums[i]!) })), total: paise4(ageTotal) },
         branches,
         notes: [
-          "Receipts from customers are not recorded yet, so the outstanding is before receipts.",
+          "Receipts and money paid when the bill was made are taken off; reversed receipts are not counted.",
           ...(rec ? [] : ["No opening balance is recorded for this customer."]),
           ...(branchId ? ["The opening balance belongs to the customer, not to a branch, so a branch view leaves it out."] : []),
           ...(openingOpen > 0 ? ["The customer's opening balance has no date, so it counts as the oldest amount: it is not an invoice, and sits in the oldest age bucket until it is cleared."] : []),
@@ -11326,7 +11370,7 @@ const creditHandlers = [
         summary: { okCount: count("OK"), nearLimitCount: count("NEAR_LIMIT"), overLimitCount: count("OVER_LIMIT"), overdueCount: count("OVERDUE"), noLimitCount: count("NO_LIMIT") },
         limits: { maxLimit: "999999999.99", maxDays: 365, overrideMaxHours: 24, nearLimitPct: "80" },
         asOf: today(),
-        notes: ["Receipts from customers are not recorded yet, so the outstanding is before receipts.", "Held bills and orders are not counted: a held bill has no price or tax yet and orders do not exist yet."],
+        notes: ["Receipts and money paid when the bill was made are taken off; reversed receipts are not counted.", "Held bills and orders are not counted: a held bill has no price or tax yet and orders do not exist yet."],
         page: page.page,
         size: page.size,
         totalItems: page.totalItems,
@@ -11917,6 +11961,7 @@ export const builtHandlers = [
   ...partyAddHandlers,
   ...purchaseHandlers,
   ...supplierPaymentHandlers,
+  ...customerReceiptHandlers,
   ...supplierLedgerHandlers,
   ...customerLedgerHandlers,
   ...supplierOutstandingHandlers,

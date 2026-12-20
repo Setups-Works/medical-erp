@@ -43,7 +43,7 @@ class CustomerOutstandingController {
                     + "first, ordered by due date (oldest first), then invoice number. Due date = invoice date + the "
                     + "customer's credit days (the invoice date when none is recorded). Drafts, cancelled documents, "
                     + "credit notes settled by refund and walk-in bills (no customer) are neither listed nor counted. "
-                    + "Receipts from customers are not recorded yet, so the outstanding is before receipts. Only "
+                    + "Receipts are taken off. Only "
                     + "documents dated up to asOf (default today, India time, never in the future) count. branchId "
                     + "narrows to one branch (the customer's own opening balance is then left out). Totals and ageing "
                     + "cover every open invoice; page / size only page the invoice list. A customer merged into another "

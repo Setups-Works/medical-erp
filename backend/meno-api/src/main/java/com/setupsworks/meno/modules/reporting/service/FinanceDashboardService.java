@@ -45,10 +45,13 @@ public class FinanceDashboardService {
     private final PartyDirectory parties;
     private final SupplierOutstandingService suppliers;
     private final GstSetOffRuleStore setOff;
+    private final CustomerOutstandingService customers;
 
     FinanceDashboardService(SalesFinanceTotals sales, PurchaseFinanceTotals purchases, OpeningBalances openings,
             ExpenseTotals expenses, CashPosition cash, PermissionChecker permissions, Clock clock,
-            PartyDirectory parties, SupplierOutstandingService suppliers, GstSetOffRuleStore setOff) {
+            PartyDirectory parties, SupplierOutstandingService suppliers, GstSetOffRuleStore setOff,
+            CustomerOutstandingService customers) {
+        this.customers = customers;
         this.parties = parties;
         this.suppliers = suppliers;
         this.setOff = setOff;
@@ -92,7 +95,7 @@ public class FinanceDashboardService {
                 ready("EXPENSES", expenses.expenses(tenantId, from, today)),
                 ready("CASH", money.cash()),
                 ready("BANK", money.bank()),
-                unavailable("RECEIVABLES", "Needs payments received against bills (not built yet)."),
+                ready("RECEIVABLES", receivables(tenantId)),
                 ready("PAYABLES", payables(tenantId)),
                 ready("GST_LIABILITY", GstSetOff.payable(sales.taxByHead(tenantId, from, today),
                         purchases.taxByHead(tenantId, from, today), setOff.rulesOn(today))));
@@ -114,15 +117,25 @@ public class FinanceDashboardService {
         return owed;
     }
 
+    /** What customers owe: the same balance as each Customer outstanding page; advances are not netted off. */
+    private BigDecimal receivables(UUID tenantId) {
+        BigDecimal due = BigDecimal.ZERO;
+        for (var p : parties.all(tenantId)) {
+            if (!p.supplier()) {
+                var totals = customers.compute(p.id(), null, null, 0, 1).totals();
+                if ("DR".equals(totals.outstandingSide())) {
+                    due = due.add(new BigDecimal(totals.outstanding()));
+                }
+            }
+        }
+        return due;
+    }
+
     private static String money(BigDecimal amount) {
         return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
     private static FinanceTile ready(String key, BigDecimal value) {
         return new FinanceTile(key, "READY", money(value), null);
-    }
-
-    private static FinanceTile unavailable(String key, String reason) {
-        return new FinanceTile(key, "NOT_AVAILABLE", null, reason);
     }
 }

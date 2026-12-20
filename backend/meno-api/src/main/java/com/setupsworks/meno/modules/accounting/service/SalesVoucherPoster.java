@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.setupsworks.meno.modules.accounting.api.CashPosition;
+import com.setupsworks.meno.modules.accounting.api.SaleOwed;
 import com.setupsworks.meno.modules.accounting.repository.CashEntryStore;
 import com.setupsworks.meno.modules.accounting.repository.VoucherStore;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
@@ -30,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  * output tax ledgers, the difference to Round Off. In the sale's own transaction, and once per invoice.
  */
 @Service
-class SalesVoucherPoster implements CashPosition {
+class SalesVoucherPoster implements CashPosition, SaleOwed {
 
     private static final String SOURCE = "SALES_INVOICE";
     private static final String TYPE = "SALES";
@@ -66,6 +67,19 @@ class SalesVoucherPoster implements CashPosition {
         }
         return new Balances(books.balance(tenantId, "CASH_IN_HAND", asOn),
                 books.balance(tenantId, "BANK_ACCOUNTS", asOn));
+    }
+
+    /** Its own transaction for the same reason as {@link #balances}. */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Map<UUID, BigDecimal> owed(UUID tenantId, java.util.Collection<UUID> invoiceIds) {
+        if (invoiceIds.isEmpty()) {
+            return Map.of();
+        }
+        for (UUID id : books.unposted(tenantId, List.copyOf(invoiceIds), SOURCE)) {
+            post(tenantId, id);
+        }
+        return vouchers.partyDebits(tenantId, SOURCE, TYPE, invoiceIds);
     }
 
     private void post(UUID tenantId, UUID invoiceId) {

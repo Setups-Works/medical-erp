@@ -118,7 +118,7 @@ class PartyAdjustmentIntegrationTest {
         assertThat(count(a, "select count(*) from voucher_entry e join ledger_account l on l.id = e.ledger_id "
                 + "where e.side = 'DR' and l.kind = 'LIABILITY' and l.name = 'Both Ways Pharma'")).isEqualTo(1);
         assertThat(count(a, "select count(*) from voucher_entry e join ledger_account l on l.id = e.ledger_id "
-                + "where e.side = 'CR' and l.kind = 'ASSET' and l.name = 'Both Ways Pharma'")).isEqualTo(1);
+                + "where e.side = 'CR' and l.kind = 'ASSET' and l.party_id = '" + customer + "'")).isEqualTo(1);
 
         // What is left to set off falls by what was set off.
         call(get(BASE + "/contra-available?partyId=" + supplier), a).andExpect(status().isOk())
