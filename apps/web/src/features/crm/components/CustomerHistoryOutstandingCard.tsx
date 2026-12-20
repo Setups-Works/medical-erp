@@ -3,7 +3,7 @@ import type { CustomerHistoryOutstanding } from "@meno/api-client";
 import { Card, formatDate, formatMoney } from "@meno/ui";
 import { balanceText, customerOutstandingHref } from "@/features/party/utils";
 
-/** The closing outstanding and overdue amount as of today, with a link to the full outstanding page. Receipts are not recorded yet, so it is before receipts. */
+/** The closing outstanding and overdue amount as of today, with a link to the full outstanding page. Receipts are taken off, so it is after receipts. */
 export function CustomerHistoryOutstandingCard({ outstanding, customerId }: { outstanding: CustomerHistoryOutstanding; customerId: string }) {
   return (
     <Card className="flex flex-col gap-2 p-4" data-testid="history-outstanding">
@@ -21,7 +21,7 @@ export function CustomerHistoryOutstandingCard({ outstanding, customerId }: { ou
           <dd className="font-display text-[20px] leading-none font-semibold tabular-nums text-ink">{formatMoney(outstanding.overdue)}</dd>
         </div>
       </dl>
-      <p className="text-[12px] text-ink-3">Receipts from customers are not recorded yet, so this is before receipts.</p>
+      <p className="text-[12px] text-ink-3">Receipts and money paid at billing are taken off.</p>
       <Link href={customerOutstandingHref(customerId)} className="text-[13px] font-medium text-data underline" data-testid="history-outstanding-link">
         Open the outstanding page
       </Link>

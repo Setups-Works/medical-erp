@@ -105,6 +105,9 @@ tags:
   name: Schedule registers
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
+- description: "Record receipts to customers, allocate them to invoices, track cheques\
+    \ and reverse a wrong payment."
+  name: Customer receipts
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
 - description: "MENO staff only (ADR-0020): feature flags, release channels and the\
@@ -1919,6 +1922,7 @@ paths:
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
+          - CUSTOMER_RECEIPT
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
@@ -2151,6 +2155,7 @@ paths:
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
+          - CUSTOMER_RECEIPT
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
@@ -5314,7 +5319,7 @@ paths:
         \ the limit used first, then by name; a customer with no limit last. status\
         \ = ALL (default), OK, NEAR_LIMIT, OVER_LIMIT, OVERDUE or NO_LIMIT; q matches\
         \ name, code or phone. The summary counts follow q, not status. Outstanding\
-        \ is the ledger balance as of today (never below 0), before receipts. Money\
+        \ is the ledger balance as of today (never below 0), after receipts. Money\
         \ is a decimal string with 4 places; availableCredit is negative when over\
         \ the limit."
       operationId: listCustomerCredit
@@ -6112,6 +6117,328 @@ paths:
       summary: Change a customer group
       tags:
       - Customer groups
+  /api/v1/customer-receipts:
+    get:
+      description: "Newest receipt date first. status is RECORDED, CLEARED or REVERSED;\
+        \ q searches the number, the reference and the cheque number (2+ characters);\
+        \ from / to (yyyy-MM-dd, inclusive) filter on the receipt date. totals count\
+        \ the filter WITHOUT its status, so the tabs always show every status; paid\
+        \ and onAccount leave reversed receipts out. Money is text with 4 decimals."
+      operationId: listCustomerReceipts
+      parameters:
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptPage"
+          description: One page of receipts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptPage"
+          description: "RECEIPT_SEARCH_TOO_SHORT, RECEIPT_DATE_RANGE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Customer receipts (page envelope with totals)
+      tags:
+      - Customer receipts
+    post:
+      description: "Needs payment.customer.manage. Idempotency-Key (8-64 of letters,\
+        \ digits . _ : -) is required: a retry with the same key and content returns\
+        \ the original payment (201 with Idempotent-Replayed: true); the same key\
+        \ with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and each\
+        \ allocation are text with up to 4 decimals above 0; the allocations add up\
+        \ to at most the amount, the rest stays on account. Each allocation must be\
+        \ a POSTED bill of this customer and branch with at least that much still\
+        \ open (the same maths as the Customer outstanding page). A recorded payment\
+        \ cannot be edited: reverse it. The number comes from the branch's RCT series. "
+      operationId: recordCustomerReceipt
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordCustomerReceiptRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "Recorded; ETag = its version, Location = the payment"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_VALIDATION_FAILED (field errors)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "RECEIPT_SUPPLIER_NOT_FOUND, RECEIPT_BRANCH_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: TENANCY_NUMBER_SERIES_MISSING / _INACTIVE / _EXHAUSTED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "RECEIPT_OVER_ALLOCATED, RECEIPT_ALLOCATION_EXCEEDS_OPEN, RECEIPT_INVOICE_INVALID,\
+            \ RECEIPT_INVOICE_BRANCH_MISMATCH, RECEIPT_DUPLICATE_INVOICE, RECEIPT_MODE_UNKNOWN,\
+            \ RECEIPT_CHEQUE_INVALID, RECEIPT_DATE_INVALID, RECEIPT_NO_FINANCIAL_YEAR,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Record a receipt to a customer
+      tags:
+      - Customer receipts
+  /api/v1/customer-receipts/options:
+    get:
+      description: "The tenant's active payment modes (from the document masters,\
+        \ never a fixed list), its branches, the limits and whether the master marks\
+        \ cheque modes. Needs payment.customer.view or .manage."
+      operationId: customerReceiptOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the Record payment form offers
+      tags:
+      - Customer receipts
+  /api/v1/customer-receipts/{id}:
+    get:
+      description: ETag = its version (send it back in If-Match to mark it cleared
+        or reverse it).
+      operationId: getCustomerReceipt
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: The payment
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: RECEIPT_NOT_FOUND (also another tenant's)
+      summary: One customer payment with its allocations
+      tags:
+      - Customer receipts
+  /api/v1/customer-receipts/{id}/clear:
+    post:
+      description: "Needs payment.customer.manage. If-Match: its version. Only a RECORDED\
+        \ payment that has cheque details; a post-dated cheque stops being pending\
+        \ clearance."
+      operationId: clearCustomerReceipt
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: Cleared; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: RECEIPT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "COMMON_VERSION_CONFLICT, RECEIPT_STATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Mark a recorded cheque as cleared
+      tags:
+      - Customer receipts
+  /api/v1/customer-receipts/{id}/reverse:
+    post:
+      description: "Needs payment.customer.manage. If-Match: its version. reason (1-200)\
+        \ is required. A RECORDED or CLEARED payment becomes REVERSED and stops counting\
+        \ on the customer ledger and outstanding pages; it cannot be un-reversed (record\
+        \ a new payment instead)."
+      operationId: reverseCustomerReceipt
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReverseCustomerReceiptRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: Reversed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_VALIDATION_FAILED
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: RECEIPT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "COMMON_VERSION_CONFLICT, RECEIPT_STATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Reverse a receipt (final)
+      tags:
+      - Customer receipts
   /api/v1/customers:
     get:
       description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
@@ -6671,12 +6998,11 @@ paths:
       description: "Posted sales invoices (debit) and posted credit notes (credit),\
         \ oldest first, with the running balance (what the customer owes the business).\
         \ Drafts, cancelled documents, credit notes settled by refund and walk-in\
-        \ bills (no customer) are neither listed nor counted. Receipts from customers\
-        \ are not recorded yet, so the balance is before receipts. from / to are inclusive\
-        \ dates on the document date (at most meno.party.ledger.max-range-days apart);\
-        \ totals and the closing balance cover that period; the opening balance carries\
-        \ everything before from. branchId narrows to one branch (the customer's own\
-        \ opening balance is then left out). A customer merged into another answers\
+        \ bills (no customer) are neither listed nor counted. Receipts are credits.\
+        \ from / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days\
+        \ apart); totals and the closing balance cover that period; the opening balance\
+        \ carries everything before from. branchId narrows to one branch (the customer's\
+        \ own opening balance is then left out). A customer merged into another answers\
         \ 200 with mergedIntoId and no entries. Money is a decimal string with 4 places."
       operationId: getCustomerLedger
       parameters:
@@ -6758,13 +7084,13 @@ paths:
         \ then invoice number. Due date = invoice date + the customer's credit days\
         \ (the invoice date when none is recorded). Drafts, cancelled documents, credit\
         \ notes settled by refund and walk-in bills (no customer) are neither listed\
-        \ nor counted. Receipts from customers are not recorded yet, so the outstanding\
-        \ is before receipts. Only documents dated up to asOf (default today, India\
-        \ time, never in the future) count. branchId narrows to one branch (the customer's\
-        \ own opening balance is then left out). Totals and ageing cover every open\
-        \ invoice; page / size only page the invoice list. A customer merged into\
-        \ another answers 200 with mergedIntoId and no invoices. Money is a decimal\
-        \ string with 4 places, never negative: a side field says DR or CR."
+        \ nor counted. Receipts are taken off. Only documents dated up to asOf (default\
+        \ today, India time, never in the future) count. branchId narrows to one branch\
+        \ (the customer's own opening balance is then left out). Totals and ageing\
+        \ cover every open invoice; page / size only page the invoice list. A customer\
+        \ merged into another answers 200 with mergedIntoId and no invoices. Money\
+        \ is a decimal string with 4 places, never negative: a side field says DR\
+        \ or CR."
       operationId: getCustomerOutstanding
       parameters:
       - in: path
@@ -31262,6 +31588,279 @@ components:
         totalPages:
           type: integer
           format: int32
+    CustomerReceiptAllocationRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - invoiceId
+    CustomerReceiptAllocationRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+    CustomerReceiptBranch:
+      type: object
+      properties:
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CustomerReceiptDetail:
+      type: object
+      properties:
+        allocated:
+          type: string
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptAllocationRow"
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        chequeBank:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+        clearedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+        modeLabel:
+          type: string
+        onAccount:
+          type: string
+        pdc:
+          type: boolean
+        pendingClearance:
+          type: boolean
+        receiptDate:
+          type: string
+          format: date
+        reference:
+          type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    CustomerReceiptLimits:
+      type: object
+      properties:
+        chequeBankMax:
+          type: integer
+          format: int32
+        chequeNoMax:
+          type: integer
+          format: int32
+        maxAllocations:
+          type: integer
+          format: int32
+        maxFutureDays:
+          type: integer
+          format: int32
+        maxPdcDays:
+          type: integer
+          format: int32
+        reasonMax:
+          type: integer
+          format: int32
+        referenceMax:
+          type: integer
+          format: int32
+    CustomerReceiptMode:
+      type: object
+      properties:
+        cheque:
+          type: boolean
+        code:
+          type: string
+        name:
+          type: string
+    CustomerReceiptOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptBranch"
+        chequeModesConfigured:
+          type: boolean
+        countPdcBeforeClearance:
+          type: boolean
+        limits:
+          $ref: "#/components/schemas/CustomerReceiptLimits"
+        modes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptMode"
+        today:
+          type: string
+          format: date
+    CustomerReceiptPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptSummaryRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/CustomerReceiptTotals"
+    CustomerReceiptSummaryRow:
+      type: object
+      properties:
+        allocated:
+          type: string
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        chequeBank:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+        clearedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+        modeLabel:
+          type: string
+        onAccount:
+          type: string
+        pdc:
+          type: boolean
+        pendingClearance:
+          type: boolean
+        receiptDate:
+          type: string
+          format: date
+        reference:
+          type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+        version:
+          type: integer
+          format: int64
+    CustomerReceiptTotals:
+      type: object
+      properties:
+        all:
+          type: integer
+          format: int64
+        cleared:
+          type: integer
+          format: int64
+        onAccount:
+          type: string
+        paid:
+          type: string
+        pendingClearanceAmount:
+          type: string
+        pendingClearanceCount:
+          type: integer
+          format: int64
+        recorded:
+          type: integer
+          format: int64
+        reversed:
+          type: integer
+          format: int64
     CustomerSaleCheck:
       type: object
       properties:
@@ -40532,6 +41131,55 @@ components:
           format: date-time
         lastRunStatus:
           type: string
+    RecordCustomerReceiptRequest:
+      type: object
+      properties:
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptAllocationRequest"
+          maxItems: 1000
+          minItems: 0
+        amount:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        branchId:
+          type: string
+          format: uuid
+        chequeBank:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        customerId:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+          minLength: 1
+          pattern: "[A-Z0-9]{1,10}"
+        receiptDate:
+          type: string
+          format: date
+        reference:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - amount
+      - branchId
+      - customerId
+      - modeCode
+      - receiptDate
     RecordSupplierPaymentRequest:
       type: object
       properties:
@@ -41858,6 +42506,16 @@ components:
         limit:
           type: integer
           format: int32
+    ReverseCustomerReceiptRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - reason
     ReverseRequest:
       type: object
       properties:

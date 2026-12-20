@@ -32,6 +32,23 @@ public class VoucherStore {
         this.jdbc = jdbc;
     }
 
+    /** Per source document, the debit its voucher put on a party's own ledger (0 when none). */
+    public java.util.Map<UUID, java.math.BigDecimal> partyDebits(UUID tenantId, String sourceType, String voucherType,
+            java.util.Collection<UUID> sourceIds) {
+        java.util.Map<UUID, java.math.BigDecimal> out = new java.util.HashMap<>();
+        jdbc.query("""
+                select v.source_id, coalesce(sum(e.amount) filter (where e.side = 'DR' and l.party_id is not null), 0) as owed
+                  from voucher v
+                  join voucher_entry e on e.voucher_id = v.id and e.tenant_id = v.tenant_id
+                  join ledger_account l on l.id = e.ledger_id and l.tenant_id = e.tenant_id
+                 where v.tenant_id = :tenantId and v.source_type = :st and v.voucher_type = :vt and v.source_id in (:ids)
+                 group by v.source_id""", new MapSqlParameterSource("tenantId", tenantId).addValue("st", sourceType)
+                .addValue("vt", voucherType).addValue("ids", sourceIds), rs -> {
+                    out.put(rs.getObject("source_id", UUID.class), rs.getBigDecimal("owed"));
+                });
+        return out;
+    }
+
     public boolean exists(UUID tenantId, String sourceType, UUID sourceId, String voucherType) {
         return find(tenantId, sourceType, sourceId, voucherType).isPresent();
     }

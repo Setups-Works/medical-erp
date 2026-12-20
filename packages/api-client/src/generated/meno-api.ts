@@ -1975,7 +1975,7 @@ export interface paths {
         };
         /**
          * Customers with credit limit, outstanding and status
-         * @description Active customers and retailers (not merged), biggest share of the limit used first, then by name; a customer with no limit last. status = ALL (default), OK, NEAR_LIMIT, OVER_LIMIT, OVERDUE or NO_LIMIT; q matches name, code or phone. The summary counts follow q, not status. Outstanding is the ledger balance as of today (never below 0), before receipts. Money is a decimal string with 4 places; availableCredit is negative when over the limit.
+         * @description Active customers and retailers (not merged), biggest share of the limit used first, then by name; a customer with no limit last. status = ALL (default), OK, NEAR_LIMIT, OVER_LIMIT, OVERDUE or NO_LIMIT; q matches name, code or phone. The summary counts follow q, not status. Outstanding is the ledger balance as of today (never below 0), after receipts. Money is a decimal string with 4 places; availableCredit is negative when over the limit.
          */
         get: operations["listCustomerCredit"];
         put?: never;
@@ -2229,6 +2229,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer receipts (page envelope with totals)
+         * @description Newest receipt date first. status is RECORDED, CLEARED or REVERSED; q searches the number, the reference and the cheque number (2+ characters); from / to (yyyy-MM-dd, inclusive) filter on the receipt date. totals count the filter WITHOUT its status, so the tabs always show every status; paid and onAccount leave reversed receipts out. Money is text with 4 decimals.
+         */
+        get: operations["listCustomerReceipts"];
+        put?: never;
+        /**
+         * Record a receipt to a customer
+         * @description Needs payment.customer.manage. Idempotency-Key (8-64 of letters, digits . _ : -) is required: a retry with the same key and content returns the original payment (201 with Idempotent-Replayed: true); the same key with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and each allocation are text with up to 4 decimals above 0; the allocations add up to at most the amount, the rest stays on account. Each allocation must be a POSTED bill of this customer and branch with at least that much still open (the same maths as the Customer outstanding page). A recorded payment cannot be edited: reverse it. The number comes from the branch's RCT series.
+         */
+        post: operations["recordCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-receipts/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the Record payment form offers
+         * @description The tenant's active payment modes (from the document masters, never a fixed list), its branches, the limits and whether the master marks cheque modes. Needs payment.customer.view or .manage.
+         */
+        get: operations["customerReceiptOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One customer payment with its allocations
+         * @description ETag = its version (send it back in If-Match to mark it cleared or reverse it).
+         */
+        get: operations["getCustomerReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-receipts/{id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a recorded cheque as cleared
+         * @description Needs payment.customer.manage. If-Match: its version. Only a RECORDED payment that has cheque details; a post-dated cheque stops being pending clearance.
+         */
+        post: operations["clearCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-receipts/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a receipt (final)
+         * @description Needs payment.customer.manage. If-Match: its version. reason (1-200) is required. A RECORDED or CLEARED payment becomes REVERSED and stops counting on the customer ledger and outstanding pages; it cannot be un-reversed (record a new payment instead).
+         */
+        post: operations["reverseCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers": {
         parameters: {
             query?: never;
@@ -2401,7 +2505,7 @@ export interface paths {
         };
         /**
          * A customer's ledger: entries with a running balance and totals
-         * @description Posted sales invoices (debit) and posted credit notes (credit), oldest first, with the running balance (what the customer owes the business). Drafts, cancelled documents, credit notes settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts from customers are not recorded yet, so the balance is before receipts. from / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days apart); totals and the closing balance cover that period; the opening balance carries everything before from. branchId narrows to one branch (the customer's own opening balance is then left out). A customer merged into another answers 200 with mergedIntoId and no entries. Money is a decimal string with 4 places.
+         * @description Posted sales invoices (debit) and posted credit notes (credit), oldest first, with the running balance (what the customer owes the business). Drafts, cancelled documents, credit notes settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts are credits. from / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days apart); totals and the closing balance cover that period; the opening balance carries everything before from. branchId narrows to one branch (the customer's own opening balance is then left out). A customer merged into another answers 200 with mergedIntoId and no entries. Money is a decimal string with 4 places.
          */
         get: operations["getCustomerLedger"];
         put?: never;
@@ -2421,7 +2525,7 @@ export interface paths {
         };
         /**
          * A customer's open invoices with their age, totals and ageing
-         * @description Posted sales invoices still open after posted credit notes are applied to the oldest invoices first, ordered by due date (oldest first), then invoice number. Due date = invoice date + the customer's credit days (the invoice date when none is recorded). Drafts, cancelled documents, credit notes settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts from customers are not recorded yet, so the outstanding is before receipts. Only documents dated up to asOf (default today, India time, never in the future) count. branchId narrows to one branch (the customer's own opening balance is then left out). Totals and ageing cover every open invoice; page / size only page the invoice list. A customer merged into another answers 200 with mergedIntoId and no invoices. Money is a decimal string with 4 places, never negative: a side field says DR or CR.
+         * @description Posted sales invoices still open after posted credit notes are applied to the oldest invoices first, ordered by due date (oldest first), then invoice number. Due date = invoice date + the customer's credit days (the invoice date when none is recorded). Drafts, cancelled documents, credit notes settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts are taken off. Only documents dated up to asOf (default today, India time, never in the future) count. branchId narrows to one branch (the customer's own opening balance is then left out). Totals and ageing cover every open invoice; page / size only page the invoice list. A customer merged into another answers 200 with mergedIntoId and no invoices. Money is a decimal string with 4 places, never negative: a side field says DR or CR.
          */
         get: operations["getCustomerOutstanding"];
         put?: never;
@@ -12042,6 +12146,160 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        CustomerReceiptAllocationRequest: {
+            amount: string;
+            /** Format: uuid */
+            invoiceId: string;
+        };
+        CustomerReceiptAllocationRow: {
+            amount?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+        };
+        CustomerReceiptBranch: {
+            headOffice?: boolean;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        CustomerReceiptDetail: {
+            allocated?: string;
+            allocations?: components["schemas"]["CustomerReceiptAllocationRow"][];
+            amount?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            chequeBank?: string;
+            /** Format: date */
+            chequeDate?: string;
+            chequeNo?: string;
+            /** Format: date-time */
+            clearedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+            createdByName?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            modeCode?: string;
+            modeLabel?: string;
+            onAccount?: string;
+            pdc?: boolean;
+            pendingClearance?: boolean;
+            /** Format: date */
+            receiptDate?: string;
+            reference?: string;
+            reversalReason?: string;
+            /** Format: date-time */
+            reversedAt?: string;
+            /** @enum {string} */
+            status?: "RECORDED" | "CLEARED" | "REVERSED";
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        CustomerReceiptLimits: {
+            /** Format: int32 */
+            chequeBankMax?: number;
+            /** Format: int32 */
+            chequeNoMax?: number;
+            /** Format: int32 */
+            maxAllocations?: number;
+            /** Format: int32 */
+            maxFutureDays?: number;
+            /** Format: int32 */
+            maxPdcDays?: number;
+            /** Format: int32 */
+            reasonMax?: number;
+            /** Format: int32 */
+            referenceMax?: number;
+        };
+        CustomerReceiptMode: {
+            cheque?: boolean;
+            code?: string;
+            name?: string;
+        };
+        CustomerReceiptOptions: {
+            branches?: components["schemas"]["CustomerReceiptBranch"][];
+            chequeModesConfigured?: boolean;
+            countPdcBeforeClearance?: boolean;
+            limits?: components["schemas"]["CustomerReceiptLimits"];
+            modes?: components["schemas"]["CustomerReceiptMode"][];
+            /** Format: date */
+            today?: string;
+        };
+        CustomerReceiptPage: {
+            items?: components["schemas"]["CustomerReceiptSummaryRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["CustomerReceiptTotals"];
+        };
+        CustomerReceiptSummaryRow: {
+            allocated?: string;
+            amount?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            chequeBank?: string;
+            /** Format: date */
+            chequeDate?: string;
+            chequeNo?: string;
+            /** Format: date-time */
+            clearedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            modeCode?: string;
+            modeLabel?: string;
+            onAccount?: string;
+            pdc?: boolean;
+            pendingClearance?: boolean;
+            /** Format: date */
+            receiptDate?: string;
+            reference?: string;
+            reversalReason?: string;
+            /** Format: date-time */
+            reversedAt?: string;
+            /** @enum {string} */
+            status?: "RECORDED" | "CLEARED" | "REVERSED";
+            /** Format: int64 */
+            version?: number;
+        };
+        CustomerReceiptTotals: {
+            /** Format: int64 */
+            all?: number;
+            /** Format: int64 */
+            cleared?: number;
+            onAccount?: string;
+            paid?: string;
+            pendingClearanceAmount?: string;
+            /** Format: int64 */
+            pendingClearanceCount?: number;
+            /** Format: int64 */
+            recorded?: number;
+            /** Format: int64 */
+            reversed?: number;
+        };
         CustomerSaleCheck: {
             /** Format: uuid */
             customerId?: string;
@@ -16585,6 +16843,22 @@ export interface components {
             lastRunAt?: string;
             lastRunStatus?: string;
         };
+        RecordCustomerReceiptRequest: {
+            allocations?: components["schemas"]["CustomerReceiptAllocationRequest"][];
+            amount: string;
+            /** Format: uuid */
+            branchId: string;
+            chequeBank?: string;
+            /** Format: date */
+            chequeDate?: string;
+            chequeNo?: string;
+            /** Format: uuid */
+            customerId: string;
+            modeCode: string;
+            /** Format: date */
+            receiptDate: string;
+            reference?: string;
+        };
         RecordSupplierPaymentRequest: {
             allocations?: components["schemas"]["SupplierPaymentAllocationRequest"][];
             amount: string;
@@ -17283,6 +17557,9 @@ export interface components {
             items?: components["schemas"]["ReturnableInvoice"][];
             /** Format: int32 */
             limit?: number;
+        };
+        ReverseCustomerReceiptRequest: {
+            reason: string;
         };
         ReverseRequest: {
             reason: string;
@@ -21145,7 +21422,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -21194,7 +21471,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -25392,6 +25669,325 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerGroup"];
+                };
+            };
+        };
+    };
+    listCustomerReceipts: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                status?: "RECORDED" | "CLEARED" | "REVERSED";
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of receipts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptPage"];
+                };
+            };
+            /** @description RECEIPT_SEARCH_TOO_SHORT, RECEIPT_DATE_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptPage"];
+                };
+            };
+        };
+    };
+    recordCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCustomerReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded; ETag = its version, Location = the payment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED (field errors) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description RECEIPT_SUPPLIER_NOT_FOUND, RECEIPT_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description TENANCY_NUMBER_SERIES_MISSING / _INACTIVE / _EXHAUSTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description RECEIPT_OVER_ALLOCATED, RECEIPT_ALLOCATION_EXCEEDS_OPEN, RECEIPT_INVOICE_INVALID, RECEIPT_INVOICE_BRANCH_MISMATCH, RECEIPT_DUPLICATE_INVOICE, RECEIPT_MODE_UNKNOWN, RECEIPT_CHEQUE_INVALID, RECEIPT_DATE_INVALID, RECEIPT_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+        };
+    };
+    customerReceiptOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptOptions"];
+                };
+            };
+        };
+    };
+    getCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description RECEIPT_NOT_FOUND (also another tenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+        };
+    };
+    clearCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description RECEIPT_NOT_FOUND (also another tenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, RECEIPT_STATE_INVALID */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+        };
+    };
+    reverseCustomerReceipt: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseCustomerReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description Reversed; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description RECEIPT_NOT_FOUND (also another tenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, RECEIPT_STATE_INVALID */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptDetail"];
                 };
             };
         };

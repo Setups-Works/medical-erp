@@ -132,7 +132,7 @@ class CustomerOutstandingIntegrationTest {
                 .andExpect(jsonPath("$.ageing.buckets[4].amount").value("250.0000"))
                 .andExpect(jsonPath("$.ageing.total").value("550.0000"))
                 .andExpect(jsonPath("$.branches.length()").value(1))
-                .andExpect(jsonPath("$.notes[0]").value(org.hamcrest.Matchers.containsString("Receipts from customers are not recorded yet")));
+                .andExpect(jsonPath("$.notes[0]").value(org.hamcrest.Matchers.containsString("money paid when the bill was made")));
         // The outstanding equals the customer ledger's closing balance for the same date, to four places.
         call(get(BASE + customer + "/ledger?to=2026-12-15"), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totals.outstanding").value("550.0000"))

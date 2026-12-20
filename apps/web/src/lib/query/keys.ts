@@ -262,6 +262,12 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["payment", "list", filter, page] as const,
     detail: (id: string) => ["payment", "detail", id] as const,
   },
+  receipt: {
+    all: ["receipt"] as const,
+    options: ["receipt", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["receipt", "list", filter, page] as const,
+    detail: (id: string) => ["receipt", "detail", id] as const,
+  },
   // customer history, "customer 360" (reporting /api/v1/customers/{id}/history, CRM-01)
   crm: {
     all: ["crm"] as const,

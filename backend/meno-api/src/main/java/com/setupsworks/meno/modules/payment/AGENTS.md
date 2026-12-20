@@ -56,3 +56,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Events `PaymentRecorded` / `PaymentReversed` are **not published yet** (nothing consumes them). Nothing is posted to accounting: no vouchers, no ledger posting (ACX), no bank reconciliation.
 - Not built: accounting vouchers / journal posting, bank reconciliation, automatic cheque bounce (ACC-14), customer receipts (ACC-01), payment reminders, advance against a purchase order, TDS, printing the voucher, export, bulk payments.
 - Allowed dependencies now: `audit::api`, `platform::api`, `party::api`, `purchase::api`, `sales::api`, `tenancy::api`.
+
+## Customer receipts (/finance/receipts, ACC-01)
+
+- `/api/v1/customer-receipts`: the twin of supplier payments (idempotent create, clear, reverse; `payment.customer.view` / `.manage`; number series type RCT; same `meno.payment.*` settings).
+- Allocations are checked against `payment.api.CustomerOpenInvoices`, implemented in reporting from the Customer outstanding maths, so payment holds no second copy of it.
+- Money paid when a bill is made is not a receipt row: reporting reads it from the books (`accounting.api.SaleOwed`).

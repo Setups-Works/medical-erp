@@ -9,7 +9,7 @@ import { customerOutstandingFilter } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { OUTSTANDING_PAGE_SIZE, useCustomerOutstanding } from "../queries";
-import { RECEIPTS_NOT_RECORDED_OUTSTANDING, balanceText, customerAgeingBasisText, customerHref, customerLedgerHref } from "../utils";
+import { OUTSTANDING_RECEIPTS_NOTE, balanceText, customerAgeingBasisText, customerHref, customerLedgerHref } from "../utils";
 import { PartyMergedNotice } from "./PartyMergedNotice";
 
 const LIST = "/masters/customers/";
@@ -22,7 +22,7 @@ const LINK_CLASS = "inline-flex h-8 items-center rounded-ctl border border-line 
  * Customer outstanding (/masters/customers/[id]/outstanding, PTY-06 + ACC-09, customer side): which invoices of one customer are
  * still open and how old they are. The twin of Supplier outstanding: open invoices only (the ledger has the statement), invoices
  * minus the credit notes that clear the oldest first. Served at /masters/customers/outstanding?id= because the static export can't
- * pre-render ids (ADR-0003). Receipts from customers are not recorded anywhere yet, so the outstanding is before receipts (the
+ * pre-render ids (ADR-0003). Receipts and money paid at billing are taken off the outstanding (the
  * banner says so, always); payment reminders (the other half of ACC-09) are not built and the page says that too. Read-only. Needs
  * party.outstanding.view; the API checks every call. Esc goes back to the customer.
  */
@@ -207,7 +207,7 @@ export function CustomerOutstandingScreen() {
       footer={<Pagination page={page} size={OUTSTANDING_PAGE_SIZE} totalItems={dateError ? 0 : (data?.totalItems ?? 0)} totalPages={dateError ? 0 : (data?.totalPages ?? 0)} onPageChange={setPage} busy={outstanding.isFetching} noun="invoices" />}
     >
       <Callout tone="info" data-testid="outstanding-receipts-banner">
-        {RECEIPTS_NOT_RECORDED_OUTSTANDING}
+        {OUTSTANDING_RECEIPTS_NOTE}
       </Callout>
       <PartyMergedNotice intoId={data?.customer?.mergedIntoId} intoName={data?.customer?.mergedIntoName} href={customerHref} noun="customer" />
       {filterProblem && <Callout tone="critical">{filterProblem}</Callout>}

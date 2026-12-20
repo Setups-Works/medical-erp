@@ -360,3 +360,7 @@ All effective-dated values are read for the **document date** and snapshotted on
 ## gst_credit_utilisation (reporting)
 
 Global reference data: `effective_from`, `step`, `credit_head`, `liability_head` (IGST / CGST / SGST / CESS). The order in which GST input credit pays output tax.
+
+## customer_receipt, customer_receipt_allocation (payment, ACC-01)
+
+Money received from a customer and the sales invoices it settles. Tenant RLS; never edited or deleted (only clearing and reversal); allocations are immutable, capped by the receipt and by the invoice total.

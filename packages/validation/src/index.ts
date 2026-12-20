@@ -67,3 +67,4 @@ export * from "./scheduleRegister";
 export * from "./restrictedAlert";
 export * from "./creditLimit";
 export * from "./locationStock";
+export * from "./customerReceipt";
