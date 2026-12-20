@@ -59,11 +59,13 @@ class WholesaleDashboardReportingIntegrationTest {
 
     private static final String URL = "/api/v1/dashboard/wholesale";
 
-    /** What the future order and dispatch modules will provide: a fake proves the tiles turn READY with the counts. */
+    /** What the order and dispatch modules provide: a fake proves the tiles turn READY with the counts. */
     @TestConfiguration
     static class FakeCounts {
 
+        // Primary: the real sales module now provides these counts too, and this test wants fixed numbers.
         @Bean
+        @org.springframework.context.annotation.Primary
         WholesaleOrderCounts orderCounts() {
             return tenant -> List.of(new DashboardCount("OPEN", "Open", 4), new DashboardCount("PACKED", "Packed", 2),
                     new DashboardCount("INVOICED", "Invoiced", 0));

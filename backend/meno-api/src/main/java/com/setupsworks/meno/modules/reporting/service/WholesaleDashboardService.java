@@ -129,7 +129,7 @@ public class WholesaleDashboardService {
         List<SalesmanRow> salesmen = salesmen(bySalesman, month.total());
         long namedBilling = bySalesman.stream().filter(s -> s.salesmanId() != null).count();
 
-        List<DashboardCount> orderCounts = orders.stream().findFirst().map(o -> o.byStatus(tenantId)).orElse(null);
+        List<DashboardCount> orderCounts = java.util.Optional.ofNullable(orders.getIfAvailable()).map(o -> o.byStatus(tenantId)).orElse(null);
         List<DashboardCount> dispatchCounts = dispatch.stream().findFirst().map(d -> d.byStage(tenantId, today)).orElse(null);
 
         boolean outstanding = permissions.has(CreditListService.VIEW);

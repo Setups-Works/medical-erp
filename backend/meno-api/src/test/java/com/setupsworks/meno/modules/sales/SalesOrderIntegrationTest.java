@@ -16,6 +16,7 @@ import com.setupsworks.meno.modules.notification.api.EmailSender;
 import com.setupsworks.meno.security.TenantContext;
 import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.modules.sales.api.DashboardCount;
 import com.setupsworks.meno.modules.sales.api.WholesaleOrderCounts;
 import com.setupsworks.meno.support.TestcontainersConfiguration;
 import java.sql.Timestamp;
@@ -294,14 +295,14 @@ class SalesOrderIntegrationTest {
         series(owner, books.branch(), books.fy(), "SO");
         UUID alpha = party(owner, "CUSTOMER", "Alpha Retail", true);
         UUID amox = item(owner, "Amoxicillin 250", true);
-        assertThat(counts.byStatus(owner.tenantId())).extracting("code", "count")
+        assertThat(tenantCounts(owner)).extracting("code", "count")
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("DRAFT", 0L),
                         org.assertj.core.groups.Tuple.tuple("CONFIRMED", 0L),
                         org.assertj.core.groups.Tuple.tuple("CANCELLED", 0L));
         String a = createOrder(owner, alpha, line(amox, "1", "10"));
         createOrder(owner, alpha, line(amox, "2", "10"));
         confirm(owner, a, 0).andExpect(status().isOk());
-        assertThat(counts.byStatus(owner.tenantId())).extracting("label", "count")
+        assertThat(tenantCounts(owner)).extracting("label", "count")
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("Draft", 1L),
                         org.assertj.core.groups.Tuple.tuple("Confirmed", 1L),
                         org.assertj.core.groups.Tuple.tuple("Cancelled", 0L));
@@ -335,7 +336,7 @@ class SalesOrderIntegrationTest {
         call(post(BASE).contentType(JSON).content(body(customerB, booksA.branch().toString(), null, null, line(itemB, "1", "1"))), b)
                 .andExpect(status().isBadRequest());
         assertThat(jdbcCount(a, "select count(*) from sales_order where status = 'DRAFT'")).isEqualTo(1);
-        assertThat(counts.byStatus(b.tenantId())).extracting("count").containsExactly(0L, 0L, 0L);
+        assertThat(tenantCounts(b)).extracting("count").containsExactly(0L, 0L, 0L);
 
         // A signed-out call, and a role without the permission, are refused.
         mvc.perform(get(BASE)).andExpect(status().isUnauthorized());
@@ -347,6 +348,11 @@ class SalesOrderIntegrationTest {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** The dashboard calls the counts inside the signed-in request; a test thread has to bring the tenant itself (RLS). */
+    private List<DashboardCount> tenantCounts(SignedUp who) {
+        return TenantContext.callAs(who.tenantId(), who.userId(), () -> counts.byStatus(who.tenantId()));
+    }
 
     private void post400(SignedUp who, String json) throws Exception {
         call(post(BASE).contentType(JSON).content(json), who).andExpect(status().isBadRequest());
