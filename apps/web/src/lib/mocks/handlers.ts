@@ -5193,17 +5193,43 @@ const purchaseImportHandlers = [
     }),
   ),
 ];
-// ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
+// ---- wholesale dashboard (DSH-03). Same shape and rules as reporting WholesaleDashboardService. E2E / dev switches,
+// sessionStorage "meno.mock.wholesale" (comma separated): "empty" (a business with no sales or dues yet), "limited" (the
+// viewer lacks party.outstanding.view: receivables and credit breaches are left out), "orders" (the order and dispatch
+// pages exist and give counts). Orders and dispatch are NOT_AVAILABLE by default, as on the real API today.
 const wholesaleHandlers = [
   http.get(
     `${API}/dashboard/wholesale`,
     withAuth(({ user }) => {
       if (!permissionsOf(user).includes("sales.wholesale.view")) return denied();
+      const empty = mockSwitch("meno.mock.wholesale", "empty");
+      const limited = mockSwitch("meno.mock.wholesale", "limited") || !permissionsOf(user).includes("party.outstanding.view");
+      const withOrders = mockSwitch("meno.mock.wholesale", "orders");
       const ready = (key: string, value: string) => ({ key, status: "READY", value, reason: null });
       const missing = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", value: null, reason });
+      const orderStatuses = withOrders ? [{ code: "OPEN", label: "Open", count: 4 }, { code: "PACKED", label: "Packed", count: 2 }, { code: "INVOICED", label: "Invoiced", count: 0 }] : [];
+      const dispatchStages = withOrders ? [{ code: "TO_DISPATCH", label: "To dispatch", count: 3 }, { code: "DISPATCHED", label: "Dispatched", count: 1 }] : [];
+      const customer = "00000000-0000-4000-8000-000000000b03";
+      const receivables = empty ? { total: "0.0000", overdue: "0.0000", customers: 0, ageing: [], topDebtors: [] } : { total: "2580.0000", overdue: "200.0000", customers: 5, ageing: [{ label: "Not yet due", fromDays: null, toDays: null, amount: "2380.0000" }, { label: "1-30 days", fromDays: 1, toDays: 30, amount: "200.0000" }, { label: "31-60 days", fromDays: 31, toDays: 60, amount: "0.0000" }], topDebtors: [{ customerId: customer, name: "Ravi Medicals", outstanding: "1500.0000", overdue: "0.0000" }, { customerId: "00000000-0000-4000-8000-000000000b04", name: "Old Traders", outstanding: "200.0000", overdue: "200.0000" }] };
+      const creditBreaches = empty ? { overLimit: 0, nearLimit: 0, top: [] } : { overLimit: 1, nearLimit: 1, top: [{ customerId: customer, name: "Ravi Medicals", creditLimit: "1000.0000", outstanding: "1500.0000", overBy: "500.0000" }] };
       return HttpResponse.json({
-        tiles: [ready("SALES_TODAY", "0.00"), ready("BILLS_TODAY", "0"), ready("SALES_THIS_MONTH", "0.00"), missing("ORDERS_BY_STATUS", "Needs sales orders (not built yet)."), missing("DISPATCH", "Needs dispatch (not built yet)."), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."), missing("CREDIT_LIMIT_BREACHES", "Needs outstanding balances (not built yet)."), missing("SALESMAN_PERFORMANCE", "Bills don't record a salesman yet.")],
-        topCustomers: [],
+        tiles: [
+          ready("SALES_TODAY", empty ? "0.00" : "2400.00"),
+          ready("BILLS_TODAY", empty ? "0" : "4"),
+          ready("SALES_THIS_MONTH", empty ? "0.00" : "2400.00"),
+          withOrders ? ready("ORDERS_BY_STATUS", "6") : missing("ORDERS_BY_STATUS", "Needs sales orders (the Sales orders page, WHS-01, isn't built yet)."),
+          withOrders ? ready("DISPATCH", "4") : missing("DISPATCH", "Needs delivery challans and dispatch (the Challans page DOC-01 and the Dispatch page WHS-05 aren't built yet)."),
+          ...(limited ? [] : [ready("RECEIVABLES", empty ? "0.00" : "2580.00"), ready("CREDIT_LIMIT_BREACHES", empty ? "0" : "1")]),
+          ready("SALESMAN_PERFORMANCE", empty ? "0" : "2"),
+        ],
+        topCustomers: empty ? [] : [{ partyId: customer, name: "Ravi Medicals", invoices: 1, total: "1500.00" }],
+        showReceivables: !limited,
+        showCreditBreaches: !limited,
+        receivables: limited ? undefined : receivables,
+        creditBreaches: limited ? undefined : creditBreaches,
+        salesmen: empty ? [] : [{ kind: "SALESMAN", salesmanId: "00000000-0000-4000-8000-000000000d01", name: "Arun", invoices: 2, total: "1550.00", sharePct: "64.58" }, { kind: "UNASSIGNED", invoices: 1, total: "400.00", sharePct: "16.67" }],
+        orderStatuses,
+        dispatchStages,
       });
     }),
   ),

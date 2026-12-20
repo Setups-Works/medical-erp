@@ -2682,8 +2682,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Wholesale dashboard tiles and top customers
-         * @description SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH are READY (decimal strings, posted wholesale invoices, India time). The other tiles are NOT_AVAILABLE with a reason. Top 5 customers this month.
+         * Wholesale dashboard tiles, receivables, credit breaches, salesmen and top customers
+         * @description SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH, SALESMAN_PERFORMANCE are READY (posted wholesale invoices, India time, before returns). RECEIVABLES and CREDIT_LIMIT_BREACHES are READY with party.outstanding.view (showReceivables / showCreditBreaches true), otherwise left out. ORDERS_BY_STATUS and DISPATCH are NOT_AVAILABLE with a reason until the order and dispatch modules provide their counts. Money is a decimal string (2 places for sales, 4 for balances).
          */
         get: operations["getWholesaleDashboard"];
         put?: never;
@@ -19887,6 +19887,35 @@ export interface components {
             coldRoom?: boolean;
             name: string;
         };
+        WholesaleAgeingBucket: {
+            amount?: string;
+            /** Format: int32 */
+            fromDays?: number;
+            label?: string;
+            /** Format: int32 */
+            toDays?: number;
+        };
+        WholesaleCount: {
+            code?: string;
+            /** Format: int64 */
+            count?: number;
+            label?: string;
+        };
+        WholesaleCreditBreach: {
+            creditLimit?: string;
+            /** Format: uuid */
+            customerId?: string;
+            name?: string;
+            outstanding?: string;
+            overBy?: string;
+        };
+        WholesaleCreditBreaches: {
+            /** Format: int64 */
+            nearLimit?: number;
+            /** Format: int64 */
+            overLimit?: number;
+            top?: components["schemas"]["WholesaleCreditBreach"][];
+        };
         WholesaleCustomer: {
             /** Format: int64 */
             invoices?: number;
@@ -19896,8 +19925,40 @@ export interface components {
             total?: string;
         };
         WholesaleDashboard: {
+            creditBreaches?: components["schemas"]["WholesaleCreditBreaches"];
+            dispatchStages?: components["schemas"]["WholesaleCount"][];
+            orderStatuses?: components["schemas"]["WholesaleCount"][];
+            receivables?: components["schemas"]["WholesaleReceivables"];
+            salesmen?: components["schemas"]["WholesaleSalesmanRow"][];
+            showCreditBreaches?: boolean;
+            showReceivables?: boolean;
             tiles?: components["schemas"]["WholesaleTile"][];
             topCustomers?: components["schemas"]["WholesaleCustomer"][];
+        };
+        WholesaleDebtor: {
+            /** Format: uuid */
+            customerId?: string;
+            name?: string;
+            outstanding?: string;
+            overdue?: string;
+        };
+        WholesaleReceivables: {
+            ageing?: components["schemas"]["WholesaleAgeingBucket"][];
+            /** Format: int64 */
+            customers?: number;
+            overdue?: string;
+            topDebtors?: components["schemas"]["WholesaleDebtor"][];
+            total?: string;
+        };
+        WholesaleSalesmanRow: {
+            /** Format: int64 */
+            invoices?: number;
+            kind?: string;
+            name?: string;
+            /** Format: uuid */
+            salesmanId?: string;
+            sharePct?: string;
+            total?: string;
         };
         WholesaleTile: {
             key?: string;

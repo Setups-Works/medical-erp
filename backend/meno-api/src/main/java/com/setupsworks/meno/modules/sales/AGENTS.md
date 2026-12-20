@@ -91,10 +91,11 @@ SALES_PRINT_TEMPLATE_INVALID, SALES_PRINT_NOT_POSTED, SALES_VERIFICATION_NOT_FOU
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
 
-## Built: Wholesale dashboard (DSH-03, Hub BE #1274, 10-12-2026, partial)
-- `GET /api/v1/dashboard/wholesale` (`sales.wholesale.view`, owner only: PAGES.md says OW WM but there is no wholesale manager role). `WholesaleDashboardService` + `WholesaleDashboardQueries`; V202612101200 adds the permission only.
-- READY: SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH, top 5 customers this month: POSTED + sale_type WHOLESALE, India business day. Cancelled and draft left out; sales returns not netted off (none exist).
-- NOT_AVAILABLE: orders, dispatch, receivables, credit-limit breaches, salesman performance. Nothing posts wholesale invoices yet, so real figures are zero until billing is built.
+## Built: Wholesale dashboard (DSH-03, Hub BE #1274, 10-12-2026, finished 20-12-2026)
+- `GET /api/v1/dashboard/wholesale` (`sales.wholesale.view`, owner only: PAGES.md says OW WM but there is no wholesale manager role) is served by `reporting.WholesaleDashboardService` / `WholesaleDashboardController` (same URL and permission; reporting composes several modules and sales must not depend on reporting). `sales` provides the sales part through `sales.api.WholesaleSalesFigures` (`totals`, `topCustomers`, `bySalesman`; implemented by `WholesaleDashboardQueries`, JDBC under RLS, tenant filtered too). Details of the receivables, credit and tile rules: `reporting/AGENTS.md` "Wholesale dashboard".
+- From sales: SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH, top 5 customers, salesman performance: POSTED + sale_type WHOLESALE, India business day, cancelled / draft / retail left out, before returns. Salesman: `sales_invoice` has no `salesman_id` column, so a bill counts for the salesman on its customer's `customer_sales_setup` (the current assignment); bills of customers with none are the null-salesman row (mine, decided by the AI).
+- Orders and dispatch: no order, challan or dispatch module exists, so ORDERS_BY_STATUS and DISPATCH are NOT_AVAILABLE and name the missing pages. The future modules provide `sales.api.WholesaleOrderCounts.byStatus(tenantId)` / `DispatchCounts.byStage(tenantId, today)` as Spring beans (all statuses, zero included, in order; `DashboardCount(code, label, count)`); the dashboard picks them up through `ObjectProvider`, the tile turns READY (value = total) and the screen shows a counts card. Tested with a fake bean.
+- Still NOT built here: the Sales orders (WHS-01, /sales/orders), Challans (DOC-01) and Dispatch (WHS-05, /wholesale/dispatch) pages; a salesman stored on each invoice (needs the wholesale billing page to write it).
 
 ## Built: retailer route and salesman (PTY-03, Hub #187, 12-12-2026)
 - Routes are the sixth document master (`/api/v1/document-masters/routes`).
