@@ -93,7 +93,8 @@ class PermissionAdminIntegrationTest {
                         "party.customer.view", "pricing.discount.evaluate", "returns.inspection.manage", "returns.inspection.view",
                         "returns.sales.manage", "returns.sales.view",
                         "sales.bill.create", "sales.bill.fefo-override", "sales.dashboard.view", "sales.held.manage", "sales.held.view",
-                        "sales.invoice.create", "sales.invoice.post", "sales.invoice.view", "tenancy.practice.view")));
+                        "sales.invoice.create", "sales.invoice.post", "sales.invoice.print", "sales.invoice.view",
+                        "tenancy.practice.view")));
 
         call(delete(CELL.formatted("identity.user.view", "PHARMACIST")), bearer)
                 .andExpect(status().isOk())

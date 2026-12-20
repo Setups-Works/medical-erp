@@ -1,0 +1,2 @@
+# A made-up verification token in a unit test, not a secret. One finding only.
+f931748a5105f938b733dcac5656476259ec9f0c:apps/web/tests/unit/sales-print-utils.test.ts:generic-api-key:30

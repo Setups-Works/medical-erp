@@ -6919,7 +6919,7 @@ const salesInvoiceHandlers = [
       return HttpResponse.json({
         ...pageOf(all, p),
         summary: { invoiceCount: all.length, netTotal: net.toFixed(4), cancelledCount: all.filter((i) => i.status === "CANCELLED").length },
-        actions: SALES_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+        actions: SALES_ACTION_REASONS.map(([key, reason]) => ({ key, available: key === "REPRINT", reason })),
       });
     }),
   ),

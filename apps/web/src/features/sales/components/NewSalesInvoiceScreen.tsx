@@ -20,6 +20,9 @@ import {
   useSalesPrintOptions,
 } from "../queries";
 
+/** A select option can't have an empty value, so "no party" has its own. */
+const WALK_IN = "walk-in";
+
 const SALE_TYPES = [
   { value: "RETAIL", label: "Retail" },
   { value: "WHOLESALE", label: "Wholesale" },
@@ -114,7 +117,7 @@ export function NewSalesInvoiceScreen() {
   }
 
   const partyOptions = [
-    { value: "", label: "Walk-in / no party" },
+    { value: WALK_IN, label: "Walk-in / no party" },
     ...(customers.data?.items ?? []).map((party: { id?: string; name?: string }) => ({
       value: party.id ?? "",
       label: party.name ?? "",
@@ -166,7 +169,7 @@ export function NewSalesInvoiceScreen() {
         </Field>
         <Field label="Party / customer">
           <Controller control={form.control} name="partyId" render={({ field }) => (
-            <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={partyOptions} />
+            <Select ref={field.ref} value={field.value || WALK_IN} onValueChange={(v) => field.onChange(v === WALK_IN ? "" : v)} options={partyOptions} />
           )} />
         </Field>
         <Field label="Sale type">
