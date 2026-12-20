@@ -21,7 +21,7 @@ Rules:
 | Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` | `compliance.prescription.link` |
 | Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
-| Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` |  |
+| Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` | `sales.order.view` |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  |  |
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  |  |
 | Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` | `returns.sales.view` |

@@ -7953,6 +7953,228 @@ const purchaseOrderHandlers = [
     }),
   ),
 ];
+// ---- sales orders (WHS-01): kept in sessionStorage per tenant so a reload keeps them. E2E only: sessionStorage
+// "meno.mock.salesorders" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409, no Sales order
+// series), "branches" (the person works at two branches), "conflict" (the next confirm / cancel answers 409, stale),
+// "overlimit" (the next confirm answers 422, over the credit limit).
+type MockSalesLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; qty: string; freeQty: string; rate: string; discountPct: string; amount: string };
+type MockSalesOrder = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; customerId: string; customerName: string; customerCode?: string; source: string; expectedDate?: string; status: "DRAFT" | "CONFIRMED" | "CANCELLED"; notes?: string; lines: MockSalesLine[]; subtotal: string; confirmedAt?: string; creditExposure?: string; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string };
+type SalesOrderStore = { orders: MockSalesOrder[]; counter: number; keys: Record<string, string> };
+const SALES_ORDER_KEY = "meno.mock-sales-orders.v1";
+const SALES_ORDER_SOURCES = [
+  { code: "PHONE", label: "Phone" },
+  { code: "WHATSAPP", label: "WhatsApp" },
+  { code: "VISIT", label: "Visit" },
+  { code: "OTHER", label: "Other" },
+];
+const SO_PATTERN_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
+const SO_PATTERN_RATE = /^(0|[1-9][0-9]{0,5})(\.[0-9]{1,4})?$/;
+const SO_PATTERN_DISCOUNT = /^(100(\.0{1,2})?|(0|[1-9][0-9]?)(\.[0-9]{1,2})?)$/;
+// The mock retailer "Example Medicals" has a 10 % discount cap and a 1,000 credit limit, so the cap and the credit check can be tried.
+const SO_TERMS: Record<string, { creditLimit: string | null; maxDiscountPct: string | null; discountPct: string | null }> = {
+  "00000000-0000-4000-8000-000000000b03": { creditLimit: "1000.0000", maxDiscountPct: "10.00", discountPct: "5.00" },
+};
+const salesOrderFlag = (name: string) => {
+  try {
+    return (sessionStorage.getItem("meno.mock.salesorders") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const salesOrderStores = (): Record<string, SalesOrderStore> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(SALES_ORDER_KEY) ?? "{}") as Record<string, SalesOrderStore>;
+  } catch {
+    return {};
+  }
+};
+const salesOrderStore = (t: MockTenant) => salesOrderStores()[t.id] ?? { orders: [], counter: 0, keys: {} };
+const saveSalesOrderStore = (t: MockTenant, store: SalesOrderStore) => sessionStorage.setItem(SALES_ORDER_KEY, JSON.stringify({ ...salesOrderStores(), [t.id]: store }));
+const findSalesOrder = (store: SalesOrderStore, id: string | readonly string[] | undefined) => store.orders.find((x) => x.id === id);
+const upsertSalesOrder = (store: SalesOrderStore, next: MockSalesOrder): SalesOrderStore => ({ ...store, orders: store.orders.map((x) => (x.id === next.id ? next : x)) });
+const salesOrderSummary = (o: MockSalesOrder) => ({ id: o.id, branchId: o.branchId, branchName: o.branchName, docNo: o.docNo, docDate: o.docDate, customerId: o.customerId, customerName: o.customerName, source: o.source, expectedDate: o.expectedDate, status: o.status, lineCount: o.lines.length, subtotal: o.subtotal, version: o.version });
+const salesOrderDetail = (o: MockSalesOrder) => ({
+  ...salesOrderSummary(o),
+  customer: { id: o.customerId, code: o.customerCode, name: o.customerName },
+  fyId: "00000000-0000-4000-8000-0000000000f1",
+  lines: o.lines,
+  notes: o.notes,
+  confirmedAt: o.confirmedAt,
+  creditExposure: o.creditExposure,
+  creditOverrideUsed: o.creditExposure ? false : undefined,
+  cancelledAt: o.cancelledAt,
+  cancelReason: o.cancelReason,
+  createdAt: o.createdAt,
+});
+const salesOrderReply = (o: MockSalesOrder, status = 200) => HttpResponse.json(salesOrderDetail(o), { status, headers: { ETag: `"${o.version}"` } });
+const salesOrderVersion = (request: Request) => {
+  const h = request.headers.get("If-Match");
+  return h === null ? null : Number(h.replace(/^W\//, "").replace(/"/g, ""));
+};
+const SALES_ORDER_STATUSES = ["DRAFT", "CONFIRMED", "CANCELLED"];
+const salesOrderHandlers = [
+  http.get(
+    `${API}/sales-orders/options`,
+    withAuth(({ user, tenant }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      return HttpResponse.json({ branches: orderBranches(tenant), maxLines: ORDER_MAX_LINES, notesMaxLength: ORDER_NOTES_MAX, reasonMaxLength: ORDER_REASON_MAX, statuses: SALES_ORDER_STATUSES, sources: SALES_ORDER_SOURCES });
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders/customer-terms/:customerId`,
+    withAuth(({ user, tenant, params }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      const c = MOCK_CUSTOMERS.find((m) => m.id === params.customerId);
+      if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const terms = SO_TERMS[c.id] ?? { creditLimit: null, maxDiscountPct: null, discountPct: null };
+      const open = salesOrderStore(tenant)
+        .orders.filter((o) => o.customerId === c.id && o.status === "CONFIRMED")
+        .reduce((sum, o) => sum.plus(o.subtotal), d(0));
+      const available = terms.creditLimit ? fixed(d(terms.creditLimit).minus(open), 4) : undefined;
+      return HttpResponse.json({ customerId: c.id, name: c.name, creditLimit: terms.creditLimit ?? undefined, outstanding: "0.0000", openOrders: fixed(open, 4), available, discountPct: terms.discountPct ?? undefined, maxDiscountPct: terms.maxDiscountPct ?? undefined });
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders`,
+    withAuth(({ user, tenant, request }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !SALES_ORDER_STATUSES.includes(status)) return invalid("SALES_ORDER_STATUS_INVALID", "Choose Draft, Confirmed or Cancelled.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("SALES_ORDER_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = salesOrderStore(tenant)
+        .orders.filter((o) => (!status || o.status === status) && (!p.get("customerId") || o.customerId === p.get("customerId")) && (!p.get("branchId") || o.branchId === p.get("branchId")) && (!q || `${o.docNo} ${o.customerName}`.toLowerCase().includes(q)) && (!from || o.docDate >= from) && (!to || o.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
+        .map(salesOrderSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders/:id`,
+    withAuth(({ user, tenant, params }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.view")) return denied();
+      const o = findSalesOrder(salesOrderStore(tenant), params.id);
+      return o ? salesOrderReply(o) : problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/sales-orders`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      const store = salesOrderStore(tenant);
+      const key = request.headers.get("Idempotency-Key");
+      const replay = key ? store.orders.find((o) => o.id === store.keys[key]) : undefined;
+      if (replay) return salesOrderReply(replay, 200);
+      const b = (await request.json()) as { customerId?: string; branchId?: string; source?: string; expectedDate?: string; notes?: string; lines?: { itemId?: string; qty?: string; freeQty?: string; rate?: string; discountPct?: string }[] };
+      const lines = b.lines ?? [];
+      if (lines.length === 0) return problem(400, "SALES_ORDER_LINES_REQUIRED", "Add at least one medicine to the order.", { field: "lines" });
+      if (lines.length > ORDER_MAX_LINES) return problem(400, "SALES_ORDER_TOO_MANY_LINES", `An order can have at most ${ORDER_MAX_LINES} medicines. Split it into two orders.`, { field: "lines" });
+      if (!SALES_ORDER_SOURCES.some((s) => s.code === b.source)) return problem(400, "SALES_ORDER_SOURCE_INVALID", "Choose how the order came in.", { field: "source" });
+      const seen = new Set<string>();
+      for (const [i, l] of lines.entries()) {
+        if (!SO_PATTERN_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "SALES_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
+        if (l.freeQty && !SO_PATTERN_QTY.test(l.freeQty)) return problem(400, "SALES_ORDER_FREE_QTY_INVALID", "Enter a free quantity of 0 or more and below 100000, with up to 3 decimals.", { field: `lines[${i}].freeQty` });
+        if (!SO_PATTERN_RATE.test(l.rate ?? "")) return problem(400, "SALES_ORDER_RATE_INVALID", "Enter a rate of 0 or more and below 1000000, with up to 4 decimals.", { field: `lines[${i}].rate` });
+        if (l.discountPct && !SO_PATTERN_DISCOUNT.test(l.discountPct)) return problem(400, "SALES_ORDER_DISCOUNT_INVALID", "Enter a discount from 0 to 100 %, with up to 2 decimals.", { field: `lines[${i}].discountPct` });
+        if (!l.itemId || seen.has(l.itemId)) return problem(422, "SALES_ORDER_DUPLICATE_ITEM", "This medicine is already on the order. Change its quantity instead.", { field: `lines[${i}].itemId` });
+        seen.add(l.itemId);
+      }
+      const branches = orderBranches(tenant);
+      const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
+      if (b.branchId && !branch) return problem(400, "SALES_ORDER_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
+      if (!branch) return problem(400, "SALES_ORDER_BRANCH_REQUIRED", "Choose the branch this order is for.", { field: "branchId" });
+      const docDate = today();
+      if (b.expectedDate && b.expectedDate < docDate) return problem(400, "SALES_ORDER_EXPECTED_DATE_INVALID", "The expected date can't be before the order date.", { field: "expectedDate" });
+      if ((b.notes ?? "").length > ORDER_NOTES_MAX) return problem(400, "COMMON_VALIDATION_FAILED", "Check the notes.", { errors: [{ field: "notes", code: "Size", message: `Notes can be at most ${ORDER_NOTES_MAX} characters.` }] });
+      const customer = MOCK_CUSTOMERS.find((m) => m.id === b.customerId);
+      if (!customer) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (!customer.active) return problem(422, "SALES_ORDER_CUSTOMER_INACTIVE", `${customer.name} is not active, so you can't take an order from them.`);
+      const cap = SO_TERMS[customer.id]?.maxDiscountPct;
+      const built: MockSalesLine[] = [];
+      for (const [i, l] of lines.entries()) {
+        const item = mockItems().find((x) => x.id === l.itemId);
+        const field = `lines[${i}].itemId`;
+        if (!item) return problem(404, "SALES_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+        if (!item.active) return problem(422, "SALES_ORDER_ITEM_INACTIVE", `${item.name} is not active, so it can't be ordered.`, { field });
+        if (item.discontinuedAt) return problem(422, "CATALOG_ITEM_DISCONTINUED", `${item.name} is discontinued, so it can't be ordered.`, { field });
+        const discount = d(l.discountPct || "0");
+        if (cap && discount.gt(d(cap))) return problem(422, "SALES_ORDER_DISCOUNT_ABOVE_CAP", `${customer.name}'s discount can't go above ${cap} %.`, { field: `lines[${i}].discountPct` });
+        const amount = d(l.qty ?? "0").times(d(l.rate ?? "0")).times(d(100).minus(discount)).div(100);
+        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, qty: fixed(d(l.qty ?? "0"), 3), freeQty: fixed(d(l.freeQty || "0"), 3), rate: fixed(d(l.rate ?? "0"), 4), discountPct: fixed(discount, 2), amount: fixed(amount, 4) });
+      }
+      if (salesOrderFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Sales order series for this branch and financial year.");
+      const counter = store.counter + 1;
+      const order: MockSalesOrder = {
+        id: newId(),
+        branchId: branch.id,
+        branchName: branch.name,
+        docNo: `SO/${orderYear(docDate)}/${String(counter).padStart(5, "0")}`,
+        docDate,
+        customerId: customer.id,
+        customerName: customer.name,
+        customerCode: customer.code,
+        source: b.source ?? "OTHER",
+        expectedDate: b.expectedDate || undefined,
+        status: "DRAFT",
+        notes: (b.notes ?? "").trim() || undefined,
+        lines: built,
+        subtotal: fixed(built.reduce((sum, l) => sum.plus(l.amount), d(0)), 4),
+        version: 0,
+        createdAt: new Date().toISOString(),
+      };
+      saveSalesOrderStore(tenant, { orders: [...store.orders, order], counter, keys: key ? { ...store.keys, [key]: order.id } : store.keys });
+      return salesOrderReply(order, 201);
+    }),
+  ),
+  http.post(
+    `${API}/sales-orders/:id/confirm`,
+    withAuth(({ user, tenant, request, params }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      const store = salesOrderStore(tenant);
+      const o = findSalesOrder(store, params.id);
+      if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      const v = salesOrderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (salesOrderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status !== "DRAFT") return problem(409, "SALES_ORDER_NOT_DRAFT", `Only a draft order can be confirmed. This one is ${o.status.toLowerCase()}.`);
+      const limit = SO_TERMS[o.customerId]?.creditLimit;
+      const others = store.orders.filter((x) => x.customerId === o.customerId && x.status === "CONFIRMED").reduce((sum, x) => sum.plus(x.subtotal), d(0));
+      if (salesOrderFlag("overlimit") || (limit && others.plus(o.subtotal).gt(d(limit)))) return problem(422, "SALES_CREDIT_LIMIT_EXCEEDED", `${o.customerName} is over their credit limit. Collect a payment or ask the owner for an override.`);
+      const next: MockSalesOrder = { ...o, status: "CONFIRMED", confirmedAt: new Date().toISOString(), creditExposure: fixed(others.plus(o.subtotal), 4), version: o.version + 1 };
+      saveSalesOrderStore(tenant, upsertSalesOrder(store, next));
+      return salesOrderReply(next);
+    }),
+  ),
+  http.post(
+    `${API}/sales-orders/:id/cancel`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      const store = salesOrderStore(tenant);
+      const o = findSalesOrder(store, params.id);
+      if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      const v = salesOrderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (salesOrderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status === "CANCELLED") return problem(409, "SALES_ORDER_NOT_CANCELLABLE", "This order is already cancelled.");
+      const reason = String(((await request.json()) as { reason?: string }).reason ?? "").trim();
+      if (!reason || reason.length > ORDER_REASON_MAX) return problem(400, "SALES_ORDER_REASON_INVALID", `Say why you are cancelling, in up to ${ORDER_REASON_MAX} characters.`, { field: "reason" });
+      const next: MockSalesOrder = { ...o, status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelReason: reason, version: o.version + 1 };
+      saveSalesOrderStore(tenant, upsertSalesOrder(store, next));
+      return salesOrderReply(next);
+    }),
+  ),
+];
 const unitHandlers = [
   http.get(
     `${API}/units`,
@@ -12038,6 +12260,7 @@ export const builtHandlers = [
   ...customerHistoryHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
+  ...salesOrderHandlers,
   ...purchaseInvoiceHandlers,
   ...salesInvoiceHandlers,
   ...salesReturnHandlers,
