@@ -7391,9 +7391,12 @@ paths:
       - Retail dashboard
   /api/v1/dashboard/wholesale:
     get:
-      description: "SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH are READY (decimal\
-        \ strings, posted wholesale invoices, India time). The other tiles are NOT_AVAILABLE\
-        \ with a reason. Top 5 customers this month."
+      description: "SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH, SALESMAN_PERFORMANCE\
+        \ are READY (posted wholesale invoices, India time, before returns). RECEIVABLES\
+        \ and CREDIT_LIMIT_BREACHES are READY with party.outstanding.view (showReceivables\
+        \ / showCreditBreaches true), otherwise left out. ORDERS_BY_STATUS and DISPATCH\
+        \ are NOT_AVAILABLE with a reason until the order and dispatch modules provide\
+        \ their counts. Money is a decimal string (2 places for sales, 4 for balances)."
       operationId: getWholesaleDashboard
       responses:
         "200":
@@ -7408,7 +7411,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/WholesaleDashboard"
           description: COMMON_PERMISSION_DENIED
-      summary: Wholesale dashboard tiles and top customers
+      summary: "Wholesale dashboard tiles, receivables, credit breaches, salesmen\
+        \ and top customers"
       tags:
       - Wholesale dashboard
   /api/v1/doctors:
@@ -46962,6 +46966,56 @@ components:
       - branchId
       - code
       - name
+    WholesaleAgeingBucket:
+      type: object
+      properties:
+        amount:
+          type: string
+        fromDays:
+          type: integer
+          format: int32
+        label:
+          type: string
+        toDays:
+          type: integer
+          format: int32
+    WholesaleCount:
+      type: object
+      properties:
+        code:
+          type: string
+        count:
+          type: integer
+          format: int64
+        label:
+          type: string
+    WholesaleCreditBreach:
+      type: object
+      properties:
+        creditLimit:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        outstanding:
+          type: string
+        overBy:
+          type: string
+    WholesaleCreditBreaches:
+      type: object
+      properties:
+        nearLimit:
+          type: integer
+          format: int64
+        overLimit:
+          type: integer
+          format: int64
+        top:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleCreditBreach"
     WholesaleCustomer:
       type: object
       properties:
@@ -46978,6 +47032,26 @@ components:
     WholesaleDashboard:
       type: object
       properties:
+        creditBreaches:
+          $ref: "#/components/schemas/WholesaleCreditBreaches"
+        dispatchStages:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleCount"
+        orderStatuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleCount"
+        receivables:
+          $ref: "#/components/schemas/WholesaleReceivables"
+        salesmen:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleSalesmanRow"
+        showCreditBreaches:
+          type: boolean
+        showReceivables:
+          type: boolean
         tiles:
           type: array
           items:
@@ -46986,6 +47060,53 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WholesaleCustomer"
+    WholesaleDebtor:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        outstanding:
+          type: string
+        overdue:
+          type: string
+    WholesaleReceivables:
+      type: object
+      properties:
+        ageing:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleAgeingBucket"
+        customers:
+          type: integer
+          format: int64
+        overdue:
+          type: string
+        topDebtors:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleDebtor"
+        total:
+          type: string
+    WholesaleSalesmanRow:
+      type: object
+      properties:
+        invoices:
+          type: integer
+          format: int64
+        kind:
+          type: string
+        name:
+          type: string
+        salesmanId:
+          type: string
+          format: uuid
+        sharePct:
+          type: string
+        total:
+          type: string
     WholesaleTile:
       type: object
       properties:

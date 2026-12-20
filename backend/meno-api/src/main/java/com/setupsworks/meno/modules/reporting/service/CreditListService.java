@@ -117,8 +117,31 @@ public class CreditListService {
             int page, int size, long totalItems, int totalPages) {
     }
 
-    private record Figures(CreditCustomers.Customer customer, BigDecimal outstanding, BigDecimal overdue,
-            Long oldestAge, Status status, BigDecimal sortKey) {
+    /** {@code buckets} are the open invoices by age as on the customer outstanding page (empty when nothing is open). */
+    record Figures(CreditCustomers.Customer customer, BigDecimal outstanding, BigDecimal overdue,
+            Long oldestAge, Status status, BigDecimal sortKey, List<SupplierLedgerMaths.Bucket> buckets) {
+    }
+
+    /**
+     * Every listed customer's figures as of today, set-based (one query each for customers, invoices, credit notes,
+     * adjustments and receipts). No permission check: the Wholesale dashboard checks its own. The same numbers the
+     * credit list rows show.
+     */
+    List<Figures> allFigures(UUID tenantId) {
+        LocalDate asOf = SupplierBooks.resolveAsOf(null, clock);
+        List<CreditCustomers.Customer> found = customers.search(tenantId, null);
+        List<UUID> ids = found.stream().map(CreditCustomers.Customer::id).toList();
+        Map<UUID, List<LedgerInvoice>> bills = invoices.postedInvoicesOf(tenantId, ids);
+        Map<UUID, List<LedgerCreditNote>> notes = creditNotes.postedCreditNotesOf(tenantId, ids);
+        Map<UUID, List<Doc>> extra = adjustments.forCustomers(tenantId, ids);
+        Map<UUID, CustomerReceiptDocs.Receipts> paid = receipts.forCustomers(tenantId, ids);
+        List<Figures> all = new ArrayList<>(found.size());
+        for (CreditCustomers.Customer c : found) {
+            all.add(figures(c, bills.getOrDefault(c.id(), List.of()), notes.getOrDefault(c.id(), List.of()),
+                    extra.getOrDefault(c.id(), List.of()),
+                    paid.getOrDefault(c.id(), CustomerReceiptDocs.Receipts.none()), asOf));
+        }
+        return all;
     }
 
     @Transactional(readOnly = true)
@@ -187,6 +210,7 @@ public class CreditListService {
 
         BigDecimal overdue = SupplierLedgerMaths.money(BigDecimal.ZERO);
         Long oldestAge = null;
+        List<SupplierLedgerMaths.Bucket> buckets = List.of();
         if (!aged.isEmpty() || opening.signum() != 0) {
             java.util.function.Function<SupplierLedgerMaths.Doc, LocalDate> due =
                     d -> CustomerLedgerMaths.due(d.date(), c.creditDays());
@@ -198,14 +222,15 @@ public class CreditListService {
                 }
             }
             oldestAge = oldest == null ? null : ChronoUnit.DAYS.between(oldest, asOf);
+            var ageing = CustomerLedgerMaths.ageing(opening, aged, due, asOf, ledger.ageingBucketsDays(),
+                    received.facts());
+            buckets = ageing.buckets();
             if (c.creditDays() != null) {
-                var ageing = CustomerLedgerMaths.ageing(opening, aged, due, asOf, ledger.ageingBucketsDays(),
-                        received.facts());
                 overdue = ageing.total().subtract(ageing.buckets().get(0).amount());
             }
         }
         Status status = CreditRules.status(c.creditLimit(), outstanding, overdue, properties.nearLimitPct());
-        return new Figures(c, outstanding, overdue, oldestAge, status, CreditRules.sortKey(c.creditLimit(), outstanding));
+        return new Figures(c, outstanding, overdue, oldestAge, status, CreditRules.sortKey(c.creditLimit(), outstanding), buckets);
     }
 
     private static CreditRow row(Figures f, LiveOverride o) {

@@ -1,7 +1,7 @@
-package com.setupsworks.meno.modules.sales.web;
+package com.setupsworks.meno.modules.reporting.web;
 
-import com.setupsworks.meno.modules.sales.service.WholesaleDashboardService;
-import com.setupsworks.meno.modules.sales.service.WholesaleDashboardService.WholesaleDashboard;
+import com.setupsworks.meno.modules.reporting.service.WholesaleDashboardService;
+import com.setupsworks.meno.modules.reporting.service.WholesaleDashboardService.WholesaleDashboard;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -24,9 +24,12 @@ class WholesaleDashboardController {
         this.service = service;
     }
 
-    @Operation(summary = "Wholesale dashboard tiles and top customers",
-            description = "SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH are READY (decimal strings, posted wholesale "
-                    + "invoices, India time). The other tiles are NOT_AVAILABLE with a reason. Top 5 customers this month.")
+    @Operation(summary = "Wholesale dashboard tiles, receivables, credit breaches, salesmen and top customers",
+            description = "SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH, SALESMAN_PERFORMANCE are READY (posted wholesale "
+                    + "invoices, India time, before returns). RECEIVABLES and CREDIT_LIMIT_BREACHES are READY with "
+                    + "party.outstanding.view (showReceivables / showCreditBreaches true), otherwise left out. "
+                    + "ORDERS_BY_STATUS and DISPATCH are NOT_AVAILABLE with a reason until the order and dispatch "
+                    + "modules provide their counts. Money is a decimal string (2 places for sales, 4 for balances).")
     @ApiResponse(responseCode = "200", description = "The dashboard")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
