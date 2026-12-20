@@ -297,6 +297,7 @@ for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_P
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.invoice.view"];
 // bill reprint (POS-10 / POS-25 / POS-27, V202612191500): OW BM PH BO print and reprint.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.invoice.print"];
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.invoice.create", "sales.invoice.post"];
 // suspended bills (POS-09, V202612083000): OW BM PH BO hold, see and discard them.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.held.manage", "sales.held.view"];
 
