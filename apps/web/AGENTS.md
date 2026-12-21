@@ -324,3 +324,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Stock audit (INV-09)
 `/inventory/audit` is `features/counts/components/StockCountsScreen.tsx`: list (status, branch), Start a count (whole branch or chosen medicines), and a sheet with a row per batch (system quantity, a box for the counted quantity, the difference and its value after Save), Post (confirm) and Cancel (reason). Posting is only offered with `inventory.count.post` and after unsaved entries are saved. Zod: `packages/validation/src/stockCount.ts`. Mock switch `meno.mock.counts` = `empty`.
+
+## Non-moving stock (INV-13)
+`/inventory/non-moving` is `features/inventory/components/NonMovingScreen.tsx`: search, branch, class (dead / slow), the two thresholds (Zod `packages/validation/src/nonMoving.ts`, empty = tenant default), figures for the value of each class, a list and a CSV button. Mock switch `meno.mock.nonmoving` = `empty` | `error`.

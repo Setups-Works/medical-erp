@@ -10325,6 +10325,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/non-moving": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dead and slow-moving stock, worst value first
+         * @description Needs inventory.nonmoving.view; rows are limited to the branches the person works at. DEAD: no sale for deadDays (never sold counts) and held at least that long. SLOW: at the rate of the last slowWindowDays the stock would last longer than coverDays. deadDays (30 to 1095) and coverDays (30 to 3650) override the configured defaults. value = quantity x landed cost, 2 decimals. dead / slow give the count and value of each class over the other filters. Accept: text/csv returns every row of the filter as a file (same permission, audited, row cap).
+         */
+        get: operations["listNonMovingStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/reconciliation": {
         parameters: {
             query?: never;
@@ -17419,6 +17439,52 @@ export interface components {
             allowsDecimal: boolean;
             code: string;
             name: string;
+        };
+        NonMovingClassTotal: {
+            /** Format: int64 */
+            rows?: number;
+            value?: string;
+        };
+        NonMovingPage: {
+            dead?: components["schemas"]["NonMovingClassTotal"];
+            /** Format: int32 */
+            deadDays?: number;
+            items?: components["schemas"]["NonMovingRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            slow?: components["schemas"]["NonMovingClassTotal"];
+            /** Format: int32 */
+            slowCoverDays?: number;
+            /** Format: int32 */
+            slowWindowDays?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        NonMovingRow: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            classification?: string;
+            /** Format: int64 */
+            daysHeld?: number;
+            daysOfCover?: string;
+            /** Format: int64 */
+            daysSinceLastSale?: number;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastSale?: string;
+            /** Format: date */
+            nearestExpiry?: string;
+            onHand?: string;
+            soldInWindow?: string;
+            value?: string;
         };
         NotificationPage: {
             items?: components["schemas"]["NotificationView"][];
@@ -50358,6 +50424,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MovementPage"];
+                };
+            };
+        };
+    };
+    listNonMovingStock: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                q?: string;
+                class?: string;
+                deadDays?: number;
+                coverDays?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page with the class totals, or the CSV file for Accept: text/csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonMovingPage"];
+                    "text/csv": string;
+                };
+            };
+            /** @description INVENTORY_NONMOVING_CLASS_INVALID, INVENTORY_NONMOVING_THRESHOLD_INVALID, INVENTORY_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonMovingPage"];
+                    "text/csv": components["schemas"]["NonMovingPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonMovingPage"];
+                    "text/csv": components["schemas"]["NonMovingPage"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND (also a branch the person doesn't work at) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonMovingPage"];
+                    "text/csv": components["schemas"]["NonMovingPage"];
+                };
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (CSV only) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonMovingPage"];
+                    "text/csv": components["schemas"]["NonMovingPage"];
                 };
             };
         };

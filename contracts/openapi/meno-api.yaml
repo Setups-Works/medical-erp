@@ -48,6 +48,8 @@ tags:
   name: Tax rates
 - description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
   name: Free-quantity schemes
+- description: "Stock that is not selling, with what it cost."
+  name: Non-moving stock
 - description: "A record of what arrived from a supplier: per medicine the batch,\
     \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
     \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
@@ -27040,6 +27042,116 @@ paths:
       summary: Stock movements of a period (page of ledger rows with a summary)
       tags:
       - Stock movements
+  /api/v1/stock/non-moving:
+    get:
+      description: "Needs inventory.nonmoving.view; rows are limited to the branches\
+        \ the person works at. DEAD: no sale for deadDays (never sold counts) and\
+        \ held at least that long. SLOW: at the rate of the last slowWindowDays the\
+        \ stock would last longer than coverDays. deadDays (30 to 1095) and coverDays\
+        \ (30 to 3650) override the configured defaults. value = quantity x landed\
+        \ cost, 2 decimals. dead / slow give the count and value of each class over\
+        \ the other filters. Accept: text/csv returns every row of the filter as a\
+        \ file (same permission, audited, row cap)."
+      operationId: listNonMovingStock
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: class
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: deadDays
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: coverDays
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NonMovingPage"
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "One page with the class totals, or the CSV file for Accept:\
+            \ text/csv"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NonMovingPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/NonMovingPage"
+          description: "INVENTORY_NONMOVING_CLASS_INVALID, INVENTORY_NONMOVING_THRESHOLD_INVALID,\
+            \ INVENTORY_SEARCH_TOO_SHORT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NonMovingPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/NonMovingPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NonMovingPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/NonMovingPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also a branch the person doesn't
+            work at)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NonMovingPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/NonMovingPage"
+          description: REPORTING_EXPORT_TOO_LARGE (CSV only)
+      summary: "Dead and slow-moving stock, worst value first"
+      tags:
+      - Non-moving stock
   /api/v1/stock/reconciliation:
     get:
       description: "Needs inventory.reconciliation.view. Computed live, per batch:\
@@ -42754,6 +42866,83 @@ components:
       - allowsDecimal
       - code
       - name
+    NonMovingClassTotal:
+      type: object
+      properties:
+        rows:
+          type: integer
+          format: int64
+        value:
+          type: string
+    NonMovingPage:
+      type: object
+      properties:
+        dead:
+          $ref: "#/components/schemas/NonMovingClassTotal"
+        deadDays:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NonMovingRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        slow:
+          $ref: "#/components/schemas/NonMovingClassTotal"
+        slowCoverDays:
+          type: integer
+          format: int32
+        slowWindowDays:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    NonMovingRow:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        classification:
+          type: string
+        daysHeld:
+          type: integer
+          format: int64
+        daysOfCover:
+          type: string
+        daysSinceLastSale:
+          type: integer
+          format: int64
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastSale:
+          type: string
+          format: date
+        nearestExpiry:
+          type: string
+          format: date
+        onHand:
+          type: string
+        soldInWindow:
+          type: string
+        value:
+          type: string
     NotificationPage:
       type: object
       properties:

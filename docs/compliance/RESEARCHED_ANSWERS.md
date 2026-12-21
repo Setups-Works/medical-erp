@@ -529,3 +529,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: none statutory for the frequency or tolerance; Drugs and Cosmetics Rules, 1945 (stock registers) read at summary level, 2026-12-22.
 - Confidence: C. Nothing waits on sign-off.
 - Built as: `StockCountService`.
+
+## Dead and slow-moving stock (INV-13)
+
+- Answer: no law or standard fixes when stock counts as dead or slow-moving; pharmacy practice treats stock with no sales for a period (commonly 6 months) as dead, and obsolescence provisions are an accounting judgement. Decided: DEAD = no sale for 180 days and held that long; SLOW = more than 180 days of cover at the last 90 days' sales rate; both are configuration (`meno.inventory.non-moving.*`) and can be tried per request. Value is at landed cost; no accounting entry or provision is made.
+- Source: no statutory source; general inventory-management practice (ageing analysis), read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `NonMovingService`.
