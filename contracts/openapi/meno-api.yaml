@@ -407,6 +407,9 @@ tags:
   name: HSN rates
 - description: "Purchases from one supplier, by invoice and by item."
   name: Purchase register
+- description: "Count what is on the shelf against the system, then post the differences\
+    \ into the stock ledger."
+  name: Stock counts
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
 - description: Link a supplier and a customer that are the same business.
@@ -2253,6 +2256,7 @@ paths:
           - INDENT
           - STOCK_TRANSFER
           - STOCK_VOUCHER
+          - STOCK_COUNT
           - PURCHASE_INVOICE
           - SHORT_BOOK
           - SUPPLIER_CLAIM
@@ -2498,6 +2502,7 @@ paths:
           - INDENT
           - STOCK_TRANSFER
           - STOCK_VOUCHER
+          - STOCK_COUNT
           - PURCHASE_INVOICE
           - SHORT_BOOK
           - SUPPLIER_CLAIM
@@ -25004,6 +25009,291 @@ paths:
       summary: Reject a pending adjustment (stock does not change)
       tags:
       - Stock adjustments
+  /api/v1/stock-counts:
+    get:
+      description: "Needs inventory.count.view. status COUNTING, POSTED or CANCELLED."
+      operationId: listStockCounts
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountPage"
+          description: One page
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountPage"
+          description: INVENTORY_COUNT_STATUS_INVALID
+      summary: "Stock counts, newest first"
+      tags:
+      - Stock counts
+    post:
+      description: Needs inventory.count.manage and work at the branch. scope ALL
+        counts every batch of the branch that holds stock; ITEMS (with itemIds) is
+        a cycle count of those medicines. Takes the next number of the branch's Stock
+        count series. Send an Idempotency-Key.
+      operationId: createStockCount
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockCountNew"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: Replay of an earlier start with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: Started
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: "INVENTORY_COUNT_SCOPE_INVALID, INVENTORY_COUNT_ITEMS_INVALID,\
+            \ INVENTORY_COUNT_BRANCH_INVALID, INVENTORY_COUNT_NOTES_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: TENANCY_NUMBER_SERIES_MISSING
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: "INVENTORY_COUNT_NOTHING_TO_COUNT, INVENTORY_COUNT_TOO_MANY_LINES,\
+            \ INVENTORY_COUNT_NO_FINANCIAL_YEAR"
+      summary: Start a count (a snapshot of what the system holds)
+      tags:
+      - Stock counts
+  /api/v1/stock-counts/options:
+    get:
+      description: Needs inventory.count.view.
+      operationId: getStockCountOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountOptions"
+          description: Options
+      summary: "Branches to count at, limits and what the person may do"
+      tags:
+      - Stock counts
+  /api/v1/stock-counts/{id}:
+    get:
+      operationId: getStockCount
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: The count; ETag = version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: INVENTORY_COUNT_NOT_FOUND
+      summary: "One count with every batch, what the system holds, what was counted\
+        \ and the difference with its value"
+      tags:
+      - Stock counts
+  /api/v1/stock-counts/{id}/cancel:
+    post:
+      description: Needs inventory.count.manage. Nothing changed in stock. If-Match
+        = version.
+      operationId: cancelStockCount
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockCountReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: Cancelled
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: INVENTORY_COUNT_REASON_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: "INVENTORY_COUNT_NOT_COUNTING, COMMON_VERSION_CONFLICT"
+      summary: Cancel a count that has not been posted
+      tags:
+      - Stock counts
+  /api/v1/stock-counts/{id}/entries:
+    put:
+      description: "Needs inventory.count.manage. One entry per line: the counted\
+        \ quantity (0 or more, up to 3 decimals) or empty to clear it. Only while\
+        \ counting. If-Match = version."
+      operationId: enterStockCount
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockCountEntriesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: The count with the differences
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: "INVENTORY_COUNT_QTY_INVALID, INVENTORY_COUNT_ENTRIES_REQUIRED,\
+            \ INVENTORY_COUNT_ENTRIES_INVALID"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: INVENTORY_COUNT_LINE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: "INVENTORY_COUNT_NOT_COUNTING, COMMON_VERSION_CONFLICT"
+      summary: Save counted quantities
+      tags:
+      - Stock counts
+  /api/v1/stock-counts/{id}/post:
+    post:
+      description: "Needs inventory.count.post. One COUNT ledger row per counted line\
+        \ that differs (counted minus the snapshot, applied to the balance as it is\
+        \ now). A difference that would take a balance below zero refuses the post.\
+        \ If-Match = version."
+      operationId: postStockCount
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: Posted
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: "INVENTORY_COUNT_BALANCE_NEGATIVE, INVENTORY_COUNT_NOT_COUNTING,\
+            \ COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountDetail"
+          description: INVENTORY_COUNT_NOTHING_COUNTED
+      summary: Post the differences into the stock ledger
+      tags:
+      - Stock counts
   /api/v1/stock-reallocation/suggestions:
     get:
       description: "Needs inventory.reallocation.view. Only branches the person works\
@@ -50802,6 +51092,188 @@ components:
         totalQty:
           type: string
         totalValue:
+          type: string
+    StockCountBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    StockCountDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        counted:
+          type: integer
+          format: int64
+        differences:
+          type: integer
+          format: int64
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockCountLine"
+        notes:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        scope:
+          type: string
+        status:
+          type: string
+        totalVarianceValue:
+          type: string
+        version:
+          type: integer
+          format: int64
+    StockCountEntriesRequest:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockCountEntry"
+    StockCountEntry:
+      type: object
+      properties:
+        countedQty:
+          type: string
+        lineId:
+          type: string
+          format: uuid
+    StockCountLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        countedQty:
+          type: string
+        expiry:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        systemQty:
+          type: string
+        varianceQty:
+          type: string
+        varianceValue:
+          type: string
+    StockCountNew:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        notes:
+          type: string
+        scope:
+          type: string
+    StockCountOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockCountBranch"
+        canManage:
+          type: boolean
+        canPost:
+          type: boolean
+        maxItems:
+          type: integer
+          format: int32
+        maxLines:
+          type: integer
+          format: int32
+    StockCountPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockCountSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    StockCountReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    StockCountSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        counted:
+          type: integer
+          format: int64
+        differences:
+          type: integer
+          format: int64
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: integer
+          format: int64
+        scope:
+          type: string
+        status:
           type: string
     StockItem:
       type: object

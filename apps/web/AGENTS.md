@@ -321,3 +321,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Stock reallocation (INV-22)
 `/inventory/reallocation` is `features/reallocation/components/ReallocationScreen.tsx`: suggestions with the reason in words, the thresholds used, filters by branch and reason, and "Create the transfer" per row (`useCreateTransfer` from the transfers feature). Mock switch `meno.mock.reallocation` = `empty`.
+
+## Stock audit (INV-09)
+`/inventory/audit` is `features/counts/components/StockCountsScreen.tsx`: list (status, branch), Start a count (whole branch or chosen medicines), and a sheet with a row per batch (system quantity, a box for the counted quantity, the difference and its value after Save), Post (confirm) and Cancel (reason). Posting is only offered with `inventory.count.post` and after unsaved entries are saved. Zod: `packages/validation/src/stockCount.ts`. Mock switch `meno.mock.counts` = `empty`.

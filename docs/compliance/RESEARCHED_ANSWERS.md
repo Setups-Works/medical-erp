@@ -522,3 +522,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Answer: no statute sets when stock is "non-moving" or how much a branch should hold. Decided (configuration `meno.inventory.reallocation.*`): short expiry is the near-expiry window already used by MENO (90 days, CALCULATIONS.md section 18); non-moving is no sale at the branch for 90 days; a branch's demand is its sales of the last 30 days and it is offered 30 days of it; stock goes to the head office when no branch sells it. A transfer between two GSTINs is a supply (see the stock transfer entry): the transfer screen flags it.
 - Source: none (inventory practice); confidence C. Nothing waits on sign-off.
 - Built as: `ReallocationService`.
+
+## Physical stock count (INV-09)
+
+- Answer: periodic physical verification of stock is required by accounting practice and, for drugs, by the Drugs and Cosmetics Rules records (stock must match the registers); no rule fixes a frequency or a tolerance. Decided: a count compares the shelf with a snapshot, posts only counted differences, applies them to the live balance (so concurrent sales stay valid), refuses a post that would drive a balance below zero, and is final once posted (a correction is a stock adjustment); counting and posting are separate permissions (segregation of duties). The value of a difference is quantity x landed cost and is shown; the accounting entry for it is not built.
+- Source: none statutory for the frequency or tolerance; Drugs and Cosmetics Rules, 1945 (stock registers) read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `StockCountService`.

@@ -738,3 +738,6 @@ export type StockTransferOptions = S["StockTransferOptions"];
 export type StockVoucherSummary = S["StockVoucherSummary"];
 export type StockVoucherOptions = S["StockVoucherOptions"];
 export type ReallocationSuggestion = S["ReallocationSuggestion"];
+export type StockCountSummary = S["StockCountSummary"];
+export type StockCountOptions = S["StockCountOptions"];
+export type StockCountLine = S["StockCountLine"];

@@ -386,6 +386,12 @@ export const keys = {
   reallocation: {
     list: (from: string, reason: string) => ["reallocation", from, reason] as const,
   },
+  counts: {
+    all: ["stock-counts"] as const,
+    options: ["stock-counts", "options"] as const,
+    list: (status: string, branch: string, page: number) => ["stock-counts", "list", status, branch, page] as const,
+    detail: (id: string) => ["stock-counts", "detail", id] as const,
+  },
   vouchers: {
     all: ["stock-vouchers"] as const,
     options: ["stock-vouchers", "options"] as const,

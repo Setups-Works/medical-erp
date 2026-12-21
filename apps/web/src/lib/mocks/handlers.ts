@@ -1077,6 +1077,82 @@ const reallocationHandlers = [
   })),
 ];
 
+// ---- stock audit (INV-09): start, enter, post and cancel a count; the differences are worked out like the API.
+type MockCountLine = { id: string; lineNo: number; itemId: string; itemName: string; batchId: string; batchNo: string; expiry: string; systemQty: string; countedQty?: string; cost: number };
+type MockCount = { id: string; docNo: string; docDate: string; branchId: string; branchName: string; scope: string; status: string; notes?: string; cancelReason?: string; version: number; lines: MockCountLine[] };
+const mockCounts: MockCount[] = [];
+const countView = (c: MockCount) => {
+  const lines = c.lines.map((l) => {
+    const v = l.countedQty == null ? undefined : Number(l.countedQty) - Number(l.systemQty);
+    return { id: l.id, lineNo: l.lineNo, itemId: l.itemId, itemName: l.itemName, batchId: l.batchId, batchNo: l.batchNo, expiry: l.expiry, systemQty: l.systemQty, countedQty: l.countedQty, varianceQty: v == null ? undefined : String(v), varianceValue: v == null ? undefined : (v * l.cost).toFixed(2) };
+  });
+  const counted = lines.filter((l) => l.countedQty != null).length;
+  const differences = lines.filter((l) => l.varianceQty != null && l.varianceQty !== "0").length;
+  return { id: c.id, docNo: c.docNo, docDate: c.docDate, branchId: c.branchId, branchName: c.branchName, scope: c.scope, status: c.status, notes: c.notes, cancelReason: c.cancelReason, version: c.version, counted, differences, totalVarianceValue: lines.reduce((n, l) => n + Number(l.varianceValue ?? 0), 0).toFixed(2), lines };
+};
+const countHandlers = [
+  http.get(`${API}/stock-counts/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("inventory.count.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }], maxLines: 5000, maxItems: 200, canManage: p.includes("inventory.count.manage"), canPost: p.includes("inventory.count.post") });
+  })),
+  http.get(`${API}/stock-counts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.count.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    const rows = (mockSwitch("meno.mock.counts", "empty") ? [] : mockCounts).filter((c) => !status || c.status === status).slice().reverse().map(countView);
+    return HttpResponse.json({ items: rows.map((c) => ({ id: c.id, docNo: c.docNo, docDate: c.docDate, branchId: c.branchId, branchName: c.branchName, scope: c.scope, status: c.status, lines: c.lines.length, counted: c.counted, differences: c.differences })), page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/stock-counts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.count.view")) return denied();
+    const c = mockCounts.find((x) => x.id === params.id);
+    return c ? HttpResponse.json(countView(c), { headers: { ETag: `"${c.version}"` } }) : problem(404, "INVENTORY_COUNT_NOT_FOUND", "This count doesn't exist.");
+  })),
+  http.post(`${API}/stock-counts`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.count.manage")) return denied();
+    const b = (await request.json()) as { branchId?: string; scope?: string; itemIds?: string[]; notes?: string };
+    if (b.scope === "ITEMS" && !b.itemIds?.length) return problem(400, "INVENTORY_COUNT_ITEMS_INVALID", "Choose 1 to 200 medicines to count.");
+    const c: MockCount = { id: crypto.randomUUID(), docNo: `SC/${String(mockCounts.length + 1).padStart(4, "0")}`, docDate: new Date().toISOString().slice(0, 10), branchId: b.branchId ?? "", branchName: "Main shop", scope: b.scope ?? "ALL", status: "COUNTING", notes: b.notes, version: 0,
+      lines: [{ id: crypto.randomUUID(), lineNo: 1, itemId: crypto.randomUUID(), itemName: "Paracetamol 500", batchId: crypto.randomUUID(), batchNo: "B-1", expiry: "2027-12-31", systemQty: "10", cost: 30 }, { id: crypto.randomUUID(), lineNo: 2, itemId: crypto.randomUUID(), itemName: "Cetirizine 10", batchId: crypto.randomUUID(), batchNo: "B-2", expiry: "2027-06-30", systemQty: "20", cost: 4 }] };
+    mockCounts.push(c);
+    return HttpResponse.json(countView(c), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.put(`${API}/stock-counts/:id/entries`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.count.manage")) return denied();
+    const c = mockCounts.find((x) => x.id === params.id);
+    if (!c) return problem(404, "INVENTORY_COUNT_NOT_FOUND", "This count doesn't exist.");
+    if (c.status !== "COUNTING") return problem(409, "INVENTORY_COUNT_NOT_COUNTING", "This count is already closed.");
+    const b = (await request.json()) as { entries?: { lineId: string; countedQty: string }[] };
+    for (const e of b.entries ?? []) {
+      if (e.countedQty && !/^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/.test(e.countedQty)) return problem(400, "INVENTORY_COUNT_QTY_INVALID", "Enter 0 or more and below 100000, with up to 3 decimals.");
+      const l = c.lines.find((x) => x.id === e.lineId);
+      if (l) l.countedQty = e.countedQty === "" ? undefined : e.countedQty;
+    }
+    c.version += 1;
+    return HttpResponse.json(countView(c), { headers: { ETag: `"${c.version}"` } });
+  })),
+  http.post(`${API}/stock-counts/:id/post`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.count.post")) return denied();
+    const c = mockCounts.find((x) => x.id === params.id);
+    if (!c) return problem(404, "INVENTORY_COUNT_NOT_FOUND", "This count doesn't exist.");
+    if (c.status !== "COUNTING") return problem(409, "INVENTORY_COUNT_NOT_COUNTING", "This count is already closed.");
+    if (!c.lines.some((l) => l.countedQty != null)) return problem(422, "INVENTORY_COUNT_NOTHING_COUNTED", "Enter at least one counted quantity before posting.");
+    c.status = "POSTED";
+    c.version += 1;
+    return HttpResponse.json(countView(c), { headers: { ETag: `"${c.version}"` } });
+  })),
+  http.post(`${API}/stock-counts/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.count.manage")) return denied();
+    const c = mockCounts.find((x) => x.id === params.id);
+    if (!c) return problem(404, "INVENTORY_COUNT_NOT_FOUND", "This count doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "INVENTORY_COUNT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    c.status = "CANCELLED";
+    c.cancelReason = reason;
+    c.version += 1;
+    return HttpResponse.json(countView(c));
+  })),
+];
+
 const mockStatementSends: Record<string, Record<string, unknown>[]> = {};
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
 function staffView(t: MockTenant, u: MockUser, me: MockUser) {
@@ -3510,6 +3586,7 @@ const customerHandlers = [
   ...stockTransferHandlers,
   ...voucherHandlers,
   ...reallocationHandlers,
+  ...countHandlers,
   // Account statements (PTY-13): channels, PDF and sending. sessionStorage "meno.mock.statement": "optin" (WhatsApp opt-in recorded), "nomail" (no email on record).
   http.get(`${API}/:kind/:id/statement/channels`, withAuth(({ user, params }) => {
     if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");
