@@ -53,7 +53,7 @@ Rules:
 | Inventory | Stock Valuation | /inventory/valuation | B | INV-10 |  |  | `inventory.valuation.view` |
 | Inventory | Stock Reconciliation | /inventory/reconciliation | B | INV-12 |  |  | `inventory.reconciliation.view` |
 | Inventory | Reorder Management | /inventory/reorder | B | CAT-08, PUR-11, MKT-01 |  |  | `purchase.reorder.view` |
-| Inventory | Stock Audit | /inventory/audit | B | INV-09, INV-12 |  |  |  |
+| Inventory | Stock Audit | /inventory/audit | B | INV-09, INV-12 |  |  | `inventory.count.view` |
 | Masters | Medicine Master | /masters/items | B | CAT-01, CAT-03, CAT-04, CAT-05, CAT-09 | Inventory masters | `G M` | `catalog.item.view` |
 | Masters | Generic / Salt | /masters/salts | B | CAT-15 | Inventory masters |  | `catalog.item.view` |
 | Masters | Brands | /masters/brands | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
