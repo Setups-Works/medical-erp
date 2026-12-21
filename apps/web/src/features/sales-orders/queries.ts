@@ -39,6 +39,9 @@ export const useCustomerTerms = (customerId: string) =>
     retry: false,
   });
 
+/** The rate on the customer's price list for one medicine; empty when there is none. The rate can still be typed. */
+export const fetchCustomerRate = (customerId: string, itemId: string) => api.get("/api/v1/sales-orders/customer-terms/{customerId}/rate", { params: { customerId }, query: { itemId } });
+
 /**
  * Creates a draft order. Never optimistic: it takes a number from the branch's Sales order series. `idempotencyKey` is
  * generated once per form so a retry after a dropped connection returns the same order, not a second one.

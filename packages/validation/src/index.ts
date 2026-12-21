@@ -70,3 +70,4 @@ export * from "./creditLimit";
 export * from "./locationStock";
 export * from "./customerReceipt";
 export * from "./branchDashboard";
+export * from "./priceList";

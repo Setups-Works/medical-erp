@@ -18,7 +18,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { useCreateSalesOrder, useCustomerTerms, useSalesOrderOptions } from "../queries";
+import { fetchCustomerRate, useCreateSalesOrder, useCustomerTerms, useSalesOrderOptions } from "../queries";
 import { NUMBER_SERIES_HREF, SALES_ORDERS_HREF, isNumberSeriesMissing, salesLineAmount, salesOrderErrorMessage, salesOrderSubtotal, trimDecimal } from "../utils";
 
 const CODE_FIELD: Partial<Record<string, string>> = {
@@ -115,15 +115,16 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
   const [addError, setAddError] = useState<string | null>(null);
   const onOrder = new Set((lines ?? []).map((l) => l.itemId));
 
-  const addMedicine = (id: string) => {
+  const addMedicine = async (id: string) => {
     const item = medicineHits.data?.items?.find((i) => i.id === id);
     if (!item) return;
     const name = item.name ?? "This medicine";
     if (onOrder.has(id)) return setAddError(`${name} is already on the order. Change its quantity instead.`);
     if (item.discontinued) return setAddError(`${name} is discontinued, so it can't be ordered.`);
     if (fields.length >= maxLines) return setAddError(`An order can have at most ${maxLines} medicines. Split it into two orders.`);
-    // The rate is typed: there is no selling price list yet. The discount starts at the customer's own default.
-    append({ itemId: id, itemName: name, qty: "", freeQty: "", rate: "", discountPct: terms.data?.discountPct ? trimDecimal(terms.data.discountPct) : "" }, { shouldFocus: false });
+    // The rate starts from the customer group's price list, when it has one; the discount from the customer's default.
+    const listed = terms.data?.priceListName && customer ? await fetchCustomerRate(customer.id, id).catch(() => undefined) : undefined;
+    append({ itemId: id, itemName: name, qty: "", freeQty: "", rate: listed?.rate ?? "", discountPct: terms.data?.discountPct ? trimDecimal(terms.data.discountPct) : "" }, { shouldFocus: false });
     setAddError(null);
     setMedicineText("");
   };
@@ -214,6 +215,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
                 <p className="text-[12.5px] text-ink-3" data-testid="so-terms">
                   {t.creditLimit ? `Credit limit ${formatMoney(t.creditLimit)}, owes ${formatMoney(t.outstanding)}, other confirmed orders ${formatMoney(t.openOrders)}, available ${formatMoney(t.available)}.` : "No credit limit is set, so the credit check does not apply."}
                   {t.maxDiscountPct ? ` Discount up to ${t.maxDiscountPct} %.` : ""}
+                  {t.priceListName ? ` Rates from the price list ${t.priceListName}.` : ""}
                 </p>
               )}
             </div>

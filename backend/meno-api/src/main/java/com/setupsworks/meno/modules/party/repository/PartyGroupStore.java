@@ -21,11 +21,11 @@ import org.springframework.stereotype.Repository;
 public class PartyGroupStore {
 
     private static final String GROUPS = "select g.id, g.name, g.discount_pct, g.max_discount_pct, g.credit_limit, g.credit_days, "
-            + "g.is_active, g.version, (select count(*) from party p where p.tenant_id = g.tenant_id "
+            + "g.is_active, g.version, g.group_type, g.price_list_id, (select count(*) from party p where p.tenant_id = g.tenant_id "
             + "and p.party_group_id = g.id) as members from party_group g where g.tenant_id = :tenantId";
 
     public record Group(UUID id, String name, BigDecimal discountPct, BigDecimal maxDiscountPct,
-            BigDecimal creditLimit, Integer creditDays, boolean active, long version, long members) {
+            BigDecimal creditLimit, Integer creditDays, boolean active, long version, long members, String groupType, UUID priceListId) {
     }
 
     public record Terms(String partyType, UUID groupId, String groupName, BigDecimal openingBalance,
@@ -57,8 +57,9 @@ public class PartyGroupStore {
     public boolean insert(UUID tenantId, Group g, UUID by, Instant now) {
         return jdbc.update("""
                 insert into party_group (id, tenant_id, name, discount_pct, max_discount_pct, credit_limit, credit_days,
-                    is_active, created_at, created_by, updated_at, updated_by)
-                values (:id, :tenantId, :name, :discount, :maxDiscount, :limit, :days, :active, :now, :by, :now, :by)
+                    is_active, group_type, price_list_id, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :name, :discount, :maxDiscount, :limit, :days, :active, :type, :priceList,
+                    :now, :by, :now, :by)
                 on conflict do nothing""", params(tenantId, g, by, now)) == 1;
     }
 
@@ -66,10 +67,28 @@ public class PartyGroupStore {
     public boolean update(UUID tenantId, Group g, UUID by, Instant now) {
         return jdbc.update("""
                 update party_group set name = :name, discount_pct = :discount, max_discount_pct = :maxDiscount,
-                       credit_limit = :limit, credit_days = :days, is_active = :active, updated_at = :now, updated_by = :by,
-                       version = version + 1
+                       credit_limit = :limit, credit_days = :days, is_active = :active, group_type = :type,
+                       price_list_id = :priceList, updated_at = :now, updated_by = :by, version = version + 1
                  where tenant_id = :tenantId and id = :id and version = :version""",
                 params(tenantId, g, by, now).addValue("version", g.version())) == 1;
+    }
+
+    public record GroupType(String code, String label) {
+    }
+
+    /** Reference rows (party_group_type), the same for every business. */
+    public List<GroupType> types() {
+        return jdbc.query("select code, label from party_group_type order by sort_order",
+                (rs, n) -> new GroupType(rs.getString("code"), rs.getString("label")));
+    }
+
+    public Optional<UUID> priceListOf(UUID tenantId, UUID partyId) {
+        return jdbc.query("""
+                select g.price_list_id from party p
+                  join party_group g on g.id = p.party_group_id and g.tenant_id = p.tenant_id
+                 where p.tenant_id = :tenantId and p.id = :id and g.price_list_id is not null""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId),
+                (rs, n) -> rs.getObject("price_list_id", UUID.class)).stream().findFirst();
     }
 
     public Optional<Terms> terms(UUID tenantId, UUID partyId) {
@@ -156,6 +175,7 @@ public class PartyGroupStore {
                 .addValue("maxDiscount", g.maxDiscountPct(), Types.NUMERIC)
                 .addValue("limit", g.creditLimit(), Types.NUMERIC)
                 .addValue("days", g.creditDays(), Types.INTEGER).addValue("active", g.active())
+                .addValue("type", g.groupType(), Types.VARCHAR).addValue("priceList", g.priceListId(), Types.OTHER)
                 .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now));
     }
 
@@ -163,6 +183,7 @@ public class PartyGroupStore {
         return new Group(rs.getObject("id", UUID.class), rs.getString("name"), rs.getBigDecimal("discount_pct"),
                 rs.getBigDecimal("max_discount_pct"), rs.getBigDecimal("credit_limit"),
                 rs.getObject("credit_days", Integer.class),
-                rs.getBoolean("is_active"), rs.getLong("version"), rs.getLong("members"));
+                rs.getBoolean("is_active"), rs.getLong("version"), rs.getLong("members"), rs.getString("group_type"),
+                rs.getObject("price_list_id", UUID.class));
     }
 }

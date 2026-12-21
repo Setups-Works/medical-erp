@@ -146,3 +146,4 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 
 - Branch dashboard (DSH-06, RPT-10, MKT-10) built: `/dashboard/branches`, branches side by side (sales, margin, stock, expiry) with a consolidated total and CSV download.
 - Branch comparison report (RPT-10) built: `/reports/branches?from=&to=`, every figure per branch with an all-branches row and CSV.
+- Customer groups (PTY-12) finished and price lists (PRC-02, `/wholesale/price-lists`) built: group type and default price list; a sales order line starts at the listed rate.
