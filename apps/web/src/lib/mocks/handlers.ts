@@ -5065,6 +5065,62 @@ const licenseState = (l: MockLicense | undefined) =>
   l
     ? { activated: true, licenseStatus: "ACTIVE", plan: { code: l.planCode, name: l.planName, edition: l.edition }, validFrom: l.validFrom, validUntil: l.validUntil, keyLast4: l.keyLast4, activatedAt: l.activatedAt, limits: { maxUsers: 5, maxBranches: 1, maxDevices: 2 }, features: ["OFFLINE_BILLING"], trial: false, graceDays: 15, version: l.version }
     : { activated: false, limits: {}, features: [], trial: false, graceDays: 0, version: 0 };
+// ---- the home dashboard (RPT-01, DSH-01, DSH-08, ANX-05): the same widget library and landing rules the API reads from
+// dashboard_widget / dashboard_landing. sessionStorage "meno.mock.home": "empty" (no insights, zeros), "error" (500).
+const HOME_WIDGETS: { code: string; group: string; label: string; kind: "MONEY" | "COUNT" | "LIST"; permission: string; route: string; value?: string }[] = [
+  { code: "TODAY_SALES", group: "Sales", label: "Today's sales", kind: "MONEY", permission: "reporting.sales.view", route: "/sales/invoices", value: "18450.00" },
+  { code: "NET_SALES", group: "Sales", label: "Net sales", kind: "MONEY", permission: "finance.reports.view", route: "/sales/credit-notes", value: "17900.00" },
+  { code: "INVOICES", group: "Sales", label: "Bills today", kind: "COUNT", permission: "sales.dashboard.view", route: "/sales/invoices", value: "42" },
+  { code: "GROSS_MARGIN", group: "Sales", label: "Gross margin", kind: "MONEY", permission: "reporting.margin.view", route: "/dashboard/branches", value: "3120.00" },
+  { code: "CASH_COLLECTION", group: "Money", label: "Collected today", kind: "MONEY", permission: "finance.reports.view", route: "/dashboard/finance", value: "15200.00" },
+  { code: "CREDIT_SALES", group: "Money", label: "Credit sales", kind: "MONEY", permission: "finance.reports.view", route: "/dashboard/finance", value: "3250.00" },
+  { code: "RECEIVABLES", group: "Money", label: "Receivables", kind: "MONEY", permission: "finance.reports.view", route: "/dashboard/finance", value: "84200.00" },
+  { code: "PAYABLES", group: "Money", label: "Payables", kind: "MONEY", permission: "finance.reports.view", route: "/dashboard/finance", value: "61000.00" },
+  { code: "TODAY_PURCHASES", group: "Purchase", label: "Today's purchases", kind: "MONEY", permission: "purchase.dashboard.view", route: "/purchase/invoices", value: "9800.00" },
+  { code: "LOW_STOCK", group: "Stock", label: "Low stock", kind: "COUNT", permission: "inventory.dashboard.view", route: "/inventory/low-stock", value: "7" },
+  { code: "NEAR_EXPIRY", group: "Stock", label: "Near expiry", kind: "COUNT", permission: "inventory.dashboard.view", route: "/inventory/expiry", value: "4" },
+  { code: "EXPIRED", group: "Stock", label: "Expired", kind: "COUNT", permission: "inventory.dashboard.view", route: "/inventory/expired", value: "1" },
+  { code: "FAST_MOVING", group: "Stock", label: "Fast-moving", kind: "LIST", permission: "reporting.sales.view", route: "/sales/invoices" },
+  { code: "SLOW_MOVING", group: "Stock", label: "Slow-moving", kind: "COUNT", permission: "inventory.dashboard.view", route: "/inventory/stock", value: "12" },
+  { code: "BRANCH_PERFORMANCE", group: "Branches", label: "Branch performance", kind: "LIST", permission: "reporting.branch.view", route: "/dashboard/branches" },
+];
+const HOME_LANDING: { permission: string | null; route: string }[] = [
+  { permission: "reporting.dashboard.view", route: "/dashboard" },
+  { permission: "sales.wholesale.view", route: "/dashboard/wholesale" },
+  { permission: "finance.reports.view", route: "/dashboard/finance" },
+  { permission: "inventory.dashboard.view", route: "/dashboard/inventory" },
+  { permission: "sales.invoice.create", route: "/sales/pos" },
+  { permission: "audit.log.view", route: "/reports/audit" },
+  { permission: null, route: "/dashboard" },
+];
+const homeHandlers = [
+  http.get(
+    `${API}/dashboard/home`,
+    withAuth(({ user }) => {
+      if (mockSwitch("meno.mock.home", "error")) return problem(500, "HTTP_500", "Server error.");
+      const has = permissionsOf(user);
+      const empty = mockSwitch("meno.mock.home", "empty");
+      const widgets = HOME_WIDGETS.filter((w) => has.includes(w.permission)).map((w) => ({
+        code: w.code,
+        group: w.group,
+        label: w.label,
+        kind: w.kind,
+        status: "READY",
+        value: w.kind === "LIST" ? undefined : empty ? (w.kind === "MONEY" ? "0.00" : "0") : w.value,
+        rows: w.code === "FAST_MOVING" ? (empty ? [] : [{ label: "Paracetamol 500", value: "240" }, { label: "Cetirizine 10", value: "130" }]) : w.code === "BRANCH_PERFORMANCE" ? (empty ? [] : [{ label: "Main shop", value: "182000.00" }, { label: "Second shop", value: "64000.00" }]) : undefined,
+        route: w.route,
+      }));
+      const insights = empty
+        ? []
+        : [
+            ...(has.includes("reporting.sales.view") ? [{ code: "SALES_TREND", tone: "WARN", route: "/sales/invoices", params: { changePct: "-32.5", now: "54000.00", before: "80000.00" } }, { code: "ITEM_TREND", tone: "WARN", route: "/sales/invoices", params: { item: "Paracetamol 500", changePct: "-41.0", now: "1200.00", before: "2034.00" } }] : []),
+            ...(has.includes("inventory.dashboard.view") ? [{ code: "NEAR_EXPIRY", tone: "WARN", route: "/inventory/expiry", params: { count: "4", value: "2300.00", days: "90" } }] : []),
+          ];
+      return HttpResponse.json({ date: today(), landing: (HOME_LANDING.find((r) => r.permission === null || has.includes(r.permission)) ?? { route: "/dashboard" }).route, widgets, insights });
+    }),
+  ),
+];
+
 // ---- the business's plan and trial (PLT-14). sessionStorage "meno.mock.plans": "paid" (already on a paid plan), "busy" (950 bills this month), "error" (500).
 // Trial length 14 days like the server default; the edition is the primary company's.
 type MockPlan = { id: string; code: string; name: string; edition: string; maxUsers?: number; maxBranches?: number; maxInvoicesPerMonth?: number; features: string[]; durationMonths: number; listPrice: string };
@@ -12708,6 +12764,7 @@ export const builtHandlers = [
   ...bankHandlers,
   ...licenseHandlers,
   ...planHandlers,
+  ...homeHandlers,
   ...choiceHandlers,
   ...channelHandlers,
   ...wholesaleHandlers,

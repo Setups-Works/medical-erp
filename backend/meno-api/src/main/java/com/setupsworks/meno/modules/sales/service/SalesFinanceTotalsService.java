@@ -34,6 +34,12 @@ class SalesFinanceTotalsService implements SalesFinanceTotals {
 
     @Override
     @Transactional(readOnly = true)
+    public DayFigures dayFigures(UUID tenantId, LocalDate from, LocalDate to) {
+        return queries.dayFigures(tenantId, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public java.util.Map<com.setupsworks.meno.common.money.GstSetOff.Head, java.math.BigDecimal> taxByHead(UUID tenantId,
             LocalDate from, LocalDate to) {
         return queries.taxByHead(tenantId, from, to);

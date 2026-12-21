@@ -454,3 +454,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: `docs/architecture/LICENSING.md` leaves these rules unconfirmed; `docs/architecture/OFFLINE_SYNC.md` (offline billing must keep working). No official source applies. Read 2026-12-21.
 - Confidence: C (builder's decision), shipped as configuration; a harder rule can be added later without schema change.
 - Built as: `PlanSelectionService.meters`.
+
+## Home dashboard figures, windows and highlights (RPT-01, DSH-08, ANX-05)
+
+- Answer: no statute defines these. Decided: "today" is the India date; collected = amount handed over at the bill (tendered less change) plus customer receipts of the day; credit sales = bills less what was handed over; net sales = sales less posted credit notes; margin = value before GST less batch cost over bills whose cost is fully known (otherwise not available, never shown as profit); low stock = at or below the reorder level; fast-moving = most units in 30 days; slow-moving = in stock and no sale for 60 days; a highlight appears when month to date moved 30% or more against the same days of last month and the earlier amount was at least 1000; at most 4 highlights.
+- Source: `docs/product/ROLES_AND_DASHBOARDS.md` (widget list, margin gated), `docs/architecture/CALCULATIONS.md` (reorder, expiry); the numeric windows have no official source (the 30% comes from the example in FEATURES.md ANX-05). Read 2026-12-21.
+- Confidence: C (builder's decision). Shipped as configuration (`meno.reporting.home.*`), nothing blocks on sign-off.
+- Built as: `HomeDashboardProperties`, `HomeDashboardService`.

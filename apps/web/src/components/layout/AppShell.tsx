@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { NAV_ITEMS } from "@/config/nav.generated";
 import { buildMenu, locate, type NavGroup, type NavItemSpec } from "@/config/nav";
+import { CommandPalette } from "@/features/search/components/CommandPalette";
 import { ShortcutSheet } from "@/features/shortcuts/components/ShortcutSheet";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useGoToShortcuts } from "@/hooks/useGoToShortcuts";
@@ -41,6 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <ShellFrame menu={menu} items={NAV_ITEMS} home="/dashboard/" label="Main" account={<UserMenu />}>
       {children}
       <ShortcutSheet />
+      <CommandPalette />
     </ShellFrame>
   );
 }

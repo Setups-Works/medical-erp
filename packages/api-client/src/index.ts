@@ -314,6 +314,10 @@ export type DeliveryChallanDispatchRequest = S["DeliveryChallanDispatchRequest"]
 export type SubscriptionCatalogue = S["SubscriptionCatalogue"];
 export type SubscriptionCurrent = S["SubscriptionCurrent"];
 export type SubscriptionPlanChoice = S["SubscriptionPlanChoice"];
+export type HomeDashboard = S["HomeDashboard"];
+export type HomeWidget = S["HomeWidget"];
+export type HomeInsight = S["HomeInsight"];
+export type HomeWidgetRow = S["HomeWidgetRow"];
 export type SalesCustomerTerms = S["SalesCustomerTerms"];
 // customers and retailers (PTY-02, PTY-03)
 export type Customer = S["CustomerSummary"];

@@ -14,3 +14,9 @@ export const useBranchDashboard = (from: string, to: string) =>
     queryFn: () => api.get("/api/v1/dashboard/branches", { query: { from: from || undefined, to: to || undefined } }),
     placeholderData: keepPreviousData,
   });
+
+/**
+ * The home dashboard (RPT-01, DSH-01, DSH-08, ANX-05): the widgets this person may see, where they land and the highlights.
+ * Open to everyone signed in; the API leaves out what the person's permissions don't allow. Refreshed every minute.
+ */
+export const useHomeDashboard = () => useQuery({ queryKey: keys.homeDashboard, queryFn: () => api.get("/api/v1/dashboard/home"), refetchInterval: 60_000 });
