@@ -9642,6 +9642,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-reallocation/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where non-moving or short-expiry stock could go
+         * @description Needs inventory.reallocation.view. Only branches the person works at are sources. fromBranchId and reason (SHORT_EXPIRY, NON_MOVING) narrow it. Each suggestion is one source branch, one medicine and one destination (the branch that sells it and is short of it, else the head office) with a quantity in whole packs. The thresholds used are in the answer. Create the transfer with POST /api/v1/stock-transfers (inventory.transfer.manage).
+         */
+        get: operations["getStockReallocationSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-transfers": {
         parameters: {
             query?: never;
@@ -19373,6 +19393,40 @@ export interface components {
             latestDate?: string;
             live?: boolean;
             ready?: boolean;
+        };
+        ReallocationResult: {
+            /** Format: int32 */
+            coverDays?: number;
+            cutShort?: boolean;
+            /** Format: int32 */
+            demandWindowDays?: number;
+            items?: components["schemas"]["ReallocationSuggestion"][];
+            /** Format: int32 */
+            nonMovingDays?: number;
+            /** Format: int32 */
+            shortExpiryDays?: number;
+        };
+        ReallocationSuggestion: {
+            /** Format: int64 */
+            daysToExpiry?: number;
+            /** Format: date */
+            earliestExpiry?: string;
+            /** Format: uuid */
+            fromBranchId?: string;
+            fromBranchName?: string;
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            onHandFrom?: string;
+            onHandTo?: string;
+            qty?: string;
+            reason?: string;
+            soldPerDayTo?: string;
+            /** Format: uuid */
+            toBranchId?: string;
+            toBranchName?: string;
+            toWarehouse?: boolean;
         };
         ReasonOption: {
             code?: string;
@@ -48370,6 +48424,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdjustmentView"];
+                };
+            };
+        };
+    };
+    getStockReallocationSuggestions: {
+        parameters: {
+            query?: {
+                fromBranchId?: string;
+                reason?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suggestions, soonest expiry first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReallocationResult"];
+                };
+            };
+            /** @description INVENTORY_REALLOCATION_REASON_INVALID, INVENTORY_REALLOCATION_BRANCH_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReallocationResult"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReallocationResult"];
                 };
             };
         };

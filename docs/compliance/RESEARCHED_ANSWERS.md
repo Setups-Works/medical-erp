@@ -516,3 +516,9 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: CGST Act 2017 ss. 7, 17(5)(h), Schedule I, read at summary level, 2026-12-22.
 - Confidence: B for the ITC note, C for the voucher rules. Nothing waits on sign-off.
 - Built as: `StockVoucherService`.
+
+## Stock reallocation (INV-22)
+
+- Answer: no statute sets when stock is "non-moving" or how much a branch should hold. Decided (configuration `meno.inventory.reallocation.*`): short expiry is the near-expiry window already used by MENO (90 days, CALCULATIONS.md section 18); non-moving is no sale at the branch for 90 days; a branch's demand is its sales of the last 30 days and it is offered 30 days of it; stock goes to the head office when no branch sells it. A transfer between two GSTINs is a supply (see the stock transfer entry): the transfer screen flags it.
+- Source: none (inventory practice); confidence C. Nothing waits on sign-off.
+- Built as: `ReallocationService`.

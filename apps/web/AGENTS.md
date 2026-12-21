@@ -318,3 +318,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Stock vouchers (IJX-01)
 `/inventory/stock-vouchers` is `features/vouchers/components/StockVouchersScreen.tsx`: list (kind, status, search), New voucher (inward lines name the batch received; outward lines pick a batch the branch holds with `BatchPicker`), one voucher with Reverse (reason). One Idempotency-Key per voucher. Zod: `packages/validation/src/stockVoucher.ts`. Mock switch `meno.mock.vouchers` = `empty`.
+
+## Stock reallocation (INV-22)
+`/inventory/reallocation` is `features/reallocation/components/ReallocationScreen.tsx`: suggestions with the reason in words, the thresholds used, filters by branch and reason, and "Create the transfer" per row (`useCreateTransfer` from the transfers feature). Mock switch `meno.mock.reallocation` = `empty`.

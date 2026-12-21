@@ -1063,6 +1063,20 @@ const voucherHandlers = [
   })),
 ];
 
+// ---- stock reallocation (INV-22): one short-expiry suggestion to a branch that sells it and one non-moving one to the warehouse.
+const reallocationHandlers = [
+  http.get(`${API}/stock-reallocation/suggestions`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.reallocation.view")) return denied();
+    const reason = new URL(request.url).searchParams.get("reason");
+    const all = mockSwitch("meno.mock.reallocation", "empty") ? [] : [
+      { id: "a:b:p", fromBranchId: "00000000-0000-4000-8000-0000000000c2", fromBranchName: "Outlet A", toBranchId: "00000000-0000-4000-8000-0000000000c1", toBranchName: "Main shop", toWarehouse: false, itemId: "00000000-0000-4000-8000-0000000000d1", itemName: "Paracetamol 500", reason: "SHORT_EXPIRY", qty: "85", onHandFrom: "100", onHandTo: "5", soldPerDayTo: "3.00", earliestExpiry: "2027-02-01", daysToExpiry: 40 },
+      { id: "a:h:c", fromBranchId: "00000000-0000-4000-8000-0000000000c2", fromBranchName: "Outlet A", toBranchId: "00000000-0000-4000-8000-0000000000c1", toBranchName: "Main shop", toWarehouse: true, itemId: "00000000-0000-4000-8000-0000000000d2", itemName: "Cetirizine 10", reason: "NON_MOVING", qty: "20", onHandFrom: "20", onHandTo: "0", soldPerDayTo: "0.00", earliestExpiry: "2028-01-01", daysToExpiry: 400 },
+    ];
+    const items = all.filter((x) => !reason || x.reason === reason);
+    return HttpResponse.json({ items, cutShort: false, shortExpiryDays: 90, nonMovingDays: 90, demandWindowDays: 30, coverDays: 30 });
+  })),
+];
+
 const mockStatementSends: Record<string, Record<string, unknown>[]> = {};
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
 function staffView(t: MockTenant, u: MockUser, me: MockUser) {
@@ -3495,6 +3509,7 @@ const customerHandlers = [
   ...approvalHandlers,
   ...stockTransferHandlers,
   ...voucherHandlers,
+  ...reallocationHandlers,
   // Account statements (PTY-13): channels, PDF and sending. sessionStorage "meno.mock.statement": "optin" (WhatsApp opt-in recorded), "nomail" (no email on record).
   http.get(`${API}/:kind/:id/statement/channels`, withAuth(({ user, params }) => {
     if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");

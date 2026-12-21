@@ -33,6 +33,9 @@ tags:
   name: Credit limit list
 - description: "A customer's credit limit, credit days and overrides."
   name: Credit limit
+- description: Suggestions to move non-moving or short-expiry stock to branches that
+    sell it or to the warehouse.
+  name: Stock reallocation
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
 - description: "How sales went: item-wise first."
@@ -25001,6 +25004,49 @@ paths:
       summary: Reject a pending adjustment (stock does not change)
       tags:
       - Stock adjustments
+  /api/v1/stock-reallocation/suggestions:
+    get:
+      description: "Needs inventory.reallocation.view. Only branches the person works\
+        \ at are sources. fromBranchId and reason (SHORT_EXPIRY, NON_MOVING) narrow\
+        \ it. Each suggestion is one source branch, one medicine and one destination\
+        \ (the branch that sells it and is short of it, else the head office) with\
+        \ a quantity in whole packs. The thresholds used are in the answer. Create\
+        \ the transfer with POST /api/v1/stock-transfers (inventory.transfer.manage)."
+      operationId: getStockReallocationSuggestions
+      parameters:
+      - in: query
+        name: fromBranchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: reason
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReallocationResult"
+          description: "Suggestions, soonest expiry first"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReallocationResult"
+          description: "INVENTORY_REALLOCATION_REASON_INVALID, INVENTORY_REALLOCATION_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReallocationResult"
+          description: COMMON_PERMISSION_DENIED
+      summary: Where non-moving or short-expiry stock could go
+      tags:
+      - Stock reallocation
   /api/v1/stock-transfers:
     get:
       description: "Needs inventory.transfer.view. Filter by status (IN_TRANSIT, RECEIVED,\
@@ -46545,6 +46591,65 @@ components:
         live:
           type: boolean
         ready:
+          type: boolean
+    ReallocationResult:
+      type: object
+      properties:
+        coverDays:
+          type: integer
+          format: int32
+        cutShort:
+          type: boolean
+        demandWindowDays:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReallocationSuggestion"
+        nonMovingDays:
+          type: integer
+          format: int32
+        shortExpiryDays:
+          type: integer
+          format: int32
+    ReallocationSuggestion:
+      type: object
+      properties:
+        daysToExpiry:
+          type: integer
+          format: int64
+        earliestExpiry:
+          type: string
+          format: date
+        fromBranchId:
+          type: string
+          format: uuid
+        fromBranchName:
+          type: string
+        id:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        onHandFrom:
+          type: string
+        onHandTo:
+          type: string
+        qty:
+          type: string
+        reason:
+          type: string
+        soldPerDayTo:
+          type: string
+        toBranchId:
+          type: string
+          format: uuid
+        toBranchName:
+          type: string
+        toWarehouse:
           type: boolean
     ReasonOption:
       type: object
