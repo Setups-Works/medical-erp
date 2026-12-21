@@ -396,6 +396,60 @@ class IndentIntegrationTest {
                 .andExpect(jsonPath("$.to.gstin").value("27AAAAA0000A1Z2")).andExpect(jsonPath("$.to.legalName").value("Second Medicals"));
     }
 
+    @SuppressWarnings("unchecked")
+    /** INV-22: stock that will not sell here is offered to the branch that sells it, else the warehouse; the transfer is made with the transfer API. */
+    @Test
+    void reallocationOffersExpiringAndNonMovingStockToWhoSellsItElseTheWarehouse() throws Exception {
+        World w = world("indrealloc");
+        SignedUp o = w.owner();
+        String url = "/api/v1/stock-reallocation/suggestions";
+        UUID para = w.paracetamol();
+        UUID cet = w.cetirizine();
+        UUID third = item(o, "Test Cough Syrup", true);
+        // Outlet A: 100 of paracetamol expiring in 40 days that it does not sell; 20 cetirizine nobody sells; cough syrup that sells here.
+        stock(o, w.outletA(), para, "A-PARA", 40, "100");
+        stock(o, w.outletA(), cet, "A-CET", 400, "20");
+        UUID cough = stock(o, w.outletA(), third, "A-COUGH", 20, "20");
+        // Outlet B sells paracetamol: 90 packs in the window (3 a day) and holds 5.
+        UUID bPara = stock(o, w.outletB(), para, "B-PARA", 400, "5");
+        sale(o, w.outletB(), bPara, "90");
+        sale(o, w.outletA(), cough, "90");
+
+        String res = get1(o.bearer(), url).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.nonMovingDays").value(90)).andReturn().getResponse().getContentAsString();
+        assertThat((List<String>) JsonPath.read(res, "$.items[?(@.itemName=='Test Paracetamol 500')].reason")).containsExactly("SHORT_EXPIRY");
+        assertThat((List<String>) JsonPath.read(res, "$.items[?(@.itemName=='Test Paracetamol 500')].qty")).containsExactly("85");
+        assertThat((List<String>) JsonPath.read(res, "$.items[?(@.itemName=='Test Paracetamol 500')].toBranchName")).containsExactly("Outlet B");
+        assertThat((List<String>) JsonPath.read(res, "$.items[?(@.itemName=='Test Cetirizine 10')].reason")).containsExactly("NON_MOVING");
+        assertThat((List<Boolean>) JsonPath.read(res, "$.items[?(@.itemName=='Test Cetirizine 10')].toWarehouse")).containsExactly(true);
+        // The cough syrup sells here fast enough to use its expiring stock: not suggested.
+        assertThat((List<String>) JsonPath.read(res, "$.items[?(@.itemName=='Test Cough Syrup')].qty")).isEmpty();
+
+        get1(o.bearer(), url + "?reason=NON_MOVING").andExpect(jsonPath("$.items.length()").value(1));
+        get1(o.bearer(), url + "?reason=NOPE").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVENTORY_REALLOCATION_REASON_INVALID"));
+        get1(o.bearer(), url + "?fromBranchId=" + w.outletB()).andExpect(jsonPath("$.items.length()").value(0));
+        // A manager sees only what sits at the branch they work at.
+        get1(w.managerA(), url).andExpect(jsonPath("$.items.length()").value(2));
+        get1(w.managerB(), url).andExpect(jsonPath("$.items.length()").value(0));
+        get1(w.managerB(), url + "?fromBranchId=" + w.outletA()).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVENTORY_REALLOCATION_BRANCH_INVALID"));
+
+        // One click makes the transfer with the transfer API; it takes the earliest expiry first and leaves the rest.
+        String body = "{\"fromBranchId\":\"%s\",\"toBranchId\":\"%s\",\"notes\":\"Reallocation: short expiry\",\"lines\":[{\"itemId\":\"%s\",\"qty\":\"85\"}]}".formatted(w.outletA(), w.outletB(), para);
+        post1(o.bearer(), TRANSFERS, body).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("IN_TRANSIT"));
+        assertThat(onHand(o, w.outletA(), para)).startsWith("15");
+        // Another business sees nothing; a billing operator may not look.
+        World other = world("indrealloc2");
+        get1(other.owner().bearer(), url).andExpect(jsonPath("$.items.length()").value(0));
+        get1(staff(o, "BILLING_OPERATOR", w.outletA()), url).andExpect(status().isForbidden());
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+
+    private void sale(SignedUp who, UUID branch, UUID batch, String qty) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into inventory_movement (id, tenant_id, branch_id, batch_id, qty_change, movement_type, occurred_at, created_at)
+                values (?, ?, ?, ?, -?::numeric, 'SALE', now() - interval '5 days', now())""", Uuids.v7(), who.tenantId(), branch, batch, qty));
+    }
+
     @Test
     void minMaxSuggestionsAreWhatTheOutletLacksLessWhatItAlreadyAsked() throws Exception {
         World w = world("indmm");
