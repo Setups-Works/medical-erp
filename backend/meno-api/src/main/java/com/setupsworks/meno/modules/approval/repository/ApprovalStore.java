@@ -97,7 +97,7 @@ public class ApprovalStore {
                 new MapSqlParameterSource("t", tenantId).addValue("id", id), (rs, n) -> row(rs)).stream().findFirst();
     }
 
-    private static String where(String type, String status, String like, MapSqlParameterSource p) {
+    private static String where(String type, String status, String like, UUID onlyBy, MapSqlParameterSource p) {
         StringBuilder w = new StringBuilder();
         if (type != null) {
             w.append(" and r.approval_type = :type");
@@ -107,6 +107,10 @@ public class ApprovalStore {
             w.append(" and r.status = :status");
             p.addValue("status", status);
         }
+        if (onlyBy != null) {
+            w.append(" and r.requested_by = :onlyBy");
+            p.addValue("onlyBy", onlyBy);
+        }
         if (like != null) {
             w.append(" and (lower(coalesce(r.entity_no, '')) like :like escape '\\' or lower(r.summary) like :like escape '\\')");
             p.addValue("like", like);
@@ -114,24 +118,28 @@ public class ApprovalStore {
         return w.toString();
     }
 
-    public long count(UUID tenantId, String type, String status, String like) {
+    public long count(UUID tenantId, String type, String status, String like, UUID onlyBy) {
         MapSqlParameterSource p = new MapSqlParameterSource("t", tenantId);
-        Long n = jdbc.queryForObject("select count(*) from approval_request r where r.tenant_id = :t" + where(type, status, like, p), p, Long.class);
+        Long n = jdbc.queryForObject("select count(*) from approval_request r where r.tenant_id = :t" + where(type, status, like, onlyBy, p), p, Long.class);
         return n == null ? 0 : n;
     }
 
-    public List<Request> page(UUID tenantId, String type, String status, String like, int offset, int size) {
+    public List<Request> page(UUID tenantId, String type, String status, String like, UUID onlyBy, int offset, int size) {
         MapSqlParameterSource p = new MapSqlParameterSource("t", tenantId).addValue("offset", offset).addValue("size", size);
-        return jdbc.query(REQUEST + where(type, status, like, p) + " order by (r.status = 'PENDING') desc, r.requested_at desc, r.id desc offset :offset limit :size",
+        return jdbc.query(REQUEST + where(type, status, like, onlyBy, p) + " order by (r.status = 'PENDING') desc, r.requested_at desc, r.id desc offset :offset limit :size",
                 p, (rs, n) -> row(rs));
     }
 
-    public List<String[]> counts(UUID tenantId, String type) {
+    public List<String[]> counts(UUID tenantId, String type, UUID onlyBy) {
         MapSqlParameterSource p = new MapSqlParameterSource("t", tenantId);
         String w = "";
         if (type != null) {
             w = " and approval_type = :type";
             p.addValue("type", type);
+        }
+        if (onlyBy != null) {
+            w += " and requested_by = :onlyBy";
+            p.addValue("onlyBy", onlyBy);
         }
         return jdbc.query("select status, count(*) from approval_request where tenant_id = :t" + w + " group by status", p,
                 (rs, n) -> new String[] { rs.getString(1), rs.getString(2) });

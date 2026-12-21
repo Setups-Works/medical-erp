@@ -31,14 +31,15 @@ const STATUS_OPTIONS = [{ value: ANY, label: "Any status" }, ...Object.entries(S
  * sets, per approval, whether it is on and the value above which it is needed. Needs approval.request.view; deciding needs
  * approval.request.decide; the rules need approval.rule.manage. The API checks every call.
  */
-export function ApprovalsScreen() {
+export function ApprovalsScreen({ fixedType }: { fixedType?: string } = {}) {
   const params = useSearchParams();
   const router = useRouter();
   const permissions = usePermissions();
   const options = useApprovalOptions();
   const canView = permissions.has("approval.request.view");
   const denied = !permissions.isPending && !permissions.isError && !canView;
-  const type = (params.get("type") ?? "").toUpperCase();
+  const type = (fixedType ?? params.get("type") ?? "").toUpperCase();
+  const base = fixedType ? "/sales/approvals/" : "/admin/approvals/";
   const [status, setStatus] = useState(ANY);
   const [search, setSearch] = useState("");
   const q = useDebouncedValue(search).trim();
@@ -49,7 +50,7 @@ export function ApprovalsScreen() {
 
   if (denied) {
     return (
-      <ReportPage eyebrow="Administration" title="Approvals">
+      <ReportPage eyebrow={fixedType ? "Sales" : "Administration"} title="Approvals">
         <Callout tone="warning">You don&rsquo;t have permission to see approvals. Ask the business owner if you need it.</Callout>
       </ReportPage>
     );
@@ -70,13 +71,13 @@ export function ApprovalsScreen() {
 
   return (
     <ReportPage
-      eyebrow="Administration"
+      eyebrow={fixedType ? "Sales" : "Administration"}
       title={current ? `${current.label} approvals` : "Approvals"}
       description="Documents above a set value wait here for a second person to approve them."
       filters={
-        <FilterBar onClear={() => { setStatus(ANY); setSearch(""); router.replace("/admin/approvals/"); }} canClear={status !== ANY || Boolean(search) || Boolean(type)} data-testid="approval-filters">
+        <FilterBar onClear={() => { setStatus(ANY); setSearch(""); router.replace(base); }} canClear={status !== ANY || Boolean(search) || (Boolean(type) && !fixedType)} data-testid="approval-filters">
           <SearchInput value={search} onChange={setSearch} placeholder="Search by document or details" label="Search approvals" data-testid="approval-search" />
-          <Select value={type ? type.toLowerCase() : ANY} onValueChange={(v) => router.replace(v === ANY ? "/admin/approvals/" : `/admin/approvals/?type=${v}`)} options={typeOptions} aria-label="Kind" />
+          {!fixedType && <Select value={type ? type.toLowerCase() : ANY} onValueChange={(v) => router.replace(v === ANY ? base : `${base}?type=${v}`)} options={typeOptions} aria-label="Kind" />}
           <Select value={status} onValueChange={setStatus} options={STATUS_OPTIONS} aria-label="Status" />
         </FilterBar>
       }

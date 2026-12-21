@@ -31,3 +31,14 @@ test.describe("approvals", () => {
     await expect(page.getByTestId("rule-threshold")).toHaveValue("5000");
   });
 });
+
+test.describe("approvals by kind", () => {
+  test("the discount page lists only discount requests and the return kind has its own rule", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/sales/approvals/");
+    await expect(page.getByRole("heading", { level: 1, name: "Discount above the limit approvals" })).toBeVisible();
+    await expect(page.getByText("Nothing is waiting for approval.")).toBeVisible();
+    await page.goto("/admin/approvals/?type=return");
+    await expect(page.getByRole("heading", { level: 1, name: "Return above a value approvals" })).toBeVisible();
+  });
+});

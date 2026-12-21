@@ -30,14 +30,21 @@ export const usePosItems = (branchId: string | undefined, q: string) =>
   });
 
 /** The server prices the bill: the screen never adds up money itself. */
-export const usePosQuote = (bill: PosBillRequest | null) =>
+export const usePosQuote = (bill: PosBillRequest | null, approvalKey?: string) =>
   useQuery({
-    queryKey: keys.pos.quote(bill),
-    queryFn: () => api.post("/api/v1/pos/quote", { body: bill! }),
+    queryKey: keys.pos.quote(bill, approvalKey),
+    queryFn: () => api.post("/api/v1/pos/quote", { body: bill!, query: { approvalKey } }),
     enabled: bill !== null,
     placeholderData: keepPreviousData,
     retry: false,
+    // While a manager is asked about this bill's discount, look again every few seconds: the quote works once it is approved (POS-21).
+    refetchInterval: (q) => (approvalKey && q.state.status === "error" ? 4000 : false),
   });
+
+/** Asks a manager to allow this bill's discount above the limit; the bill's own client id is what the approval is tied to. */
+export function useAskDiscountApproval() {
+  return useMutation({ mutationFn: (body: { billKey: string; branchId?: string; percent: string }) => api.post("/api/v1/approvals/discount", { body }) });
+}
 
 /** One Idempotency-Key per bill: a retry after a lost connection returns the same bill instead of a second one. */
 export function usePostBill() {

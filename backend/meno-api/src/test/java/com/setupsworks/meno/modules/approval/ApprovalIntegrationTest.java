@@ -203,7 +203,9 @@ class ApprovalIntegrationTest {
         String theirs = createOrder(other.owner(), other.supplier(), line(other.item(), "100", "20"));
         issue(other.owner().bearer(), theirs).andExpect(status().isOk());
         String operator = staff(w.owner(), "BILLING_OPERATOR");
-        get1(operator, BASE).andExpect(status().isForbidden());
+        // Counter staff may look, but see only what they asked themselves, and can't decide.
+        get1(operator, BASE).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        get1(operator, BASE + "/" + id).andExpect(status().isNotFound());
         decide(operator, id, "approve", 0, "x").andExpect(status().isForbidden());
         mvc.perform(get(BASE)).andExpect(status().isUnauthorized());
     }

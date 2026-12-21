@@ -396,7 +396,7 @@ export const keys = {
     all: ["pos"] as const,
     options: ["pos", "options"] as const,
     items: (branchId: string, q: string) => ["pos", "items", branchId, q] as const,
-    quote: (bill: unknown) => ["pos", "quote", bill] as const,
+    quote: (bill: unknown, approvalKey?: string) => ["pos", "quote", bill, approvalKey ?? null] as const,
     saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
   },
   sales: {

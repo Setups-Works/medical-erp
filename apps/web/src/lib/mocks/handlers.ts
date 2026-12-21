@@ -911,7 +911,7 @@ const approvalHandlers = [
   http.get(`${API}/approvals/options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
     if (!p.includes("approval.request.view")) return denied();
-    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }], rules: [mockApprovalRule], canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
+    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }, { code: "DISCOUNT", label: "Discount above the limit", amountBased: false }, { code: "RETURN", label: "Return above a value", amountBased: true }], rules: [mockApprovalRule], canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
   })),
   http.put(`${API}/approvals/rules/:type`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("approval.rule.manage")) return denied();
@@ -926,10 +926,20 @@ const approvalHandlers = [
     const status = p.get("status");
     const q = (p.get("q") ?? "").toLowerCase();
     const all = mockSwitch("meno.mock.approvals", "empty") ? [] : mockApprovals;
-    const rows = all.filter((a) => (!status || a.status === status) && (!q || a.summary.toLowerCase().includes(q))).slice().sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"));
+    const type = (p.get("type") ?? "").toUpperCase();
+    const rows = all.filter((a) => (!type || a.type === type) && (!status || a.status === status) && (!q || a.summary.toLowerCase().includes(q))).slice().sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"));
     const counts: Record<string, number> = {};
     all.forEach((a) => { counts[a.status] = (counts[a.status] ?? 0) + 1; });
     return HttpResponse.json({ items: rows, counts, page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.post(`${API}/approvals/discount`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("approval.discount.request")) return denied();
+    const b = (await request.json()) as { billKey?: string; percent?: string };
+    const n = Number(b.percent);
+    if (!(n > 0 && n <= 100)) return problem(400, "APPROVAL_DISCOUNT_INVALID", "Enter a discount above 0 and up to 100, with up to 2 decimals.");
+    const a: MockApproval = { id: crypto.randomUUID(), type: "DISCOUNT", typeLabel: "Discount above the limit", entityNo: "", summary: `Discount of ${n}% on a counter bill`, amount: n.toFixed(2), status: "PENDING", requestedBy: "You", requestedAt: new Date().toISOString(), version: 0 };
+    mockApprovals.push(a);
+    return HttpResponse.json(approvalBody(a), { headers: { ETag: `"0"` } });
   })),
   http.get(`${API}/approvals/:id`, withAuth(({ user, params }) => {
     if (!permissionsOf(user).includes("approval.request.view")) return denied();

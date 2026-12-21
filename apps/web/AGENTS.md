@@ -306,3 +306,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Approvals (PLT-19)
 `/admin/approvals` and `/admin/approvals?type=purchase` are `features/approvals/components/ApprovalsScreen.tsx`: waiting requests first, open one to approve, reject (reason) or withdraw, and a rule card per approval (on / off, value above which, may the requester approve). Zod: `packages/validation/src/approval.ts`. The purchase order Issue dialog shows the API's "sent for approval" message. Mock switch `meno.mock.approvals` = `empty`.
+
+## Discount and return approvals (PLT-19, POS-21, RET-06)
+`/sales/approvals` is the same `ApprovalsScreen` fixed to the discount kind; `/admin/approvals?type=return` filters to returns. At the counter (`BillingCounter`), when a quote is refused with SALES_POS_DISCOUNT_ABOVE_LIMIT and the person has `approval.discount.request`, "Ask a manager to approve" sends the highest discount percent with the bill's client id; the quote is retried every 4 seconds with `?approvalKey=` until the manager approves, then the bill posts as usual. Editing the bill starts a new bill (new key), so the ask is forgotten.

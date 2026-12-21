@@ -24,6 +24,7 @@ Rules:
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` | `sales.order.view` |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  |  |
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  | `sales.challan.view` |
+| Sales | Discount Approvals | /sales/approvals | B | POS-21, PLT-19 |  |  | `approval.request.view` |
 | Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` | `returns.sales.view` |
 | Sales | Credit Notes | /sales/credit-notes | B | RET-02 |  |  | `returns.creditnote.view` |
 | Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` | `purchase.order.view` |
