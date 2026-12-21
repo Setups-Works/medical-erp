@@ -288,3 +288,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Platform dashboard analytics and support session (DSH-09, PLT-15)
 `/platform` shows `AnalyticsPanel` (plans, estimated revenue, usage, health from `GET /api/v1/platform/analytics`) above the business list. In a business's Manage sheet `SupportPanel` shows whether the owner allowed MENO support and, with `platform.support.start`, opens a read-only support session: the returned token becomes the tenant session, `stores/supportSession.ts` sets the banner (`components/layout/SupportBanner.tsx`, "End session" returns to /platform). Mock: Demo Pharmacy has allowed support, Sample Medicals has not.
+
+## Finance ledgers (PTY-06)
+`/finance/ledgers/customers` (Customer ledger, receivables) and `/finance/ledgers/suppliers` (Supplier ledger, payables) are `features/party/components/PartyBalancesScreen.tsx` on `GET /api/v1/finance/ledgers/{customers|suppliers}`: search, as-of date, only-overdue, ageing totals, a row per party linking to its Outstanding page and (with `party.ledger.view`) its Ledger. Mock switch `meno.mock.balances` = `empty`.

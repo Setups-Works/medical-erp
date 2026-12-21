@@ -3144,6 +3144,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/ledgers/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customers who owe the business, with ageing
+         * @description Needs party.outstanding.view. Each row equals the customer's own Outstanding page as of the same date. Largest balance first; overdueOnly keeps parties with something past due. Money is a decimal string.
+         */
+        get: operations["getReceivables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/ledgers/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suppliers the business owes, with ageing
+         * @description Needs party.outstanding.view. Each row equals the supplier's own Outstanding page as of the same date.
+         */
+        get: operations["getPayables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/firms": {
         parameters: {
             query?: never;
@@ -16395,6 +16435,41 @@ export interface components {
         PartyAdjustmentList: {
             enabled?: boolean;
             items?: components["schemas"]["PartyAdjustment"][];
+        };
+        PartyBalanceBucket: {
+            amount?: string;
+            label?: string;
+        };
+        PartyBalanceRow: {
+            balance?: string;
+            buckets?: string[];
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            notYetDue?: string;
+            overdue?: string;
+        };
+        PartyBalances: {
+            ageing?: components["schemas"]["PartyBalanceBucket"][];
+            /** Format: date */
+            asOf?: string;
+            cutShort?: boolean;
+            items?: components["schemas"]["PartyBalanceRow"][];
+            notes?: string[];
+            overdue?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int64 */
+            parties?: number;
+            side?: string;
+            /** Format: int32 */
+            size?: number;
+            total?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         PartyContactInput: {
             designation?: string;
@@ -29919,6 +29994,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedFlags"];
+                };
+            };
+        };
+    };
+    getReceivables: {
+        parameters: {
+            query?: {
+                q?: string;
+                asOf?: string;
+                overdueOnly?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of customers with balance and ageing, and the totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyBalances"];
+                };
+            };
+            /** @description PARTY_BALANCES_PAGE_INVALID, PARTY_LEDGER_ASOF_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyBalances"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyBalances"];
+                };
+            };
+        };
+    };
+    getPayables: {
+        parameters: {
+            query?: {
+                q?: string;
+                asOf?: string;
+                overdueOnly?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of suppliers with balance and ageing, and the totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyBalances"];
+                };
+            };
+            /** @description PARTY_BALANCES_PAGE_INVALID, PARTY_LEDGER_ASOF_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyBalances"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyBalances"];
                 };
             };
         };
