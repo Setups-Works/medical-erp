@@ -4816,6 +4816,32 @@ const fastMovingHandlers = [
   }),
 ];
 
+// ---- stock aging (INV-16): fixed rows, labels like the API's default edges.
+const AGING_LABELS = { INWARD: ["0 to 30 days", "31 to 60 days", "61 to 90 days", "91 to 180 days", "181 to 365 days", "Over 365 days"], EXPIRY: ["Expired", "Within 30 days", "31 to 60 days", "61 to 90 days", "91 to 180 days", "Beyond 180 days"] };
+const AGING_ROWS = [
+  { itemId: "00000000-0000-4000-8000-0000000000f1", itemCode: "MED-7001", itemName: "Paracetamol 500", qty: "15", value: "450.00", inward: [[0, "150.00"], [3, "300.00"]], expiry: [[1, "150.00"], [5, "300.00"]] },
+  { itemId: "00000000-0000-4000-8000-0000000000f2", itemCode: "MED-7002", itemName: "Cetirizine 10", qty: "4", value: "120.00", inward: [[5, "120.00"]], expiry: [[0, "120.00"]] },
+];
+const agingHandlers = [
+  http.get(`${API}/stock/aging`, (info) => {
+    if (wantsCsv(info.request)) return undefined; // the CSV handler answers
+    return withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.aging.view")) return denied();
+      if (mockSwitch("meno.mock.aging", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const basis = p.get("basis") ?? "INWARD";
+      if (basis !== "INWARD" && basis !== "EXPIRY") return invalid("INVENTORY_AGING_BASIS_INVALID", "Age by INWARD date or by EXPIRY.");
+      const rows = (mockSwitch("meno.mock.aging", "empty") ? [] : AGING_ROWS).filter((r) => !q || `${r.itemName} ${r.itemCode}`.toLowerCase().includes(q));
+      const key = basis === "INWARD" ? "inward" : "expiry";
+      const items = rows.map((r) => ({ itemId: r.itemId, itemCode: r.itemCode, itemName: r.itemName, qty: r.qty, value: r.value, cells: r[key].map(([index, value]) => ({ index, qty: "1", value })) }));
+      const buckets = AGING_LABELS[basis].map((label, index) => ({ index, label, qty: "1", value: rows.reduce((n, r) => n + Number(r[key].find(([i]) => i === index)?.[1] ?? 0), 0).toFixed(2), batches: rows.filter((r) => r[key].some(([i]) => i === index)).length }));
+      return HttpResponse.json({ ...pageOf(items, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), buckets, basis, asOn: "2026-12-22" });
+    })(info);
+  }),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -5362,6 +5388,7 @@ const STOCK_DOWNLOADS: { path: string; permission: string; name: string }[] = [
   { path: "/stock/valuation", permission: "inventory.valuation.view", name: "stock-valuation-20261213.csv" },
   { path: "/stock/non-moving", permission: "inventory.nonmoving.view", name: "non-moving-stock-20261213.csv" },
   { path: "/stock/fast-moving", permission: "inventory.fastmoving.view", name: "fast-moving-stock-20261213.csv" },
+  { path: "/stock/aging", permission: "inventory.aging.view", name: "stock-aging-20261213.csv" },
 ];
 const reportExportHandlers = [
   ...EXPORTS.map((e) =>
@@ -13405,6 +13432,7 @@ export const builtHandlers = [
   ...lowStockHandlers,
   ...nonMovingHandlers,
   ...fastMovingHandlers,
+  ...agingHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,

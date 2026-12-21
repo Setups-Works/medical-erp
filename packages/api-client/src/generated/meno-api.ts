@@ -9965,6 +9965,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock on hand by age bucket, per medicine
+         * @description Needs inventory.aging.view; limited to the branches the person works at. basis=INWARD (default) buckets batches by days since they were received, basis=EXPIRY by days to expiry with an Expired bucket first; the bucket edges are configuration (meno.inventory.aging.*) and come back as labels in buckets. Rows are per medicine, largest value first, with the quantity and value in each bucket that holds stock (cells, by bucket index); buckets totals every bucket over the filter. value = quantity x landed cost, 2 decimals. Recalled batches and empty balances are left out. Accept: text/csv returns every row as a file.
+         */
+        get: operations["listStockAging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/batches": {
         parameters: {
             query?: never;
@@ -11785,6 +11805,45 @@ export interface components {
             updatedAt?: string;
             /** Format: int64 */
             version?: number;
+        };
+        AgingBucket: {
+            /** Format: int64 */
+            batches?: number;
+            /** Format: int32 */
+            index?: number;
+            label?: string;
+            qty?: string;
+            value?: string;
+        };
+        AgingCell: {
+            /** Format: int32 */
+            index?: number;
+            qty?: string;
+            value?: string;
+        };
+        AgingPage: {
+            /** Format: date */
+            asOn?: string;
+            basis?: string;
+            buckets?: components["schemas"]["AgingBucket"][];
+            items?: components["schemas"]["AgingRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        AgingRow: {
+            cells?: components["schemas"]["AgingCell"][];
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            qty?: string;
+            value?: string;
         };
         AgreedRateRequest: {
             agreedRate: string;
@@ -49529,6 +49588,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockVoucherDetail"];
+                };
+            };
+        };
+    };
+    listStockAging: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                q?: string;
+                basis?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page with the bucket totals, or the CSV file for Accept: text/csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgingPage"];
+                    "text/csv": string;
+                };
+            };
+            /** @description INVENTORY_AGING_BASIS_INVALID, INVENTORY_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgingPage"];
+                    "text/csv": components["schemas"]["AgingPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgingPage"];
+                    "text/csv": components["schemas"]["AgingPage"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND (also a branch the person doesn't work at) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgingPage"];
+                    "text/csv": components["schemas"]["AgingPage"];
+                };
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (CSV only) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgingPage"];
+                    "text/csv": components["schemas"]["AgingPage"];
                 };
             };
         };

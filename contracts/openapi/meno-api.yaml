@@ -25,6 +25,8 @@ tags:
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
+- description: Stock on hand by inward date or by expiry bucket.
+  name: Stock aging
 - description: "Upload a CSV or Excel file, check it without writing anything, review\
     \ the errors, approve, and see every import as a job."
   name: Data import
@@ -25765,6 +25767,104 @@ paths:
       summary: Reverse a posted voucher
       tags:
       - Stock vouchers
+  /api/v1/stock/aging:
+    get:
+      description: "Needs inventory.aging.view; limited to the branches the person\
+        \ works at. basis=INWARD (default) buckets batches by days since they were\
+        \ received, basis=EXPIRY by days to expiry with an Expired bucket first; the\
+        \ bucket edges are configuration (meno.inventory.aging.*) and come back as\
+        \ labels in buckets. Rows are per medicine, largest value first, with the\
+        \ quantity and value in each bucket that holds stock (cells, by bucket index);\
+        \ buckets totals every bucket over the filter. value = quantity x landed cost,\
+        \ 2 decimals. Recalled batches and empty balances are left out. Accept: text/csv\
+        \ returns every row as a file."
+      operationId: listStockAging
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: basis
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgingPage"
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "One page with the bucket totals, or the CSV file for Accept:\
+            \ text/csv"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgingPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/AgingPage"
+          description: "INVENTORY_AGING_BASIS_INVALID, INVENTORY_SEARCH_TOO_SHORT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgingPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/AgingPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgingPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/AgingPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also a branch the person doesn't
+            work at)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgingPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/AgingPage"
+          description: REPORTING_EXPORT_TOO_LARGE (CSV only)
+      summary: "Stock on hand by age bucket, per medicine"
+      tags:
+      - Stock aging
   /api/v1/stock/batches:
     get:
       description: "Batch stock (INV-01): one line per batch with its medicine and\
@@ -31630,6 +31730,77 @@ components:
         version:
           type: integer
           format: int64
+    AgingBucket:
+      type: object
+      properties:
+        batches:
+          type: integer
+          format: int64
+        index:
+          type: integer
+          format: int32
+        label:
+          type: string
+        qty:
+          type: string
+        value:
+          type: string
+    AgingCell:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+        qty:
+          type: string
+        value:
+          type: string
+    AgingPage:
+      type: object
+      properties:
+        asOn:
+          type: string
+          format: date
+        basis:
+          type: string
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgingBucket"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgingRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    AgingRow:
+      type: object
+      properties:
+        cells:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgingCell"
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+        value:
+          type: string
     AgreedRateRequest:
       type: object
       properties:
