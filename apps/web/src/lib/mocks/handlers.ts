@@ -1012,6 +1012,57 @@ const stockTransferHandlers = [
   })),
 ];
 
+// ---- stock vouchers (IJX-01): post inward / outward, list, reverse, with the API's own rules.
+type MockVoucher = { id: string; docNo: string; docDate: string; direction: string; reasonCode: string; reasonLabel: string; branchId: string; branchName: string; partyName?: string; reference?: string; notes?: string; status: string; reverseReason?: string; version: number; lines: { lineNo: number; itemId: string; itemName: string; batchId: string; batchNo: string; expiry: string; mrp: string; unitCost: string; qty: string }[] };
+const VOUCHER_REASONS = { IN: [{ code: "SAMPLE_RECEIVED", label: "Samples received" }, { code: "FREE_GOODS", label: "Free goods from a company" }, { code: "SCHEME_BONUS", label: "Scheme bonus stock" }], OUT: [{ code: "SAMPLE_GIVEN", label: "Samples given" }, { code: "OWN_USE", label: "Own use" }, { code: "DONATION", label: "Donation" }] };
+const mockVouchers: MockVoucher[] = [];
+const voucherSummary = (v: MockVoucher) => ({ id: v.id, docNo: v.docNo, docDate: v.docDate, direction: v.direction, reasonCode: v.reasonCode, reasonLabel: v.reasonLabel, branchId: v.branchId, branchName: v.branchName, partyName: v.partyName, status: v.status, lines: v.lines.length });
+const voucherHandlers = [
+  http.get(`${API}/stock-vouchers/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("inventory.voucher.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }], inReasons: VOUCHER_REASONS.IN, outReasons: VOUCHER_REASONS.OUT, maxLines: 200, canManage: p.includes("inventory.voucher.manage") });
+  })),
+  http.get(`${API}/stock-vouchers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.voucher.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const dir = p.get("direction");
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    const rows = (mockSwitch("meno.mock.vouchers", "empty") ? [] : mockVouchers).filter((v) => (!dir || v.direction === dir) && (!status || v.status === status) && (!q || `${v.docNo} ${v.partyName ?? ""} ${v.reference ?? ""}`.toLowerCase().includes(q))).slice().reverse();
+    return HttpResponse.json({ items: rows.map(voucherSummary), page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/stock-vouchers/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.voucher.view")) return denied();
+    const v = mockVouchers.find((x) => x.id === params.id);
+    return v ? HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } }) : problem(404, "INVENTORY_VOUCHER_NOT_FOUND", "This voucher doesn't exist.");
+  })),
+  http.post(`${API}/stock-vouchers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.voucher.manage")) return denied();
+    const b = (await request.json()) as { branchId: string; direction: string; reasonCode: string; partyName?: string; reference?: string; notes?: string; lines?: { itemId?: string; batchId?: string; batchNo?: string; expiry?: string; mrp?: string; unitCost?: string; qty: string }[] };
+    const reasons = b.direction === "IN" ? VOUCHER_REASONS.IN : VOUCHER_REASONS.OUT;
+    const reason = reasons.find((r) => r.code === b.reasonCode);
+    if (!reason) return problem(400, "INVENTORY_VOUCHER_REASON_INVALID", "Choose the reason from the list.");
+    if (!b.lines?.length) return problem(400, "INVENTORY_VOUCHER_LINES_REQUIRED", "Add at least one medicine.");
+    const v: MockVoucher = { id: crypto.randomUUID(), docNo: `SV/${String(mockVouchers.length + 1).padStart(4, "0")}`, docDate: new Date().toISOString().slice(0, 10), direction: b.direction, reasonCode: reason.code, reasonLabel: reason.label, branchId: b.branchId, branchName: "Main shop", partyName: b.partyName, reference: b.reference, notes: b.notes, status: "POSTED", version: 0,
+      lines: b.lines.map((l, n) => ({ lineNo: n + 1, itemId: l.itemId ?? crypto.randomUUID(), itemName: "Paracetamol 500", batchId: l.batchId ?? crypto.randomUUID(), batchNo: l.batchNo ?? "B-1", expiry: l.expiry ?? "2027-12-31", mrp: l.mrp ?? "50.0000", unitCost: l.unitCost ?? "0.0000", qty: l.qty })) };
+    mockVouchers.push(v);
+    return HttpResponse.json(v, { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.post(`${API}/stock-vouchers/:id/reverse`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.voucher.manage")) return denied();
+    const v = mockVouchers.find((x) => x.id === params.id);
+    if (!v) return problem(404, "INVENTORY_VOUCHER_NOT_FOUND", "This voucher doesn't exist.");
+    if (v.status !== "POSTED") return problem(409, "INVENTORY_VOUCHER_NOT_POSTED", "This voucher is already reversed.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "INVENTORY_VOUCHER_REASON_TEXT_INVALID", "Give a reason of 3 to 200 characters.");
+    v.status = "REVERSED";
+    v.reverseReason = reason;
+    v.version += 1;
+    return HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } });
+  })),
+];
+
 const mockStatementSends: Record<string, Record<string, unknown>[]> = {};
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
 function staffView(t: MockTenant, u: MockUser, me: MockUser) {
@@ -3443,6 +3494,7 @@ const customerHandlers = [
   ...registrationHandlers,
   ...approvalHandlers,
   ...stockTransferHandlers,
+  ...voucherHandlers,
   // Account statements (PTY-13): channels, PDF and sending. sessionStorage "meno.mock.statement": "optin" (WhatsApp opt-in recorded), "nomail" (no email on record).
   http.get(`${API}/:kind/:id/statement/channels`, withAuth(({ user, params }) => {
     if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");

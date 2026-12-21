@@ -392,6 +392,9 @@ tags:
 - description: "Types, GST registration types, contact / address / licence kinds and\
     \ states."
   name: Party options
+- description: "Stock received or given out without a purchase or a sale: samples,\
+    \ free goods, own use."
+  name: Stock vouchers
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
 - description: "Minimum, maximum and reorder quantity per medicine and branch."
@@ -2246,6 +2249,7 @@ paths:
           - APPROVAL
           - INDENT
           - STOCK_TRANSFER
+          - STOCK_VOUCHER
           - PURCHASE_INVOICE
           - SHORT_BOOK
           - SUPPLIER_CLAIM
@@ -2490,6 +2494,7 @@ paths:
           - APPROVAL
           - INDENT
           - STOCK_TRANSFER
+          - STOCK_VOUCHER
           - PURCHASE_INVOICE
           - SHORT_BOOK
           - SUPPLIER_CLAIM
@@ -25225,6 +25230,201 @@ paths:
       summary: Receive a transfer in transit
       tags:
       - Stock transfers
+  /api/v1/stock-vouchers:
+    get:
+      description: "Needs inventory.voucher.view. direction IN or OUT, status POSTED\
+        \ or REVERSED, q (number, party or reference)."
+      operationId: listStockVouchers
+      parameters:
+      - in: query
+        name: direction
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherPage"
+          description: One page
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherPage"
+          description: "INVENTORY_VOUCHER_DIRECTION_INVALID, INVENTORY_VOUCHER_STATUS_INVALID"
+      summary: "Stock vouchers, newest first"
+      tags:
+      - Stock vouchers
+    post:
+      description: "Needs inventory.voucher.manage and work at the branch. Posts at\
+        \ once. Inward lines need item, batch number, expiry (not past), MRP, optional\
+        \ cost (0 for free goods) and quantity; outward lines need an active, unexpired\
+        \ batch of the branch and a quantity it holds. Takes the next number of the\
+        \ branch's Stock voucher series. Send an Idempotency-Key."
+      operationId: createStockVoucher
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockVoucherNew"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherDetail"
+          description: Replay of an earlier post with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherDetail"
+          description: Posted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherDetail"
+          description: INVENTORY_VOUCHER_* field errors
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherDetail"
+          description: "INVENTORY_INSUFFICIENT_STOCK, TENANCY_NUMBER_SERIES_MISSING"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherDetail"
+          description: "INVENTORY_VOUCHER_EXPIRED, INVENTORY_VOUCHER_BATCH_NOT_USABLE,\
+            \ INVENTORY_VOUCHER_DUPLICATE_BATCH, INVENTORY_VOUCHER_ITEM_INACTIVE"
+      summary: Post a stock inward or outward voucher
+      tags:
+      - Stock vouchers
+  /api/v1/stock-vouchers/options:
+    get:
+      description: Needs inventory.voucher.view.
+      operationId: getStockVoucherOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherOptions"
+          description: Options
+      summary: "Branches, the inward and outward reasons and what the person may do"
+      tags:
+      - Stock vouchers
+  /api/v1/stock-vouchers/{id}:
+    get:
+      operationId: getStockVoucher
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherDetail"
+          description: The voucher; ETag = version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherDetail"
+          description: INVENTORY_VOUCHER_NOT_FOUND
+      summary: One voucher with its batches
+      tags:
+      - Stock vouchers
+  /api/v1/stock-vouchers/{id}/reverse:
+    post:
+      description: Opposite ledger rows; an inward voucher only while its stock is
+        still there. If-Match = version; the reason is 3 to 200 characters.
+      operationId: reverseStockVoucher
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockVoucherReverseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherDetail"
+          description: Reversed
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockVoucherDetail"
+          description: "INVENTORY_STOCK_ALREADY_USED, INVENTORY_VOUCHER_NOT_POSTED,\
+            \ COMMON_VERSION_CONFLICT"
+      summary: Reverse a posted voucher
+      tags:
+      - Stock vouchers
   /api/v1/stock/batches:
     get:
       description: "Batch stock (INV-01): one line per batch with its medicine and\
@@ -50807,6 +51007,196 @@ components:
           type: string
           format: uuid
         toBranchName:
+          type: string
+    StockVoucherBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    StockVoucherDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        direction:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockVoucherLine"
+        notes:
+          type: string
+        partyName:
+          type: string
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        reference:
+          type: string
+        reverseReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    StockVoucherLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mrp:
+          type: string
+        qty:
+          type: string
+        unitCost:
+          type: string
+    StockVoucherNew:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        direction:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockVoucherNewLine"
+        notes:
+          type: string
+        partyName:
+          type: string
+        reasonCode:
+          type: string
+        reference:
+          type: string
+    StockVoucherNewLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+        qty:
+          type: string
+        unitCost:
+          type: string
+    StockVoucherOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockVoucherBranch"
+        canManage:
+          type: boolean
+        inReasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        maxLines:
+          type: integer
+          format: int32
+        outReasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+    StockVoucherPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockVoucherSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    StockVoucherReverseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    StockVoucherSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        direction:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: integer
+          format: int64
+        partyName:
+          type: string
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        status:
           type: string
     StorageCondition:
       type: object

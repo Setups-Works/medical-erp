@@ -509,3 +509,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: CGST Act 2017 ss. 7, 25(4), Schedule I; CGST Rules 2017 r. 55, read at summary level, 2026-12-22.
 - Confidence: B. Nothing waits on sign-off.
 - Built as: `StockTransferService.detail`.
+
+## Stock inward / outward vouchers (IJX-01)
+
+- Answer: free goods and samples received from a company are a movement of stock at nil or no cost; stock given out as samples, own use or a donation leaves the books. Decided: the voucher only moves stock through the ledger (no accounting entry, free goods carry cost 0), expired stock can't be received, outward lines use active unexpired batches, and a reversal gives back exactly what moved. GST: goods given away free can be a supply (CGST Act s. 7 and Schedule I item 5 treat a gift above Rs 50,000 in a year to a related person as a supply; business gifts or free samples are generally addressed under input tax credit reversal s. 17(5)(h): goods disposed of by way of gift or free samples), so the ITC on samples given out may have to be reversed. That reversal is not computed here: it stays with the GST features (⚠, confirm with the tax adviser).
+- Source: CGST Act 2017 ss. 7, 17(5)(h), Schedule I, read at summary level, 2026-12-22.
+- Confidence: B for the ITC note, C for the voucher rules. Nothing waits on sign-off.
+- Built as: `StockVoucherService`.

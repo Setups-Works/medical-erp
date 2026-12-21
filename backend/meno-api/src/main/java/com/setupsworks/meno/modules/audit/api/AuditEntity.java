@@ -53,6 +53,7 @@ public enum AuditEntity {
     APPROVAL("Approval"),
     INDENT("Indent"),
     STOCK_TRANSFER("Stock transfer"),
+    STOCK_VOUCHER("Stock voucher"),
     PURCHASE_INVOICE("Purchase invoice"),
     SHORT_BOOK("Short book"),
     SUPPLIER_CLAIM("Supplier claim"),
