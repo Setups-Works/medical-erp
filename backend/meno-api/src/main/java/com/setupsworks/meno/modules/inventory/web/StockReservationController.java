@@ -40,9 +40,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Stock reservation", description = "Stock claimed for orders, held bills and by hand; available = on hand - reserved.")
 class StockReservationController {
 
+    @Schema(name = "StockReservationReserveRequest")
     record ReserveRequest(UUID branchId, UUID itemId, @Size(max = 20) String qty, @Size(max = 200) String reference, @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate expiresOn) {
     }
 
+    @Schema(name = "StockReservationReleaseRequest")
     record ReleaseRequest(@Size(max = 200) String reason) {
     }
 

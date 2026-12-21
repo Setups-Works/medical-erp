@@ -342,3 +342,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Stock aging report (INV-16)
 `/reports/stock-aging` renders `AgingScreen` with `report`: the same `GET /api/v1/stock/aging` call, same permission (`inventory.aging.view`), figures, list and CSV; only the heading differs. No new endpoint.
+
+## Quotations (POS-19)
+`/sales/quotations` is `features/quotations/components/QuotationsScreen.tsx`: list (status, branch, search), New quotation drawer (branch, optional customer via `PosCustomerPicker`, medicines with quantity and discount, valid-until, notes; Zod `packages/validation/src/quotation.ts`), and a detail sheet with the priced lines, Convert to bill (the counter's `PaymentDialog`) and Cancel (reason). Mock switch `meno.mock.quotations` = `empty` | `error`.
