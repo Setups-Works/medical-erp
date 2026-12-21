@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.sales.service;
 
+import com.setupsworks.meno.modules.party.api.CustomerDues;
 import com.setupsworks.meno.modules.pricing.api.PriceListRates;
 import com.setupsworks.meno.modules.party.api.CustomerPriceList;
 import java.math.BigDecimal;
@@ -86,6 +87,7 @@ public class SalesOrderService {
     private final SalesOrderStore store;
     private final CustomerLookup customers;
     private final CreditGate credit;
+    private final CustomerDues dues;
     private final PartyDiscounts discounts;
     private final CustomerPriceList customerPriceLists;
     private final PriceListRates priceRates;
@@ -100,7 +102,7 @@ public class SalesOrderService {
     private final SalesOrderProperties properties;
     private final Clock clock;
 
-    SalesOrderService(SalesOrderStore store, CustomerLookup customers, CreditGate credit, PartyDiscounts discounts,
+    SalesOrderService(SalesOrderStore store, CustomerLookup customers, CreditGate credit, CustomerDues dues, PartyDiscounts discounts,
             CustomerPriceList customerPriceLists, PriceListRates priceRates,
             LookupLists lookups, CatalogFacade catalog,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
@@ -108,6 +110,7 @@ public class SalesOrderService {
         this.store = store;
         this.customers = customers;
         this.credit = credit;
+        this.dues = dues;
         this.discounts = discounts;
         this.customerPriceLists = customerPriceLists;
         this.priceRates = priceRates;
@@ -304,14 +307,13 @@ public class SalesOrderService {
         activeCustomer(tenantId, order.customerId());
         // PTY-07 at the order: what they owe + their other confirmed orders + this one, against the limit. An active
         // override lets this one order through and is used up with it (and given back if this transaction fails).
-        BigDecimal outstanding = store.creditOwed(tenantId, order.customerId());
+        BigDecimal outstanding = dues.of(tenantId, order.customerId()).outstanding();
         BigDecimal promised = store.confirmedValue(tenantId, order.customerId(), id);
         CreditGate.Decision decision = credit.enforce(tenantId, order.customerId(), outstanding, promised,
                 order.subtotal(), id);
         if (!decision.allowed()) {
             throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CREDIT_LIMIT_EXCEEDED",
-                    "This takes " + order.customerName() + " over their credit limit. Ask a manager for an override"
-                            + " or reduce the order.");
+                    decision.refusal(order.customerName()) + " Ask a manager for an override or reduce the order.");
         }
         UUID userId = TenantContext.userId().orElse(null);
         store.markConfirmed(tenantId, id, decision.exposure(), decision.overrideUsed(), userId, clock.instant());
@@ -365,7 +367,7 @@ public class SalesOrderService {
         UUID tenantId = TenantContext.requireTenantId();
         CustomerRef customer = customers.find(tenantId, customerId).orElseThrow(() -> new MenoException(
                 HttpStatus.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));
-        BigDecimal outstanding = store.creditOwed(tenantId, customerId);
+        BigDecimal outstanding = dues.of(tenantId, customerId).outstanding();
         BigDecimal open = store.confirmedValue(tenantId, customerId, new UUID(0, 0));
         // The limit is read through the gate with a zero bill: it reports the effective limit (own or group's).
         CreditGate.Decision d = credit.enforce(tenantId, customerId, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,

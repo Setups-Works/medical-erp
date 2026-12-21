@@ -49,7 +49,10 @@ class SalesInvoiceServiceTest {
     private final SalesInvoiceService service = new SalesInvoiceService(store, permissions, new SalesProperties(366),
             mock(PartyDiscounts.class), mock(StockIssues.class), mock(FinancialYearLookup.class),
             mock(NumberSeriesFacade.class), mock(SettingsFacade.class), mock(AuditRecorder.class), Clock.systemUTC(),
-            mock(org.springframework.context.ApplicationEventPublisher.class));
+            mock(org.springframework.context.ApplicationEventPublisher.class),
+            mock(com.setupsworks.meno.modules.party.api.CreditGate.class),
+            mock(com.setupsworks.meno.modules.party.api.CustomerDues.class),
+            mock(com.setupsworks.meno.modules.sales.api.TenderAccounts.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);

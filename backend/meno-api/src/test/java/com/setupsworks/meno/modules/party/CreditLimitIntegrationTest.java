@@ -34,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -369,6 +370,42 @@ class CreditLimitIntegrationTest {
         call(get(BASE + "/" + customer + "/history"), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.kind == 'OVERRIDE_GRANTED')]", hasSize(3)))
                 .andExpect(jsonPath("$[?(@.kind == 'OVERRIDE_REVOKED')]", hasSize(1)));
+    }
+
+    @Test
+    void billCountAndBillAgeStopAPostedCreditInvoiceAndStandingSaysWhy() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "credrules", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "credrulesb", "items-terms");
+        Books books = books(owner);
+        UUID customer = party(owner, "CUSTOMER", "Rule Customer", "100000", 30);
+        invoice(owner, books, customer, "INV/1", LocalDate.now(IST).minusDays(40), "POSTED", "100");
+
+        String terms = BASE + "/" + customer + "/terms";
+        call(put(terms).header(HttpHeaders.IF_MATCH, version(owner, customer)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"creditLimit\":\"100000\",\"creditDays\":30,\"maxOpenBills\":1,\"maxBillAgeDays\":20,"
+                        + "\"reason\":\"Tighter terms\"}"), owner)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.maxOpenBills").value(1));
+        call(get(BASE + "/" + customer + "/standing"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.openBills").value(1)).andExpect(jsonPath("$.oldestBillDays").value(40))
+                .andExpect(jsonPath("$.warnings.length()").value(2));
+        call(get(BASE + "/" + customer + "/standing"), other).andExpect(status().isNotFound());
+
+        UUID draft = Uuids.v7();
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into sales_invoice (id, tenant_id, branch_id, company_id, fy_id, doc_no, doc_date, party_id,
+                    customer_name, payment_mode_label, status, taxable_total, grand_total, created_at, updated_at)
+                values (?, ?, ?, ?, ?, 'INV/2', current_date, ?, 'Rule Customer', 'CREDIT', 'DRAFT', 10, 10, now(), now())""",
+                draft, owner.tenantId(), books.branch(), books.company(), books.fy(), customer));
+        String post = "/api/v1/sales/invoices/" + draft + "/post";
+        call(post(post).header(HttpHeaders.IF_MATCH, "\"0\""), owner).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SALES_CREDIT_LIMIT_EXCEEDED"));
+
+        // An override lets this one bill through, rules and all.
+        call(post(BASE + "/" + customer + "/overrides").contentType(MediaType.APPLICATION_JSON)
+                .content(override("50", hours(2), "Owner approved by phone")), owner).andExpect(status().isCreated());
+        call(post(post).header(HttpHeaders.IF_MATCH, "\"0\""), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("POSTED"));
+        call(get(BASE + "/" + customer + "/overrides"), owner).andExpect(jsonPath("$[0].status").value("USED"));
     }
 
     @Test

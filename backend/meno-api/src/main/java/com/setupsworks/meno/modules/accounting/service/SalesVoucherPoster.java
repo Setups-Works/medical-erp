@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.accounting.service;
 
+import com.setupsworks.meno.modules.sales.api.TenderAccounts;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -31,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
  * output tax ledgers, the difference to Round Off. In the sale's own transaction, and once per invoice.
  */
 @Service
-class SalesVoucherPoster implements CashPosition, SaleOwed {
+class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
 
     private static final String SOURCE = "SALES_INVOICE";
     private static final String TYPE = "SALES";
@@ -121,15 +122,7 @@ class SalesVoucherPoster implements CashPosition, SaleOwed {
 
     /** Where a payment went: the cash or bank ledger of the mode, or the customer's ledger when it is owed. */
     private UUID money(UUID tenantId, SalesBookSource.Sale sale, String mode, UUID userId) {
-        String code = mode == null ? "" : mode.trim().toUpperCase(java.util.Locale.ROOT);
-        String system = "CREDIT".equals(code) ? null : vouchers.modeLedger(tenantId, code);
-        if (system == null && !"CREDIT".equals(code)) {
-            system = switch (code) {
-                case "CASH" -> "CASH";
-                case "UPI", "CARD", "WALLET" -> "CARD_UPI_CLEARING";
-                default -> sale.partyId() == null ? "CASH" : null;
-            };
-        }
+        String system = moneyLedger(tenantId, sale.partyId(), mode);
         if (system != null) {
             return vouchers.systemLedger(tenantId, system, userId, clock.instant());
         }
@@ -140,6 +133,28 @@ class SalesVoucherPoster implements CashPosition, SaleOwed {
         String name = sale.partyName() == null ? "Customer " + id.substring(20) : sale.partyName();
         return vouchers.partyLedger(tenantId, sale.partyId(), "CUS-" + id.substring(20),
                 name.length() > 120 ? name.substring(0, 120) : name, "ASSET", userId, clock.instant());
+    }
+
+    @Override
+    public boolean onAccount(UUID tenantId, UUID partyId, String paymentMode) {
+        return partyId != null && moneyLedger(tenantId, partyId, paymentMode) == null;
+    }
+
+    /** The system ledger a payment mode lands in; null when it is owed by the customer. */
+    private String moneyLedger(UUID tenantId, UUID partyId, String mode) {
+        String code = mode == null ? "" : mode.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("CREDIT".equals(code)) {
+            return null;
+        }
+        String configured = vouchers.modeLedger(tenantId, code);
+        if (configured != null) {
+            return configured;
+        }
+        return switch (code) {
+            case "CASH" -> "CASH";
+            case "UPI", "CARD", "WALLET" -> "CARD_UPI_CLEARING";
+            default -> partyId == null ? "CASH" : null;
+        };
     }
 
     private void credit(Map<UUID, BigDecimal> lines, UUID tenantId, String system, BigDecimal amount, UUID userId) {

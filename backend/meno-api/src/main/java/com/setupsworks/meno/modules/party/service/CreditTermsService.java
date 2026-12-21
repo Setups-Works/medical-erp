@@ -66,7 +66,8 @@ public class CreditTermsService {
     }
 
     @Schema(name = "CreditTerms")
-    public record CreditTerms(UUID customerId, String name, String creditLimit, Integer creditDays, long version) {
+    public record CreditTerms(UUID customerId, String name, String creditLimit, Integer creditDays, long version,
+            Integer maxOpenBills, Integer maxBillAgeDays) {
     }
 
     /**
@@ -75,11 +76,13 @@ public class CreditTermsService {
      */
     @Schema(name = "CreditHistoryEntry")
     public record HistoryEntry(UUID id, Instant at, String by, String kind, String summary, String oldLimit,
-            String newLimit, Integer oldDays, Integer newDays, String amount, String reason) {
+            String newLimit, Integer oldDays, Integer newDays, String amount, String reason, Integer oldMaxOpenBills,
+            Integer newMaxOpenBills, Integer oldMaxBillAgeDays, Integer newMaxBillAgeDays) {
     }
 
     @Transactional
-    public CreditTerms setTerms(UUID customerId, String limitText, Integer days, String reasonText, long version) {
+    public CreditTerms setTerms(UUID customerId, String limitText, Integer days, Integer maxOpenBills,
+            Integer maxBillAgeDays, String reasonText, long version) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Customer before = load(tenantId, customerId);
@@ -90,8 +93,16 @@ public class CreditTermsService {
         if (days != null && (days < 0 || days > properties.maxDays())) {
             throw bad("PARTY_CREDIT_DAYS_INVALID", "Enter credit days from 0 to " + properties.maxDays() + ".");
         }
+        if (maxOpenBills != null && (maxOpenBills < 1 || maxOpenBills > 1000)) {
+            throw bad("PARTY_CREDIT_OPEN_BILLS_INVALID", "Enter the most open bills from 1 to 1000, or leave it empty.");
+        }
+        if (maxBillAgeDays != null && (maxBillAgeDays < 1 || maxBillAgeDays > 3660)) {
+            throw bad("PARTY_CREDIT_BILL_AGE_INVALID", "Enter the oldest bill age from 1 to 3660 days, or leave it empty.");
+        }
         String reason = reason(reasonText);
-        boolean same = same(before.creditLimit(), limit) && java.util.Objects.equals(before.creditDays(), days);
+        boolean same = same(before.creditLimit(), limit) && java.util.Objects.equals(before.creditDays(), days)
+                && java.util.Objects.equals(before.maxOpenBills(), maxOpenBills)
+                && java.util.Objects.equals(before.maxBillAgeDays(), maxBillAgeDays);
         if (same) {
             // Nothing to change: no new version, no audit entry (but a stale version is still a conflict).
             if (before.version() != version) {
@@ -99,7 +110,7 @@ public class CreditTermsService {
             }
             return view(before);
         }
-        if (!store.setTerms(tenantId, customerId, limit, days, version, TenantContext.userId().orElse(null),
+        if (!store.setTerms(tenantId, customerId, limit, days, maxOpenBills, maxBillAgeDays, version, TenantContext.userId().orElse(null),
                 clock.instant())) {
             throw CustomerGroupService.conflict();
         }
@@ -109,7 +120,7 @@ public class CreditTermsService {
         now.put("kind", "TERMS_CHANGED");
         now.put("reason", reason);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.CUSTOMER_CREDIT, customerId,
-                "Changed the credit limit or credit days of " + after.name()).before(was).after(now));
+                "Changed the credit terms of " + after.name()).before(was).after(now));
         return view(after);
     }
 
@@ -125,7 +136,8 @@ public class CreditTermsService {
             String kind = now.get("kind") == null ? "TERMS_CHANGED" : String.valueOf(now.get("kind"));
             return new HistoryEntry(e.id(), e.at(), e.userName(), kind, e.summary(), text(was.get("creditLimit")),
                     text(now.get("creditLimit")), days(was.get("creditDays")), days(now.get("creditDays")),
-                    text(now.get("amount")), text(now.get("reason")));
+                    text(now.get("amount")), text(now.get("reason")), days(was.get("maxOpenBills")),
+                    days(now.get("maxOpenBills")), days(was.get("maxBillAgeDays")), days(now.get("maxBillAgeDays")));
         }).toList();
     }
 
@@ -168,13 +180,16 @@ public class CreditTermsService {
     }
 
     private static CreditTerms view(Customer c) {
-        return new CreditTerms(c.id(), c.name(), text(c.creditLimit()), c.creditDays(), c.version());
+        return new CreditTerms(c.id(), c.name(), text(c.creditLimit()), c.creditDays(), c.version(), c.maxOpenBills(),
+                c.maxBillAgeDays());
     }
 
     private static Map<String, Object> terms(Customer c) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("creditLimit", text(c.creditLimit()));
         m.put("creditDays", c.creditDays());
+        m.put("maxOpenBills", c.maxOpenBills());
+        m.put("maxBillAgeDays", c.maxBillAgeDays());
         return m;
     }
 

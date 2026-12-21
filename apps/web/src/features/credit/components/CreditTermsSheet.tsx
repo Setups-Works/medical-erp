@@ -14,6 +14,8 @@ type FieldName = keyof CreditTermsForm;
 const FIELD_FOR_CODE: Partial<Record<string, FieldName>> = {
   PARTY_CREDIT_LIMIT_INVALID: "creditLimit",
   PARTY_CREDIT_DAYS_INVALID: "creditDays",
+  PARTY_CREDIT_OPEN_BILLS_INVALID: "maxOpenBills",
+  PARTY_CREDIT_BILL_AGE_INVALID: "maxBillAgeDays",
   PARTY_CREDIT_REASON_INVALID: "reason",
 };
 const CONFLICT = "Someone else changed this customer just now. The list has been refreshed; close this and try again.";
@@ -26,21 +28,21 @@ const CONFLICT = "Someone else changed this customer just now. The list has been
 export function CreditTermsSheet({ row, open, onOpenChange }: { row: CreditListRow | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const save = useSetCreditTerms();
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<CreditTermsForm, unknown, CreditTermsValues>({ resolver: zodResolver(creditTermsForm), defaultValues: { creditLimit: "", creditDays: "", reason: "" } });
+  const form = useForm<CreditTermsForm, unknown, CreditTermsValues>({ resolver: zodResolver(creditTermsForm), defaultValues: { creditLimit: "", creditDays: "", maxOpenBills: "", maxBillAgeDays: "", reason: "" } });
   const { errors, isSubmitting } = form.formState;
   const reason = form.watch("reason");
 
   useEffect(() => {
     if (!open || !row) return;
     setFormError(null);
-    form.reset({ creditLimit: moneyInput(row.ownCreditLimit), creditDays: row.ownCreditDays == null ? "" : String(row.ownCreditDays), reason: "" });
+    form.reset({ creditLimit: moneyInput(row.ownCreditLimit), creditDays: row.ownCreditDays == null ? "" : String(row.ownCreditDays), maxOpenBills: row.maxOpenBills == null ? "" : String(row.maxOpenBills), maxBillAgeDays: row.maxBillAgeDays == null ? "" : String(row.maxBillAgeDays), reason: "" });
   }, [open, row, form]);
 
   const onSubmit = form.handleSubmit(async (v) => {
     if (!row?.id) return;
     setFormError(null);
     try {
-      await save.mutateAsync({ id: row.id, version: row.version ?? 0, body: { creditLimit: v.creditLimit, creditDays: v.creditDays === "" ? undefined : Number(v.creditDays), reason: v.reason } });
+      await save.mutateAsync({ id: row.id, version: row.version ?? 0, body: { creditLimit: v.creditLimit, creditDays: v.creditDays === "" ? undefined : Number(v.creditDays), maxOpenBills: v.maxOpenBills === "" ? undefined : Number(v.maxOpenBills), maxBillAgeDays: v.maxBillAgeDays === "" ? undefined : Number(v.maxBillAgeDays), reason: v.reason } });
       onOpenChange(false);
     } catch (e) {
       if (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT") setFormError(CONFLICT);
@@ -49,7 +51,7 @@ export function CreditTermsSheet({ row, open, onOpenChange }: { row: CreditListR
   });
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !isSubmitting && onOpenChange(o)} title={row ? `Credit terms: ${row.name}` : "Credit terms"} description="The most this customer may owe, and how long they have to pay.">
+    <Sheet open={open} onOpenChange={(o) => !isSubmitting && onOpenChange(o)} title={row ? `Credit terms: ${row.name}` : "Credit terms"} description="The most this customer may owe, and how long they have to pay, and the bill rules.">
       {row && (
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3" data-testid="credit-terms-form">
           {formError && <Callout tone="critical">{formError}</Callout>}
@@ -68,7 +70,7 @@ export function CreditTermsSheet({ row, open, onOpenChange }: { row: CreditListR
               <span>
                 Group <span className="font-medium text-ink">{row.groupName}</span>: empty values use the group&rsquo;s terms.
               </span>
-              <Button type="button" variant="outline" size="sm" onClick={() => form.reset({ creditLimit: "", creditDays: "", reason: form.getValues("reason") })} data-testid="credit-use-group">
+              <Button type="button" variant="outline" size="sm" onClick={() => form.reset({ ...form.getValues(), creditLimit: "", creditDays: "", reason: form.getValues("reason") })} data-testid="credit-use-group">
                 Use group&rsquo;s terms
               </Button>
             </div>
@@ -78,6 +80,12 @@ export function CreditTermsSheet({ row, open, onOpenChange }: { row: CreditListR
           </Field>
           <Field label="Credit days" error={errors.creditDays?.message} hint={`0 to ${CREDIT_DAYS_MAX}. Leave empty for ${row.groupName ? "the group's days" : "none"}.`} optional>
             <Input inputMode="numeric" autoComplete="off" maxLength={3} className="font-mono" {...form.register("creditDays")} data-testid="credit-days" />
+          </Field>
+          <Field label="Most open bills" error={errors.maxOpenBills?.message} hint="A new credit bill stops once this many are unpaid. Leave empty to not check." optional>
+            <Input inputMode="numeric" autoComplete="off" maxLength={4} className="font-mono" {...form.register("maxOpenBills")} data-testid="credit-max-bills" />
+          </Field>
+          <Field label="Oldest bill age in days" error={errors.maxBillAgeDays?.message} hint="A new credit bill stops while an unpaid bill is older than this. Leave empty to not check." optional>
+            <Input inputMode="numeric" autoComplete="off" maxLength={4} className="font-mono" {...form.register("maxBillAgeDays")} data-testid="credit-max-age" />
           </Field>
           <Field label="Reason" error={errors.reason?.message} hint={`${reason?.length ?? 0} / ${CREDIT_REASON_MAX}. Kept in the history.`} required>
             <Textarea rows={3} maxLength={CREDIT_REASON_MAX} {...form.register("reason")} data-testid="credit-reason" />

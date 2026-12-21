@@ -16,6 +16,7 @@ import { useCustomers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
+import { CreditStandingNote } from "@/features/credit/components/CreditStandingNote";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { fetchCustomerRate, useCreateSalesOrder, useCustomerTerms, useSalesOrderOptions } from "../queries";
@@ -211,6 +212,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
                   Change
                 </Button>
               </div>
+              <CreditStandingNote customerId={customer?.id ?? ""} />
               {t && (
                 <p className="text-[12.5px] text-ink-3" data-testid="so-terms">
                   {t.creditLimit ? `Credit limit ${formatMoney(t.creditLimit)}, owes ${formatMoney(t.outstanding)}, other confirmed orders ${formatMoney(t.openOrders)}, available ${formatMoney(t.available)}.` : "No credit limit is set, so the credit check does not apply."}

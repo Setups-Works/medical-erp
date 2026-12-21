@@ -52,6 +52,8 @@ class CreditController {
     record TermsRequest(
             @Size(max = 20) @Pattern(regexp = "^$|^\\d{1,12}(\\.\\d{1,2})?$", message = LIMIT_MESSAGE) String creditLimit,
             @Min(value = 0, message = "Enter credit days from 0 to 365.") Integer creditDays,
+            @Min(1) @jakarta.validation.constraints.Max(1000) Integer maxOpenBills,
+            @Min(1) @jakarta.validation.constraints.Max(3660) Integer maxBillAgeDays,
             @NotBlank(message = "Give a reason of 3 to 200 characters.")
             @Size(min = 3, max = 200, message = "Give a reason of 3 to 200 characters.") String reason) {
     }
@@ -86,9 +88,21 @@ class CreditController {
     ResponseEntity<CreditTerms> setTerms(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody TermsRequest r) {
-        CreditTerms saved = terms.setTerms(id, r.creditLimit(), r.creditDays(), r.reason(),
+        CreditTerms saved = terms.setTerms(id, r.creditLimit(), r.creditDays(), r.maxOpenBills(),
+                r.maxBillAgeDays(), r.reason(),
                 Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(saved.version())).body(saved);
+    }
+
+    @Operation(operationId = "getCustomerCreditStanding", summary = "Where a customer stands against their credit rules",
+            description = "For billing screens: outstanding, open bills, oldest bill age, average payment days and "
+                    + "what would stop a credit bill. party.outstanding.view, sales.order.manage or sales.invoice.create.")
+    @ApiResponse(responseCode = "200", description = "The standing")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND")
+    @GetMapping("/{id}/standing")
+    CreditOverrideService.Standing standing(@PathVariable UUID id) {
+        return overrides.standing(id);
     }
 
     @Operation(operationId = "getCustomerCreditHistory", summary = "Who changed a customer's credit terms, and overrides",

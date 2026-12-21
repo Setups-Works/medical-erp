@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.party.service;
 
+import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
+import com.setupsworks.meno.modules.party.api.CustomerDues;
+import com.setupsworks.meno.common.money.CreditRules;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -19,7 +22,6 @@ import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditPeople;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.party.api.CreditGate;
-import com.setupsworks.meno.modules.party.api.CreditPolicy;
 import com.setupsworks.meno.modules.party.repository.CreditStore;
 import com.setupsworks.meno.modules.party.repository.CreditStore.Customer;
 import com.setupsworks.meno.modules.party.repository.CreditStore.OverrideRow;
@@ -54,9 +56,14 @@ public class CreditOverrideService implements CreditGate {
     private final AuditRecorder audit;
     private final AuditPeople people;
     private final Clock clock;
+    private final CustomerDues dues;
+    private final SettingsFacade settings;
 
     CreditOverrideService(CreditStore store, CreditProperties properties, PermissionChecker permissions,
-            AuditRecorder audit, AuditPeople people, Clock clock) {
+            AuditRecorder audit, AuditPeople people, Clock clock,
+            CustomerDues dues, SettingsFacade settings) {
+        this.dues = dues;
+        this.settings = settings;
         this.store = store;
         this.properties = properties;
         this.permissions = permissions;
@@ -80,9 +87,11 @@ public class CreditOverrideService implements CreditGate {
         if (customer.merged()) {
             throw PartyMergeService.merged();
         }
-        if (customer.effective().limit() == null) {
+        // Credit days alone stop nothing unless the business blocks on overdue bills.
+        if (customer.effective().limit() == null && customer.maxOpenBills() == null
+                && customer.maxBillAgeDays() == null && !blocksOnOverdue(customer)) {
             throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_CREDIT_NO_LIMIT",
-                    "This customer has no credit limit, so there is nothing to override.");
+                    "This customer has no credit rule, so there is nothing to override.");
         }
         BigDecimal amount = amount(amountText);
         String reason = CreditTermsService.reason(reasonText);
@@ -147,20 +156,22 @@ public class CreditOverrideService implements CreditGate {
     @Transactional
     public Decision enforce(UUID tenantId, UUID customerId, BigDecimal outstanding, BigDecimal unposted,
             BigDecimal bill, UUID documentId) {
-        Optional<Customer> found = store.customer(tenantId, customerId);
+        Customer customer = store.customer(tenantId, customerId).orElse(null);
         // PTY-12: the customer's own limit, else their group's.
-        BigDecimal limit = found.map(c -> c.effective().limit()).orElse(null);
-        if (limit == null) {
-            return new Decision(true, false, scale(outstanding.add(unposted).add(bill)), null);
+        BigDecimal limit = customer == null ? null : customer.effective().limit();
+        BigDecimal exposure = outstanding.add(unposted).add(bill);
+        BigDecimal shown = limit == null ? null : scale(limit);
+        if (customer == null || bill.signum() == 0) {
+            return new Decision(true, false, scale(exposure), shown, List.of());
         }
-        CreditPolicy.Result check = CreditPolicy.check(outstanding, unposted, bill, limit);
-        if (check.withinLimit()) {
-            return new Decision(true, false, check.exposure(), scale(limit));
+        List<CreditRules.Breach> broken = breaches(tenantId, customer, exposure);
+        if (broken.isEmpty()) {
+            return new Decision(true, false, scale(exposure), shown, broken);
         }
         Optional<OverrideRow> used = store.consume(tenantId, customerId, bill, documentId,
                 TenantContext.userId().orElse(null), clock.instant());
         if (used.isEmpty()) {
-            return new Decision(false, false, check.exposure(), scale(limit));
+            return new Decision(false, false, scale(exposure), shown, broken);
         }
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("kind", "OVERRIDE_USED");
@@ -169,8 +180,8 @@ public class CreditOverrideService implements CreditGate {
         after.put("documentId", documentId == null ? null : documentId.toString());
         after.put("reason", used.get().reason());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.CUSTOMER_CREDIT, customerId,
-                "A bill went above the credit limit of " + found.get().name() + " on an override").after(after));
-        return new Decision(true, true, check.exposure(), scale(limit));
+                "A bill went past the credit rules of " + customer.name() + " on an override").after(after));
+        return new Decision(true, true, scale(exposure), shown, broken);
     }
 
     @Override
@@ -178,6 +189,47 @@ public class CreditOverrideService implements CreditGate {
     public Optional<ActiveOverride> activeOverride(UUID tenantId, UUID customerId) {
         return Optional.ofNullable(store.live(tenantId, List.of(customerId)).get(customerId))
                 .map(o -> new ActiveOverride(o.id(), o.amount(), o.validUntil(), o.reason()));
+    }
+
+    /** Where a customer stands against their credit rules, for the billing screens. */
+    @Schema(name = "CreditStanding")
+    public record Standing(String outstanding, String overdue, String creditLimit, Integer creditDays, int openBills,
+            Integer maxOpenBills, Long oldestBillDays, Integer maxBillAgeDays, Integer averagePaymentDays,
+            List<String> warnings, String overrideAmount, Instant overrideUntil) {
+    }
+
+    @Transactional(readOnly = true)
+    public Standing standing(UUID customerId) {
+        if (!permissions.has(CreditTermsService.VIEW) && !permissions.has("sales.order.manage")
+                && !permissions.has("sales.invoice.create")) {
+            permissions.require(CreditTermsService.VIEW);
+        }
+        UUID tenantId = TenantContext.requireTenantId();
+        Customer c = store.customer(tenantId, customerId).orElseThrow(CreditTermsService::notFound);
+        CustomerDues.Dues d = dues.of(tenantId, customerId);
+        var terms = c.effective();
+        List<String> warnings = CreditRules.breaches(terms.limit(), d.outstanding(), blocksOnOverdue(c),
+                d.overdue(), c.maxOpenBills(), d.openBills(), c.maxBillAgeDays(), d.oldestBillDays()).stream()
+                .map(b -> "Customer is " + b.words() + ".").toList();
+        OverrideRow live = store.live(tenantId, List.of(customerId)).get(customerId);
+        return new Standing(CreditTermsService.text(d.outstanding()), CreditTermsService.text(d.overdue()),
+                CreditTermsService.text(terms.limit()), terms.days(), d.openBills(), c.maxOpenBills(),
+                d.oldestBillDays(), c.maxBillAgeDays(), d.averagePaymentDays(), warnings,
+                live == null ? null : CreditTermsService.text(live.amount()), live == null ? null : live.validUntil());
+    }
+
+    private boolean blocksOnOverdue(Customer c) {
+        return c.effective().days() != null && settings.flag("credit.block_on_overdue");
+    }
+
+    /** The dues are only read when a rule beyond the value limit applies. */
+    private List<CreditRules.Breach> breaches(UUID tenantId, Customer c, BigDecimal exposure) {
+        boolean overdue = blocksOnOverdue(c);
+        CustomerDues.Dues d = overdue || c.maxOpenBills() != null || c.maxBillAgeDays() != null
+                ? dues.of(tenantId, c.id()) : null;
+        return CreditRules.breaches(c.effective().limit(), exposure, overdue,
+                d == null ? BigDecimal.ZERO : d.overdue(), c.maxOpenBills(), d == null ? 0 : d.openBills(),
+                c.maxBillAgeDays(), d == null ? null : d.oldestBillDays());
     }
 
     // ---------------------------------------------------------------- helpers
