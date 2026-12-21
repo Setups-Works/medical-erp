@@ -294,3 +294,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Account statements (PTY-13)
 `/masters/customers/statement?id=` and `/masters/suppliers/statement?id=` are `features/party/components/StatementScreen.tsx`: period filter, summary from the ledger, Download PDF (`api.download`), Send by Email / WhatsApp with the reason shown when a channel is blocked, and the list of past sends. Linked from the party details pages ("Statement"). Mock switch `meno.mock.statement` = `optin` | `nomail`.
+
+## Indents (PUR-20)
+`/purchase/indents` is `features/indents/components/IndentsScreen.tsx`: status per outlet, the list, a new / changed draft (`IndentFormSheet`, with "Fill from min / max"), one indent (`IndentDetailSheet`: submit, cancel, receive a transfer sent for a line) and, with `purchase.indent.consolidate`, the Head office tab (`ConsolidationPanel`: tick lines, put them on a purchase order with a rate each, send one outlet's lines from the warehouse, decline with a reason). Zod: `packages/validation/src/indent.ts`. Mock switch `meno.mock.indents` = `empty`.

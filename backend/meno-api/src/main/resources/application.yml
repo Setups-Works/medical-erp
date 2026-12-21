@@ -201,6 +201,11 @@ meno:
     terms-version: ${MENO_SIGNUP_TERMS_VERSION:draft-2026-11}
 
   purchase:
+    # Chain indents (PUR-20): most medicines on an indent, how many min / max suggestions one request lists, how far ahead a need-by date may be.
+    indent:
+      max-lines: ${MENO_INDENT_MAX_LINES:200}
+      suggestion-limit: ${MENO_INDENT_SUGGESTION_LIMIT:200}
+      max-needed-by-days: ${MENO_INDENT_MAX_NEEDED_BY_DAYS:60}
     # Emailed supplier bills (PUR-21). Off until both are set; the mail provider for the domain posts each message.
     inbox:
       domain: ${MENO_PURCHASE_INBOX_DOMAIN:}

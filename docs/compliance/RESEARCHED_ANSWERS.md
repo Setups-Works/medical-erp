@@ -475,3 +475,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: WhatsApp Business Platform policy (template messages, opt-in) and DPDP Act 2023 ss. 4 to 6 read at summary level, 2026-12-22; the 5,000-entry and `Rs` choices have no official source.
 - Confidence: B for the opt-in rule (consistent sources), C for the limits. Configuration `meno.reporting.statement.*`; WhatsApp stays off until the business sets up a provider (`meno.whatsapp.provider`).
 - Built as: `StatementService`, `StatementProperties`.
+
+## Chain indents and branch stock transfers (PUR-20, INV-08 core)
+
+- Answer: no statute defines an indent. Decided: an outlet's indent is internal (no GST); each line is handled once, by purchase order, transfer or decline; stock moves between branches of one business only as ledger rows (TRANSFER_OUT / TRANSFER_IN), earliest expiry first, never expired, blocked or recalled batches; a transfer may send less than asked, never more. A transfer between two GST registrations of the same person is a supply that needs a tax invoice or delivery challan (CGST Act s. 25(4) and Schedule I item 2 treat distinct-registration branches as distinct persons; same-registration branches inside one state are not a supply). That statutory document is NOT built here and the transfer carries no tax: it is for the Stock transfer page (INV-08), where the rule stays ⚠ until confirmed.
+- Source: CGST Act 2017 s. 25(4), Schedule I (read at summary level, 2026-12-22); the min / max suggestion and the 60-day need-by window have no official source.
+- Confidence: C (builder's decision) for the operational rules, B for the GST note. Configuration `meno.purchase.indent.*`; nothing waits on sign-off.
+- Built as: `IndentService`, `StockTransferService`.
