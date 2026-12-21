@@ -409,6 +409,30 @@ class CreditLimitIntegrationTest {
     }
 
     @Test
+    void theNewLimitsRejectOutOfRangeValuesAndOverdueBlocksOnlyWhenTheBusinessTurnsItOn() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "credovd", "items-terms");
+        Books books = books(owner);
+        UUID customer = party(owner, "CUSTOMER", "Late Customer", "100000", 30);
+        invoice(owner, books, customer, "INV/1", LocalDate.now(IST).minusDays(40), "POSTED", "100");
+
+        for (String bad : new String[] { "\"maxOpenBills\":0", "\"maxOpenBills\":1001", "\"maxBillAgeDays\":0",
+                "\"maxBillAgeDays\":3661" }) {
+            call(put(BASE + "/" + customer + "/terms").header(HttpHeaders.IF_MATCH, version(owner, customer))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"creditLimit\":\"100000\"," + bad + ",\"reason\":\"Valid reason\"}"), owner)
+                    .andExpect(status().isBadRequest());
+        }
+
+        call(get(BASE + "/" + customer + "/standing"), owner).andExpect(jsonPath("$.warnings.length()").value(0));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'credit.block_on_overdue', 'true', now())",
+                owner.tenantId()));
+        call(get(BASE + "/" + customer + "/standing"), owner)
+                .andExpect(jsonPath("$.warnings[0]").value("Customer is overdue on earlier bills."));
+        assertThat(enforce(owner, customer, "100", "0", "10", Uuids.v7()).allowed()).isFalse();
+    }
+
+    @Test
     void theCreditGateLetsOneBillThroughOnAnOverrideAndUsesItUp() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "credgate", "items-terms");
         UUID customer = party(owner, "CUSTOMER", "Gate Customer", "1000", 30);
