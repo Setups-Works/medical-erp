@@ -441,3 +441,17 @@ export const useRecalls = (filter: RecallFilter, page: number) =>
     queryFn: () => api.get("/api/v1/stock/batches/recalls", { query: { ...filter, page, size: RECALL_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
   });
+
+// ---------------------------------------------------------------- dead and slow-moving stock (INV-13)
+
+export const NON_MOVING_PAGE_SIZE = 25;
+export type NonMovingFilter = { q?: string; branchId?: string; class?: string; deadDays?: string; coverDays?: string };
+
+/** One page of stock that is not selling, with the count and value of each class over the other filters. */
+export function useNonMoving(filter: NonMovingFilter, page: number) {
+  return useQuery({
+    queryKey: keys.inventory.nonMoving(filter, page),
+    queryFn: () => api.get("/api/v1/stock/non-moving", { query: { ...filter, deadDays: filter.deadDays ? Number(filter.deadDays) : undefined, coverDays: filter.coverDays ? Number(filter.coverDays) : undefined, page, size: NON_MOVING_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}

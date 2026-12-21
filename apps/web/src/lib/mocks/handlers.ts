@@ -4759,6 +4759,35 @@ function lowStockLines() {
     })
     .sort((a, b) => Number(b.state === "OUT") - Number(a.state === "OUT") || a.itemName.localeCompare(b.itemName));
 }
+// ---- non-moving stock (INV-13): fixed rows, filtered like the API.
+const NON_MOVING_ROWS = [
+  { itemId: "00000000-0000-4000-8000-0000000000d1", itemCode: "MED-9001", itemName: "Old Cough Syrup", branchId: MOCK_BRANCH_MAIN, classification: "DEAD", onHand: "40", value: "1200.00", daysHeld: 400, daysSinceLastSale: 260, soldInWindow: "0" },
+  { itemId: "00000000-0000-4000-8000-0000000000d2", itemCode: "MED-9002", itemName: "Slow Vitamin C", branchId: MOCK_BRANCH_MAIN, classification: "SLOW", onHand: "100", value: "800.00", daysHeld: 300, daysSinceLastSale: 5, soldInWindow: "45", daysOfCover: "200" },
+];
+const nonMovingHandlers = [
+  http.get(`${API}/stock/non-moving`, (info) => {
+    if (wantsCsv(info.request)) return undefined; // the CSV handler answers
+    return withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.nonmoving.view")) return denied();
+      if (mockSwitch("meno.mock.nonmoving", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const cls = p.get("class");
+      if (cls && cls !== "DEAD" && cls !== "SLOW") return invalid("INVENTORY_NONMOVING_CLASS_INVALID", "Class must be DEAD or SLOW.");
+      for (const [k, min, max] of [["deadDays", 30, 1095], ["coverDays", 30, 3650]] as const) {
+        const v = p.get(k);
+        if (v !== null && (Number(v) < min || Number(v) > max)) return invalid("INVENTORY_NONMOVING_THRESHOLD_INVALID", "Days without a sale: 30 to 1095. Days of cover: 30 to 3650.");
+      }
+      const branchId = p.get("branchId");
+      const base = (mockSwitch("meno.mock.nonmoving", "empty") ? [] : NON_MOVING_ROWS).filter((r) => (!q || `${r.itemName} ${r.itemCode}`.toLowerCase().includes(q)) && (!branchId || r.branchId === branchId));
+      const shown = base.filter((r) => !cls || r.classification === cls).map((r) => ({ ...r, branchName: MOCK_BRANCH_NAMES[r.branchId], nearestExpiry: "2027-12-31" }));
+      const total = (c: string) => ({ rows: base.filter((r) => r.classification === c).length, value: base.filter((r) => r.classification === c).reduce((n, r) => n + Number(r.value), 0).toFixed(2) });
+      return HttpResponse.json({ ...pageOf(shown, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), dead: total("DEAD"), slow: total("SLOW"), deadDays: Number(p.get("deadDays") ?? 180), slowWindowDays: 90, slowCoverDays: Number(p.get("coverDays") ?? 180) });
+    })(info);
+  }),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -5303,6 +5332,7 @@ const STOCK_DOWNLOADS: { path: string; permission: string; name: string }[] = [
   { path: "/stock/expiry/suppliers", permission: "inventory.stock.view", name: "stock-expiry-suppliers-30-20261213.csv" },
   { path: "/stock/low-stock", permission: "inventory.lowstock.view", name: "low-stock-20261213.csv" },
   { path: "/stock/valuation", permission: "inventory.valuation.view", name: "stock-valuation-20261213.csv" },
+  { path: "/stock/non-moving", permission: "inventory.nonmoving.view", name: "non-moving-stock-20261213.csv" },
 ];
 const reportExportHandlers = [
   ...EXPORTS.map((e) =>
@@ -13344,6 +13374,7 @@ export const builtHandlers = [
   ...batchCategoryHandlers,
   ...bundleHandlers,
   ...lowStockHandlers,
+  ...nonMovingHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,

@@ -444,6 +444,51 @@ class IndentIntegrationTest {
         mvc.perform(get(url)).andExpect(status().isUnauthorized());
     }
 
+    /** INV-13: dead and slow stock with its value; new stock and fast sellers are left out; branch scope, CSV, cross-tenant, permissions. */
+    @SuppressWarnings("unchecked")
+    @Test
+    void deadAndSlowStockAreListedWithTheirValueAndNewOrFastStockIsNot() throws Exception {
+        World w = world("indnm");
+        SignedUp o = w.owner();
+        String url = "/api/v1/stock/non-moving";
+        UUID fast = item(o, "Test Fast Syrup", true);
+        UUID fresh = item(o, "Test Fresh Drops", true);
+        stock(o, w.outletA(), w.paracetamol(), "D-1", 300, "100");      // cost 30 each = 3000, never sold
+        UUID sBatch = stock(o, w.outletA(), w.cetirizine(), "S-1", 300, "100");
+        UUID fBatch = stock(o, w.outletA(), fast, "F-1", 300, "10");
+        stock(o, w.outletA(), fresh, "N-1", 300, "50");                  // arrived today, never sold: not dead yet
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update batch set created_at = now() - interval '400 days' where batch_no in ('D-1', 'S-1', 'F-1')"));
+        sale(o, w.outletA(), sBatch, "90");     // 1 a day over the 90-day window: 100 days of cover
+        sale(o, w.outletA(), fBatch, "90");     // 10 units left at 1 a day: 10 days of cover
+
+        String res = get1(o.bearer(), url).andExpect(status().isOk()).andExpect(jsonPath("$.deadDays").value(180)).andExpect(jsonPath("$.dead.rows").value(1))
+                .andExpect(jsonPath("$.dead.value").value("3000.00")).andExpect(jsonPath("$.slow.rows").value(0)).andExpect(jsonPath("$.totalItems").value(1)).andReturn().getResponse().getContentAsString();
+        assertThat((List<String>) JsonPath.read(res, "$.items[*].itemName")).containsExactly("Test Paracetamol 500");
+        assertThat((String) JsonPath.read(res, "$.items[0].classification")).isEqualTo("DEAD");
+        assertThat((String) JsonPath.read(res, "$.items[0].value")).isEqualTo("3000.00");
+        // A tighter cover makes the 100-day seller slow; the 10-day seller never is.
+        String slowRes = get1(o.bearer(), url + "?coverDays=60").andExpect(jsonPath("$.slow.rows").value(1)).andExpect(jsonPath("$.totalItems").value(2)).andReturn().getResponse().getContentAsString();
+        assertThat((List<String>) JsonPath.read(slowRes, "$.items[?(@.classification=='SLOW')].itemName")).containsExactly("Test Cetirizine 10");
+        assertThat((List<String>) JsonPath.read(slowRes, "$.items[?(@.classification=='SLOW')].daysOfCover")).containsExactly("100");
+        get1(o.bearer(), url + "?coverDays=60&class=SLOW").andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.dead.rows").value(1));
+        get1(o.bearer(), url + "?q=cetiri&coverDays=60").andExpect(jsonPath("$.totalItems").value(1));
+        get1(o.bearer(), url + "?class=NOPE").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVENTORY_NONMOVING_CLASS_INVALID"));
+        get1(o.bearer(), url + "?deadDays=5").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVENTORY_NONMOVING_THRESHOLD_INVALID"));
+        get1(o.bearer(), url + "?q=a").andExpect(status().isBadRequest());
+        // Branch scope.
+        get1(w.managerA(), url).andExpect(jsonPath("$.totalItems").value(1));
+        get1(w.managerB(), url).andExpect(jsonPath("$.totalItems").value(0));
+        get1(w.managerB(), url + "?branchId=" + w.outletA()).andExpect(status().isNotFound());
+        // CSV with the same filter.
+        String csv = mvc.perform(get(url + "?coverDays=60").header("Authorization", o.bearer()).header("Accept", "text/csv")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(csv).contains("Medicine code").contains("Test Paracetamol 500").contains("DEAD").contains("Test Cetirizine 10");
+        // Other businesses and the wrong roles.
+        World other = world("indnm2");
+        get1(other.owner().bearer(), url).andExpect(jsonPath("$.totalItems").value(0));
+        get1(staff(o, "BILLING_OPERATOR", w.outletA()), url).andExpect(status().isForbidden());
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+
     private void sale(SignedUp who, UUID branch, UUID batch, String qty) {
         TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
                 insert into inventory_movement (id, tenant_id, branch_id, batch_id, qty_change, movement_type, occurred_at, created_at)

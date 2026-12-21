@@ -196,6 +196,7 @@ export type ReportExportPath =
   | "/api/v1/stock/expiry"
   | "/api/v1/stock/expiry/suppliers"
   | "/api/v1/stock/low-stock"
+  | "/api/v1/stock/non-moving"
   | "/api/v1/stock/valuation";
 
 export type ReportExportRequest = {
