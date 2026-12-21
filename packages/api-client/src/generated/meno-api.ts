@@ -20165,6 +20165,7 @@ export interface components {
             canManage?: boolean;
             current?: components["schemas"]["SubscriptionCurrent"];
             edition?: string;
+            meters?: components["schemas"]["SubscriptionMeter"][];
             plans?: components["schemas"]["SubscriptionPlanChoice"][];
             trial?: components["schemas"]["SubscriptionTrialPolicy"];
             usage?: components["schemas"]["SubscriptionUsage"];
@@ -20194,6 +20195,15 @@ export interface components {
             trial?: boolean;
             /** Format: int64 */
             version?: number;
+        };
+        SubscriptionMeter: {
+            enforced?: boolean;
+            key?: string;
+            level?: string;
+            /** Format: int32 */
+            limit?: number;
+            /** Format: int64 */
+            used?: number;
         };
         SubscriptionPlanChoice: {
             code?: string;
@@ -20230,6 +20240,10 @@ export interface components {
         SubscriptionUsage: {
             /** Format: int64 */
             branches?: number;
+            /** Format: int64 */
+            devices?: number;
+            /** Format: int64 */
+            invoicesThisMonth?: number;
             /** Format: int64 */
             users?: number;
         };

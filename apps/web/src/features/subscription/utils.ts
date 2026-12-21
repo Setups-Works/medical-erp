@@ -36,3 +36,17 @@ export function retryAfterSeconds(error: unknown): number | undefined {
   const n = error.problem.retryAfterSeconds;
   return typeof n === "number" && n > 0 ? n : undefined;
 }
+
+const METER_LABEL: Record<string, { label: string; stops: string }> = {
+  USERS: { label: "People", stops: "New people can't be added past the limit." },
+  BRANCHES: { label: "Branches", stops: "New branches can't be added past the limit." },
+  DEVICES: { label: "Devices", stops: "Shown for your information; not blocked." },
+  INVOICES: { label: "Bills this month", stops: "Shown for your information; billing is never blocked." },
+};
+
+/** Name and one-line rule for a usage bar (PLT-14). */
+export const meterInfo = (key: string | undefined) => METER_LABEL[key ?? ""] ?? { label: key ?? "", stops: "" };
+
+/** How full a bar is, 0 to 100; no limit shows an empty bar. */
+export const meterPercent = (used: number | undefined, limit: number | null | undefined) =>
+  limit == null || limit <= 0 ? (used ? 100 : 0) : Math.min(100, Math.round(((used ?? 0) / limit) * 100));
