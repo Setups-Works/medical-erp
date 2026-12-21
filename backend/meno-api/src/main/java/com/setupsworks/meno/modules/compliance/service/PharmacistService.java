@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -50,6 +51,7 @@ public class PharmacistService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+
 
     PharmacistService(PharmacistStore store, TenantFacade tenants, BranchDirectory branches,
             PharmacistProperties props, PermissionChecker permissions, AuditRecorder audit, Clock clock) {

@@ -102,14 +102,14 @@ class LedgerOpeningImportHandler implements ImportHandler {
         if (code == null || !CODE.matcher(code).matches()) {
             errors.add(new RowError("code", "ACCOUNTING_LEDGER_CODE_INVALID",
                     "Enter a code of up to 20 letters, digits or . _ / - ."));
-        } else if (store.codeTaken(tenantId, code)) {
+        } else if (system(tenantId, row) == null && store.codeTaken(tenantId, code)) {
             errors.add(new RowError("code", "ACCOUNTING_LEDGER_CODE_TAKEN", "An account with this code already exists."));
         }
         String name = row.text("name");
         if (name == null || name.length() > 120 || name.chars().anyMatch(Character::isISOControl)) {
             errors.add(new RowError("name", "ACCOUNTING_LEDGER_NAME_INVALID",
                     "Enter the account's name, up to 120 characters."));
-        } else if (store.nameTaken(tenantId, name)) {
+        } else if (system(tenantId, row) == null && store.nameTaken(tenantId, name)) {
             errors.add(new RowError("name", "ACCOUNTING_LEDGER_NAME_TAKEN", "An account with this name already exists."));
         }
         if (row.text("kind") == null || store.kindCode(row.text("kind")) == null) {
@@ -130,18 +130,34 @@ class LedgerOpeningImportHandler implements ImportHandler {
     @Override
     public UUID create(ImportRow row) {
         UUID tenantId = TenantContext.requireTenantId();
-        if (store.codeTaken(tenantId, row.text("code")) || store.nameTaken(tenantId, row.text("name"))) {
+        UUID seeded = system(tenantId, row);
+        if (seeded == null && (store.codeTaken(tenantId, row.text("code")) || store.nameTaken(tenantId, row.text("name")))) {
             throw new ImportRowRejected(List.of(new RowError("code", "ACCOUNTING_LEDGER_CODE_TAKEN",
                     "An account with this code or name was added meanwhile.")));
         }
         BigDecimal amount = new BigDecimal(row.text("amount"));
-        UUID id = store.insert(tenantId, row.text("code"), row.text("name"), store.kindCode(row.text("kind")), amount,
-                side(row), TenantContext.userId().orElse(null), clock.instant());
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.LEDGER_ACCOUNT, id,
-                "Added a ledger account with its opening balance from an import")
+        UUID by = TenantContext.userId().orElse(null);
+        UUID id = seeded;
+        if (id == null) {
+            id = store.insert(tenantId, row.text("code"), row.text("name"), store.kindCode(row.text("kind")), amount,
+                    side(row), by, clock.instant());
+        } else {
+            store.setOpening(tenantId, id, amount, side(row), by, clock.instant());
+        }
+        audit.record(AuditEvent.of(seeded == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.LEDGER_ACCOUNT, id,
+                "Recorded a ledger account's opening balance from an import")
                 .after(java.util.Map.of("code", row.text("code"), "amount",
                         amount.setScale(2, RoundingMode.HALF_UP).toPlainString(), "side", side(row))));
         return id;
+    }
+
+    /** The default-chart ledger this row names, if its opening is still to be recorded; else null. */
+    private UUID system(UUID tenantId, ImportRow row) {
+        String kind = row.text("kind") == null ? null : store.kindCode(row.text("kind"));
+        if (kind == null || row.text("code") == null || row.text("name") == null) {
+            return null;
+        }
+        return store.seededWithoutOpening(tenantId, row.text("code"), row.text("name"), kind);
     }
 
     private static String side(ImportRow row) {

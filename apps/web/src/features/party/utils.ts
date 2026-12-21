@@ -44,12 +44,13 @@ export const customerLedgerHref = (id: string) => `/masters/customers/ledger/?id
 /** The customer ledger's document kinds in words. */
 export function customerLedgerDocLabel(docType: string | undefined): string {
   if (docType === "CREDIT_NOTE") return "Credit note";
+  if (docType === "RECEIPT") return "Receipt";
   if (docType === "CONTRA") return "Contra voucher";
   return docType === "INTEREST_NOTE" ? "Interest note" : "Sales invoice";
 }
 
 /** What the customer ledger says about receipts: said in plain words, always, even before the data loads. */
-export const RECEIPTS_NOT_RECORDED = "Receipts from customers are not recorded yet, so the balance is before receipts.";
+export const LEDGER_RECEIPTS_NOTE = "Receipts and money paid when the bill was made are included; reversed receipts are not.";
 
 /** Where to open a supplier's outstanding bills (PAGES.md route /masters/suppliers/[id]/outstanding). */
 export const supplierOutstandingHref = (id: string) => `/masters/suppliers/outstanding/?id=${encodeURIComponent(id)}`;
@@ -58,7 +59,7 @@ export const supplierOutstandingHref = (id: string) => `/masters/suppliers/outst
 export const customerOutstandingHref = (id: string) => `/masters/customers/outstanding/?id=${encodeURIComponent(id)}`;
 
 /** What the customer outstanding says about receipts: said in plain words, always, even before the data loads. */
-export const RECEIPTS_NOT_RECORDED_OUTSTANDING = "Receipts from customers are not recorded yet, so the outstanding is before receipts.";
+export const OUTSTANDING_RECEIPTS_NOTE = "Receipts and money paid when the bill was made are taken off; reversed receipts are not counted.";
 
 /** One sentence on how the ageing counts days for a customer, from the API's basis code (the invoice has no due date column yet). */
 export function customerAgeingBasisText(basis: string | undefined, creditDays: number | null | undefined): string {

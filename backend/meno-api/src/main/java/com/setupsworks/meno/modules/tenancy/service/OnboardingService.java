@@ -19,6 +19,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.tenancy.api.CompanySetUp;
 import com.setupsworks.meno.modules.tenancy.api.GoLiveCheck;
 import com.setupsworks.meno.modules.tenancy.api.OnboardingSteps;
 import com.setupsworks.meno.modules.tenancy.api.TenantWentLive;
@@ -252,6 +253,7 @@ public class OnboardingService implements OnboardingSteps {
         audit.record(AuditEvent.of(before == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.COMPANY,
                 company.getId(), "Saved company details for " + d.legalName()).before(before).after(d));
         mark(tenant.getId(), "COMPANY", DONE);
+        events.publishEvent(new CompanySetUp(tenant.getId()));
         return company.details();
     }
 
@@ -442,6 +444,7 @@ public class OnboardingService implements OnboardingSteps {
         fy.touched(by, now);
         financialYears.save(fy);
         mark(tenant.getId(), "BOOKS", DONE);
+        events.publishEvent(new CompanySetUp(tenant.getId()));
         Books after = toBooks(start, end, booksStart);
         audit.record(AuditEvent.of(before == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.BOOKS,
                 company.getId(), "Set the books to start on " + booksStart + " (" + after.label() + ")")

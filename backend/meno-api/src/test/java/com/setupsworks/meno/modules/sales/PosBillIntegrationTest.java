@@ -1,0 +1,318 @@
+package com.setupsworks.meno.modules.sales;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Set;
+import java.util.UUID;
+
+import com.jayway.jsonpath.JsonPath;
+import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.identity.domain.AppUser;
+import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
+import com.setupsworks.meno.modules.notification.api.EmailSender;
+import com.setupsworks.meno.security.TenantContext;
+import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
+import com.setupsworks.meno.support.TestcontainersConfiguration;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/**
+ * Counter billing (/sales/pos): search, FEFO, price, post, stock, payments, discount and permission rules, replay and
+ * tenant isolation. Synthetic data only.
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "meno.security.jwt.allow-ephemeral-key=true",
+        "meno.auth.refresh-cookie-secure=false",
+        "meno.signup.terms-version=pos-terms",
+        "meno.compliance.vault.wrapping-keyring=test:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "meno.compliance.vault.key-id=test"
+})
+@AutoConfigureMockMvc
+class PosBillIntegrationTest {
+
+    private static final String ITEMS = "/api/v1/pos/items";
+    private static final String QUOTE = "/api/v1/pos/quote";
+    private static final String BILLS = "/api/v1/pos/bills";
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    AppUserRepository users;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    EmailSender emailSender;
+
+    private record Shop(UUID branch, UUID fy, UUID item, UUID early, UUID late) {
+    }
+
+    @Test
+    void billsFromTheEarliestBatchOnceAndReducesStock() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posowna", "pos-terms");
+        Shop shop = shop(owner);
+
+        // Search: by manufacturer and by salt, batches first expiry first.
+        for (String q : new String[] { "acme", "paracet", "8901234567890" }) {
+            get(owner.bearer(), ITEMS + "?q=" + q).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].id").value(shop.item().toString()))
+                    .andExpect(jsonPath("$.items[0].batches[0].batchNo").value("EARLY"))
+                    .andExpect(jsonPath("$.items[0].batches[1].batchNo").value("LATE"))
+                    .andExpect(jsonPath("$.items[0].gstRate").value("12"));
+        }
+        get(owner.bearer(), ITEMS + "?q=a").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SALES_POS_SEARCH_TOO_SHORT"));
+
+        // Two strips of MRP 112 with 12% GST inside: taxable 200, GST 24.
+        String two = line(shop.early(), shop, "\"qty\":\"2\"");
+        send(owner.bearer(), QUOTE, "{\"lines\":[" + two + "]}", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.grandTotal").value("224.00"))
+                .andExpect(jsonPath("$.totals.taxable").value("200.00"))
+                .andExpect(jsonPath("$.totals.cgst").value("12.00"))
+                .andExpect(jsonPath("$.totals.sgst").value("12.00"));
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("10");
+
+        String body = "{\"customerName\":\"Walk in\",\"lines\":[" + two + "],\"payments\":["
+                + "{\"tender\":\"UPI\",\"amount\":\"100\",\"reference\":\"REF1\"},{\"tender\":\"CASH\",\"amount\":\"200\"}]}";
+        UUID key = UUID.randomUUID();
+        String posted = send(owner.bearer(), BILLS, body, key).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.grandTotal").value("224.00")).andExpect(jsonPath("$.changeDue").value("76.00"))
+                .andExpect(jsonPath("$.paymentLabel").value("Cash + UPI"))
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(posted, "$.id");
+        // A replay returns the same bill and takes no more stock.
+        send(owner.bearer(), BILLS, body, key).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.replayed").value(true));
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("8");
+        assertThat(one(owner, "select count(*) from sales_invoice", Long.class)).isEqualTo(1);
+        assertThat(one(owner, "select sum(qty_change) from inventory_movement where movement_type = 'SALE'",
+                BigDecimal.class)).isEqualByComparingTo("-2");
+        assertThat(one(owner, "select sum(amount) from sales_payment", BigDecimal.class)).isEqualByComparingTo("224");
+        // ACC-04: the bill is one voucher, posted once: cash net of change, UPI to clearing, sales and tax credited.
+        assertThat(one(owner, "select count(*) from voucher where source_type = 'SALES_INVOICE'", Long.class)).isEqualTo(1);
+        assertThat(one(owner, "select total from voucher where source_type = 'SALES_INVOICE'", BigDecimal.class))
+                .isEqualByComparingTo("224");
+        get(owner.bearer(), "/api/v1/dashboard/finance").andExpect(status().isOk())
+                .andExpect(jsonPath("$.tiles[?(@.key == 'CASH')].value").value("124.00"))
+                .andExpect(jsonPath("$.tiles[?(@.key == 'BANK')].value").value("100.00"));
+        assertThat(one(owner, "select count(*) from audit_log where entity_type = 'SALES_INVOICE'", Long.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void looseSaleTakesAPartOfAPack() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posloose", "pos-terms");
+        Shop shop = shop(owner);
+        // 5 of 10 tablets of a strip priced 112: 56.00.
+        send(owner.bearer(), BILLS, "{\"lines\":[" + line(shop.early(), shop, "\"looseQty\":\"5\"")
+                + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"56\"}]}", UUID.randomUUID())
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.grandTotal").value("56.00"));
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("9.5");
+    }
+
+    @Test
+    void linksThePrescriptionItWasBilledFrom() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posrx", "pos-terms");
+        Shop shop = shop(owner);
+        String captured = send(owner.bearer(), "/api/v1/prescriptions", "{\"branchId\":\"" + shop.branch()
+                + "\",\"schedule\":\"H\",\"rxNumber\":\"RX-SYN-1\",\"patientName\":\"Synthetic Patient\"}",
+                UUID.randomUUID()).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID prescription = UUID.fromString(com.jayway.jsonpath.JsonPath.read(captured, "$.id"));
+
+        send(owner.bearer(), BILLS, "{\"prescriptionId\":\"" + prescription + "\",\"lines\":["
+                + line(shop.early(), shop, "\"qty\":\"1\"") + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"112\"}]}",
+                UUID.randomUUID()).andExpect(status().isCreated());
+
+        assertThat(one(owner, "select count(*) from prescription p join sales_invoice i on i.id = p.invoice_id "
+                + "where p.id = '" + prescription + "' and p.invoice_number_snapshot = i.doc_no", Long.class)).isOne();
+    }
+
+    @Test
+    void refusesWhatTheRulesRefuse() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posrules", "pos-terms");
+        Shop shop = shop(owner);
+        String pay = "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"9000\"}]}";
+
+        // A later batch without a reason (INV-18), more than in stock, and a payment that is too small.
+        refused(owner, "{\"lines\":[" + line(shop.late(), shop, "\"qty\":\"1\"") + pay, "SALES_POS_FEFO_REASON_REQUIRED");
+        refused(owner, "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"11\"") + pay, "INVENTORY_STOCK_SHORT");
+        refused(owner, "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"")
+                + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"5\"}]}", "SALES_POS_UNDERPAID");
+        refused(owner, "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"")
+                + "],\"payments\":[{\"tender\":\"CARD\",\"amount\":\"200\"}]}", "SALES_POS_OVERPAID");
+        refused(owner, "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"")
+                + "],\"payments\":[{\"tender\":\"CREDIT\",\"amount\":\"112\"}]}", "SALES_POS_CREDIT_NEEDS_CUSTOMER");
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("10");
+        assertThat(one(owner, "select count(*) from sales_invoice", Long.class)).isZero();
+
+        // With a reason the later batch is sold and the reason is kept.
+        send(owner.bearer(), BILLS, "{\"lines\":["
+                + line(shop.late(), shop, "\"qty\":\"1\",\"fefoReason\":\"Customer asked\"") + pay, UUID.randomUUID())
+                .andExpect(status().isCreated());
+        assertThat(one(owner, "select fefo_override_reason from sales_line", String.class)).isEqualTo("Customer asked");
+
+        // The business's highest discount applies.
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into tenant_setting (tenant_id, key, value, updated_at)
+                values (?, 'pricing.max_discount_percent', '10', now())
+                on conflict (tenant_id, key) do update set value = '10'""", owner.tenantId()));
+        refused(owner, "{\"billDiscountPct\":\"15\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"") + pay,
+                "SALES_POS_DISCOUNT_ABOVE_LIMIT");
+        send(owner.bearer(), QUOTE, "{\"billDiscountPct\":\"10\",\"lines\":["
+                + line(shop.early(), shop, "\"qty\":\"1\"") + "]}", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.billDiscount").value("11.20"))
+                .andExpect(jsonPath("$.totals.itemDiscount").value("0.00"));
+    }
+
+    @Test
+    void anotherBusinessAndAPersonWithoutThePermissionAreRefused() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posiso", "pos-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "posother", "pos-terms");
+        Shop shop = shop(owner);
+        shop(other);
+        String body = "{\"branchId\":\"" + shop.branch() + "\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"")
+                + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"112\"}]}";
+
+        send(other.bearer(), "/api/v1/pos/quote", body, null).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SALES_POS_BRANCH_NOT_FOUND"));
+        send(other.bearer(), "/api/v1/pos/bills", body, UUID.randomUUID()).andExpect(status().isNotFound());
+        // Without the branch: the other business's own shop, where this batch does not exist.
+        send(other.bearer(), BILLS, body.replace("\"branchId\":\"" + shop.branch() + "\",", ""), UUID.randomUUID())
+                .andExpect(status().isNotFound());
+        get(other.bearer(), "/api/v1/pos/items?q=acme&branchId=" + shop.branch()).andExpect(status().isNotFound());
+        get(other.bearer(), "/api/v1/pos/options").andExpect(status().isOk())
+                .andExpect(jsonPath("$.branches.length()").value(1));
+
+        String accountant = staff(owner, "ACCOUNTANT");
+        get(accountant, "/api/v1/pos/options").andExpect(status().isForbidden());
+        send(accountant, BILLS, body, UUID.randomUUID()).andExpect(status().isForbidden());
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private void refused(SignedUp who, String body, String code) throws Exception {
+        send(who.bearer(), BILLS, body, UUID.randomUUID()).andExpect(jsonPath("$.code").value(code));
+    }
+
+    private ResultActions get(String bearer, String url) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url)
+                .header("Authorization", bearer));
+    }
+
+    private ResultActions send(String bearer, String url, String body, UUID key) throws Exception {
+        var req = post(url).contentType(MediaType.APPLICATION_JSON).content(body).header("Authorization", bearer);
+        if (key != null) {
+            req.header("Idempotency-Key", key.toString());
+        }
+        return mvc.perform(req);
+    }
+
+    private static String line(UUID batch, Shop shop, String rest) {
+        return "{\"itemId\":\"" + shop.item() + "\",\"batchId\":\"" + batch + "\"," + rest + "}";
+    }
+
+    private <T> T one(SignedUp who, String sql, Class<T> type) {
+        return TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForObject(sql, type));
+    }
+
+    private BigDecimal onHand(SignedUp who, UUID batch) {
+        return one(who, "select qty from stock_balance where batch_id = '" + batch + "'", BigDecimal.class);
+    }
+
+    /** A shop with a number series, a medicine with a rate, and two batches of 10 strips at MRP 112. */
+    private Shop shop(SignedUp who) throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        LocalDate start = LocalDate.of(today.getMonthValue() >= 4 ? today.getYear() : today.getYear() - 1, 4, 1);
+        Shop shop = new Shop(Uuids.v7(), Uuids.v7(), Uuids.v7(), Uuids.v7(), Uuids.v7());
+        UUID company = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> {
+            jdbc.update("""
+                    insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city,
+                                         state_code, created_at, updated_at)
+                    values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
+                            '33', now(), now())""", company, who.tenantId());
+            jdbc.update("""
+                    insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin,
+                                        city, state_code, created_at, updated_at)
+                    values (?, ?, ?, 'Main shop', 'MAIN', true, '1 Test Street', '600001', 'Chennai', '33', now(), now())""",
+                    shop.branch(), who.tenantId(), company);
+            jdbc.update("""
+                    insert into financial_year (id, tenant_id, company_id, start_date, end_date, books_start_date,
+                                                created_at, updated_at)
+                    values (?, ?, ?, ?, ?, ?, now(), now())""", shop.fy(), who.tenantId(), company, start,
+                    start.plusYears(1).minusDays(1), start);
+            UUID maker = Uuids.v7();
+            jdbc.update("""
+                    insert into manufacturer (id, tenant_id, name, is_active, created_at, updated_at)
+                    values (?, ?, 'Acme Labs', true, now(), now())""", maker, who.tenantId());
+            jdbc.update("""
+                    insert into item (id, tenant_id, name, composition, manufacturer_id, hsn_code, pack_type,
+                                      pack_quantity, pack_label, is_active, created_at, updated_at)
+                    values (?, ?, 'Feverfix 500', 'Paracetamol 500 mg', ?, '30049099', 'STRIP', 10, 'Strip of 10',
+                            true, now(), now())""", shop.item(), who.tenantId(), maker);
+            jdbc.update("""
+                    insert into barcode (id, tenant_id, item_id, code, kind, created_at, updated_at)
+                    values (?, ?, ?, '8901234567890', 'EAN13', now(), now())""", Uuids.v7(), who.tenantId(),
+                    shop.item());
+            for (Object[] b : new Object[][] { { shop.early(), "EARLY", today.plusDays(200) },
+                    { shop.late(), "LATE", today.plusDays(500) } }) {
+                jdbc.update("""
+                        insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, status,
+                                           created_at, updated_at)
+                        values (?, ?, ?, ?, ?, ?, 112, 'ACTIVE', now(), now())""", b[0], who.tenantId(),
+                        shop.branch(), shop.item(), b[1], b[2]);
+                jdbc.update("""
+                        insert into stock_balance (batch_id, tenant_id, branch_id, qty, created_at, updated_at)
+                        values (?, ?, ?, 10, now(), now())""", b[0], who.tenantId(), shop.branch());
+            }
+            return null;
+        });
+        String from = start.toString();
+        String rate = JsonPath.read(send(who.bearer(), "/api/v1/tax-rates",
+                "{\"rate\":\"12.00\",\"validFrom\":\"" + from + "\"}", null).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        send(who.bearer(), "/api/v1/hsn-rates",
+                "{\"hsn\":\"30049099\",\"taxRateId\":\"" + rate + "\",\"validFrom\":\"" + from + "\"}", null)
+                .andExpect(status().isCreated());
+        send(who.bearer(), "/api/v1/number-series", "{\"branchId\":\"" + shop.branch() + "\",\"docType\":\"INV\","
+                + "\"fyId\":\"" + shop.fy() + "\",\"prefix\":\"INV\",\"padding\":6}", null)
+                .andExpect(status().isCreated());
+        return shop;
+    }
+
+    private String staff(SignedUp owner, String role) throws Exception {
+        String email = UUID.randomUUID() + "@staff.test";
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> users.save(new AppUser(owner.tenantId(), email,
+                passwordEncoder.encode("staff-pass-12345"), "Staff " + role, Set.of(role), Instant.now())));
+        String res = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"identifier\":\"%s\",\"password\":\"staff-pass-12345\"}".formatted(email)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return "Bearer " + JsonPath.read(res, "$.accessToken");
+    }
+}

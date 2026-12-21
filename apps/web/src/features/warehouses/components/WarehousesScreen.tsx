@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Warehouse } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, PageHeader, Segmented, Skeleton } from "@meno/ui";
@@ -7,6 +8,7 @@ import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useWarehouses } from "../queries";
+import { LocationStockSection } from "./LocationStockSection";
 import { WarehouseForm } from "./WarehouseForm";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
@@ -18,11 +20,12 @@ const STATUS_OPTIONS = [
 
 /**
  * Warehouse management (/inventory/warehouses, MKT-06): the godowns and cold rooms of each branch, added, renamed and
- * made inactive here; a medicine's default in / out warehouse (CAT-27) picks from them. Only the list is built:
- * location-level stock and transfers come later. Needs tenancy.warehouse.view to look and .manage to change; the API
+ * made inactive here; a medicine's default in / out warehouse (CAT-27) picks from them. Below the list, stock by
+ * location and moves between a branch's warehouses (location-level stock). Needs tenancy.warehouse.view to look and .manage to change; the API
  * checks every call.
  */
 export function WarehousesScreen() {
+  const router = useRouter();
   const permissions = usePermissions();
   const [status, setStatus] = useState<Status>("ACTIVE");
   const [drawer, setDrawer] = useState<{ warehouse?: Warehouse } | null>(null);
@@ -36,7 +39,16 @@ export function WarehousesScreen() {
       title="Warehouse management"
       description="Godowns and cold rooms of each branch."
       className="mb-0"
-      actions={canManage && <Button onClick={() => setDrawer({})} data-testid="add-warehouse">Add warehouse</Button>}
+      actions={
+        <>
+          {permissions.has("tenancy.warehousesetting.manage") && (
+            <Button variant="outline" onClick={() => router.push("/admin/warehouses")} data-testid="warehouse-settings-link">
+              Warehouse settings
+            </Button>
+          )}
+          {canManage && <Button onClick={() => setDrawer({})} data-testid="add-warehouse">Add warehouse</Button>}
+        </>
+      }
     />
   );
 
@@ -88,6 +100,7 @@ export function WarehousesScreen() {
           ))}
         </ul>
       )}
+      <LocationStockSection />
       <FormSheet open={drawer !== null} title={drawer?.warehouse ? "Edit warehouse" : "Add warehouse"} onClose={() => setDrawer(null)}>
         {drawer && <WarehouseForm warehouse={drawer.warehouse} onDone={() => setDrawer(null)} />}
       </FormSheet>

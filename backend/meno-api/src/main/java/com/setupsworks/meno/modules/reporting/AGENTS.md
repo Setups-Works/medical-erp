@@ -104,3 +104,22 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Interest report and net position (PTY-29 / PTY-25, Hub #1180 / #1181)
 - `CustomerInterestService`: `GET /api/v1/customers/{id}/interest?asOf=` works the interest out on each overdue invoice of `CustomerOutstandingService` with `accounting.api.Interest` (simple on 365 or 360 days; compound monthly on whole 30-day months), before GST, nothing posted. 422 REPORTING_INTEREST_OFF / REPORTING_INTEREST_NOT_SET.
 - `PartyNetPositionService`: `GET /api/v1/parties/{id}/net-position` (either record of a linked pair): receivable less payable, from the customer and supplier outstanding services. 422 REPORTING_NET_OFF, 404 REPORTING_ROLE_LINK_NOT_FOUND.
+
+## Payables and GST payable on the Financial dashboard (DSH-05)
+
+- PAYABLES = the sum of the Cr balances of every supplier's outstanding page (advances are not netted). One compute per supplier.
+- GST_LIABILITY = this month's output tax less this month's input tax, set off with `common.money.GstSetOff` in the order of `gst_credit_utilisation` (CBIC Circular 98/17/2019). An estimate: it takes all purchase tax as eligible credit, carries nothing forward, and sales and purchase returns are not deducted.
+
+## Wholesale dashboard (DSH-03, Hub BE #1274, 20-12-2026)
+
+- `GET /api/v1/dashboard/wholesale` (`WholesaleDashboardController`, `WholesaleDashboardService`; permission `sales.wholesale.view`, moved here from `sales` because it composes sales, party and payment data and sales must not depend on reporting; URL, permission and the first tile order unchanged, new fields are additive).
+- Sales tiles, top customers and salesman rows come from `sales.api.WholesaleSalesFigures`. Salesmen: top 5 named, the rest one OTHERS row, customers without a salesman one UNASSIGNED row; `sharePct` is of this month's wholesale sales (mine, decided by the AI).
+- Receivables, overdue, ageing buckets, top 5 debtors and the credit-limit breaches use `CreditListService.allFigures` (set-based, one query per source, never per customer): the same outstanding (invoices less credit notes and customer receipts, FIFO, a customer we owe counts as 0), overdue (customers with credit days only), buckets (`meno.party.ledger.ageing-buckets-days`) and status (own limit, else group; `meno.credit.near-limit-pct`) as the Customer outstanding and Credit limits pages. The customers are the credit list's: active, not merged CUSTOMER and RETAILER parties. Over limit = status OVER_LIMIT, worst first by amount over the limit.
+- Visibility: receivables and credit breaches also need `party.outstanding.view`. Without it `showReceivables` / `showCreditBreaches` are false, those sections are null and their tiles are left out (the screen hides them).
+- Orders and dispatch: `sales.api.WholesaleOrderCounts` / `DispatchCounts` beans, optional (`ObjectProvider`); absent = NOT_AVAILABLE tiles naming WHS-01, DOC-01, WHS-05. Present = READY tile with the total and `orderStatuses` / `dispatchStages` lists.
+- Test: `WholesaleDashboardReportingIntegrationTest` (receivables = sum of every customer's outstanding page, ageing, breaches, salesmen, others, hidden sections, fake order / dispatch beans, cross-tenant) and the sales-side `WholesaleDashboardIntegrationTest`.
+
+## Built: Branch dashboard (DSH-06, RPT-10, MKT-10, Hub #1368/#1369)
+- `GET /api/v1/dashboard/branches?from&to` (`reporting.branch.view`, OWNER) and `GET /api/v1/reports/branches/export` (`reporting.branch.export`); V202612211000, report centre code `BRANCH_COMPARISON`. Month to date by default; period limit `meno.reporting.branches.max-range-days` (366). Only the branches the person works at (`identity.api.BranchAccess`).
+- Reads `sales::api` `BranchSales`, `inventory::api` `BranchStock`, `tenancy::api` `BranchDirectory`. Margin = taxable less batch cost (landed, else purchase rate) over bills whose every line has a cost; the rest are `uncostedBills`. Stock and expiry are as of now; sales are before returns.
+- The report screen is `/reports/branches` (same endpoint); V202612211100 points the report centre at it.

@@ -10,8 +10,8 @@ test.describe("pharmacist details", () => {
     await signUpThroughForm(page);
     await page.goto("/compliance/pharmacists/");
     await expect(page.getByRole("heading", { name: "Pharmacist details" })).toBeVisible();
-    await expect(page.getByTestId("pharmacist-notices")).toContainText("Counter billing is not built yet");
-    await expect(page.getByTestId("pharmacist-notices")).toContainText("not confirmed");
+    await expect(page.getByTestId("pharmacist-notices")).toContainText("snapshot the active pharmacist on duty");
+    await expect(page.getByTestId("pharmacist-notices")).toContainText("governed by the tenant bill-print setting");
     await expect(page.getByTestId("pharmacist-list")).toContainText("No pharmacists yet.");
 
     const form = page.getByTestId("pharmacist-form");

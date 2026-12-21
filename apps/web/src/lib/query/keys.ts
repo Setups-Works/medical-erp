@@ -155,7 +155,10 @@ export const keys = {
   // warehouses of a branch (tenancy /api/v1/warehouses, MKT-06)
   warehouses: {
     all: ["warehouses"] as const,
+    settings: ["warehouses", "settings"] as const,
     list: (filter: Record<string, string | boolean | undefined>) => ["warehouses", "list", filter] as const,
+    // stock per location (inventory /api/v1/stock/locations, MKT-06)
+    stock: (filter: Record<string, string | boolean | undefined>, page: number) => ["warehouses", "stock", filter, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
@@ -260,6 +263,12 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["payment", "list", filter, page] as const,
     detail: (id: string) => ["payment", "detail", id] as const,
   },
+  receipt: {
+    all: ["receipt"] as const,
+    options: ["receipt", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["receipt", "list", filter, page] as const,
+    detail: (id: string) => ["receipt", "detail", id] as const,
+  },
   // customer history, "customer 360" (reporting /api/v1/customers/{id}/history, CRM-01)
   crm: {
     all: ["crm"] as const,
@@ -336,21 +345,36 @@ export const keys = {
   // the books (accounting /api/v1/accounting, ACC-03, ACC-06, ACC-08)
   books: {
     all: ["books"] as const,
+    chart: ["books", "chart"] as const,
+    cashEntries: (type: string, from: string, to: string) => ["books", "cash-entries", type, from, to] as const,
     ledgers: (kind: string, q: string, asOn: string) => ["books", "ledgers", kind, q, asOn] as const,
     book: (id: string, from: string, to: string) => ["books", "book", id, from, to] as const,
     trial: (asOn: string) => ["books", "trial", asOn] as const,
   },
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,
+  branchDashboard: (from: string, to: string) => ["dashboard", "branches", from, to] as const,
   // wholesale dashboard (sales /api/v1/dashboard/wholesale, DSH-03)
   wholesaleDashboard: ["wholesale-dashboard"] as const,
 
   // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
+  pos: {
+    all: ["pos"] as const,
+    options: ["pos", "options"] as const,
+    items: (branchId: string, q: string) => ["pos", "items", branchId, q] as const,
+    quote: (bill: unknown) => ["pos", "quote", bill] as const,
+    saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
+  },
   sales: {
+    all: ["sales"] as const,
     dashboard: ["sales", "dashboard"] as const,
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
     invoice: (id: string) => ["sales", "invoice", id] as const,
+    printOptions: ["sales", "print-options"] as const,
+    // bill reprint (POS-10 / POS-25 / POS-27) and the public QR page
+    printView: (id: string) => ["sales", "print", id] as const,
+    verification: (token: string) => ["sales", "verification", token] as const,
     // sales returns history (returns /api/v1/sales-returns, RET-01)
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
@@ -403,6 +427,18 @@ export const keys = {
     debitNoteOptions: ["purchase", "debit-notes", "options"] as const,
     // purchase invoices (purchase /api/v1/purchase-invoices, PUR-02) — Meyyarivu
     invoices: (filter: Record<string, string | undefined>, page: number) => ["purchase", "invoices", "list", filter, page] as const,
+    // purchase price analysis (PUR-09, PUR-15)
+    priceAnalysisItems: (filter: Record<string, string | undefined>, page: number) => ["purchase", "price-analysis", "items", filter, page] as const,
+    priceAnalysisDetail: (itemId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "price-analysis", "detail", itemId, filter, page] as const,
+  },
+
+  // sales orders (sales /api/v1/sales-orders, WHS-01)
+  salesOrders: {
+    all: ["sales-orders"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["sales-orders", "list", filter, page] as const,
+    one: (id: string) => ["sales-orders", "one", id] as const,
+    options: ["sales-orders", "options"] as const,
+    terms: (customerId: string) => ["sales-orders", "terms", customerId] as const,
   },
 
   // activity timeline (audit /api/v1/activity, DSH-07) — Nitheesh
@@ -471,9 +507,6 @@ export const keys = {
     // pending purchase order lines (PUR-19): under this prefix so a saved or cancelled note reloads them
     pendingLines: (filter: { supplierId?: string; q?: string; orderId?: string[] }, page: number, size: number) => ["goods-receipts", "pending-lines", filter, page, size] as const,
   },
-  pos: {
-    saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
-  },
   // suspended / held bills (sales /api/v1/sales/held-bills, POS-09)
   heldBills: {
     all: ["held-bills"] as const,
@@ -486,5 +519,12 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["supplier-claims", "list", filter, page] as const,
     one: (id: string) => ["supplier-claims", "one", id] as const,
     options: ["supplier-claims", "options"] as const,
+  },
+  // customer claims (returns /api/v1/customer-claims, WHS-13)
+  customerClaims: {
+    all: ["customer-claims"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["customer-claims", "list", filter, page] as const,
+    one: (id: string) => ["customer-claims", "one", id] as const,
+    options: ["customer-claims", "options"] as const,
   },
 };

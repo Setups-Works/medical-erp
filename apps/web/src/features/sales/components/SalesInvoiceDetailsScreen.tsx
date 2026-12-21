@@ -10,14 +10,15 @@ import { formatStamp } from "@/features/purchase/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSalesInvoice } from "../queries";
+import { PRINT_PERMISSION, printHref } from "../printUtils";
 import { NOT_BUILT_YET, SALES_INVOICES_HREF, SALES_INVOICE_PERMISSION, actionLabel, customerLabel, hasAmount, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceStatus } from "../utils";
 
 /**
  * Sales invoice details (/sales/invoices/[id], POS-20 second half, POS-11 share), served at /sales/invoices/detail?id=
  * because the static export can't pre-render ids (ADR-0003). Shows the header, the customer (a walk-in reads "Walk-in
  * customer"), the lines exactly as sold, the totals (GST rows only when they are not zero) and, for a cancelled invoice,
- * the reason. Reprint, Share on WhatsApp, Share by SMS and Cancel invoice are disabled and say "Not built yet" with the
- * API's reason: printing, the WhatsApp / SMS providers and credit notes do not exist. Read only; needs sales.invoice.view,
+ * the reason. Reprint opens the print page (/sales/invoices/print?id=, POS-10 / POS-25 / POS-27). Share on WhatsApp, Share by SMS and
+ * Cancel invoice are disabled and say "Not built yet" with the API's reason: the WhatsApp / SMS providers and credit notes do not exist. Read only; needs sales.invoice.view,
  * the API checks every call. Money is printed from the API's decimal text, no money maths. Esc goes back to the list.
  */
 export function SalesInvoiceDetailsScreen() {
@@ -155,6 +156,15 @@ function Summary({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
         <Fact label="Sale type">{inv.saleType === "WHOLESALE" ? "Wholesale" : inv.saleType === "RETAIL" ? "Retail" : (inv.saleType ?? "")}</Fact>
         {inv.companyName && <Fact label="Company">{inv.companyName}</Fact>}
         {inv.paymentMode && <Fact label="Payment">{inv.paymentMode}</Fact>}
+        {inv.printTemplate && <Fact label="Print template">{inv.printTemplate.replace("_", " ")}</Fact>}
+        {inv.pharmacistName && (
+          <Fact label="Pharmacist on duty">
+            {inv.pharmacistName}{inv.pharmacistRegNo ? ` · ${inv.pharmacistRegNo}` : ""}{inv.pharmacistCouncilState ? ` · ${inv.pharmacistCouncilState}` : ""}
+          </Fact>
+        )}
+        {inv.compositionScheme && <Fact label="GST type">Composition — bill of supply</Fact>}
+        {inv.sellerDl && <Fact label="Seller drug licence">{inv.sellerDl}</Fact>}
+        {inv.buyerDl && <Fact label="Buyer drug licence">{inv.buyerDl}</Fact>}
         <Fact label="Posted">{formatStamp(inv.postedAt)}</Fact>
         {inv.createdByName && <Fact label="Made by">{inv.createdByName}</Fact>}
       </dl>
@@ -241,6 +251,8 @@ function Totals({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
     { key: "igst", label: "IGST", value: t?.igst, always: false },
     { key: "cess", label: "Cess", value: t?.cess, always: false },
     { key: "roundOff", label: "Round off", value: t?.roundOff, always: false },
+    { key: "tcs", label: "TCS", value: inv.tcsAmount, always: false },
+    { key: "tds", label: "TDS", value: inv.tdsAmount, always: false },
   ];
   return (
     <Card className="ml-auto flex w-full flex-col gap-3 sm:max-w-sm">
@@ -264,19 +276,27 @@ function Totals({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
 }
 
 function Actions({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
+  const router = useRouter();
+  const canPrint = usePermissions().has(PRINT_PERMISSION);
   return (
     <section className="flex flex-col gap-2" aria-label="Invoice actions" data-testid="si-actions">
       <h2 className="text-[13.5px] font-medium text-ink">Actions</h2>
       <ul className="flex flex-col gap-2">
         {(inv.actions ?? []).map((a) => (
           <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`si-action-${(a.key ?? "").toLowerCase()}`}>
-            <Button variant="outline" size="sm" disabled={!a.available}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!a.available || (a.key === "REPRINT" && !canPrint)}
+              onClick={a.key === "REPRINT" && inv.status === "POSTED" && inv.id ? () => router.push(printHref(inv.id!)) : undefined}
+              data-testid={a.key === "REPRINT" ? "si-reprint" : undefined}
+            >
               {actionLabel(a.key)}
             </Button>
             {!a.available && (
               <span className="text-[12.5px] text-ink-3">
-                {NOT_BUILT_YET}
-                {a.reason ? `: ${a.reason}` : ""}
+                {a.key === "REPRINT" ? "" : `${NOT_BUILT_YET}${a.reason ? ": " : ""}`}
+                {a.reason ?? ""}
               </span>
             )}
           </li>

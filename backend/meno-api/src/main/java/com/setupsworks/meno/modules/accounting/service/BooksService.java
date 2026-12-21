@@ -97,7 +97,7 @@ public class BooksService {
     }
 
     @Transactional
-    public LedgerView addLedger(String codeText, String nameText, String kind) {
+    public LedgerView addLedger(String codeText, String nameText, String kind, UUID groupId) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         String name = nameText == null ? "" : nameText.trim().replaceAll("\\s+", " ");
@@ -106,6 +106,13 @@ public class BooksService {
         }
         if (kind == null || !queries.kinds().contains(kind)) {
             throw bad("ACCOUNTING_KIND_INVALID", "Choose what kind of ledger this is.", "kind");
+        }
+        if (groupId != null) {
+            String nature = queries.groupNature(tenantId, groupId).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
+                    "ACCOUNTING_GROUP_NOT_FOUND", "That group does not exist."));
+            if (!nature.equals(kind)) {
+                throw bad("ACCOUNTING_KIND_INVALID", "A ledger is the same kind as its group.", "kind");
+            }
         }
         if (queries.nameTaken(tenantId, name)) {
             throw new MenoException(HttpStatus.CONFLICT, "ACCOUNTING_LEDGER_NAME_TAKEN",
@@ -125,7 +132,7 @@ public class BooksService {
                     "There is already a ledger with this code.").setProperty("field", "code");
         }
         UUID id = Uuids.v7();
-        queries.insertLedger(tenantId, id, code, name, kind, TenantContext.userId().orElse(null), clock.instant());
+        queries.insertLedger(tenantId, id, code, name, kind, groupId, TenantContext.userId().orElse(null), clock.instant());
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.LEDGER, id, "Added ledger " + name)
                 .after(Map.of("code", code, "kind", kind)));
         return queries.ledger(tenantId, id, today()).map(l -> new LedgerView(l.id(), l.code(), l.name(), l.kind(),

@@ -35,3 +35,35 @@ export const salesInvoiceFilter = z
     }
   });
 export type SalesInvoiceFilterValues = z.input<typeof salesInvoiceFilter>;
+
+const decimalQty = z.string().trim().refine((v) => /^\d{1,9}(\.\d{1,3})?$/.test(v) && Number(v) > 0,
+  "Enter quantity with up to 3 decimals.");
+const percent = z.string().trim().refine((v) => v === "" || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100),
+  "Enter a percentage from 0 to 100, with up to 2 decimals.");
+const amount = z.string().trim().refine((v) => v === "" || /^\d{1,9}(\.\d{1,2})?$/.test(v),
+  "Enter an amount with up to 2 decimals.");
+
+export const salesInvoiceCreateLine = z.object({
+  itemId: z.string().uuid("Choose a medicine."),
+  batchId: z.string().uuid("Choose a batch."),
+  qty: decimalQty,
+  discountPct: percent,
+  cashDiscountPct: percent,
+  specialDiscountPct: percent,
+});
+
+export const salesInvoiceCreate = z.object({
+  partyId: z.string().trim(),
+  branchId: z.string().uuid("Choose a branch."),
+  pharmacistId: z.string().uuid("Choose the pharmacist on duty."),
+  saleType: z.enum(["RETAIL", "WHOLESALE"]),
+  paymentMode: z.string().trim().max(50),
+  printTemplate: z.enum(["THERMAL_2", "THERMAL_3", "A4", "A5"]),
+  compositionScheme: z.boolean(),
+  tcsPct: percent,
+  tcsAmount: amount,
+  tdsPct: percent,
+  tdsAmount: amount,
+  lines: z.array(salesInvoiceCreateLine).min(1, "Add at least one line."),
+});
+export type SalesInvoiceCreateValues = z.infer<typeof salesInvoiceCreate>;

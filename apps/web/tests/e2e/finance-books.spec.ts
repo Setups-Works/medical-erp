@@ -24,6 +24,38 @@ test.describe("the books", () => {
     await expect(page.getByTestId("entries-table")).toContainText("Purchase PI/26-27/00001");
   });
 
+  test("groups take a sub-group and a ledger of their own, with an opening balance", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/finance/accounts/");
+    const chart = page.getByTestId("chart");
+    await chart.getByText("Cash-in-hand", { exact: true }).click();
+    const name = page.getByRole("dialog").getByRole("textbox", { name: "Name" });
+
+    await page.getByRole("button", { name: "Add a ledger to Cash-in-hand" }).click();
+    await name.fill("Till two");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("chart-ledger").filter({ hasText: "Till two" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Opening balance of Till two" }).focus();
+    await page.keyboard.press("Enter");
+    const amount = page.getByRole("dialog").getByRole("textbox", { name: "Amount" });
+    await amount.fill("2500");
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Choose Dr or Cr.")).toBeVisible();
+    await page.getByRole("dialog").getByRole("combobox").click();
+    await page.getByRole("option", { name: "Dr (debit)" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await expect(page.getByTestId("chart-ledger").filter({ hasText: "Till two" })).toContainText(/2,500\.00\s*Dr/);
+
+    await page.getByRole("button", { name: "Add a sub-group to Cash-in-hand" }).click();
+    await name.fill("Counters");
+    await page.keyboard.press("Enter");
+    await expect(chart.getByText("Counters", { exact: true })).toBeVisible();
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
   test("trial balance shows both sides agreeing", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/finance/trial-balance/");

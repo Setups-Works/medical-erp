@@ -20,3 +20,17 @@ export const warehouseForm = z.object({
   active: z.boolean(),
 });
 export type WarehouseForm = z.infer<typeof warehouseForm>;
+
+/** Sentinel the select uses for "no default": a form value can't be null in a select. */
+export const NO_WAREHOUSE = "NONE";
+
+/**
+ * Warehouse settings (MKT-06, /admin/warehouses): a branch's default receiving and issuing warehouse, each optional.
+ * Mirrors WarehouseSettingController; that the warehouse is active and belongs to the branch is the API's answer
+ * (TENANCY_DEFAULT_WAREHOUSE_INVALID).
+ */
+export const warehouseSettingForm = z.object({
+  defaultInWarehouseId: z.string().min(1, "Choose a warehouse or none."),
+  defaultOutWarehouseId: z.string().min(1, "Choose a warehouse or none."),
+});
+export type WarehouseSettingForm = z.infer<typeof warehouseSettingForm>;

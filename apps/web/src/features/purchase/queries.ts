@@ -94,3 +94,40 @@ export function useInvoices(filter: InvoiceFilter, page: number, enabled = true)
     enabled,
   });
 }
+
+// ---------------------------------------------------------------- purchase price analysis (PUR-09, PUR-15)
+
+export const PRICE_ANALYSIS_PAGE_SIZE = 25;
+
+export type PriceAnalysisFilter = {
+  q?: string;
+  supplierId?: string;
+  branchId?: string;
+  from?: string;
+  to?: string;
+};
+
+/** Medicine-level posted-purchase price summary, with lowest, highest and latest supplier rates. */
+export function usePriceAnalysisItems(filter: PriceAnalysisFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.purchase.priceAnalysisItems(filter, page),
+    queryFn: () => api.get("/api/v1/purchase/price-analysis/items", {
+      query: { ...filter, page, size: PRICE_ANALYSIS_PAGE_SIZE },
+    }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** One medicine's posted purchase rate history across suppliers and time. */
+export function usePriceAnalysisDetail(itemId: string | null, filter: PriceAnalysisFilter, page: number) {
+  return useQuery({
+    queryKey: keys.purchase.priceAnalysisDetail(itemId ?? "", filter, page),
+    queryFn: () => api.get("/api/v1/purchase/price-analysis/items/{itemId}", {
+      params: { itemId: itemId ?? "" },
+      query: { ...filter, page, size: PRICE_ANALYSIS_PAGE_SIZE },
+    }),
+    enabled: Boolean(itemId),
+    placeholderData: keepPreviousData,
+  });
+}

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -24,6 +25,29 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class SalesInvoiceStore {
 
+    public record CreateHeader(UUID id, UUID branchId, UUID companyId, UUID fyId, String docNo, LocalDate docDate,
+            String saleType, UUID partyId, String customerName, String customerGstin, String paymentMode,
+            BigDecimal gross, BigDecimal discount, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
+            BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal net, String printTemplate,
+            boolean composition, boolean billOfSupply, BigDecimal tcsPct, BigDecimal tcsAmount,
+            BigDecimal tdsPct, BigDecimal tdsAmount, String buyerDl, String sellerDl,
+            UUID pharmacistId, String pharmacistName, String pharmacistRegNo, String pharmacistCouncilState) {}
+
+    public record CreateLine(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
+            LocalDate expiry, BigDecimal qty, BigDecimal freeQty, BigDecimal mrp, BigDecimal rate,
+            BigDecimal discountPct, BigDecimal cashDiscountPct, BigDecimal specialDiscountPct,
+            BigDecimal discount, BigDecimal gstRate, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
+            BigDecimal igst, BigDecimal lineTotal) {}
+
+    public record PartyFacts(UUID id, String name, String gstin, String dlNo, BigDecimal discountPct,
+            BigDecimal cashDiscountPct, BigDecimal specialDiscountPct) {}
+
+    public record ItemFacts(UUID id, String name, BigDecimal gstRate, BigDecimal unitsPerPack) {}
+
+    public record BatchFacts(UUID id, String batchNo, LocalDate expiry, BigDecimal mrp, BigDecimal stock) {}
+
+    public record PharmacistFacts(UUID id, String name, String regNo, String councilState) {}
+
     public record Row(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName, String customerName,
             String customerGstin, UUID partyId, String status, long lineCount, BigDecimal gross, BigDecimal discount,
             BigDecimal taxable, BigDecimal tax, BigDecimal roundOff, BigDecimal net, Instant postedAt) {
@@ -42,11 +66,14 @@ public class SalesInvoiceStore {
             String companyName, String status, String saleType, UUID partyId, String customerName,
             String customerGstin, String paymentModeLabel, BigDecimal gross, BigDecimal discount, BigDecimal taxable,
             BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal net,
-            Instant postedAt, Instant cancelledAt, String cancelReason, String createdByName, long version) {
+            Instant postedAt, Instant cancelledAt, String cancelReason, String createdByName, long version,
+            String printTemplate, boolean composition, boolean billOfSupply, BigDecimal tcsPct,
+            BigDecimal tcsAmount, BigDecimal tdsPct, BigDecimal tdsAmount, String buyerDl, String sellerDl,
+            UUID pharmacistId, String pharmacistName, String pharmacistRegNo, String pharmacistCouncilState) {
     }
 
     /** One invoice line as stored (a snapshot: the item name, batch and tax are what was sold, not today's master). */
-    public record Line(UUID id, int lineNo, UUID itemId, String itemName, String batchNo, LocalDate expiryDate,
+    public record Line(UUID id, UUID batchId, int lineNo, UUID itemId, String itemName, String batchNo, LocalDate expiryDate,
             BigDecimal qty, BigDecimal freeQty, BigDecimal mrp, BigDecimal rate, BigDecimal discountPct,
             BigDecimal discount, BigDecimal gstRate, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
             BigDecimal igst, BigDecimal lineTotal) {
@@ -102,18 +129,256 @@ public class SalesInvoiceStore {
                        i.cgst_total, i.sgst_total, i.igst_total, i.cess_total, i.round_off, i.grand_total,
                        i.posted_at, i.cancelled_at, i.cancel_reason,
                        (select u.full_name from app_user u where u.id = i.created_by and u.tenant_id = i.tenant_id)
-                           as created_by_name, i.version
+                           as created_by_name, i.version, i.print_template, i.composition_scheme,
+                           i.bill_of_supply, i.tcs_pct, i.tcs_amount, i.tds_pct, i.tds_amount,
+                           i.buyer_dl_no, i.seller_dl_no, i.pharmacist_id, i.pharmacist_name,
+                           i.pharmacist_reg_no, i.pharmacist_council_state
                 """ + FROM + " and i.id = :id", p, SalesInvoiceStore::header).stream().findFirst();
     }
 
     /** The lines of an invoice in the order they were entered. */
     public List<Line> lines(UUID tenantId, UUID invoiceId) {
         return jdbc.query("""
-                select id, line_no, item_id, item_name, batch_no, expiry_date, qty, free_qty, mrp, rate, discount_pct,
+                select id, batch_id, line_no, item_id, item_name, batch_no, expiry_date, qty, free_qty, mrp, rate, discount_pct,
                        discount, gst_rate, taxable, cgst, sgst, igst, line_total
                   from sales_line
                  where tenant_id = :tenantId and invoice_id = :id
                  order by line_no""", tenant(tenantId).addValue("id", invoiceId), SalesInvoiceStore::line);
+    }
+
+    public Optional<UUID> findByKey(UUID tenantId, UUID userId, UUID idempotencyKey) {
+        if (idempotencyKey == null) return Optional.empty();
+        return jdbc.query("""
+                select id from sales_invoice
+                 where tenant_id = :tenantId and idempotency_key = :key
+                   and (:userId is null or created_by = :userId)
+                 limit 1""",
+                tenant(tenantId).addValue("key", idempotencyKey).addValue("userId", userId),
+                (rs, n) -> rs.getObject("id", UUID.class)).stream().findFirst();
+    }
+
+    public Optional<PartyFacts> party(UUID tenantId, UUID partyId) {
+        return jdbc.query("""
+                select p.id, p.name, p.gstin,
+                       (select pl.number from party_licence pl
+                         where pl.tenant_id = p.tenant_id and pl.party_id = p.id
+                           and pl.kind = 'DRUG'
+                         order by pl.valid_to desc limit 1) as dl_no,
+                       p.discount_pct, p.cash_discount_pct, p.special_discount_pct
+                  from party p
+                 where p.tenant_id = :tenantId and p.id = :id
+                   and p.party_type in ('CUSTOMER', 'RETAILER') and p.active
+                 limit 1""",
+                tenant(tenantId).addValue("id", partyId),
+                (rs, n) -> new PartyFacts(rs.getObject("id", UUID.class), rs.getString("name"),
+                        rs.getString("gstin"), rs.getString("dl_no"),
+                        rs.getBigDecimal("discount_pct"), rs.getBigDecimal("cash_discount_pct"),
+                        rs.getBigDecimal("special_discount_pct"))).stream().findFirst();
+    }
+
+    public Optional<ItemFacts> item(UUID tenantId, UUID itemId) {
+        return jdbc.query("""
+                select i.id, i.name, i.units_per_pack,
+                       coalesce((select hr.gst_rate from hsn_tax h
+                                  join tax_rate hr on hr.id = h.tax_rate_id and hr.tenant_id = h.tenant_id
+                                 where h.tenant_id = :tenantId and h.hsn = i.hsn_code
+                                   and h.valid_from <= current_date
+                                   and (h.valid_to is null or h.valid_to >= current_date)
+                                 order by h.valid_from desc limit 1), 0) as gst_rate
+                  from item i
+                 where i.tenant_id = :tenantId and i.id = :id and i.active
+                 limit 1""",
+                tenant(tenantId).addValue("id", itemId),
+                (rs, n) -> new ItemFacts(rs.getObject("id", UUID.class), rs.getString("name"),
+                        rs.getBigDecimal("gst_rate"), rs.getBigDecimal("units_per_pack"))).stream().findFirst();
+    }
+
+    public Optional<BatchFacts> batch(UUID tenantId, UUID branchId, UUID batchId) {
+        return jdbc.query("""
+                select b.id, b.batch_no, b.expiry_date, b.mrp,
+                       coalesce(sb.qty, 0) as stock
+                  from batch b
+                  left join stock_balance sb on sb.batch_id = b.id and sb.tenant_id = b.tenant_id
+                 where b.tenant_id = :tenantId and b.branch_id = :branchId and b.id = :id
+                 limit 1""",
+                tenant(tenantId).addValue("branchId", branchId).addValue("id", batchId),
+                (rs, n) -> new BatchFacts(rs.getObject("id", UUID.class), rs.getString("batch_no"),
+                        rs.getDate("expiry_date").toLocalDate(), rs.getBigDecimal("mrp"),
+                        rs.getBigDecimal("stock"))).stream().findFirst();
+    }
+
+    public Optional<PharmacistFacts> pharmacist(UUID tenantId, UUID branchId, UUID pharmacistId) {
+        return jdbc.query("""
+                select id, name, reg_no, council_state
+                  from pharmacist
+                 where tenant_id = :tenantId and id = :id and is_active
+                   and (branch_id is null or branch_id = :branchId)
+                 limit 1""",
+                tenant(tenantId).addValue("branchId", branchId).addValue("id", pharmacistId),
+                (rs, n) -> new PharmacistFacts(rs.getObject("id", UUID.class), rs.getString("name"),
+                        rs.getString("reg_no"), rs.getString("council_state"))).stream().findFirst();
+    }
+
+    public boolean templateExists(UUID tenantId, String code) {
+        return !jdbc.queryForList("""
+                select 1 from sales_print_template
+                 where tenant_id = :tenantId and code = :code and active
+                 limit 1""",
+                tenant(tenantId).addValue("code", code), Integer.class).isEmpty();
+    }
+
+    public record PrintTemplate(String code, String name, String paperSize) {}
+
+    public List<PrintTemplate> printTemplates(UUID tenantId) {
+        return jdbc.query("""
+                select code, name, paper_size
+                  from sales_print_template
+                 where tenant_id = :tenantId and active
+                 order by case code when 'THERMAL_2' then 1 when 'THERMAL_3' then 2
+                                    when 'A4' then 3 else 4 end""",
+                tenant(tenantId),
+                (rs, n) -> new PrintTemplate(rs.getString("code"), rs.getString("name"),
+                        rs.getString("paper_size")));
+    }
+
+    public Optional<String> branchState(UUID tenantId, UUID branchId) {
+        return jdbc.query("""
+                select state_code from branch where tenant_id = :tenantId and id = :id limit 1""",
+                tenant(tenantId).addValue("id", branchId),
+                (rs, n) -> rs.getString("state_code")).stream().findFirst();
+    }
+
+    public record BranchFacts(UUID id, UUID companyId, String name) {}
+
+    public Optional<BranchFacts> branch(UUID tenantId, UUID branchId) {
+        return jdbc.query("""
+                select b.id, b.company_id, b.name
+                  from branch b
+                 where b.tenant_id = :tenantId and b.id = :id
+                 limit 1""",
+                tenant(tenantId).addValue("id", branchId),
+                (rs, n) -> new BranchFacts(rs.getObject("id", UUID.class),
+                        rs.getObject("company_id", UUID.class), rs.getString("name"))).stream().findFirst();
+    }
+
+    public Optional<String> companyState(UUID tenantId, UUID companyId) {
+        return jdbc.query("""
+                select state_code from company where tenant_id = :tenantId and id = :id limit 1""",
+                tenant(tenantId).addValue("id", companyId),
+                (rs, n) -> rs.getString("state_code")).stream().findFirst();
+    }
+
+    public Optional<String> branchDl(UUID tenantId, UUID branchId) {
+        return jdbc.query("""
+                select l.number from licence l
+                 where l.tenant_id = :tenantId and l.branch_id = :id
+                   and l.kind = 'DRUG'
+                 order by l.valid_to desc limit 1""",
+                tenant(tenantId).addValue("id", branchId),
+                (rs, n) -> rs.getString("number")).stream().findFirst();
+    }
+
+    public void insert(UUID tenantId, CreateHeader h, List<CreateLine> lines,
+            UUID idempotencyKey, UUID userId, Instant now) {
+        Timestamp ts = Timestamp.from(now);
+        MapSqlParameterSource p = tenant(tenantId)
+                .addValue("id", h.id()).addValue("branchId", h.branchId()).addValue("companyId", h.companyId())
+                .addValue("fyId", h.fyId()).addValue("docNo", h.docNo()).addValue("docDate", h.docDate())
+                .addValue("saleType", h.saleType()).addValue("partyId", h.partyId(), Types.OTHER)
+                .addValue("customerName", h.customerName()).addValue("customerGstin", h.customerGstin())
+                .addValue("paymentMode", h.paymentMode()).addValue("gross", h.gross()).addValue("discount", h.discount())
+                .addValue("taxable", h.taxable()).addValue("cgst", h.cgst()).addValue("sgst", h.sgst())
+                .addValue("igst", h.igst()).addValue("cess", h.cess()).addValue("roundOff", h.roundOff())
+                .addValue("net", h.net()).addValue("printTemplate", h.printTemplate())
+                .addValue("composition", h.composition()).addValue("billOfSupply", h.billOfSupply())
+                .addValue("tcsPct", h.tcsPct()).addValue("tcsAmount", h.tcsAmount())
+                .addValue("tdsPct", h.tdsPct()).addValue("tdsAmount", h.tdsAmount())
+                .addValue("buyerDl", h.buyerDl()).addValue("sellerDl", h.sellerDl())
+                .addValue("pharmacistId", h.pharmacistId(), Types.OTHER)
+                .addValue("pharmacistName", h.pharmacistName()).addValue("pharmacistRegNo", h.pharmacistRegNo())
+                .addValue("pharmacistCouncilState", h.pharmacistCouncilState())
+                .addValue("key", idempotencyKey, Types.OTHER).addValue("now", ts).addValue("by", userId, Types.OTHER);
+        jdbc.update("""
+                insert into sales_invoice (
+                    id, tenant_id, branch_id, company_id, fy_id, doc_no, doc_date, sale_type, party_id,
+                    customer_name, customer_gstin, payment_mode_label, status, gross_total, discount_total,
+                    taxable_total, cgst_total, sgst_total, igst_total, cess_total, round_off, grand_total,
+                    idempotency_key, print_template, composition_scheme, bill_of_supply, tcs_pct, tcs_amount,
+                    tds_pct, tds_amount, buyer_dl_no, seller_dl_no, pharmacist_id, pharmacist_name,
+                    pharmacist_reg_no, pharmacist_council_state, created_at, created_by, updated_at, updated_by
+                ) values (
+                    :id, :tenantId, :branchId, :companyId, :fyId, :docNo, :docDate, :saleType, :partyId,
+                    :customerName, :customerGstin, :paymentMode, 'DRAFT', :gross, :discount, :taxable, :cgst,
+                    :sgst, :igst, :cess, :roundOff, :net, :key, :printTemplate, :composition, :billOfSupply,
+                    :tcsPct, :tcsAmount, :tdsPct, :tdsAmount, :buyerDl, :sellerDl, :pharmacistId,
+                    :pharmacistName, :pharmacistRegNo, :pharmacistCouncilState, :now, :by, :now, :by
+                )""", p);
+        for (CreateLine l : lines) {
+            MapSqlParameterSource lp = tenant(tenantId).addValue("id", l.id()).addValue("branchId", h.branchId())
+                    .addValue("invoiceId", h.id()).addValue("lineNo", l.lineNo()).addValue("itemId", l.itemId())
+                    .addValue("itemName", l.itemName()).addValue("batchId", l.batchId(), Types.OTHER)
+                    .addValue("batchNo", l.batchNo()).addValue("expiry", l.expiry() == null ? null : java.sql.Date.valueOf(l.expiry()))
+                    .addValue("qty", l.qty()).addValue("freeQty", l.freeQty()).addValue("mrp", l.mrp())
+                    .addValue("rate", l.rate()).addValue("discountPct", l.discountPct())
+                    .addValue("cashDiscountPct", l.cashDiscountPct()).addValue("specialDiscountPct", l.specialDiscountPct())
+                    .addValue("discount", l.discount()).addValue("gstRate", l.gstRate())
+                    .addValue("taxable", l.taxable()).addValue("cgst", l.cgst()).addValue("sgst", l.sgst())
+                    .addValue("igst", l.igst()).addValue("lineTotal", l.lineTotal())
+                    .addValue("now", ts).addValue("by", userId, Types.OTHER);
+            jdbc.update("""
+                    insert into sales_line (
+                        id, tenant_id, branch_id, invoice_id, line_no, item_id, item_name, batch_id,
+                        batch_no, expiry_date, qty, free_qty, mrp, rate, discount_pct, cash_discount_pct,
+                        special_discount_pct, discount, gst_rate, taxable, cgst, sgst, igst, line_total,
+                        created_at, created_by, updated_at, updated_by
+                    ) values (
+                        :id, :tenantId, :branchId, :invoiceId, :lineNo, :itemId, :itemName, :batchId,
+                        :batchNo, :expiry, :qty, :freeQty, :mrp, :rate, :discountPct, :cashDiscountPct,
+                        :specialDiscountPct, :discount, :gstRate, :taxable, :cgst, :sgst, :igst, :lineTotal,
+                        :now, :by, :now, :by
+                    )""", lp);
+        }
+    }
+
+    public Optional<CreateHeader> draftHeader(UUID tenantId, UUID id) {
+        return jdbc.query("""
+                select i.id, i.branch_id, i.company_id, i.fy_id, i.doc_no, i.doc_date, i.sale_type, i.party_id,
+                       i.customer_name, i.customer_gstin, i.payment_mode_label, i.gross_total, i.discount_total,
+                       i.taxable_total, i.cgst_total, i.sgst_total, i.igst_total, i.cess_total, i.round_off,
+                       i.grand_total, i.print_template, i.composition_scheme, i.bill_of_supply,
+                       i.tcs_pct, i.tcs_amount, i.tds_pct, i.tds_amount, i.buyer_dl_no, i.seller_dl_no,
+                       i.pharmacist_id, i.pharmacist_name, i.pharmacist_reg_no, i.pharmacist_council_state
+                  from sales_invoice i
+                 where i.tenant_id = :tenantId and i.id = :id and i.status = 'DRAFT'
+                 limit 1""", tenant(tenantId).addValue("id", id),
+                (rs, n) -> new CreateHeader(rs.getObject("id", UUID.class), rs.getObject("branch_id", UUID.class),
+                        rs.getObject("company_id", UUID.class), rs.getObject("fy_id", UUID.class),
+                        rs.getString("doc_no"), rs.getDate("doc_date").toLocalDate(), rs.getString("sale_type"),
+                        rs.getObject("party_id", UUID.class), rs.getString("customer_name"),
+                        rs.getString("customer_gstin"), rs.getString("payment_mode_label"),
+                        rs.getBigDecimal("gross_total"), rs.getBigDecimal("discount_total"),
+                        rs.getBigDecimal("taxable_total"), rs.getBigDecimal("cgst_total"),
+                        rs.getBigDecimal("sgst_total"), rs.getBigDecimal("igst_total"),
+                        rs.getBigDecimal("cess_total"), rs.getBigDecimal("round_off"),
+                        rs.getBigDecimal("grand_total"), rs.getString("print_template"),
+                        rs.getBoolean("composition_scheme"), rs.getBoolean("bill_of_supply"),
+                        rs.getBigDecimal("tcs_pct"), rs.getBigDecimal("tcs_amount"),
+                        rs.getBigDecimal("tds_pct"), rs.getBigDecimal("tds_amount"),
+                        rs.getString("buyer_dl_no"), rs.getString("seller_dl_no"),
+                        rs.getObject("pharmacist_id", UUID.class), rs.getString("pharmacist_name"),
+                        rs.getString("pharmacist_reg_no"),
+                        rs.getString("pharmacist_council_state"))).stream().findFirst();
+    }
+
+    public boolean post(UUID tenantId, UUID id, long version, Instant now, UUID userId) {
+        Timestamp ts = Timestamp.from(now);
+        return jdbc.update("""
+                update sales_invoice
+                   set status = 'POSTED', posted_at = :now, updated_at = :now, updated_by = :by,
+                       version = version + 1
+                 where tenant_id = :tenantId and id = :id and status = 'DRAFT' and version = :version""",
+                tenant(tenantId).addValue("id", id).addValue("version", version).addValue("now", ts)
+                        .addValue("by", userId, Types.OTHER)) == 1;
     }
 
     public boolean branchExists(UUID tenantId, UUID branchId) {
@@ -184,12 +449,17 @@ public class SalesInvoiceStore {
                 rs.getBigDecimal("sgst_total"), rs.getBigDecimal("igst_total"), rs.getBigDecimal("cess_total"),
                 rs.getBigDecimal("round_off"), rs.getBigDecimal("grand_total"), instant(rs, "posted_at"),
                 instant(rs, "cancelled_at"), rs.getString("cancel_reason"), rs.getString("created_by_name"),
-                rs.getLong("version"));
+                rs.getLong("version"), rs.getString("print_template"), rs.getBoolean("composition_scheme"),
+                rs.getBoolean("bill_of_supply"), rs.getBigDecimal("tcs_pct"), rs.getBigDecimal("tcs_amount"),
+                rs.getBigDecimal("tds_pct"), rs.getBigDecimal("tds_amount"), rs.getString("buyer_dl_no"),
+                rs.getString("seller_dl_no"), rs.getObject("pharmacist_id", UUID.class),
+                rs.getString("pharmacist_name"), rs.getString("pharmacist_reg_no"),
+                rs.getString("pharmacist_council_state"));
     }
 
     private static Line line(ResultSet rs, int n) throws SQLException {
         java.sql.Date expiry = rs.getDate("expiry_date");
-        return new Line(rs.getObject("id", UUID.class), rs.getInt("line_no"), rs.getObject("item_id", UUID.class),
+        return new Line(rs.getObject("id", UUID.class), rs.getObject("batch_id", UUID.class), rs.getInt("line_no"), rs.getObject("item_id", UUID.class),
                 rs.getString("item_name"), rs.getString("batch_no"), expiry == null ? null : expiry.toLocalDate(),
                 rs.getBigDecimal("qty"), rs.getBigDecimal("free_qty"), rs.getBigDecimal("mrp"),
                 rs.getBigDecimal("rate"), rs.getBigDecimal("discount_pct"), rs.getBigDecimal("discount"),

@@ -9,7 +9,7 @@ import { customerLedgerFilter } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { LEDGER_PAGE_SIZE, useCustomerLedger } from "../queries";
-import { RECEIPTS_NOT_RECORDED, balanceText, customerHref, customerLedgerDocLabel } from "../utils";
+import { LEDGER_RECEIPTS_NOTE, balanceText, customerHref, customerLedgerDocLabel } from "../utils";
 import { PartyMergedNotice } from "./PartyMergedNotice";
 
 const LIST = "/masters/customers/";
@@ -22,7 +22,7 @@ const FILTER_CODES = new Set(["PARTY_LEDGER_RANGE_INVALID", "PARTY_LEDGER_RANGE_
 /**
  * Customer ledger (/masters/customers/[id]/ledger, PTY-06): what one customer owes the business, built from posted sales
  * invoices (Dr) and posted credit notes (Cr), oldest first with a running balance. Served at /masters/customers/ledger?id=
- * because the static export can't pre-render ids (ADR-0003). Receipts from customers are not recorded anywhere yet, so the
+ * because the static export can't pre-render ids (ADR-0003). Receipts are included, so the
  * balance is before receipts (the banner says so, always). Outstanding and ageing are the separate Customer outstanding
  * page. Read-only. Needs party.ledger.view; the API checks every call. Esc goes back to the customer.
  */
@@ -155,7 +155,7 @@ export function CustomerLedgerScreen() {
     ? [
         { label: "Total invoiced", value: formatMoney(totals.invoiced), hint: from || to ? "In this period" : "Posted sales invoices" },
         { label: "Credit notes", value: formatMoney(totals.creditNotes), hint: "Reduce what they owe" },
-        { label: "Outstanding", value: balanceText(totals.outstanding, totals.outstandingSide), hint: "Invoices less credit notes, before receipts" },
+        { label: "Outstanding", value: balanceText(totals.outstanding, totals.outstandingSide), hint: "Invoices less credit notes and receipts" },
       ]
     : undefined;
 
@@ -201,7 +201,7 @@ export function CustomerLedgerScreen() {
       footer={<Pagination page={page} size={LEDGER_PAGE_SIZE} totalItems={rangeError ? 0 : (data?.totalItems ?? 0)} totalPages={rangeError ? 0 : (data?.totalPages ?? 0)} onPageChange={setPage} busy={ledger.isFetching} noun="entries" />}
     >
       <Callout tone="info" data-testid="ledger-receipts-banner">
-        {RECEIPTS_NOT_RECORDED}
+        {LEDGER_RECEIPTS_NOTE}
       </Callout>
       <PartyMergedNotice intoId={data?.customer?.mergedIntoId} intoName={data?.customer?.mergedIntoName} href={customerHref} noun="customer" />
       {filterProblem && <Callout tone="critical">{filterProblem}</Callout>}

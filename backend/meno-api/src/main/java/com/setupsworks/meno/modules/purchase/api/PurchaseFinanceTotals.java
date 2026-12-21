@@ -13,4 +13,8 @@ public interface PurchaseFinanceTotals {
 
     /** Dates are inclusive, on the document date, all branches. */
     Totals totals(UUID tenantId, LocalDate from, LocalDate to);
+
+    /** The same invoices' tax by head, for the set-off. */
+    java.util.Map<com.setupsworks.meno.common.money.GstSetOff.Head, BigDecimal> taxByHead(UUID tenantId, LocalDate from,
+            LocalDate to);
 }

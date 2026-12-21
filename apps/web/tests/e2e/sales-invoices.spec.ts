@@ -13,7 +13,7 @@ const setFlag = (page: Page, value: string | null) =>
 const figures = (page: Page) => page.getByTestId("report-figures");
 
 test.describe("sales invoices", () => {
-  test("an empty list says no invoices yet, shows zero figures and offers no create button", async ({ page }) => {
+  test("an empty list says no invoices yet and offers the new invoice screen", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/sales/invoices/");
     await expect(page.getByRole("heading", { level: 1, name: "Sales invoices" })).toBeVisible();
@@ -21,8 +21,7 @@ test.describe("sales invoices", () => {
     await expect(figures(page)).toContainText("Invoices");
     await expect(figures(page)).toContainText("₹0.00");
     await expect(page.getByTestId("si-not-built")).toContainText("Not built yet");
-    await expect(page.getByRole("button", { name: /new (sales )?invoice/i })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /new (sales )?invoice/i })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /new invoice/i })).toHaveAttribute("href", "/sales/invoices/new/");
   });
 
   test("invoices show words for status, walk-in customers, money from the API text and the figures of the whole set", async ({ page }) => {
@@ -110,17 +109,17 @@ test.describe("sales invoices", () => {
     await expect(rowsOf(page)).toHaveCount(25);
   });
 
-  test("Reprint, Share and Cancel are disabled and say Not built yet with the API's reason", async ({ page }) => {
+  test("Reprint is available while Share and Cancel say Not built yet", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto("/sales/invoices/");
     const actions = page.getByTestId("si-actions");
-    for (const [key, name] of [["reprint", "Reprint"], ["share", "Share"], ["cancel", "Cancel invoice"]] as const) {
+    await expect(actions.getByTestId("si-action-reprint").getByRole("button", { name: "Reprint" })).toBeEnabled();
+    for (const [key, name] of [["share", "Share"], ["cancel", "Cancel invoice"]] as const) {
       const item = actions.getByTestId(`si-action-${key}`);
       await expect(item.getByRole("button", { name })).toBeDisabled();
       await expect(item).toContainText("Not built yet");
     }
-    await expect(actions.getByTestId("si-action-reprint")).toContainText("Reprinting needs the print layouts");
     await expect(actions.getByTestId("si-action-cancel")).toContainText("credit notes");
   });
 

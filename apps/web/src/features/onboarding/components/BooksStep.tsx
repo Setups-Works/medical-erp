@@ -10,12 +10,13 @@ import { applyApiError } from "@/lib/problem";
 import { useBooks, useOnboardingOptions, useSaveBooks } from "../queries";
 import { useGoNext } from "../useGoNext";
 import { fyInWords, todayIso } from "../utils";
+import { BooksSetupSections } from "./BooksSetupSections";
 import { StepFrame } from "./StepFrame";
 
 const FORM_ID = "books-form";
 const CODE_FIELDS = { TENANCY_FY_START_INVALID: "financialYearStart", TENANCY_BOOKS_START_OUTSIDE_FY: "booksStartDate" } as const;
 
-/** /onboarding/books (ACX-11): financial year + books start date. Bank accounts and openings come with P5. */
+/** /onboarding/books (ACX-11, ACX-15): financial year and books start date, then the chart, banks, GST and openings. */
 export function BooksStep() {
   const options = useOnboardingOptions();
   const books = useBooks();
@@ -31,7 +32,12 @@ export function BooksStep() {
       loadError={options.error ?? books.error}
       onRetry={() => void Promise.all([options.refetch(), books.refetch()])}
     >
-      {options.data && books.isSuccess && <BooksFormView options={options.data} saved={books.data} save={save} onError={setFormError} />}
+      {options.data && books.isSuccess && (
+        <>
+          <BooksFormView options={options.data} saved={books.data} save={save} onError={setFormError} />
+          <BooksSetupSections />
+        </>
+      )}
     </StepFrame>
   );
 }
@@ -94,7 +100,7 @@ function BooksFormView({ options, saved, save, onError }: { options: OnboardingO
         <Controller control={form.control} name="booksStartDate" render={({ field }) => <DatePicker ref={field.ref} value={field.value} onChange={field.onChange} min={fyStart} max={fyEnd} />} />
       </Field>
       {fyStart && <Callout tone="info">Your books will run from {fyInWords(form.watch("booksStartDate") || fyStart, fyEnd)}.</Callout>}
-      <p className="text-[12.5px] text-ink-3">The chart of accounts is created for you. Bank accounts, opening cash and opening balances are added in Accounts later; go-live checks that they balance.</p>
+      <p className="text-[12.5px] text-ink-3">Save the year and continue when you have looked over the accounts below; go-live checks that the opening balances agree.</p>
     </form>
   );
 }

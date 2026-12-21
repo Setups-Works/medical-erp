@@ -54,6 +54,10 @@ tags:
     \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
     \ 4."
   name: Supplier claims
+- description: "Sales invoice list, details and printing."
+  name: Sales invoices
+- description: Branch-to-branch comparison and the consolidated total.
+  name: Branch dashboard
 - description: "Price level, delivery route and salesman of a wholesale customer."
   name: Customer sales setup
 - description: Headline stock numbers for the inventory dashboard.
@@ -82,6 +86,12 @@ tags:
   name: Medicine reference
 - description: "Rack, shelf and bin locations of a branch."
   name: Racks
+- description: "Claims a customer or retailer makes for short supply, damaged goods\
+    \ or a rate difference, tracked until they are resolved by a credit note. A claim\
+    \ is a record: it moves no stock and posts no credit note. Status: OPEN, RESOLVED,\
+    \ REJECTED, CANCELLED. Quantities are decimal text with 3 decimals, money decimal\
+    \ text with 4."
+  name: Customer claims
 - description: Scans of a supplier's or customer's licences.
   name: Party licences
 - description: The banned and recalled drugs a pharmacy records from official notices.
@@ -97,6 +107,9 @@ tags:
   name: Schedule registers
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
+- description: "Record receipts to customers, allocate them to invoices, track cheques\
+    \ and reverse a wrong payment."
+  name: Customer receipts
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
 - description: "MENO staff only (ADR-0020): feature flags, release channels and the\
@@ -145,6 +158,11 @@ tags:
   name: Platform plans
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
+- description: "What a customer or retailer asks for before the bill. An order is\
+    \ not a tax document: it has a quantity, free quantity, rate and discount per\
+    \ medicine and a subtotal, no GST. Status: DRAFT, CONFIRMED, CANCELLED. Money\
+    \ is decimal text with 4 decimals, quantities decimal text with 3."
+  name: Sales orders
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
 - description: Open a staff invitation link and join the business.
@@ -184,6 +202,8 @@ tags:
     \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
     \ posting is not built."
   name: Purchase returns
+- description: "What each warehouse of a branch holds, and moving stock between them."
+  name: Stock locations
 - description: "Merge a duplicate supplier, customer or retailer into another (final)."
   name: Party merge
 - description: "The supplier master: list and search."
@@ -193,6 +213,8 @@ tags:
   name: Damaged stock
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
+- description: "Posted purchase rates by medicine, supplier and time."
+  name: Purchase price analysis
 - description: "How much discount was given, by medicine and by user."
   name: Discount report
 - description: "Value of the stock as on a date, by branch or by medicine."
@@ -295,6 +317,8 @@ tags:
 - description: "Record payments to suppliers, allocate them to bills, track cheques\
     \ and reverse a wrong payment."
   name: Supplier payments
+- description: "Find medicines and batches, price a bill and post it."
+  name: Counter billing
 - description: "Email, SMS and WhatsApp as extra channels for alerts, per role or\
     \ per person."
   name: Notification channels
@@ -374,11 +398,184 @@ tags:
   name: Email notifications
 - description: "Fast search by name, composition, code or barcode."
   name: Medicine search
+- description: Default receiving and issuing warehouse of each branch.
+  name: Warehouse settings
 - description: Interest rate and basis on overdue payments.
   name: Party interest
 - description: "MENO staff only (ADR-0020): the businesses and the dashboard."
   name: Platform customers
 paths:
+  /api/v1/accounting/cash-entries:
+    get:
+      operationId: listCashEntries
+      parameters:
+      - in: query
+        name: type
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntryList"
+          description: The register; this month when no dates are given
+      summary: "Expense or income entries of a period, with the ledgers to choose\
+        \ from"
+      tags:
+      - Accounting
+    post:
+      description: The client's id makes a replay return the first entry.
+      operationId: addCashEntry
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashEntryRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntry"
+          description: Posted
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntry"
+          description: ACCOUNTING_ENTRY_ID_REUSED
+      summary: Record an expense or other income
+      tags:
+      - Accounting
+  /api/v1/accounting/cash-entries/{id}/reverse:
+    post:
+      operationId: reverseCashEntry
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: type
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntry"
+          description: Reversed
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntry"
+          description: ACCOUNTING_ENTRY_NOT_FOUND (also another business's)
+      summary: Reverse an entry (a posted entry is never edited)
+      tags:
+      - Accounting
+  /api/v1/accounting/chart:
+    get:
+      description: Creates the default chart first if it is missing.
+      operationId: chart
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Chart"
+          description: "Groups in order, and the ledgers under them"
+      summary: The ledger groups and ledgers
+      tags:
+      - Books
+  /api/v1/accounting/ledger-groups:
+    post:
+      operationId: addGroup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewGroupRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: Saved; it has the nature of its parent
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: ACCOUNTING_GROUP_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: ACCOUNTING_LEDGER_NAME_TAKEN
+      summary: Add a sub-group of your own
+      tags:
+      - Books
+  /api/v1/accounting/ledger-groups/{id}:
+    put:
+      operationId: renameGroup
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: ACCOUNTING_GROUP_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: ACCOUNTING_LEDGER_NAME_TAKEN
+      summary: Rename a ledger group
+      tags:
+      - Books
   /api/v1/accounting/ledgers:
     get:
       operationId: listLedgers
@@ -436,6 +633,44 @@ paths:
       summary: Add a ledger of your own
       tags:
       - Books
+  /api/v1/accounting/ledgers/{id}:
+    put:
+      operationId: renameLedger
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: ACCOUNTING_LEDGER_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: "ACCOUNTING_LEDGER_NAME_TAKEN, ACCOUNTING_LEDGER_IS_PARTY"
+      summary: Rename a ledger
+      tags:
+      - Books
   /api/v1/accounting/ledgers/{id}/entries:
     get:
       operationId: ledgerBook
@@ -475,6 +710,44 @@ paths:
         \ balance and the closing"
       tags:
       - Books
+  /api/v1/accounting/ledgers/{id}/opening:
+    put:
+      operationId: setOpening
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: Saved; an amount of 0 clears it
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: ACCOUNTING_LEDGER_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: ACCOUNTING_LEDGER_IS_PARTY
+      summary: Set or clear a ledger's opening balance
+      tags:
+      - Books
   /api/v1/accounting/opening-balance-check:
     get:
       description: "Adds the opening balances of suppliers, customers and retailers\
@@ -495,7 +768,7 @@ paths:
   /api/v1/accounting/party-adjustments:
     get:
       description: Up to 200. Needs accounting.adjustment.view.
-      operationId: list_14
+      operationId: list_16
       parameters:
       - in: query
         name: kind
@@ -631,7 +904,7 @@ paths:
       - Party adjustments
   /api/v1/accounting/party-adjustments/{id}:
     get:
-      operationId: get_16
+      operationId: get_18
       parameters:
       - in: path
         name: id
@@ -1559,6 +1832,8 @@ paths:
           - MERGE
           - EXPORT
           - ACTIVATE
+          - POST
+          - PRINT
           - CLEAR
           - REVERSE
           - DELETE
@@ -1586,6 +1861,7 @@ paths:
           - ITEM_CATEGORY
           - STORAGE_CONDITION
           - WAREHOUSE
+          - WAREHOUSE_SETTING
           - SALT
           - COMPOSITION
           - BRAND
@@ -1612,6 +1888,7 @@ paths:
           - PURCHASE_INVOICE
           - SHORT_BOOK
           - SUPPLIER_CLAIM
+          - CUSTOMER_CLAIM
           - PURCHASE_RETURN
           - SALES_RETURN
           - FREE_QTY_SCHEME
@@ -1619,6 +1896,7 @@ paths:
           - RACK
           - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
+          - STOCK_LOCATION_MOVE
           - ITEM_BRANCH_SETTING
           - BATCH
           - STOCK_RECONCILIATION
@@ -1650,9 +1928,12 @@ paths:
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
+          - SALES_INVOICE
+          - SALES_ORDER
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
+          - CUSTOMER_RECEIPT
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
@@ -1786,6 +2067,8 @@ paths:
           - MERGE
           - EXPORT
           - ACTIVATE
+          - POST
+          - PRINT
           - CLEAR
           - REVERSE
           - DELETE
@@ -1813,6 +2096,7 @@ paths:
           - ITEM_CATEGORY
           - STORAGE_CONDITION
           - WAREHOUSE
+          - WAREHOUSE_SETTING
           - SALT
           - COMPOSITION
           - BRAND
@@ -1839,6 +2123,7 @@ paths:
           - PURCHASE_INVOICE
           - SHORT_BOOK
           - SUPPLIER_CLAIM
+          - CUSTOMER_CLAIM
           - PURCHASE_RETURN
           - SALES_RETURN
           - FREE_QTY_SCHEME
@@ -1846,6 +2131,7 @@ paths:
           - RACK
           - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
+          - STOCK_LOCATION_MOVE
           - ITEM_BRANCH_SETTING
           - BATCH
           - STOCK_RECONCILIATION
@@ -1877,9 +2163,12 @@ paths:
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
+          - SALES_INVOICE
+          - SALES_ORDER
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
+          - CUSTOMER_RECEIPT
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
@@ -2383,7 +2672,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_14
+      operationId: options_16
       responses:
         "200":
           content:
@@ -3464,7 +3753,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_8
+      operationId: create_11
       requestBody:
         content:
           application/json:
@@ -3552,7 +3841,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_15
+      operationId: get_17
       parameters:
       - in: path
         name: id
@@ -3651,7 +3940,7 @@ paths:
     post:
       description: Same rules as approve. Nothing is changed. The reason (up to 200
         characters) is optional.
-      operationId: reject_2
+      operationId: reject_3
       parameters:
       - in: path
         name: id
@@ -3867,7 +4156,7 @@ paths:
     get:
       description: "Business types, branch counts, catalogue sizes, current software\
         \ and languages, from the platform lists."
-      operationId: options_13
+      operationId: options_15
       responses:
         "200":
           content:
@@ -5043,7 +5332,7 @@ paths:
         \ the limit used first, then by name; a customer with no limit last. status\
         \ = ALL (default), OK, NEAR_LIMIT, OVER_LIMIT, OVERDUE or NO_LIMIT; q matches\
         \ name, code or phone. The summary counts follow q, not status. Outstanding\
-        \ is the ledger balance as of today (never below 0), before receipts. Money\
+        \ is the ledger balance as of today (never below 0), after receipts. Money\
         \ is a decimal string with 4 places; availableCredit is negative when over\
         \ the limit."
       operationId: listCustomerCredit
@@ -5342,6 +5631,424 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/customer-claims:
+    get:
+      description: "Claims of every branch of the tenant, newest first. Filters (all\
+        \ optional): status, claimType, customerId, branchId, q (claim number, credit\
+        \ note number, bill number or customer name, 2+ characters), from / to (claim\
+        \ date, inclusive). Needs returns.customerclaim.view."
+      operationId: list_11
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: claimType
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimPage"
+          description: One page of claims
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimPage"
+          description: "RETURNS_SEARCH_TOO_SHORT, RETURNS_STATUS_INVALID, RETURNS_CLAIM_TYPE_INVALID,\
+            \ RETURNS_DATE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Customer claims (page envelope)
+      tags:
+      - Customer claims
+    post:
+      description: "Needs returns.customerclaim.manage. Takes the next number of the\
+        \ branch's Customer claim series for the financial year of today, in the same\
+        \ transaction. The claim date is today. branchId may be left out when the\
+        \ person works at one branch only. claimType is one of the types from /options.\
+        \ Per line: qty (above 0), rate (the amount to credit per unit, above 0) and\
+        \ an optional batchNo. The line amount is qty x rate and the total is their\
+        \ sum. Nothing moves in stock. Send an Idempotency-Key (UUID): repeating the\
+        \ request with the same key returns the same claim (200) instead of a second\
+        \ one."
+      operationId: create_10
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same create
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerClaimCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "Field errors, RETURNS_CLAIM_TYPE_INVALID, RETURNS_CLAIM_LINES_REQUIRED,\
+            \ RETURNS_CLAIM_TOO_MANY_LINES, RETURNS_CLAIM_QTY_INVALID, RETURNS_CLAIM_RATE_INVALID,\
+            \ RETURNS_CLAIM_BATCH_INVALID, RETURNS_CLAIM_NOTES_INVALID, RETURNS_CUSTOMER_CLAIM_INVOICE_REF_INVALID,\
+            \ RETURNS_CLAIM_BRANCH_REQUIRED, RETURNS_CLAIM_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "PARTY_CUSTOMER_NOT_FOUND, RETURNS_CLAIM_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "TENANCY_NUMBER_SERIES_MISSING (no Customer claim series for\
+            \ the branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "RETURNS_CUSTOMER_CLAIM_CUSTOMER_INACTIVE, RETURNS_CLAIM_ITEM_INACTIVE,\
+            \ RETURNS_CLAIM_DUPLICATE_BATCH, RETURNS_CLAIM_NO_BRANCH, RETURNS_CLAIM_NO_FINANCIAL_YEAR,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Record a customer claim (status OPEN)
+      tags:
+      - Customer claims
+  /api/v1/customer-claims/options:
+    get:
+      description: "The branches the signed-in person may record a claim at, the claim\
+        \ types, the limits and the statuses. Needs returns.customerclaim.manage."
+      operationId: options_14
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the record-a-claim screen needs
+      tags:
+      - Customer claims
+  /api/v1/customer-claims/{id}:
+    get:
+      description: ETag = the version; send it back in If-Match to change the claim.
+        Needs returns.customerclaim.view.
+      operationId: get_16
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: The claim
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: RETURNS_CUSTOMER_CLAIM_NOT_FOUND (also another tenant's claim)
+      summary: One customer claim with its lines
+      tags:
+      - Customer claims
+  /api/v1/customer-claims/{id}/cancel:
+    post:
+      description: OPEN to CANCELLED with a reason (1 to 200 characters). If-Match
+        = the version. The claim stays on record and can't be changed again. Needs
+        returns.customerclaim.manage.
+      operationId: cancel_7
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerClaimReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Cancelled; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "RETURNS_CLAIM_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: RETURNS_CUSTOMER_CLAIM_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CUSTOMER_CLAIM_NOT_OPEN"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel a claim recorded by mistake
+      tags:
+      - Customer claims
+  /api/v1/customer-claims/{id}/reject:
+    post:
+      description: OPEN to REJECTED with a reason (1 to 200 characters). If-Match
+        = the version. Needs returns.customerclaim.manage.
+      operationId: reject_2
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerClaimReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Rejected; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "RETURNS_CLAIM_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: RETURNS_CUSTOMER_CLAIM_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CUSTOMER_CLAIM_NOT_OPEN"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Refuse a claim
+      tags:
+      - Customer claims
+  /api/v1/customer-claims/{id}/resolve:
+    post:
+      description: "OPEN to RESOLVED. creditNoteNo (1 to 40 characters), creditNoteDate\
+        \ (not after today, not before the claim date) and creditAmount (above 0;\
+        \ may differ from the amount claimed). If-Match = the version. Needs returns.customerclaim.manage."
+      operationId: resolve
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerClaimResolveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Resolved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "RETURNS_CLAIM_CREDIT_NO_INVALID, RETURNS_CLAIM_CREDIT_DATE_INVALID,\
+            \ RETURNS_CLAIM_CREDIT_AMOUNT_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: RETURNS_CUSTOMER_CLAIM_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CUSTOMER_CLAIM_NOT_OPEN"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Resolve a claim with a credit note
+      tags:
+      - Customer claims
   /api/v1/customer-groups:
     get:
       operationId: listCustomerGroups
@@ -5423,6 +6130,328 @@ paths:
       summary: Change a customer group
       tags:
       - Customer groups
+  /api/v1/customer-receipts:
+    get:
+      description: "Newest receipt date first. status is RECORDED, CLEARED or REVERSED;\
+        \ q searches the number, the reference and the cheque number (2+ characters);\
+        \ from / to (yyyy-MM-dd, inclusive) filter on the receipt date. totals count\
+        \ the filter WITHOUT its status, so the tabs always show every status; paid\
+        \ and onAccount leave reversed receipts out. Money is text with 4 decimals."
+      operationId: listCustomerReceipts
+      parameters:
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptPage"
+          description: One page of receipts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptPage"
+          description: "RECEIPT_SEARCH_TOO_SHORT, RECEIPT_DATE_RANGE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Customer receipts (page envelope with totals)
+      tags:
+      - Customer receipts
+    post:
+      description: "Needs payment.customer.manage. Idempotency-Key (8-64 of letters,\
+        \ digits . _ : -) is required: a retry with the same key and content returns\
+        \ the original payment (201 with Idempotent-Replayed: true); the same key\
+        \ with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and each\
+        \ allocation are text with up to 4 decimals above 0; the allocations add up\
+        \ to at most the amount, the rest stays on account. Each allocation must be\
+        \ a POSTED bill of this customer and branch with at least that much still\
+        \ open (the same maths as the Customer outstanding page). A recorded payment\
+        \ cannot be edited: reverse it. The number comes from the branch's RCT series. "
+      operationId: recordCustomerReceipt
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordCustomerReceiptRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "Recorded; ETag = its version, Location = the payment"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_VALIDATION_FAILED (field errors)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "RECEIPT_SUPPLIER_NOT_FOUND, RECEIPT_BRANCH_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: TENANCY_NUMBER_SERIES_MISSING / _INACTIVE / _EXHAUSTED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "RECEIPT_OVER_ALLOCATED, RECEIPT_ALLOCATION_EXCEEDS_OPEN, RECEIPT_INVOICE_INVALID,\
+            \ RECEIPT_INVOICE_BRANCH_MISMATCH, RECEIPT_DUPLICATE_INVOICE, RECEIPT_MODE_UNKNOWN,\
+            \ RECEIPT_CHEQUE_INVALID, RECEIPT_DATE_INVALID, RECEIPT_NO_FINANCIAL_YEAR,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Record a receipt to a customer
+      tags:
+      - Customer receipts
+  /api/v1/customer-receipts/options:
+    get:
+      description: "The tenant's active payment modes (from the document masters,\
+        \ never a fixed list), its branches, the limits and whether the master marks\
+        \ cheque modes. Needs payment.customer.view or .manage."
+      operationId: customerReceiptOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the Record payment form offers
+      tags:
+      - Customer receipts
+  /api/v1/customer-receipts/{id}:
+    get:
+      description: ETag = its version (send it back in If-Match to mark it cleared
+        or reverse it).
+      operationId: getCustomerReceipt
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: The payment
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: RECEIPT_NOT_FOUND (also another tenant's)
+      summary: One customer payment with its allocations
+      tags:
+      - Customer receipts
+  /api/v1/customer-receipts/{id}/clear:
+    post:
+      description: "Needs payment.customer.manage. If-Match: its version. Only a RECORDED\
+        \ payment that has cheque details; a post-dated cheque stops being pending\
+        \ clearance."
+      operationId: clearCustomerReceipt
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: Cleared; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: RECEIPT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "COMMON_VERSION_CONFLICT, RECEIPT_STATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Mark a recorded cheque as cleared
+      tags:
+      - Customer receipts
+  /api/v1/customer-receipts/{id}/reverse:
+    post:
+      description: "Needs payment.customer.manage. If-Match: its version. reason (1-200)\
+        \ is required. A RECORDED or CLEARED payment becomes REVERSED and stops counting\
+        \ on the customer ledger and outstanding pages; it cannot be un-reversed (record\
+        \ a new payment instead)."
+      operationId: reverseCustomerReceipt
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReverseCustomerReceiptRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: Reversed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_VALIDATION_FAILED
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: RECEIPT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: "COMMON_VERSION_CONFLICT, RECEIPT_STATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReceiptDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Reverse a receipt (final)
+      tags:
+      - Customer receipts
   /api/v1/customers:
     get:
       description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
@@ -5982,12 +7011,11 @@ paths:
       description: "Posted sales invoices (debit) and posted credit notes (credit),\
         \ oldest first, with the running balance (what the customer owes the business).\
         \ Drafts, cancelled documents, credit notes settled by refund and walk-in\
-        \ bills (no customer) are neither listed nor counted. Receipts from customers\
-        \ are not recorded yet, so the balance is before receipts. from / to are inclusive\
-        \ dates on the document date (at most meno.party.ledger.max-range-days apart);\
-        \ totals and the closing balance cover that period; the opening balance carries\
-        \ everything before from. branchId narrows to one branch (the customer's own\
-        \ opening balance is then left out). A customer merged into another answers\
+        \ bills (no customer) are neither listed nor counted. Receipts are credits.\
+        \ from / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days\
+        \ apart); totals and the closing balance cover that period; the opening balance\
+        \ carries everything before from. branchId narrows to one branch (the customer's\
+        \ own opening balance is then left out). A customer merged into another answers\
         \ 200 with mergedIntoId and no entries. Money is a decimal string with 4 places."
       operationId: getCustomerLedger
       parameters:
@@ -6069,13 +7097,13 @@ paths:
         \ then invoice number. Due date = invoice date + the customer's credit days\
         \ (the invoice date when none is recorded). Drafts, cancelled documents, credit\
         \ notes settled by refund and walk-in bills (no customer) are neither listed\
-        \ nor counted. Receipts from customers are not recorded yet, so the outstanding\
-        \ is before receipts. Only documents dated up to asOf (default today, India\
-        \ time, never in the future) count. branchId narrows to one branch (the customer's\
-        \ own opening balance is then left out). Totals and ageing cover every open\
-        \ invoice; page / size only page the invoice list. A customer merged into\
-        \ another answers 200 with mergedIntoId and no invoices. Money is a decimal\
-        \ string with 4 places, never negative: a side field says DR or CR."
+        \ nor counted. Receipts are taken off. Only documents dated up to asOf (default\
+        \ today, India time, never in the future) count. branchId narrows to one branch\
+        \ (the customer's own opening balance is then left out). Totals and ageing\
+        \ cover every open invoice; page / size only page the invoice list. A customer\
+        \ merged into another answers 200 with mergedIntoId and no invoices. Money\
+        \ is a decimal string with 4 places, never negative: a side field says DR\
+        \ or CR."
       operationId: getCustomerOutstanding
       parameters:
       - in: path
@@ -6280,6 +7308,46 @@ paths:
       summary: What to warn about when this customer is chosen for a sale (PTY-15)
       tags:
       - Customers
+  /api/v1/dashboard/branches:
+    get:
+      description: Month to date when no dates are given. Only the branches the person
+        works at. Needs reporting.branch.view.
+      operationId: branchDashboard
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchDashboard"
+          description: One row per branch and the total
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchDashboard"
+          description: "REPORTING_RANGE_INVALID, REPORTING_RANGE_TOO_LARGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Compare branches: sales, margin, stock and expiry"
+      tags:
+      - Branch dashboard
   /api/v1/dashboard/finance:
     get:
       operationId: getFinanceDashboard
@@ -6376,9 +7444,12 @@ paths:
       - Retail dashboard
   /api/v1/dashboard/wholesale:
     get:
-      description: "SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH are READY (decimal\
-        \ strings, posted wholesale invoices, India time). The other tiles are NOT_AVAILABLE\
-        \ with a reason. Top 5 customers this month."
+      description: "SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH, SALESMAN_PERFORMANCE\
+        \ are READY (posted wholesale invoices, India time, before returns). RECEIVABLES\
+        \ and CREDIT_LIMIT_BREACHES are READY with party.outstanding.view (showReceivables\
+        \ / showCreditBreaches true), otherwise left out. ORDERS_BY_STATUS and DISPATCH\
+        \ are NOT_AVAILABLE with a reason until the order and dispatch modules provide\
+        \ their counts. Money is a decimal string (2 places for sales, 4 for balances)."
       operationId: getWholesaleDashboard
       responses:
         "200":
@@ -6393,7 +7464,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/WholesaleDashboard"
           description: COMMON_PERMISSION_DENIED
-      summary: Wholesale dashboard tiles and top customers
+      summary: "Wholesale dashboard tiles, receivables, credit breaches, salesmen\
+        \ and top customers"
       tags:
       - Wholesale dashboard
   /api/v1/doctors:
@@ -7203,7 +8275,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_8
+      operationId: list_10
       parameters:
       - in: query
         name: q
@@ -7276,7 +8348,7 @@ paths:
         \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
         \ active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: create_7
+      operationId: create_9
       requestBody:
         content:
           application/json:
@@ -7427,7 +8499,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_7
+      operationId: list_9
       parameters:
       - in: query
         name: status
@@ -7520,7 +8592,7 @@ paths:
         \ counts against their pending lines, oldest order first. Send an Idempotency-Key\
         \ (UUID): repeating the request with the same key returns the same note (200)\
         \ instead of a second one."
-      operationId: create_6
+      operationId: create_8
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -7596,7 +8668,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_12
+      operationId: options_13
       responses:
         "200":
           content:
@@ -7618,7 +8690,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_14
+      operationId: get_15
       parameters:
       - in: path
         name: id
@@ -7653,7 +8725,7 @@ paths:
       description: DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match
         = the version. The note stays on record and can't be changed again. Needs
         purchase.grn.manage.
-      operationId: cancel_5
+      operationId: cancel_6
       parameters:
       - in: path
         name: id
@@ -7721,7 +8793,7 @@ paths:
         \ notes and returns are not netted; purchases are not included. Money and\
         \ quantities are decimal strings at 4 dp. This is a summary for review, not\
         \ a return."
-      operationId: get_13
+      operationId: get_14
       parameters:
       - in: query
         name: from
@@ -7780,7 +8852,7 @@ paths:
   /api/v1/gst/hsn-summary/options:
     get:
       description: Also the longest period in days one report covers (configuration).
-      operationId: options_11
+      operationId: options_12
       responses:
         "200":
           content:
@@ -8127,7 +9199,7 @@ paths:
       description: "Format, state, PAN and check character are checked first; only\
         \ a valid GSTIN is sent to the provider. If the provider is down, enter the\
         \ details by hand: saving never depends on it."
-      operationId: verify_1
+      operationId: verify_2
       parameters:
       - in: path
         name: gstin
@@ -12060,7 +13132,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_10
+      operationId: options_11
       responses:
         "200":
           content:
@@ -13077,7 +14149,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_9
+      operationId: options_10
       responses:
         "200":
           content:
@@ -15025,7 +16097,7 @@ paths:
   /api/v1/platform/security/options:
     get:
       description: "Severities with patch days, finding sources, ASVS chapters, statuses."
-      operationId: options_8
+      operationId: options_9
       responses:
         "200":
           content:
@@ -15265,9 +16337,119 @@ paths:
       summary: "Change a limit (CERT-In hours, log retention, VAPT interval)"
       tags:
       - Platform security
+  /api/v1/pos/bills:
+    post:
+      operationId: posPost
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PosBillRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosBill"
+          description: "The same Idempotency-Key again: the earlier bill"
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosBill"
+          description: Posted
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosBill"
+          description: SALES_POS_* or a prescription / credit rule
+      summary: "Post a counter bill: invoice, payments and stock in one transaction"
+      tags:
+      - Counter billing
+  /api/v1/pos/items:
+    get:
+      description: "By name, brand, generic name, salt, manufacturer, code or barcode."
+      operationId: posItems
+      parameters:
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosItems"
+          description: Up to 10 medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosItems"
+          description: SALES_POS_SEARCH_TOO_SHORT
+      summary: "Medicines with their sellable batches, first expiry first"
+      tags:
+      - Counter billing
+  /api/v1/pos/options:
+    get:
+      operationId: posOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosOptions"
+          description: The options
+      summary: "Branches, payment modes and counter settings for the billing screen"
+      tags:
+      - Counter billing
+  /api/v1/pos/quote:
+    post:
+      operationId: posQuote
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PosBillRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosQuote"
+          description: Lines and totals
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosQuote"
+          description: "SALES_POS_* (batch, stock, discount, tax or MRP rule)"
+      summary: Price a bill without saving it
+      tags:
+      - Counter billing
   /api/v1/prescriptions:
     get:
-      operationId: list_6
+      operationId: list_8
       parameters:
       - in: query
         name: purpose
@@ -15342,7 +16524,7 @@ paths:
       tags:
       - Prescriptions
     post:
-      operationId: create_5
+      operationId: create_7
       requestBody:
         content:
           application/json:
@@ -15381,7 +16563,7 @@ paths:
       - Prescriptions
   /api/v1/prescriptions/options:
     get:
-      operationId: options_7
+      operationId: options_8
       responses:
         "200":
           content:
@@ -15426,7 +16608,7 @@ paths:
       - Prescriptions
   /api/v1/prescriptions/{id}:
     get:
-      operationId: get_12
+      operationId: get_13
       parameters:
       - in: path
         name: id
@@ -15712,12 +16894,34 @@ paths:
       summary: Check a requested sale discount against configured caps
       tags:
       - Discount policy
+  /api/v1/public/invoice-verification/{token}:
+    get:
+      description: "404 SALES_VERIFICATION_NOT_FOUND for an unknown, malformed or\
+        \ draft token: one answer, so tokens can't be probed."
+      operationId: verify_1
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceVerification"
+          description: OK
+      security: []
+      summary: Check a printed invoice from its QR code
+      tags:
+      - Sales invoices
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_13
+      operationId: list_15
       parameters:
       - in: query
         name: status
@@ -15795,7 +16999,7 @@ paths:
   /api/v1/purchase-debit-notes/options:
     get:
       description: "The statuses, for the filter. Needs returns.debitnote.view."
-      operationId: options_6
+      operationId: options_7
       responses:
         "200":
           content:
@@ -15815,7 +17019,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_11
+      operationId: get_12
       parameters:
       - in: path
         name: id
@@ -15912,7 +17116,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_5
+      operationId: list_7
       parameters:
       - in: query
         name: status
@@ -16282,7 +17486,7 @@ paths:
         \ optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order\
         \ number or supplier name, 2+ characters), from / to (order date, inclusive).\
         \ Needs purchase.order.view."
-      operationId: list_4
+      operationId: list_6
       parameters:
       - in: query
         name: status
@@ -16372,7 +17576,7 @@ paths:
         \ but the server stores what is sent. Send an Idempotency-Key (UUID): repeating\
         \ the request with the same key returns the same order (200) instead of a\
         \ second one."
-      operationId: create_4
+      operationId: create_6
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -16442,7 +17646,7 @@ paths:
     get:
       description: "The branches the signed-in person may order for, the limits (maximum\
         \ lines, notes and reason length) and the statuses. Needs purchase.order.manage."
-      operationId: options_5
+      operationId: options_6
       responses:
         "200":
           content:
@@ -16540,7 +17744,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -16575,7 +17779,7 @@ paths:
       description: DRAFT or ISSUED to CANCELLED with a reason (1 to 200 characters).
         If-Match = the version. The order stays on record and can't be changed again.
         Needs purchase.order.manage.
-      operationId: cancel_4
+      operationId: cancel_5
       parameters:
       - in: path
         name: id
@@ -16699,7 +17903,7 @@ paths:
         \ optional): status (DRAFT, POSTED, CANCELLED), supplierId, branchId, reason\
         \ (a code from /options), q (return number or supplier name, 2+ characters),\
         \ from / to (return date, inclusive). Needs returns.purchase.view."
-      operationId: list_3
+      operationId: list_5
       parameters:
       - in: query
         name: status
@@ -16794,7 +17998,7 @@ paths:
         \ line is a batch of that branch, once, for no more than it has on hand; the\
         \ rate is per unit before GST. Nothing leaves stock. Send an Idempotency-Key\
         \ (UUID): the same key returns the same return (200)."
-      operationId: create_3
+      operationId: create_5
       parameters:
       - in: header
         name: Idempotency-Key
@@ -16863,7 +18067,7 @@ paths:
   /api/v1/purchase-returns/options:
     get:
       description: "The return reasons and the statuses, for the filters. Needs returns.purchase.view."
-      operationId: options_4
+      operationId: options_5
       responses:
         "200":
           content:
@@ -16883,7 +18087,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -16917,7 +18121,7 @@ paths:
     post:
       description: Needs returns.purchase.manage and If-Match. Only a draft; the reason
         is kept.
-      operationId: cancel_3
+      operationId: cancel_4
       parameters:
       - in: path
         name: id
@@ -16970,6 +18174,153 @@ paths:
       summary: Cancel a draft purchase return
       tags:
       - Purchase returns
+  /api/v1/purchase/price-analysis/items:
+    get:
+      operationId: items_2
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceItemPage"
+          description: One page of medicine price summaries
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceItemPage"
+          description: PURCHASE_PRICE_RANGE_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceItemPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Medicines with purchase price changes
+      tags:
+      - Purchase price analysis
+  /api/v1/purchase/price-analysis/items/{itemId}:
+    get:
+      operationId: detail
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceDetail"
+          description: The medicine's posted purchase rate history
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasePriceDetail"
+          description: PURCHASE_PRICE_ITEM_NOT_FOUND
+      summary: Supplier and time history for one medicine
+      tags:
+      - Purchase price analysis
   /api/v1/racks:
     get:
       description: branchId limits to one branch; q finds codes and names containing
@@ -17470,6 +18821,37 @@ paths:
       summary: Delete a saved filter
       tags:
       - Reports centre
+  /api/v1/reports/branches/export:
+    get:
+      description: The same dates as GET /api/v1/dashboard/branches. Needs reporting.branch.export;
+        audited.
+      operationId: exportBranchComparison
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename branch-comparison-yyyyMMdd.csv"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+      summary: Download the branch comparison as a CSV file
+      tags:
+      - Branch dashboard
   /api/v1/reports/discounts/export/items:
     get:
       description: The same filters as GET /api/v1/reports/discounts/items (no paging).
@@ -18632,7 +20014,7 @@ paths:
         \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
         \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
         \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
-      operationId: list_12
+      operationId: list_14
       parameters:
       - in: query
         name: status
@@ -18784,7 +20166,7 @@ paths:
     get:
       description: "The three results with labels and the restock mark each sets,\
         \ the longest note and the status filters. Needs returns.inspection.view."
-      operationId: options_3
+      operationId: options_4
       responses:
         "200":
           content:
@@ -18812,7 +20194,7 @@ paths:
         \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
         \ on the page; none is built yet so each says available false with a reason.\
         \ Needs returns.creditnote.view."
-      operationId: list_11
+      operationId: list_13
       parameters:
       - in: query
         name: q
@@ -18910,7 +20292,7 @@ paths:
   /api/v1/sales-credit-notes/options:
     get:
       description: The statuses and the settlements (code and label). Needs returns.creditnote.view.
-      operationId: options_2
+      operationId: options_3
       responses:
         "200":
           content:
@@ -18931,7 +20313,7 @@ paths:
     get:
       description: ETag = the version. salesReturn and invoice are null when the note
         names none. Needs returns.creditnote.view.
-      operationId: get_8
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -18961,6 +20343,385 @@ paths:
       summary: One sales credit note
       tags:
       - Sales credit notes
+  /api/v1/sales-orders:
+    get:
+      description: "Orders of every branch of the tenant, newest first. Filters (all\
+        \ optional): status (DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q\
+        \ (order number or customer name, 2+ characters), from / to (order date, inclusive).\
+        \ Needs sales.order.view."
+      operationId: list_4
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderPage"
+          description: One page of orders
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderPage"
+          description: "SALES_SEARCH_TOO_SHORT, SALES_ORDER_STATUS_INVALID, SALES_ORDER_DATE_RANGE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Sales orders (page envelope)
+      tags:
+      - Sales orders
+    post:
+      description: "Needs sales.order.manage. Takes the next number of the branch's\
+        \ Sales order series for the financial year of today, in the same transaction.\
+        \ The order date is today. branchId may be left out when the person works\
+        \ at one branch only. Quantity: above 0, below 100000, up to 3 decimals; free\
+        \ quantity 0 or more, same limits. Rate (agreed rate before GST): 0 or more,\
+        \ below 1000000, up to 4 decimals. Discount percentage 0 to 100, up to 2 decimals,\
+        \ and not above the customer's maximum discount. source is one of the order_source\
+        \ list. Send an Idempotency-Key (UUID): repeating the request with the same\
+        \ key returns the same order (200) instead of a second one."
+      operationId: create_4
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same create
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesOrderCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "Field errors, SALES_ORDER_LINES_REQUIRED, SALES_ORDER_TOO_MANY_LINES,\
+            \ SALES_ORDER_QTY_INVALID, SALES_ORDER_FREE_QTY_INVALID, SALES_ORDER_RATE_INVALID,\
+            \ SALES_ORDER_DISCOUNT_INVALID, SALES_ORDER_SOURCE_INVALID, SALES_ORDER_EXPECTED_DATE_INVALID,\
+            \ SALES_ORDER_BRANCH_REQUIRED, SALES_ORDER_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "PARTY_CUSTOMER_NOT_FOUND, SALES_ORDER_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "TENANCY_NUMBER_SERIES_MISSING (no Sales order series for the\
+            \ branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "SALES_ORDER_CUSTOMER_INACTIVE, SALES_ORDER_ITEM_INACTIVE,\
+            \ SALES_ORDER_DISCOUNT_ABOVE_CAP, CATALOG_ITEM_DISCONTINUED, SALES_ORDER_DUPLICATE_ITEM,\
+            \ SALES_ORDER_NO_BRANCH, SALES_ORDER_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Create a sales order (as a draft)
+      tags:
+      - Sales orders
+  /api/v1/sales-orders/customer-terms/{customerId}:
+    get:
+      description: "Credit limit (null = none set), what they owe on credit bills,\
+        \ the value of their other confirmed orders, credit still available, and their\
+        \ default and maximum discount. Needs sales.order.manage."
+      operationId: customerTerms
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCustomerTerms"
+          description: The terms
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCustomerTerms"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCustomerTerms"
+          description: PARTY_CUSTOMER_NOT_FOUND (also a supplier's or another tenant's
+            id)
+      summary: A customer's credit position and discount terms
+      tags:
+      - Sales orders
+  /api/v1/sales-orders/options:
+    get:
+      description: "The branches the signed-in person may order for, the limits (maximum\
+        \ lines, notes and reason length), the statuses and the ways an order can\
+        \ come in. Needs sales.order.manage."
+      operationId: options_2
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the new-order screen needs
+      tags:
+      - Sales orders
+  /api/v1/sales-orders/{id}:
+    get:
+      description: ETag = the version; send it back in If-Match to confirm or cancel.
+        Needs sales.order.view.
+      operationId: get_8
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: The order
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: SALES_ORDER_NOT_FOUND (also another tenant's order)
+      summary: One sales order with its lines
+      tags:
+      - Sales orders
+  /api/v1/sales-orders/{id}/cancel:
+    post:
+      description: DRAFT or CONFIRMED to CANCELLED with a reason (1 to 200 characters).
+        If-Match = the version. The order stays on record and can't be changed again.
+        Needs sales.order.manage.
+      operationId: cancel_3
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesOrderCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: Cancelled; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "SALES_ORDER_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: SALES_ORDER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "COMMON_VERSION_CONFLICT, SALES_ORDER_NOT_CANCELLABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel an order
+      tags:
+      - Sales orders
+  /api/v1/sales-orders/{id}/confirm:
+    post:
+      description: DRAFT to CONFIRMED after the credit check (what they owe + their
+        other confirmed orders + this one against the limit; an active override lets
+        one order through). If-Match = the version. Needs sales.order.manage. Sending
+        it by email / WhatsApp is not built.
+      operationId: confirm
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: Confirmed; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: SALES_ORDER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "COMMON_VERSION_CONFLICT, SALES_ORDER_NOT_DRAFT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "SALES_ORDER_NO_LINES, SALES_ORDER_CUSTOMER_INACTIVE, SALES_CREDIT_LIMIT_EXCEEDED\
+            \ (over the credit limit and no override), PARTY_CUSTOMER_NOT_FOUND"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Confirm a draft order
+      tags:
+      - Sales orders
   /api/v1/sales-returns:
     get:
       description: "Returns of every branch of the tenant, newest return date first,\
@@ -18972,7 +20733,7 @@ paths:
         \ netTotal (POSTED returns only) and draftCount. actions lists what can be\
         \ done on the page (NEW_RETURN, available when the person has returns.sales.manage;\
         \ EXCHANGE, not built so available false with a reason). Needs returns.sales.view."
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: q
@@ -19077,7 +20838,7 @@ paths:
         \ Amounts are a pro-rated snapshot of the sold line. A draft is a record only:\
         \ no stock comes back, no credit note. Send an Idempotency-Key (UUID): the\
         \ same key returns the same return (200)."
-      operationId: create_2
+      operationId: create_3
       parameters:
       - in: header
         name: Idempotency-Key
@@ -19586,7 +21347,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_10
+      operationId: list_2
       parameters:
       - in: query
         name: q
@@ -19672,6 +21433,44 @@ paths:
       summary: Sales invoices (page envelope)
       tags:
       - Sales invoices
+    post:
+      operationId: create_2
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResult"
+          description: OK
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/print-options:
+    get:
+      operationId: printOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PrintTemplateOption"
+          description: OK
+      tags:
+      - Sales invoices
   /api/v1/sales/invoices/{id}:
     get:
       description: "A posted or cancelled invoice of the tenant: header, customer\
@@ -19715,6 +21514,90 @@ paths:
                 $ref: "#/components/schemas/SalesInvoiceDetail"
           description: SALES_INVOICE_NOT_FOUND
       summary: One sales invoice with its lines
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}/post:
+    post:
+      operationId: post
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDetail"
+          description: OK
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}/print:
+    get:
+      description: "The posted invoice, the letterhead, the tenant's active print\
+        \ layouts, the verification token (null until the first print), how many copies\
+        \ were printed and the history (newest first, 20). Needs sales.invoice.print.\
+        \ A draft, another tenant's invoice or an unknown id is 404; a cancelled invoice\
+        \ is 422 SALES_PRINT_NOT_POSTED."
+      operationId: view
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesPrintView"
+          description: OK
+      summary: Everything the print page shows
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}/prints:
+    post:
+      description: "Copy 1 is the original, copy 2 onwards is a duplicate copy. Idempotency-Key\
+        \ makes a retry return the same copy (200, replayed true) instead of counting\
+        \ another reprint. 201 on a new print."
+      operationId: print
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrintRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesPrintResult"
+          description: OK
+      summary: Record a print and get its copy number
       tags:
       - Sales invoices
   /api/v1/salts:
@@ -21006,7 +22889,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_9
+      operationId: list_12
       parameters:
       - in: query
         name: q
@@ -21380,6 +23263,153 @@ paths:
       summary: Movement history of one medicine (page envelope)
       tags:
       - Stock
+  /api/v1/stock/location-moves:
+    post:
+      description: "Moves qty of a batch from one location to another of the batch's\
+        \ own branch (null = not assigned to a warehouse). One immutable move document\
+        \ and two ledger rows (TRANSFER_OUT, TRANSFER_IN) in one transaction; the\
+        \ branch total does not change. Needs inventory.location.manage. Idempotency-Key\
+        \ (8-64 of letters, digits . _ : -) makes a retry return the original (201\
+        \ with Idempotent-Replayed: true); the same key with different content is\
+        \ 409 INVENTORY_IDEMPOTENCY_KEY_REUSED. A location never goes below zero (409\
+        \ INVENTORY_LOCATION_INSUFFICIENT)."
+      operationId: moveStockBetweenLocations
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationMoveRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: Moved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: "INVENTORY_BATCH_NOT_FOUND, INVENTORY_LOCATION_NOT_FOUND (also\
+            \ another tenant's)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: "INVENTORY_LOCATION_INSUFFICIENT, INVENTORY_IDEMPOTENCY_KEY_REUSED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: "INVENTORY_LOCATION_SAME, INVENTORY_LOCATION_OTHER_BRANCH,\
+            \ INVENTORY_LOCATION_INACTIVE"
+      summary: Move stock between two warehouses of one branch
+      tags:
+      - Stock locations
+  /api/v1/stock/locations:
+    get:
+      description: "Batch stock split by the warehouse that holds it (MKT-06). Stock\
+        \ that was never moved into a warehouse has warehouseId null (\"not assigned\"\
+        ). branchId limits to one branch; warehouseId limits to one warehouse; unassigned=true\
+        \ shows only stock with no warehouse; q searches medicine name, code and batch\
+        \ no (2+ characters). totals has one entry per location over the branch and\
+        \ q filter, whatever warehouse is chosen. Quantities are decimal text with\
+        \ 4 decimals. Needs inventory.stock.view."
+      operationId: listStockLocations
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouseId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: unassigned
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationStockPage"
+          description: One page of batch-by-location lines and the totals per location
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationStockPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationStockPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationStockPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Stock per location (page envelope with totals per warehouse)
+      tags:
+      - Stock locations
   /api/v1/stock/low-stock:
     get:
       description: "One row per (branch, medicine) that HAS a reorder level (set with\
@@ -25233,6 +27263,94 @@ paths:
       summary: Change a unit (whole set of values)
       tags:
       - Units
+  /api/v1/warehouse-settings:
+    get:
+      description: A branch with no setting yet has version 0 and no defaults.
+      operationId: listWarehouseSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchSetting"
+          description: The branches
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchSetting"
+          description: COMMON_PERMISSION_DENIED
+      summary: Every branch with its default warehouses
+      tags:
+      - Warehouse settings
+  /api/v1/warehouse-settings/{branchId}:
+    put:
+      description: "If-Match: the branch's setting version (0 when it has none). Either\
+        \ default may be null to clear it. Saving without changes keeps the version."
+      operationId: updateWarehouseSetting
+      parameters:
+      - in: path
+        name: branchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseSettingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: TENANCY_DEFAULT_WAREHOUSE_INVALID (not an active warehouse
+            of this branch)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: TENANCY_BRANCH_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSetting"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set a branch's default warehouses (whole set of values)
+      tags:
+      - Warehouse settings
   /api/v1/warehouses:
     get:
       description: branchId and active = true / false filter the list.
@@ -26697,6 +28815,63 @@ components:
       required:
       - booksStartDate
       - financialYearStart
+    BranchDashboard:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchFigures"
+        from:
+          type: string
+          format: date
+        maxRangeDays:
+          type: integer
+          format: int32
+        nearExpiryDays:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        total:
+          $ref: "#/components/schemas/BranchFigures"
+    BranchFigures:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        branchId:
+          type: string
+          format: uuid
+        expiredBatches:
+          type: integer
+          format: int64
+        expiredValue:
+          type: string
+        headOffice:
+          type: boolean
+        margin:
+          type: string
+        marginPct:
+          type: string
+        name:
+          type: string
+        nearExpiryBatches:
+          type: integer
+          format: int64
+        nearExpiryValue:
+          type: string
+        sales:
+          type: string
+        salesSharePct:
+          type: string
+        stockValue:
+          type: string
+        uncostedBills:
+          type: integer
+          format: int64
     BranchLicence:
       type: object
       properties:
@@ -26835,6 +29010,31 @@ components:
       - name
       - pin
       - stateCode
+    BranchSetting:
+      type: object
+      properties:
+        activeWarehouses:
+          type: integer
+          format: int32
+        branchCode:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        defaultInWarehouseId:
+          type: string
+          format: uuid
+        defaultOutWarehouseId:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     BranchSettingsRequest:
       type: object
       properties:
@@ -27459,6 +29659,89 @@ components:
       - branchId
       - patientName
       - schedule
+    CashEntry:
+      type: object
+      properties:
+        account:
+          type: string
+        accountId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        moneyId:
+          type: string
+          format: uuid
+        narration:
+          type: string
+        paidThrough:
+          type: string
+        reversed:
+          type: boolean
+    CashEntryList:
+      type: object
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryChoice"
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashEntry"
+        moneyLedgers:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryChoice"
+        to:
+          type: string
+          format: date
+        total:
+          type: string
+        truncated:
+          type: boolean
+    CashEntryRequest:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          maxLength: 16
+          minLength: 0
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        moneyId:
+          type: string
+          format: uuid
+        narration:
+          type: string
+          maxLength: 200
+          minLength: 0
+        type:
+          type: string
+          minLength: 1
+      required:
+      - accountId
+      - amount
+      - date
+      - id
+      - moneyId
+      - type
     Category:
       type: object
       properties:
@@ -27757,6 +30040,40 @@ components:
           type: boolean
       required:
       - enabled
+    Chart:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupView"
+        ledgers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChartLedger"
+    ChartLedger:
+      type: object
+      properties:
+        code:
+          type: string
+        groupId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        openingAmount:
+          type: string
+        openingSide:
+          type: string
+        party:
+          type: boolean
+        system:
+          type: boolean
     Check:
       type: object
       properties:
@@ -28492,6 +30809,89 @@ components:
       - earlyAccessEnabled
       - enabled
       - name
+    CreateInvoiceRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        compositionScheme:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateLineRequest"
+          maxItems: 500
+          minItems: 0
+        partyId:
+          type: string
+          format: uuid
+        paymentMode:
+          type: string
+          maxLength: 50
+          minLength: 0
+        pharmacistId:
+          type: string
+          format: uuid
+        printTemplate:
+          type: string
+          maxLength: 30
+          minLength: 0
+        saleType:
+          type: string
+          maxLength: 10
+          minLength: 0
+        tcsAmount:
+          type: string
+          maxLength: 12
+          minLength: 0
+        tcsPct:
+          type: string
+          maxLength: 12
+          minLength: 0
+        tdsAmount:
+          type: string
+          maxLength: 12
+          minLength: 0
+        tdsPct:
+          type: string
+          maxLength: 12
+          minLength: 0
+      required:
+      - branchId
+      - lines
+      - pharmacistId
+      - printTemplate
+      - saleType
+    CreateLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        cashDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          maxLength: 13
+          minLength: 0
+        specialDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+      required:
+      - batchId
+      - itemId
+      - qty
     CreateReleaseRequest:
       type: object
       properties:
@@ -28533,6 +30933,17 @@ components:
       - changes
       - entity
       - expectedCount
+    CreateResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        replayed:
+          type: boolean
+        version:
+          type: integer
+          format: int64
     Created:
       type: object
       properties:
@@ -28775,6 +31186,317 @@ components:
           minLength: 3
       required:
       - reason
+    CustomerClaimBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CustomerClaimCreateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        claimType:
+          type: string
+          description: "A code from the claim types in /options, e.g. SHORT_SUPPLY"
+          maxLength: 30
+          minLength: 1
+        customerId:
+          type: string
+          format: uuid
+        invoiceDate:
+          type: string
+          format: date
+          description: "The date on the customer's bill; required for a breakage return,\
+            \ never after today"
+        invoiceRef:
+          type: string
+          description: The customer's bill the claim is about
+          maxLength: 40
+          minLength: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerClaimLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - claimType
+      - customerId
+      - lines
+    CustomerClaimCustomer:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CustomerClaimDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        claimType:
+          type: string
+        claimTypeLabel:
+          type: string
+        claimedTotal:
+          type: string
+        closeReason:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        creditAmount:
+          type: string
+        creditNoteDate:
+          type: string
+          format: date
+        creditNoteNo:
+          type: string
+        customer:
+          $ref: "#/components/schemas/CustomerClaimCustomer"
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        invoiceDate:
+          type: string
+          format: date
+        invoiceRef:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerClaimLine"
+        notes:
+          type: string
+        resolvedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CustomerClaimLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        notes:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+    CustomerClaimLineRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          description: "Optional: a short supply or a rate difference may not be about\
+            \ one batch"
+          maxLength: 30
+          minLength: 0
+        expiryDate:
+          type: string
+          format: date
+          description: The batch's expiry date; required on an expiry return
+        itemId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        qty:
+          type: string
+          description: "Above 0, decimal text, e.g. \"10\" or \"2.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        rate:
+          type: string
+          description: "Amount to credit per unit, above 0, decimal text, e.g. \"\
+            98.5\""
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,4})?$"
+      required:
+      - itemId
+      - qty
+      - rate
+    CustomerClaimOptions:
+      type: object
+      properties:
+        batchNoMaxLength:
+          type: integer
+          format: int32
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerClaimBranch"
+        creditNoteNoMaxLength:
+          type: integer
+          format: int32
+        invoiceRefMaxLength:
+          type: integer
+          format: int32
+        lineNotesMaxLength:
+          type: integer
+          format: int32
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        policy:
+          $ref: "#/components/schemas/Policy"
+        reasonMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerClaimType"
+    CustomerClaimPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerClaimSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CustomerClaimReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - reason
+    CustomerClaimResolveRequest:
+      type: object
+      properties:
+        creditAmount:
+          type: string
+          description: "Above 0, decimal text; may differ from the amount claimed"
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
+        creditNoteDate:
+          type: string
+          format: date
+          description: "Not after today, not before the claim date"
+        creditNoteNo:
+          type: string
+          maxLength: 40
+          minLength: 1
+      required:
+      - creditAmount
+      - creditNoteDate
+      - creditNoteNo
+    CustomerClaimSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        claimType:
+          type: string
+        claimTypeLabel:
+          type: string
+        claimedTotal:
+          type: string
+        creditAmount:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceRef:
+          type: string
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CustomerClaimType:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     CustomerDetail:
       type: object
       properties:
@@ -29503,6 +32225,279 @@ components:
         totalPages:
           type: integer
           format: int32
+    CustomerReceiptAllocationRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - invoiceId
+    CustomerReceiptAllocationRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+    CustomerReceiptBranch:
+      type: object
+      properties:
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CustomerReceiptDetail:
+      type: object
+      properties:
+        allocated:
+          type: string
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptAllocationRow"
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        chequeBank:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+        clearedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+        modeLabel:
+          type: string
+        onAccount:
+          type: string
+        pdc:
+          type: boolean
+        pendingClearance:
+          type: boolean
+        receiptDate:
+          type: string
+          format: date
+        reference:
+          type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    CustomerReceiptLimits:
+      type: object
+      properties:
+        chequeBankMax:
+          type: integer
+          format: int32
+        chequeNoMax:
+          type: integer
+          format: int32
+        maxAllocations:
+          type: integer
+          format: int32
+        maxFutureDays:
+          type: integer
+          format: int32
+        maxPdcDays:
+          type: integer
+          format: int32
+        reasonMax:
+          type: integer
+          format: int32
+        referenceMax:
+          type: integer
+          format: int32
+    CustomerReceiptMode:
+      type: object
+      properties:
+        cheque:
+          type: boolean
+        code:
+          type: string
+        name:
+          type: string
+    CustomerReceiptOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptBranch"
+        chequeModesConfigured:
+          type: boolean
+        countPdcBeforeClearance:
+          type: boolean
+        limits:
+          $ref: "#/components/schemas/CustomerReceiptLimits"
+        modes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptMode"
+        today:
+          type: string
+          format: date
+    CustomerReceiptPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptSummaryRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/CustomerReceiptTotals"
+    CustomerReceiptSummaryRow:
+      type: object
+      properties:
+        allocated:
+          type: string
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        chequeBank:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+        clearedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+        modeLabel:
+          type: string
+        onAccount:
+          type: string
+        pdc:
+          type: boolean
+        pendingClearance:
+          type: boolean
+        receiptDate:
+          type: string
+          format: date
+        reference:
+          type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+        version:
+          type: integer
+          format: int64
+    CustomerReceiptTotals:
+      type: object
+      properties:
+        all:
+          type: integer
+          format: int64
+        cleared:
+          type: integer
+          format: int64
+        onAccount:
+          type: string
+        paid:
+          type: string
+        pendingClearanceAmount:
+          type: string
+        pendingClearanceCount:
+          type: integer
+          format: int64
+        recorded:
+          type: integer
+          format: int64
+        reversed:
+          type: integer
+          format: int64
     CustomerSaleCheck:
       type: object
       properties:
@@ -30481,6 +33476,14 @@ components:
           format: date
       required:
       - validTo
+    EntryChoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     EntryView:
       type: object
       properties:
@@ -31460,6 +34463,26 @@ components:
           format: uuid
         name:
           type: string
+    GroupView:
+      type: object
+      properties:
+        affectsGrossProfit:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nature:
+          type: string
+        parentId:
+          type: string
+          format: uuid
+        partyLedgers:
+          type: integer
+          format: int32
+        system:
+          type: boolean
     Gst:
       type: object
       properties:
@@ -32130,6 +35153,32 @@ components:
         serverTime:
           type: string
           format: date-time
+    HistoryRow:
+      type: object
+      properties:
+        changePct:
+          type: string
+        docNo:
+          type: string
+        invoiceDate:
+          type: string
+          format: date
+        invoiceId:
+          type: string
+          format: uuid
+        previousRate:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
     Hit:
       type: object
       properties:
@@ -33632,6 +36681,9 @@ components:
           type: string
           maxLength: 20
           minLength: 0
+        groupId:
+          type: string
+          format: uuid
         kind:
           type: string
           maxLength: 20
@@ -33880,6 +36932,128 @@ components:
         qtyBefore:
           type: string
         qtyChange:
+          type: string
+    LocationLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        coldRoom:
+          type: boolean
+        expiryDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+        warehouseCode:
+          type: string
+        warehouseId:
+          type: string
+          format: uuid
+        warehouseName:
+          type: string
+    LocationMoveRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        fromWarehouseId:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        qty:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        toWarehouseId:
+          type: string
+          format: uuid
+      required:
+      - batchId
+      - qty
+    LocationMoveView:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        fromWarehouseId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+        qty:
+          type: string
+        toWarehouseId:
+          type: string
+          format: uuid
+    LocationStockPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocationLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocationTotal"
+    LocationTotal:
+      type: object
+      properties:
+        batches:
+          type: integer
+          format: int64
+        qty:
+          type: string
+        warehouseCode:
+          type: string
+        warehouseId:
+          type: string
+          format: uuid
+        warehouseName:
           type: string
     LoginRequest:
       type: object
@@ -34569,6 +37743,19 @@ components:
       - booksStartDate
       - financialYearStart
       - firm
+    NewGroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+        parentId:
+          type: string
+          format: uuid
+      required:
+      - name
+      - parentId
     NewHsnRateRequest:
       type: object
       properties:
@@ -34912,6 +38099,19 @@ components:
           type: string
           maxLength: 2
           minLength: 0
+    OpeningRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 16
+          minLength: 0
+        side:
+          type: string
+          maxLength: 2
+          minLength: 0
+      required:
+      - amount
     OpeningSide:
       type: object
       properties:
@@ -36686,6 +39886,287 @@ components:
           format: uuid
         name:
           type: string
+    Policy:
+      type: object
+      properties:
+        breakageDays:
+          type: integer
+          format: int32
+        breakageEnabled:
+          type: boolean
+        expiryDaysAfter:
+          type: integer
+          format: int32
+        expiryDaysBefore:
+          type: integer
+          format: int32
+        expiryEnabled:
+          type: boolean
+    PosBatch:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+        onHandQty:
+          type: string
+        rate:
+          type: string
+    PosBill:
+      type: object
+      properties:
+        changeDue:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        paymentLabel:
+          type: string
+        replayed:
+          type: boolean
+        tendered:
+          type: string
+    PosBillRequest:
+      type: object
+      properties:
+        billDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        branchId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosLineRequest"
+          maxItems: 100
+          minItems: 0
+        partyId:
+          type: string
+          format: uuid
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosPaymentRequest"
+          maxItems: 10
+          minItems: 0
+        prescriptionId:
+          type: string
+          format: uuid
+      required:
+      - lines
+    PosItem:
+      type: object
+      properties:
+        barcodeMatch:
+          type: boolean
+        batches:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosBatch"
+        code:
+          type: string
+        composition:
+          type: string
+        discontinued:
+          type: boolean
+        genericName:
+          type: string
+        gstRate:
+          type: string
+        hsnCode:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        schedule:
+          type: string
+        unitsPerPack:
+          type: string
+    PosItems:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosItem"
+    PosLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        fefoReason:
+          type: string
+          maxLength: 200
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        looseQty:
+          type: string
+          maxLength: 10
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - batchId
+      - itemId
+    PosLineView:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        billDiscount:
+          type: string
+        cess:
+          type: string
+        discount:
+          type: string
+        discountPct:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        gst:
+          type: string
+        gstRate:
+          type: string
+        hsnCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        looseQty:
+          type: string
+        manufacturerName:
+          type: string
+        mrp:
+          type: string
+        packLabel:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        schedule:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    PosOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    PosOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosOption"
+        fefoOverride:
+          type: boolean
+        looseSale:
+          type: boolean
+        maxDiscountPct:
+          type: string
+        tenders:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosOption"
+        upiId:
+          type: string
+    PosPaymentRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 14
+          minLength: 0
+        reference:
+          type: string
+          maxLength: 40
+          minLength: 0
+        tender:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - amount
+      - tender
+    PosQuote:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosLineView"
+        totals:
+          $ref: "#/components/schemas/PosTotals"
+    PosTotals:
+      type: object
+      properties:
+        billDiscount:
+          type: string
+        cess:
+          type: string
+        cgst:
+          type: string
+        grandTotal:
+          type: string
+        igst:
+          type: string
+        itemDiscount:
+          type: string
+        roundOff:
+          type: string
+        sgst:
+          type: string
+        subTotal:
+          type: string
+        taxable:
+          type: string
     PracticeSessionView:
       type: object
       properties:
@@ -36954,6 +40435,24 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    PrintRequest:
+      type: object
+      properties:
+        template:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - template
+    PrintTemplateOption:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        paperSize:
           type: string
     PrinterProfilePage:
       type: object
@@ -37474,6 +40973,97 @@ components:
       - itemId
       - qty
       - rate
+    PurchasePriceDetail:
+      type: object
+      properties:
+        highestRate:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryRow"
+        latestRate:
+          type: string
+        lowestRate:
+          type: string
+        page:
+          type: integer
+          format: int32
+        purchaseCount:
+          type: integer
+          format: int64
+        size:
+          type: integer
+          format: int32
+        supplierCount:
+          type: integer
+          format: int64
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PurchasePriceItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchasePriceItemSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PurchasePriceItemSummary:
+      type: object
+      properties:
+        changePct:
+          type: string
+        highestRate:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        latestDate:
+          type: string
+          format: date
+        latestRate:
+          type: string
+        latestSupplierId:
+          type: string
+          format: uuid
+        latestSupplierName:
+          type: string
+        lowestRate:
+          type: string
+        previousRate:
+          type: string
+        purchaseCount:
+          type: integer
+          format: int64
+        supplierCount:
+          type: integer
+          format: int64
     PurchaseReportInvoicePage:
       type: object
       properties:
@@ -38178,6 +41768,55 @@ components:
           format: date-time
         lastRunStatus:
           type: string
+    RecordCustomerReceiptRequest:
+      type: object
+      properties:
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerReceiptAllocationRequest"
+          maxItems: 1000
+          minItems: 0
+        amount:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        branchId:
+          type: string
+          format: uuid
+        chequeBank:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        customerId:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+          minLength: 1
+          pattern: "[A-Z0-9]{1,10}"
+        receiptDate:
+          type: string
+          format: date
+        reference:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - amount
+      - branchId
+      - customerId
+      - modeCode
+      - receiptDate
     RecordSupplierPaymentRequest:
       type: object
       properties:
@@ -38621,6 +42260,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DesktopRelease"
+    RenameRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - name
     RenameRoleRequest:
       type: object
       properties:
@@ -39495,6 +43143,16 @@ components:
         limit:
           type: integer
           format: int32
+    ReverseCustomerReceiptRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - reason
     ReverseRequest:
       type: object
       properties:
@@ -39930,6 +43588,26 @@ components:
         noteCount:
           type: integer
           format: int64
+    SalesCustomerTerms:
+      type: object
+      properties:
+        available:
+          type: string
+        creditLimit:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        discountPct:
+          type: string
+        maxDiscountPct:
+          type: string
+        name:
+          type: string
+        openOrders:
+          type: string
+        outstanding:
+          type: string
     SalesInvoiceAction:
       type: object
       properties:
@@ -39950,10 +43628,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SalesInvoiceDetailAction"
+        billOfSupply:
+          type: boolean
         branchId:
           type: string
           format: uuid
         branchName:
+          type: string
+        buyerDl:
           type: string
         cancelReason:
           type: string
@@ -39965,6 +43647,8 @@ components:
           format: uuid
         companyName:
           type: string
+        compositionScheme:
+          type: boolean
         createdByName:
           type: string
         customer:
@@ -39983,12 +43667,33 @@ components:
             $ref: "#/components/schemas/SalesInvoiceDetailLine"
         paymentMode:
           type: string
+        pharmacistCouncilState:
+          type: string
+        pharmacistId:
+          type: string
+          format: uuid
+        pharmacistName:
+          type: string
+        pharmacistRegNo:
+          type: string
         postedAt:
           type: string
           format: date-time
+        printTemplate:
+          type: string
         saleType:
           type: string
+        sellerDl:
+          type: string
         status:
+          type: string
+        tcsAmount:
+          type: string
+        tcsPct:
+          type: string
+        tdsAmount:
+          type: string
+        tdsPct:
           type: string
         totals:
           $ref: "#/components/schemas/SalesInvoiceDetailTotals"
@@ -40163,6 +43868,394 @@ components:
           type: integer
           format: int64
         netTotal:
+          type: string
+    SalesInvoiceVerification:
+      type: object
+      properties:
+        branchName:
+          type: string
+        companyName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        net:
+          type: string
+        status:
+          type: string
+    SalesOrderBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SalesOrderCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    SalesOrderCreateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        customerId:
+          type: string
+          format: uuid
+        expectedDate:
+          type: string
+          format: date
+          description: Not before today
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesOrderLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        source:
+          type: string
+          description: A code of the order_source list (GET /options)
+          maxLength: 20
+          minLength: 0
+      required:
+      - customerId
+      - lines
+      - source
+    SalesOrderCustomer:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SalesOrderDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        creditExposure:
+          type: string
+        creditOverrideUsed:
+          type: boolean
+        customer:
+          $ref: "#/components/schemas/SalesOrderCustomer"
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        expectedDate:
+          type: string
+          format: date
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesOrderLine"
+        notes:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+        subtotal:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SalesOrderLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        discountPct:
+          type: string
+        freeQty:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+        rate:
+          type: string
+    SalesOrderLineRequest:
+      type: object
+      properties:
+        discountPct:
+          type: string
+          description: "Line discount %, decimal text; leave out for none"
+          pattern: "^(100(\\.0{1,2})?|[0-9]{1,2}(\\.[0-9]{1,2})?)$"
+        freeQty:
+          type: string
+          description: "Free quantity of a scheme, decimal text; leave out for none"
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          description: "Decimal text, e.g. \"10\" or \"2.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        rate:
+          type: string
+          description: "Agreed rate before GST, decimal text, e.g. \"98.5\""
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,4})?$"
+      required:
+      - itemId
+      - qty
+      - rate
+    SalesOrderOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesOrderBranchOption"
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        reasonMaxLength:
+          type: integer
+          format: int32
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesOrderSourceOption"
+        statuses:
+          type: array
+          items:
+            type: string
+    SalesOrderPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesOrderSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesOrderSourceOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SalesOrderSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        expectedDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        source:
+          type: string
+        status:
+          type: string
+        subtotal:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SalesPrintCopy:
+      type: object
+      properties:
+        copyNo:
+          type: integer
+          format: int32
+        duplicate:
+          type: boolean
+        printedAt:
+          type: string
+          format: date-time
+        printedBy:
+          type: string
+          format: uuid
+        printedByName:
+          type: string
+        template:
+          type: string
+    SalesPrintEInvoice:
+      type: object
+      properties:
+        ackAt:
+          type: string
+          format: date-time
+        ackNo:
+          type: string
+        irn:
+          type: string
+        signedQr:
+          type: string
+    SalesPrintLetterhead:
+      type: object
+      properties:
+        branchAddress:
+          type: string
+        branchPhone:
+          type: string
+        companyAddress:
+          type: string
+        companyEmail:
+          type: string
+        companyName:
+          type: string
+        companyPhone:
+          type: string
+        gstin:
+          type: string
+        tradeName:
+          type: string
+    SalesPrintResult:
+      type: object
+      properties:
+        copy:
+          $ref: "#/components/schemas/SalesPrintCopy"
+        printCount:
+          type: integer
+          format: int32
+        replayed:
+          type: boolean
+        verifyToken:
+          type: string
+    SalesPrintTaxRow:
+      type: object
+      properties:
+        cgst:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+    SalesPrintView:
+      type: object
+      properties:
+        einvoice:
+          $ref: "#/components/schemas/SalesPrintEInvoice"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesPrintCopy"
+        invoice:
+          $ref: "#/components/schemas/SalesInvoiceDetail"
+        letterhead:
+          $ref: "#/components/schemas/SalesPrintLetterhead"
+        nextCopyNo:
+          type: integer
+          format: int32
+        printCount:
+          type: integer
+          format: int32
+        suggestedTemplate:
+          type: string
+        taxSummary:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesPrintTaxRow"
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintTemplateOption"
+        upiUri:
+          type: string
+        verifyToken:
+          type: string
+        wording:
+          $ref: "#/components/schemas/SalesPrintWording"
+    SalesPrintWording:
+      type: object
+      properties:
+        bankDetails:
+          type: string
+        declaration:
+          type: string
+        headerLines:
+          type: string
+        terms:
           type: string
     SalesReportItemPage:
       type: object
@@ -43778,6 +47871,65 @@ components:
       - branchId
       - code
       - name
+    WarehouseSettingRequest:
+      type: object
+      properties:
+        defaultInWarehouseId:
+          type: string
+          format: uuid
+        defaultOutWarehouseId:
+          type: string
+          format: uuid
+    WholesaleAgeingBucket:
+      type: object
+      properties:
+        amount:
+          type: string
+        fromDays:
+          type: integer
+          format: int32
+        label:
+          type: string
+        toDays:
+          type: integer
+          format: int32
+    WholesaleCount:
+      type: object
+      properties:
+        code:
+          type: string
+        count:
+          type: integer
+          format: int64
+        label:
+          type: string
+    WholesaleCreditBreach:
+      type: object
+      properties:
+        creditLimit:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        outstanding:
+          type: string
+        overBy:
+          type: string
+    WholesaleCreditBreaches:
+      type: object
+      properties:
+        nearLimit:
+          type: integer
+          format: int64
+        overLimit:
+          type: integer
+          format: int64
+        top:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleCreditBreach"
     WholesaleCustomer:
       type: object
       properties:
@@ -43794,6 +47946,26 @@ components:
     WholesaleDashboard:
       type: object
       properties:
+        creditBreaches:
+          $ref: "#/components/schemas/WholesaleCreditBreaches"
+        dispatchStages:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleCount"
+        orderStatuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleCount"
+        receivables:
+          $ref: "#/components/schemas/WholesaleReceivables"
+        salesmen:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleSalesmanRow"
+        showCreditBreaches:
+          type: boolean
+        showReceivables:
+          type: boolean
         tiles:
           type: array
           items:
@@ -43802,6 +47974,53 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WholesaleCustomer"
+    WholesaleDebtor:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        outstanding:
+          type: string
+        overdue:
+          type: string
+    WholesaleReceivables:
+      type: object
+      properties:
+        ageing:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleAgeingBucket"
+        customers:
+          type: integer
+          format: int64
+        overdue:
+          type: string
+        topDebtors:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleDebtor"
+        total:
+          type: string
+    WholesaleSalesmanRow:
+      type: object
+      properties:
+        invoices:
+          type: integer
+          format: int64
+        kind:
+          type: string
+        name:
+          type: string
+        salesmanId:
+          type: string
+          format: uuid
+        sharePct:
+          type: string
+        total:
+          type: string
     WholesaleTile:
       type: object
       properties:

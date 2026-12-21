@@ -17,11 +17,11 @@ Rules:
 | Dashboard | Wholesale dashboard | /dashboard/wholesale | W | DSH-03 |  |  | `sales.wholesale.view` |
 | Dashboard | Inventory dashboard | /dashboard/inventory | B | DSH-04 |  |  | `inventory.dashboard.view` |
 | Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  | `finance.reports.view` |
-| Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10 |  |  |  |
+| Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10, RPT-10 |  |  | `reporting.branch.view` |
 | Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` | `compliance.prescription.link` |
 | Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
-| Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` |  |
+| Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` | `sales.order.view` |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  |  |
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  |  |
 | Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` | `returns.sales.view` |
@@ -35,6 +35,7 @@ Rules:
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
 | Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
+| Purchase | Price Analysis | /purchase/price-analysis | B | PUR-09, PUR-15 |  |  | `purchase.supplierprice.view` |
 | Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` | `inventory.stock.view` |
 | Inventory | Stock Movements | /inventory/movements | B | INV-02, RPT-04 |  |  | `inventory.stock.view` |
 | Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  | `inventory.stock.view` |
@@ -70,11 +71,12 @@ Rules:
 | Wholesale | Price Lists | /wholesale/price-lists | W | PRC-02, PRC-03 |  |  |  |
 | Wholesale | Schemes & Offers | /wholesale/schemes | B | PRC-04, PRC-05, PRC-10, WHS-08 |  |  | `pricing.scheme.view` |
 | Wholesale | Credit Limits | /wholesale/credit | W | PTY-07, WHS-04 |  |  | `party.outstanding.view` |
+| Wholesale | Customer Claims | /wholesale/claims | W | WHS-13 |  |  | `returns.customerclaim.view` |
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  |  |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` |  |
-| Finance | Receipts | /finance/receipts | B | ACC-01 |  |  |  |
+| Finance | Receipts | /finance/receipts | B | ACC-01 |  |  | `payment.customer.view` |
 | Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |
-| Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  |  |
+| Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  | `accounting.books.view` |
 | Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  | `accounting.books.view` |
 | Finance | Trial Balance | /finance/trial-balance | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
 | Finance | Journal Entries | /finance/journal | B | ACX-01 |  | `G J` |  |
@@ -96,6 +98,7 @@ Rules:
 | Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  |  |
 | Reports | GST Reports | /reports/gst | B | GST-03, GST-04, GST-05, RPT-08 |  |  |  |
 | Reports | Financial Reports | /reports/financial | B | ACX-07, RPT-07 |  |  |  |
+| Reports | Branch Comparison | /reports/branches | B | RPT-10 |  |  | `reporting.branch.view` |
 | Reports | Audit Report | /reports/audit | B | PLT-12 |  |  | `audit.log.view` |
 | GST & Compliance | GST Summary | /gst | B | ACX-09, RPT-08 |  | `G T` |  |
 | GST & Compliance | GSTR Preparation | /gst/gstr-1 | B | GST-03, GST-04, GST-11 |  |  |  |
@@ -113,6 +116,7 @@ Rules:
 | Administration | Number Series | /admin/number-series | B | PLT-05 |  |  | `tenancy.numbering.manage` |
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
 | Administration | Import Centre | /admin/imports | B | PLT-16, ADM-06 |  |  | `imports.job.view` |
+| Administration | Data Migration | /admin/migration | B | PLT-26 |  |  | `imports.job.view` |
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  |  |
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |

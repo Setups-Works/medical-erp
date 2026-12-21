@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PosBillRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -11,6 +12,42 @@ export function usePosCounters(enabled: boolean) {
     queryFn: () => api.get("/api/v1/sync/counters", { query: { active: true, page: 0, size: 200 } }),
     enabled,
     retry: false,
+  });
+}
+
+export const usePosOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.pos.options, queryFn: () => api.get("/api/v1/pos/options"), enabled });
+
+/** Medicines with their sellable batches. Never cached for long: stock moves with every bill at every counter. */
+export const usePosItems = (branchId: string | undefined, q: string) =>
+  useQuery({
+    queryKey: keys.pos.items(branchId ?? "", q),
+    queryFn: () => api.get("/api/v1/pos/items", { query: { q, branchId } }),
+    enabled: q.trim().length >= 2,
+    staleTime: 0,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+
+/** The server prices the bill: the screen never adds up money itself. */
+export const usePosQuote = (bill: PosBillRequest | null) =>
+  useQuery({
+    queryKey: keys.pos.quote(bill),
+    queryFn: () => api.post("/api/v1/pos/quote", { body: bill! }),
+    enabled: bill !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+
+/** One Idempotency-Key per bill: a retry after a lost connection returns the same bill instead of a second one. */
+export function usePostBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, key }: { body: PosBillRequest; key: string }) => api.post("/api/v1/pos/bills", { body, idempotencyKey: key }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.pos.all });
+      void qc.invalidateQueries({ queryKey: keys.sales.all });
+    },
   });
 }
 

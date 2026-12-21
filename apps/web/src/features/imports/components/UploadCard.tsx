@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { ImportJobView, ImportTypeView } from "@meno/api-client";
 import { Badge, Button, Callout, Checkbox, Field, Icon, Input, Select, cn, formatCount, formatFileSize } from "@meno/ui";
 import { fetchTemplate, useImportSources, useUploadImport } from "../queries";
@@ -26,9 +27,12 @@ export function UploadCard({ type, canManage, onUploaded }: { type: ImportTypeVi
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [createMissing, setCreateMissing] = useState(false);
-  const [source, setSource] = useState(OURS);
+  // /admin/migration links here with the program already chosen.
+  const requested = useSearchParams().get("source");
+  const [chosen, setSource] = useState(requested ?? OURS);
   const sources = useImportSources();
   const fromOther = sources.data?.enabled ? (sources.data.items ?? []) : [];
+  const source = fromOther.some((s) => s.code === chosen) ? chosen : OURS;
   const locked = lockedReason(type, canManage);
   const problem = file ? fileProblem(file, type) : null;
 

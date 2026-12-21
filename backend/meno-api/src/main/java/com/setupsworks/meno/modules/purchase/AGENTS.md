@@ -94,6 +94,11 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Not built: sales forecasting (RPT-12), per-item / per-supplier lead time, expiry risk in the figures, short-book fulfilment rate (needs counter requests), adding to the short book from the counter (no POS screen).
 - Party merge (PTY-31): `PurchasePartyMergeListener` re-points `purchase_invoice`, `purchase_order`, `goods_receipt` and `supplier_item_rate` (survivor's rate wins) on `PartiesMerged`; 422 `PARTY_MERGE_DOCUMENT_CLASH` on a duplicate supplier invoice number in one FY; also implements `PartyLinkCounter`. Supplier price writes on a merged supplier are 409 `PARTY_MERGED`.
 
+## Purchase price analysis (PUR-09, PUR-15)
+- `/api/v1/purchase/price-analysis/items` lists medicines with posted purchase lines. It computes lowest, highest and latest line rate, supplier count, purchase count, latest supplier/date and previous-rate percentage change. `/items/{itemId}` returns the ordered supplier/time history.
+- No new table or migration: reads `purchase_invoice`, `purchase_line`, `party` and `item`. Draft and reversed invoices are excluded. Values are exact decimal strings.
+- Permission `purchase.supplierprice.view` (OWNER, INVENTORY_MANAGER). Other-tenant or unknown item ids are 404. Date range `from` after `to` is 400. Search is optional and matches medicine name/code.
+
 ## Supplier ledger feed (PTY-06, Hub BE #1314, 17-12-2026)
 `purchase.api.PurchaseLedgerSource.postedInvoices(tenantId, supplierId)` (read-only, no permission check): the supplier's POSTED invoices (id, number, date, branch, grand total), oldest first. `PurchaseLedgerService` over `PurchaseLedgerQueries` (JDBC). The ledger itself is in `reporting`. No schema change.
 

@@ -13,6 +13,12 @@ public interface WarehouseDirectory {
     /** One warehouse of this tenant (active or not); empty for another tenant's id. */
     Optional<WarehouseSummary> find(UUID tenantId, UUID id);
 
+    /** A branch's default receiving and issuing warehouse; both null when none is set. Never another tenant's. */
+    BranchDefaults branchDefaults(UUID tenantId, UUID branchId);
+
+    record BranchDefaults(UUID defaultInWarehouseId, UUID defaultOutWarehouseId) {
+    }
+
     record WarehouseSummary(UUID id, UUID branchId, String branchName, String code, String name, boolean coldRoom,
             boolean active) {
     }

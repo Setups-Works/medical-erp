@@ -118,7 +118,7 @@ class PartyAdjustmentIntegrationTest {
         assertThat(count(a, "select count(*) from voucher_entry e join ledger_account l on l.id = e.ledger_id "
                 + "where e.side = 'DR' and l.kind = 'LIABILITY' and l.name = 'Both Ways Pharma'")).isEqualTo(1);
         assertThat(count(a, "select count(*) from voucher_entry e join ledger_account l on l.id = e.ledger_id "
-                + "where e.side = 'CR' and l.kind = 'ASSET' and l.name = 'Both Ways Pharma'")).isEqualTo(1);
+                + "where e.side = 'CR' and l.kind = 'ASSET' and l.party_id = '" + customer + "'")).isEqualTo(1);
 
         // What is left to set off falls by what was set off.
         call(get(BASE + "/contra-available?partyId=" + supplier), a).andExpect(status().isOk())
@@ -192,7 +192,7 @@ class PartyAdjustmentIntegrationTest {
         String id = JsonPath.read(made, "$.id");
         assertThat(count(a, "select count(*) from voucher where voucher_type = 'INTEREST_NOTE' and total = 18.02")).isEqualTo(1);
         assertThat(count(a, "select count(*) from voucher_entry e join ledger_account l on l.id = e.ledger_id "
-                + "where e.side = 'CR' and l.system_code = 'INTEREST_INCOME'")).isEqualTo(1);
+                + "where e.side = 'CR' and l.system_code = 'INTEREST_RECEIVED'")).isEqualTo(1);
 
         // The note is a debit on the customer's ledger and open on the outstanding page, and carries no interest of its own.
         call(get("/api/v1/customers/" + customer + "/ledger"), a).andExpect(jsonPath("$.entries[?(@.docType == 'INTEREST_NOTE')]").isNotEmpty());
