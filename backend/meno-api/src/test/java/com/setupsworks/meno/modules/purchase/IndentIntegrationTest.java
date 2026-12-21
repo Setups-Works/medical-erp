@@ -363,6 +363,39 @@ class IndentIntegrationTest {
         assertThat(count(o, "select coalesce(sum(qty_change), 0) from inventory_movement where source_type = 'STOCK_TRANSFER' and source_id = '" + id + "'")).isZero();
     }
 
+    /** INV-08: the challan facts of a transfer, and a transfer between two GSTINs is flagged as a supply. */
+    @Test
+    void aTransferCarriesTheChallanFactsAndFlagsASupplyBetweenRegistrations() throws Exception {
+        World w = world("indchal");
+        SignedUp o = w.owner();
+        stock(o, w.books().branch(), w.paracetamol(), "B-1", 100, "30");
+        get1(o.bearer(), TRANSFERS + "/options").andExpect(status().isOk()).andExpect(jsonPath("$.fromBranches.length()").value(3))
+                .andExpect(jsonPath("$.canManage").value(true));
+        get1(w.managerA(), TRANSFERS + "/options").andExpect(jsonPath("$.fromBranches.length()").value(1)).andExpect(jsonPath("$.toBranches.length()").value(3));
+        String body = "{\"fromBranchId\":\"%s\",\"toBranchId\":\"%s\",\"lines\":[{\"itemId\":\"%s\",\"qty\":\"4\"}]}";
+        // Same company and GSTIN: a movement, no tax.
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update company set registration_type = 'REGULAR', pan = 'BBBBB1111B', gstin = '33BBBBB1111B1ZU'"));
+        post1(o.bearer(), TRANSFERS, body.formatted(w.books().branch(), w.outletA(), w.paracetamol())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.supply").value("SAME_REGISTRATION")).andExpect(jsonPath("$.taxInvoiceNeeded").value(false))
+                .andExpect(jsonPath("$.from.gstin").value("33BBBBB1111B1ZU")).andExpect(jsonPath("$.from.address").value(org.hamcrest.Matchers.containsString("Test Street")))
+                .andExpect(jsonPath("$.lines[0].value").value("120.00")).andExpect(jsonPath("$.totalValue").value("120.00"));
+        // A branch of another registration: the transfer is a supply and says a tax invoice is needed.
+        UUID company2 = Uuids.v7();
+        UUID other = Uuids.v7();
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> {
+            jdbc.update("""
+                    insert into company (id, tenant_id, registration_type, legal_name, gstin, pan, address_line1, pin, city, state_code, is_primary, created_at, updated_at)
+                    values (?, ?, 'REGULAR', 'Second Medicals', '27AAAAA0000A1Z2', 'AAAAA0000A', '9 Test Road', '400001', 'Mumbai', '27', false, now(), now())""", company2, o.tenantId());
+            jdbc.update("""
+                    insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city, state_code, created_at, updated_at)
+                    values (?, ?, ?, 'Mumbai shop', 'MUM', false, '9 Test Road', '400001', 'Mumbai', '27', now(), now())""", other, o.tenantId(), company2);
+            return null;
+        });
+        post1(o.bearer(), TRANSFERS, body.formatted(w.books().branch(), other, w.paracetamol())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.supply").value("BETWEEN_REGISTRATIONS")).andExpect(jsonPath("$.taxInvoiceNeeded").value(true))
+                .andExpect(jsonPath("$.to.gstin").value("27AAAAA0000A1Z2")).andExpect(jsonPath("$.to.legalName").value("Second Medicals"));
+    }
+
     @Test
     void minMaxSuggestionsAreWhatTheOutletLacksLessWhatItAlreadyAsked() throws Exception {
         World w = world("indmm");

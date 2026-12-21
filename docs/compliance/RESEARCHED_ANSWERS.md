@@ -502,3 +502,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Answer: no statute sets a discount or return approval. Decided: a discount above the person's limit is allowed for one bill only, after a different person with the decide permission approves, up to the percent approved, and every request and decision is audited; a return above the owner's value needs a second person before it is acted on (rule off until the owner sets a value). The approval is tied to the bill's own client id so an offline-created bill keeps it.
 - Source: none (internal control choice); confidence C.
 - Built as: `ApprovalService.requestDiscount`, `ApprovalGate.approved`.
+
+## Stock transfer delivery challan (INV-08)
+
+- Answer: goods moved between branches of one GSTIN are not a supply (CGST Act s. 7 needs a supply to another person) but travel with a delivery challan (CGST Rules r. 55: consecutive serial number up to 16 characters, date, consignor and consignee name, address and GSTIN, HSN, description, quantity, taxable value, place of delivery). Branches with different GSTINs are distinct persons (s. 25(4), Schedule I item 2): the transfer is a supply and needs a tax invoice. Decided: every transfer prints as a challan numbered from the sending branch's STF series; the value is quantity x purchase rate; no tax is shown on a challan; a transfer between two different GSTINs shows a warning that a tax invoice is needed, which is not built (so the ⚠ on INV-08 stays for that part). E-way bill generation is not built.
+- Source: CGST Act 2017 ss. 7, 25(4), Schedule I; CGST Rules 2017 r. 55, read at summary level, 2026-12-22.
+- Confidence: B. Nothing waits on sign-off.
+- Built as: `StockTransferService.detail`.

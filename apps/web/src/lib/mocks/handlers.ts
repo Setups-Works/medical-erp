@@ -807,17 +807,6 @@ const indentHandlers = [
     indentRefresh(i);
     return HttpResponse.json(indentBody(i));
   })),
-  http.get(`${API}/stock-transfers/:id`, withAuth(({ params }) => {
-    const t = mockTransfers.get(String(params.id));
-    return t ? HttpResponse.json({ ...t, version: t.status === "IN_TRANSIT" ? 0 : 1 }) : problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
-  })),
-  http.post(`${API}/stock-transfers/:id/receive`, withAuth(({ user, params }) => {
-    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
-    const t = mockTransfers.get(String(params.id));
-    if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
-    t.status = "RECEIVED";
-    return HttpResponse.json({ ...t, version: 1 });
-  })),
 ];
 const mockTransfers = new Map<string, { id: string; docNo: string; status: string }>();
 
@@ -960,6 +949,67 @@ const approvalHandlers = [
     a.version += 1;
     return HttpResponse.json(approvalBody(a), { headers: { ETag: `"${a.version}"` } });
   }))),
+];
+
+// ---- stock transfers (INV-08): list, send, receive, cancel and the challan facts, with the API's own rules.
+type MockTransfer = { id: string; docNo: string; fromBranchId: string; fromBranchName: string; toBranchId: string; toBranchName: string; docDate: string; status: string; notes?: string; cancelReason?: string; version: number; lines: { lineNo: number; itemId: string; itemName: string; hsn: string; batchNo: string; expiry: string; mrp: string; qty: string; value: string }[] };
+const TRANSFER_BRANCHES = [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }, { id: "00000000-0000-4000-8000-0000000000c2", name: "Outlet A", code: "OUTA" }];
+const mockStockTransfers: MockTransfer[] = [];
+const transferSummary = (t: MockTransfer) => ({ id: t.id, fromBranchId: t.fromBranchId, fromBranchName: t.fromBranchName, toBranchId: t.toBranchId, toBranchName: t.toBranchName, docNo: t.docNo, docDate: t.docDate, status: t.status, lines: t.lines.length });
+const transferDetail = (t: MockTransfer) => ({ ...t, from: { branchName: t.fromBranchName, legalName: "Demo Pharmacy", gstin: "33AAAAA0000A1Z5", address: "1 Test Street, Chennai, 600001", stateCode: "33" }, to: { branchName: t.toBranchName, legalName: "Demo Pharmacy", gstin: "33AAAAA0000A1Z5", address: "2 Test Street, Chennai, 600001", stateCode: "33" }, totalValue: t.lines.reduce((n, l) => n + Number(l.value), 0).toFixed(2), supply: "SAME_REGISTRATION", taxInvoiceNeeded: false });
+const stockTransferHandlers = [
+  http.get(`${API}/stock-transfers/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("inventory.transfer.view")) return denied();
+    return HttpResponse.json({ fromBranches: TRANSFER_BRANCHES, toBranches: TRANSFER_BRANCHES, maxLines: 200, canManage: p.includes("inventory.transfer.manage") });
+  })),
+  http.get(`${API}/stock-transfers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    const rows = (mockSwitch("meno.mock.transfers", "empty") ? [] : mockStockTransfers).filter((t) => !status || t.status === status).slice().reverse();
+    return HttpResponse.json({ items: rows.map(transferSummary), page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/stock-transfers/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.view")) return denied();
+    const t = mockStockTransfers.find((x) => x.id === params.id);
+    // A transfer sent from an indent (its own mock) answers with just what the indent screen needs.
+    const sent = mockTransfers.get(String(params.id));
+    if (!t && sent) return HttpResponse.json({ ...sent, version: sent.status === "IN_TRANSIT" ? 0 : 1 });
+    return t ? HttpResponse.json(transferDetail(t), { headers: { ETag: `"${t.version}"` } }) : problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+  })),
+  http.post(`${API}/stock-transfers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const b = (await request.json()) as { fromBranchId?: string; toBranchId?: string; notes?: string; lines?: { itemId: string; qty: string }[] };
+    if (!b.fromBranchId || !b.toBranchId || b.fromBranchId === b.toBranchId) return problem(400, "INVENTORY_TRANSFER_BRANCHES_INVALID", "Choose two different branches: one to send from and one to send to.");
+    if (!b.lines?.length) return problem(400, "INVENTORY_TRANSFER_LINES_REQUIRED", "Add at least one medicine to send.");
+    const from = TRANSFER_BRANCHES.find((x) => x.id === b.fromBranchId) ?? TRANSFER_BRANCHES[0]!;
+    const to = TRANSFER_BRANCHES.find((x) => x.id === b.toBranchId) ?? TRANSFER_BRANCHES[1]!;
+    const t: MockTransfer = { id: crypto.randomUUID(), docNo: `STF/${String(mockStockTransfers.length + 1).padStart(4, "0")}`, fromBranchId: from.id, fromBranchName: from.name, toBranchId: to.id, toBranchName: to.name, docDate: new Date().toISOString().slice(0, 10), status: "IN_TRANSIT", notes: b.notes, version: 0, lines: b.lines.map((l, n) => ({ lineNo: n + 1, itemId: l.itemId, itemName: "Paracetamol 500", hsn: "30049099", batchNo: "B-1", expiry: "2027-12-31", mrp: "50.0000", qty: l.qty, value: (Number(l.qty) * 30).toFixed(2) })) };
+    mockStockTransfers.push(t);
+    return HttpResponse.json(transferDetail(t), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.post(`${API}/stock-transfers/:id/receive`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const full = mockStockTransfers.find((x) => x.id === params.id);
+    const sent = mockTransfers.get(String(params.id));
+    const t = full ?? sent;
+    if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+    if (t.status !== "IN_TRANSIT") return problem(409, "INVENTORY_TRANSFER_NOT_IN_TRANSIT", "This transfer is already received or cancelled.");
+    t.status = "RECEIVED";
+    if (full) full.version += 1;
+    return HttpResponse.json(full ? transferDetail(full) : { ...t, version: 1 });
+  })),
+  http.post(`${API}/stock-transfers/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const t = mockStockTransfers.find((x) => x.id === params.id);
+    if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "INVENTORY_TRANSFER_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    t.status = "CANCELLED";
+    t.cancelReason = reason;
+    t.version += 1;
+    return HttpResponse.json(transferDetail(t));
+  })),
 ];
 
 const mockStatementSends: Record<string, Record<string, unknown>[]> = {};
@@ -3392,6 +3442,7 @@ const customerHandlers = [
   ...indentHandlers,
   ...registrationHandlers,
   ...approvalHandlers,
+  ...stockTransferHandlers,
   // Account statements (PTY-13): channels, PDF and sending. sessionStorage "meno.mock.statement": "optin" (WhatsApp opt-in recorded), "nomail" (no email on record).
   http.get(`${API}/:kind/:id/statement/channels`, withAuth(({ user, params }) => {
     if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");

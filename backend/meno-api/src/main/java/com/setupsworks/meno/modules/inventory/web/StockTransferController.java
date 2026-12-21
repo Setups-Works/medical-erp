@@ -46,6 +46,13 @@ class StockTransferController {
         this.service = service;
     }
 
+    @Operation(operationId = "getStockTransferOptions", summary = "Branches to send from and to, and what the person may do", description = "Needs inventory.transfer.view.")
+    @ApiResponse(responseCode = "200", description = "Options")
+    @GetMapping("/options")
+    StockTransferService.Options options() {
+        return service.options();
+    }
+
     @Operation(operationId = "listStockTransfers", summary = "Stock transfers, newest first",
             description = "Needs inventory.transfer.view. Filter by status (IN_TRANSIT, RECEIVED, CANCELLED), sending or receiving branch, or indent.")
     @ApiResponse(responseCode = "200", description = "One page")
