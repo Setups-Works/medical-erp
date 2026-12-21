@@ -74,14 +74,14 @@ class WarehouseSettingIntegrationTest {
         call(get(SETTINGS), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[?(@.branchId=='" + branch + "')].version").value(0))
                 .andExpect(jsonPath("$[?(@.branchId=='" + branch + "')].activeWarehouses").value(2));
-        assertThat(directory.branchDefaults(owner.tenantId(), branch).defaultInWarehouseId()).isNull();
+        assertThat(defaults(owner, branch).defaultInWarehouseId()).isNull();
 
         save(owner, branch, 0, godown, shelf).andExpect(status().isOk()).andExpect(header().string("ETag", "\"0\""))
                 .andExpect(jsonPath("$.defaultInWarehouseId").value(godown.toString()));
         assertThat(count(owner, "select count(*) from branch_warehouse_setting")).isEqualTo(1);
         // The row exists now, so the next change is version 0 -> 1 on the stored row.
         save(owner, branch, 0, shelf, shelf).andExpect(status().isOk()).andExpect(header().string("ETag", "\"1\""));
-        assertThat(directory.branchDefaults(owner.tenantId(), branch).defaultInWarehouseId()).isEqualTo(shelf);
+        assertThat(defaults(owner, branch).defaultInWarehouseId()).isEqualTo(shelf);
 
         // Stale version, missing If-Match, another branch's warehouse and an unknown id are refused.
         save(owner, branch, 0, godown, shelf).andExpect(status().isConflict())
@@ -126,8 +126,8 @@ class WarehouseSettingIntegrationTest {
                 .andExpect(jsonPath("$.code").value("TENANCY_BRANCH_NOT_FOUND"));
         // A's warehouse can't be B's default either.
         save(b, branchB, 0, godown, null).andExpect(status().isBadRequest());
-        assertThat(directory.branchDefaults(b.tenantId(), branchA).defaultInWarehouseId()).isNull();
-        assertThat(directory.branchDefaults(a.tenantId(), branchA).defaultInWarehouseId()).isEqualTo(godown);
+        assertThat(defaults(b, branchA).defaultInWarehouseId()).isNull();
+        assertThat(defaults(a, branchA).defaultInWarehouseId()).isEqualTo(godown);
     }
 
     @Test
@@ -194,5 +194,10 @@ class WarehouseSettingIntegrationTest {
     private long count(SignedUp who, String sql) {
         Long n = TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForObject(sql, Long.class));
         return n == null ? 0 : n;
+    }
+
+    /** The facade reads under RLS; the test thread has no business, so run it as the signed-up one. */
+    private com.setupsworks.meno.modules.tenancy.api.WarehouseDirectory.BranchDefaults defaults(SignedUp who, UUID branch) {
+        return TenantContext.callAs(who.tenantId(), who.userId(), () -> directory.branchDefaults(who.tenantId(), branch));
     }
 }
