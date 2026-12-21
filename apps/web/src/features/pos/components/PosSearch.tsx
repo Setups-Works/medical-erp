@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import type { PosItem } from "@meno/api-client";
+import type { PosBundle, PosItem } from "@meno/api-client";
 import { BarcodeInput, Badge, Button, Callout, formatDate, formatMoney } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -11,7 +11,7 @@ import type { PosBatchRef } from "../cart";
 type Choice = { item: PosItem; batch: PosBatchRef };
 
 /** Barcode-first search (POS-01, POS-02, POS-22): type or scan, arrow to a batch (earliest expiry first), Enter adds it. */
-export const PosSearch = forwardRef<HTMLInputElement, { branchId: string | undefined; onPick: (choice: Choice) => void }>(function PosSearch({ branchId, onPick }, ref) {
+export const PosSearch = forwardRef<HTMLInputElement, { branchId: string | undefined; onPick: (choice: Choice) => void; onPickBundle?: (bundle: PosBundle) => void }>(function PosSearch({ branchId, onPick, onPickBundle }, ref) {
   // The scanner field is uncontrolled (packages/ui BarcodeInput); `text` only follows it for the search.
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current!, []);
@@ -25,6 +25,7 @@ export const PosSearch = forwardRef<HTMLInputElement, { branchId: string | undef
   const q = scanned || debounced;
   const results = usePosItems(branchId, q);
   const items = q.trim().length >= 2 ? (results.data?.items ?? []) : [];
+  const bundles = q.trim().length >= 2 && onPickBundle ? (results.data?.bundles ?? []) : [];
   const choices: Choice[] = items.flatMap((item) => (item.batches ?? []).map((batch) => ({ item, batch })));
   const active = Math.min(index, Math.max(0, choices.length - 1));
 
@@ -72,10 +73,36 @@ export const PosSearch = forwardRef<HTMLInputElement, { branchId: string | undef
         }}
       />
       {results.isError && <Callout tone="critical">{problemMessage(results.error, "Couldn't search. Try again.")}</Callout>}
-      {q.trim().length >= 2 && results.data && items.length === 0 && (
+      {q.trim().length >= 2 && results.data && items.length === 0 && bundles.length === 0 && (
         <p className="text-[13px] text-ink-3" role="status" data-testid="pos-no-results">
           No medicine matches &ldquo;{q}&rdquo;. <a className="font-medium text-ink underline underline-offset-2" href="/masters/items/new/">Add it</a>.
         </p>
+      )}
+      {bundles.length > 0 && (
+        <ul className="rounded-panel border border-line bg-raised" aria-label="Matching kits" data-testid="pos-kits">
+          {bundles.map((b) => (
+            <li key={b.id} className="border-b border-line last:border-b-0">
+              <Button
+                variant="ghost"
+                disabled={!b.sellable}
+                data-testid="pos-kit"
+                onClick={() => {
+                  onPickBundle?.(b);
+                  clearInput();
+                  setText("");
+                  setScanned("");
+                  setIndex(0);
+                }}
+                className="h-auto min-h-9 w-full flex-wrap justify-start gap-x-3 rounded-none px-3 py-2 text-left text-[13px] whitespace-normal"
+              >
+                <Badge tint="blue">Kit</Badge>
+                <span className="font-medium text-ink">{b.name}</span>
+                <span className="text-ink-3">{(b.parts ?? []).map((p) => `${p.qty} × ${p.item?.name ?? ""}`).join(", ")}</span>
+                {!b.sellable && <span className="text-[12.5px] text-critical">Not enough stock of every item here.</span>}
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
       {items.length > 0 && (
         <ul className="max-h-72 overflow-y-auto rounded-panel border border-line bg-raised" aria-label="Matching medicines and batches" data-testid="pos-results">

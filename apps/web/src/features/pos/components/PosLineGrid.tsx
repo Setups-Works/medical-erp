@@ -59,6 +59,7 @@ export function PosLineGrid({ lines, priced, visibleLineColumns, looseAllowed, o
                   <td className="break-words px-2 py-2 align-top sm:px-3">
                     <span className="block font-medium text-ink">{name}</span>
                     <span className="block text-[11px] text-ink-3">{line.item.packLabel || "Pack not recorded"}</span>
+                    {line.bundle && <span className="block text-[11px] text-ink-3" data-testid="pos-line-kit">{`In ${line.bundle}`}</span>}
                     {shown("MANUFACTURER") && line.item.manufacturerName && (
                       <span className={`${optionalMetadataClass} text-[11px] text-ink-3`}>{line.item.manufacturerName}</span>
                     )}

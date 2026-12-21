@@ -11043,7 +11043,10 @@ const posHandlers = [
     if (q.length < 2) return problem(400, "SALES_POS_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
     const items = POS_ITEMS.filter((i) => `${i.name} ${i.composition} ${i.manufacturerName}`.toLowerCase().includes(q) || i.barcode === q)
       .map(({ barcode, ...i }) => ({ ...i, discontinued: false, barcodeMatch: barcode === q }));
-    return HttpResponse.json({ items });
+    // A kit (CAT-26): found by name; its parts are the mock medicines, so adding it adds one line per component.
+    const kitParts = POS_ITEMS.slice(0, 2).map(({ barcode: _b, ...i }) => ({ qty: "1", item: { ...i, discontinued: false, barcodeMatch: false } }));
+    const bundles = "kit".includes(q) || q.includes("kit") ? [{ id: "00000000-0000-4000-8000-0000000000f1", code: "KIT1", name: "Fever care kit", barcodeMatch: false, sellable: kitParts.every((p) => (p.item.batches ?? []).length > 0), parts: kitParts }] : [];
+    return HttpResponse.json({ items, bundles });
   })),
   http.post(`${API}/pos/quote`, withAuth(async ({ user, request }) => {
     if (!canBill(user)) return denied();

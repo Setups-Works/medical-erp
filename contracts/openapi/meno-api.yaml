@@ -44617,6 +44617,31 @@ components:
           format: uuid
       required:
       - lines
+    PosBundle:
+      type: object
+      properties:
+        barcodeMatch:
+          type: boolean
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosBundlePart"
+        sellable:
+          type: boolean
+    PosBundlePart:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/PosItem"
+        qty:
+          type: string
     PosItem:
       type: object
       properties:
@@ -44654,6 +44679,10 @@ components:
     PosItems:
       type: object
       properties:
+        bundles:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosBundle"
         items:
           type: array
           items:

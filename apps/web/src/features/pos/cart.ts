@@ -12,6 +12,8 @@ export type CartLine = {
   loose: boolean;
   discountPct: string;
   fefoReason: string;
+  /** The kit this line came from (CAT-26): the server bills the component; this only labels it on the screen. */
+  bundle?: string;
 };
 
 const QTY = /^\d{1,5}(\.\d{1,4})?$/;

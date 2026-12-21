@@ -137,7 +137,15 @@ public class PosBillService {
             String gstRate, boolean discontinued, boolean barcodeMatch, List<PosBatch> batches) {
     }
 
-    public record PosItems(List<PosItem> items) {
+    /** One component of a bundle: how many packs go in one kit and the medicine with its sellable batches (CAT-26). */
+    public record PosBundlePart(String qty, PosItem item) {
+    }
+
+    /** A bundle / kit found by name, code or barcode. Adding it to the bill adds one line per component, so stock comes off the components. {@code sellable}: every component has stock here. */
+    public record PosBundle(UUID id, String code, String name, boolean barcodeMatch, boolean sellable, List<PosBundlePart> parts) {
+    }
+
+    public record PosItems(List<PosItem> items, List<PosBundle> bundles) {
     }
 
     public record NewLine(UUID itemId, UUID batchId, String qty, String looseQty, String discountPct,
@@ -193,18 +201,30 @@ public class PosBillService {
         }
         UUID branch = branch(tenantId, branchId);
         List<Item> found = items.search(tenantId, text, 10);
-        Map<UUID, List<Batch>> batches = stock.sellable(tenantId, branch, found.stream().map(Item::id).toList(),
-                lastBlockedDate()).stream().collect(Collectors.groupingBy(Batch::itemId));
+        List<BillingItems.Bundle> kits = items.searchBundles(tenantId, text, 5);
+        Map<UUID, Item> parts = items.find(tenantId, kits.stream().flatMap(k -> k.parts().stream()).map(BillingItems.BundlePart::itemId).distinct().toList())
+                .stream().collect(Collectors.toMap(Item::id, i -> i));
+        List<UUID> stockOf = java.util.stream.Stream.concat(found.stream().map(Item::id), parts.keySet().stream()).distinct().toList();
+        Map<UUID, List<Batch>> batches = stock.sellable(tenantId, branch, stockOf, lastBlockedDate()).stream().collect(Collectors.groupingBy(Batch::itemId));
         LocalDate today = today();
-        return new PosItems(found.stream().map(i -> new PosItem(i.id(), i.code(), i.name(), i.genericName(),
-                i.composition(), i.manufacturerName(), i.packLabel(), plain(i.unitsPerPack()), i.hsnCode(),
-                i.schedule(),
-                i.hsnCode() == null ? null
-                        : taxRates.forHsn(i.hsnCode(), today).map(r -> plain(r.rate())).orElse(null),
+        List<PosBundle> bundles = kits.stream().map(k -> {
+            List<PosBundlePart> ps = k.parts().stream().filter(p -> parts.containsKey(p.itemId()))
+                    .map(p -> new PosBundlePart(plain(p.qty()), posItem(parts.get(p.itemId()), batches, today))).toList();
+            // Sellable when every component has a batch holding at least one kit's worth.
+            boolean sellable = ps.size() == k.parts().size() && k.parts().stream().allMatch(p -> batches.getOrDefault(p.itemId(), List.of()).stream()
+                    .anyMatch(b -> b.onHandQty().compareTo(p.qty()) >= 0));
+            return new PosBundle(k.id(), k.code(), k.name(), k.barcodeMatch(), sellable, ps);
+        }).toList();
+        return new PosItems(found.stream().map(i -> posItem(i, batches, today)).toList(), bundles);
+    }
+
+    private PosItem posItem(Item i, Map<UUID, List<Batch>> batches, LocalDate today) {
+        return new PosItem(i.id(), i.code(), i.name(), i.genericName(), i.composition(), i.manufacturerName(), i.packLabel(), plain(i.unitsPerPack()),
+                i.hsnCode(), i.schedule(),
+                i.hsnCode() == null ? null : taxRates.forHsn(i.hsnCode(), today).map(r -> plain(r.rate())).orElse(null),
                 i.discontinued(), i.barcodeMatch(),
-                batches.getOrDefault(i.id(), List.of()).stream().map(b -> new PosBatch(b.id(), b.batchNo(),
-                        b.expiryDate(), amount(b.mrp()), amount(packRate(b)), plain(b.onHandQty()))).toList()))
-                .toList());
+                batches.getOrDefault(i.id(), List.of()).stream().map(b -> new PosBatch(b.id(), b.batchNo(), b.expiryDate(), amount(b.mrp()), amount(packRate(b)),
+                        plain(b.onHandQty()))).toList());
     }
 
     @Transactional(readOnly = true)

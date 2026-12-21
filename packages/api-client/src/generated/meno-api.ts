@@ -18399,6 +18399,19 @@ export interface components {
             /** Format: uuid */
             prescriptionId?: string;
         };
+        PosBundle: {
+            barcodeMatch?: boolean;
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            parts?: components["schemas"]["PosBundlePart"][];
+            sellable?: boolean;
+        };
+        PosBundlePart: {
+            item?: components["schemas"]["PosItem"];
+            qty?: string;
+        };
         PosItem: {
             barcodeMatch?: boolean;
             batches?: components["schemas"]["PosBatch"][];
@@ -18417,6 +18430,7 @@ export interface components {
             unitsPerPack?: string;
         };
         PosItems: {
+            bundles?: components["schemas"]["PosBundle"][];
             items?: components["schemas"]["PosItem"][];
         };
         PosLineRequest: {

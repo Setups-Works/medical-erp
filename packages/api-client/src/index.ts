@@ -732,3 +732,4 @@ export type ApprovalSummary = S["ApprovalSummary"];
 export type ApprovalDetail = S["ApprovalDetail"];
 export type ApprovalOptions = S["ApprovalOptions"];
 export type ApprovalRuleView = S["ApprovalRuleView"];
+export type PosBundle = S["PosBundle"];

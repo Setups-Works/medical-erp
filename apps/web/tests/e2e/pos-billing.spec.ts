@@ -65,3 +65,15 @@ test.describe("POS billing", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+test.describe("pos kits", () => {
+  test("a kit found by name adds one line per component, labelled with the kit", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/sales/pos/");
+    await page.getByTestId("pos-search").fill("kit");
+    await expect(page.getByTestId("pos-kits")).toContainText("Fever care kit");
+    await page.getByTestId("pos-kit").click();
+    await expect(page.getByTestId("pos-line").first()).toBeVisible();
+    await expect(page.getByTestId("pos-line-kit").first()).toHaveText("In Fever care kit");
+  });
+});
