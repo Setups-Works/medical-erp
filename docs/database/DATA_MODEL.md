@@ -366,3 +366,7 @@ Global reference data: `effective_from`, `step`, `credit_head`, `liability_head`
 ## customer_receipt, customer_receipt_allocation (payment, ACC-01)
 
 Money received from a customer and the sales invoices it settles. Tenant RLS; never edited or deleted (only clearing and reversal); allocations are immutable, capped by the receipt and by the invoice total.
+
+## report_type route (V202612211000)
+
+The route may now be under `/reports` or `/dashboard`. New permissions `reporting.branch.view` / `.export` (OWNER). No business table changes.

@@ -2597,6 +2597,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare branches: sales, margin, stock and expiry
+         * @description Month to date when no dates are given. Only the branches the person works at. Needs reporting.branch.view.
+         */
+        get: operations["branchDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/finance": {
         parameters: {
             query?: never;
@@ -7284,6 +7304,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/branches/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the branch comparison as a CSV file
+         * @description The same dates as GET /api/v1/dashboard/branches. Needs reporting.branch.export; audited.
+         */
+        get: operations["exportBranchComparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/discounts/export/items": {
         parameters: {
             query?: never;
@@ -10666,6 +10706,39 @@ export interface components {
             booksStartDate: string;
             /** Format: date */
             financialYearStart: string;
+        };
+        BranchDashboard: {
+            branches?: components["schemas"]["BranchFigures"][];
+            /** Format: date */
+            from?: string;
+            /** Format: int32 */
+            maxRangeDays?: number;
+            /** Format: int32 */
+            nearExpiryDays?: number;
+            /** Format: date */
+            to?: string;
+            total?: components["schemas"]["BranchFigures"];
+        };
+        BranchFigures: {
+            /** Format: int64 */
+            bills?: number;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: int64 */
+            expiredBatches?: number;
+            expiredValue?: string;
+            headOffice?: boolean;
+            margin?: string;
+            marginPct?: string;
+            name?: string;
+            /** Format: int64 */
+            nearExpiryBatches?: number;
+            nearExpiryValue?: string;
+            sales?: string;
+            salesSharePct?: string;
+            stockValue?: string;
+            /** Format: int64 */
+            uncostedBills?: number;
         };
         BranchLicence: {
             /** @enum {string} */
@@ -27176,6 +27249,47 @@ export interface operations {
             };
         };
     };
+    branchDashboard: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per branch and the total */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchDashboard"];
+                };
+            };
+            /** @description REPORTING_RANGE_INVALID, REPORTING_RANGE_TOO_LARGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchDashboard"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchDashboard"];
+                };
+            };
+        };
+    };
     getFinanceDashboard: {
         parameters: {
             query?: never;
@@ -39691,6 +39805,36 @@ export interface operations {
             };
             /** @description REPORTING_FILTER_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportBranchComparison: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, filename branch-comparison-yyyyMMdd.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

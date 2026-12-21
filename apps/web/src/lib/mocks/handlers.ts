@@ -4698,6 +4698,7 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reports/purchase/export/suppliers", permission: "reporting.purchase.export", name: "purchase-suppliers-20261213.csv", header: ["Supplier", "Invoices"], row: ["Sample Supplier", "2"] },
   { path: "/reports/sales/export/items", permission: "reporting.sales.export", name: "sales-items-20261213.csv", header: ["Medicine", "Quantity"], row: ["Paracetamol 500", "10.0000"] },
   { path: "/reports/discounts/export/items", permission: "reporting.discount.export", name: "discount-items-20261213.csv", header: ["Medicine", "Discount"], row: ["Paracetamol 500", "10.0000"] },
+  { path: "/reports/branches/export", permission: "reporting.branch.export", name: "branch-comparison-20261221.csv", header: ["Branch", "Sales"], row: ["Main shop", "168.00"] },
   { path: "/reports/discounts/export/users", permission: "reporting.discount.export", name: "discount-users-20261213.csv", header: ["User", "Discount"], row: ["Asha Kumar", "20.0000"] },
   { path: "/reports/sales/export/batches", permission: "reporting.batch.export", name: "sales-batches-20261213.csv", header: ["Medicine", "Batch"], row: ["Paracetamol 500", "PB-01"] },
   { path: "/reports/sales/export/batches/recipients", permission: "reporting.batch.export", name: "batch-recipients-20261213.csv", header: ["Invoice no", "Customer"], row: ["INV-1", "Ravi Medicals"] },
@@ -4729,6 +4730,7 @@ const REPORT_TYPES: MockReportType[] = [
   { code: "PURCHASE_SUPPLIERS", group: "Purchase", label: "Supplier-wise purchase", description: "What you bought from each supplier.", route: "/reports/purchase/suppliers", permission: "reporting.purchase.view", supportsDateRange: true, supportsSearch: false },
   { code: "STOCK", group: "Stock", label: "Stock report", description: "Stock position by medicine and branch.", route: "/reports/stock", permission: "inventory.stock.view", supportsDateRange: false, supportsSearch: false },
   { code: "EXPIRY", group: "Stock", label: "Expiry report", description: "Batches that are expired or about to expire.", route: "/reports/expiry", permission: "inventory.stock.view", supportsDateRange: false, supportsSearch: false },
+  { code: "BRANCH_COMPARISON", group: "Sales", label: "Branch comparison", description: "Sales, margin, stock and expiry of each branch side by side.", route: "/dashboard/branches", permission: "reporting.branch.view", supportsDateRange: true, supportsSearch: false },
   { code: "AUDIT", group: "Administration", label: "Audit report", description: "Who changed what, and when.", route: "/reports/audit", permission: "audit.log.view", supportsDateRange: false, supportsSearch: false },
 ];
 type MockReportFilter = { id: string; userId: string; reportCode: string; name: string; from?: string; to?: string; search?: string };
@@ -5707,6 +5709,23 @@ const receiptView = (r: MockReceipt) => ({
   reference: r.reference, pdc: false, pendingClearance: false, status: r.status, reversalReason: r.reason, createdAt: r.createdAt, updatedAt: r.createdAt, createdByName: "Sample Owner", allocations: [], version: r.version,
 });
 const receiptTotal = (rows: MockReceipt[]) => paise4(rows.reduce((a, r) => a + payToPaise(r.amount), 0));
+// ---- branch dashboard (DSH-06): two fixed branches. sessionStorage "meno.mock.branchdashboard": "error" answers 500.
+const branchRow = (branchId: string | null, name: string, bills: number, sales: string, share: string, margin: string | null, marginPct: string | null, stockValue: string) => ({
+  branchId, name, headOffice: branchId === MOCK_BRANCH_MAIN, bills, sales, salesSharePct: share, margin, marginPct, uncostedBills: margin === null ? bills : 0,
+  stockValue, nearExpiryBatches: 1, nearExpiryValue: "120.00", expiredBatches: 0, expiredValue: "0.00",
+});
+const branchDashboardHandlers = [
+  http.get(`${API}/dashboard/branches`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.branch.view")) return denied();
+    if (mockSwitch("meno.mock.branchdashboard", "error")) return problem(500, "HTTP_500", "Server error.");
+    const p = new URL(request.url).searchParams;
+    return HttpResponse.json({
+      from: p.get("from") ?? `${LEDGER_TODAY.slice(0, 8)}01`, to: p.get("to") ?? LEDGER_TODAY, nearExpiryDays: 90, maxRangeDays: 366,
+      branches: [branchRow(MOCK_BRANCH_MAIN, "Main shop", 12, "8400.00", "80.00", "1900.00", "25.33", "54000.00"), branchRow(MOCK_BRANCH_ANNA, "Anna Nagar shop", 3, "2100.00", "20.00", null, null, "61000.00")],
+      total: branchRow(null, "All branches", 15, "10500.00", "100.00", "1900.00", "25.33", "115000.00"),
+    });
+  })),
+];
 const customerReceiptHandlers = [
   http.get(`${API}/customer-receipts/options`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("payment.customer.view")) return denied();
@@ -12252,6 +12271,7 @@ export const builtHandlers = [
   ...purchaseHandlers,
   ...supplierPaymentHandlers,
   ...customerReceiptHandlers,
+  ...branchDashboardHandlers,
   ...supplierLedgerHandlers,
   ...customerLedgerHandlers,
   ...supplierOutstandingHandlers,

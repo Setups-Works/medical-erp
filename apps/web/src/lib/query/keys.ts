@@ -353,6 +353,7 @@ export const keys = {
   },
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,
+  branchDashboard: (from: string, to: string) => ["dashboard", "branches", from, to] as const,
   // wholesale dashboard (sales /api/v1/dashboard/wholesale, DSH-03)
   wholesaleDashboard: ["wholesale-dashboard"] as const,
 
