@@ -5065,7 +5065,7 @@ const licenseState = (l: MockLicense | undefined) =>
   l
     ? { activated: true, licenseStatus: "ACTIVE", plan: { code: l.planCode, name: l.planName, edition: l.edition }, validFrom: l.validFrom, validUntil: l.validUntil, keyLast4: l.keyLast4, activatedAt: l.activatedAt, limits: { maxUsers: 5, maxBranches: 1, maxDevices: 2 }, features: ["OFFLINE_BILLING"], trial: false, graceDays: 15, version: l.version }
     : { activated: false, limits: {}, features: [], trial: false, graceDays: 0, version: 0 };
-// ---- the business's plan and trial (PLT-14). sessionStorage "meno.mock.plans": "paid" (already on a paid plan), "error" (500).
+// ---- the business's plan and trial (PLT-14). sessionStorage "meno.mock.plans": "paid" (already on a paid plan), "busy" (950 bills this month), "error" (500).
 // Trial length 14 days like the server default; the edition is the primary company's.
 type MockPlan = { id: string; code: string; name: string; edition: string; maxUsers?: number; maxBranches?: number; maxInvoicesPerMonth?: number; features: string[]; durationMonths: number; listPrice: string };
 const MOCK_PLANS: MockPlan[] = [
@@ -5079,12 +5079,18 @@ const mockSubscriptions: Record<string, MockSubscription> = {};
 const planCatalogue = (tenantId: string, user: Parameters<typeof permissionsOf>[0]) => {
   const sub = mockSubscriptions[tenantId] ?? (mockSwitch("meno.mock.plans", "paid") ? (mockSubscriptions[tenantId] = { planId: MOCK_PLANS[1]!.id, startsOn: today(), endsOn: addDays(today(), 364), trial: false, version: 0 }) : undefined);
   const edition = mockFirms.find((f) => f.primary)?.edition ?? "BOTH";
-  const usage = { users: 1, branches: 0 };
+  const usage = { users: 1, branches: 0, devices: 1, invoicesThisMonth: mockSwitch("meno.mock.plans", "busy") ? 950 : 12 };
   const cur = sub ? MOCK_PLANS.find((p) => p.id === sub.planId) : undefined;
   const daysLeft = sub ? Math.max(0, Math.round((Date.parse(sub.endsOn) - Date.parse(today())) / 86_400_000)) : 0;
   return {
     current: sub && cur ? { planId: cur.id, planCode: cur.code, planName: cur.name, edition: cur.edition, maxUsers: cur.maxUsers, maxBranches: cur.maxBranches, maxInvoicesPerMonth: cur.maxInvoicesPerMonth, features: cur.features, trial: sub.trial, startsOn: sub.startsOn, endsOn: sub.endsOn, daysLeft, ended: sub.endsOn < today(), version: sub.version } : undefined,
     usage,
+    meters: (["USERS", "BRANCHES", "DEVICES", "INVOICES"] as const).map((key) => {
+      const used = key === "USERS" ? usage.users : key === "BRANCHES" ? usage.branches : key === "DEVICES" ? usage.devices : usage.invoicesThisMonth;
+      const limit = key === "USERS" ? cur?.maxUsers : key === "BRANCHES" ? cur?.maxBranches : key === "INVOICES" ? cur?.maxInvoicesPerMonth : undefined;
+      const level = limit == null ? "OK" : used >= limit ? "REACHED" : used * 100 >= limit * 80 ? "WARN" : "OK";
+      return { key, used, limit, level, enforced: key === "USERS" || key === "BRANCHES" };
+    }),
     trial: { enabled: true, days: 14 },
     edition,
     canManage: permissionsOf(user).includes("subscription.plan.manage"),

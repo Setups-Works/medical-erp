@@ -113,7 +113,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Approval Workflows","route":"/admin/approvals","edition":"B","features":["PLT-19"],"live":false},
   {"group":"Administration","label":"Audit Logs","route":"/admin/audit","edition":"B","features":["PLT-12"],"permission":"audit.log.view","live":true},
   {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"live":false},
-  {"group":"Administration","label":"Subscriptions","route":"/admin/subscription","edition":"B","features":["PLT-14"],"live":false},
+  {"group":"Administration","label":"Subscriptions","route":"/admin/subscription","edition":"B","features":["PLT-14"],"permission":"subscription.plan.view","live":true},
 ];
 
 /** MENO staff sidebar (NAVIGATION.md "Platform sidebar"). */

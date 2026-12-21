@@ -280,3 +280,5 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 ## Subscription plan step (PLT-14)
 
 `/onboarding/plan` is `features/onboarding/components/PlanStep.tsx` (hooks `usePlanCatalogue`, `useStartTrial` in `features/subscription/queries.ts`, Zod `choosePlanForm`). Plans the business can't take are shown disabled with the server's reason. A license key is the other path (`/onboarding/license`). Mock switches: sessionStorage `meno.mock.plans` = `paid` | `error`.
+
+`/admin/subscription` is `features/subscription/components/SubscriptionScreen.tsx` (plan, usage bars, plan list with switch while on a trial, the license key box). Mock switch `meno.mock.plans=busy` fills the bills bar.

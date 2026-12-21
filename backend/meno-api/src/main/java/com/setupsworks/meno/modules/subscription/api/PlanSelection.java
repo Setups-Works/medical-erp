@@ -23,7 +23,7 @@ public interface PlanSelection {
     Catalogue startTrial(UUID planId, Long version, String tenantEdition);
 
     @Schema(name = "SubscriptionCatalogue")
-    record Catalogue(Current current, Usage usage, TrialPolicy trial, String edition, boolean canManage,
+    record Catalogue(Current current, Usage usage, List<Meter> meters, TrialPolicy trial, String edition, boolean canManage,
             List<PlanChoice> plans) {
     }
 
@@ -35,7 +35,15 @@ public interface PlanSelection {
     }
 
     @Schema(name = "SubscriptionUsage")
-    record Usage(long users, long branches) {
+    record Usage(long users, long branches, long devices, long invoicesThisMonth) {
+    }
+
+    /**
+     * One usage bar: {@code limit} null means no limit; {@code level} is OK, WARN (at or above the warning percent) or
+     * REACHED (at the limit or over). Users and branches stop at the limit; devices and invoices a month only warn.
+     */
+    @Schema(name = "SubscriptionMeter")
+    record Meter(String key, long used, Integer limit, String level, boolean enforced) {
     }
 
     @Schema(name = "SubscriptionTrialPolicy")

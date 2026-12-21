@@ -198,13 +198,40 @@ public class PlanSelectionService implements PlanSelection {
                     p.maxDevices(), p.maxInvoicesPerMonth(), p.features(), p.durationMonths(), money(p.listPrice()),
                     p.currency(), isCurrent, reason == null, reason));
         }
-        return new Catalogue(current, usage, new TrialPolicy(properties.enabled(), properties.days()), edition,
+        return new Catalogue(current, usage, meters(r, usage), new TrialPolicy(properties.enabled(), properties.days()), edition,
                 permissions.has(MANAGE), choices);
     }
 
     private Usage usage() {
-        return jdbc.query("select users, branches from subscription_usage()", (rs, i) -> new Usage(rs.getLong(1),
-                rs.getLong(2))).stream().findFirst().orElse(new Usage(0, 0));
+        return jdbc.query("select users, branches, devices, invoices_this_month from subscription_usage()",
+                (rs, i) -> new Usage(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).stream().findFirst()
+                .orElse(new Usage(0, 0, 0, 0));
+    }
+
+    /**
+     * The usage bars. Users and branches are stopped at the limit by {@code EntitlementService}; devices and invoices a
+     * month only warn: a counter must never refuse a sale, and a bill made offline reaches the server later (builder's
+     * rule, confidence C, RESEARCHED_ANSWERS.md).
+     */
+    private List<Meter> meters(Row r, Usage u) {
+        Integer users = r == null ? null : r.maxUsers();
+        Integer branches = r == null ? null : r.maxBranches();
+        Integer devices = r == null ? null : r.maxDevices();
+        Integer invoices = r == null ? null : r.maxInvoicesPerMonth();
+        return List.of(meter("USERS", u.users(), users, true), meter("BRANCHES", u.branches(), branches, true),
+                meter("DEVICES", u.devices(), devices, false), meter("INVOICES", u.invoicesThisMonth(), invoices, false));
+    }
+
+    private Meter meter(String key, long used, Integer limit, boolean enforced) {
+        String level = "OK";
+        if (limit != null) {
+            if (used >= limit) {
+                level = "REACHED";
+            } else if (used * 100 >= (long) limit * properties.warnPercent()) {
+                level = "WARN";
+            }
+        }
+        return new Meter(key, used, limit, level, enforced);
     }
 
     private static String overLimit(PlanRow p, Usage u) {

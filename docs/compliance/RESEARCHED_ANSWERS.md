@@ -447,3 +447,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: `docs/product/ONBOARDING.md` step 12 (competitor trials of 7 to 14 days); no official source applies. Read 2026-12-21.
 - Confidence: C (builder's decision). Shipped as configuration; no sign-off awaited.
 - Built as: `SubscriptionProperties` (`meno.subscription.trial.*`), `PlanSelectionService`.
+
+## Devices and bills-a-month limits warn, never block (PLT-14)
+
+- Answer: users and branches stop at the plan limit (already built). Devices and posted bills a month only warn at 80% and at the limit. Blocking a counter sale would stop a pharmacy at the till, and a bill made offline reaches the server after the fact, so a hard stop could not be honoured anyway. The warning share is `meno.subscription.trial.warn-percent`.
+- Source: `docs/architecture/LICENSING.md` leaves these rules unconfirmed; `docs/architecture/OFFLINE_SYNC.md` (offline billing must keep working). No official source applies. Read 2026-12-21.
+- Confidence: C (builder's decision), shipped as configuration; a harder rule can be added later without schema change.
+- Built as: `PlanSelectionService.meters`.

@@ -47866,6 +47866,10 @@ components:
           $ref: "#/components/schemas/SubscriptionCurrent"
         edition:
           type: string
+        meters:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubscriptionMeter"
         plans:
           type: array
           items:
@@ -47916,6 +47920,21 @@ components:
         trial:
           type: boolean
         version:
+          type: integer
+          format: int64
+    SubscriptionMeter:
+      type: object
+      properties:
+        enforced:
+          type: boolean
+        key:
+          type: string
+        level:
+          type: string
+        limit:
+          type: integer
+          format: int32
+        used:
           type: integer
           format: int64
     SubscriptionPlanChoice:
@@ -47979,6 +47998,12 @@ components:
       type: object
       properties:
         branches:
+          type: integer
+          format: int64
+        devices:
+          type: integer
+          format: int64
+        invoicesThisMonth:
           type: integer
           format: int64
         users:

@@ -122,7 +122,7 @@ Rules:
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  |  |
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |
-| Administration | Subscriptions | /admin/subscription | B | PLT-14 |  |  |  |
+| Administration | Subscriptions | /admin/subscription | B | PLT-14 |  |  | `subscription.plan.view` |
 
 Sidebar look: see DESIGN_LANGUAGE §5 (48 px icon rail expanding to a 264 px panel; group headings 11.5 px uppercase `text-ink-4`; items 13.5 px; active item `bg-hover` + 500 weight). One lucide icon per group: Dashboard `LayoutDashboard`, Sales `Receipt`, Purchase `ShoppingCart`, Inventory `Boxes`, Masters `Database`, Wholesale `Truck`, Finance `Landmark`, CRM & Engagement `HeartHandshake`, Reports `BarChart3`, GST & Compliance `ShieldCheck`, Administration `Settings2`. The Dashboard group shows only the dashboards the user's role may see (ROLES_AND_DASHBOARDS.md).
 

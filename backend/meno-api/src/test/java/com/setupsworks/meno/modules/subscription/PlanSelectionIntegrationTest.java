@@ -142,7 +142,13 @@ class PlanSelectionIntegrationTest {
                 .andExpect(jsonPath("$.plans[?(@.id=='" + tiny + "')].reason").value("Your business has 3 active users; this plan allows 2."));
         call(post(BASE + "/trial"), owner, plan(tiny)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SUBSCRIPTION_USAGE_OVER_LIMIT"));
-        call(post(BASE + "/trial"), owner, plan(roomy)).andExpect(status().isOk());
+        call(post(BASE + "/trial"), owner, plan(roomy)).andExpect(status().isOk())
+                // The bars: users are at the limit (3 of 3); no limit on branches; devices and invoices only warn.
+                .andExpect(jsonPath("$.meters[?(@.key=='USERS')].level").value("REACHED"))
+                .andExpect(jsonPath("$.meters[?(@.key=='USERS')].enforced").value(true))
+                .andExpect(jsonPath("$.meters[?(@.key=='BRANCHES')].level").value("OK"))
+                .andExpect(jsonPath("$.meters[?(@.key=='INVOICES')].enforced").value(false))
+                .andExpect(jsonPath("$.usage.devices").value(0)).andExpect(jsonPath("$.usage.invoicesThisMonth").value(0));
 
         // Staff (or a license key) move the business to a paid plan: it can't be switched here any more.
         TenantContext.callAsSystem(() -> jdbc.update("update tenant_subscription set is_trial = false where tenant_id = ?", owner.tenantId()));

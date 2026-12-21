@@ -53,3 +53,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Rules (builder's, researched, confidence C, `docs/compliance/RESEARCHED_ANSWERS.md`): only plans on sale today; plan edition = the business's edition or BOTH (422 `SUBSCRIPTION_EDITION_MISMATCH`); trial length from `meno.subscription.trial.days` (default 14) and `meno.subscription.trial.enabled`; a business with no plan starts a trial, a business on a trial may switch (dates stay, `If-Match` required), a business on a paid plan gets 409 `SUBSCRIPTION_ALREADY_ACTIVE`; a plan below current usage (active users, branches) is refused (409 `SUBSCRIPTION_USAGE_OVER_LIMIT`); choosing the held plan again changes nothing.
 - Runs in the system scope (platform tables) keyed by the token's tenant; one advisory lock per business serialises two taps.
 - Not built: expiry, grace and restricted mode (LIC-06), enforcement of the invoices-per-month and devices limits, payment, a per-plan trial length.
+
+## Subscription management (PLT-14, `/admin/subscription`)
+
+The catalogue also carries `usage` (users, branches, devices, bills this month from `subscription_usage()`) and `meters`. Users and branches are enforced (409 `SUBSCRIPTION_LIMIT_REACHED`); devices and bills a month only warn, because a counter must never refuse a sale and an offline bill reaches the server later (builder's rule, confidence C). Warning level: `meno.subscription.trial.warn-percent`.
