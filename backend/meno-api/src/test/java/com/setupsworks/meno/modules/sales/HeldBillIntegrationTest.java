@@ -470,6 +470,78 @@ class HeldBillIntegrationTest {
 
     // ---------------------------------------------------------------- helpers
 
+    /** INV-17: a held bill and a manual hold lower what is available; over-reservation is flagged; discard releases; permissions and tenants. */
+    @Test
+    void heldBillsAndManualHoldsReserveStockAndDiscardReleasesIt() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "held-resv", "items-terms");
+        Books books = books(owner);
+        UUID amox = item(owner, "Amoxicillin 250", true);
+        UUID batch = batch(owner, books.branch(), amox, "R-1");
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                "insert into stock_balance (batch_id, tenant_id, branch_id, qty, created_at, updated_at) values (?, ?, ?, 20, now(), now())", batch, owner.tenantId(), books.branch()));
+        String url = "/api/v1/stock-reservations";
+        String avail = url + "/availability/" + amox + "?branchId=" + books.branch();
+        call(get(avail), owner).andExpect(jsonPath("$.onHand").value("20")).andExpect(jsonPath("$.reserved").value("0")).andExpect(jsonPath("$.available").value("20"));
+
+        // A manual hold of 5.
+        String manualBody = "{\"branchId\":\"%s\",\"itemId\":\"%s\",\"qty\":\"5\",\"reference\":\"Phone order, Asha\"}".formatted(books.branch(), amox);
+        String key = UUID.randomUUID().toString();
+        String made = call(post(url).contentType(JSON).header("Idempotency-Key", key).content(manualBody), owner).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sourceType").value("MANUAL")).andExpect(jsonPath("$.status").value("ACTIVE")).andExpect(jsonPath("$.available").value("15")).andReturn().getResponse().getContentAsString();
+        String manualId = JsonPath.read(made, "$.id");
+        long manualVersion = ((Number) JsonPath.read(made, "$.version")).longValue();
+        call(post(url).contentType(JSON).header("Idempotency-Key", key).content(manualBody), owner).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(manualId));
+        assertThat(jdbcCount(owner, "select count(*) from stock_reservation")).isEqualTo(1);
+
+        // A held bill of 10 + 1 free claims 11 more: 4 left.
+        String heldId = holdAs(owner, "{\"branchId\":\"%s\",\"label\":\"Counter 1\",\"lines\":[%s]}".formatted(books.branch(), line(amox, batch, "10", "1", null, null, null)));
+        call(get(avail), owner).andExpect(jsonPath("$.reserved").value("16")).andExpect(jsonPath("$.available").value("4"));
+        // A manual hold beyond what is available is refused and writes nothing.
+        call(post(url).contentType(JSON).content(manualBody.replace("\"5\"", "\"5\"")), owner).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVENTORY_RESERVATION_EXCEEDS_AVAILABLE"));
+        assertThat(jdbcCount(owner, "select count(*) from stock_reservation")).isEqualTo(2);
+        // A second held bill claims more than is left: recorded, and flagged over-reserved.
+        String heldId2 = holdAs(owner, "{\"branchId\":\"%s\",\"label\":\"Counter 2\",\"lines\":[%s]}".formatted(books.branch(), line(amox, batch, "7", null, null, null, null)));
+        call(get(url + "/availability"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].available").value("-3")).andExpect(jsonPath("$.items[0].overReserved").value(true))
+                .andExpect(jsonPath("$.items[0].claims").value(3));
+        call(get(url + "?sourceType=HELD_BILL"), owner).andExpect(jsonPath("$.totalItems").value(2)).andExpect(jsonPath("$.items[0].overReserved").value(true));
+        call(get(url), owner).andExpect(jsonPath("$.activeCount").value(3));
+
+        // Discarding a held bill releases its claim; a held bill's claim can't be released by hand, a manual one can.
+        discard(owner, heldId2, 0).andExpect(status().isOk());
+        call(get(url + "?status=RELEASED"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].releaseReason").value("Held bill discarded"));
+        String heldClaim = JsonPath.read(call(get(url + "?sourceType=HELD_BILL&status=ACTIVE"), owner).andReturn().getResponse().getContentAsString(), "$.items[0].id");
+        call(post(url + "/" + heldClaim + "/release").contentType(JSON).header("If-Match", "\"0\"").content("{\"reason\":\"Not needed\"}"), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVENTORY_RESERVATION_NOT_MANUAL"));
+        call(post(url + "/" + manualId + "/release").contentType(JSON).header("If-Match", "\"" + manualVersion + "\"").content("{\"reason\":\"no\"}"), owner).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVENTORY_RESERVATION_REASON_INVALID"));
+        call(post(url + "/" + manualId + "/release").contentType(JSON).header("If-Match", "\"9\"").content("{\"reason\":\"Customer cancelled\"}"), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        call(post(url + "/" + manualId + "/release").contentType(JSON).header("If-Match", "\"" + manualVersion + "\"").content("{\"reason\":\"Customer cancelled\"}"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RELEASED"));
+        call(post(url + "/" + manualId + "/release").contentType(JSON).header("If-Match", "\"1\"").content("{\"reason\":\"Again\"}"), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVENTORY_RESERVATION_NOT_ACTIVE"));
+        call(get(avail), owner).andExpect(jsonPath("$.reserved").value("11")).andExpect(jsonPath("$.available").value("9"));
+        assertThat(jdbcCount(owner, "select count(*) from audit_log where entity_type = 'STOCK_RESERVATION'")).isGreaterThanOrEqualTo(2);
+
+        // Validation.
+        call(post(url).contentType(JSON).content("{\"branchId\":\"%s\",\"itemId\":\"%s\",\"qty\":\"0\"}".formatted(books.branch(), amox)), owner).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVENTORY_RESERVATION_QTY_INVALID"));
+        call(post(url).contentType(JSON).content("{\"branchId\":\"%s\",\"itemId\":\"%s\",\"qty\":\"1\",\"expiresOn\":\"2020-01-01\"}".formatted(books.branch(), amox)), owner).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVENTORY_RESERVATION_EXPIRY_INVALID"));
+        call(get(url + "?status=NOPE"), owner).andExpect(status().isBadRequest());
+        call(get(url + "?q=a"), owner).andExpect(status().isBadRequest());
+
+        // Another business sees nothing and can't reach this one's medicine; the wrong roles are refused.
+        SignedUp other = CrossTenantSupport.signUp(mvc, "held-resv2", "items-terms");
+        Books otherBooks = books(other);
+        call(get(url), other).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(url + "/availability/" + amox + "?branchId=" + otherBooks.branch()), other).andExpect(status().isNotFound());
+        call(post(url + "/" + manualId + "/release").contentType(JSON).header("If-Match", "\"1\"").content("{\"reason\":\"Not yours\"}"), other).andExpect(status().isNotFound());
+        String operator = staff(owner, "BILLING_OPERATOR", books.branch());
+        mvc.perform(get(url).header("Authorization", operator)).andExpect(status().isForbidden());
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+
     private ResultActions call(MockHttpServletRequestBuilder req, SignedUp who) throws Exception {
         return mvc.perform(req.header("Authorization", who.bearer()));
     }

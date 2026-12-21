@@ -25,6 +25,7 @@ import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade.ItemRef;
 import com.setupsworks.meno.modules.identity.api.BranchAccess;
 import com.setupsworks.meno.modules.inventory.api.BatchLookup;
+import com.setupsworks.meno.modules.inventory.api.StockReservations;
 import com.setupsworks.meno.modules.inventory.api.BatchLookup.BatchRef;
 import com.setupsworks.meno.modules.party.api.CustomerLookup;
 import com.setupsworks.meno.modules.party.api.CustomerLookup.CustomerRef;
@@ -72,6 +73,7 @@ public class HeldBillService {
     public static final String VIEW = "sales.held.view";
     public static final String MANAGE = "sales.held.manage";
 
+    private final StockReservations reservations;
     private final HeldBillStore store;
     private final CatalogFacade catalog;
     private final BatchLookup batches;
@@ -84,9 +86,10 @@ public class HeldBillService {
     private final HeldBillProperties properties;
     private final Clock clock;
 
-    HeldBillService(HeldBillStore store, CatalogFacade catalog, BatchLookup batches, CustomerLookup customers,
+    HeldBillService(StockReservations reservations, HeldBillStore store, CatalogFacade catalog, BatchLookup batches, CustomerLookup customers,
             BranchDirectory branches, BranchAccess branchAccess, AuditPeople people, PermissionChecker permissions,
             AuditRecorder audit, HeldBillProperties properties, Clock clock) {
+        this.reservations = reservations;
         this.store = store;
         this.catalog = catalog;
         this.batches = batches;
@@ -240,6 +243,9 @@ public class HeldBillService {
             return replay(tenantId, earlier, cmd);
         }
         HeldBillDetail bill = detail(tenantId, find(tenantId, id, false));
+        // INV-17: the medicines on the bill are claimed (free quantity included) until it is discarded or resumed.
+        reservations.reserve(tenantId, branchId, StockReservations.HELD_BILL, id, label, bill.lines().stream()
+                .map(l -> new StockReservations.Claim(l.itemId(), new BigDecimal(l.qty()).add(l.freeQty() == null ? BigDecimal.ZERO : new BigDecimal(l.freeQty())))).toList(), userId);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.HELD_BILL, id,
                 "Held a bill" + (label == null ? "" : " (" + label + ")") + " with " + bill.lineCount() + " lines")
                 .after(snapshot(bill)));
@@ -264,6 +270,7 @@ public class HeldBillService {
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
         store.markDiscarded(tenantId, id, userId, clock.instant());
+        reservations.release(tenantId, StockReservations.HELD_BILL, id, "Held bill discarded", userId);
         HeldBillDetail after = detail(tenantId, find(tenantId, id, false));
         Map<String, Object> before = new LinkedHashMap<>();
         before.put("status", bill.status());

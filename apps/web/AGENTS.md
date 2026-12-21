@@ -336,3 +336,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Dead stock report (INV-13)
 `/reports/dead-stock` renders `NonMovingScreen` with `deadOnly`: the same `GET /api/v1/stock/non-moving` call with `class=DEAD`, no class switch, one figure (dead value), same permission (`inventory.nonmoving.view`) and CSV. No new endpoint.
+
+## Stock reservation (INV-17)
+`/inventory/reservations` is `features/reservations/components/ReservationsScreen.tsx`: tabs Reservations (status, source, branch, search) and Availability (on hand, reserved, available per medicine), "Reserve stock" drawer (manual hold, shows what is available first, optional hold-until date; Zod `packages/validation/src/stockReservation.ts`) and Release (reason) for manual holds. Mock switch `meno.mock.reservations` = `empty` | `error`.

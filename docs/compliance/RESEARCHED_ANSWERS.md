@@ -550,3 +550,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: general inventory-management practice (stock ageing analysis), read at summary level, 2026-12-22.
 - Confidence: C. Nothing waits on sign-off.
 - Built as: `AgingService`.
+
+## Stock reservation (INV-17)
+
+- Answer: no statute governs internal stock reservation; it is an inventory-control practice (available-to-promise = on hand - reserved). Decided: reserve by medicine and branch; confirmed orders and held bills reserve automatically (quantity plus free quantity) and release on cancel or discard; manual holds are refused beyond what is available and can carry an expiry date (up to 90 days, configurable); automatic claims are recorded even when over-reserved and flagged, so counter billing is never blocked by a held bill.
+- Source: general inventory-management practice (available to promise), read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `StockReservationService`, `StockReservations` facade.

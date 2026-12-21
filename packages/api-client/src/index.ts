@@ -528,6 +528,9 @@ export type ExpirySummary = S["ExpirySummary"];
 export type ExpiryAction = S["ExpiryAction"];
 export type AdjustmentPage = S["AdjustmentPage"];
 // low stock + reorder levels (INV-06), stock valuation (INV-10), stock reconciliation (INV-12)
+export type StockReservationRow = S["StockReservationRow"];
+export type StockReservationOptions = S["StockReservationOptions"];
+export type StockAvailabilityRow = S["StockAvailabilityRow"];
 export type AgingPage = S["AgingPage"];
 export type AgingRow = S["AgingRow"];
 export type AgingBucket = S["AgingBucket"];

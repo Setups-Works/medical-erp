@@ -389,6 +389,13 @@ export const keys = {
   reallocation: {
     list: (from: string, reason: string) => ["reallocation", from, reason] as const,
   },
+  reservations: {
+    all: ["stock-reservations"] as const,
+    options: ["stock-reservations", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["stock-reservations", "list", filter, page] as const,
+    availability: (filter: Record<string, string | undefined>, page: number) => ["stock-reservations", "availability", filter, page] as const,
+    availabilityOf: (branchId: string, itemId: string) => ["stock-reservations", "availability-of", branchId, itemId] as const,
+  },
   counts: {
     all: ["stock-counts"] as const,
     options: ["stock-counts", "options"] as const,
