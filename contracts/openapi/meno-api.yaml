@@ -15063,6 +15063,28 @@ paths:
       summary: Change a pharmacist (whole set of values)
       tags:
       - Pharmacists
+  /api/v1/platform/analytics:
+    get:
+      description: "Businesses by plan, estimated recurring revenue from plan list\
+        \ prices, usage (invoices, devices, businesses near a limit) and health (suspended,\
+        \ ended or ending plans, stuck set-up, open security alerts). Needs platform.customer.view."
+      operationId: platformAnalytics
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformAnalytics"
+          description: The analytics
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformAnalytics"
+          description: COMMON_PERMISSION_DENIED
+      summary: Platform analytics
+      tags:
+      - Platform customers
   /api/v1/platform/auth/login:
     post:
       description: "Returns a platform access token (no refresh token: sign in again\
@@ -15205,6 +15227,69 @@ paths:
                 $ref: "#/components/schemas/Business"
           description: PLATFORM_CUSTOMER_NOT_SUSPENDED
       summary: Resume a suspended business
+      tags:
+      - Platform customers
+  /api/v1/platform/customers/{id}/support-access:
+    get:
+      description: Needs platform.customer.view. True while its owner's support access
+        grant is active.
+      operationId: platformSupportAccess
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSupportAccess"
+          description: "Whether support may look, and until when"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSupportAccess"
+          description: PLATFORM_TENANT_NOT_FOUND
+      summary: Has the business allowed MENO support to look?
+      tags:
+      - Platform customers
+  /api/v1/platform/customers/{id}/support-session:
+    post:
+      description: "Needs platform.support.start. Only while the owner's grant is\
+        \ active. Returns a short token for that business that can only read, and\
+        \ every call it makes is recorded for the owner."
+      operationId: platformOpenSupportSession
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSupportSession"
+          description: The session token
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSupportSession"
+          description: PLATFORM_TENANT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSupportSession"
+          description: SUPPORT_ACCESS_NOT_GRANTED
+      summary: Open a read-only support session
       tags:
       - Platform customers
   /api/v1/platform/customers/{id}/suspend:
@@ -41684,6 +41769,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Plan"
+    PlatformAnalytics:
+      type: object
+      properties:
+        businesses:
+          type: integer
+          format: int64
+        date:
+          type: string
+          format: date
+        health:
+          $ref: "#/components/schemas/PlatformHealth"
+        noPlan:
+          type: integer
+          format: int64
+        paid:
+          type: integer
+          format: int64
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformPlanShare"
+        revenue:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformRevenue"
+        trials:
+          type: integer
+          format: int64
+        usage:
+          $ref: "#/components/schemas/PlatformUsage"
     PlatformChange:
       type: object
       properties:
@@ -41769,6 +41884,36 @@ components:
           format: uuid
         tenantName:
           type: string
+    PlatformHealth:
+      type: object
+      properties:
+        expired:
+          type: integer
+          format: int64
+        expiringSoon:
+          type: integer
+          format: int64
+        noPlan:
+          type: integer
+          format: int64
+        openIncidents:
+          type: integer
+          format: int64
+        openSecurityAlerts:
+          type: integer
+          format: int64
+        overdueFindings:
+          type: integer
+          format: int64
+        stuckInSetUp:
+          type: integer
+          format: int64
+        suspended:
+          type: integer
+          format: int64
+        trialsEnding:
+          type: integer
+          format: int64
     PlatformLoginRequest:
       type: object
       properties:
@@ -41784,6 +41929,19 @@ components:
       required:
       - email
       - password
+    PlatformPlanShare:
+      type: object
+      properties:
+        businesses:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        trials:
+          type: integer
+          format: int64
     PlatformReleaseOptions:
       type: object
       properties:
@@ -41796,6 +41954,18 @@ components:
           items:
             type: integer
             format: int32
+    PlatformRevenue:
+      type: object
+      properties:
+        currency:
+          type: string
+        monthly:
+          type: string
+        payingBusinesses:
+          type: integer
+          format: int64
+        yearly:
+          type: string
     PlatformSession:
       type: object
       properties:
@@ -41825,6 +41995,38 @@ components:
           type: array
           items:
             type: string
+    PlatformSupportAccess:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+        granted:
+          type: boolean
+        grantedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        scope:
+          type: string
+    PlatformSupportSession:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        businessName:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        expiresIn:
+          type: integer
+          format: int64
+        scope:
+          type: string
+        staffName:
+          type: string
     PlatformTenant:
       type: object
       properties:
@@ -41837,6 +42039,41 @@ components:
           format: uuid
         name:
           type: string
+    PlatformTopBusiness:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoicesMonth:
+          type: integer
+          format: int64
+        invoicesToday:
+          type: integer
+          format: int64
+        name:
+          type: string
+    PlatformUsage:
+      type: object
+      properties:
+        devices:
+          type: integer
+          format: int64
+        invoicesMonth:
+          type: integer
+          format: int64
+        invoicesToday:
+          type: integer
+          format: int64
+        nearLimit:
+          type: integer
+          format: int64
+        top:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformTopBusiness"
     Policy:
       type: object
       properties:

@@ -8,6 +8,7 @@ import { problemMessage } from "@/lib/problem";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { BUSINESS_PAGE_SIZE, useBusinesses, usePlatformDashboard } from "../businessQueries";
 import { usePlatformStaff } from "../session";
+import { AnalyticsPanel } from "./AnalyticsPanel";
 import { BusinessManage } from "./BusinessManage";
 
 const STATUS = [
@@ -19,7 +20,7 @@ const CHANNEL: Record<string, string> = { STABLE: "Stable", EARLY_ACCESS: "Early
 
 /**
  * /platform (PLT-15, DSH-09): how many businesses use MENO, how big they are and how far through set-up. Staff with
- * platform.customer.manage also give a business a plan (PLT-14) and suspend or resume it. Licence keys and billing
+ * platform.customer.manage also give a business a plan (PLT-14) and suspend or resume it; plan, revenue, usage and health figures (DSH-09) sit above the list, and a business that allowed it can be looked at in a read-only support session (PLT-15). Licence keys and billing
  * arrive with LIC-02, LIC-08 and ADM-10. MENO staff only: the API checks the permission on every call.
  */
 export function PlatformDashboardScreen() {
@@ -73,6 +74,7 @@ export function PlatformDashboardScreen() {
           ))}
         </dl>
       )}
+      <AnalyticsPanel enabled={allowed} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search by business name or code" label="Search businesses" className="sm:w-[340px]" data-testid="business-search" />
         <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={STATUS} />

@@ -407,12 +407,16 @@ class HelpIntegrationTest {
 
     @Test
     void aGrantOpensNoWayToReadData() {
-        // The grant is a consent record only: no platform (MENO staff) route mentions help or support access, and
-        // the only help routes are the owner's own, under /api/v1/onboarding/help.
+        // The grant is a consent record: the only platform (MENO staff) routes that mention support are the two that
+        // check it (PLT-15: whether the owner allowed it, and opening a read-only session), and the only help routes
+        // are the owner's own, under /api/v1/onboarding/help.
         List<String> platform = handlerMapping.getHandlerMethods().keySet().stream().map(RequestMappingInfo::toString)
                 .filter(s -> s.contains("/api/v1/platform")).toList();
-        assertThat(platform).noneMatch(s -> s.contains("help") || s.contains("support") || s.contains("impersonat"));
+        assertThat(platform).noneMatch(s -> s.contains("help") || s.contains("impersonat"));
+        assertThat(platform.stream().filter(s -> s.contains("support")).toList()).hasSize(2)
+                .allMatch(s -> s.contains("/support-access") || s.contains("/support-session"));
         List<String> helpRoutes = handlerMapping.getHandlerMethods().keySet().stream().map(RequestMappingInfo::toString)
+                .filter(s -> !s.contains("/api/v1/platform"))
                 .filter(s -> s.contains("support-access") || s.contains("support-events") || s.contains("/help")).toList();
         assertThat(helpRoutes).isNotEmpty().allMatch(s -> s.contains("/api/v1/onboarding/help"));
     }

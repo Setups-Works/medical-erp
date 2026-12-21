@@ -57,6 +57,7 @@ class AgentGuardsTest {
             Map.entry("party.service.LicenceReminderService", "sends notices and remembers which were sent; no business record changes"),
             Map.entry("reporting.service.CustomerHistoryService", "read-only history page; its prescriptions() call is writable only because the compliance facade appends the access event and audit entry per prescription shown"),
             Map.entry("platform.service.PlatformAuthService", "MENO staff realm, not tenant data"),
+            Map.entry("platform.service.SupportSessionService", "staff action: a platform_change row, and the support_access_event row the owner reads is written by platform_support_open() in the same statement"),
             Map.entry("platform.service.ReferenceDataService", "platform reference lists; loads keep their own history table"),
             Map.entry("subscription.service.PlanService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("subscription.service.SubscriptionAdminService", "MENO staff changes go to platform_change, not a tenant audit"),

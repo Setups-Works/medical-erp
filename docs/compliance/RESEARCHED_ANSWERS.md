@@ -461,3 +461,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: `docs/product/ROLES_AND_DASHBOARDS.md` (widget list, margin gated), `docs/architecture/CALCULATIONS.md` (reorder, expiry); the numeric windows have no official source (the 30% comes from the example in FEATURES.md ANX-05). Read 2026-12-21.
 - Confidence: C (builder's decision). Shipped as configuration (`meno.reporting.home.*`), nothing blocks on sign-off.
 - Built as: `HomeDashboardProperties`, `HomeDashboardService`.
+
+## Platform analytics: revenue estimate, windows, support sessions (DSH-09, PLT-15)
+
+- Answer: no statute defines these. Decided: revenue shown = list price / plan duration (months) for each business on a paid, not-ended plan, per currency, labelled an estimate (payments and licence sale invoices do not exist yet); trials earn nothing; "ending soon" 30 days, "trial ending" 7 days, "stuck in set-up" 7 days after sign-up, "near a limit" 80 % of any plan limit, top 5 by bills this month. A support session is read-only, 30 minutes at most and never longer than the owner's grant; every call is written to `support_access_event`, which the owner reads. Support access to personal data should be consented and logged (DPDP Act 2023 purpose limitation and security safeguards; MENO's own rule in `docs/security/SECURITY.md`).
+- Source: `docs/product/FEATURES.md` (PLT-15, DSH-09), `docs/architecture/LICENSING.md`, tenancy `AGENTS.md` (consent and event contract); DPDP Act 2023 ss. 4, 8 (read 2026-12-21, summary level). The numeric windows have no official source.
+- Confidence: C (builder's decision). Shipped as configuration (`meno.platform.analytics.*`, `meno.support.*`); nothing waits on sign-off.
+- Built as: `PlatformAnalyticsService`, `SupportSessionService`, `SupportSessionFilter`.

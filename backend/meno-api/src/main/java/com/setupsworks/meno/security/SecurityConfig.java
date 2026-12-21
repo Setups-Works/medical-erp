@@ -35,7 +35,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus,
+            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate,
             org.springframework.core.env.Environment env,
             org.springframework.context.ApplicationEventPublisher events) throws Exception {
         // Metrics (Hub #137) are open only when they live on a separate management port, which is never published
@@ -74,8 +74,10 @@ class SecurityConfig {
                 .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class)
                 // A suspended business is refused here, before anything else runs (PLT-15).
                 .addFilterAfter(new TenantStatusFilter(tenantStatus), TenantContextFilter.class)
+                // A support session may only read, and only while the owner's grant is active (PLT-15).
+                .addFilterAfter(new SupportSessionFilter(supportGate), TenantStatusFilter.class)
                 // Per user / per tenant ceilings need the verified token, so they sit after TenantContextFilter.
-                .addFilterAfter(new AuthenticatedRateLimitFilter(rateLimits, clock), TenantStatusFilter.class)
+                .addFilterAfter(new AuthenticatedRateLimitFilter(rateLimits, clock), SupportSessionFilter.class)
                 // Before authentication, so floods and oversized bodies are cut off cheaply.
                 .addFilterBefore(new RateLimitFilter(rateLimits, clock), BearerTokenAuthenticationFilter.class)
                 .addFilterBefore(new RequestSizeFilter(rateLimits), RateLimitFilter.class);

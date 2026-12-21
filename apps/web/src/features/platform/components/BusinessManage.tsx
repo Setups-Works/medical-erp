@@ -7,6 +7,7 @@ import { problemMessage } from "@/lib/problem";
 import { useBusinessSubscription } from "../businessQueries";
 import { StatusPanel } from "./StatusPanel";
 import { SubscriptionForm } from "./SubscriptionForm";
+import { SupportPanel } from "./SupportPanel";
 
 const limit = (used: number | undefined, max: number | null | undefined) => `${used ?? 0} of ${max ?? "no limit"}`;
 
@@ -56,6 +57,12 @@ export function BusinessManage({ business }: { business: PlatformBusiness }) {
           Access
         </h3>
         <StatusPanel business={shown} onChanged={setShown} />
+      </section>
+      <section className="flex flex-col gap-3" aria-labelledby="support-heading">
+        <h3 id="support-heading" className="text-[13.5px] font-medium text-ink">
+          Support access
+        </h3>
+        <SupportPanel tenantId={shown.id ?? ""} businessName={shown.name ?? "This business"} />
       </section>
     </div>
   );

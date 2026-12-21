@@ -270,6 +270,10 @@ meno:
   onboarding:
     financial-year-start-month: ${MENO_FY_START_MONTH:4}
     go-live-max-days-ahead: ${MENO_GO_LIVE_MAX_DAYS_AHEAD:7}
+  # Support sessions (PLT-15): a read-only look at a business that gave MENO support access (tenancy help grant).
+  support:
+    session-ttl: ${MENO_SUPPORT_SESSION_TTL:PT30M}
+    read-permission-suffix: ${MENO_SUPPORT_READ_SUFFIX:.view}
   # MENO staff realm (ADR-0020) and reference data imports (PLT-22). Starting values.
   platform:
     access-token-ttl: ${MENO_PLATFORM_ACCESS_TTL:PT1H}
@@ -277,6 +281,13 @@ meno:
     lock-duration: ${MENO_PLATFORM_LOCK_DURATION:PT30M}
     min-password-length: ${MENO_PLATFORM_MIN_PASSWORD_LENGTH:12}
     min-retained-ratio: ${MENO_REFERENCE_MIN_RETAINED_RATIO:0.5}
+    # Super-admin analytics (DSH-09): windows and thresholds (builder's rules, confidence C).
+    analytics:
+      expiring-days: ${MENO_ANALYTICS_EXPIRING_DAYS:30}
+      trial-ending-days: ${MENO_ANALYTICS_TRIAL_ENDING_DAYS:7}
+      stuck-days: ${MENO_ANALYTICS_STUCK_DAYS:7}
+      near-limit-percent: ${MENO_ANALYTICS_NEAR_LIMIT_PERCENT:80}
+      top-businesses: ${MENO_ANALYTICS_TOP_BUSINESSES:5}
     # Weekly PIN / IFSC refresh. Blank = off; confirm the source's licence before setting an address.
     reference-refresh:
       cron: ${MENO_REFERENCE_REFRESH_CRON:0 0 3 * * SUN}
