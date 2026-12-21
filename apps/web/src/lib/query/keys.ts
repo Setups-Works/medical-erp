@@ -323,6 +323,9 @@ export const keys = {
   },
 
   customerGroups: ["customer-groups"] as const,
+  customerGroupOptions: ["customer-groups", "options"] as const,
+  priceLists: ["price-lists"] as const,
+  priceRates: (id: string, q: string | undefined, page: number) => ["price-lists", id, q, page] as const,
   partyTerms: (id: string) => ["party-terms", id] as const,
   partyTransport: (id: string) => ["party-transport", id] as const,
   bankAccounts: ["bank-accounts"] as const,

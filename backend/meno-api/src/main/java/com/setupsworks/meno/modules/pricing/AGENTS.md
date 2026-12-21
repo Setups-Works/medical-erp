@@ -42,3 +42,7 @@ Built: PRICING_ITEM_NOT_FOUND (404), PRICING_ITEM_INACTIVE (422), PRICING_QTY_IN
 3. Pure functions where possible; no I/O inside the calculation.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## What exists (P5): price lists (PRC-02, `/wholesale/price-lists`)
+- `price_list` / `price_list_item` (V202612211300). `/api/v1/price-lists` (+ `/{id}`, `/{id}/items`, `/{id}/items/{itemId}`), permissions `pricing.pricelist.view` / `.manage`, audit entity `PRICE_LIST`. Rates before GST, above zero, up to 4 dp; a list is switched off, never deleted. Implements `party.api.PriceLists` and `pricing.api.PriceListRates`.
+- A customer group may default to a list; a new sales order starts each line at that rate (it can be changed). Builder's choice: no dated or quantity-break rates yet (PRC-03).

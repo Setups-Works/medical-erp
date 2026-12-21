@@ -154,6 +154,8 @@ tags:
 - description: "Billing points of a branch, each with an optional default printer\
     \ profile."
   name: Counters
+- description: Named lists of selling rates before GST.
+  name: Price lists
 - description: "MENO staff only (ADR-0020): the plan catalogue."
   name: Platform plans
 - description: Invite staff with a role and branches; resend or revoke open invitations.
@@ -187,6 +189,8 @@ tags:
   name: Printer profiles
 - description: What sold from each batch and who received a batch (recalls).
   name: Batch-wise sales
+- description: Stock grouped by the batch categories a pharmacy made.
+  name: Batch categories
 - description: "Which bills of one supplier are still open, and how old they are."
   name: Supplier outstanding
 - description: "Purchases across all suppliers, by invoice and by item."
@@ -1879,6 +1883,7 @@ paths:
           - CUSTOMER
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
+          - PRICE_LIST
           - SUPPLIER_PRICE
           - RATE_CONTRACT
           - VOUCHER
@@ -2114,6 +2119,7 @@ paths:
           - CUSTOMER
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
+          - PRICE_LIST
           - SUPPLIER_PRICE
           - RATE_CONTRACT
           - VOUCHER
@@ -6084,6 +6090,19 @@ paths:
                 $ref: "#/components/schemas/CustomerGroup"
           description: PARTY_GROUP_NAME_TAKEN
       summary: Add a customer group
+      tags:
+      - Customer groups
+  /api/v1/customer-groups/options:
+    get:
+      operationId: customerGroupOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupOptions"
+          description: OK
+      summary: Group types and price lists to choose from
       tags:
       - Customer groups
   /api/v1/customer-groups/{id}:
@@ -16854,6 +16873,196 @@ paths:
       summary: Link a captured prescription to a posted sale
       tags:
       - Prescriptions
+  /api/v1/price-lists:
+    get:
+      operationId: listPriceLists
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceListSet"
+          description: The lists
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceListSet"
+          description: COMMON_PERMISSION_DENIED
+      summary: All price lists
+      tags:
+      - Price lists
+    post:
+      operationId: createPriceList
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceListCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceList"
+          description: Added
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceList"
+          description: PRICING_PRICE_LIST_NAME_TAKEN
+      summary: Add a price list
+      tags:
+      - Price lists
+  /api/v1/price-lists/{id}:
+    put:
+      description: "If-Match: its version."
+      operationId: updatePriceList
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceListUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceList"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceList"
+          description: PRICING_PRICE_LIST_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceList"
+          description: "PRICING_PRICE_LIST_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+      summary: Rename a price list or switch it off or on
+      tags:
+      - Price lists
+  /api/v1/price-lists/{id}/items:
+    get:
+      operationId: listPriceRates
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceRatePage"
+          description: One page
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceRatePage"
+          description: PRICING_PRICE_LIST_NOT_FOUND
+      summary: The rates of one price list (page envelope)
+      tags:
+      - Price lists
+  /api/v1/price-lists/{id}/items/{itemId}:
+    delete:
+      operationId: removePriceRate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: "Removed, or it was not on the list"
+      summary: Remove a medicine from a price list
+      tags:
+      - Price lists
+    put:
+      description: Before GST.
+      operationId: setPriceRate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceRateRequest"
+        required: true
+      responses:
+        "204":
+          description: Saved
+        "404":
+          description: "PRICING_PRICE_LIST_NOT_FOUND, PRICING_ITEM_NOT_FOUND"
+      summary: Set the rate of a medicine on a price list
+      tags:
+      - Price lists
   /api/v1/pricing/discount-policy/check:
     post:
       description: "When cap enforcement is disabled, returns allowed=true without\
@@ -20542,6 +20751,40 @@ paths:
       summary: A customer's credit position and discount terms
       tags:
       - Sales orders
+  /api/v1/sales-orders/customer-terms/{customerId}/rate:
+    get:
+      description: Both null when the customer's group has no active price list or
+        the medicine is not on it. Needs sales.order.manage.
+      operationId: customerRate
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRate"
+          description: "The rate, if any"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRate"
+          description: COMMON_PERMISSION_DENIED
+      summary: The rate on the customer's price list for one medicine
+      tags:
+      - Sales orders
   /api/v1/sales-orders/options:
     get:
       description: "The branches the signed-in person may order for, the limits (maximum\
@@ -22747,9 +22990,9 @@ paths:
       - Batches
   /api/v1/stock/batches/{id}/category:
     put:
-      description: "Needs inventory.batchcategory.manage and If-Match. categoryId null\
-        \ removes the category. Only this batch row changes. The category must be\
-        \ active. Choosing the current one changes nothing. No stock moves."
+      description: Needs inventory.batchcategory.manage and If-Match. categoryId null
+        removes the category. Only this batch row changes. The category must be active.
+        Choosing the current one changes nothing. No stock moves.
       operationId: changeCategory
       parameters:
       - in: path
@@ -22787,8 +23030,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BatchDetail"
-          description: "INVENTORY_BATCH_NOT_FOUND, INVENTORY_BATCH_CATEGORY_NOT_FOUND (also another\
-            tenant's)"
+          description: "INVENTORY_BATCH_NOT_FOUND, INVENTORY_BATCH_CATEGORY_NOT_FOUND\
+            \ (also another tenant's)"
         "409":
           content:
             application/json:
@@ -22944,7 +23187,7 @@ paths:
         \ and inactive ones that still hold stock) and a last row with no category\
         \ (null id). branchId limits it to one branch. Quantities and money are 4-decimal\
         \ text. Needs inventory.stock.view."
-      operationId: report_1
+      operationId: report
       parameters:
       - in: query
         name: branchId
@@ -22970,7 +23213,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StockByCategory"
-          description: "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
       summary: Stock by batch category
       tags:
       - Batch categories
@@ -29887,6 +30130,28 @@ components:
         parentId:
           type: string
           format: uuid
+    CategoryStock:
+      type: object
+      properties:
+        active:
+          type: boolean
+        batchCount:
+          type: integer
+          format: int64
+        categoryId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        missingCostBatches:
+          type: integer
+          format: int64
+        name:
+          type: string
+        qty:
+          type: string
+        value:
+          type: string
     CategoryUpdateRequest:
       type: object
       properties:
@@ -30149,28 +30414,6 @@ components:
           type: boolean
       required:
       - enabled
-    CategoryStock:
-      type: object
-      properties:
-        active:
-          type: boolean
-        batchCount:
-          type: integer
-          format: int64
-        categoryId:
-          type: string
-          format: uuid
-        code:
-          type: string
-        missingCostBatches:
-          type: integer
-          format: int64
-        name:
-          type: string
-        qty:
-          type: string
-        value:
-          type: string
     Chart:
       type: object
       properties:
@@ -31686,12 +31929,19 @@ components:
           format: int64
         discountPct:
           type: string
+        groupType:
+          type: string
         id:
           type: string
           format: uuid
         maxDiscountPct:
           type: string
         name:
+          type: string
+        priceListId:
+          type: string
+          format: uuid
+        priceListName:
           type: string
         version:
           type: integer
@@ -31712,6 +31962,10 @@ components:
           type: string
           maxLength: 10
           minLength: 0
+        groupType:
+          type: string
+          maxLength: 20
+          minLength: 0
         maxDiscountPct:
           type: string
           maxLength: 6
@@ -31720,6 +31974,9 @@ components:
           type: string
           maxLength: 100
           minLength: 0
+        priceListId:
+          type: string
+          format: uuid
       required:
       - active
       - name
@@ -32356,6 +32613,13 @@ components:
         totalPages:
           type: integer
           format: int32
+    CustomerRate:
+      type: object
+      properties:
+        priceListName:
+          type: string
+        rate:
+          type: string
     CustomerReceiptAllocationRequest:
       type: object
       properties:
@@ -34593,6 +34857,24 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    GroupOptions:
+      type: object
+      properties:
+        priceLists:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceListRef"
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupType"
+    GroupType:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
           type: string
     GroupView:
       type: object
@@ -40555,6 +40837,100 @@ components:
       required:
       - changes
       - entity
+    PriceList:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        items:
+          type: integer
+          format: int64
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PriceListCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+      required:
+      - name
+    PriceListRef:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PriceListSet:
+      type: object
+      properties:
+        priceLists:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceList"
+    PriceListUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+      required:
+      - active
+      - name
+    PriceRate:
+      type: object
+      properties:
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        rate:
+          type: string
+    PriceRatePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceRate"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PriceRateRequest:
+      type: object
+      properties:
+        rate:
+          type: string
+          maxLength: 16
+          minLength: 0
+      required:
+      - rate
     PriceSupplier:
       type: object
       properties:
@@ -43738,6 +44114,8 @@ components:
         openOrders:
           type: string
         outstanding:
+          type: string
+        priceListName:
           type: string
     SalesInvoiceAction:
       type: object

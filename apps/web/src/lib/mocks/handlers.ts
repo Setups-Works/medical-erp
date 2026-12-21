@@ -2945,7 +2945,7 @@ const gstHandlers = [
   ),
 ];
 // ---- customer list (PTY-02 / PTY-03): read-only until Add customer (P6); clearly synthetic, not real GSTINs
-type MockCustomer = { id: string; type: "CUSTOMER" | "RETAILER"; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
+type MockCustomer = { id: string; type: "CUSTOMER" | "RETAILER"; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
 const MOCK_CUSTOMERS: MockCustomer[] = [
   { id: "00000000-0000-4000-8000-000000000b01", type: "CUSTOMER", code: "CUS-001", name: "Sample Walk-in Customer", stateCode: "33", phone: "+919700000001", active: true },
   { id: "00000000-0000-4000-8000-000000000b02", type: "CUSTOMER", code: "CUS-002", name: "Demo Regular Customer", stateCode: "33", phone: "+919700000002", active: true },
@@ -3211,7 +3211,7 @@ const customerHandlers = [
   ),
 ];
 // ---- supplier list (PTY-01): read-only until Add supplier (P6); clearly synthetic suppliers, not real GSTINs
-type MockSupplier = { id: string; code?: string; name: string; printName?: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
+type MockSupplier = { id: string; code?: string; name: string; printName?: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
 const MOCK_SUPPLIERS: MockSupplier[] = [
   { id: "00000000-0000-4000-8000-000000000a01", code: "SUP-001", name: "Sample Distributors", gstin: "33AAAAA0000A1Z5", stateCode: "33", phone: "+919800000001", creditDays: 30, active: true },
   { id: "00000000-0000-4000-8000-000000000a02", code: "SUP-002", name: "Demo Pharma Traders", gstin: "33BBBBB1111B1Z5", stateCode: "33", phone: "+919800000002", creditDays: 15, active: true },
@@ -5340,11 +5340,17 @@ const wholesaleHandlers = [
   ),
 ];
 // ---- customer groups and opening balances (PTY-12, PTY-10). Terms are kept per business and party id in memory.
-type MockCustomerGroup = { id: string; name: string; discountPct: string | null; maxDiscountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
+type MockCustomerGroup = { id: string; name: string; discountPct: string | null; maxDiscountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number; groupType?: string; priceListId?: string };
+type MockPriceList = { id: string; name: string; active: boolean; version: number; rates: Record<string, { name: string; rate: string }> };
+const PRICE_LIST_STORE = "meno.mock-price-lists.v1";
+const mockPriceLists = JSON.parse((typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(PRICE_LIST_STORE)) ?? "{}") as Record<string, MockPriceList[]>;
+const keepPriceLists = () => sessionStorage.setItem(PRICE_LIST_STORE, JSON.stringify(mockPriceLists));
+const GROUP_TYPES = [{ code: "INDIVIDUAL", label: "Individual" }, { code: "RETAILER", label: "Retailer" }, { code: "HOSPITAL", label: "Hospital" }, { code: "INSTITUTION", label: "Institution" }];
+const priceListView = (l: MockPriceList) => ({ id: l.id, name: l.name, active: l.active, items: Object.keys(l.rates).length, version: l.version });
 const mockCustomerGroups: Record<string, MockCustomerGroup[]> = {};
 const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number; discountPct?: string | null; maxDiscountPct?: string | null; cashDiscountPct?: string | null; specialDiscountPct?: string | null }> = {};
 const termsOf = (tenantId: string, partyId: string) => (mockTerms[`${tenantId}:${partyId}`] ??= { groupId: null, openingBalance: null, openingSide: null, version: 0 });
-const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
+const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, priceListName: (mockPriceLists[tenantId] ?? []).find((l) => l.id === g.priceListId)?.name, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
 const termsView = (tenantId: string, partyId: string) => {
   const t = termsOf(tenantId, partyId);
   const group = (mockCustomerGroups[tenantId] ?? []).find((g) => g.id === t.groupId);
@@ -5352,15 +5358,76 @@ const termsView = (tenantId: string, partyId: string) => {
 };
 const twoDp = (v?: string) => (v ? (v.includes(".") ? v.padEnd(v.indexOf(".") + 3, "0") : `${v}.00`) : null);
 const partyTermHandlers = [
+  http.get(`${API}/customer-groups/options`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("party.group.view") ? HttpResponse.json({ types: GROUP_TYPES, priceLists: (mockPriceLists[tenant.id] ?? []).filter((l) => l.active).map((l) => ({ id: l.id, name: l.name, active: true })) }) : denied()))),
+  http.get(`${API}/price-lists`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("pricing.pricelist.view") ? HttpResponse.json({ priceLists: (mockPriceLists[tenant.id] ?? []).map(priceListView) }) : denied()))),
+  http.post(
+    `${API}/price-lists`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.manage")) return denied();
+      const { name } = (await request.json()) as { name: string };
+      const rows = (mockPriceLists[tenant.id] ??= []);
+      if (rows.some((l) => l.name.toLowerCase() === name.toLowerCase())) return problem(409, "PRICING_PRICE_LIST_NAME_TAKEN", "You already have a price list with this name.");
+      const row: MockPriceList = { id: crypto.randomUUID(), name, active: true, version: 0, rates: {} };
+      rows.push(row);
+      keepPriceLists();
+      return HttpResponse.json(priceListView(row), { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/price-lists/:id`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.manage")) return denied();
+      const row = (mockPriceLists[tenant.id] ?? []).find((l) => l.id === params.id);
+      if (!row) return problem(404, "PRICING_PRICE_LIST_NOT_FOUND", "This price list doesn't exist.");
+      const b = (await request.json()) as { name: string; active: boolean };
+      Object.assign(row, { name: b.name, active: b.active, version: row.version + 1 });
+      keepPriceLists();
+      return HttpResponse.json(priceListView(row));
+    }),
+  ),
+  http.get(
+    `${API}/price-lists/:id/items`,
+    withAuth(({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.view")) return denied();
+      const row = (mockPriceLists[tenant.id] ?? []).find((l) => l.id === params.id);
+      if (!row) return problem(404, "PRICING_PRICE_LIST_NOT_FOUND", "This price list doesn't exist.");
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      const items = Object.entries(row.rates).filter(([, r]) => !q || r.name.toLowerCase().includes(q)).map(([itemId, r]) => ({ itemId, itemName: r.name, rate: r.rate }));
+      return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+    }),
+  ),
+  http.put(
+    `${API}/price-lists/:id/items/:itemId`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.manage")) return denied();
+      const row = (mockPriceLists[tenant.id] ?? []).find((l) => l.id === params.id);
+      if (!row) return problem(404, "PRICING_PRICE_LIST_NOT_FOUND", "This price list doesn't exist.");
+      const { rate } = (await request.json()) as { rate: string };
+      const id = String(params.itemId);
+      row.rates[id] = { name: mockItems().find((i) => i.id === id)?.name ?? "Medicine", rate: twoDp(rate) ?? rate };
+      keepPriceLists();
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.delete(
+    `${API}/price-lists/:id/items/:itemId`,
+    withAuth(({ tenant, user, params }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.manage")) return denied();
+      const row = (mockPriceLists[tenant.id] ?? []).find((l) => l.id === params.id);
+      if (row) delete row.rates[String(params.itemId)];
+      keepPriceLists();
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
   http.get(`${API}/customer-groups`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("party.group.view") ? HttpResponse.json({ groups: (mockCustomerGroups[tenant.id] ?? []).map((g) => groupView(tenant.id, g)) }) : denied()))),
   http.post(
     `${API}/customer-groups`,
     withAuth(async ({ tenant, user, request }) => {
       if (!permissionsOf(user).includes("party.group.manage")) return denied();
-      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
       const rows = (mockCustomerGroups[tenant.id] ??= []);
       if (rows.some((g) => g.name.toLowerCase() === b.name.toLowerCase())) return problem(409, "PARTY_GROUP_NAME_TAKEN", "You already have a group with this name.");
-      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0 };
+      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0, groupType: b.groupType, priceListId: b.priceListId };
       rows.push(row);
       return HttpResponse.json(groupView(tenant.id, row), { status: 201 });
     }),
@@ -5371,8 +5438,8 @@ const partyTermHandlers = [
       if (!permissionsOf(user).includes("party.group.manage")) return denied();
       const row = (mockCustomerGroups[tenant.id] ?? []).find((g) => g.id === params.id);
       if (!row) return problem(404, "PARTY_GROUP_NOT_FOUND", "This customer group doesn't exist.");
-      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
-      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: row.version + 1 });
+      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
+      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, groupType: b.groupType, priceListId: b.priceListId, version: row.version + 1 });
       return HttpResponse.json(groupView(tenant.id, row));
     }),
   ),
@@ -5508,7 +5575,7 @@ const mergedView = (id: string, active: boolean) => {
   return m ? { active: false, mergedIntoId: m.intoId, mergedIntoName: m.intoName } : { active };
 };
 const MOCK_CITIES: Record<string, string> = { "27": "Mumbai", "29": "Bengaluru", "32": "Kochi", "33": "Chennai", "36": "Hyderabad" };
-type MergeParty = { id: string; kind: string; code?: string; name: string; gstin?: string; city?: string; phone?: string; creditDays?: number; active: boolean };
+type MergeParty = { id: string; kind: string; code?: string; name: string; gstin?: string; city?: string; phone?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
 function mergePartiesOf(user: MockUser, kind: string): MergeParty[] {
   const merged = mergedParties();
   const rows: MergeParty[] =
@@ -8100,6 +8167,10 @@ const salesOrderHandlers = [
       if (!permissionsOf(user).includes("sales.order.manage")) return denied();
       return HttpResponse.json({ branches: orderBranches(tenant), maxLines: ORDER_MAX_LINES, notesMaxLength: ORDER_NOTES_MAX, reasonMaxLength: ORDER_REASON_MAX, statuses: SALES_ORDER_STATUSES, sources: SALES_ORDER_SOURCES });
     }),
+  ),
+  http.get(
+    `${API}/sales-orders/customer-terms/:customerId/rate`,
+    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.manage") ? HttpResponse.json({}) : denied())),
   ),
   http.get(
     `${API}/sales-orders/customer-terms/:customerId`,

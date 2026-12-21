@@ -1,18 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { CustomerGroup } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, PageHeader, Skeleton, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, PageHeader, Select, Skeleton, formatMoney } from "@meno/ui";
 import { customerGroupForm, type CustomerGroupFormValues } from "@meno/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useCustomerGroups, useSaveCustomerGroup } from "../groupQueries";
+import { useCustomerGroupOptions, useCustomerGroups, useSaveCustomerGroup } from "../groupQueries";
 
 const VIEW = "party.group.view";
 const MANAGE = "party.group.manage";
+// Radix selects take no empty value.
+const NONE = "none";
 
 const API_FIELDS = {
   PARTY_GROUP_NAME_INVALID: "name",
@@ -21,10 +23,13 @@ const API_FIELDS = {
   PARTY_GROUP_MAX_DISCOUNT_INVALID: "maxDiscountPct",
   PARTY_GROUP_LIMIT_INVALID: "creditLimit",
   PARTY_GROUP_DAYS_INVALID: "creditDays",
+  PARTY_GROUP_TYPE_INVALID: "groupType",
+  PARTY_GROUP_PRICE_LIST_INVALID: "priceListId",
 } as const;
 
 function GroupForm({ group, onDone }: { group?: CustomerGroup; onDone: () => void }) {
   const save = useSaveCustomerGroup();
+  const options = useCustomerGroupOptions(true);
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<CustomerGroupFormValues>({
     resolver: zodResolver(customerGroupForm),
@@ -35,6 +40,8 @@ function GroupForm({ group, onDone }: { group?: CustomerGroup; onDone: () => voi
       creditLimit: group?.creditLimit ?? "",
       creditDays: group?.creditDays == null ? "" : String(group.creditDays),
       active: group?.active ?? true,
+      groupType: group?.groupType ?? "",
+      priceListId: group?.priceListId ?? "",
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -44,7 +51,7 @@ function GroupForm({ group, onDone }: { group?: CustomerGroup; onDone: () => voi
       await save.mutateAsync({
         id: group?.id,
         version: group?.version ?? 0,
-        body: { name: v.name, discountPct: v.discountPct || undefined, maxDiscountPct: v.maxDiscountPct || undefined, creditLimit: v.creditLimit || undefined, creditDays: v.creditDays === "" ? undefined : Number(v.creditDays), active: v.active },
+        body: { name: v.name, discountPct: v.discountPct || undefined, maxDiscountPct: v.maxDiscountPct || undefined, creditLimit: v.creditLimit || undefined, creditDays: v.creditDays === "" ? undefined : Number(v.creditDays), active: v.active, groupType: v.groupType || undefined, priceListId: v.priceListId || undefined },
       });
       onDone();
     } catch (e) {
@@ -57,6 +64,26 @@ function GroupForm({ group, onDone }: { group?: CustomerGroup; onDone: () => voi
       {formError && <Callout tone="critical">{formError}</Callout>}
       <Field label="Name" error={errors.name?.message}>
         <Input autoFocus maxLength={100} data-testid="group-name" {...form.register("name")} />
+      </Field>
+      <Field label="Type" error={errors.groupType?.message} hint="Optional.">
+        <Controller
+          control={form.control}
+          name="groupType"
+          render={({ field }) => (
+            <Select value={field.value || NONE} onValueChange={(v) => field.onChange(v === NONE ? "" : v)} options={[{ value: NONE, label: "Not set" }, ...(options.data?.types ?? []).map((t) => ({ value: t.code ?? "", label: t.label ?? "" }))]} data-testid="group-type" />
+          )}
+        />
+      </Field>
+      <Field label="Price list" error={errors.priceListId?.message} hint="Fills the rate on this group's sales orders.">
+        <Controller
+          control={form.control}
+          name="priceListId"
+          render={({ field }) => {
+            const active = options.data?.priceLists ?? [];
+            const kept = group?.priceListId && !active.some((l) => l.id === group.priceListId) ? [{ value: group.priceListId, label: `${group.priceListName} (switched off)` }] : [];
+            return <Select value={field.value || NONE} onValueChange={(v) => field.onChange(v === NONE ? "" : v)} options={[{ value: NONE, label: "No price list" }, ...kept, ...active.map((l) => ({ value: l.id ?? "", label: l.name ?? "" }))]} data-testid="group-price-list" />;
+          }}
+        />
       </Field>
       <Field label="Discount %" error={errors.discountPct?.message} hint="Optional.">
         <Input inputMode="decimal" className="font-mono" data-testid="group-discount" {...form.register("discountPct")} />
@@ -94,6 +121,7 @@ export function CustomerGroupsScreen() {
   const allowed = permissions.isError || permissions.has(VIEW);
   const canManage = permissions.has(MANAGE);
   const groups = useCustomerGroups(!permissions.isPending && allowed);
+  const options = useCustomerGroupOptions(!permissions.isPending && allowed);
   const [editing, setEditing] = useState<CustomerGroup | "new" | null>(null);
   const list = groups.data?.groups ?? [];
   const header = (
@@ -119,7 +147,7 @@ export function CustomerGroupsScreen() {
     <div className="flex flex-col gap-4" data-testid="customer-groups">
       {header}
       <Callout tone="info" data-testid="group-terms-note">
-        A group&rsquo;s credit limit and credit days apply to customers who have none of their own (see Customer credit limit). Bills don&rsquo;t apply the discount yet, because wholesale billing isn&rsquo;t built.
+        A group&rsquo;s credit limit and credit days apply to customers who have none of their own (see Customer credit limit). The group&rsquo;s price list and discount fill in on a new sales order.
       </Callout>
       <FormSheet open={editing !== null} title={editing === "new" ? "Add group" : "Edit group"} onClose={() => setEditing(null)}>
         {editing !== null && <GroupForm group={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} />}
@@ -139,7 +167,7 @@ export function CustomerGroupsScreen() {
               <span className={g.active ? "min-w-0 flex-1 text-ink" : "min-w-0 flex-1 text-ink-3"}>
                 <span className="block truncate font-medium">{g.name}</span>
                 <span className="block text-[12.5px] text-ink-3">
-                  {[g.discountPct && `${g.discountPct}% discount`, g.maxDiscountPct && `${g.maxDiscountPct}% max`, g.creditLimit && `limit ${formatMoney(g.creditLimit)}`, g.creditDays != null && `${g.creditDays} days`, `${g.customers} customer${g.customers === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+                  {[g.groupType && (options.data?.types?.find((t) => t.code === g.groupType)?.label ?? g.groupType), g.priceListName && `price list ${g.priceListName}`, g.discountPct && `${g.discountPct}% discount`, g.maxDiscountPct && `${g.maxDiscountPct}% max`, g.creditLimit && `limit ${formatMoney(g.creditLimit)}`, g.creditDays != null && `${g.creditDays} days`, `${g.customers} customer${g.customers === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
                 </span>
               </span>
               {!g.active && <Badge tint="amber">Switched off</Badge>}

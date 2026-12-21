@@ -9,6 +9,8 @@ import { keys } from "@/lib/query/keys";
 
 export const useCustomerGroups = (enabled: boolean) => useQuery({ queryKey: keys.customerGroups, queryFn: () => api.get("/api/v1/customer-groups"), enabled });
 
+export const useCustomerGroupOptions = (enabled: boolean) => useQuery({ queryKey: keys.customerGroupOptions, queryFn: () => api.get("/api/v1/customer-groups/options"), enabled });
+
 export const usePartyTerms = (id: string) => useQuery({ queryKey: keys.partyTerms(id), queryFn: () => api.get("/api/v1/parties/{id}/terms", { params: { id } }), enabled: id !== "" });
 
 export function useSaveCustomerGroup() {

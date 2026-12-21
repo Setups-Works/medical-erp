@@ -59,7 +59,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Wholesale","label":"Distributor Orders","route":"/wholesale/distributor-orders","edition":"B","features":["MKT-03"],"live":false},
   {"group":"Wholesale","label":"Retailer Orders","route":"/wholesale/retailer-orders","edition":"W","features":["WHS-01","WHS-10"],"live":false},
   {"group":"Wholesale","label":"Bulk Billing","route":"/wholesale/billing","edition":"W","features":["WHS-03","WHS-06","WHS-07"],"shortcut":"G W","live":false},
-  {"group":"Wholesale","label":"Price Lists","route":"/wholesale/price-lists","edition":"W","features":["PRC-02","PRC-03"],"also":["/wholesale/pricing"],"live":false},
+  {"group":"Wholesale","label":"Price Lists","route":"/wholesale/price-lists","edition":"W","features":["PRC-02","PRC-03"],"permission":"pricing.pricelist.view","also":["/wholesale/pricing"],"live":true},
   {"group":"Wholesale","label":"Schemes & Offers","route":"/wholesale/schemes","edition":"B","features":["PRC-04","PRC-05","PRC-10","WHS-08"],"permission":"pricing.scheme.view","also":["/wholesale/free-quantity"],"live":true},
   {"group":"Wholesale","label":"Credit Limits","route":"/wholesale/credit","edition":"W","features":["PTY-07","WHS-04"],"permission":"party.outstanding.view","live":true},
   {"group":"Wholesale","label":"Customer Claims","route":"/wholesale/claims","edition":"W","features":["WHS-13"],"permission":"returns.customerclaim.view","live":true},

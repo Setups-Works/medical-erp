@@ -102,6 +102,15 @@ class SalesOrderController {
         return service.customerTerms(customerId);
     }
 
+    @Operation(summary = "The rate on the customer's price list for one medicine", description = "Both null when "
+            + "the customer's group has no active price list or the medicine is not on it. Needs sales.order.manage.")
+    @ApiResponse(responseCode = "200", description = "The rate, if any")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/customer-terms/{customerId}/rate")
+    SalesOrderService.CustomerRate customerRate(@PathVariable UUID customerId, @RequestParam UUID itemId) {
+        return service.customerRate(customerId, itemId);
+    }
+
     @Operation(summary = "One sales order with its lines",
             description = "ETag = the version; send it back in If-Match to confirm or cancel. Needs sales.order.view.")
     @ApiResponse(responseCode = "200", description = "The order")

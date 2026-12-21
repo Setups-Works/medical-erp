@@ -372,3 +372,7 @@ Money received from a customer and the sales invoices it settles. Tenant RLS; ne
 The route may now be under `/reports` or `/dashboard`. New permissions `reporting.branch.view` / `.export` (OWNER). No business table changes.
 
 V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
+
+## price_list, price_list_item, party_group type (V202612211300, V202612211400)
+
+`price_list(id, tenant_id, name unique per tenant ignoring case, is_active)`; `price_list_item(price_list_id, item_id, rate numeric(18,4) > 0)` with composite FKs to the list and the item; RLS on both. `party_group_type(code, label, sort_order)` reference rows; `party_group.group_type` and `party_group.price_list_id` (composite FK with tenant), both nullable.
