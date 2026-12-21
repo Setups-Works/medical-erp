@@ -489,3 +489,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: DPDP Act 2023 read at summary level, 2026-12-22; the 14-day lifetime has no official source.
 - Confidence: C (builder's decision) for the lifetime, B for the consent point. Nothing waits on sign-off.
 - Built as: `PartyRegistrationService`, `PartyRegistrationProperties`.
+
+## Approval workflows (PLT-19)
+
+- Answer: no statute defines an internal approval. Decided: segregation of duties as good internal-control practice (the person who asks does not approve unless the owner allows it); strictly above the owner's value needs approval; the rule is OFF until the owner sets it (no default threshold in code); every request, decision and rule change is audited. The Companies Act 2013 s. 143(3)(i) auditor's report on internal financial controls makes such controls relevant but sets no amount.
+- Source: Companies Act 2013 s. 143(3)(i) read at summary level, 2026-12-22; no source for any threshold.
+- Confidence: C (builder's decision). Nothing waits on sign-off.
+- Built as: `ApprovalService`, `ApprovalGate`.

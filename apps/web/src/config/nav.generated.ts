@@ -112,7 +112,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Users & Roles","route":"/admin/users","edition":"B","features":["PLT-06","PLT-07"],"permission":"identity.user.view","also":["/admin/permissions","/admin/roles"],"live":true},
   {"group":"Administration","label":"Import Centre","route":"/admin/imports","edition":"B","features":["PLT-16","ADM-06"],"permission":"imports.job.view","live":true},
   {"group":"Administration","label":"Data Migration","route":"/admin/migration","edition":"B","features":["PLT-26"],"permission":"imports.job.view","live":true},
-  {"group":"Administration","label":"Approval Workflows","route":"/admin/approvals","edition":"B","features":["PLT-19"],"live":false},
+  {"group":"Administration","label":"Approval Workflows","route":"/admin/approvals","edition":"B","features":["PLT-19"],"permission":"approval.request.view","live":true},
   {"group":"Administration","label":"Audit Logs","route":"/admin/audit","edition":"B","features":["PLT-12"],"permission":"audit.log.view","live":true},
   {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"live":false},
   {"group":"Administration","label":"Subscriptions","route":"/admin/subscription","edition":"B","features":["PLT-14"],"permission":"subscription.plan.view","live":true},

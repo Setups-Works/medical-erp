@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -78,6 +79,7 @@ public class PurchaseOrderService {
     private final BranchAccess branchAccess;
     private final FinancialYearLookup years;
     private final NumberSeriesFacade numbers;
+    private final ApprovalGate approvals;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final PurchaseOrderProperties properties;
@@ -85,7 +87,8 @@ public class PurchaseOrderService {
 
     PurchaseOrderService(PurchaseOrderStore store, SupplierLookup suppliers, CatalogFacade catalog,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, PurchaseOrderProperties properties, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, PurchaseOrderProperties properties, Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.store = store;
         this.suppliers = suppliers;
         this.catalog = catalog;
@@ -251,6 +254,13 @@ public class PurchaseOrderService {
         }
         activeSupplier(tenantId, order.supplierId());
         UUID userId = TenantContext.userId().orElse(null);
+        // A big order needs a second person's approval first (PLT-19); the request is kept even though this call is refused.
+        ApprovalGate.Result gate = approvals.check("PURCHASE", id, order.docNo(), order.branchId(), order.subtotal(),
+                "Purchase order " + order.docNo() + " to " + order.supplierName() + ", ₹" + order.subtotal().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(), userId);
+        if (gate.outcome() == ApprovalGate.Outcome.PENDING) {
+            throw new MenoException(HttpStatus.CONFLICT, "PURCHASE_ORDER_APPROVAL_REQUIRED",
+                    "This order is above the approval limit. It was sent for approval and can be issued once it is approved.");
+        }
         store.markIssued(tenantId, id, userId, clock.instant());
         OrderDetail after = detail(tenantId, find(tenantId, id, false));
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PURCHASE_ORDER, id,

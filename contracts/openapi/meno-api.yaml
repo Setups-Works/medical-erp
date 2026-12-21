@@ -350,6 +350,9 @@ tags:
   name: Reorder
 - description: "How medicines are stored: temperature range and cold chain."
   name: Storage conditions
+- description: A second person approves a document above a value before it is acted
+    on.
+  name: Approvals
 - description: "Outlet requests for stock: raised by an outlet, put on a purchase\
     \ order or sent from a warehouse by head office."
   name: Indents
@@ -1820,6 +1823,286 @@ paths:
       summary: Change an alert rule
       tags:
       - Alert rules
+  /api/v1/approvals:
+    get:
+      description: "Needs approval.request.view. type (PURCHASE), status (PENDING,\
+        \ APPROVED, REJECTED, CANCELLED), q (document number or summary). counts per\
+        \ status follow the type."
+      operationId: listApprovals
+      parameters:
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalPage"
+          description: One page with counts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalPage"
+          description: "APPROVAL_TYPE_INVALID, APPROVAL_STATUS_INVALID"
+      summary: "Approval requests, waiting ones first"
+      tags:
+      - Approvals
+  /api/v1/approvals/options:
+    get:
+      description: Needs approval.request.view.
+      operationId: getApprovalOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalOptions"
+          description: Options
+      summary: "Approval types, their rules and what the person may do"
+      tags:
+      - Approvals
+  /api/v1/approvals/rules/{type}:
+    put:
+      description: "Needs approval.rule.manage. threshold is a decimal string (up\
+        \ to 2 decimals); a document strictly above it needs approval. If-Match =\
+        \ the rule's version (0 when none exists yet, as options says)."
+      operationId: setApprovalRule
+      parameters:
+      - in: path
+        name: type
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalRuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRuleView"
+          description: The rule
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRuleView"
+          description: APPROVAL_THRESHOLD_INVALID
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRuleView"
+          description: APPROVAL_TYPE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRuleView"
+          description: COMMON_VERSION_CONFLICT
+      summary: Switch an approval on or off and set the value above which it is needed
+      tags:
+      - Approvals
+  /api/v1/approvals/{id}:
+    get:
+      operationId: getApproval
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: The request; ETag = version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: APPROVAL_NOT_FOUND
+      summary: One request
+      tags:
+      - Approvals
+  /api/v1/approvals/{id}/approve:
+    post:
+      description: Needs approval.request.decide. Not your own request unless the
+        rule allows it. If-Match = version.
+      operationId: approveApproval
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalNoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: Approved
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: "APPROVAL_SELF_DECISION, COMMON_PERMISSION_DENIED"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: "APPROVAL_NOT_PENDING, COMMON_VERSION_CONFLICT"
+      summary: Approve a request
+      tags:
+      - Approvals
+  /api/v1/approvals/{id}/cancel:
+    post:
+      description: "The person who asked, or an approver. If-Match = version."
+      operationId: cancelApproval
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalNoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: Cancelled
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: "APPROVAL_NOT_PENDING, COMMON_VERSION_CONFLICT"
+      summary: Withdraw a request nobody has decided
+      tags:
+      - Approvals
+  /api/v1/approvals/{id}/reject:
+    post:
+      description: Needs approval.request.decide. The reason is 3 to 200 characters.
+        If-Match = version.
+      operationId: rejectApproval
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalNoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: Rejected
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: "APPROVAL_NOTE_REQUIRED, APPROVAL_NOTE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: APPROVAL_SELF_DECISION
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: "APPROVAL_NOT_PENDING, COMMON_VERSION_CONFLICT"
+      summary: Reject a request with a reason
+      tags:
+      - Approvals
   /api/v1/audit-events:
     get:
       description: "Filter by person, area of the product (module), kind of record,\
@@ -1919,6 +2202,7 @@ paths:
           - LEDGER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - APPROVAL
           - INDENT
           - STOCK_TRANSFER
           - PURCHASE_INVOICE
@@ -2162,6 +2446,7 @@ paths:
           - LEDGER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - APPROVAL
           - INDENT
           - STOCK_TRANSFER
           - PURCHASE_INVOICE
@@ -30601,6 +30886,151 @@ components:
           type: boolean
       required:
       - enabled
+    ApprovalDetail:
+      type: object
+      properties:
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        canDecide:
+          type: boolean
+        decidedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+        decisionNote:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        entityNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        requestedAt:
+          type: string
+          format: date-time
+        requestedBy:
+          type: string
+        requestedById:
+          type: string
+          format: uuid
+        status:
+          type: string
+        summary:
+          type: string
+        type:
+          type: string
+        typeLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ApprovalNoteRequest:
+      type: object
+      properties:
+        note:
+          type: string
+    ApprovalOptions:
+      type: object
+      properties:
+        canDecide:
+          type: boolean
+        canManageRules:
+          type: boolean
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovalRuleView"
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovalTypeView"
+    ApprovalPage:
+      type: object
+      properties:
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovalSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ApprovalRuleRequest:
+      type: object
+      properties:
+        allowSelfApproval:
+          type: boolean
+        enabled:
+          type: boolean
+        threshold:
+          type: string
+    ApprovalRuleView:
+      type: object
+      properties:
+        allowSelfApproval:
+          type: boolean
+        enabled:
+          type: boolean
+        label:
+          type: string
+        threshold:
+          type: string
+        type:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ApprovalSummary:
+      type: object
+      properties:
+        amount:
+          type: string
+        entityNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        requestedAt:
+          type: string
+          format: date-time
+        requestedBy:
+          type: string
+        status:
+          type: string
+        summary:
+          type: string
+        type:
+          type: string
+        typeLabel:
+          type: string
+    ApprovalTypeView:
+      type: object
+      properties:
+        amountBased:
+          type: boolean
+        code:
+          type: string
+        label:
+          type: string
     AssignRequest:
       type: object
       properties:

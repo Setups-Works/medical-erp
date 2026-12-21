@@ -121,7 +121,7 @@ Rules:
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
 | Administration | Import Centre | /admin/imports | B | PLT-16, ADM-06 |  |  | `imports.job.view` |
 | Administration | Data Migration | /admin/migration | B | PLT-26 |  |  | `imports.job.view` |
-| Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  |  |
+| Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  | `approval.request.view` |
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |
 | Administration | Subscriptions | /admin/subscription | B | PLT-14 |  |  | `subscription.plan.view` |

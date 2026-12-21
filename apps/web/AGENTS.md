@@ -303,3 +303,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Purchase payment entry (ACC-02)
 `/finance/payments/new?type=supplier[&supplier=id]` is `features/payment/components/NewPaymentScreen.tsx`: it opens the existing `RecordPaymentDialog` (allocation, cheque details, post-dated cheque tracking) straight away and returns to the payment list on close; `type=customer` goes to Customer receipts. No backend change: it reuses `/api/v1/supplier-payments`. Helper `supplierNewPaymentHref`.
+
+## Approvals (PLT-19)
+`/admin/approvals` and `/admin/approvals?type=purchase` are `features/approvals/components/ApprovalsScreen.tsx`: waiting requests first, open one to approve, reject (reason) or withdraw, and a rule card per approval (on / off, value above which, may the requester approve). Zod: `packages/validation/src/approval.ts`. The purchase order Issue dialog shows the API's "sent for approval" message. Mock switch `meno.mock.approvals` = `empty`.

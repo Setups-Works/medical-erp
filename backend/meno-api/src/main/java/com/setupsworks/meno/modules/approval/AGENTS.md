@@ -1,0 +1,9 @@
+# approval module
+
+Approval workflows (PLT-19, Nitheesh). A second person approves a document above a value before it is acted on.
+
+- `api.ApprovalGate.check(type, entityId, entityNo, branchId, amount, summary, requestedBy)` is what other modules call: `NOT_REQUIRED` (rule off or amount not above the threshold), `APPROVED` or `PENDING` (a request exists or was just made, in its own transaction so it survives the caller refusing). Purchase calls it when a purchase order is issued (amount = the order subtotal before GST) and refuses with 409 `PURCHASE_ORDER_APPROVAL_REQUIRED` while it is pending.
+- Tables: `approval_type` (config list; add a row for a new kind), `approval_rule` (per tenant: enabled, threshold, allow_self_approval; off until the owner sets it), `approval_request`.
+- `/api/v1/approvals`: `options`, list (type, status, search, counts, waiting first), get, `approve`, `reject` (reason 3 to 200), `cancel` (the requester or an approver), `PUT /rules/{type}` (If-Match; 0 while no rule exists). Needs `approval.request.view`; deciding `approval.request.decide`; rules `approval.rule.manage`. A person can't decide their own request unless the rule allows it (403 `APPROVAL_SELF_DECISION`). Approvers are told with an `APPROVAL_REQUEST` notice, the requester with `APPROVAL_DECISION`.
+- Builder's rules (confidence C, RESEARCHED_ANSWERS.md): strictly above the threshold needs approval; a rejected or withdrawn document makes a new request when issued again; an approval is not consumed (the order, immutable once issued, is simply issued).
+- Not built: the other kinds on PLT-19 (discount above limit, credit limit override, stock adjustment) and the pages `/sales/approvals` and `/admin/approvals?type=return`: each adds an `approval_type` row and calls the gate; approver levels by amount; approval by email or WhatsApp.

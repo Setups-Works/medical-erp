@@ -726,3 +726,9 @@ export type PartyRegistrationSummary = S["PartyRegistrationSummary"];
 export type PartyRegistrationDetail = S["PartyRegistrationDetail"];
 export type PartyRegistrationOptions = S["PartyRegistrationOptions"];
 export type PartyRegistrationPublicForm = S["PartyRegistrationPublicForm"];
+
+// Approval workflows (PLT-19)
+export type ApprovalSummary = S["ApprovalSummary"];
+export type ApprovalDetail = S["ApprovalDetail"];
+export type ApprovalOptions = S["ApprovalOptions"];
+export type ApprovalRuleView = S["ApprovalRuleView"];
