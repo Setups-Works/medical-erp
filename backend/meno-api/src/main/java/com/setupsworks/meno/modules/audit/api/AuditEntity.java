@@ -40,6 +40,7 @@ public enum AuditEntity {
     SUPPLIER("Supplier"),
     PURCHASE_INBOX("Purchase inbox"),
     CUSTOMER("Customer"),
+    PARTY_REGISTRATION("Party registration link"),
     CUSTOMER_GROUP("Customer group"),
     CUSTOMER_CREDIT("Customer credit"),
     PRICE_LIST("Price list"),

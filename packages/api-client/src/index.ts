@@ -720,3 +720,9 @@ export type IndentConsolidatedItem = S["IndentConsolidatedItem"];
 export type IndentOutletQty = S["IndentOutletBreakdown"];
 export type IndentOutletStatus = S["IndentOutletStatus"];
 export type StockTransferDetail = S["StockTransferDetail"];
+
+// Party registration links (PTY-33)
+export type PartyRegistrationSummary = S["PartyRegistrationSummary"];
+export type PartyRegistrationDetail = S["PartyRegistrationDetail"];
+export type PartyRegistrationOptions = S["PartyRegistrationOptions"];
+export type PartyRegistrationPublicForm = S["PartyRegistrationPublicForm"];

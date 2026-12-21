@@ -356,6 +356,11 @@ meno:
       refill-min-purchases: ${MENO_CRM_HISTORY_REFILL_MIN_PURCHASES:2}
       refill-top: ${MENO_CRM_HISTORY_REFILL_TOP:10}
   party:
+    # Party self-registration links (PTY-33): how long a link works, the web page it opens (the token is appended), links per page.
+    registration:
+      ttl: ${MENO_PARTY_REGISTRATION_TTL:14d}
+      link-base: ${MENO_PARTY_REGISTRATION_LINK_BASE:http://localhost:3000/register/?token=}
+      page-size: ${MENO_PARTY_REGISTRATION_PAGE_SIZE:25}
     # Supplier ledger (PTY-06): upper edges, in days past due, of the ageing buckets (30,60,90 = Not yet due, 1 to 30,
     # 31 to 60, 61 to 90, over 90) and the longest From-To period one request may ask for. Builder's choice, to confirm.
     ledger:

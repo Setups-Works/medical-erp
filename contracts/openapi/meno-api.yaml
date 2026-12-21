@@ -355,6 +355,9 @@ tags:
   name: Indents
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
+- description: Send a link; the retailer or customer fills their details; staff approve
+    before the party exists.
+  name: Party registration links
 - description: "The business's own details, changed after set-up."
   name: Company profile
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
@@ -1906,6 +1909,7 @@ paths:
           - SUPPLIER
           - PURCHASE_INBOX
           - CUSTOMER
+          - PARTY_REGISTRATION
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
           - PRICE_LIST
@@ -2148,6 +2152,7 @@ paths:
           - SUPPLIER
           - PURCHASE_INBOX
           - CUSTOMER
+          - PARTY_REGISTRATION
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
           - PRICE_LIST
@@ -15524,6 +15529,249 @@ paths:
       summary: Option lists of the supplier and customer forms
       tags:
       - Party options
+  /api/v1/party-registrations:
+    get:
+      description: "Needs party.registration.view. status: SENT, PENDING (submitted,\
+        \ waiting for review), APPROVED, REJECTED, REVOKED or EXPIRED. counts are\
+        \ per status."
+      operationId: listPartyRegistrations
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationPage"
+          description: One page with counts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationPage"
+          description: PARTY_REGISTRATION_STATUS_INVALID
+      summary: "Registration links, newest first"
+      tags:
+      - Party registration links
+    post:
+      description: Needs party.registration.manage. The link is in the answer and
+        is never shown again (only its hash is kept). If an email address is given
+        and mail is set up it is also emailed (emailed tells which). kind (a customer
+        type) is optional and fixes the type on the form.
+      operationId: createPartyRegistration
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyRegistrationNew"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationCreated"
+          description: Made; the link is in the body
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationCreated"
+          description: "PARTY_REGISTRATION_INVALID, PARTY_REGISTRATION_EMAIL_INVALID,\
+            \ PARTY_REGISTRATION_KIND_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationCreated"
+          description: COMMON_PERMISSION_DENIED
+      summary: Make a registration link
+      tags:
+      - Party registration links
+  /api/v1/party-registrations/options:
+    get:
+      operationId: getPartyRegistrationOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Customer types for a link and what the person may do
+      tags:
+      - Party registration links
+  /api/v1/party-registrations/{id}:
+    get:
+      operationId: getPartyRegistration
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationDetail"
+          description: The registration; ETag = version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationDetail"
+          description: PARTY_REGISTRATION_NOT_FOUND
+      summary: One link with what the party submitted
+      tags:
+      - Party registration links
+  /api/v1/party-registrations/{id}/approve:
+    post:
+      description: "Needs party.registration.manage and party.customer.create. Creates\
+        \ the customer through the Add customer path, so its rules decide (a bad GSTIN\
+        \ or a duplicate is refused with that page's error and the submission stays\
+        \ pending). If-Match = version."
+      operationId: approvePartyRegistration
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationDetail"
+          description: Approved; partyId is the new customer
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationDetail"
+          description: "PARTY_REGISTRATION_NOT_PENDING, COMMON_VERSION_CONFLICT, and\
+            \ the Add customer conflicts"
+      summary: "Approve a submission: the customer is created"
+      tags:
+      - Party registration links
+  /api/v1/party-registrations/{id}/reject:
+    post:
+      description: If-Match = version. The reason is 3 to 200 characters.
+      operationId: rejectPartyRegistration
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyRegistrationReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationDetail"
+          description: Rejected
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationDetail"
+          description: PARTY_REGISTRATION_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationDetail"
+          description: "PARTY_REGISTRATION_NOT_PENDING, COMMON_VERSION_CONFLICT"
+      summary: Reject a submission with a reason
+      tags:
+      - Party registration links
+  /api/v1/party-registrations/{id}/revoke:
+    post:
+      description: "A link nobody has submitted through, or a submission not yet reviewed.\
+        \ If-Match = version."
+      operationId: revokePartyRegistration
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationDetail"
+          description: Revoked
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationDetail"
+          description: "PARTY_REGISTRATION_NOT_OPEN, COMMON_VERSION_CONFLICT"
+      summary: Switch a link off
+      tags:
+      - Party registration links
   /api/v1/party-role-links:
     post:
       operationId: createPartyRoleLink
@@ -18549,6 +18797,60 @@ paths:
       summary: Check a printed invoice from its QR code
       tags:
       - Sales invoices
+  /api/v1/public/party-registration/{token}:
+    get:
+      description: "Business name, who the link is for, a fixed customer type if any,\
+        \ and the option lists. Every reason a link doesn't work is the same 404."
+      operationId: getPublicPartyRegistrationForm
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationPublicForm"
+          description: The form
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRegistrationPublicForm"
+          description: "PARTY_REGISTRATION_LINK_INVALID (unknown, used, revoked or\
+            \ expired)"
+      summary: The party's form (no sign-in; the link token is the key)
+      tags:
+      - Party registration links
+    post:
+      description: Same body and field rules as Add customer. The details wait for
+        staff approval; nothing is created yet.
+      operationId: submitPublicPartyRegistration
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyCreateRequest"
+        required: true
+      responses:
+        "204":
+          description: Received
+        "400":
+          description: "Field errors, PARTY_REGISTRATION_INVALID"
+        "404":
+          description: PARTY_REGISTRATION_LINK_INVALID
+      summary: The party submits its details (once per link)
+      tags:
+      - Party registration links
   /api/v1/public/purchase-inbox/mail:
     post:
       description: "multipart: email = the raw MIME message; recipient (optional).\
@@ -42524,6 +42826,150 @@ components:
         rateMode:
           type: string
         registrationType:
+          type: string
+    PartyRegistrationCreated:
+      type: object
+      properties:
+        emailed:
+          type: boolean
+        link:
+          type: string
+        registration:
+          $ref: "#/components/schemas/PartyRegistrationDetail"
+    PartyRegistrationDetail:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        note:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        recipientEmail:
+          type: string
+        recipientName:
+          type: string
+        rejectReason:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        submitted:
+          $ref: "#/components/schemas/PartyCreateRequest"
+        submittedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    PartyRegistrationNew:
+      type: object
+      properties:
+        kind:
+          type: string
+        note:
+          type: string
+        recipientEmail:
+          type: string
+        recipientName:
+          type: string
+    PartyRegistrationOptions:
+      type: object
+      properties:
+        canApprove:
+          type: boolean
+        canManage:
+          type: boolean
+        emailAvailable:
+          type: boolean
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        ttlDays:
+          type: integer
+          format: int32
+    PartyRegistrationPage:
+      type: object
+      properties:
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyRegistrationSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PartyRegistrationPublicForm:
+      type: object
+      properties:
+        business:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        kind:
+          type: string
+        options:
+          $ref: "#/components/schemas/PartyOptions"
+        recipientName:
+          type: string
+    PartyRegistrationReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    PartyRegistrationSummary:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        recipientEmail:
+          type: string
+        recipientName:
+          type: string
+        status:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        submittedGstin:
+          type: string
+        submittedName:
           type: string
     PartyReminderRequest:
       type: object
