@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.UUID;
 
@@ -55,7 +54,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class CeilingPriceIntegrationTest {
 
     private static final String URL = "/api/v1/compliance/ceiling-prices";
-    private static final LocalDate TODAY = LocalDate.now(ZoneOffset.UTC);
+    private static final LocalDate TODAY = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
 
     @Autowired
     MockMvc mvc;

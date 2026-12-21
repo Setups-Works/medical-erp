@@ -44,6 +44,9 @@ public class RestrictedAlertService {
     private final CeilingPriceStore ceilings;
     private final RestrictedAlertProperties props;
     private final PermissionChecker permissions;
+    /** The business day is India's, so a ceiling that ended yesterday is gone after midnight IST, not after midnight UTC. */
+    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Kolkata");
+
     private final Clock clock;
 
     RestrictedAlertService(CatalogFacade catalog, BannedDrugStore banned, CeilingPriceStore ceilings,
@@ -183,7 +186,7 @@ public class RestrictedAlertService {
     }
 
     private LocalDate today() {
-        return LocalDate.now(clock);
+        return LocalDate.now(clock.withZone(BUSINESS_ZONE));
     }
 
     private RestrictedAlertSummary summary(Map<String, ScheduleRule> byCode, List<UUID> bannedIds) {
