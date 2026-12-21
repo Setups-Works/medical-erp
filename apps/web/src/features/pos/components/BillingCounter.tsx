@@ -121,6 +121,14 @@ export function BillingCounter({ branchId, options, columns }: { branchId: strin
         <PosSearch
           ref={search}
           branchId={branchId}
+          onPickBundle={(bundle) => {
+            // A kit adds one line per component (first-expiry batch), so stock comes off the components and each is taxed as itself (CAT-26).
+            const added: CartLine[] = (bundle.parts ?? []).flatMap((p) => {
+              const batch = p.item?.batches?.[0];
+              return batch && p.item ? [{ key: crypto.randomUUID(), item: p.item, batch, qty: p.qty ?? "1", loose: false, discountPct: "", fefoReason: "", bundle: bundle.name }] : [];
+            });
+            if (added.length > 0) change([...lines, ...added]);
+          }}
           onPick={({ item, batch }) => {
             const existing = lines.find((l) => l.batch.id === batch.id && !l.loose && /^\d+$/.test(l.qty));
             if (existing) update(existing.key, { qty: String(Number(existing.qty) + 1) });

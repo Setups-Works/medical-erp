@@ -231,6 +231,53 @@ class PosBillIntegrationTest {
         get(other.bearer(), "/api/v1/approvals/" + id).andExpect(status().isNotFound());
     }
 
+    /** CAT-26: a bundle is found at the counter, adding it adds one line per component and stock comes off the components. */
+    @Test
+    void aBundleIsFoundAtTheCounterAndSellingItTakesStockFromItsComponents() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posbundle", "pos-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "posbundle2", "pos-terms");
+        Shop shop = shop(owner);
+        Shop theirs = shop(other);
+        UUID dressing = Uuids.v7();
+        UUID dressingBatch = Uuids.v7();
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            jdbc.update("""
+                    insert into item (id, tenant_id, name, composition, hsn_code, pack_type, pack_quantity, pack_label, is_active, created_at, updated_at)
+                    values (?, ?, 'Dressing Pad', 'Cotton', '30049099', 'STRIP', 1, 'Pad', true, now(), now())""", dressing, owner.tenantId());
+            jdbc.update("""
+                    insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, status, created_at, updated_at)
+                    values (?, ?, ?, ?, 'DRESS1', current_date + 300, 20, 'ACTIVE', now(), now())""", dressingBatch, owner.tenantId(), shop.branch(), dressing);
+            jdbc.update("insert into stock_balance (batch_id, tenant_id, branch_id, qty, created_at, updated_at) values (?, ?, ?, 3, now(), now())",
+                    dressingBatch, owner.tenantId(), shop.branch());
+            return null;
+        });
+        send(owner.bearer(), "/api/v1/item-bundles", "{\"name\":\"Fever care kit\",\"code\":\"KIT1\",\"active\":true,\"components\":[{\"itemId\":\"" + shop.item()
+                + "\",\"qty\":\"2\"},{\"itemId\":\"" + dressing + "\",\"qty\":\"1\"}]}", UUID.randomUUID()).andExpect(status().isCreated());
+
+        String found = get(owner.bearer(), "/api/v1/pos/items?q=fever care&branchId=" + shop.branch()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bundles.length()").value(1)).andExpect(jsonPath("$.bundles[0].name").value("Fever care kit"))
+                .andExpect(jsonPath("$.bundles[0].sellable").value(true)).andExpect(jsonPath("$.bundles[0].parts.length()").value(2))
+                .andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(found, "$.bundles[0].parts[0].qty")).isEqualTo("2");
+        get(owner.bearer(), "/api/v1/pos/items?q=KIT1&branchId=" + shop.branch()).andExpect(jsonPath("$.bundles[0].barcodeMatch").value(true));
+        // Another business never finds it.
+        get(other.bearer(), "/api/v1/pos/items?q=fever care&branchId=" + theirs.branch()).andExpect(jsonPath("$.bundles.length()").value(0));
+
+        // The bill carries the components (what the counter adds for a kit): 2 packs of Feverfix and 1 Dressing Pad.
+        String lines = "{\"itemId\":\"" + shop.item() + "\",\"batchId\":\"" + shop.early() + "\",\"qty\":\"2\"},"
+                + "{\"itemId\":\"" + dressing + "\",\"batchId\":\"" + dressingBatch + "\",\"qty\":\"1\"}";
+        send(owner.bearer(), BILLS, "{\"lines\":[" + lines + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"9000\"}]}", UUID.randomUUID()).andExpect(status().isCreated());
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("8");
+        assertThat(onHand(owner, dressingBatch)).isEqualByComparingTo("2");
+
+        // A component with no stock left makes the kit unsellable (not hidden).
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update stock_balance set qty = 0 where batch_id = ?", dressingBatch));
+        get(owner.bearer(), "/api/v1/pos/items?q=fever care&branchId=" + shop.branch()).andExpect(jsonPath("$.bundles[0].sellable").value(false));
+        // An inactive bundle isn't offered.
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update item_bundle set is_active = false"));
+        get(owner.bearer(), "/api/v1/pos/items?q=fever care&branchId=" + shop.branch()).andExpect(jsonPath("$.bundles.length()").value(0));
+    }
+
     @Test
     void anotherBusinessAndAPersonWithoutThePermissionAreRefused() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "posiso", "pos-terms");

@@ -17,4 +17,15 @@ public interface BillingItems {
     List<Item> search(UUID tenantId, String text, int limit);
 
     List<Item> find(UUID tenantId, Collection<UUID> itemIds);
+
+    /** A component of a bundle: the medicine and how many of its packs go into one bundle (CAT-26). */
+    record BundlePart(UUID itemId, BigDecimal qty) {
+    }
+
+    /** An active bundle / kit whose components are all active, not discontinued medicines. {@code barcodeMatch}: the text was its exact barcode or code. */
+    record Bundle(UUID id, String code, String name, boolean barcodeMatch, java.util.List<BundlePart> parts) {
+    }
+
+    /** Active bundles matching the name, code or barcode (CAT-26): billing adds one line per component, so stock comes off the components. */
+    List<Bundle> searchBundles(UUID tenantId, String text, int limit);
 }

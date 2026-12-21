@@ -63,6 +63,39 @@ class BillingItemQueries implements BillingItems {
                 BillingItemQueries::item);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Bundle> searchBundles(UUID tenantId, String text, int limit) {
+        String q = text.toLowerCase(Locale.ROOT);
+        String escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId).addValue("q", q)
+                .addValue("pattern", "%" + escaped + "%").addValue("limit", limit);
+        // Only a bundle whose every component can still be sold is offered.
+        record Head(UUID id, String code, String name, boolean exact) {
+        }
+        List<Head> heads = jdbc.query("""
+                select b.id, b.code, b.name, (lower(coalesce(b.barcode, '')) = :q or lower(coalesce(b.code, '')) = :q) as exact
+                  from item_bundle b
+                 where b.tenant_id = :tenantId and b.is_active
+                   and (lower(b.name) like :pattern escape '\\' or lower(coalesce(b.code, '')) like :pattern escape '\\'
+                        or lower(coalesce(b.barcode, '')) = :q)
+                   and not exists (select 1 from item_bundle_line l join item i on i.id = l.item_id and i.tenant_id = l.tenant_id
+                                    where l.bundle_id = b.id and l.tenant_id = b.tenant_id and (not i.is_active or i.discontinued_at is not null))
+                 order by exact desc, lower(b.name), b.id limit :limit""", p,
+                (rs, n) -> new Head(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"), rs.getBoolean("exact")));
+        if (heads.isEmpty()) {
+            return List.of();
+        }
+        java.util.Map<UUID, List<BundlePart>> parts = new java.util.HashMap<>();
+        jdbc.query("select bundle_id, item_id, qty from item_bundle_line where tenant_id = :tenantId and bundle_id in (:ids) order by line_no",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("ids", heads.stream().map(Head::id).toList()),
+                rs -> {
+                    parts.computeIfAbsent(rs.getObject("bundle_id", UUID.class), k -> new java.util.ArrayList<>())
+                            .add(new BundlePart(rs.getObject("item_id", UUID.class), rs.getBigDecimal("qty")));
+                });
+        return heads.stream().map(h -> new Bundle(h.id(), h.code(), h.name(), h.exact(), parts.getOrDefault(h.id(), List.of()))).toList();
+    }
+
     private static Item item(ResultSet rs, int n) throws SQLException {
         return new Item(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
                 rs.getString("generic_name"), rs.getString("composition"), rs.getString("manufacturer_name"),
