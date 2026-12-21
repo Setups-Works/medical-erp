@@ -74,3 +74,5 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Availability: EMAIL = `EmailSettingService.canSend(ALERTS)` (business switched alert email on AND MENO has a mail server); SMS = `SmsSender.enabled()`; WHATSAPP = never (no provider; the page says so, nothing is faked).
 - `InAppNotifier.notify` now also fans out after commit (`NotificationChannelService.fanOut`): to a person who opted in (own row or any role's row) on an available channel, using the email / mobile on their profile (`RecipientRoles.contactOf`, answered by identity). Failures are logged, never thrown. Only title (and body) are sent; no patient data.
 - Rules (builder's, Prakalya to confirm): all three channels opt-in (default off); a person gets a channel if their own row or any of their roles' rows exists; in-app stays the base channel and its switch (`notification_mute`) still silences the alert completely.
+
+- `EmailSender.OutgoingEmail` may carry `attachments` (`EmailSender.Attachment`: name, content type, bytes); `SmtpEmailSender` then sends a multipart message. Used by account statements (PTY-13). Keep attachments small.

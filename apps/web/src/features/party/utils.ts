@@ -38,6 +38,10 @@ export const supplierPurchasesHref = (id: string) => `/masters/suppliers/purchas
 /** Where to open a supplier's ledger (same static-export reason as the details page; PAGES.md route /masters/suppliers/[id]/ledger). */
 export const supplierLedgerHref = (id: string) => `/masters/suppliers/ledger/?id=${encodeURIComponent(id)}`;
 
+/** Where to open a statement (PTY-13); the page is a query parameter (?id=) so it suits the static export. */
+export const customerStatementHref = (id: string) => `/masters/customers/statement/?id=${encodeURIComponent(id)}`;
+export const supplierStatementHref = (id: string) => `/masters/suppliers/statement/?id=${encodeURIComponent(id)}`;
+
 /** Where to open a customer's ledger (same static-export reason as the details page; PAGES.md route /masters/customers/[id]/ledger). */
 export const customerLedgerHref = (id: string) => `/masters/customers/ledger/?id=${encodeURIComponent(id)}`;
 

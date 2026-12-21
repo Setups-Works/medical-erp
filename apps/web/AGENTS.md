@@ -291,3 +291,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Finance ledgers (PTY-06)
 `/finance/ledgers/customers` (Customer ledger, receivables) and `/finance/ledgers/suppliers` (Supplier ledger, payables) are `features/party/components/PartyBalancesScreen.tsx` on `GET /api/v1/finance/ledgers/{customers|suppliers}`: search, as-of date, only-overdue, ageing totals, a row per party linking to its Outstanding page and (with `party.ledger.view`) its Ledger. Mock switch `meno.mock.balances` = `empty`.
+
+## Account statements (PTY-13)
+`/masters/customers/statement?id=` and `/masters/suppliers/statement?id=` are `features/party/components/StatementScreen.tsx`: period filter, summary from the ledger, Download PDF (`api.download`), Send by Email / WhatsApp with the reason shown when a channel is blocked, and the list of past sends. Linked from the party details pages ("Statement"). Mock switch `meno.mock.statement` = `optin` | `nomail`.

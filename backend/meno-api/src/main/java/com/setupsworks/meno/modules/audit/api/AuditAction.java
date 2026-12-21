@@ -32,6 +32,7 @@ public enum AuditAction {
     PRINT("Printed"),
     CLEAR("Marked cleared"),
     REVERSE("Reversed"),
+    SEND("Sent"),
     DELETE("Removed");
 
     private final String label;
