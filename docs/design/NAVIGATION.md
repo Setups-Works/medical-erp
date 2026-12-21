@@ -104,6 +104,7 @@ Rules:
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  |  |
 | Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  | `reporting.purchase.view` |
 | Reports | Stock Reports | /reports/stock | B | RPT-04, INV-13 |  |  | `inventory.stock.view` |
+| Reports | Dead Stock Report | /reports/dead-stock | B | INV-13 |  |  | `inventory.nonmoving.view` |
 | Reports | Expiry Reports | /reports/expiry | B | RPT-05 |  |  | `inventory.stock.view` |
 | Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  |  |
 | Reports | GST Reports | /reports/gst | B | GST-03, GST-04, GST-05, RPT-08 |  |  |  |
