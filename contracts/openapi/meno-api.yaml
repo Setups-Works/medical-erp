@@ -197,6 +197,11 @@ tags:
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
   name: Units
+- description: "The goods of a confirmed sales order packed into parcels, handed to\
+    \ a transporter and acknowledged. Not a tax document and no stock moves. Status:\
+    \ PACKED, DISPATCHED, DELIVERED, CANCELLED. Quantities are decimal text with 3\
+    \ decimals."
+  name: Delivery challans
 - description: "The movement ledger of a period, newest first."
   name: Stock movements
 - description: "Barcodes of the medicines: search, scan lookup and the kinds."
@@ -772,7 +777,7 @@ paths:
   /api/v1/accounting/party-adjustments:
     get:
       description: Up to 200. Needs accounting.adjustment.view.
-      operationId: list_16
+      operationId: list_17
       parameters:
       - in: query
         name: kind
@@ -908,7 +913,7 @@ paths:
       - Party adjustments
   /api/v1/accounting/party-adjustments/{id}:
     get:
-      operationId: get_18
+      operationId: get_19
       parameters:
       - in: path
         name: id
@@ -1935,6 +1940,7 @@ paths:
           - CEILING_PRICE
           - SALES_INVOICE
           - SALES_ORDER
+          - DELIVERY_CHALLAN
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
@@ -2171,6 +2177,7 @@ paths:
           - CEILING_PRICE
           - SALES_INVOICE
           - SALES_ORDER
+          - DELIVERY_CHALLAN
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
@@ -2678,7 +2685,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_16
+      operationId: options_17
       responses:
         "200":
           content:
@@ -3759,7 +3766,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_11
+      operationId: create_12
       requestBody:
         content:
           application/json:
@@ -3847,7 +3854,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_17
+      operationId: get_18
       parameters:
       - in: path
         name: id
@@ -4162,7 +4169,7 @@ paths:
     get:
       description: "Business types, branch counts, catalogue sizes, current software\
         \ and languages, from the platform lists."
-      operationId: options_15
+      operationId: options_16
       responses:
         "200":
           content:
@@ -5643,7 +5650,7 @@ paths:
         \ optional): status, claimType, customerId, branchId, q (claim number, credit\
         \ note number, bill number or customer name, 2+ characters), from / to (claim\
         \ date, inclusive). Needs returns.customerclaim.view."
-      operationId: list_11
+      operationId: list_12
       parameters:
       - in: query
         name: status
@@ -5741,7 +5748,7 @@ paths:
         \ sum. Nothing moves in stock. Send an Idempotency-Key (UUID): repeating the\
         \ request with the same key returns the same claim (200) instead of a second\
         \ one."
-      operationId: create_10
+      operationId: create_11
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -5812,7 +5819,7 @@ paths:
     get:
       description: "The branches the signed-in person may record a claim at, the claim\
         \ types, the limits and the statuses. Needs returns.customerclaim.manage."
-      operationId: options_14
+      operationId: options_15
       responses:
         "200":
           content:
@@ -5833,7 +5840,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to change the claim.
         Needs returns.customerclaim.view.
-      operationId: get_16
+      operationId: get_17
       parameters:
       - in: path
         name: id
@@ -5868,7 +5875,7 @@ paths:
       description: OPEN to CANCELLED with a reason (1 to 200 characters). If-Match
         = the version. The claim stays on record and can't be changed again. Needs
         returns.customerclaim.manage.
-      operationId: cancel_7
+      operationId: cancel_8
       parameters:
       - in: path
         name: id
@@ -7487,6 +7494,523 @@ paths:
         \ and top customers"
       tags:
       - Wholesale dashboard
+  /api/v1/delivery-challans:
+    get:
+      description: "Challans of every branch of the tenant, newest first. Filters\
+        \ (all optional): status, customerId, branchId, orderId, q (challan number,\
+        \ order number, customer name or L.R. number, 2+ characters), from / to (challan\
+        \ date, inclusive). Needs sales.challan.view."
+      operationId: list_11
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: orderId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanPage"
+          description: One page of challans
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanPage"
+          description: "SALES_SEARCH_TOO_SHORT, SALES_CHALLAN_STATUS_INVALID, SALES_CHALLAN_DATE_RANGE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Delivery challans (page envelope)
+      tags:
+      - Delivery challans
+    post:
+      description: "Needs sales.challan.manage. The order must be CONFIRMED and at\
+        \ a branch the person works at. Per line, quantity (above 0, below 100000)\
+        \ and free quantity may not pass what is left on the order after the live\
+        \ challans. Takes the next number of the order's branch's Delivery challan\
+        \ series for the financial year of today, in the same transaction. Send an\
+        \ Idempotency-Key (UUID): repeating the request with the same key returns\
+        \ the same challan (200)."
+      operationId: create_10
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same create
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChallanCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "Field errors, SALES_CHALLAN_LINES_REQUIRED, SALES_CHALLAN_TOO_MANY_LINES,\
+            \ SALES_CHALLAN_PARCELS_INVALID, SALES_ORDER_QTY_INVALID, SALES_ORDER_FREE_QTY_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "SALES_ORDER_NOT_FOUND, SALES_CHALLAN_LINE_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "TENANCY_NUMBER_SERIES_MISSING (no Delivery challan series\
+            \ for the branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "SALES_CHALLAN_ORDER_NOT_CONFIRMED, SALES_CHALLAN_BRANCH_INVALID,\
+            \ SALES_CHALLAN_QTY_EXCEEDS_ORDER, SALES_CHALLAN_DUPLICATE_LINE, SALES_CHALLAN_NO_FINANCIAL_YEAR,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Pack a confirmed order into a delivery challan
+      tags:
+      - Delivery challans
+  /api/v1/delivery-challans/options:
+    get:
+      description: "The branches the person works at, the limits (lines, parcels,\
+        \ notes, reason) and the statuses. Needs sales.challan.manage."
+      operationId: options_14
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the pack and dispatch screens need
+      tags:
+      - Delivery challans
+  /api/v1/delivery-challans/pending/{orderId}:
+    get:
+      description: "Every order line with the quantity and free quantity ordered,\
+        \ already on live (not cancelled) challans, and left. Also the backorder view\
+        \ of a partly packed order. Needs sales.challan.manage."
+      operationId: pending
+      parameters:
+      - in: path
+        name: orderId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanPending"
+          description: The order's lines
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanPending"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanPending"
+          description: SALES_ORDER_NOT_FOUND (also another tenant's order)
+      summary: What is left to pack on a sales order
+      tags:
+      - Delivery challans
+  /api/v1/delivery-challans/{id}:
+    get:
+      description: "ETag = the version; send it back in If-Match to dispatch, deliver\
+        \ or cancel. Needs sales.challan.view."
+      operationId: get_16
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: The challan
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: SALES_CHALLAN_NOT_FOUND (also another tenant's challan)
+      summary: One delivery challan with its lines
+      tags:
+      - Delivery challans
+  /api/v1/delivery-challans/{id}/cancel:
+    post:
+      description: PACKED to CANCELLED with a reason (1 to 200 characters); its quantities
+        go back to the order. A dispatched challan can't be cancelled. If-Match =
+        the version. Needs sales.challan.manage.
+      operationId: cancel_7
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChallanCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: Cancelled; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "SALES_CHALLAN_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: SALES_CHALLAN_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_CANCELLABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel a packed challan
+      tags:
+      - Delivery challans
+  /api/v1/delivery-challans/{id}/deliver:
+    post:
+      description: DISPATCHED to DELIVERED with who received the parcels (1 to 100
+        characters). If-Match = the version. Needs sales.challan.manage.
+      operationId: deliver
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChallanDeliverRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: Delivered; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "SALES_CHALLAN_RECEIVED_BY_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: SALES_CHALLAN_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_DISPATCHED"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Mark a dispatched challan delivered
+      tags:
+      - Delivery challans
+  /api/v1/delivery-challans/{id}/dispatch:
+    post:
+      description: "PACKED to DISPATCHED. Transporter, vehicle number, L.R. number\
+        \ and L.R. date are all optional (own delivery needs none); an L.R. date needs\
+        \ an L.R. number and is not before the challan date. If-Match = the version.\
+        \ Needs sales.challan.manage."
+      operationId: dispatch
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChallanDispatchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: Dispatched; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "SALES_CHALLAN_VEHICLE_INVALID, SALES_CHALLAN_LR_INVALID, SALES_CHALLAN_LR_DATE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: SALES_CHALLAN_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_PACKED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: SALES_CHALLAN_TRANSPORTER_INVALID
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Dispatch a packed challan
+      tags:
+      - Delivery challans
+  /api/v1/delivery-challans/{id}/lr:
+    post:
+      description: The L.R. number often arrives after the lorry has left. Only while
+        DISPATCHED. If-Match = the version. Needs sales.challan.manage.
+      operationId: lr
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChallanLrRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: Updated; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "SALES_CHALLAN_LR_INVALID, SALES_CHALLAN_LR_DATE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: SALES_CHALLAN_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_DISPATCHED"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChallanDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Add or correct the L.R. number of a dispatched challan
+      tags:
+      - Delivery challans
   /api/v1/doctors:
     get:
       description: "q (2+ characters) finds names, registration numbers, clinics and\
@@ -17130,7 +17654,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_15
+      operationId: list_16
       parameters:
       - in: query
         name: status
@@ -20223,7 +20747,7 @@ paths:
         \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
         \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
         \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
-      operationId: list_14
+      operationId: list_15
       parameters:
       - in: query
         name: status
@@ -20403,7 +20927,7 @@ paths:
         \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
         \ on the page; none is built yet so each says available false with a reason.\
         \ Needs returns.creditnote.view."
-      operationId: list_13
+      operationId: list_14
       parameters:
       - in: query
         name: q
@@ -23227,7 +23751,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_12
+      operationId: list_13
       parameters:
       - in: query
         name: q
@@ -33158,6 +33682,347 @@ components:
         validityDays:
           type: integer
           format: int32
+    DeliveryChallanBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    DeliveryChallanCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    DeliveryChallanCreateRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryChallanLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        orderId:
+          type: string
+          format: uuid
+        parcels:
+          type: integer
+          format: int32
+          description: Number of parcels (cases)
+          maximum: 999
+          minimum: 1
+      required:
+      - lines
+      - orderId
+      - parcels
+    DeliveryChallanCustomer:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    DeliveryChallanDeliverRequest:
+      type: object
+      properties:
+        receivedBy:
+          type: string
+          maxLength: 100
+          minLength: 1
+      required:
+      - receivedBy
+    DeliveryChallanDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        customer:
+          $ref: "#/components/schemas/DeliveryChallanCustomer"
+        deliveredAt:
+          type: string
+          format: date-time
+        dispatchedAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryChallanLine"
+        lrDate:
+          type: string
+          format: date
+        lrNo:
+          type: string
+        notes:
+          type: string
+        orderId:
+          type: string
+          format: uuid
+        orderNo:
+          type: string
+        packedAt:
+          type: string
+          format: date-time
+        parcels:
+          type: integer
+          format: int32
+        receivedBy:
+          type: string
+        status:
+          type: string
+        transporterId:
+          type: string
+          format: uuid
+        transporterName:
+          type: string
+        vehicleNo:
+          type: string
+        version:
+          type: integer
+          format: int64
+    DeliveryChallanDispatchRequest:
+      type: object
+      properties:
+        lrDate:
+          type: string
+          format: date
+          description: Not before the challan date
+        lrNo:
+          type: string
+          maxLength: 30
+          minLength: 0
+        transporterId:
+          type: string
+          format: uuid
+          description: A transporter of the master; leave out for own delivery
+        vehicleNo:
+          type: string
+          description: "Vehicle number, e.g. TN 09 AB 1234"
+          maxLength: 20
+          minLength: 0
+    DeliveryChallanLine:
+      type: object
+      properties:
+        freeQty:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        orderLineId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+    DeliveryChallanLineRequest:
+      type: object
+      properties:
+        freeQty:
+          type: string
+          description: "Free quantity, decimal text; leave out for none"
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        orderLineId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          description: "Decimal text, e.g. \"10\" or \"2.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+      required:
+      - orderLineId
+      - qty
+    DeliveryChallanLrRequest:
+      type: object
+      properties:
+        lrDate:
+          type: string
+          format: date
+          description: Not before the challan date
+        lrNo:
+          type: string
+          maxLength: 30
+          minLength: 1
+      required:
+      - lrNo
+    DeliveryChallanOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryChallanBranchOption"
+        maxLines:
+          type: integer
+          format: int32
+        maxParcels:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        reasonMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+    DeliveryChallanPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryChallanSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DeliveryChallanPending:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryChallanPendingLine"
+        orderId:
+          type: string
+          format: uuid
+        orderNo:
+          type: string
+        orderStatus:
+          type: string
+    DeliveryChallanPendingLine:
+      type: object
+      properties:
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        left:
+          type: string
+        leftFree:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        orderLineId:
+          type: string
+          format: uuid
+        ordered:
+          type: string
+        orderedFree:
+          type: string
+        packed:
+          type: string
+        packedFree:
+          type: string
+    DeliveryChallanSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        deliveredAt:
+          type: string
+          format: date-time
+        dispatchedAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        lrNo:
+          type: string
+        orderId:
+          type: string
+          format: uuid
+        orderNo:
+          type: string
+        parcels:
+          type: integer
+          format: int32
+        status:
+          type: string
+        transporterName:
+          type: string
+        vehicleNo:
+          type: string
+        version:
+          type: integer
+          format: int64
     DesktopRelease:
       type: object
       properties:

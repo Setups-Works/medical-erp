@@ -95,6 +95,7 @@ public enum AuditEntity {
     CEILING_PRICE("Ceiling price"),
     SALES_INVOICE("Sales invoice"),
     SALES_ORDER("Sales order"),
+    DELIVERY_CHALLAN("Delivery challan"),
     BANK_ACCOUNT("Bank account"),
     LICENSE("License"),
     SUPPLIER_PAYMENT("Supplier payment"),

@@ -6,7 +6,7 @@
 Retail POS invoices, held bills (built, POS-09), wholesale orders → invoices, deliveries, e-invoice requests.
 
 ## Owns tables
-sales_invoice(+line), held_bill, sales_order(+line), delivery
+sales_invoice(+line), held_bill, sales_order(+line), delivery_challan(+line), delivery
 
 ## Public API (`sales.api`)
 SalesFacade
@@ -95,7 +95,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `GET /api/v1/dashboard/wholesale` (`sales.wholesale.view`, owner only: PAGES.md says OW WM but there is no wholesale manager role) is served by `reporting.WholesaleDashboardService` / `WholesaleDashboardController` (same URL and permission; reporting composes several modules and sales must not depend on reporting). `sales` provides the sales part through `sales.api.WholesaleSalesFigures` (`totals`, `topCustomers`, `bySalesman`; implemented by `WholesaleDashboardQueries`, JDBC under RLS, tenant filtered too). Details of the receivables, credit and tile rules: `reporting/AGENTS.md` "Wholesale dashboard".
 - From sales: SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH, top 5 customers, salesman performance: POSTED + sale_type WHOLESALE, India business day, cancelled / draft / retail left out, before returns. Salesman: `sales_invoice` has no `salesman_id` column, so a bill counts for the salesman on its customer's `customer_sales_setup` (the current assignment); bills of customers with none are the null-salesman row (mine, decided by the AI).
 - Orders and dispatch: no order, challan or dispatch module exists, so ORDERS_BY_STATUS and DISPATCH are NOT_AVAILABLE and name the missing pages. The future modules provide `sales.api.WholesaleOrderCounts.byStatus(tenantId)` / `DispatchCounts.byStage(tenantId, today)` as Spring beans (all statuses, zero included, in order; `DashboardCount(code, label, count)`); the dashboard picks them up through `ObjectProvider`, the tile turns READY (value = total) and the screen shows a counts card. Tested with a fake bean.
-- Still NOT built here: the Sales orders (WHS-01, /sales/orders), Challans (DOC-01) and Dispatch (WHS-05, /wholesale/dispatch) pages; a salesman stored on each invoice (needs the wholesale billing page to write it).
+- Still NOT built here: a salesman stored on each invoice (needs the wholesale billing page to write it).
 
 ## Built: retailer route and salesman (PTY-03, Hub #187, 12-12-2026)
 - Routes are the sixth document master (`/api/v1/document-masters/routes`).
@@ -137,3 +137,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Audit: `AuditEntity.SALES_ORDER` on create, confirm and cancel (Activity timeline, module Sales). The order is not a tax document: no GST, no stock movement.
 - NOT built: editing a draft, stock reservation, dispatch, challan, sending by WhatsApp, the pending-fulfilment statuses of WHS-02 (the page maps `?status=pending` to CONFIRMED for now), approval of a credit override (the existing override is honoured, not created here).
 
+## Built: Delivery challans and dispatch (`/sales/challans`, `/wholesale/dispatch`, DOC-01, WHS-05, WHS-20, Hub BE #1380 #1382 / FE #1381 #1383, V202612211500)
+
+- `/api/v1/delivery-challans`: list (status, customer, branch, order, text over challan / order / customer / L.R., date range, paging), `options`, `pending/{orderId}` (what is left to pack per order line, the backorder view of WHS-02), one challan (ETag), create (Idempotency-Key), `dispatch`, `lr`, `deliver`, `cancel` (all If-Match). Permissions `sales.challan.view` / `sales.challan.manage`. Number from the branch's `DC` series.
+- Rules this task set (⚠ Prakalya to confirm): a challan is made from a CONFIRMED order, for some or all lines (partial fulfilment); per line quantity and free quantity may not pass what is left after the live challans (order row locked while packing). PACKED → DISPATCHED (transporter, vehicle, L.R. all optional) → DELIVERED (received-by required); L.R. can be added or corrected while DISPATCHED; only PACKED can be CANCELLED (reason), which returns the quantity to the order. The date is today. The challan is not a tax document and moves no stock; the invoice raised from it will.
+- `DispatchCountsService` implements `sales.api.DispatchCounts` for the Wholesale dashboard: To dispatch (every PACKED challan), Dispatched today, Delivered today (India time), every stage in order, zeros included.
+- **Not built:** which medicine goes in which parcel (WHS-20 packing slip per case; the drawer prints one slip for the challan), scanning items before dispatch (WHS-19, `/wholesale/dispatch/check`), invoice from a challan, a delivery acknowledgement upload, the `/wholesale/delivery` page.

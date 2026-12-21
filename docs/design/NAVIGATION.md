@@ -23,7 +23,7 @@ Rules:
 | Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` | `sales.order.view` |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  |  |
-| Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  |  |
+| Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  | `sales.challan.view` |
 | Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` | `returns.sales.view` |
 | Sales | Credit Notes | /sales/credit-notes | B | RET-02 |  |  | `returns.creditnote.view` |
 | Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` | `purchase.order.view` |
@@ -73,6 +73,7 @@ Rules:
 | Wholesale | Credit Limits | /wholesale/credit | W | PTY-07, WHS-04 |  |  | `party.outstanding.view` |
 | Wholesale | Customer Claims | /wholesale/claims | W | WHS-13 |  |  | `returns.customerclaim.view` |
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  |  |
+| Wholesale | Dispatch | /wholesale/dispatch | W | WHS-05, WHS-20 |  |  | `sales.challan.view` |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` |  |
 | Finance | Receipts | /finance/receipts | B | ACC-01 |  |  | `payment.customer.view` |
 | Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |

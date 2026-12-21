@@ -445,6 +445,15 @@ export const keys = {
     terms: (customerId: string) => ["sales-orders", "terms", customerId] as const,
   },
 
+  // delivery challans and dispatch (sales /api/v1/delivery-challans, DOC-01, WHS-05)
+  challans: {
+    all: ["delivery-challans"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["delivery-challans", "list", filter, page] as const,
+    one: (id: string) => ["delivery-challans", "one", id] as const,
+    options: ["delivery-challans", "options"] as const,
+    pending: (orderId: string) => ["delivery-challans", "pending", orderId] as const,
+  },
+
   // activity timeline (audit /api/v1/activity, DSH-07) — Nitheesh
   activity: {
     all: ["activity"] as const,

@@ -72,6 +72,7 @@ class WholesaleDashboardReportingIntegrationTest {
         }
 
         @Bean
+        @org.springframework.context.annotation.Primary
         DispatchCounts dispatchCounts() {
             return (tenant, today) -> List.of(new DashboardCount("TO_DISPATCH", "To dispatch", 3),
                     new DashboardCount("DISPATCHED", "Dispatched", 1));
