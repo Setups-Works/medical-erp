@@ -22745,6 +22745,65 @@ paths:
       summary: One batch
       tags:
       - Batches
+  /api/v1/stock/batches/{id}/category:
+    put:
+      description: "Needs inventory.batchcategory.manage and If-Match. categoryId null\
+        \ removes the category. Only this batch row changes. The category must be\
+        \ active. Choosing the current one changes nothing. No stock moves."
+      operationId: changeCategory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchCategoryRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: Changed (or already so)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: "INVENTORY_BATCH_NOT_FOUND, INVENTORY_BATCH_CATEGORY_NOT_FOUND (also another\
+            tenant's)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: "INVENTORY_BATCH_CATEGORY_INACTIVE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: COMMON_PRECONDITION_REQUIRED
+      summary: "Give a batch a batch category, or take it off"
+      tags:
+      - Batches
   /api/v1/stock/batches/{id}/movements:
     get:
       description: Latest first. qtyChange is signed decimal text. Needs inventory.stock.view.
@@ -22879,6 +22938,42 @@ paths:
       summary: Branches for the stock filters
       tags:
       - Stock
+  /api/v1/stock/by-category:
+    get:
+      description: "Batches with stock, quantity and value per category (active ones,\
+        \ and inactive ones that still hold stock) and a last row with no category\
+        \ (null id). branchId limits it to one branch. Quantities and money are 4-decimal\
+        \ text. Needs inventory.stock.view."
+      operationId: report_1
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockByCategory"
+          description: The report
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockByCategory"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockByCategory"
+          description: "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)"
+      summary: Stock by batch category
+      tags:
+      - Batch categories
   /api/v1/stock/damaged:
     get:
       description: "One row per batch that an approved stock adjustment with the damage\
@@ -28495,6 +28590,13 @@ components:
         totalPages:
           type: integer
           format: int32
+    BatchCategoryRequest:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+          description: "A batch category id, or null to remove the category"
     BatchCategoryUpdateRequest:
       type: object
       properties:
@@ -28524,6 +28626,13 @@ components:
           type: string
           format: uuid
         branchName:
+          type: string
+        categoryCode:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        categoryName:
           type: string
         daysToExpiry:
           type: integer
@@ -30040,6 +30149,28 @@ components:
           type: boolean
       required:
       - enabled
+    CategoryStock:
+      type: object
+      properties:
+        active:
+          type: boolean
+        batchCount:
+          type: integer
+          format: int64
+        categoryId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        missingCostBatches:
+          type: integer
+          format: int64
+        name:
+          type: string
+        qty:
+          type: string
+        value:
+          type: string
     Chart:
       type: object
       properties:
@@ -45648,6 +45779,20 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    StockByCategory:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryStock"
+        totalBatches:
+          type: integer
+          format: int64
+        totalQty:
+          type: string
+        totalValue:
           type: string
     StockItem:
       type: object

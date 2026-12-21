@@ -10,6 +10,7 @@ import { BATCH_REASON_MAX, batchStatusSchema } from "@meno/validation";
 import { formatDateTime } from "@/features/reports/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { BatchCategoryCard } from "./BatchCategoryCard";
 import { MOVEMENT_PAGE_SIZE, useBatch, useBatchLedger, useChangeBatchStatus } from "../queries";
 import {
   BATCH_BLOCK_PERMISSION,
@@ -141,6 +142,7 @@ export function BatchDetailsScreen() {
         </dl>
       </Card>
       <Elsewhere batch={data} />
+      <BatchCategoryCard key={`${data.id}-${data.version}`} batch={data} />
       {permissions.has(BATCH_BLOCK_PERMISSION) && <StatusForm key={`${data.id}-${data.status}`} batch={data} />}
       <Ledger id={id} />
       <p className="text-[12.5px] text-ink-3" data-testid="batch-not-built">

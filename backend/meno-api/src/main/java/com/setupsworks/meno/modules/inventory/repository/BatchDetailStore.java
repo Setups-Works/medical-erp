@@ -22,7 +22,7 @@ public class BatchDetailStore {
     public record Batch(UUID id, UUID itemId, String itemCode, String itemName, UUID branchId, String branchName,
             String batchNo, LocalDate mfgDate, LocalDate expiryDate, BigDecimal mrp, BigDecimal ptr,
             BigDecimal purchaseRate, BigDecimal landedCost, BigDecimal qty, String status, String blockReason,
-            long version) {
+            long version, UUID categoryId, String categoryCode, String categoryName) {
     }
 
     public record Movement(UUID id, Instant occurredAt, String movementType, BigDecimal qtyChange, String sourceType,
@@ -32,8 +32,10 @@ public class BatchDetailStore {
     private static final String SELECT = """
             select b.id, b.item_id, i.code as item_code, i.name as item_name, b.branch_id, br.name as branch_name,
                    b.batch_no, b.mfg_date, b.expiry_date, b.mrp, b.ptr, b.purchase_rate, b.landed_cost,
-                   coalesce(s.qty, 0) as qty, b.status, b.block_reason, b.version
+                   coalesce(s.qty, 0) as qty, b.status, b.block_reason, b.version,
+                   b.batch_category_id, c.code as category_code, c.name as category_name
               from batch b
+              left join batch_category c on c.tenant_id = b.tenant_id and c.id = b.batch_category_id
               join item i on i.tenant_id = b.tenant_id and i.id = b.item_id
               join branch br on br.tenant_id = b.tenant_id and br.id = b.branch_id
               left join stock_balance s on s.tenant_id = b.tenant_id and s.batch_id = b.id
@@ -72,6 +74,21 @@ public class BatchDetailStore {
                         .addValue("userId", userId).addValue("now", Timestamp.from(now)));
     }
 
+    public void setCategory(UUID tenantId, UUID id, UUID categoryId, UUID userId, Instant now) {
+        jdbc.update("""
+                update batch set batch_category_id = :categoryId, updated_at = :now, updated_by = :userId,
+                       version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                tenant(tenantId).addValue("id", id).addValue("categoryId", categoryId).addValue("userId", userId)
+                        .addValue("now", Timestamp.from(now)));
+    }
+
+    /** Locks one batch row so two people changing its category cannot both win. */
+    public void lock(UUID tenantId, UUID id) {
+        jdbc.queryForList("select id from batch where tenant_id = :tenantId and id = :id for update",
+                tenant(tenantId).addValue("id", id), UUID.class);
+    }
+
     public long countMovements(UUID tenantId, UUID batchId) {
         Long n = jdbc.queryForObject(
                 "select count(*) from inventory_movement where tenant_id = :tenantId and batch_id = :batchId",
@@ -101,7 +118,8 @@ public class BatchDetailStore {
                 rs.getObject("mfg_date", LocalDate.class), rs.getObject("expiry_date", LocalDate.class),
                 rs.getBigDecimal("mrp"), rs.getBigDecimal("ptr"), rs.getBigDecimal("purchase_rate"),
                 rs.getBigDecimal("landed_cost"), rs.getBigDecimal("qty"), rs.getString("status"),
-                rs.getString("block_reason"), rs.getLong("version")));
+                rs.getString("block_reason"), rs.getLong("version"), rs.getObject("batch_category_id", UUID.class),
+                rs.getString("category_code"), rs.getString("category_name")));
     }
 
     private static MapSqlParameterSource tenant(UUID tenantId) {
