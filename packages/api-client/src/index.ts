@@ -311,6 +311,9 @@ export type DeliveryChallanPending = S["DeliveryChallanPending"];
 export type DeliveryChallanPendingLine = S["DeliveryChallanPendingLine"];
 export type DeliveryChallanRequest = S["DeliveryChallanCreateRequest"];
 export type DeliveryChallanDispatchRequest = S["DeliveryChallanDispatchRequest"];
+export type SubscriptionCatalogue = S["SubscriptionCatalogue"];
+export type SubscriptionCurrent = S["SubscriptionCurrent"];
+export type SubscriptionPlanChoice = S["SubscriptionPlanChoice"];
 export type SalesCustomerTerms = S["SalesCustomerTerms"];
 // customers and retailers (PTY-02, PTY-03)
 export type Customer = S["CustomerSummary"];

@@ -117,3 +117,10 @@ export function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+const limit = (n: number | null | undefined, unit: string) => (n == null ? `Unlimited ${unit}` : `${n} ${unit}`);
+
+/** One line of what a plan allows (PLT-14); a missing limit means unlimited. */
+export function planSummary(p: { maxUsers?: number | null; maxBranches?: number | null; maxInvoicesPerMonth?: number | null }) {
+  return [limit(p.maxUsers, "users"), limit(p.maxBranches, "branches"), limit(p.maxInvoicesPerMonth, "invoices a month")].join(" · ");
+}

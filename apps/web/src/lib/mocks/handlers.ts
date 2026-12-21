@@ -5065,6 +5065,76 @@ const licenseState = (l: MockLicense | undefined) =>
   l
     ? { activated: true, licenseStatus: "ACTIVE", plan: { code: l.planCode, name: l.planName, edition: l.edition }, validFrom: l.validFrom, validUntil: l.validUntil, keyLast4: l.keyLast4, activatedAt: l.activatedAt, limits: { maxUsers: 5, maxBranches: 1, maxDevices: 2 }, features: ["OFFLINE_BILLING"], trial: false, graceDays: 15, version: l.version }
     : { activated: false, limits: {}, features: [], trial: false, graceDays: 0, version: 0 };
+// ---- the business's plan and trial (PLT-14). sessionStorage "meno.mock.plans": "paid" (already on a paid plan), "error" (500).
+// Trial length 14 days like the server default; the edition is the primary company's.
+type MockPlan = { id: string; code: string; name: string; edition: string; maxUsers?: number; maxBranches?: number; maxInvoicesPerMonth?: number; features: string[]; durationMonths: number; listPrice: string };
+const MOCK_PLANS: MockPlan[] = [
+  { id: "00000000-0000-4000-8000-000000000p01", code: "RETAIL_STARTER", name: "Retail Starter", edition: "RETAIL", maxUsers: 3, maxBranches: 1, maxInvoicesPerMonth: 1000, features: ["OFFLINE_BILLING"], durationMonths: 12, listPrice: "9999.00" },
+  { id: "00000000-0000-4000-8000-000000000p02", code: "BOTH_GROWTH", name: "Growth", edition: "BOTH", maxUsers: 10, maxBranches: 3, features: ["OFFLINE_BILLING"], durationMonths: 12, listPrice: "24999.00" },
+  { id: "00000000-0000-4000-8000-000000000p03", code: "BOTH_TINY", name: "Tiny", edition: "BOTH", maxUsers: 0, maxBranches: 1, features: [], durationMonths: 12, listPrice: "999.00" },
+  { id: "00000000-0000-4000-8000-000000000p04", code: "WHOLESALE_PRO", name: "Wholesale Pro", edition: "WHOLESALE", maxUsers: 25, features: ["OFFLINE_BILLING"], durationMonths: 12, listPrice: "49999.00" },
+];
+type MockSubscription = { planId: string; startsOn: string; endsOn: string; trial: boolean; version: number };
+const mockSubscriptions: Record<string, MockSubscription> = {};
+const planCatalogue = (tenantId: string, user: Parameters<typeof permissionsOf>[0]) => {
+  const sub = mockSubscriptions[tenantId] ?? (mockSwitch("meno.mock.plans", "paid") ? (mockSubscriptions[tenantId] = { planId: MOCK_PLANS[1]!.id, startsOn: today(), endsOn: addDays(today(), 364), trial: false, version: 0 }) : undefined);
+  const edition = mockFirms.find((f) => f.primary)?.edition ?? "BOTH";
+  const usage = { users: 1, branches: 0 };
+  const cur = sub ? MOCK_PLANS.find((p) => p.id === sub.planId) : undefined;
+  const daysLeft = sub ? Math.max(0, Math.round((Date.parse(sub.endsOn) - Date.parse(today())) / 86_400_000)) : 0;
+  return {
+    current: sub && cur ? { planId: cur.id, planCode: cur.code, planName: cur.name, edition: cur.edition, maxUsers: cur.maxUsers, maxBranches: cur.maxBranches, maxInvoicesPerMonth: cur.maxInvoicesPerMonth, features: cur.features, trial: sub.trial, startsOn: sub.startsOn, endsOn: sub.endsOn, daysLeft, ended: sub.endsOn < today(), version: sub.version } : undefined,
+    usage,
+    trial: { enabled: true, days: 14 },
+    edition,
+    canManage: permissionsOf(user).includes("subscription.plan.manage"),
+    plans: MOCK_PLANS.map((p) => {
+      const isCurrent = sub?.planId === p.id;
+      const reason = isCurrent ? "This is your plan." : sub && !sub.trial ? "Your business already has a plan. Contact MENO to change it." : p.edition !== "BOTH" && p.edition !== edition ? `For ${p.edition === "RETAIL" ? "Retail" : "Wholesale"} businesses only.` : p.maxUsers != null && usage.users > p.maxUsers ? `Your business has ${usage.users} active users; this plan allows ${p.maxUsers}.` : undefined;
+      return { ...p, currency: "INR", current: isCurrent, selectable: !reason, reason };
+    }),
+  };
+};
+const planHandlers = [
+  http.get(
+    `${API}/subscription`,
+    withAuth(({ tenant, user }) => {
+      if (!permissionsOf(user).includes("subscription.plan.view")) return denied();
+      if (mockSwitch("meno.mock.plans", "error")) return problem(500, "HTTP_500", "Server error.");
+      const body = planCatalogue(tenant.id, user);
+      return HttpResponse.json(body, body.current ? { headers: { ETag: `"${body.current.version}"` } } : undefined);
+    }),
+  ),
+  http.post(
+    `${API}/subscription/trial`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("subscription.plan.manage")) return denied();
+      const planId = String((await body(request)).planId ?? "");
+      const plan = MOCK_PLANS.find((p) => p.id === planId);
+      if (!planId) return problem(400, "SUBSCRIPTION_PLAN_REQUIRED", "Choose a plan.");
+      if (!plan) return problem(404, "SUBSCRIPTION_PLAN_NOT_FOUND", "This plan doesn't exist.");
+      const existing = mockSubscriptions[tenant.id];
+      if (existing?.planId === planId) return HttpResponse.json(planCatalogue(tenant.id, user), { headers: { ETag: `"${existing.version}"` } });
+      if (existing && !existing.trial) return problem(409, "SUBSCRIPTION_ALREADY_ACTIVE", "Your business already has a plan. Contact MENO to change it.");
+      const view = planCatalogue(tenant.id, user);
+      const choice = view.plans.find((p) => p.id === planId);
+      if (choice && !choice.selectable) return problem(plan.edition !== "BOTH" && plan.edition !== view.edition ? 422 : 409, plan.edition !== "BOTH" && plan.edition !== view.edition ? "SUBSCRIPTION_EDITION_MISMATCH" : "SUBSCRIPTION_USAGE_OVER_LIMIT", choice.reason ?? "This plan can't be chosen.");
+      if (existing) {
+        const v = Number(request.headers.get("If-Match")?.replace(/"/g, ""));
+        if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+        if (v !== existing.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+        existing.planId = planId;
+        existing.version += 1;
+      } else {
+        mockSubscriptions[tenant.id] = { planId, startsOn: today(), endsOn: addDays(today(), 14), trial: true, version: 0 };
+      }
+      mark(tenant, "PLAN");
+      const after = planCatalogue(tenant.id, user);
+      return HttpResponse.json(after, { headers: { ETag: `"${after.current?.version ?? 0}"` } });
+    }),
+  ),
+];
+
 const licenseHandlers = [
   http.get(
     `${API}/license`,
@@ -12568,6 +12638,7 @@ export const builtHandlers = [
   ...settingsHandlers,
   ...bankHandlers,
   ...licenseHandlers,
+  ...planHandlers,
   ...choiceHandlers,
   ...channelHandlers,
   ...wholesaleHandlers,
