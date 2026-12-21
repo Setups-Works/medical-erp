@@ -345,3 +345,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Quotations (POS-19)
 `/sales/quotations` is `features/quotations/components/QuotationsScreen.tsx`: list (status, branch, search), New quotation drawer (branch, optional customer via `PosCustomerPicker`, medicines with quantity and discount, valid-until, notes; Zod `packages/validation/src/quotation.ts`), and a detail sheet with the priced lines, Convert to bill (the counter's `PaymentDialog`) and Cancel (reason). Mock switch `meno.mock.quotations` = `empty` | `error`.
+
+## Retailer orders (WHS-01 inbox)
+`/wholesale/retailer-orders` renders `SalesOrdersScreen` with `inbox`: the same list, drawer, confirm (credit check) and cancel as `/sales/orders`, filtered to incoming sources (`incoming=true`), opening on the drafts, with a "how it came in" filter from `GET /sales-orders/sources`.

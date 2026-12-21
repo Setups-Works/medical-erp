@@ -10,17 +10,21 @@ import { keys } from "@/lib/query/keys";
 export const SALES_ORDER_PAGE_SIZE = 25;
 
 /** Filters as the screen holds them (all optional; `q` is searched from 2 letters, dates are yyyy-MM-dd). */
-export type SalesOrderFilter = { status?: string; customerId?: string; branchId?: string; q?: string; from?: string; to?: string };
+export type SalesOrderFilter = { status?: string; customerId?: string; branchId?: string; q?: string; from?: string; to?: string; source?: string; incoming?: boolean };
 
 /** One page of sales orders, newest first. The previous page stays on screen while the next loads. */
 export function useSalesOrders(filter: SalesOrderFilter, page: number, enabled = true) {
   return useQuery({
-    queryKey: keys.salesOrders.list(filter, page),
+    queryKey: keys.salesOrders.list({ ...filter, incoming: filter.incoming ? "true" : undefined }, page),
     queryFn: () => api.get("/api/v1/sales-orders", { query: { ...filter, page, size: SALES_ORDER_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
     enabled,
   });
 }
+
+/** The ways an order can come in and which count as incoming (needs only sales.order.view). */
+export const useSalesOrderSources = (enabled = true) =>
+  useQuery({ queryKey: keys.salesOrders.sources, queryFn: () => api.get("/api/v1/sales-orders/sources"), staleTime: 5 * 60_000, enabled });
 
 /** One order with its lines (the side drawer). Fetched only while a row is open. */
 export const useSalesOrder = (id: string | null) =>

@@ -535,6 +535,7 @@ export type QuotationSummary = S["QuotationSummary"];
 export type QuotationDetail = S["QuotationDetail"];
 export type QuotationOptions = S["QuotationOptions"];
 export type QuotationLine = S["QuotationLine"];
+export type SalesOrderIncomingSource = S["SalesOrderIncomingSource"];
 export type AgingPage = S["AgingPage"];
 export type AgingRow = S["AgingRow"];
 export type AgingBucket = S["AgingBucket"];

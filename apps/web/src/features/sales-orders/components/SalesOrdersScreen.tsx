@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isApiError } from "@meno/api-client";
 import type { SalesOrderDetail, SalesOrderSummary } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented } from "@meno/ui";
+import { Button, Callout, ConfirmDialog, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select } from "@meno/ui";
 import { SALES_ORDER_DEFAULT_REASON_MAX } from "@meno/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
-import { SALES_ORDER_PAGE_SIZE, useConfirmSalesOrder, useSalesOrderOptions, useSalesOrders } from "../queries";
+import { SALES_ORDER_PAGE_SIZE, useConfirmSalesOrder, useSalesOrderOptions, useSalesOrderSources, useSalesOrders } from "../queries";
 import { NEW_SALES_ORDER_HREF, salesOrderErrorMessage, salesOrderStatus, statusFromQuery } from "../utils";
 import { CancelSalesOrderDialog, type SalesOrderRef } from "./CancelSalesOrderDialog";
 import { SalesOrderDrawer } from "./SalesOrderDrawer";
@@ -27,19 +27,21 @@ const FALLBACK_STATUSES = ["DRAFT", "CONFIRMED", "CANCELLED"];
  * customer's credit limit is checked) and cancel a draft or confirmed order (reason). Needs sales.order.view; the API
  * checks every call. Not built yet: editing a draft, dispatch and the delivery challan.
  */
-export function SalesOrdersScreen() {
+export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
   const router = useRouter();
   const fromQuery = statusFromQuery(useSearchParams().get("status"));
   const permissions = usePermissions();
   const canView = permissions.has("sales.order.view");
   const canManage = permissions.has("sales.order.manage");
-  const [status, setStatus] = useState(fromQuery ?? ALL);
+  const [status, setStatus] = useState(fromQuery ?? (inbox ? "DRAFT" : ALL));
+  const [source, setSource] = useState(ALL);
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(0);
-  const filter = { status: status === ALL ? undefined : status, q, from: from || undefined, to: to || undefined };
+  const filter = { status: status === ALL ? undefined : status, q, from: from || undefined, to: to || undefined, incoming: inbox, source: inbox && source !== ALL ? source : undefined };
+  const sources = useSalesOrderSources(inbox && (canView || permissions.isPending));
   const orders = useSalesOrders(filter, page, canView || permissions.isPending);
   const options = useSalesOrderOptions(canManage);
   const confirm = useConfirmSalesOrder();
@@ -49,20 +51,20 @@ export function SalesOrdersScreen() {
   const [cancelling, setCancelling] = useState<SalesOrderRef | null>(null);
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (orders.isError && isApiError(orders.error) && orders.error.status === 403);
 
-  useEffect(() => setPage(0), [q, status, from, to]);
+  useEffect(() => setPage(0), [q, status, from, to, source]);
 
   const statuses = options.data?.statuses?.length ? options.data.statuses : FALLBACK_STATUSES;
   const statusOptions = [{ value: ALL, label: "All" }, ...statuses.map((s) => ({ value: s, label: salesOrderStatus(s).label }))];
   const rows = orders.data?.items ?? [];
   const showBranch = new Set(rows.map((r) => r.branchId)).size > 1;
-  const filtered = Boolean(q || status !== ALL || from || to);
+  const filtered = Boolean(q || status !== (inbox ? "DRAFT" : ALL) || from || to || source !== ALL);
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
   const ref = (o: SalesOrderSummary | SalesOrderDetail): SalesOrderRef => ({ id: o.id ?? "", docNo: o.docNo ?? "", version: o.version ?? 0 });
 
   const header = {
-    eyebrow: "Sales",
-    title: "Sales orders",
-    description: "What your customers and retailers have asked for, and where each order stands.",
+    eyebrow: inbox ? "Wholesale" : "Sales",
+    title: inbox ? "Retailer orders" : "Sales orders",
+    description: inbox ? "Orders retailers have called or messaged in. Check the credit and confirm, or cancel with a reason." : "What your customers and retailers have asked for, and where each order stands.",
     actions: canManage ? (
       <Button onClick={() => router.push(NEW_SALES_ORDER_HREF)} data-testid="so-new">
         New sales order
@@ -86,8 +88,11 @@ export function SalesOrdersScreen() {
         {...header}
         toolbar={
           <>
-            <SearchInput value={search} onChange={setSearch} placeholder="Search order number or customer" label="Search sales orders" data-testid="so-search" />
+            <SearchInput value={search} onChange={setSearch} placeholder="Search order number or customer" label={inbox ? "Search retailer orders" : "Search sales orders"} data-testid="so-search" />
             <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+            {inbox && (
+              <Select value={source} onValueChange={setSource} options={[{ value: ALL, label: "Any way" }, ...(sources.data ?? []).filter((s) => s.incoming).map((s) => ({ value: s.code ?? "", label: s.label ?? "" }))]} className="sm:w-48" aria-label="How it came in" data-testid="inbox-source" />
+            )}
           </>
         }
         hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}

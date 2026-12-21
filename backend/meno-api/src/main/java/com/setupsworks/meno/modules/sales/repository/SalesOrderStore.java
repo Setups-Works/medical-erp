@@ -46,7 +46,7 @@ public class SalesOrderStore {
     }
 
     /** List filters; every one is optional. {@code pattern} is the already-escaped LIKE pattern. */
-    public record Filter(String status, UUID customerId, UUID branchId, String pattern, LocalDate from, LocalDate to) {
+    public record Filter(String status, UUID customerId, UUID branchId, String pattern, LocalDate from, LocalDate to, List<String> sources) {
     }
 
     private static final String SELECT = """
@@ -203,6 +203,10 @@ public class SalesOrderStore {
         if (f.pattern() != null) {
             c.add("(lower(o.doc_no) like :pattern escape '\\' or lower(p.name) like :pattern escape '\\')");
             p.addValue("pattern", f.pattern());
+        }
+        if (f.sources() != null) {
+            c.add("o.source in (:sources)");
+            p.addValue("sources", f.sources().isEmpty() ? List.of("-") : f.sources());
         }
         if (f.from() != null) {
             c.add("o.doc_date >= :from");

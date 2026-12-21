@@ -8940,7 +8940,7 @@ export interface paths {
         };
         /**
          * Sales orders (page envelope)
-         * @description Orders of every branch of the tenant, newest first. Filters (all optional): status (DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q (order number or customer name, 2+ characters), from / to (order date, inclusive). Needs sales.order.view.
+         * @description Orders of every branch of the tenant, newest first. Filters (all optional): status (DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q (order number or customer name, 2+ characters), from / to (order date, inclusive), source (PHONE, WHATSAPP, VISIT, OTHER), incoming=true (only the sources configured as incoming, meno.sales.order.incoming-sources, default PHONE and WHATSAPP: the Retailer orders inbox). Needs sales.order.view.
          */
         get: operations["list_4"];
         put?: never;
@@ -9007,6 +9007,23 @@ export interface paths {
          * @description The branches the signed-in person may order for, the limits (maximum lines, notes and reason length), the statuses and the ways an order can come in. Needs sales.order.manage.
          */
         get: operations["options_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ways an order can come in, and which count as incoming (needs only sales.order.view) */
+        get: operations["listSalesOrderSources"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21358,6 +21375,11 @@ export interface components {
             subtotal?: string;
             /** Format: int64 */
             version?: number;
+        };
+        SalesOrderIncomingSource: {
+            code?: string;
+            incoming?: boolean;
+            label?: string;
         };
         SalesOrderLine: {
             amount?: string;
@@ -47216,6 +47238,8 @@ export interface operations {
                 q?: string;
                 from?: string;
                 to?: string;
+                source?: string;
+                incoming?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -47433,6 +47457,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderOptions"];
+                };
+            };
+        };
+    };
+    listSalesOrderSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderIncomingSource"][];
                 };
             };
         };

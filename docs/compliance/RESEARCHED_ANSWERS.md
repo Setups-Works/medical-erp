@@ -564,3 +564,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: CGST Act 2017 s.31 (tax invoice at supply), general trade practice for quotations, read at summary level, 2026-12-22.
 - Confidence: B for "not a tax document", C for the validity limits. Nothing waits on sign-off.
 - Built as: `QuotationService`.
+
+## Retailer orders inbox (WHS-01)
+
+- Answer: no statute governs how a distributor takes orders; an order is a commercial record and creates no tax liability until invoiced. Decided: orders that came in by phone or WhatsApp are the incoming retailer orders (configurable list of order sources), shown newest first with drafts to confirm first; confirmation runs the existing credit-limit check.
+- Source: general wholesale practice; none statutory, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `SalesOrderService.list` with `incoming` / `source`.

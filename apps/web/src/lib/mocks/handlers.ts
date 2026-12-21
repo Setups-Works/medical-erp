@@ -9112,6 +9112,10 @@ const salesOrderHandlers = [
     }),
   ),
   http.get(
+    `${API}/sales-orders/sources`,
+    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.view") ? HttpResponse.json(SALES_ORDER_SOURCES.map((s) => ({ ...s, incoming: s.code === "PHONE" || s.code === "WHATSAPP" }))) : denied())),
+  ),
+  http.get(
     `${API}/sales-orders/customer-terms/:customerId/rate`,
     withAuth(({ user }) => (permissionsOf(user).includes("sales.order.manage") ? HttpResponse.json({}) : denied())),
   ),
@@ -9140,11 +9144,14 @@ const salesOrderHandlers = [
       if (q && q.length < 2) return invalid("SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
       const status = p.get("status");
       if (status && !SALES_ORDER_STATUSES.includes(status)) return invalid("SALES_ORDER_STATUS_INVALID", "Choose Draft, Confirmed or Cancelled.");
+      const source = p.get("source");
+      if (source && !SALES_ORDER_SOURCES.some((s) => s.code === source)) return invalid("SALES_ORDER_SOURCE_INVALID", "Choose how the order came in.");
+      const wanted = source ? [source] : p.get("incoming") === "true" ? ["PHONE", "WHATSAPP"] : null;
       const from = p.get("from");
       const to = p.get("to");
       if (from && to && from > to) return invalid("SALES_ORDER_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
       const all = salesOrderStore(tenant)
-        .orders.filter((o) => (!status || o.status === status) && (!p.get("customerId") || o.customerId === p.get("customerId")) && (!p.get("branchId") || o.branchId === p.get("branchId")) && (!q || `${o.docNo} ${o.customerName}`.toLowerCase().includes(q)) && (!from || o.docDate >= from) && (!to || o.docDate <= to))
+        .orders.filter((o) => (!status || o.status === status) && (!wanted || wanted.includes(o.source)) && (!p.get("customerId") || o.customerId === p.get("customerId")) && (!p.get("branchId") || o.branchId === p.get("branchId")) && (!q || `${o.docNo} ${o.customerName}`.toLowerCase().includes(q)) && (!from || o.docDate >= from) && (!to || o.docDate <= to))
         .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
         .map(salesOrderSummary);
       return HttpResponse.json(pageOf(all, p));

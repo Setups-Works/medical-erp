@@ -196,7 +196,7 @@ public class SalesOrderService {
             List<NewLine> lines) {
     }
 
-    public record Filters(String status, UUID customerId, UUID branchId, String q, LocalDate from, LocalDate to) {
+    public record Filters(String status, UUID customerId, UUID branchId, String q, LocalDate from, LocalDate to, String source, boolean incoming) {
     }
 
     // ------------------------------------------------------------------ reads
@@ -218,8 +218,14 @@ public class SalesOrderService {
                     "The 'from' date can't be after the 'to' date.");
         }
         String status = f.status() == null || f.status().isBlank() ? null : status(f.status()).name();
+        List<String> sources = null;
+        if (f.source() != null && !f.source().isBlank()) {
+            sources = List.of(source(f.source()));
+        } else if (f.incoming()) {
+            sources = properties.incomingSources();
+        }
         SalesOrderStore.Filter filter = new SalesOrderStore.Filter(status, f.customerId(), f.branchId(),
-                search == null ? null : SalesOrderStore.likePattern(search), f.from(), f.to());
+                search == null ? null : SalesOrderStore.likePattern(search), f.from(), f.to(), sources);
         long total = store.count(tenantId, filter);
         long offset = (long) page * size; // long maths: page * size from the query string must not wrap
         List<OrderSummary> rows = offset >= total ? List.of()
@@ -231,6 +237,17 @@ public class SalesOrderService {
     public OrderDetail get(UUID id) {
         permissions.require(VIEW);
         return detail(TenantContext.requireTenantId(), find(TenantContext.requireTenantId(), id, false));
+    }
+
+    /** The ways an order can come in, and which of them the Retailer orders inbox treats as incoming (needs only sales.order.view). */
+    @Transactional(readOnly = true)
+    public List<IncomingSource> sources() {
+        permissions.require(VIEW);
+        return lookups.options(SOURCE_LIST).stream().map(o -> new IncomingSource(o.code(), o.label(), properties.incomingSources().contains(o.code()))).toList();
+    }
+
+    @Schema(name = "SalesOrderIncomingSource")
+    public record IncomingSource(String code, String label, boolean incoming) {
     }
 
     @Transactional(readOnly = true)
