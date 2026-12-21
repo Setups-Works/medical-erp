@@ -300,3 +300,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Party registration links (PTY-33)
 `/masters/parties/invite` is `features/party/components/PartyInvitesScreen.tsx` (make a link, copy it once, list with status and counts, open one to review what was submitted, approve, reject with a reason, switch off). The party's page is `/register?token=` (`PartyRegisterScreen`), which reuses the Add customer form in `publicMode` (no GSTIN fetch, PIN lookup, code, rate mode or credit). Zod: `packages/validation/src/partyRegistration.ts`. Mock switch `meno.mock.registrations` = `empty`.
+
+## Purchase payment entry (ACC-02)
+`/finance/payments/new?type=supplier[&supplier=id]` is `features/payment/components/NewPaymentScreen.tsx`: it opens the existing `RecordPaymentDialog` (allocation, cheque details, post-dated cheque tracking) straight away and returns to the payment list on close; `type=customer` goes to Customer receipts. No backend change: it reuses `/api/v1/supplier-payments`. Helper `supplierNewPaymentHref`.
