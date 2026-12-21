@@ -44,6 +44,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Inventory","label":"Stock Valuation","route":"/inventory/valuation","edition":"B","features":["INV-10"],"permission":"inventory.valuation.view","live":true},
   {"group":"Inventory","label":"Stock Reconciliation","route":"/inventory/reconciliation","edition":"B","features":["INV-12"],"permission":"inventory.reconciliation.view","live":true},
   {"group":"Inventory","label":"Reorder Management","route":"/inventory/reorder","edition":"B","features":["CAT-08","PUR-11","MKT-01"],"permission":"purchase.reorder.view","live":true},
+  {"group":"Inventory","label":"Stock Aging","route":"/inventory/aging","edition":"B","features":["INV-16"],"permission":"inventory.aging.view","live":true},
   {"group":"Inventory","label":"Fast-moving Stock","route":"/inventory/fast-moving","edition":"B","features":["ANX-02"],"permission":"inventory.fastmoving.view","live":true},
   {"group":"Inventory","label":"Non-moving Stock","route":"/inventory/non-moving","edition":"B","features":["INV-13"],"permission":"inventory.nonmoving.view","live":true},
   {"group":"Inventory","label":"Stock Audit","route":"/inventory/audit","edition":"B","features":["INV-09","INV-12"],"permission":"inventory.count.view","live":true},

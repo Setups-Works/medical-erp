@@ -543,3 +543,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: general inventory-management practice (ABC / Pareto analysis), read at summary level, 2026-12-22.
 - Confidence: C. Nothing waits on sign-off.
 - Built as: `FastMovingService`.
+
+## Stock aging buckets (INV-16)
+
+- Answer: no law fixes aging buckets; inventory ageing reports conventionally group by 30 / 60 / 90 / 180 / 365 days, and pharmacy expiry management by days left (the repo's expiry windows are 30 / 60 / 90). Decided: inward buckets 30, 60, 90, 180, 365 days; expiry buckets Expired, 30, 60, 90, 180 and beyond; both configuration (`meno.inventory.aging.*`).
+- Source: general inventory-management practice (stock ageing analysis), read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `AgingService`.

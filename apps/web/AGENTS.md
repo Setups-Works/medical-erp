@@ -330,3 +330,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Fast-moving stock (ANX-02)
 `/inventory/fast-moving` is `features/inventory/components/FastMovingScreen.tsx`: search, branch, rank by value / volume, class, a period (Zod `packages/validation/src/fastMoving.ts`, empty = the API's default window), the stock-flow figures (opening, in, out, closing value), the ranked list with the flow of each medicine, and a CSV button. Mock switch `meno.mock.fastmoving` = `empty` | `error`.
+
+## Stock aging (INV-16)
+`/inventory/aging` is `features/inventory/components/AgingScreen.tsx`: search, branch, basis (inward / expiry), a figure per bucket (labels come from the API), a list with each medicine's value per bucket and a CSV button. Mock switch `meno.mock.aging` = `empty` | `error`.

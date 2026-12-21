@@ -470,3 +470,17 @@ export function useFastMoving(filter: FastMovingFilter, page: number, enabled = 
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- stock aging (INV-16)
+
+export const AGING_PAGE_SIZE = 25;
+export type AgingFilter = { q?: string; branchId?: string; basis?: string };
+
+/** One page of medicines with their stock per age bucket, and the total of every bucket. */
+export function useAging(filter: AgingFilter, page: number) {
+  return useQuery({
+    queryKey: keys.inventory.aging(filter, page),
+    queryFn: () => api.get("/api/v1/stock/aging", { query: { ...filter, page, size: AGING_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}

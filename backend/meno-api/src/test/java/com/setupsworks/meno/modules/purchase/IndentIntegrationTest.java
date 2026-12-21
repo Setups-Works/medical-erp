@@ -546,6 +546,50 @@ class IndentIntegrationTest {
         mvc.perform(get(url)).andExpect(status().isUnauthorized());
     }
 
+    /** INV-16: stock aged by inward date and by expiry bucket, value at cost, branch scope, CSV, cross-tenant, permissions. */
+    @SuppressWarnings("unchecked")
+    @Test
+    void stockIsAgedByInwardDateAndByExpiryBucket() throws Exception {
+        World w = world("indage");
+        SignedUp o = w.owner();
+        String url = "/api/v1/stock/aging";
+        UUID para = w.paracetamol();
+        UUID cet = w.cetirizine();
+        stock(o, w.outletA(), para, "OLD-1", 400, "10");     // 300 each: expires in 400 days
+        stock(o, w.outletA(), para, "NEW-1", 20, "5");       // expires in 20 days
+        stock(o, w.outletA(), cet, "EXP-1", -5, "4");        // expired 5 days ago
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update batch set created_at = now() - interval '100 days' where batch_no = 'OLD-1'"));
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update batch set created_at = now() - interval '400 days' where batch_no = 'EXP-1'"));
+
+        // By inward date: NEW-1 is new (0 to 30 days), OLD-1 is 100 days (91 to 180), EXP-1 is 400 days (over 365).
+        String res = get1(o.bearer(), url).andExpect(status().isOk()).andExpect(jsonPath("$.basis").value("INWARD")).andExpect(jsonPath("$.totalItems").value(2)).andReturn().getResponse().getContentAsString();
+        assertThat((List<String>) JsonPath.read(res, "$.buckets[*].label")).containsExactly("0 to 30 days", "31 to 60 days", "61 to 90 days", "91 to 180 days", "181 to 365 days", "Over 365 days");
+        assertThat((List<String>) JsonPath.read(res, "$.buckets[*].value")).containsExactly("150.00", "0.00", "0.00", "300.00", "0.00", "120.00");
+        assertThat((List<String>) JsonPath.read(res, "$.items[*].itemName")).containsExactly("Test Paracetamol 500", "Test Cetirizine 10");
+        assertThat((String) JsonPath.read(res, "$.items[0].value")).isEqualTo("450.00");
+        assertThat((List<Integer>) JsonPath.read(res, "$.items[0].cells[*].index")).containsExactly(0, 3);
+        // By expiry: EXP-1 expired, NEW-1 within 30 days, OLD-1 beyond 180.
+        String ex = get1(o.bearer(), url + "?basis=EXPIRY").andExpect(jsonPath("$.basis").value("EXPIRY")).andReturn().getResponse().getContentAsString();
+        assertThat((List<String>) JsonPath.read(ex, "$.buckets[*].label")).containsExactly("Expired", "Within 30 days", "31 to 60 days", "61 to 90 days", "91 to 180 days", "Beyond 180 days");
+        assertThat((List<String>) JsonPath.read(ex, "$.buckets[*].value")).containsExactly("120.00", "150.00", "0.00", "0.00", "0.00", "300.00");
+        assertThat((List<Integer>) JsonPath.read(ex, "$.buckets[*].batches")).containsExactly(1, 1, 0, 0, 0, 1);
+        get1(o.bearer(), url + "?q=cetiri&basis=EXPIRY").andExpect(jsonPath("$.totalItems").value(1));
+        get1(o.bearer(), url + "?basis=SIZE").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVENTORY_AGING_BASIS_INVALID"));
+        get1(o.bearer(), url + "?q=a").andExpect(status().isBadRequest());
+        // Branch scope.
+        get1(w.managerA(), url).andExpect(jsonPath("$.totalItems").value(2));
+        get1(w.managerB(), url).andExpect(jsonPath("$.totalItems").value(0));
+        get1(w.managerB(), url + "?branchId=" + w.outletA()).andExpect(status().isNotFound());
+        // CSV.
+        String csv = mvc.perform(get(url + "?basis=EXPIRY").header("Authorization", o.bearer()).header("Accept", "text/csv")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(csv).contains("Expired (value)").contains("Test Paracetamol 500").contains("Test Cetirizine 10");
+        // Other businesses and the wrong roles.
+        World other = world("indage2");
+        get1(other.owner().bearer(), url).andExpect(jsonPath("$.totalItems").value(0));
+        get1(staff(o, "BILLING_OPERATOR", w.outletA()), url).andExpect(status().isForbidden());
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+
     private void sale(SignedUp who, UUID branch, UUID batch, String qty) {
         TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
                 insert into inventory_movement (id, tenant_id, branch_id, batch_id, qty_change, movement_type, occurred_at, created_at)
