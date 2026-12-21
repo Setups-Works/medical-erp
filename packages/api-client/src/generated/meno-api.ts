@@ -5742,6 +5742,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform analytics
+         * @description Businesses by plan, estimated recurring revenue from plan list prices, usage (invoices, devices, businesses near a limit) and health (suspended, ended or ending plans, stuck set-up, open security alerts). Needs platform.customer.view.
+         */
+        get: operations["platformAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/auth/login": {
         parameters: {
             query?: never;
@@ -5810,6 +5830,46 @@ export interface paths {
         put?: never;
         /** Resume a suspended business */
         post: operations["resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/customers/{id}/support-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Has the business allowed MENO support to look?
+         * @description Needs platform.customer.view. True while its owner's support access grant is active.
+         */
+        get: operations["platformSupportAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/customers/{id}/support-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a read-only support session
+         * @description Needs platform.support.start. Only while the owner's grant is active. Returns a short token for that business that can only read, and every call it makes is recorded for the owner.
+         */
+        post: operations["platformOpenSupportSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16948,6 +17008,22 @@ export interface components {
         Plans: {
             items?: components["schemas"]["Plan"][];
         };
+        PlatformAnalytics: {
+            /** Format: int64 */
+            businesses?: number;
+            /** Format: date */
+            date?: string;
+            health?: components["schemas"]["PlatformHealth"];
+            /** Format: int64 */
+            noPlan?: number;
+            /** Format: int64 */
+            paid?: number;
+            plans?: components["schemas"]["PlatformPlanShare"][];
+            revenue?: components["schemas"]["PlatformRevenue"][];
+            /** Format: int64 */
+            trials?: number;
+            usage?: components["schemas"]["PlatformUsage"];
+        };
         PlatformChange: {
             action?: string;
             /** Format: date-time */
@@ -17000,14 +17076,49 @@ export interface components {
             tenantId?: string;
             tenantName?: string;
         };
+        PlatformHealth: {
+            /** Format: int64 */
+            expired?: number;
+            /** Format: int64 */
+            expiringSoon?: number;
+            /** Format: int64 */
+            noPlan?: number;
+            /** Format: int64 */
+            openIncidents?: number;
+            /** Format: int64 */
+            openSecurityAlerts?: number;
+            /** Format: int64 */
+            overdueFindings?: number;
+            /** Format: int64 */
+            stuckInSetUp?: number;
+            /** Format: int64 */
+            suspended?: number;
+            /** Format: int64 */
+            trialsEnding?: number;
+        };
         PlatformLoginRequest: {
             /** Format: email */
             email: string;
             password: string;
         };
+        PlatformPlanShare: {
+            /** Format: int64 */
+            businesses?: number;
+            code?: string;
+            name?: string;
+            /** Format: int64 */
+            trials?: number;
+        };
         PlatformReleaseOptions: {
             channels?: components["schemas"]["PlatformChoice"][];
             stages?: number[];
+        };
+        PlatformRevenue: {
+            currency?: string;
+            monthly?: string;
+            /** Format: int64 */
+            payingBusinesses?: number;
+            yearly?: string;
         };
         PlatformSession: {
             accessToken?: string;
@@ -17025,12 +17136,52 @@ export interface components {
             id?: string;
             permissions?: string[];
         };
+        PlatformSupportAccess: {
+            /** Format: date-time */
+            expiresAt?: string;
+            granted?: boolean;
+            /** Format: date-time */
+            grantedAt?: string;
+            note?: string;
+            scope?: string;
+        };
+        PlatformSupportSession: {
+            accessToken?: string;
+            businessName?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: int64 */
+            expiresIn?: number;
+            scope?: string;
+            staffName?: string;
+        };
         PlatformTenant: {
             channel?: string;
             code?: string;
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        PlatformTopBusiness: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            invoicesMonth?: number;
+            /** Format: int64 */
+            invoicesToday?: number;
+            name?: string;
+        };
+        PlatformUsage: {
+            /** Format: int64 */
+            devices?: number;
+            /** Format: int64 */
+            invoicesMonth?: number;
+            /** Format: int64 */
+            invoicesToday?: number;
+            /** Format: int64 */
+            nearLimit?: number;
+            top?: components["schemas"]["PlatformTopBusiness"][];
         };
         Policy: {
             /** Format: int32 */
@@ -36780,6 +36931,35 @@ export interface operations {
             };
         };
     };
+    platformAnalytics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAnalytics"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAnalytics"];
+                };
+            };
+        };
+    };
     platformLogin: {
         parameters: {
             query?: never;
@@ -36925,6 +37105,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Business"];
+                };
+            };
+        };
+    };
+    platformSupportAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether support may look, and until when */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSupportAccess"];
+                };
+            };
+            /** @description PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSupportAccess"];
+                };
+            };
+        };
+    };
+    platformOpenSupportSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSupportSession"];
+                };
+            };
+            /** @description PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSupportSession"];
+                };
+            };
+            /** @description SUPPORT_ACCESS_NOT_GRANTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSupportSession"];
                 };
             };
         };

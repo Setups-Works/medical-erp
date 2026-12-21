@@ -285,3 +285,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Home dashboard and command search (RPT-01, DSH-01, DSH-08, ANX-05, NAV-02)
 `/dashboard` is `features/dashboard/components/DashboardScreen.tsx` on `GET /api/v1/dashboard/home` (widgets by permission, landing route, highlights written by `insightText`); the first visit per sign-in moves a person to their landing route. Ctrl+K (and the top-bar search button) opens `features/search/components/CommandPalette.tsx`: menu items they may open (`matchPages`) plus medicines, customers, suppliers and bills from the lists' own endpoints, only those the menu lets them open. Mock switch `meno.mock.home` = `empty` | `error`.
+
+## Platform dashboard analytics and support session (DSH-09, PLT-15)
+`/platform` shows `AnalyticsPanel` (plans, estimated revenue, usage, health from `GET /api/v1/platform/analytics`) above the business list. In a business's Manage sheet `SupportPanel` shows whether the owner allowed MENO support and, with `platform.support.start`, opens a read-only support session: the returned token becomes the tenant session, `stores/supportSession.ts` sets the banner (`components/layout/SupportBanner.tsx`, "End session" returns to /platform). Mock: Demo Pharmacy has allowed support, Sample Medicals has not.

@@ -31,6 +31,11 @@ public class JwtTokenService {
     /** Platform tokens carry their permissions (short-lived, few staff); tenant tokens carry roles instead. */
     public static final String CLAIM_PERMISSIONS = "perms";
 
+    /** Present only on a support session token (PLT-15): the id of the owner's support access grant it rests on. */
+    public static final String CLAIM_SUPPORT_GRANT = "support_grant";
+    /** Display name of the staff member in a support session; the business sees it in what support did. */
+    public static final String CLAIM_SUPPORT_NAME = "support_name";
+
     private final JwtEncoder encoder;
     private final JwtProperties properties;
     private final Clock clock;
@@ -80,6 +85,35 @@ public class JwtTokenService {
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.ES256).keyId(properties.keyId()).build();
         String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new AccessToken(value, expiresAt, ttl.toSeconds());
+    }
+
+    /**
+     * A support session (PLT-15): a tenant-realm token for one business, subject = the MENO staff member, no roles, with
+     * the grant it rests on. It ends at {@code expiresAt} (the sooner of the session length and the grant's end). Every
+     * call is checked against the grant and recorded, and only reads are allowed (security/SupportSessionFilter).
+     */
+    public AccessToken issueSupport(UUID platformUserId, UUID tenantId, String email, String staffName, UUID grantId,
+            Instant expiresAt) {
+        Instant now = clock.instant();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(properties.issuer())
+                .subject(platformUserId.toString())
+                .issuedAt(now)
+                .expiresAt(expiresAt)
+                .id(Uuids.v7().toString())
+                .claim(CLAIM_TENANT, tenantId.toString())
+                .claim(CLAIM_EMAIL, email)
+                .claim(CLAIM_ROLES, List.of())
+                .claim(CLAIM_SUPPORT_GRANT, grantId.toString())
+                .claim(CLAIM_SUPPORT_NAME, staffName)
+                .build();
+        JwsHeader header = JwsHeader.with(SignatureAlgorithm.ES256).keyId(properties.keyId()).build();
+        String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return new AccessToken(value, expiresAt, java.time.Duration.between(now, expiresAt).toSeconds());
+    }
+
+    public static boolean isSupport(org.springframework.security.oauth2.jwt.Jwt jwt) {
+        return jwt.getClaimAsString(CLAIM_SUPPORT_GRANT) != null;
     }
 
     public static boolean isPlatform(org.springframework.security.oauth2.jwt.Jwt jwt) {
