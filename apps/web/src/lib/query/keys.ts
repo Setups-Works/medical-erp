@@ -236,6 +236,7 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["credit", "list", filter, page] as const,
     history: (id: string) => ["credit", "history", id] as const,
     overrides: (id: string) => ["credit", "overrides", id] as const,
+    standing: (id: string) => ["credit", "standing", id] as const,
   },
   // free-quantity schemes (pricing /api/v1/free-qty-schemes, PRC-04)
   pricing: {

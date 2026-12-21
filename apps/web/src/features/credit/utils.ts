@@ -72,7 +72,7 @@ export function ageText(age: number | null | undefined): string {
   return age === 0 ? "Today" : age === 1 ? "1 day old" : `${age} days old`;
 }
 
-type HistoryLike = { kind?: string; oldLimit?: string | null; newLimit?: string | null; oldDays?: number | null; newDays?: number | null; amount?: string | null; summary?: string };
+type HistoryLike = { kind?: string; oldLimit?: string | null; newLimit?: string | null; oldDays?: number | null; newDays?: number | null; oldMaxOpenBills?: number | null; newMaxOpenBills?: number | null; oldMaxBillAgeDays?: number | null; newMaxBillAgeDays?: number | null; amount?: string | null; summary?: string };
 
 const limitWord = (v: string | null | undefined) => (v == null ? "no limit" : formatMoney(v));
 const daysWord = (v: number | null | undefined) => (v == null ? "none" : daysText(v));
@@ -81,7 +81,11 @@ const daysWord = (v: number | null | undefined) => (v == null ? "none" : daysTex
 export function historyLine(e: HistoryLike): string {
   switch (e.kind) {
     case "TERMS_CHANGED":
-      return `Limit ${limitWord(e.oldLimit)} to ${limitWord(e.newLimit)}; credit days ${daysWord(e.oldDays)} to ${daysWord(e.newDays)}`;
+      return [
+        `Limit ${limitWord(e.oldLimit)} to ${limitWord(e.newLimit)}; credit days ${daysWord(e.oldDays)} to ${daysWord(e.newDays)}`,
+        e.oldMaxOpenBills === e.newMaxOpenBills ? "" : `open bills ${e.oldMaxOpenBills ?? "not checked"} to ${e.newMaxOpenBills ?? "not checked"}`,
+        e.oldMaxBillAgeDays === e.newMaxBillAgeDays ? "" : `bill age ${daysWord(e.oldMaxBillAgeDays)} to ${daysWord(e.newMaxBillAgeDays)}`,
+      ].filter(Boolean).join("; ");
     case "OVERRIDE_GRANTED":
       return `Allowed one bill of up to ${formatMoney(e.amount)} above the limit`;
     case "OVERRIDE_REVOKED":
@@ -93,6 +97,4 @@ export function historyLine(e: HistoryLike): string {
   }
 }
 
-export const OVERRIDE_NOTE = "An override lets one bill go above the limit, once, until the time you choose. It never lifts any other rule.";
-export const NOT_ENFORCED_NOTE = "Billing does not post invoices yet, so no bill is blocked today. The limit, days and overrides you set here are checked when posting is built.";
-export const NOT_BUILT_NOTE = "Not built yet: limits by number of open bills and by bill age (WHS-04, PTY-34), interest on overdue (PTY-29), reminders, default limits per customer group and bulk limit import.";
+export const OVERRIDE_NOTE = "An override lets one bill past the credit rules, once, up to the amount and until the time you choose. It never lifts stock, prescription or licence rules.";

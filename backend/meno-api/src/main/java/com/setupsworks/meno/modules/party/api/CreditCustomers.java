@@ -24,7 +24,7 @@ public interface CreditCustomers {
      */
     record Customer(UUID id, String code, String name, String type, BigDecimal creditLimit, Integer creditDays,
             long version, BigDecimal openingBalance, String openingSide, BigDecimal ownCreditLimit,
-            Integer ownCreditDays, Source limitSource, Source daysSource, String groupName) {
+            Integer ownCreditDays, Source limitSource, Source daysSource, String groupName, Integer maxOpenBills, Integer maxBillAgeDays) {
     }
 
     record LiveOverride(UUID id, BigDecimal amount, Instant validUntil, String reason, Instant grantedAt) {
@@ -39,6 +39,9 @@ public interface CreditCustomers {
      * (case ignored, null = all), by name.
      */
     List<Customer> search(UUID tenantId, String search);
+
+    /** One customer or retailer of the business, merged or not. */
+    java.util.Optional<Customer> find(UUID tenantId, UUID customerId);
 
     /** The live override (active and not past its time) of each given customer; customers without one have no entry. */
     Map<UUID, LiveOverride> activeOverrides(UUID tenantId, Collection<UUID> customerIds);

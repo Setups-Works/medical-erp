@@ -11893,7 +11893,7 @@ const bannedHandlers = [
 // separated): "empty" (no customers), "forbidden", "error" (a 500), "conflict" (the next change answers 409: someone saved
 // first), "noaccess" (the person has no credit permissions); "sample" is the default.
 const creditMode = (name: string) => mockSwitch("meno.mock.credit", name);
-type MockCreditRow = { id: string; code: string; name: string; type: "CUSTOMER" | "RETAILER"; limit: number | null; days: number | null; owes: number; overdue: number; age: number | null; version: number; group?: { name: string; limit: number | null; days: number | null } };
+type MockCreditRow = { id: string; code: string; name: string; type: "CUSTOMER" | "RETAILER"; limit: number | null; days: number | null; owes: number; overdue: number; age: number | null; version: number; group?: { name: string; limit: number | null; days: number | null }; maxOpenBills?: number; maxBillAgeDays?: number };
 type MockCreditOverride = { id: string; amount: number; validUntil: string; reason: string; grantedAt: string; status: "ACTIVE" | "REVOKED" };
 type MockCreditHistory = { id: string; at: string; by: string; kind: string; summary: string; oldLimit?: string; newLimit?: string; oldDays?: number; newDays?: number; amount?: string; reason?: string };
 const creditId = (n: number) => `00000000-0000-4000-8000-0000000c${String(n).padStart(4, "0")}`;
@@ -11949,6 +11949,9 @@ const creditRowView = (r: MockCreditRow) => {
     outstanding: money4(r.owes),
     ...(r.age == null ? {} : { oldestInvoiceAgeDays: r.age }),
     overdueAmount: money4(e.days == null ? 0 : r.overdue),
+    openBills: r.owes > 0 ? 1 : 0,
+    ...(r.maxOpenBills == null ? {} : { maxOpenBills: r.maxOpenBills }),
+    ...(r.maxBillAgeDays == null ? {} : { maxBillAgeDays: r.maxBillAgeDays }),
     status: creditStatus(r),
     version: r.version,
     ...(o ? { override: { id: o.id, amount: money4(o.amount), validUntil: o.validUntil, reason: o.reason } } : {}),
@@ -11983,6 +11986,15 @@ const creditHandlers = [
       });
     }),
   ),
+  http.get(
+    `${API}/credit/customers/:id/standing`,
+    withAuth<{ id: string }>(({ params }) => {
+      const r = CREDIT_ROWS.find((x) => x.id === params.id);
+      if (!r || creditMode("noaccess")) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const view = creditRowView(r);
+      return HttpResponse.json({ outstanding: view.outstanding, overdue: view.overdueAmount, creditLimit: view.creditLimit, openBills: view.openBills, maxOpenBills: r.maxOpenBills, oldestBillDays: r.age ?? undefined, maxBillAgeDays: r.maxBillAgeDays, warnings: view.status === "OVER_LIMIT" ? ["Customer is over their credit limit."] : [] });
+    }),
+  ),
   http.put(
     `${API}/credit/customers/:id/terms`,
     withAuth<{ id: string }>(async ({ user, params, request }) => {
@@ -11998,12 +12010,16 @@ const creditHandlers = [
       if (limitText && !creditMoney.test(limitText)) return invalid("PARTY_CREDIT_LIMIT_INVALID", "Enter a credit limit from 0 to 999999999.99, with up to 2 decimals, or leave it empty.");
       const days = typeof b.creditDays === "number" ? b.creditDays : null;
       if (days != null && (days < 0 || days > 365)) return invalid("PARTY_CREDIT_DAYS_INVALID", "Enter credit days from 0 to 365.");
+      const maxOpenBills = typeof b.maxOpenBills === "number" ? b.maxOpenBills : undefined;
+      const maxBillAgeDays = typeof b.maxBillAgeDays === "number" ? b.maxBillAgeDays : undefined;
       if (reason.length < 3 || reason.length > 200) return invalid("PARTY_CREDIT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
       const limit = limitText ? Number(limitText) : null;
-      if (limit !== r.limit || days !== r.days) {
-        (creditHistory[r.id] ??= []).unshift({ id: `${r.id}-h${r.version}`, at: new Date().toISOString(), by: user.fullName, kind: "TERMS_CHANGED", summary: `Changed the credit limit or credit days of ${r.name}`, oldLimit: r.limit == null ? undefined : money2(r.limit), newLimit: limit == null ? undefined : money2(limit), oldDays: r.days ?? undefined, newDays: days ?? undefined, reason });
+      if (limit !== r.limit || days !== r.days || maxOpenBills !== r.maxOpenBills || maxBillAgeDays !== r.maxBillAgeDays) {
+        (creditHistory[r.id] ??= []).unshift({ id: `${r.id}-h${r.version}`, at: new Date().toISOString(), by: user.fullName, kind: "TERMS_CHANGED", summary: `Changed the credit terms of ${r.name}`, oldLimit: r.limit == null ? undefined : money2(r.limit), newLimit: limit == null ? undefined : money2(limit), oldDays: r.days ?? undefined, newDays: days ?? undefined, reason });
         r.limit = limit;
         r.days = days;
+        r.maxOpenBills = maxOpenBills;
+        r.maxBillAgeDays = maxBillAgeDays;
         r.version += 1;
       }
       return HttpResponse.json({ customerId: r.id, name: r.name, ...(r.limit == null ? {} : { creditLimit: money2(r.limit) }), ...(r.days == null ? {} : { creditDays: r.days }), version: r.version }, { headers: { ETag: `"${r.version}"` } });

@@ -2047,6 +2047,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credit/customers/{id}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where a customer stands against their credit rules
+         * @description For billing screens: outstanding, open bills, oldest bill age, average payment days and what would stop a credit bill. party.outstanding.view, sales.order.manage or sales.invoice.create.
+         */
+        get: operations["getCustomerCreditStanding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/credit/customers/{id}/terms": {
         parameters: {
             query?: never;
@@ -12044,8 +12064,16 @@ export interface components {
             newDays?: number;
             newLimit?: string;
             /** Format: int32 */
+            newMaxBillAgeDays?: number;
+            /** Format: int32 */
+            newMaxOpenBills?: number;
+            /** Format: int32 */
             oldDays?: number;
             oldLimit?: string;
+            /** Format: int32 */
+            oldMaxBillAgeDays?: number;
+            /** Format: int32 */
+            oldMaxOpenBills?: number;
             reason?: string;
             summary?: string;
         };
@@ -12083,6 +12111,8 @@ export interface components {
         };
         CreditListRow: {
             availableCredit?: string;
+            /** Format: int32 */
+            averagePaymentDays?: number;
             code?: string;
             /** Format: int32 */
             creditDays?: number;
@@ -12092,9 +12122,15 @@ export interface components {
             groupName?: string;
             /** Format: uuid */
             id?: string;
+            /** Format: int32 */
+            maxBillAgeDays?: number;
+            /** Format: int32 */
+            maxOpenBills?: number;
             name?: string;
             /** Format: int64 */
             oldestInvoiceAgeDays?: number;
+            /** Format: int32 */
+            openBills?: number;
             outstanding?: string;
             overdueAmount?: string;
             override?: components["schemas"]["CreditListOverride"];
@@ -12145,12 +12181,37 @@ export interface components {
             /** Format: date-time */
             validUntil: string;
         };
+        CreditStanding: {
+            /** Format: int32 */
+            averagePaymentDays?: number;
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            /** Format: int32 */
+            maxBillAgeDays?: number;
+            /** Format: int32 */
+            maxOpenBills?: number;
+            /** Format: int64 */
+            oldestBillDays?: number;
+            /** Format: int32 */
+            openBills?: number;
+            outstanding?: string;
+            overdue?: string;
+            overrideAmount?: string;
+            /** Format: date-time */
+            overrideUntil?: string;
+            warnings?: string[];
+        };
         CreditTerms: {
             /** Format: int32 */
             creditDays?: number;
             creditLimit?: string;
             /** Format: uuid */
             customerId?: string;
+            /** Format: int32 */
+            maxBillAgeDays?: number;
+            /** Format: int32 */
+            maxOpenBills?: number;
             name?: string;
             /** Format: int64 */
             version?: number;
@@ -12159,6 +12220,10 @@ export interface components {
             /** Format: int32 */
             creditDays?: number;
             creditLimit?: string;
+            /** Format: int32 */
+            maxBillAgeDays?: number;
+            /** Format: int32 */
+            maxOpenBills?: number;
             reason: string;
         };
         CustomerClaimBranch: {
@@ -26165,6 +26230,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+        };
+    };
+    getCustomerCreditStanding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The standing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditStanding"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditStanding"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditStanding"];
                 };
             };
         };

@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.sales.service;
 
+import com.setupsworks.meno.modules.party.api.CustomerDues;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -77,6 +78,7 @@ public class PosBillService {
     private final PrescriptionCheck prescriptions;
     private final CustomerLookup customers;
     private final CreditGate credit;
+    private final CustomerDues dues;
     private final BranchDirectory branches;
     private final BranchAccess branchAccess;
     private final BranchFiscalYear years;
@@ -89,7 +91,7 @@ public class PosBillService {
     private final ApplicationEventPublisher events;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
-            DiscountLimit discounts, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit,
+            DiscountLimit discounts, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
             BranchDirectory branches, BranchAccess branchAccess, BranchFiscalYear years, NumberSeriesFacade numbers,
             SettingsFacade settings, LookupLists lookups, PermissionChecker permissions, AuditRecorder audit,
             Clock clock,
@@ -102,6 +104,7 @@ public class PosBillService {
         this.prescriptions = prescriptions;
         this.customers = customers;
         this.credit = credit;
+        this.dues = dues;
         this.branches = branches;
         this.branchAccess = branchAccess;
         this.years = years;
@@ -239,11 +242,11 @@ public class PosBillService {
         UUID id = Uuids.v7();
         LocalDate today = today();
         if (money.credit().signum() > 0) {
-            CreditGate.Decision d = credit.enforce(tenantId, customer.id(), store.creditOwed(tenantId, customer.id()),
+            CreditGate.Decision d = credit.enforce(tenantId, customer.id(), dues.of(tenantId, customer.id()).outstanding(),
                     BigDecimal.ZERO, money.credit(), id);
             if (!d.allowed()) {
                 throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CREDIT_LIMIT_EXCEEDED",
-                        "This takes " + customer.name() + " over their credit limit.")
+                        d.refusal(customer.name()))
                         .setProperty("field", "payments");
             }
         }

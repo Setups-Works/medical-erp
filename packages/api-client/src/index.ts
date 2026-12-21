@@ -663,6 +663,7 @@ export type CreditListSummary = S["CreditListSummary"];
 export type CreditListOverride = S["CreditListOverride"];
 export type CreditOverride = S["CreditOverride"];
 export type CreditTerms = S["CreditTerms"];
+export type CreditStanding = S["CreditStanding"];
 export type CreditHistoryEntry = S["CreditHistoryEntry"];
 
 // security assurance and monitoring (PLT-44, SEC-07)

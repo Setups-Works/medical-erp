@@ -1,5 +1,7 @@
 package com.setupsworks.meno.common.money;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -34,6 +36,44 @@ public final class CreditRules {
             }
             return limitSource == Source.OWN || daysSource == Source.OWN ? Source.OWN : Source.NONE;
         }
+    }
+
+    /** The rule a new credit bill would break. */
+    public enum Breach {
+        LIMIT("over their credit limit"), OVERDUE("overdue on earlier bills"),
+        OPEN_BILLS("at their number of open bills"), BILL_AGE("holding a bill older than allowed");
+
+        private final String words;
+
+        Breach(String words) {
+            this.words = words;
+        }
+
+        public String words() {
+            return words;
+        }
+    }
+
+    /**
+     * Every rule the bill breaks. A null limit or maximum is not checked; overdue counts only when the business blocks
+     * on it. A new bill is refused once the customer already holds the most open bills allowed.
+     */
+    public static List<Breach> breaches(BigDecimal limit, BigDecimal exposure, boolean blockOnOverdue,
+            BigDecimal overdue, Integer maxOpenBills, int openBills, Integer maxBillAgeDays, Long oldestBillDays) {
+        List<Breach> found = new ArrayList<>();
+        if (limit != null && exposure.compareTo(limit) > 0) {
+            found.add(Breach.LIMIT);
+        }
+        if (blockOnOverdue && overdue.signum() > 0) {
+            found.add(Breach.OVERDUE);
+        }
+        if (maxOpenBills != null && openBills >= maxOpenBills) {
+            found.add(Breach.OPEN_BILLS);
+        }
+        if (maxBillAgeDays != null && oldestBillDays != null && oldestBillDays > maxBillAgeDays) {
+            found.add(Breach.BILL_AGE);
+        }
+        return found;
     }
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");

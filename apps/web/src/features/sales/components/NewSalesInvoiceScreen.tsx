@@ -10,6 +10,7 @@ import { salesInvoiceCreate, type SalesInvoiceCreateValues } from "@meno/validat
 import { useBranches } from "@/features/branches/queries";
 import { usePickBatches } from "@/features/inventory/queries";
 import { useCustomers } from "@/features/party/queries";
+import { CreditStandingNote } from "@/features/credit/components/CreditStandingNote";
 import { usePharmacists } from "@/features/compliance/queries";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -180,6 +181,9 @@ export function NewSalesInvoiceScreen() {
         <Field label="Payment mode">
           <Input maxLength={50} placeholder="Cash, credit, UPI…" {...form.register("paymentMode")} />
         </Field>
+        <div className="sm:col-span-full">
+          <CreditStandingNote customerId={form.watch("partyId") ?? ""} />
+        </div>
         <Field label="Print template" error={form.formState.errors.printTemplate?.message}>
           <Controller control={form.control} name="printTemplate" render={({ field }) => (
             <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={templateOptions} />

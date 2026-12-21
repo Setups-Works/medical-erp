@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.sales.service;
 
+import com.setupsworks.meno.modules.sales.api.TenderAccounts;
+import com.setupsworks.meno.modules.party.api.CustomerDues;
+import com.setupsworks.meno.modules.party.api.CreditGate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -99,12 +102,18 @@ public class SalesInvoiceService {
     private final AuditRecorder audit;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final CreditGate credit;
+    private final CustomerDues dues;
+    private final TenderAccounts tenders;
 
     SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
             PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
             NumberSeriesFacade numbers, SettingsFacade settings,
             AuditRecorder audit, Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, CreditGate credit, CustomerDues dues, TenderAccounts tenders) {
+        this.credit = credit;
+        this.dues = dues;
+        this.tenders = tenders;
         this.store = store;
         this.permissions = permissions;
         this.properties = properties;
@@ -353,6 +362,16 @@ public class SalesInvoiceService {
         UUID userId = TenantContext.userId().orElse(null);
         var header = store.draftHeader(tenantId, id).orElseThrow(
                 () -> bad("SALES_INVOICE_STATUS_CONFLICT", "Only a draft invoice can be posted.", null));
+        // PTY-07 / PTY-34: an invoice left on the customer's account passes the credit rules before anything is written.
+        if (tenders.onAccount(tenantId, header.partyId(), header.paymentMode())) {
+            CreditGate.Decision decision = credit.enforce(tenantId, header.partyId(),
+                    dues.of(tenantId, header.partyId()).outstanding(), BigDecimal.ZERO, header.net(), id);
+            if (!decision.allowed()) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CREDIT_LIMIT_EXCEEDED",
+                        decision.refusal(header.customerName()) + " Ask a manager for an override.")
+                        .setProperty("field", "paymentMode");
+            }
+        }
         if (!store.post(tenantId, id, version, clock.instant(), userId)) {
             throw bad("COMMON_VERSION_CONFLICT", "This invoice changed. Reload it and try again.", null);
         }

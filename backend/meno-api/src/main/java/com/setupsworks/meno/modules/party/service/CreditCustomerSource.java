@@ -27,12 +27,20 @@ class CreditCustomerSource implements CreditCustomers {
     @Override
     @Transactional(readOnly = true)
     public List<Customer> search(UUID tenantId, String search) {
-        return store.customers(tenantId, search).stream().map(c -> {
-            var e = c.effective();
-            return new Customer(c.id(), c.code(), c.name(), c.type(), e.limit(), e.days(), c.version(),
-                    c.openingBalance(), c.openingSide(), c.creditLimit(), c.creditDays(), e.limitSource(),
-                    e.daysSource(), c.groupName());
-        }).toList();
+        return store.customers(tenantId, search).stream().map(CreditCustomerSource::view).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<Customer> find(UUID tenantId, UUID customerId) {
+        return store.customer(tenantId, customerId).map(CreditCustomerSource::view);
+    }
+
+    private static Customer view(CreditStore.Customer c) {
+        var e = c.effective();
+        return new Customer(c.id(), c.code(), c.name(), c.type(), e.limit(), e.days(), c.version(),
+                c.openingBalance(), c.openingSide(), c.creditLimit(), c.creditDays(), e.limitSource(),
+                e.daysSource(), c.groupName(), c.maxOpenBills(), c.maxBillAgeDays());
     }
 
     @Override
