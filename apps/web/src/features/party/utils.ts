@@ -89,6 +89,9 @@ export function ledgerDocLabel(docType: string | undefined): string {
 /** Where to open (and pay) a supplier's payments (ACC-02, /finance/payments?supplier=[id]). */
 export const supplierPaymentsHref = (id: string) => `/finance/payments/?supplier=${encodeURIComponent(id)}`;
 
+/** Where to pay a supplier straight away (ACC-02, /finance/payments/new?type=supplier). */
+export const supplierNewPaymentHref = (id: string) => `/finance/payments/new/?type=supplier&supplier=${encodeURIComponent(id)}`;
+
 /** What the ledger and outstanding say about payments: said in plain words, always, even before the data loads. */
 export const PAYMENTS_INCLUDED = "Payments recorded on the Payments page are included; reversed ones are not.";
 
