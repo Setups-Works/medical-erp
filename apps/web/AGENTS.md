@@ -339,3 +339,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Stock reservation (INV-17)
 `/inventory/reservations` is `features/reservations/components/ReservationsScreen.tsx`: tabs Reservations (status, source, branch, search) and Availability (on hand, reserved, available per medicine), "Reserve stock" drawer (manual hold, shows what is available first, optional hold-until date; Zod `packages/validation/src/stockReservation.ts`) and Release (reason) for manual holds. Mock switch `meno.mock.reservations` = `empty` | `error`.
+
+## Stock aging report (INV-16)
+`/reports/stock-aging` renders `AgingScreen` with `report`: the same `GET /api/v1/stock/aging` call, same permission (`inventory.aging.view`), figures, list and CSV; only the heading differs. No new endpoint.
