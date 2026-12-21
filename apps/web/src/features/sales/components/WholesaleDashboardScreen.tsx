@@ -30,7 +30,7 @@ const MONEY = new Set(["SALES_TODAY", "SALES_THIS_MONTH", "RECEIVABLES"]);
 
 /**
  * Wholesale dashboard (/dashboard/wholesale, DSH-03). Everything comes from GET /api/v1/dashboard/wholesale. A tile
- * without data says so with the server's reason (orders and dispatch until their pages exist); receivables and credit
+ * without data says so with the server's reason (dispatch until its pages exist); receivables and credit
  * breaches are only shown when the server says the viewer may see them. Money is formatted from the server's decimal
  * strings and never added up here.
  */
@@ -72,7 +72,7 @@ export function WholesaleDashboardScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="wholesale-dashboard">
       {header}
-      <Callout tone="info">Sales are from saved wholesale bills, before returns. Receivables are what customers owe after receipts and credit notes. Orders and dispatch show &ldquo;not available&rdquo; until those pages are built.</Callout>
+      <Callout tone="info">Sales are from saved wholesale bills, before returns. Receivables are what customers owe after receipts and credit notes. Dispatch shows &ldquo;not available&rdquo; until the Challans and Dispatch pages are built.</Callout>
       <KpiGrid>
         {(data.tiles ?? []).map((tile) => (
           <KpiTile key={tile.key} id={tile.key ?? ""} title={TITLES[tile.key ?? ""] ?? tile.key ?? ""} value={tile.status === "READY" && tile.value != null ? (MONEY.has(tile.key ?? "") ? formatMoney(tile.value) : tile.value) : null} reason={tile.reason} />

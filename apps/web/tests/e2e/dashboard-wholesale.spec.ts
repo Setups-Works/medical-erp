@@ -10,8 +10,9 @@ test.describe("wholesale dashboard", () => {
     await expect(page.getByTestId("tile-BILLS_TODAY")).toContainText("4");
     await expect(page.getByTestId("tile-RECEIVABLES")).toContainText("2,580.00");
     await expect(page.getByTestId("tile-CREDIT_LIMIT_BREACHES")).toContainText("1");
-    await expect(page.getByTestId("tile-ORDERS_BY_STATUS")).toContainText("Not available yet");
-    await expect(page.getByTestId("tile-ORDERS_BY_STATUS")).toContainText("WHS-01");
+    await expect(page.getByTestId("tile-ORDERS_BY_STATUS")).toContainText("6");
+    await expect(page.getByTestId("wholesale-orders")).toContainText("Confirmed");
+    await expect(page.getByTestId("tile-DISPATCH")).toContainText("Not available yet");
     await expect(page.getByTestId("tile-DISPATCH")).toContainText("WHS-05");
 
     const receivables = page.getByTestId("wholesale-receivables");
@@ -30,7 +31,7 @@ test.describe("wholesale dashboard", () => {
     const salesmen = page.getByTestId("wholesale-salesmen");
     await expect(salesmen.getByTestId("salesmen-list")).toContainText("Arun");
     await expect(salesmen.getByTestId("salesmen-list")).toContainText("No salesman assigned");
-    await expect(page.getByTestId("wholesale-orders")).toHaveCount(0);
+    await expect(page.getByTestId("wholesale-dispatch")).toHaveCount(0);
   });
 
   test("a business with nothing yet sees zeros and empty states", async ({ page }) => {
@@ -56,13 +57,12 @@ test.describe("wholesale dashboard", () => {
     await expect(page.getByTestId("wholesale-salesmen")).toBeVisible();
   });
 
-  test("orders and dispatch show their counts once those pages provide them", async ({ page }) => {
+  test("dispatch shows its counts once the challan and dispatch pages provide them", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/dashboard/wholesale/");
-    await page.evaluate(() => sessionStorage.setItem("meno.mock.wholesale", "orders"));
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.wholesale", "dispatch"));
     await page.reload();
-    await expect(page.getByTestId("tile-ORDERS_BY_STATUS")).toContainText("6");
-    await expect(page.getByTestId("wholesale-orders")).toContainText("Packed");
+    await expect(page.getByTestId("tile-DISPATCH")).toContainText("4");
     await expect(page.getByTestId("wholesale-dispatch")).toContainText("To dispatch");
   });
 });
