@@ -58,6 +58,12 @@ meno:
     balances:
       scan-limit: ${MENO_BALANCES_SCAN_LIMIT:2000}
       max-page-size: ${MENO_BALANCES_MAX_PAGE_SIZE:100}
+    # Account statements (PTY-13): longest statement, text before amounts in the PDF, WhatsApp template, history size.
+    statement:
+      max-entries: ${MENO_STATEMENT_MAX_ENTRIES:5000}
+      currency-label: ${MENO_STATEMENT_CURRENCY_LABEL:Rs}
+      whatsapp-template: ${MENO_STATEMENT_WHATSAPP_TEMPLATE:account_statement}
+      history-size: ${MENO_STATEMENT_HISTORY_SIZE:20}
     # Report exports (RPT-16): most rows in one file and rows read per batch. Builder's choice, to be confirmed by the BA.
     export:
       max-rows: ${MENO_REPORTING_EXPORT_MAX_ROWS:50000}

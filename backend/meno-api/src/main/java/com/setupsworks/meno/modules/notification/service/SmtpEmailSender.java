@@ -47,18 +47,36 @@ class SmtpEmailSender implements EmailSender {
                     domainOf(email.to()));
             return;
         }
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(fromHeader(email.senderName()));
-        if (email.replyTo() != null && !email.replyTo().isBlank()) {
-            message.setReplyTo(email.replyTo());
-        }
-        message.setTo(email.to());
-        message.setSubject(email.subject());
-        message.setText(email.text());
         try {
-            sender.send(message);
+            if (email.attachments().isEmpty()) {
+                SimpleMailMessage message = new SimpleMailMessage();
+                message.setFrom(fromHeader(email.senderName()));
+                if (email.replyTo() != null && !email.replyTo().isBlank()) {
+                    message.setReplyTo(email.replyTo());
+                }
+                message.setTo(email.to());
+                message.setSubject(email.subject());
+                message.setText(email.text());
+                sender.send(message);
+            } else {
+                jakarta.mail.internet.MimeMessage mime = sender.createMimeMessage();
+                org.springframework.mail.javamail.MimeMessageHelper helper =
+                        new org.springframework.mail.javamail.MimeMessageHelper(mime, true, "UTF-8");
+                helper.setFrom(fromHeader(email.senderName()));
+                if (email.replyTo() != null && !email.replyTo().isBlank()) {
+                    helper.setReplyTo(email.replyTo());
+                }
+                helper.setTo(email.to());
+                helper.setSubject(email.subject());
+                helper.setText(email.text());
+                for (Attachment a : email.attachments()) {
+                    helper.addAttachment(a.fileName(), new org.springframework.core.io.ByteArrayResource(a.data()),
+                            a.contentType());
+                }
+                sender.send(mime);
+            }
             log.info("Email '{}' sent to *@{}", email.subject(), domainOf(email.to()));
-        } catch (MailException e) {
+        } catch (MailException | jakarta.mail.MessagingException e) {
             log.error("Email '{}' to *@{} failed: {}", email.subject(), domainOf(email.to()), e.getMessage());
         }
     }

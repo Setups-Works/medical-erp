@@ -11,10 +11,23 @@ public interface EmailSender {
     void send(OutgoingEmail email);
 
     /** Plain-text email. Never put passwords in it; links with one-time tokens are fine (they expire). */
-    record OutgoingEmail(String to, String subject, String text, String senderName, String replyTo) {
+    record OutgoingEmail(String to, String subject, String text, String senderName, String replyTo,
+            java.util.List<Attachment> attachments) {
+
+        public OutgoingEmail {
+            attachments = attachments == null ? java.util.List.of() : java.util.List.copyOf(attachments);
+        }
+
+        public OutgoingEmail(String to, String subject, String text, String senderName, String replyTo) {
+            this(to, subject, text, senderName, replyTo, null);
+        }
 
         public OutgoingEmail(String to, String subject, String text) {
-            this(to, subject, text, null, null);
+            this(to, subject, text, null, null, null);
         }
+    }
+
+    /** A file sent with the email (an account statement PDF, PTY-13). Keep it small: it travels in the message. */
+    record Attachment(String fileName, String contentType, byte[] data) {
     }
 }

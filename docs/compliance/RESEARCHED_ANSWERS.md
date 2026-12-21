@@ -468,3 +468,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: `docs/product/FEATURES.md` (PLT-15, DSH-09), `docs/architecture/LICENSING.md`, tenancy `AGENTS.md` (consent and event contract); DPDP Act 2023 ss. 4, 8 (read 2026-12-21, summary level). The numeric windows have no official source.
 - Confidence: C (builder's decision). Shipped as configuration (`meno.platform.analytics.*`, `meno.support.*`); nothing waits on sign-off.
 - Built as: `PlatformAnalyticsService`, `SupportSessionService`, `SupportSessionFilter`.
+
+## Account statements: sending channels and limits (PTY-13)
+
+- Answer: a statement is a business document, not a promotional message, but WhatsApp only lets a business start a conversation with an approved template and only to a person who opted in (WhatsApp Business Messaging policy); the DPDP Act 2023 asks for purpose limitation and consent for personal data use. Decided: WhatsApp is sent only to a party whose opt-in is recorded (the payment-reminder rule's WhatsApp opt-in) and carries a template with the period and closing balance, never the file; email goes to the party's primary contact email with the PDF attached; no address is stored, only a masked hint; a statement over 5,000 entries is refused; amounts print as `Rs` because the standard PDF fonts have no rupee sign.
+- Source: WhatsApp Business Platform policy (template messages, opt-in) and DPDP Act 2023 ss. 4 to 6 read at summary level, 2026-12-22; the 5,000-entry and `Rs` choices have no official source.
+- Confidence: B for the opt-in rule (consistent sources), C for the limits. Configuration `meno.reporting.statement.*`; WhatsApp stays off until the business sets up a provider (`meno.whatsapp.provider`).
+- Built as: `StatementService`, `StatementProperties`.

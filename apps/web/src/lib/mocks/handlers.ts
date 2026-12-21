@@ -676,6 +676,7 @@ const permissionsOf = (u: MockUser) => {
   return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHelp && p.startsWith("tenancy.help.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
 };
 const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
+const mockStatementSends: Record<string, Record<string, unknown>[]> = {};
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
 function staffView(t: MockTenant, u: MockUser, me: MockUser) {
   const all = coversAll(u.roles);
@@ -3100,6 +3101,52 @@ const customerHandlers = [
     if (!permissionsOf(user).includes("party.reminder.manage")) return denied();
     delete mockReminders[`${tenant.id}:${String(params.id)}`];
     return new HttpResponse(null, { status: 204 });
+  })),
+  // Account statements (PTY-13): channels, PDF and sending. sessionStorage "meno.mock.statement": "optin" (WhatsApp opt-in recorded), "nomail" (no email on record).
+  http.get(`${API}/:kind/:id/statement/channels`, withAuth(({ user, params }) => {
+    if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");
+    if (!permissionsOf(user).includes("party.ledger.view")) return denied();
+    const may = permissionsOf(user).includes("party.statement.send");
+    const key = `${params.kind}:${params.id}`;
+    return HttpResponse.json({ email: may, whatsapp: may, hasEmail: !mockSwitch("meno.mock.statement", "nomail"), hasPhone: true, whatsappOptIn: mockSwitch("meno.mock.statement", "optin"), history: may ? (mockStatementSends[key] ?? []) : [] });
+  })),
+  http.get(`${API}/:kind/:id/statement`, withAuth(({ user, params, request }) => {
+    if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");
+    if (!permissionsOf(user).includes("party.ledger.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    if (p.get("from") && p.get("to") && String(p.get("from")) > String(p.get("to"))) return problem(400, "PARTY_LEDGER_RANGE_INVALID", "The From date must be on or before the To date.");
+    return new HttpResponse("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF", { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="statement-${String(params.kind)}.pdf"` } });
+  })),
+  http.post(`${API}/:kind/:id/statement/send`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("party.statement.send")) return denied();
+    const b = (await request.json()) as { channel?: string; from?: string; to?: string };
+    if (b.channel !== "EMAIL" && b.channel !== "WHATSAPP") return problem(400, "STATEMENT_CHANNEL_INVALID", "Choose email or WhatsApp.");
+    if (b.channel === "EMAIL" && mockSwitch("meno.mock.statement", "nomail")) return problem(409, "STATEMENT_NO_EMAIL", "This party has no email address on record.");
+    if (b.channel === "WHATSAPP" && !mockSwitch("meno.mock.statement", "optin")) return problem(409, "STATEMENT_WHATSAPP_NO_CONSENT", "This party hasn't agreed to WhatsApp messages. Record that in its payment reminders first.");
+    const sent = { id: crypto.randomUUID(), channel: b.channel, from: b.from, to: b.to, closingAmount: "1000.0000", closingSide: "DR", recipient: b.channel === "EMAIL" ? "a***@example.test" : "******3210", status: "SENT", sentAt: new Date().toISOString() };
+    const key = `${params.kind}:${params.id}`;
+    mockStatementSends[key] = [sent, ...(mockStatementSends[key] ?? [])];
+    return HttpResponse.json(sent);
+  })),
+  // Finance ledgers (PTY-06): who owes the business and whom it owes, with ageing. sessionStorage "meno.mock.balances": "empty".
+  http.get(`${API}/finance/ledgers/:kind`, withAuth(({ user, params, request }) => {
+    if (!permissionsOf(user).includes("party.outstanding.view")) return denied();
+    const customers = params.kind === "customers";
+    const url = new URL(request.url);
+    const q = (url.searchParams.get("q") ?? "").toLowerCase();
+    const overdueOnly = url.searchParams.get("overdueOnly") === "true";
+    const labels = ["Not yet due", "1 to 30 days", "31 to 60 days", "61 to 90 days", "Over 90 days"];
+    const all = mockSwitch("meno.mock.balances", "empty") ? [] : customers
+      ? [{ id: "00000000-0000-4000-8000-0000000000a1", code: "CUS-0001", name: "Ravi Medicals", balance: "9000.0000", overdue: "9000.0000", notYetDue: "0.0000", buckets: ["0.0000", "0.0000", "0.0000", "0.0000", "9000.0000"] }, { id: "00000000-0000-4000-8000-0000000000a2", code: "CUS-0002", name: "Old Traders", balance: "500.0000", overdue: "400.0000", notYetDue: "100.0000", buckets: ["100.0000", "400.0000", "0.0000", "0.0000", "0.0000"] }]
+      : [{ id: "00000000-0000-4000-8000-0000000000b1", code: "SUP-0001", name: "Big Pharma", balance: "5000.0000", overdue: "0.0000", notYetDue: "5000.0000", buckets: ["5000.0000", "0.0000", "0.0000", "0.0000", "0.0000"] }];
+    const rows = all.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!overdueOnly || Number(r.overdue) > 0));
+    const sum = (f: (r: (typeof all)[number]) => number) => rows.reduce((n, r) => n + f(r), 0).toFixed(4);
+    return HttpResponse.json({
+      asOf: "2026-12-21", side: customers ? "DR" : "CR", items: rows, total: sum((r) => Number(r.balance)), overdue: sum((r) => Number(r.overdue)), parties: rows.length, cutShort: false,
+      ageing: rows.length ? labels.map((label, i) => ({ label, amount: sum((r) => Number(r.buckets[i])) })) : [],
+      notes: [customers ? "Customers who owe us money, largest first. Advances received from a customer are not listed." : "Suppliers we owe money to, largest first. Advances paid to a supplier are not listed."],
+      page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0,
+    });
   })),
   http.get(`${API}/reports/msme-payables`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("party.outstanding.view")) return denied();
