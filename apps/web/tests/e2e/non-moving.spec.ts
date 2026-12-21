@@ -22,4 +22,12 @@ test.describe("non-moving stock", () => {
     await page.getByTestId("nm-dead-days").fill("5");
     await expect(page.getByText("Enter 30 to 1095 days, or leave it empty.")).toBeVisible();
   });
+
+  test("the dead stock report lists only dead stock", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/reports/dead-stock/");
+    await expect(page.getByRole("heading", { level: 1, name: "Dead stock report" })).toBeVisible();
+    await expect(page.getByTestId("nm-list")).toContainText("Old Cough Syrup");
+    await expect(page.getByTestId("nm-list")).not.toContainText("Slow Vitamin C");
+  });
 });

@@ -22,7 +22,7 @@ const CLASS_OPTIONS = [{ value: ANY, label: "Dead and slow" }, { value: "DEAD", 
  * The two thresholds start at the tenant's configuration and can be tried here. The CSV needs the same permission. The API
  * limits rows to the branches the person works at and checks every call.
  */
-export function NonMovingScreen() {
+export function NonMovingScreen({ deadOnly = false }: { deadOnly?: boolean } = {}) {
   const permissions = usePermissions();
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
@@ -33,7 +33,7 @@ export function NonMovingScreen() {
   const [page, setPage] = useState(0);
   const thresholds = nonMovingThresholds.safeParse({ deadDays, coverDays });
   const fieldErrors = thresholds.success ? {} : Object.fromEntries(thresholds.error.issues.map((i) => [String(i.path[0]), i.message]));
-  const filter = { q, class: cls === ANY ? undefined : cls, branchId: branchId === ANY ? undefined : branchId, deadDays: fieldErrors.deadDays ? undefined : deadDays || undefined, coverDays: fieldErrors.coverDays ? undefined : coverDays || undefined };
+  const filter = { q, class: deadOnly ? "DEAD" : cls === ANY ? undefined : cls, branchId: branchId === ANY ? undefined : branchId, deadDays: fieldErrors.deadDays ? undefined : deadDays || undefined, coverDays: fieldErrors.coverDays ? undefined : coverDays || undefined };
   const list = useNonMoving(filter, page);
   const team = useRackBranches();
   const denied = !permissions.isPending && !permissions.isError && !permissions.has(PERMISSION);
@@ -41,7 +41,9 @@ export function NonMovingScreen() {
     set(v);
     setPage(0);
   };
-  const header = { eyebrow: "Inventory", title: "Non-moving stock", description: "Stock that is not selling, and what it cost." };
+  const header = deadOnly
+    ? { eyebrow: "Reports", title: "Dead stock report", description: "Stock with no sale for the set number of days, and what it cost." }
+    : { eyebrow: "Inventory", title: "Non-moving stock", description: "Stock that is not selling, and what it cost." };
   if (denied) {
     return (
       <ReportPage {...header}>
@@ -50,13 +52,10 @@ export function NonMovingScreen() {
     );
   }
   const d = list.data;
-  const figures = d
-    ? [
-        { label: "Dead stock", value: formatMoney(d.dead?.value), hint: `${formatCount(d.dead?.rows ?? 0)} lines, no sale in ${d.deadDays} days` },
-        { label: "Slow stock", value: formatMoney(d.slow?.value), hint: `${formatCount(d.slow?.rows ?? 0)} lines, more than ${d.slowCoverDays} days of cover` },
-      ]
-    : undefined;
-  const filtered = Boolean(q) || cls !== ANY || branchId !== ANY;
+  const deadFigure = d ? { label: "Dead stock", value: formatMoney(d.dead?.value), hint: `${formatCount(d.dead?.rows ?? 0)} lines, no sale in ${d.deadDays} days` } : undefined;
+  const slowFigure = d ? { label: "Slow stock", value: formatMoney(d.slow?.value), hint: `${formatCount(d.slow?.rows ?? 0)} lines, more than ${d.slowCoverDays} days of cover` } : undefined;
+  const figures = deadFigure && slowFigure ? (deadOnly ? [deadFigure] : [deadFigure, slowFigure]) : undefined;
+  const filtered = Boolean(q) || (!deadOnly && cls !== ANY) || branchId !== ANY;
 
   const filters = (
     <div className="flex flex-col gap-2">
@@ -65,7 +64,7 @@ export function NonMovingScreen() {
         {(team.data?.branches?.length ?? 0) > 1 && (
           <Select value={branchId} onValueChange={reset(setBranchId)} options={[{ value: ANY, label: "All branches" }, ...(team.data?.branches ?? []).map((b) => ({ value: b.id ?? "", label: b.name ?? "" }))]} className="sm:w-52" aria-label="Branch" />
         )}
-        <Segmented aria-label="Show" value={cls} onValueChange={reset(setCls)} options={CLASS_OPTIONS} />
+        {!deadOnly && <Segmented aria-label="Show" value={cls} onValueChange={reset(setCls)} options={CLASS_OPTIONS} />}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <Field label="Days without a sale" hint={d ? `Now ${d.deadDays}` : undefined} error={fieldErrors.deadDays}>

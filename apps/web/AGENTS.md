@@ -333,3 +333,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Stock aging (INV-16)
 `/inventory/aging` is `features/inventory/components/AgingScreen.tsx`: search, branch, basis (inward / expiry), a figure per bucket (labels come from the API), a list with each medicine's value per bucket and a CSV button. Mock switch `meno.mock.aging` = `empty` | `error`.
+
+## Dead stock report (INV-13)
+`/reports/dead-stock` renders `NonMovingScreen` with `deadOnly`: the same `GET /api/v1/stock/non-moving` call with `class=DEAD`, no class switch, one figure (dead value), same permission (`inventory.nonmoving.view`) and CSV. No new endpoint.
