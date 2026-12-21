@@ -54,6 +54,12 @@ public class PartyOptionsService {
             throw new MenoException(HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED",
                     "You don't have permission to do this.");
         }
+        return optionsUnchecked();
+    }
+
+    /** The same lists without a permission check: the public registration form (PTY-33) has no signed-in person. */
+    @Transactional(readOnly = true)
+    public PartyOptions optionsUnchecked() {
         return new PartyOptions(lookups.options("vendor_type"),
                 lookups.options("customer_type").stream().filter(o -> !PartyAddService.DOCTOR_KIND.equals(o.code())).toList(),
                 master.registrationTypes().stream()

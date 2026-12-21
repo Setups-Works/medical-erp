@@ -297,3 +297,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Indents (PUR-20)
 `/purchase/indents` is `features/indents/components/IndentsScreen.tsx`: status per outlet, the list, a new / changed draft (`IndentFormSheet`, with "Fill from min / max"), one indent (`IndentDetailSheet`: submit, cancel, receive a transfer sent for a line) and, with `purchase.indent.consolidate`, the Head office tab (`ConsolidationPanel`: tick lines, put them on a purchase order with a rate each, send one outlet's lines from the warehouse, decline with a reason). Zod: `packages/validation/src/indent.ts`. Mock switch `meno.mock.indents` = `empty`.
+
+## Party registration links (PTY-33)
+`/masters/parties/invite` is `features/party/components/PartyInvitesScreen.tsx` (make a link, copy it once, list with status and counts, open one to review what was submitted, approve, reject with a reason, switch off). The party's page is `/register?token=` (`PartyRegisterScreen`), which reuses the Add customer form in `publicMode` (no GSTIN fetch, PIN lookup, code, rate mode or credit). Zod: `packages/validation/src/partyRegistration.ts`. Mock switch `meno.mock.registrations` = `empty`.

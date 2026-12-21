@@ -482,3 +482,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: CGST Act 2017 s. 25(4), Schedule I (read at summary level, 2026-12-22); the min / max suggestion and the 60-day need-by window have no official source.
 - Confidence: C (builder's decision) for the operational rules, B for the GST note. Configuration `meno.purchase.indent.*`; nothing waits on sign-off.
 - Built as: `IndentService`, `StockTransferService`.
+
+## Party self-registration links (PTY-33)
+
+- Answer: no statute defines a registration link. Decided: the party is created only after staff approval; the link is one-time and works 14 days (configuration `meno.party.registration.ttl`); only the token hash is stored; the party's GSTIN is not trusted until staff approve through the Add customer rules (format, check character, state, duplicate). Personal data (names, phone, email) is collected for the stated purpose of adding the party as a customer (DPDP Act 2023 s. 4 to 6, purpose limitation and notice); the form tells the party who will see the details. The link is not sent on WhatsApp because no opt-in exists for a party that is not yet recorded.
+- Source: DPDP Act 2023 read at summary level, 2026-12-22; the 14-day lifetime has no official source.
+- Confidence: C (builder's decision) for the lifetime, B for the consent point. Nothing waits on sign-off.
+- Built as: `PartyRegistrationService`, `PartyRegistrationProperties`.

@@ -92,12 +92,20 @@ export function PartyFormScreen({ mode }: { mode: Mode }) {
   return <PartyForm mode={mode} options={options.data} />;
 }
 
-function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
+/**
+ * The party's own form (PTY-33, /register?token=): the same customer form with no sign-in. It has no GSTIN fetch, PIN lookup,
+ * code, rate mode or credit (those are staff's to set); `submit` sends it to the registration link; `fixedKind` is a customer
+ * type the link already chose. Staff review it before the party exists.
+ */
+export type PublicMode = { submit: (request: ReturnType<typeof toPartyRequest>) => Promise<unknown>; fixedKind?: string; title: string; description: string; submitLabel: string };
+
+export function PartyForm({ mode, options, publicMode }: { mode: Mode; options: PartyOptions; publicMode?: PublicMode }) {
   const copy = COPY[mode];
   const router = useRouter();
   const addSupplier = useAddSupplier();
   const addCustomer = useAddCustomer();
-  const save = mode === "supplier" ? addSupplier : addCustomer;
+  const save = publicMode ? { mutateAsync: publicMode.submit, isPending: false } : mode === "supplier" ? addSupplier : addCustomer;
+  const lookups = !publicMode;
   const [formError, setFormError] = useState<string | null>(null);
   const lookup = useGstinLookup();
   const [fetched, setFetched] = useState<GstinView | null>(null);
@@ -115,7 +123,7 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
   const form = useForm<PartyFormInput, unknown, PartyFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      code: "", name: "", printName: "", kind: "", registrationType: "", gstin: "", rateMode: "", creditDays: "", creditLimit: "",
+      code: "", name: "", printName: "", kind: publicMode?.fixedKind ?? "", registrationType: "", gstin: "", rateMode: "", creditDays: "", creditLimit: "",
       contacts: [emptyContact(PARTY_CODES.primary)],
       addresses: [emptyAddress(PARTY_CODES.billing)],
       licences: [],
@@ -180,8 +188,9 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
     setFormError(null);
     try {
       const created = await save.mutateAsync(toPartyRequest(values));
+      if (publicMode) return;
       toast.success(`${copy.noun === "supplier" ? "Supplier" : "Customer"} saved.`);
-      const id = created.id ?? "";
+      const id = (created as { id?: string }).id ?? "";
       router.push(mode === "supplier" ? supplierHref(id) : customerHref(id));
     } catch (e) {
       setFormError(placeApiError(e, form));
@@ -190,13 +199,13 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
 
   return (
     <FormPage
-      eyebrow="Masters"
-      title={copy.title}
-      description={copy.description}
+      eyebrow={publicMode ? undefined : "Masters"}
+      title={publicMode?.title ?? copy.title}
+      description={publicMode?.description ?? copy.description}
       error={formError}
       onSubmit={(e) => void onSubmit(e)}
-      submitLabel={copy.save}
-      onCancel={() => router.push(copy.list)}
+      submitLabel={publicMode?.submitLabel ?? copy.save}
+      onCancel={publicMode ? undefined : () => router.push(copy.list)}
       saving={save.isPending}
       data-testid={`${mode}-form`}
     >
@@ -209,12 +218,16 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
           <Field label="Print name" error={errors.printName?.message} hint="Shown on documents if different from the name." optional>
             <Input {...form.register("printName")} />
           </Field>
-          <Field label={copy.kindLabel} error={errors.kind?.message} required>
-            <Controller control={form.control} name="kind" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={kinds} placeholder="Choose the type" />} />
-          </Field>
-          <Field label="Code" error={errors.code?.message} hint="Leave empty to get the next code automatically." optional>
-            <Input className="font-mono uppercase" maxLength={30} data-testid="party-code" {...form.register("code")} />
-          </Field>
+          {!publicMode?.fixedKind && (
+            <Field label={copy.kindLabel} error={errors.kind?.message} required>
+              <Controller control={form.control} name="kind" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={kinds} placeholder="Choose the type" />} />
+            </Field>
+          )}
+          {lookups && (
+            <Field label="Code" error={errors.code?.message} hint="Leave empty to get the next code automatically." optional>
+              <Input className="font-mono uppercase" maxLength={30} data-testid="party-code" {...form.register("code")} />
+            </Field>
+          )}
         </div>
       </Card>
 
@@ -239,9 +252,11 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
               data-testid="party-gstin"
               {...form.register("gstin", { setValueAs: (v: string) => v.toUpperCase(), onChange: () => setFetched(null) })}
               suffix={
-                <Button type="button" size="sm" variant="outline" disabled={rule === "NOT_ALLOWED"} onClick={onFetch} loading={lookup.isPending} data-testid="gstin-fetch">
-                  Fetch
-                </Button>
+                lookups ? (
+                  <Button type="button" size="sm" variant="outline" disabled={rule === "NOT_ALLOWED"} onClick={onFetch} loading={lookup.isPending} data-testid="gstin-fetch">
+                    Fetch
+                  </Button>
+                ) : undefined
               }
             />
           </Field>
@@ -257,9 +272,11 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
               {fetched && tone === "ok" && <Callout tone="success">{fetched.legalName ? `${fetched.legalName}. ` : ""}Name, registration type and address filled from the GST portal where they were empty. Check them before saving.</Callout>}
             </div>
           )}
-          <Field label="Rates on their bills" error={errors.rateMode?.message} hint="The default when entering their bills; it can change per bill." optional>
-            <Controller control={form.control} name="rateMode" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={toSelect(options.rateModes)} placeholder="Choose" />} />
-          </Field>
+          {lookups && (
+            <Field label="Rates on their bills" error={errors.rateMode?.message} hint="The default when entering their bills; it can change per bill." optional>
+              <Controller control={form.control} name="rateMode" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={toSelect(options.rateModes)} placeholder="Choose" />} />
+            </Field>
+          )}
         </div>
         {registration?.inputCredit === false && <Callout tone="info">A {registration.label?.toLowerCase()} {copy.noun} gives no input tax credit on their bills.</Callout>}
       </Card>
@@ -305,7 +322,7 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
       <Card className="flex flex-col gap-4 p-4">
         <h2 className="text-[13.5px] font-medium text-ink">Addresses</h2>
         {addresses.fields.map((f, i) => (
-          <AddressFields key={f.id} form={form} index={i} states={states} stateLocked={i === 0 && Boolean(gstinState)} typeOptions={extraAddressTypes} onRemove={() => addresses.remove(i)} />
+          <AddressFields key={f.id} form={form} index={i} lookups={lookups} states={states} stateLocked={i === 0 && Boolean(gstinState)} typeOptions={extraAddressTypes} onRemove={() => addresses.remove(i)} />
         ))}
         {arrayMessage(errors.addresses) && <p className="text-[12.5px] text-critical" role="alert">{arrayMessage(errors.addresses)}</p>}
         <div>
@@ -367,7 +384,7 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
         <p className="text-[12px] text-ink-4">{PARTY_RULES_NOTE} Scans and expiry reminders are not built yet.</p>
       </Card>
 
-      <Card className="flex flex-col gap-4 p-4">
+      {lookups && <Card className="flex flex-col gap-4 p-4">
         <h2 className="text-[13.5px] font-medium text-ink">Credit</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Credit days" error={errors.creditDays?.message} hint="Whole days, 0 to 9999." optional>
@@ -377,9 +394,9 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
             <Input prefix="₹" inputMode="decimal" data-testid="party-credit-limit" {...form.register("creditLimit")} />
           </Field>
         </div>
-      </Card>
+      </Card>}
 
-      {mode === "customer" && (
+      {mode === "customer" && lookups && (
         <Callout tone="info" title="After you save">
           <span data-testid="customer-after-save">On the customer&rsquo;s page you can record the patient profile (age, allergies, long-term conditions, regular doctor, ABHA number) with the customer&rsquo;s agreement, set interest on overdue payments, and link the same business as a supplier. These are asked there so each is done with the customer in front of you.</span>
         </Callout>
@@ -389,10 +406,10 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
 }
 
 /** One address row: the PIN looks up state, district and city suggestions; the billing row's state follows the GSTIN. */
-function AddressFields({ form, index: i, states, stateLocked, typeOptions, onRemove }: { form: UseFormReturn<PartyFormInput, unknown, PartyFormValues>; index: number; states: { value: string; label: string }[]; stateLocked: boolean; typeOptions: { value: string; label: string }[]; onRemove: () => void }) {
+function AddressFields({ form, index: i, lookups, states, stateLocked, typeOptions, onRemove }: { form: UseFormReturn<PartyFormInput, unknown, PartyFormValues>; index: number; lookups: boolean; states: { value: string; label: string }[]; stateLocked: boolean; typeOptions: { value: string; label: string }[]; onRemove: () => void }) {
   const errors = form.formState.errors.addresses?.[i];
   const pin = form.watch(`addresses.${i}.pincode`);
-  const cities = citySuggestions(usePincode(pin).data);
+  const cities = citySuggestions(usePincode(lookups ? pin : undefined).data);
   return (
     <div className="flex flex-col gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0" data-testid={`address-${i}`}>
       <div className="flex items-center justify-between">
@@ -426,7 +443,7 @@ function AddressFields({ form, index: i, states, stateLocked, typeOptions, onRem
           <Input data-testid={`address-${i}-district`} {...form.register(`addresses.${i}.district`)} />
         </Field>
       </div>
-      <PinLookup
+      {lookups && <PinLookup
         pin={pin}
         stateCode={form.watch(`addresses.${i}.stateCode`)}
         states={states}
@@ -435,7 +452,7 @@ function AddressFields({ form, index: i, states, stateLocked, typeOptions, onRem
           if (!form.getValues(`addresses.${i}.district`) && p.district) form.setValue(`addresses.${i}.district`, p.district, { shouldDirty: true });
           if (!stateLocked && !form.getValues(`addresses.${i}.stateCode`) && p.stateCode) form.setValue(`addresses.${i}.stateCode`, p.stateCode, { shouldDirty: true, shouldValidate: true });
         }}
-      />
+      />}
       <Field label="State" error={errors?.stateCode?.message} hint={stateLocked ? "Set by the GSTIN's first two digits." : undefined} required>
         <Controller control={form.control} name={`addresses.${i}.stateCode`} render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={states} disabled={stateLocked} placeholder="Choose the state" />} />
       </Field>

@@ -821,6 +821,87 @@ const indentHandlers = [
 ];
 const mockTransfers = new Map<string, { id: string; docNo: string; status: string }>();
 
+// ---- party self-registration links (PTY-33): staff make a link, the party submits (no sign-in), staff approve or reject.
+type MockRegistration = { id: string; token: string; recipientName: string; recipientEmail?: string; kind?: string; note?: string; status: string; createdAt: string; submittedAt?: string; submitted?: Record<string, unknown> & { name?: string; gstin?: string }; rejectReason?: string; partyId?: string; version: number };
+const mockRegistrations: MockRegistration[] = [];
+const regSummary = (r: MockRegistration) => ({ id: r.id, recipientName: r.recipientName, recipientEmail: r.recipientEmail, kind: r.kind, status: r.status, expiresAt: "2027-01-05T00:00:00Z", createdAt: r.createdAt, submittedAt: r.submittedAt, submittedName: r.submitted?.name, submittedGstin: r.submitted?.gstin });
+const regDetail = (r: MockRegistration) => ({ ...regSummary(r), note: r.note, rejectReason: r.rejectReason, partyId: r.partyId, submitted: r.submitted, version: r.version });
+const registrationHandlers = [
+  http.get(`${API}/party-registrations/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("party.registration.view")) return denied();
+    return HttpResponse.json({ kinds: PARTY_OPTIONS.customerTypes, emailAvailable: false, ttlDays: 14, canManage: p.includes("party.registration.manage"), canApprove: p.includes("party.registration.manage") && p.includes("party.customer.create") });
+  })),
+  http.get(`${API}/party-registrations`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("party.registration.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    const all = mockSwitch("meno.mock.registrations", "empty") ? [] : mockRegistrations;
+    const rows = all.filter((r) => (!status || r.status === status) && (!q || `${r.recipientName} ${r.submitted?.name ?? ""} ${r.submitted?.gstin ?? ""}`.toLowerCase().includes(q))).slice().reverse();
+    const counts: Record<string, number> = {};
+    all.forEach((r) => { counts[r.status] = (counts[r.status] ?? 0) + 1; });
+    return HttpResponse.json({ items: rows.map(regSummary), counts, page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/party-registrations/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("party.registration.view")) return denied();
+    const r = mockRegistrations.find((x) => x.id === params.id);
+    return r ? HttpResponse.json(regDetail(r), { headers: { ETag: `"${r.version}"` } }) : problem(404, "PARTY_REGISTRATION_NOT_FOUND", "This registration link doesn't exist.");
+  })),
+  http.post(`${API}/party-registrations`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("party.registration.manage")) return denied();
+    const b = (await request.json()) as { recipientName?: string; recipientEmail?: string; kind?: string; note?: string };
+    if (!b.recipientName?.trim()) return problem(400, "PARTY_REGISTRATION_INVALID", "Enter who the link is for.");
+    const r: MockRegistration = { id: crypto.randomUUID(), token: `mock-token-${mockRegistrations.length + 1}-${"x".repeat(24)}`, recipientName: b.recipientName.trim(), recipientEmail: b.recipientEmail, kind: b.kind, note: b.note, status: "SENT", createdAt: new Date().toISOString(), version: 0 };
+    mockRegistrations.push(r);
+    return HttpResponse.json({ registration: regDetail(r), link: `http://localhost:3000/register/?token=${r.token}`, emailed: false }, { status: 201 });
+  })),
+  http.post(`${API}/party-registrations/:id/revoke`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("party.registration.manage")) return denied();
+    const r = mockRegistrations.find((x) => x.id === params.id);
+    if (!r) return problem(404, "PARTY_REGISTRATION_NOT_FOUND", "This registration link doesn't exist.");
+    r.status = "REVOKED";
+    r.version += 1;
+    return HttpResponse.json(regDetail(r));
+  })),
+  http.post(`${API}/party-registrations/:id/approve`, withAuth(({ user, params }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("party.registration.manage") || !p.includes("party.customer.create")) return denied();
+    const r = mockRegistrations.find((x) => x.id === params.id);
+    if (!r) return problem(404, "PARTY_REGISTRATION_NOT_FOUND", "This registration link doesn't exist.");
+    if (r.status !== "PENDING") return problem(409, "PARTY_REGISTRATION_NOT_PENDING", "Only a submitted registration can be approved.");
+    r.status = "APPROVED";
+    r.partyId = "00000000-0000-4000-8000-000000000b03";
+    r.version += 1;
+    return HttpResponse.json(regDetail(r));
+  })),
+  http.post(`${API}/party-registrations/:id/reject`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("party.registration.manage")) return denied();
+    const r = mockRegistrations.find((x) => x.id === params.id);
+    if (!r) return problem(404, "PARTY_REGISTRATION_NOT_FOUND", "This registration link doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "PARTY_REGISTRATION_INVALID", "Give a reason of 3 to 200 characters.");
+    r.status = "REJECTED";
+    r.rejectReason = reason;
+    r.version += 1;
+    return HttpResponse.json(regDetail(r));
+  })),
+  http.get(`${API}/public/party-registration/:token`, ({ params }) => {
+    const r = mockRegistrations.find((x) => x.token === params.token && x.status === "SENT");
+    if (!r) return problem(404, "PARTY_REGISTRATION_LINK_INVALID", "This link doesn't work any more. Ask for a new one.");
+    return HttpResponse.json({ business: "Demo Pharmacy", recipientName: r.recipientName, kind: r.kind, expiresAt: "2027-01-05T00:00:00Z", options: { ...PARTY_OPTIONS, states: STATES.map((s) => ({ code: s.code, name: s.name })) } });
+  }),
+  http.post(`${API}/public/party-registration/:token`, async ({ params, request }) => {
+    const r = mockRegistrations.find((x) => x.token === params.token && x.status === "SENT");
+    if (!r) return problem(404, "PARTY_REGISTRATION_LINK_INVALID", "This link doesn't work any more. Ask for a new one.");
+    r.submitted = (await request.json()) as MockRegistration["submitted"];
+    r.status = "PENDING";
+    r.submittedAt = new Date().toISOString();
+    r.version += 1;
+    return new HttpResponse(null, { status: 204 });
+  }),
+];
+
 const mockStatementSends: Record<string, Record<string, unknown>[]> = {};
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
 function staffView(t: MockTenant, u: MockUser, me: MockUser) {
@@ -3249,6 +3330,7 @@ const customerHandlers = [
   })),
   // Chain indents (PUR-20) and the transfer that fulfils them. sessionStorage "meno.mock.indents": "empty" (no indents).
   ...indentHandlers,
+  ...registrationHandlers,
   // Account statements (PTY-13): channels, PDF and sending. sessionStorage "meno.mock.statement": "optin" (WhatsApp opt-in recorded), "nomail" (no email on record).
   http.get(`${API}/:kind/:id/statement/channels`, withAuth(({ user, params }) => {
     if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");
