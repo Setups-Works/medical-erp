@@ -98,7 +98,7 @@ export const STEPS = [
   { code: "TEAM", required: false, available: true, phase: "P2", route: "/onboarding/team" },
   { code: "DATA", required: false, available: true, phase: "P3", route: "/onboarding/data" },
   { code: "DEVICES", required: false, available: true, phase: "P4", route: "/onboarding/devices" },
-  { code: "PLAN", required: false, available: false, phase: "P5", route: "/onboarding/plan" },
+  { code: "PLAN", required: false, available: true, phase: "P6", route: "/onboarding/plan" },
   { code: "PRACTICE", required: false, available: true, phase: "P4", route: "/onboarding/practice" },
 ];
 
@@ -274,7 +274,7 @@ for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_P
 // wholesale dashboard (DSH-03): owner only, there is no wholesale manager role yet.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.wholesale.view"];
 // license activation (LIC-03, V202612171600): the owner only.
-ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "subscription.license.activate", "subscription.license.view"];
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "subscription.license.activate", "subscription.license.view", "subscription.plan.view", "subscription.plan.manage"];
 // business bank accounts (ADM-02, V202612092200): owner adds, accountant looks.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "payment.bank.manage", "payment.bank.view"];
 ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "payment.bank.view"];
@@ -332,7 +332,7 @@ export const PERMISSION_MODULES = [
     ],
   },
   { code: "notification", label: "Notifications", permissions: [["notification.email.manage", "Switch email notifications on or off and choose what is emailed"], ["notification.email.view", "See the email notification settings"], ["notification.rule.manage", "Switch alert rules on or off and set their thresholds"], ["notification.rule.view", "See the alert rules"]] },
-  { code: "subscription", label: "Plan and license", permissions: [["subscription.license.activate", "Activate the license key the business bought"], ["subscription.license.view", "See the business's license: plan, dates and limits"]] },
+  { code: "subscription", label: "Plan and license", permissions: [["subscription.license.activate", "Activate the license key the business bought"], ["subscription.license.view", "See the business's license: plan, dates and limits"], ["subscription.plan.view", "See the plan, its limits and the plans on offer"], ["subscription.plan.manage", "Choose the business's plan (start a trial)"]] },
   { code: "payment", label: "Payments", permissions: [["payment.customer.manage", "Record receipts from customers, mark cheques cleared and reverse a receipt"], ["payment.customer.view", "See money received from customers"], ["payment.bank.manage", "Add, rename and switch off the business's bank accounts"], ["payment.bank.view", "See the business's bank accounts (last four digits only)"]] },
   { code: "payment", label: "Payments", permissions: [["payment.bank.manage", "Add, rename and switch off the business's bank accounts"], ["payment.bank.view", "See the business's bank accounts (last four digits only)"], ["payment.supplier.manage", "Record payments to suppliers, mark cheques cleared and reverse a payment"], ["payment.supplier.view", "See payments made to suppliers"]] },
   { code: "finance", label: "Accounts and finance", permissions: [["finance.reports.view", "See the financial dashboard"]] },

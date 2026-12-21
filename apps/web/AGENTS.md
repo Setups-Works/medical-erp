@@ -276,3 +276,7 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 - `features/onboarding/components/BooksStep.tsx` saves the year; `BooksSetupSections` under it holds `ChartSection` (`booksQueries.ts`, rename by `PUT`), the settings `BankAccountsSection`, GSTIN and `OpeningCheckCard`.
 ## Data migration (`/admin/migration`, PLT-26, Hub #1350 / #1351)
 - `features/imports/components/MigrationScreen.tsx` reuses `DataImportRow` and `OpeningCheckCard` of the onboarding data step; the chosen program travels as `?source=` to the Import centre (`UploadCard`), which ignores it unless the API lists it. The import order lives in `features/imports/utils.ts` (`inImportOrder`).
+
+## Subscription plan step (PLT-14)
+
+`/onboarding/plan` is `features/onboarding/components/PlanStep.tsx` (hooks `usePlanCatalogue`, `useStartTrial` in `features/subscription/queries.ts`, Zod `choosePlanForm`). Plans the business can't take are shown disabled with the server's reason. A license key is the other path (`/onboarding/license`). Mock switches: sessionStorage `meno.mock.plans` = `paid` | `error`.

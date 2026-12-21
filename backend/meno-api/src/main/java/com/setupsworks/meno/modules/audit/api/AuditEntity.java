@@ -99,6 +99,7 @@ public enum AuditEntity {
     DELIVERY_CHALLAN("Delivery challan"),
     BANK_ACCOUNT("Bank account"),
     LICENSE("License"),
+    SUBSCRIPTION("Subscription"),
     SUPPLIER_PAYMENT("Supplier payment"),
     CUSTOMER_RECEIPT("Customer receipt"),
     PARTY_ADJUSTMENT("Contra voucher or interest note"),

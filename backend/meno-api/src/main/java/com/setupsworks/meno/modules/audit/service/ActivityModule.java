@@ -19,7 +19,7 @@ public enum ActivityModule {
     SETUP("Business set-up", EnumSet.of(AuditEntity.BUSINESS, AuditEntity.COMPANY, AuditEntity.LICENCE,
             AuditEntity.BRANCH, AuditEntity.BOOKS, AuditEntity.SETTINGS, AuditEntity.ONBOARDING,
             AuditEntity.NUMBER_SERIES, AuditEntity.PRACTICE_SESSION, AuditEntity.CALL_REQUEST, AuditEntity.SUPPORT_ACCESS_GRANT,
-            AuditEntity.ALERT_RULE, AuditEntity.EMAIL_SETTING, AuditEntity.BANK_ACCOUNT, AuditEntity.LICENSE)),
+            AuditEntity.ALERT_RULE, AuditEntity.EMAIL_SETTING, AuditEntity.BANK_ACCOUNT, AuditEntity.LICENSE, AuditEntity.SUBSCRIPTION)),
     TAX("Tax and units", EnumSet.of(AuditEntity.UNIT, AuditEntity.UNIT_CONVERSION, AuditEntity.TAX_RATE, AuditEntity.HSN_TAX,
             AuditEntity.GST_RATE_CHANGE)),
     CATALOGUE("Medicine catalogue", EnumSet.of(AuditEntity.ITEM, AuditEntity.MANUFACTURER,
