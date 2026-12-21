@@ -4842,6 +4842,72 @@ const agingHandlers = [
   }),
 ];
 
+// ---- stock reservation (INV-17): claims in memory; availability worked out like the API (on hand fixed at 20 per medicine).
+type MockReservation = { id: string; itemId: string; itemName: string; qty: number; sourceType: string; reference?: string; status: string; releaseReason?: string; version: number };
+const MOCK_ON_HAND = 20;
+const mockReservations: MockReservation[] = [{ id: "00000000-0000-4000-8000-0000000000a1", itemId: "00000000-0000-4000-8000-0000000000a9", itemName: "Paracetamol 500", qty: 11, sourceType: "HELD_BILL", reference: "Counter 1", status: "ACTIVE", version: 0 }];
+const reservedQtyOf = (itemId: string) => mockReservations.filter((c) => c.itemId === itemId && c.status === "ACTIVE").reduce((n, c) => n + c.qty, 0);
+const reservationView = (c: MockReservation) => {
+  const reserved = reservedQtyOf(c.itemId);
+  return { id: c.id, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", itemId: c.itemId, itemName: c.itemName, qty: String(c.qty), sourceType: c.sourceType, reference: c.reference, status: c.status, releaseReason: c.releaseReason,
+    onHand: String(MOCK_ON_HAND), reservedTotal: String(reserved), available: String(MOCK_ON_HAND - reserved), overReserved: MOCK_ON_HAND - reserved < 0, version: c.version };
+};
+const reservationHandlers = [
+  http.get(`${API}/stock-reservations/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("inventory.reservation.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop" }], sourceTypes: ["HELD_BILL", "SALES_ORDER", "MANUAL"], manualMaxDays: 90, textMaxLength: 200, canManage: p.includes("inventory.reservation.manage") });
+  })),
+  http.get(`${API}/stock-reservations/availability/:itemId`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.view")) return denied();
+    const reserved = reservedQtyOf(String(params.itemId));
+    return HttpResponse.json({ itemId: params.itemId, onHand: String(MOCK_ON_HAND), reserved: String(reserved), available: String(MOCK_ON_HAND - reserved), overReserved: MOCK_ON_HAND - reserved < 0, claims: 0 });
+  })),
+  http.get(`${API}/stock-reservations/availability`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.view")) return denied();
+    const items = [...new Set(mockReservations.filter((c) => c.status === "ACTIVE").map((c) => c.itemId))].map((id) => {
+      const c = mockReservations.find((x) => x.itemId === id)!;
+      const reserved = reservedQtyOf(id);
+      return { branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", itemId: id, itemName: c.itemName, onHand: String(MOCK_ON_HAND), reserved: String(reserved), available: String(MOCK_ON_HAND - reserved), overReserved: MOCK_ON_HAND - reserved < 0, claims: 1 };
+    });
+    const p = new URL(request.url).searchParams;
+    return HttpResponse.json(pageOf(items, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.get(`${API}/stock-reservations`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.view")) return denied();
+    if (mockSwitch("meno.mock.reservations", "error")) return problem(500, "HTTP_500", "Server error.");
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status") ?? "ACTIVE";
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = (mockSwitch("meno.mock.reservations", "empty") ? [] : mockReservations).filter((c) => (status === "ALL" || c.status === status) && (!p.get("sourceType") || c.sourceType === p.get("sourceType")) && (!q || `${c.itemName} ${c.reference ?? ""}`.toLowerCase().includes(q))).slice().reverse().map(reservationView);
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), activeCount: mockReservations.filter((c) => c.status === "ACTIVE").length });
+  })),
+  http.post(`${API}/stock-reservations`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.manage")) return denied();
+    const b = (await request.json()) as { itemId?: string; qty?: string; reference?: string };
+    const qty = Number(b.qty);
+    if (!b.qty || !(qty > 0)) return problem(400, "INVENTORY_RESERVATION_QTY_INVALID", "Enter a quantity above 0 with up to 4 decimals.");
+    const free = MOCK_ON_HAND - reservedQtyOf(b.itemId ?? "");
+    if (qty > free) return problem(409, "INVENTORY_RESERVATION_EXCEEDS_AVAILABLE", `Only ${Math.max(0, free)} is available to reserve.`);
+    const c: MockReservation = { id: crypto.randomUUID(), itemId: b.itemId ?? "", itemName: "Chosen medicine", qty, sourceType: "MANUAL", reference: b.reference || undefined, status: "ACTIVE", version: 0 };
+    mockReservations.push(c);
+    return HttpResponse.json(reservationView(c), { status: 201 });
+  })),
+  http.post(`${API}/stock-reservations/:id/release`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.manage")) return denied();
+    const c = mockReservations.find((x) => x.id === params.id);
+    if (!c) return problem(404, "INVENTORY_RESERVATION_NOT_FOUND", "This reservation doesn't exist.");
+    if (c.sourceType !== "MANUAL") return problem(409, "INVENTORY_RESERVATION_NOT_MANUAL", "This is held for an order or a held bill. Cancel the order or discard the bill to release it.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "INVENTORY_RESERVATION_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    c.status = "RELEASED";
+    c.releaseReason = reason;
+    c.version += 1;
+    return HttpResponse.json(reservationView(c));
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -13433,6 +13499,7 @@ export const builtHandlers = [
   ...nonMovingHandlers,
   ...fastMovingHandlers,
   ...agingHandlers,
+  ...reservationHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,

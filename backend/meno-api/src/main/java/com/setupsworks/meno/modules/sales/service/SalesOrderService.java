@@ -24,6 +24,7 @@ import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade.ItemRef;
+import com.setupsworks.meno.modules.inventory.api.StockReservations;
 import com.setupsworks.meno.modules.identity.api.BranchAccess;
 import com.setupsworks.meno.modules.party.api.CreditGate;
 import com.setupsworks.meno.modules.party.api.CustomerLookup;
@@ -84,6 +85,7 @@ public class SalesOrderService {
     /** The platform list of ways an order reaches the business (V202612201200). */
     static final String SOURCE_LIST = "order_source";
 
+    private final StockReservations reservations;
     private final SalesOrderStore store;
     private final CustomerLookup customers;
     private final CreditGate credit;
@@ -102,11 +104,12 @@ public class SalesOrderService {
     private final SalesOrderProperties properties;
     private final Clock clock;
 
-    SalesOrderService(SalesOrderStore store, CustomerLookup customers, CreditGate credit, CustomerDues dues, PartyDiscounts discounts,
+    SalesOrderService(StockReservations reservations, SalesOrderStore store, CustomerLookup customers, CreditGate credit, CustomerDues dues, PartyDiscounts discounts,
             CustomerPriceList customerPriceLists, PriceListRates priceRates,
             LookupLists lookups, CatalogFacade catalog,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
             PermissionChecker permissions, AuditRecorder audit, SalesOrderProperties properties, Clock clock) {
+        this.reservations = reservations;
         this.store = store;
         this.customers = customers;
         this.credit = credit;
@@ -318,6 +321,9 @@ public class SalesOrderService {
         UUID userId = TenantContext.userId().orElse(null);
         store.markConfirmed(tenantId, id, decision.exposure(), decision.overrideUsed(), userId, clock.instant());
         OrderDetail after = detail(tenantId, find(tenantId, id, false));
+        // INV-17: a confirmed order claims its stock (free quantity included) until it is cancelled.
+        reservations.reserve(tenantId, after.branchId(), StockReservations.SALES_ORDER, id, order.docNo(), after.lines().stream()
+                .map(l -> new StockReservations.Claim(l.itemId(), new BigDecimal(l.qty()).add(l.freeQty() == null || l.freeQty().isBlank() ? BigDecimal.ZERO : new BigDecimal(l.freeQty())))).toList(), userId);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
                 "Confirmed sales order " + order.docNo()).before(statusSnapshot(order.status(), null, null))
                 .after(statusSnapshot(after.status(), after.confirmedAt(), null)));
@@ -343,6 +349,7 @@ public class SalesOrderService {
         }
         UUID userId = TenantContext.userId().orElse(null);
         store.markCancelled(tenantId, id, reason, userId, clock.instant());
+        reservations.release(tenantId, StockReservations.SALES_ORDER, id, "Order cancelled", userId);
         OrderDetail after = detail(tenantId, find(tenantId, id, false));
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
                 "Cancelled sales order " + order.docNo()).before(statusSnapshot(order.status(), null, null))
