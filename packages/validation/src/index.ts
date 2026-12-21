@@ -22,6 +22,7 @@ export * from "./stockCount";
 export * from "./nonMoving";
 export * from "./fastMoving";
 export * from "./stockReservation";
+export * from "./quotation";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";

@@ -4908,6 +4908,69 @@ const reservationHandlers = [
   })),
 ];
 
+// ---- quotations (POS-19): in memory; priced at a flat 12% GST like the counter mock, converted into a bill number.
+type MockQuotation = { id: string; docNo: string; docDate: string; validUntil: string; customerName?: string; notes?: string; status: string; grandTotal: number; version: number; cancelReason?: string; convertedDocNo?: string; lines: { itemId: string; qty: string; discountPct?: string }[] };
+const mockQuotations: MockQuotation[] = [];
+const quotationView = (c: MockQuotation) => {
+  const total = c.grandTotal.toFixed(2);
+  const taxable = (c.grandTotal / 1.12).toFixed(2);
+  return { id: c.id, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", docNo: c.docNo, docDate: c.docDate, validUntil: c.validUntil, customerName: c.customerName, notes: c.notes, billDiscountPct: "0", status: c.status === "OPEN" && c.validUntil < "2026-12-22" ? "EXPIRED" : c.status,
+    subtotal: total, discount: "0.00", taxable, tax: (c.grandTotal - Number(taxable)).toFixed(2), roundOff: "0.00", grandTotal: total, convertedDocNo: c.convertedDocNo, cancelReason: c.cancelReason, version: c.version, lineCount: c.lines.length,
+    lines: c.lines.map((l, i) => ({ lineNo: i + 1, itemId: l.itemId, itemName: "Paracetamol 500", qty: l.qty, looseQty: "0", mrp: "112.00", rate: "100.00", discountPct: l.discountPct || "0", gstRate: "12", taxable: (Number(l.qty) * 100).toFixed(2), tax: (Number(l.qty) * 12).toFixed(2), total: (Number(l.qty) * 112).toFixed(2) })) };
+};
+const quotationHandlers = [
+  http.get(`${API}/sales/quotations/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("sales.quotation.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop" }], statuses: ["OPEN", "EXPIRED", "CONVERTED", "CANCELLED"], defaultValidityDays: 7, maxValidityDays: 90, maxLines: 100, notesMaxLength: 300, reasonMaxLength: 200, canManage: p.includes("sales.quotation.manage") });
+  })),
+  http.get(`${API}/sales/quotations/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.quotation.view")) return denied();
+    const c = mockQuotations.find((x) => x.id === params.id);
+    return c ? HttpResponse.json(quotationView(c), { headers: { ETag: `"${c.version}"` } }) : problem(404, "SALES_QUOTATION_NOT_FOUND", "This quotation doesn't exist.");
+  })),
+  http.get(`${API}/sales/quotations`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.quotation.view")) return denied();
+    if (mockSwitch("meno.mock.quotations", "error")) return problem(500, "HTTP_500", "Server error.");
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("SALES_QUOTATION_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const status = p.get("status");
+    const rows = (mockSwitch("meno.mock.quotations", "empty") ? [] : mockQuotations).map(quotationView).filter((c) => (!status || c.status === status) && (!q || `${c.docNo} ${c.customerName ?? ""}`.toLowerCase().includes(q))).reverse();
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/sales/quotations/:id/convert`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.quotation.manage")) return denied();
+    const c = mockQuotations.find((x) => x.id === params.id);
+    if (!c) return problem(404, "SALES_QUOTATION_NOT_FOUND", "This quotation doesn't exist.");
+    if (c.status !== "OPEN") return problem(409, "SALES_QUOTATION_NOT_OPEN", "Only an open quotation can be converted.");
+    c.status = "CONVERTED";
+    c.convertedDocNo = `INV/${String(mockQuotations.indexOf(c) + 1).padStart(6, "0")}`;
+    c.version += 1;
+    return HttpResponse.json({ quotation: quotationView(c), invoiceId: crypto.randomUUID(), invoiceNo: c.convertedDocNo, grandTotal: c.grandTotal.toFixed(2), priceChanged: false });
+  })),
+  http.post(`${API}/sales/quotations/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("sales.quotation.manage")) return denied();
+    const c = mockQuotations.find((x) => x.id === params.id);
+    if (!c) return problem(404, "SALES_QUOTATION_NOT_FOUND", "This quotation doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "SALES_QUOTATION_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    c.status = "CANCELLED";
+    c.cancelReason = reason;
+    c.version += 1;
+    return HttpResponse.json(quotationView(c));
+  })),
+  http.post(`${API}/sales/quotations`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.quotation.manage")) return denied();
+    const b = (await request.json()) as { customerName?: string; notes?: string; validUntil?: string; lines?: { itemId: string; qty: string; discountPct?: string }[] };
+    if (!b.lines?.length) return problem(400, "SALES_QUOTATION_LINES_REQUIRED", "Add at least one medicine to the quotation.");
+    const total = b.lines.reduce((n, l) => n + Number(l.qty) * 112, 0);
+    const c: MockQuotation = { id: crypto.randomUUID(), docNo: `QT/${String(mockQuotations.length + 1).padStart(6, "0")}`, docDate: "2026-12-22", validUntil: b.validUntil ?? "2026-12-29", customerName: b.customerName, notes: b.notes, status: "OPEN", grandTotal: total, version: 0, lines: b.lines };
+    mockQuotations.push(c);
+    return HttpResponse.json(quotationView(c), { status: 201, headers: { ETag: `"0"` } });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -13500,6 +13563,7 @@ export const builtHandlers = [
   ...fastMovingHandlers,
   ...agingHandlers,
   ...reservationHandlers,
+  ...quotationHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,

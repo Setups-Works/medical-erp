@@ -30,6 +30,8 @@ tags:
 - description: "Upload a CSV or Excel file, check it without writing anything, review\
     \ the errors, approve, and see every import as a job."
   name: Data import
+- description: Priced offers convertible to a POS bill.
+  name: Quotations
 - description: "Customers with their credit limit, what they owe and how much credit\
     \ is left."
   name: Credit limit list
@@ -2306,6 +2308,7 @@ paths:
           - DOCTOR
           - PHARMACIST
           - HELD_BILL
+          - QUOTATION
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -2553,6 +2556,7 @@ paths:
           - DOCTOR
           - PHARMACIST
           - HELD_BILL
+          - QUOTATION
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -24173,6 +24177,262 @@ paths:
       summary: Record a print and get its copy number
       tags:
       - Sales invoices
+  /api/v1/sales/quotations:
+    get:
+      description: "Needs sales.quotation.view; limited to the branches the person\
+        \ works at. status OPEN (valid, not yet billed) | EXPIRED (open past its date)\
+        \ | CONVERTED | CANCELLED | ALL (default); q searches the number and the customer\
+        \ name (2+ characters)."
+      operationId: listQuotations
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationPage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationPage"
+          description: "SALES_QUOTATION_STATUS_INVALID, SALES_QUOTATION_SEARCH_TOO_SHORT"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationPage"
+          description: SALES_QUOTATION_BRANCH_NOT_FOUND
+      summary: "Quotations, newest first"
+      tags:
+      - Quotations
+    post:
+      description: "Needs sales.quotation.manage (and sales.bill.create, because the\
+        \ lines are priced by the counter engine). Idempotency-Key makes a retry return\
+        \ the first quotation. Each line: medicine, quantity in packs and/or loose,\
+        \ optional discount percent; the price, GST and totals are a snapshot of what\
+        \ the counter would bill now. validUntil defaults to the configured days ahead.\
+        \ Reserves no stock. A quotation is never edited: cancel it and make another."
+      operationId: createQuotation
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuotationCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationDetail"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationDetail"
+          description: "SALES_QUOTATION_LINES_REQUIRED, SALES_QUOTATION_VALIDITY_INVALID,\
+            \ SALES_QUOTATION_BRANCH_INVALID, SALES_QUOTATION_NOTES_INVALID, plus\
+            \ the counter's line errors (SALES_POS_*)"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationDetail"
+          description: SALES_QUOTATION_PARTY_NOT_FOUND
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationDetail"
+          description: "SALES_QUOTATION_PARTY_INACTIVE, SALES_QUOTATION_TOO_MANY_LINES,\
+            \ SALES_QUOTATION_NO_FINANCIAL_YEAR"
+      summary: Make a quotation
+      tags:
+      - Quotations
+  /api/v1/sales/quotations/options:
+    get:
+      operationId: quotationOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationOptions"
+          description: OK
+      summary: "Branches, statuses and limits for the quotations screen"
+      tags:
+      - Quotations
+  /api/v1/sales/quotations/{id}:
+    get:
+      operationId: getQuotation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationDetail"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationDetail"
+          description: SALES_QUOTATION_NOT_FOUND (also another business's)
+      summary: One quotation with its priced lines
+      tags:
+      - Quotations
+  /api/v1/sales/quotations/{id}/cancel:
+    post:
+      description: Needs sales.quotation.manage; If-Match carries the version; a reason
+        of 3 to 200 characters.
+      operationId: cancelQuotation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuotationCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationDetail"
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationDetail"
+          description: "SALES_QUOTATION_NOT_OPEN, COMMON_VERSION_CONFLICT"
+      summary: Cancel an open quotation
+      tags:
+      - Quotations
+  /api/v1/sales/quotations/{id}/convert:
+    post:
+      description: "Needs sales.quotation.manage and sales.bill.create; If-Match carries\
+        \ the version and Idempotency-Key is required (it is the bill's key, so a\
+        \ retry never bills twice). Posts a real bill with the same medicines, quantities,\
+        \ discounts and customer at TODAY's price, tax and stock (priceChanged says\
+        \ the total differs from the quotation) and the payments given, then closes\
+        \ the quotation with the bill's number. An expired quotation is refused (422\
+        \ SALES_QUOTATION_EXPIRED). Everything the counter refuses (no stock, credit\
+        \ limit, prescription) is refused here too, and nothing changes."
+      operationId: convertQuotation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuotationConvertRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationConverted"
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationConverted"
+          description: "SALES_QUOTATION_NOT_OPEN, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationConverted"
+          description: "SALES_QUOTATION_EXPIRED, and the counter's own refusals (SALES_POS_*)"
+      summary: Convert an open quotation into a POS bill
+      tags:
+      - Quotations
   /api/v1/salts:
     get:
       description: q finds names containing it (names starting with it first); active
@@ -25440,7 +25700,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ReserveRequest"
+              $ref: "#/components/schemas/StockReservationReserveRequest"
         required: true
       responses:
         "201":
@@ -25586,7 +25846,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ReleaseRequest"
+              $ref: "#/components/schemas/StockReservationReleaseRequest"
         required: true
       responses:
         "200":
@@ -47463,6 +47723,275 @@ components:
           type: string
         value:
           type: string
+    QuotationBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    QuotationCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+    QuotationConvertRequest:
+      type: object
+      properties:
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuotationPaymentRequest"
+    QuotationConverted:
+      type: object
+      properties:
+        grandTotal:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNo:
+          type: string
+        priceChanged:
+          type: boolean
+        quotation:
+          $ref: "#/components/schemas/QuotationDetail"
+    QuotationCreateRequest:
+      type: object
+      properties:
+        billDiscountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        branchId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuotationLineRequest"
+        notes:
+          type: string
+          maxLength: 300
+          minLength: 0
+        partyId:
+          type: string
+          format: uuid
+        validUntil:
+          type: string
+          format: date
+    QuotationDetail:
+      type: object
+      properties:
+        billDiscountPct:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        convertedAt:
+          type: string
+          format: date-time
+        convertedDocNo:
+          type: string
+        convertedInvoiceId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        discount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuotationLine"
+        notes:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        roundOff:
+          type: string
+        status:
+          type: string
+        subtotal:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        validUntil:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    QuotationLine:
+      type: object
+      properties:
+        discountPct:
+          type: string
+        gstRate:
+          type: string
+        hsnCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        looseQty:
+          type: string
+        mrp:
+          type: string
+        packLabel:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    QuotationLineRequest:
+      type: object
+      properties:
+        discountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        looseQty:
+          type: string
+          maxLength: 20
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 20
+          minLength: 0
+    QuotationOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuotationBranch"
+        canManage:
+          type: boolean
+        defaultValidityDays:
+          type: integer
+          format: int32
+        maxLines:
+          type: integer
+          format: int32
+        maxValidityDays:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        reasonMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+    QuotationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuotationSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    QuotationPaymentRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 20
+          minLength: 0
+        reference:
+          type: string
+          maxLength: 100
+          minLength: 0
+        tender:
+          type: string
+          maxLength: 20
+          minLength: 0
+    QuotationSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        convertedDocNo:
+          type: string
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        validUntil:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
     Rack:
       type: object
       properties:
@@ -48467,13 +48996,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DesktopRelease"
-    ReleaseRequest:
-      type: object
-      properties:
-        reason:
-          type: string
-          maxLength: 200
-          minLength: 0
     RenameRequest:
       type: object
       properties:
@@ -48744,26 +49266,6 @@ components:
           type: string
         scheduleCode:
           type: string
-    ReserveRequest:
-      type: object
-      properties:
-        branchId:
-          type: string
-          format: uuid
-        expiresOn:
-          type: string
-          format: date
-        itemId:
-          type: string
-          format: uuid
-        qty:
-          type: string
-          maxLength: 20
-          minLength: 0
-        reference:
-          type: string
-          maxLength: 200
-          minLength: 0
     ResetPasswordRequest:
       type: object
       properties:
@@ -52330,6 +52832,33 @@ components:
         totalPages:
           type: integer
           format: int32
+    StockReservationReleaseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+    StockReservationReserveRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        expiresOn:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          maxLength: 20
+          minLength: 0
+        reference:
+          type: string
+          maxLength: 200
+          minLength: 0
     StockReservationRow:
       type: object
       properties:

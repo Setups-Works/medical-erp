@@ -31,7 +31,7 @@ public enum ActivityModule {
             AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE, AuditEntity.SALES_ROUTE,
             AuditEntity.CUSTOMER_SALES_SETUP)),
     COMPLIANCE("Compliance", EnumSet.of(AuditEntity.DOCTOR, AuditEntity.PHARMACIST, AuditEntity.BANNED_DRUG, AuditEntity.CEILING_PRICE)),
-    SALES("Sales", EnumSet.of(AuditEntity.HELD_BILL, AuditEntity.SALES_INVOICE, AuditEntity.SALES_ORDER, AuditEntity.DELIVERY_CHALLAN, AuditEntity.RETURN_INSPECTION, AuditEntity.SALES_RETURN, AuditEntity.CUSTOMER_CLAIM)),
+    SALES("Sales", EnumSet.of(AuditEntity.HELD_BILL, AuditEntity.QUOTATION, AuditEntity.SALES_INVOICE, AuditEntity.SALES_ORDER, AuditEntity.DELIVERY_CHALLAN, AuditEntity.RETURN_INSPECTION, AuditEntity.SALES_RETURN, AuditEntity.CUSTOMER_CLAIM)),
     PURCHASING("Purchasing", EnumSet.of(AuditEntity.GOODS_RECEIPT, AuditEntity.PURCHASE_ORDER, AuditEntity.APPROVAL, AuditEntity.INDENT, AuditEntity.PURCHASE_INVOICE, AuditEntity.SHORT_BOOK, AuditEntity.SUPPLIER_CLAIM,
             AuditEntity.PURCHASE_RETURN,
             AuditEntity.FREE_QTY_SCHEME, AuditEntity.TRADE_SCHEME)),

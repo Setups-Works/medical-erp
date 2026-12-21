@@ -227,6 +227,27 @@ public class PosBillService {
                         plain(b.onHandQty()))).toList());
     }
 
+    /**
+     * Gives every line that names no batch the earliest-expiry sellable batch of its medicine, as the counter's FEFO default would
+     * (POS-19: a quotation is made and converted without choosing batches). A medicine with nothing sellable keeps no batch and is
+     * refused by the pricing with the counter's own message. One batch must cover the line; splitting across batches is not done.
+     */
+    @Transactional(readOnly = true)
+    public NewBill withEarliestBatches(NewBill bill) {
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID branchId = branch(tenantId, bill.branchId());
+        List<UUID> itemIds = bill.lines().stream().map(NewLine::itemId).distinct().toList();
+        Map<UUID, List<Batch>> byItem = stock.sellable(tenantId, branchId, itemIds, lastBlockedDate()).stream().collect(Collectors.groupingBy(Batch::itemId));
+        List<NewLine> lines = bill.lines().stream().map(l -> {
+            if (l.batchId() != null) {
+                return l;
+            }
+            List<Batch> batches = byItem.getOrDefault(l.itemId(), List.of());
+            return batches.isEmpty() ? l : new NewLine(l.itemId(), batches.get(0).id(), l.qty(), l.looseQty(), l.discountPct(), l.fefoReason());
+        }).toList();
+        return new NewBill(bill.branchId(), bill.partyId(), bill.customerName(), bill.prescriptionId(), bill.billDiscountPct(), lines, bill.payments());
+    }
+
     @Transactional(readOnly = true)
     public PosQuote quote(NewBill bill, UUID approvalKey) {
         permissions.require(CREATE);

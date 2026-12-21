@@ -557,3 +557,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: general inventory-management practice (available to promise), read at summary level, 2026-12-22.
 - Confidence: C. Nothing waits on sign-off.
 - Built as: `StockReservationService`, `StockReservations` facade.
+
+## Quotations / estimates (POS-19)
+
+- Answer: a quotation or estimate is not a tax invoice and creates no GST liability; GST is charged on the invoice issued at supply (CGST Act s.31, time of supply s.12), so a quotation is kept outside the sales ledger and takes its own series (QT), never an invoice number. Decided: validity 7 days by default and at most 90 (configuration), no stock reservation, priced when made but billed at the then price, tax and stock; cancelled or expired quotations stay on record.
+- Source: CGST Act 2017 s.31 (tax invoice at supply), general trade practice for quotations, read at summary level, 2026-12-22.
+- Confidence: B for "not a tax document", C for the validity limits. Nothing waits on sign-off.
+- Built as: `QuotationService`.
