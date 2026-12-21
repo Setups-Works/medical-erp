@@ -110,6 +110,8 @@ tags:
 - description: "Record receipts to customers, allocate them to invoices, track cheques\
     \ and reverse a wrong payment."
   name: Customer receipts
+- description: "Who owes the business, and whom the business owes, with ageing."
+  name: Party balances
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
 - description: "MENO staff only (ADR-0020): feature flags, release channels and the\
@@ -8672,6 +8674,125 @@ paths:
       summary: My business's feature flags and release channel
       tags:
       - Feature flags
+  /api/v1/finance/ledgers/customers:
+    get:
+      description: Needs party.outstanding.view. Each row equals the customer's own
+        Outstanding page as of the same date. Largest balance first; overdueOnly keeps
+        parties with something past due. Money is a decimal string.
+      operationId: getReceivables
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: overdueOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyBalances"
+          description: "One page of customers with balance and ageing, and the totals"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyBalances"
+          description: "PARTY_BALANCES_PAGE_INVALID, PARTY_LEDGER_ASOF_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyBalances"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Customers who owe the business, with ageing"
+      tags:
+      - Party balances
+  /api/v1/finance/ledgers/suppliers:
+    get:
+      description: Needs party.outstanding.view. Each row equals the supplier's own
+        Outstanding page as of the same date.
+      operationId: getPayables
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: overdueOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyBalances"
+          description: "One page of suppliers with balance and ageing, and the totals"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyBalances"
+          description: "PARTY_BALANCES_PAGE_INVALID, PARTY_LEDGER_ASOF_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyBalances"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Suppliers the business owes, with ageing"
+      tags:
+      - Party balances
   /api/v1/firms:
     get:
       description: "The main firm first, then in the order they were added."
@@ -40499,6 +40620,74 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PartyAdjustment"
+    PartyBalanceBucket:
+      type: object
+      properties:
+        amount:
+          type: string
+        label:
+          type: string
+    PartyBalanceRow:
+      type: object
+      properties:
+        balance:
+          type: string
+        buckets:
+          type: array
+          items:
+            type: string
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        notYetDue:
+          type: string
+        overdue:
+          type: string
+    PartyBalances:
+      type: object
+      properties:
+        ageing:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyBalanceBucket"
+        asOf:
+          type: string
+          format: date
+        cutShort:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyBalanceRow"
+        notes:
+          type: array
+          items:
+            type: string
+        overdue:
+          type: string
+        page:
+          type: integer
+          format: int32
+        parties:
+          type: integer
+          format: int64
+        side:
+          type: string
+        size:
+          type: integer
+          format: int32
+        total:
+          type: string
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     PartyContactInput:
       type: object
       properties:

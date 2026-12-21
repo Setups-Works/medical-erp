@@ -169,6 +169,22 @@ export function useCustomerOutstanding(customerId: string, filter: OutstandingFi
   });
 }
 
+// ---------------------------------------------------------------- finance ledgers: receivables and payables (PTY-06)
+
+export const BALANCES_PAGE_SIZE = 25;
+export type BalancesFilter = { q: string; asOf: string; overdueOnly: boolean };
+
+/** Every customer who owes (receivables) or supplier we owe (payables), largest first, with ageing. */
+export function usePartyBalances(kind: "customers" | "suppliers", f: BalancesFilter, page: number, enabled: boolean) {
+  const query = { q: f.q || undefined, asOf: f.asOf || undefined, overdueOnly: f.overdueOnly || undefined, page, size: BALANCES_PAGE_SIZE };
+  return useQuery({
+    queryKey: keys.party.balances(kind, f.q, f.asOf, f.overdueOnly, page),
+    queryFn: () => (kind === "customers" ? api.get("/api/v1/finance/ledgers/customers", { query }) : api.get("/api/v1/finance/ledgers/suppliers", { query })),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
 // ---------------------------------------------------------------- supplier price list (purchase, PTY-11)
 
 export const PRICE_PAGE_SIZE = 25;

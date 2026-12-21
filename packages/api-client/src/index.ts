@@ -196,6 +196,8 @@ export type SupplierOutstandingBucket = S["SupplierOutstandingBucket"];
 // customer outstanding (PTY-06 + ACC-09, customer side)
 export type CustomerOutstanding = S["CustomerOutstandingPage"];
 export type CustomerOutstandingInvoice = S["CustomerOutstandingInvoice"];
+export type PartyBalanceRow = S["PartyBalanceRow"];
+export type PartyBalances = S["PartyBalances"];
 export type CustomerOutstandingBucket = S["CustomerOutstandingBucket"];
 
 // customer history, "customer 360" (CRM-01)

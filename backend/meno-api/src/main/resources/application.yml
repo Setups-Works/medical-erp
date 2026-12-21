@@ -54,6 +54,10 @@ spring:
 
 meno:
   reporting:
+    # Finance ledgers (PTY-06): parties one list works through, largest page.
+    balances:
+      scan-limit: ${MENO_BALANCES_SCAN_LIMIT:2000}
+      max-page-size: ${MENO_BALANCES_MAX_PAGE_SIZE:100}
     # Report exports (RPT-16): most rows in one file and rows read per batch. Builder's choice, to be confirmed by the BA.
     export:
       max-rows: ${MENO_REPORTING_EXPORT_MAX_ROWS:50000}
