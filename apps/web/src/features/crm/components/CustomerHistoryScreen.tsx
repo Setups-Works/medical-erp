@@ -20,7 +20,7 @@ import { CustomerHistoryReturns } from "./CustomerHistoryReturns";
 const LINK_CLASS = "inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10";
 
 /** What this page does not do (said on the page, never silently missing). */
-const NOT_BUILT = ["Finding a customer (the customer list and search)", "Refill reminders or any message to the customer", "Loyalty, complaints and a log of messages", "Changing anything: this page only reads", "Printing or exporting the history", "Predicting when a customer will need a medicine"];
+const NOT_BUILT = ["Refill reminders or any message to the customer", "Loyalty, complaints and a log of messages", "Changing anything: this page only reads", "Printing or exporting the history", "Predicting when a customer will need a medicine"];
 
 /**
  * Customer purchase history, "customer 360" (/crm/customers/[id], CRM-01), served at /crm/customers/detail?id= because the static
@@ -39,7 +39,7 @@ export function CustomerHistoryScreen() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) router.push(id ? customerHref(id) : "/masters/customers/");
+      if (e.key === "Escape" && !e.defaultPrevented) router.push(id ? customerHref(id) : "/crm/customers/");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -99,7 +99,7 @@ export function CustomerHistoryScreen() {
       <div className="flex flex-col gap-4">
         {header}
         <Callout tone="warning">
-          Open a customer from the <Link href="/masters/customers/" className="underline">customer list</Link> to see their purchase history.
+          <Link href="/crm/customers/" className="underline">Find a customer</Link> to see their purchase history.
         </Callout>
       </div>
     );
