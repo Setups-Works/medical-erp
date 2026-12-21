@@ -312,3 +312,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Kits at the counter (CAT-26)
 `PosSearch` lists matching kits above the medicines (`onPickBundle`); `BillingCounter` adds one line per component (first-expiry batch, quantity from the kit) labelled "In <kit>" (`CartLine.bundle`, screen only). A kit with a component out of stock is shown disabled.
+
+## Stock transfers (INV-08)
+`/inventory/transfers` is `features/transfers/components/TransfersScreen.tsx`: list with status and branch filters, New transfer (branches and medicines with quantities; the API takes the stock earliest expiry first), and a drawer that is the delivery challan (consignor, consignee, HSN, batch, quantity, value) with Print challan, Receive (at the receiving branch) and Cancel (from the sender, with a reason, while in transit). A transfer between two GSTINs shows a warning that a tax invoice is needed. Zod: `packages/validation/src/stockTransfer.ts`. Mock switch `meno.mock.transfers` = `empty`.

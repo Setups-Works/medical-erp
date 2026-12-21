@@ -733,3 +733,5 @@ export type ApprovalDetail = S["ApprovalDetail"];
 export type ApprovalOptions = S["ApprovalOptions"];
 export type ApprovalRuleView = S["ApprovalRuleView"];
 export type PosBundle = S["PosBundle"];
+export type StockTransferSummary = S["StockTransferSummary"];
+export type StockTransferOptions = S["StockTransferOptions"];

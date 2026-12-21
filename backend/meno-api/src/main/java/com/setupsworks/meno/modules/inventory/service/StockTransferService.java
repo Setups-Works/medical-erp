@@ -63,14 +63,28 @@ public class StockTransferService implements StockTransfers {
     }
 
     @Schema(name = "StockTransferLine")
-    public record LineView(int lineNo, UUID itemId, String itemName, String batchNo, LocalDate expiry, String mrp,
-            String qty) {
+    public record LineView(int lineNo, UUID itemId, String itemName, String hsn, String batchNo, LocalDate expiry, String mrp,
+            String qty, String value) {
+    }
+
+    /** One end of the transfer as the delivery challan prints it. */
+    @Schema(name = "StockTransferSite")
+    public record SiteView(String branchName, String legalName, String gstin, String address, String stateCode) {
+    }
+
+    @Schema(name = "StockTransferBranchOption")
+    public record BranchOption(UUID id, String name, String code) {
+    }
+
+    @Schema(name = "StockTransferOptions")
+    public record Options(List<BranchOption> fromBranches, List<BranchOption> toBranches, int maxLines, boolean canManage) {
     }
 
     @Schema(name = "StockTransferDetail")
     public record Detail(UUID id, UUID fromBranchId, String fromBranchName, UUID toBranchId, String toBranchName,
             String docNo, LocalDate docDate, String status, String notes, UUID indentId, Instant dispatchedAt,
-            Instant receivedAt, Instant cancelledAt, String cancelReason, long version, List<LineView> lines) {
+            Instant receivedAt, Instant cancelledAt, String cancelReason, long version, List<LineView> lines,
+            SiteView from, SiteView to, String totalValue, String supply, boolean taxInvoiceNeeded) {
     }
 
     @Schema(name = "StockTransferNewLine")
@@ -327,11 +341,39 @@ public class StockTransferService implements StockTransfers {
                 "Someone else changed this just now. Reload to see the latest and try again.");
     }
 
+    /**
+     * The challan facts. The value of a line is its quantity at the batch's purchase rate (2 decimals, half up), the value
+     * the goods are carried at; no tax is charged on a transfer within one registration. A transfer between two GSTINs is a
+     * supply (CGST Act s. 25(4), Schedule I): {@code supply} says so and {@code taxInvoiceNeeded} is true, because a challan
+     * alone does not cover it (the tax invoice for it is not built here).
+     */
     private Detail detail(UUID tenantId, Header h) {
         List<LineView> lines = store.lines(tenantId, h.id()).stream().map(l -> new LineView(l.lineNo(), l.itemId(),
-                l.itemName(), l.batchNo(), l.expiry(), l.mrp().toPlainString(), l.qty().toPlainString())).toList();
+                l.itemName(), l.hsn(), l.batchNo(), l.expiry(), l.mrp().toPlainString(), l.qty().toPlainString(),
+                l.qty().multiply(l.purchaseRate()).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString())).toList();
+        BigDecimal total = lines.stream().map(l -> new BigDecimal(l.value())).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var sites = store.sites(tenantId, h.fromBranchId(), h.toBranchId());
+        SiteView from = site(sites.get(0));
+        SiteView to = site(sites.get(1));
+        boolean between = from.gstin() != null && to.gstin() != null && !from.gstin().equals(to.gstin());
         return new Detail(h.id(), h.fromBranchId(), h.fromBranchName(), h.toBranchId(), h.toBranchName(), h.docNo(),
                 h.docDate(), h.status(), h.notes(), h.indentId(), h.dispatchedAt(), h.receivedAt(), h.cancelledAt(),
-                h.cancelReason(), h.version(), lines);
+                h.cancelReason(), h.version(), lines, from, to, total.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(),
+                between ? "BETWEEN_REGISTRATIONS" : "SAME_REGISTRATION", between);
+    }
+
+    private static SiteView site(StockTransferStore.Site s) {
+        return new SiteView(s.branchName(), s.legalName(), s.gstin(), s.address(), s.stateCode());
+    }
+
+    /** Branches the person sends from (the ones they work at) and every branch they can send to. */
+    @Transactional(readOnly = true)
+    public Options options() {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        var all = branches.branches(tenantId);
+        var mine = branchAccess.usable(tenantId, TenantContext.userId().orElse(null), all.stream().map(BranchDirectory.BranchSummary::id).toList());
+        return new Options(all.stream().filter(b -> mine.contains(b.id())).map(b -> new BranchOption(b.id(), b.name(), b.code())).toList(),
+                all.stream().map(b -> new BranchOption(b.id(), b.name(), b.code())).toList(), 200, permissions.has(MANAGE));
     }
 }

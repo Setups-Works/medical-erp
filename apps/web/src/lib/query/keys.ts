@@ -377,6 +377,12 @@ export const keys = {
     list: (type: string, status: string, q: string, page: number) => ["approvals", "list", type, status, q, page] as const,
     detail: (id: string) => ["approvals", "detail", id] as const,
   },
+  transfers: {
+    all: ["transfers"] as const,
+    options: ["transfers", "options"] as const,
+    list: (status: string, from: string, to: string, page: number) => ["transfers", "list", status, from, to, page] as const,
+    detail: (id: string) => ["transfers", "detail", id] as const,
+  },
   indents: {
     all: ["indents"] as const,
     options: ["indents", "options"] as const,

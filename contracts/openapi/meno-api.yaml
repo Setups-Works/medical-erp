@@ -25107,6 +25107,20 @@ paths:
       summary: Send stock to another branch
       tags:
       - Stock transfers
+  /api/v1/stock-transfers/options:
+    get:
+      description: Needs inventory.transfer.view.
+      operationId: getStockTransferOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferOptions"
+          description: Options
+      summary: "Branches to send from and to, and what the person may do"
+      tags:
+      - Stock transfers
   /api/v1/stock-transfers/{id}:
     get:
       operationId: getStockTransfer
@@ -50596,6 +50610,16 @@ components:
           type: string
         totalValue:
           type: string
+    StockTransferBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     StockTransferDetail:
       type: object
       properties:
@@ -50612,6 +50636,8 @@ components:
           format: date
         docNo:
           type: string
+        from:
+          $ref: "#/components/schemas/StockTransferSite"
         fromBranchId:
           type: string
           format: uuid
@@ -50634,10 +50660,18 @@ components:
           format: date-time
         status:
           type: string
+        supply:
+          type: string
+        taxInvoiceNeeded:
+          type: boolean
+        to:
+          $ref: "#/components/schemas/StockTransferSite"
         toBranchId:
           type: string
           format: uuid
         toBranchName:
+          type: string
+        totalValue:
           type: string
         version:
           type: integer
@@ -50650,6 +50684,8 @@ components:
         expiry:
           type: string
           format: date
+        hsn:
+          type: string
         itemId:
           type: string
           format: uuid
@@ -50661,6 +50697,8 @@ components:
         mrp:
           type: string
         qty:
+          type: string
+        value:
           type: string
     StockTransferNew:
       type: object
@@ -50685,6 +50723,22 @@ components:
           format: uuid
         qty:
           type: string
+    StockTransferOptions:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        fromBranches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockTransferBranchOption"
+        maxLines:
+          type: integer
+          format: int32
+        toBranches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockTransferBranchOption"
     StockTransferPage:
       type: object
       properties:
@@ -50708,6 +50762,19 @@ components:
       type: object
       properties:
         reason:
+          type: string
+    StockTransferSite:
+      type: object
+      properties:
+        address:
+          type: string
+        branchName:
+          type: string
+        gstin:
+          type: string
+        legalName:
+          type: string
+        stateCode:
           type: string
     StockTransferSummary:
       type: object

@@ -31,7 +31,11 @@ public class StockTransferStore {
             Instant receivedAt, Instant cancelledAt, String cancelReason, long version, long lineCount) {
     }
 
-    public record Line(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo, LocalDate expiry,
+    /** Who sends or receives, as the challan prints it: the branch's address and its company's name and GSTIN. */
+    public record Site(String branchName, String legalName, String gstin, String address, String stateCode) {
+    }
+
+    public record Line(UUID id, int lineNo, UUID itemId, String itemName, String hsn, UUID batchId, String batchNo, LocalDate expiry,
             BigDecimal mrp, BigDecimal ptr, BigDecimal pts, BigDecimal sellingRate, BigDecimal purchaseRate,
             BigDecimal landedCost, BigDecimal qty, UUID receivedBatchId) {
     }
@@ -212,13 +216,13 @@ public class StockTransferStore {
 
     public List<Line> lines(UUID tenantId, UUID transferId) {
         return jdbc.query("""
-                select l.id, l.line_no, l.item_id, i.name as item_name, l.batch_id, l.batch_no, l.expiry_date, l.mrp, l.ptr,
+                select l.id, l.line_no, l.item_id, i.name as item_name, i.hsn_code, l.batch_id, l.batch_no, l.expiry_date, l.mrp, l.ptr,
                        l.pts, l.selling_rate, l.purchase_rate, l.landed_cost, l.qty, l.received_batch_id
                   from stock_transfer_line l join item i on i.id = l.item_id
                  where l.tenant_id = :t and l.transfer_id = :tr order by l.line_no""",
                 new MapSqlParameterSource("t", tenantId).addValue("tr", transferId),
                 (rs, n) -> new Line(rs.getObject("id", UUID.class), rs.getInt("line_no"), rs.getObject("item_id", UUID.class),
-                        rs.getString("item_name"), rs.getObject("batch_id", UUID.class), rs.getString("batch_no"),
+                        rs.getString("item_name"), rs.getString("hsn_code"), rs.getObject("batch_id", UUID.class), rs.getString("batch_no"),
                         rs.getDate("expiry_date").toLocalDate(), rs.getBigDecimal("mrp"), rs.getBigDecimal("ptr"),
                         rs.getBigDecimal("pts"), rs.getBigDecimal("selling_rate"), rs.getBigDecimal("purchase_rate"),
                         rs.getBigDecimal("landed_cost"), rs.getBigDecimal("qty"), rs.getObject("received_batch_id", UUID.class)));
@@ -238,6 +242,18 @@ public class StockTransferStore {
                  where tenant_id = :t and id = :id and version = :v and status = 'IN_TRANSIT'""",
                 new MapSqlParameterSource("status", status).addValue("at", ts).addValue("by", by, Types.OTHER)
                         .addValue("reason", reason).addValue("t", tenantId).addValue("id", id).addValue("v", version)) == 1;
+    }
+
+    /** The sending and receiving sites of a transfer for the challan (read as the business; the tenant is named). */
+    public List<Site> sites(UUID tenantId, UUID fromBranchId, UUID toBranchId) {
+        return java.util.stream.Stream.of(fromBranchId, toBranchId).map(id -> jdbc.query("""
+                select b.name, c.legal_name, c.gstin, b.address_line1, b.address_line2, b.city, b.pin, b.state_code
+                  from branch b join company c on c.id = b.company_id and c.tenant_id = b.tenant_id
+                 where b.tenant_id = :t and b.id = :id""", new MapSqlParameterSource("t", tenantId).addValue("id", id), (rs, n) -> new Site(
+                rs.getString("name"), rs.getString("legal_name"), rs.getString("gstin"),
+                java.util.stream.Stream.of(rs.getString("address_line1"), rs.getString("address_line2"), rs.getString("city"), rs.getString("pin"))
+                        .filter(x -> x != null && !x.isBlank()).collect(java.util.stream.Collectors.joining(", ")), rs.getString("state_code")))
+                .stream().findFirst().orElse(new Site("", "", null, "", ""))).toList();
     }
 
     private static Header header(java.sql.ResultSet rs, int i) throws java.sql.SQLException {

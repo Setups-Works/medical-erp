@@ -9666,6 +9666,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-transfers/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Branches to send from and to, and what the person may do
+         * @description Needs inventory.transfer.view.
+         */
+        get: operations["getStockTransferOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-transfers/{id}": {
         parameters: {
             query?: never;
@@ -21516,6 +21536,12 @@ export interface components {
             totalQty?: string;
             totalValue?: string;
         };
+        StockTransferBranchOption: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         StockTransferDetail: {
             cancelReason?: string;
             /** Format: date-time */
@@ -21525,6 +21551,7 @@ export interface components {
             /** Format: date */
             docDate?: string;
             docNo?: string;
+            from?: components["schemas"]["StockTransferSite"];
             /** Format: uuid */
             fromBranchId?: string;
             fromBranchName?: string;
@@ -21537,9 +21564,13 @@ export interface components {
             /** Format: date-time */
             receivedAt?: string;
             status?: string;
+            supply?: string;
+            taxInvoiceNeeded?: boolean;
+            to?: components["schemas"]["StockTransferSite"];
             /** Format: uuid */
             toBranchId?: string;
             toBranchName?: string;
+            totalValue?: string;
             /** Format: int64 */
             version?: number;
         };
@@ -21547,6 +21578,7 @@ export interface components {
             batchNo?: string;
             /** Format: date */
             expiry?: string;
+            hsn?: string;
             /** Format: uuid */
             itemId?: string;
             itemName?: string;
@@ -21554,6 +21586,7 @@ export interface components {
             lineNo?: number;
             mrp?: string;
             qty?: string;
+            value?: string;
         };
         StockTransferNew: {
             /** Format: uuid */
@@ -21568,6 +21601,13 @@ export interface components {
             itemId?: string;
             qty?: string;
         };
+        StockTransferOptions: {
+            canManage?: boolean;
+            fromBranches?: components["schemas"]["StockTransferBranchOption"][];
+            /** Format: int32 */
+            maxLines?: number;
+            toBranches?: components["schemas"]["StockTransferBranchOption"][];
+        };
         StockTransferPage: {
             items?: components["schemas"]["StockTransferSummary"][];
             /** Format: int32 */
@@ -21581,6 +21621,13 @@ export interface components {
         };
         StockTransferReasonRequest: {
             reason?: string;
+        };
+        StockTransferSite: {
+            address?: string;
+            branchName?: string;
+            gstin?: string;
+            legalName?: string;
+            stateCode?: string;
         };
         StockTransferSummary: {
             /** Format: date-time */
@@ -48233,6 +48280,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransferDetail"];
+                };
+            };
+        };
+    };
+    getStockTransferOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferOptions"];
                 };
             };
         };

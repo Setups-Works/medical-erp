@@ -34,7 +34,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Inventory","label":"Stock Movements","route":"/inventory/movements","edition":"B","features":["INV-02","RPT-04"],"permission":"inventory.stock.view","live":true},
   {"group":"Inventory","label":"Batch Management","route":"/inventory/batches","edition":"B","features":["INV-01","INV-03"],"permission":"inventory.stock.view","live":true},
   {"group":"Inventory","label":"Batch Recalls","route":"/inventory/recalls","edition":"B","features":["INV-20","RPT-14"],"permission":"inventory.stock.view","live":true},
-  {"group":"Inventory","label":"Stock Transfers","route":"/inventory/transfers","edition":"B","features":["INV-08"],"live":false},
+  {"group":"Inventory","label":"Stock Transfers","route":"/inventory/transfers","edition":"B","features":["INV-08"],"permission":"inventory.transfer.view","live":true},
   {"group":"Inventory","label":"Stock Adjustments","route":"/inventory/adjustments","edition":"B","features":["INV-07","MKT-04"],"permission":"inventory.adjustment.view","also":["/inventory/damaged"],"live":true},
   {"group":"Inventory","label":"Expiry Management","route":"/inventory/expiry","edition":"B","features":["INV-04","INV-05","RPT-05"],"shortcut":"G X","permission":"inventory.stock.view","also":["/inventory/expired"],"live":true},
   {"group":"Inventory","label":"Rack Management","route":"/inventory/racks","edition":"B","features":["CAT-07"],"permission":"catalog.rack.view","live":true},
