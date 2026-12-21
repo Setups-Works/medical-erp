@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.2.0</version>
+		<version>4.2.1</version>
 		<relativePath/>
 	</parent>
 	<groupId>com.setupsworks</groupId>
@@ -18,7 +18,7 @@
 		<java.version>21</java.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<!-- 3.2.1 is the first springdoc line built against Spring Boot 4.2 -->
-		<springdoc.version>3.2.1</springdoc.version>
+		<springdoc.version>3.3.0</springdoc.version>
 		<!-- Data import (PLT-16): a CSV parser and a small read-only XLSX reader (no Apache POI) -->
 		<commons-csv.version>1.14.1</commons-csv.version>
 		<!-- Reading emailed PDF bills (PUR-21), Apache 2.0 -->
