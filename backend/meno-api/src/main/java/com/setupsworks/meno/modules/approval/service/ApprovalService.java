@@ -47,7 +47,12 @@ public class ApprovalService implements ApprovalGate {
     public static final String VIEW = "approval.request.view";
     public static final String DECIDE = "approval.request.decide";
     public static final String RULES = "approval.rule.manage";
+    public static final String DISCOUNT_REQUEST = "approval.discount.request";
     static final List<String> STATUSES = List.of("PENDING", "APPROVED", "REJECTED", "CANCELLED");
+
+    @Schema(name = "ApprovalDiscountRequest")
+    public record DiscountRequest(UUID billKey, UUID branchId, String percent, String note) {
+    }
 
     @Schema(name = "ApprovalTypeView")
     public record TypeView(String code, String label, boolean amountBased) {
@@ -121,13 +126,77 @@ public class ApprovalService implements ApprovalGate {
             return new Result("APPROVED".equals(raced.status()) ? Outcome.APPROVED : Outcome.PENDING, raced.id());
         }
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.APPROVAL, id, "Approval asked: " + summary));
+        notifyApprovers(tenantId, requestedBy, type, summary);
+        return new Result(Outcome.PENDING, id);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Result request(String type, UUID entityId, String entityNo, UUID branchId, BigDecimal amount, String summary, UUID requestedBy) {
+        UUID tenantId = TenantContext.requireTenantId();
+        Request live = store.live(tenantId, type, entityId).orElse(null);
+        if (live != null) {
+            return new Result("APPROVED".equals(live.status()) ? Outcome.APPROVED : Outcome.PENDING, live.id());
+        }
+        UUID id = store.insert(tenantId, type, entityId, entityNo, branchId, amount, cut(summary, 200), requestedBy, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.APPROVAL, id, "Approval asked: " + summary));
+        notifyApprovers(tenantId, requestedBy, type, summary);
+        return new Result(Outcome.PENDING, id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean approved(String type, UUID entityId, BigDecimal atLeast) {
+        return store.live(TenantContext.requireTenantId(), type, entityId)
+                .filter(r -> "APPROVED".equals(r.status()) && r.amount().compareTo(atLeast) >= 0).isPresent();
+    }
+
+    private void notifyApprovers(UUID tenantId, UUID requestedBy, String type, String summary) {
         for (UUID approver : recipients.holdersOf(tenantId, DECIDE)) {
             if (!approver.equals(requestedBy)) {
                 notifier.notify(approver, new InAppNotifier.Notice("APPROVAL_REQUEST", InAppNotifier.Severity.WARNING, cut("Approval needed: " + summary, 120),
                         null, "/admin/approvals/?type=" + type.toLowerCase(Locale.ROOT)));
             }
         }
-        return new Result(Outcome.PENDING, id);
+    }
+
+    /** A counter person asks for a discount above their limit on the bill with this client id (POS-21). One request per bill. */
+    @Transactional
+    public Detail requestDiscount(DiscountRequest cmd) {
+        permissions.require(DISCOUNT_REQUEST);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID userId = TenantContext.userId().orElseThrow();
+        if (cmd.billKey() == null) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "APPROVAL_DISCOUNT_INVALID", "The bill is missing.").setProperty("field", "billKey");
+        }
+        BigDecimal pct;
+        try {
+            pct = new BigDecimal(cmd.percent() == null ? "" : cmd.percent().trim());
+        } catch (NumberFormatException e) {
+            pct = BigDecimal.valueOf(-1);
+        }
+        if (pct.signum() <= 0 || pct.compareTo(BigDecimal.valueOf(100)) > 0 || pct.scale() > 2) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "APPROVAL_DISCOUNT_INVALID", "Enter a discount above 0 and up to 100, with up to 2 decimals.").setProperty("field", "percent");
+        }
+        String note = cmd.note() == null || cmd.note().isBlank() ? null : cmd.note().trim();
+        if (note != null && (note.length() > 100 || note.matches(".*\\p{Cntrl}.*"))) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "APPROVAL_DISCOUNT_INVALID", "Keep the note under 100 characters.").setProperty("field", "note");
+        }
+        UUID billKey = cmd.billKey();
+        BigDecimal asked = pct;
+        Request live = store.live(tenantId, "DISCOUNT", billKey).orElse(null);
+        if (live != null) {
+            if (live.amount().compareTo(asked) >= 0) {
+                return detail(tenantId, live);
+            }
+            throw new MenoException(HttpStatus.CONFLICT, "APPROVAL_DISCOUNT_EXISTS",
+                    "A request for this bill is already " + live.status().toLowerCase(Locale.ROOT) + " for a lower discount. Withdraw it first to ask for more.");
+        }
+        String summary = "Discount of " + asked.stripTrailingZeros().toPlainString() + "% on a counter bill" + (note == null ? "" : ": " + note);
+        UUID id = store.insert(tenantId, "DISCOUNT", billKey, null, cmd.branchId(), asked, cut(summary, 200), userId, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.APPROVAL, id, "Approval asked: " + summary));
+        notifyApprovers(tenantId, userId, "DISCOUNT", summary);
+        return detail(tenantId, find(tenantId, id, false));
     }
 
     // ------------------------------------------------------------------ reads
@@ -157,13 +226,14 @@ public class ApprovalService implements ApprovalGate {
         }
         String search = q == null ? "" : q.trim().replaceAll("\\s+", " ");
         String like = search.isEmpty() ? null : "%" + search.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        long total = store.count(tenantId, t, st, like);
+        UUID onlyBy = permissions.has(DECIDE) ? null : TenantContext.userId().orElse(null);
+        long total = store.count(tenantId, t, st, like, onlyBy);
         long offset = (long) page * size;
         Map<UUID, String> names = people.names(tenantId);
-        List<Summary> rows = offset >= total ? List.of() : store.page(tenantId, t, st, like, (int) offset, size).stream()
+        List<Summary> rows = offset >= total ? List.of() : store.page(tenantId, t, st, like, onlyBy, (int) offset, size).stream()
                 .map(r -> new Summary(r.id(), r.type(), r.typeLabel(), r.entityNo(), r.summary(), plain(r.amount()), r.status(), names.get(r.requestedBy()), r.requestedAt())).toList();
         Map<String, Long> counts = new LinkedHashMap<>();
-        store.counts(tenantId, t).forEach(c -> counts.put(c[0], Long.parseLong(c[1])));
+        store.counts(tenantId, t, onlyBy).forEach(c -> counts.put(c[0], Long.parseLong(c[1])));
         return new Page(rows, counts, page, size, total, (int) ((total + size - 1) / size));
     }
 
@@ -171,7 +241,12 @@ public class ApprovalService implements ApprovalGate {
     public Detail get(UUID id) {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
-        return detail(tenantId, find(tenantId, id, false));
+        Request r = find(tenantId, id, false);
+        // Counter staff who can't decide see only what they asked themselves.
+        if (!permissions.has(DECIDE) && !r.requestedBy().equals(TenantContext.userId().orElse(null))) {
+            throw new MenoException(HttpStatus.NOT_FOUND, "APPROVAL_NOT_FOUND", "This request doesn't exist.");
+        }
+        return detail(tenantId, r);
     }
 
     // ------------------------------------------------------------------ the rules

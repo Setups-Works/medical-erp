@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { PosBill, PosOptions } from "@meno/api-client";
 import type { PosLineColumn } from "@meno/validation";
+import { isApiError } from "@meno/api-client";
 import { Button, Callout, Field, Input, Select, formatMoney } from "@meno/ui";
+import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { problemMessage } from "@/lib/problem";
 import { billBody, canSellLoose, validPct, type CartLine } from "../cart";
-import { usePosQuote, usePostBill } from "../queries";
+import { useAskDiscountApproval, usePosQuote, usePostBill } from "../queries";
 import { PaymentDialog, type Payment } from "./PaymentDialog";
 import { PosCustomerPicker } from "./PosCustomerPicker";
 import { PosLineGrid } from "./PosLineGrid";
@@ -39,12 +41,16 @@ export function BillingCounter({ branchId, options, columns }: { branchId: strin
   const body = priceable && { ...priceable, prescriptionId };
   const debounced = useDebouncedValue(JSON.stringify(body), 150);
   const quoteBody = debounced === JSON.stringify(body) ? body : null;
-  const quote = usePosQuote(quoteBody);
+  // The bill's own id once a manager was asked about its discount (POS-21); any edit starts a new bill, so the ask is forgotten.
+  const [asked, setAsked] = useState<{ key: string; percent: string } | null>(null);
+  const ask = useAskDiscountApproval();
+  const quote = usePosQuote(quoteBody, asked?.key);
   const fresh = body !== null && quoteBody !== null && quote.data && !quote.isFetching && !quote.isError;
 
   const change = (next: CartLine[]) => {
     setLines(next);
     setDone(null);
+    setAsked(null);
     key.reset();
     post.reset();
   };
@@ -132,6 +138,30 @@ export function BillingCounter({ branchId, options, columns }: { branchId: strin
           onFocusLine={setCurrent}
         />
         {quote.isError && quoteBody && <Callout tone="critical">{problemMessage(quote.error, "Couldn't price the bill.")}</Callout>}
+        {quote.isError && quoteBody && isApiError(quote.error) && quote.error.code === "SALES_POS_DISCOUNT_ABOVE_LIMIT" && permissions.has("approval.discount.request") && (
+          <Callout tone="info" data-testid="discount-approval">
+            {asked ? (
+              <span data-testid="discount-approval-waiting">Waiting for a manager to approve a discount of {asked.percent}% on this bill. Don&rsquo;t change the bill: it prices as soon as it is approved.</span>
+            ) : (
+              <span className="flex flex-wrap items-center gap-2">
+                This discount is above your limit.
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={ask.isPending}
+                  data-testid="discount-approval-ask"
+                  onClick={() => {
+                    const percent = highestDiscount(lines, discount);
+                    const billKey = key.get();
+                    ask.mutate({ billKey, branchId, percent }, { onSuccess: () => setAsked({ key: billKey, percent }), onError: (e) => toast.error(problemMessage(e, "Couldn’t ask for approval.")) });
+                  }}
+                >
+                  Ask a manager to approve
+                </Button>
+              </span>
+            )}
+          </Callout>
+        )}
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
@@ -166,4 +196,15 @@ export function BillingCounter({ branchId, options, columns }: { branchId: strin
       )}
     </div>
   );
+}
+
+/** The largest discount on any line, the line's and the bill's combined (percent arithmetic only), rounded up to 2 decimals so the approval covers it. */
+function highestDiscount(lines: CartLine[], billPct: string): string {
+  const bill = Number(billPct || "0");
+  const best = lines.reduce((m, l) => {
+    const p = Number(l.discountPct || "0");
+    return Math.max(m, p + bill - (p * bill) / 100);
+  }, bill);
+  const hundredths = Math.ceil(best * 100);
+  return `${Math.floor(hundredths / 100)}.${String(hundredths % 100).padStart(2, "0")}`;
 }

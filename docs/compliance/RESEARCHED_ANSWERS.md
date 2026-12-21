@@ -496,3 +496,9 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: Companies Act 2013 s. 143(3)(i) read at summary level, 2026-12-22; no source for any threshold.
 - Confidence: C (builder's decision). Nothing waits on sign-off.
 - Built as: `ApprovalService`, `ApprovalGate`.
+
+## Discount and return approvals (PLT-19, POS-21, RET-06)
+
+- Answer: no statute sets a discount or return approval. Decided: a discount above the person's limit is allowed for one bill only, after a different person with the decide permission approves, up to the percent approved, and every request and decision is audited; a return above the owner's value needs a second person before it is acted on (rule off until the owner sets a value). The approval is tied to the bill's own client id so an offline-created bill keeps it.
+- Source: none (internal control choice); confidence C.
+- Built as: `ApprovalService.requestDiscount`, `ApprovalGate.approved`.

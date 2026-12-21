@@ -87,8 +87,10 @@ class PosController {
     @ApiResponse(responseCode = "200", description = "Lines and totals")
     @ApiResponse(responseCode = "422", description = "SALES_POS_* (batch, stock, discount, tax or MRP rule)")
     @PostMapping(path = "/quote", consumes = MediaType.APPLICATION_JSON_VALUE)
-    PosQuote posQuote(@Valid @RequestBody PosBillRequest body) {
-        return service.quote(body.toBill());
+    PosQuote posQuote(@Valid @RequestBody PosBillRequest body,
+            @io.swagger.v3.oas.annotations.Parameter(description = "The bill's own client id (its Idempotency-Key): a manager's discount approval for that bill lifts the limit in the quote too (POS-21)")
+            @org.springframework.web.bind.annotation.RequestParam(required = false) java.util.UUID approvalKey) {
+        return service.quote(body.toBill(), approvalKey);
     }
 
     @Operation(summary = "Post a counter bill: invoice, payments and stock in one transaction")

@@ -23,4 +23,13 @@ public interface ApprovalGate {
      * @param summary  one line for the approver, 1 to 200 characters
      */
     Result check(String type, UUID entityId, String entityNo, UUID branchId, BigDecimal amount, String summary, UUID requestedBy);
+
+    /**
+     * Asks for an approval that has no value rule (DISCOUNT): made whenever the caller meets its own limit. Returns the live
+     * request of that entity if one exists (its {@code amount} is kept as the highest value asked), else makes one.
+     */
+    Result request(String type, UUID entityId, String entityNo, UUID branchId, BigDecimal amount, String summary, UUID requestedBy);
+
+    /** True when the entity has an APPROVED request whose value is at least {@code atLeast}. */
+    boolean approved(String type, UUID entityId, BigDecimal atLeast);
 }

@@ -72,6 +72,27 @@ class SalesReturnDraftIntegrationTest {
     @MockitoBean
     EmailSender emailSender;
 
+    /** PLT-19: a draft return above the owner's value makes an approval request the approver sees. */
+    @Test
+    void aReturnAboveTheApprovalValueMakesARequestForAnApprover() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "srd-appr", "items-terms");
+        Books books = books(owner);
+        UUID item = item(owner, "Amoxicillin 250");
+        UUID batch = batch(owner, books.branch(), item, "AMX-02", "10");
+        Sold sold = invoice(owner, books, "INV/26-27/00001", "Asha Customer", "POSTED", item, batch);
+        series(owner, books);
+        String ok = body(sold.invoice(), "DAMAGED", "Box crushed", line(sold.line1(), "2", "SALEABLE"));
+        // The rule is off: a draft makes no request.
+        call(post(BASE).contentType(JSON).content(ok), owner).andExpect(status().isCreated());
+        call(get("/api/v1/approvals?type=RETURN"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/approvals/rules/RETURN").header("If-Match", "\"0\"")
+                .contentType(JSON).content("{\"enabled\":true,\"threshold\":\"1\",\"allowSelfApproval\":false}"), owner).andExpect(status().isOk());
+        String second = body(sold.invoice(), "DAMAGED", "Box crushed", line(sold.line2(), "1", "SALEABLE"));
+        call(post(BASE).contentType(JSON).content(second), owner).andExpect(status().isCreated());
+        call(get("/api/v1/approvals?type=RETURN"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.items[0].summary").value(org.hamcrest.Matchers.containsString("Sales return")));
+    }
+
     private record Books(UUID company, UUID branch, UUID fy) {
     }
 

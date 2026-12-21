@@ -1878,6 +1878,47 @@ paths:
       summary: "Approval requests, waiting ones first"
       tags:
       - Approvals
+  /api/v1/approvals/discount:
+    post:
+      description: "Needs approval.discount.request. billKey is the bill's own client\
+        \ id (the Idempotency-Key it will post with); the bill is let through once,\
+        \ at up to the approved percent, when it posts with that key. One request\
+        \ per bill; asking again returns it."
+      operationId: requestDiscountApproval
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalDiscountRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: The request (PENDING until a manager decides)
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: APPROVAL_DISCOUNT_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDetail"
+          description: APPROVAL_DISCOUNT_EXISTS
+      summary: Ask a manager to allow a counter bill's discount above your limit
+      tags:
+      - Approvals
   /api/v1/approvals/options:
     get:
       description: Needs approval.request.view.
@@ -18401,6 +18442,15 @@ paths:
   /api/v1/pos/quote:
     post:
       operationId: posQuote
+      parameters:
+      - description: "The bill's own client id (its Idempotency-Key): a manager's\
+          \ discount approval for that bill lifts the limit in the quote too (POS-21)"
+        in: query
+        name: approvalKey
+        required: false
+        schema:
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -30930,6 +30980,19 @@ components:
         version:
           type: integer
           format: int64
+    ApprovalDiscountRequest:
+      type: object
+      properties:
+        billKey:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        note:
+          type: string
+        percent:
+          type: string
     ApprovalNoteRequest:
       type: object
       properties:

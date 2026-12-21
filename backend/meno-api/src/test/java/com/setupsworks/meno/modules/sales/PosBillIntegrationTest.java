@@ -190,6 +190,47 @@ class PosBillIntegrationTest {
                 .andExpect(jsonPath("$.totals.itemDiscount").value("0.00"));
     }
 
+    /** POS-21 / PLT-19: a manager's approval lifts the discount limit for that one bill, up to the percent approved. */
+    @Test
+    void aManagersApprovalLiftsTheDiscountLimitForThatBillOnly() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posappr", "pos-terms");
+        Shop shop = shop(owner);
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into tenant_setting (tenant_id, key, value, updated_at)
+                values (?, 'pricing.max_discount_percent', '10', now())
+                on conflict (tenant_id, key) do update set value = '10'""", owner.tenantId()));
+        String pay = "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"9000\"}]}";
+        String bill15 = "{\"billDiscountPct\":\"15\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"") + pay;
+        String bill20 = bill15.replace("\"15\"", "\"20\"");
+        String cashier = staff(owner, "BILLING_OPERATOR");
+        UUID key = UUID.randomUUID();
+        String ask = "/api/v1/approvals/discount";
+
+        send(owner.bearer(), BILLS, bill15, key).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("SALES_POS_DISCOUNT_ABOVE_LIMIT"));
+        send(cashier, ask, "{\"billKey\":\"" + key + "\",\"percent\":\"0\"}", null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("APPROVAL_DISCOUNT_INVALID"));
+        String asked = send(cashier, ask, "{\"billKey\":\"" + key + "\",\"percent\":\"15\",\"note\":\"Regular customer\"}", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.type").value("DISCOUNT")).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(asked, "$.id");
+        send(cashier, ask, "{\"billKey\":\"" + key + "\",\"percent\":\"12\"}", null).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));   // asking again returns it
+        send(cashier, ask, "{\"billKey\":\"" + key + "\",\"percent\":\"18\"}", null).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("APPROVAL_DISCOUNT_EXISTS"));
+        // Not approved yet: still refused, in the quote too. The counter person sees only their own requests and can't decide.
+        send(owner.bearer(), BILLS, bill15, key).andExpect(status().isUnprocessableEntity());
+        send(owner.bearer(), QUOTE + "?approvalKey=" + key, bill15, null).andExpect(status().isUnprocessableEntity());
+        get(cashier, "/api/v1/approvals?type=DISCOUNT").andExpect(jsonPath("$.totalItems").value(1));
+        mvc.perform(post("/api/v1/approvals/" + id + "/approve").header("Authorization", cashier).header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"ok\"}")).andExpect(status().isForbidden());
+        // The manager approves; that bill (and only up to 15%) goes through.
+        mvc.perform(post("/api/v1/approvals/" + id + "/approve").header("Authorization", owner.bearer()).header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"Regular customer\"}")).andExpect(status().isOk());
+        send(owner.bearer(), QUOTE + "?approvalKey=" + key, bill15, null).andExpect(status().isOk());
+        send(owner.bearer(), BILLS, bill20, key).andExpect(status().isUnprocessableEntity());
+        send(owner.bearer(), BILLS, bill15, UUID.randomUUID()).andExpect(status().isUnprocessableEntity());      // another bill, no approval
+        send(owner.bearer(), BILLS, bill15, key).andExpect(status().isCreated());
+        // Another business never sees the request.
+        SignedUp other = CrossTenantSupport.signUp(mvc, "posappr2", "pos-terms");
+        get(other.bearer(), "/api/v1/approvals/" + id).andExpect(status().isNotFound());
+    }
+
     @Test
     void anotherBusinessAndAPersonWithoutThePermissionAreRefused() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "posiso", "pos-terms");

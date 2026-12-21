@@ -73,6 +73,17 @@ class ApprovalController {
         return reply(service.get(id));
     }
 
+    @Operation(operationId = "requestDiscountApproval", summary = "Ask a manager to allow a counter bill's discount above your limit",
+            description = "Needs approval.discount.request. billKey is the bill's own client id (the Idempotency-Key it will post with); the bill is let through once, at up to the approved percent, when it posts with that key. One request per bill; asking again returns it.")
+    @ApiResponse(responseCode = "200", description = "The request (PENDING until a manager decides)")
+    @ApiResponse(responseCode = "400", description = "APPROVAL_DISCOUNT_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "409", description = "APPROVAL_DISCOUNT_EXISTS")
+    @PostMapping(path = "/discount", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Detail> requestDiscount(@RequestBody ApprovalService.DiscountRequest body) {
+        return reply(service.requestDiscount(body));
+    }
+
     @Operation(operationId = "approveApproval", summary = "Approve a request", description = "Needs approval.request.decide. Not your own request unless the rule allows it. If-Match = version.")
     @ApiResponse(responseCode = "200", description = "Approved")
     @ApiResponse(responseCode = "403", description = "APPROVAL_SELF_DECISION, COMMON_PERMISSION_DENIED")

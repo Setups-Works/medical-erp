@@ -691,6 +691,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals/discount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a manager to allow a counter bill's discount above your limit
+         * @description Needs approval.discount.request. billKey is the bill's own client id (the Idempotency-Key it will post with); the bill is let through once, at up to the approved percent, when it posts with that key. One request per bill; asking again returns it.
+         */
+        post: operations["requestDiscountApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals/options": {
         parameters: {
             query?: never;
@@ -11552,6 +11572,14 @@ export interface components {
             typeLabel?: string;
             /** Format: int64 */
             version?: number;
+        };
+        ApprovalDiscountRequest: {
+            /** Format: uuid */
+            billKey?: string;
+            /** Format: uuid */
+            branchId?: string;
+            note?: string;
+            percent?: string;
         };
         ApprovalNoteRequest: {
             note?: string;
@@ -24378,6 +24406,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalPage"];
+                };
+            };
+        };
+    };
+    requestDiscountApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDiscountRequest"];
+            };
+        };
+        responses: {
+            /** @description The request (PENDING until a manager decides) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDetail"];
+                };
+            };
+            /** @description APPROVAL_DISCOUNT_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDetail"];
+                };
+            };
+            /** @description APPROVAL_DISCOUNT_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDetail"];
                 };
             };
         };
@@ -41905,7 +41984,10 @@ export interface operations {
     };
     posQuote: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The bill's own client id (its Idempotency-Key): a manager's discount approval for that bill lifts the limit in the quote too (POS-21) */
+                approvalKey?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

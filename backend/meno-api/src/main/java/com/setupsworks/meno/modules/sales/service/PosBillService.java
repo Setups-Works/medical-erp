@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -75,6 +76,7 @@ public class PosBillService {
     private final SaleStock stock;
     private final TaxRateDirectory taxRates;
     private final DiscountLimit discounts;
+    private final ApprovalGate approvals;
     private final PrescriptionCheck prescriptions;
     private final CustomerLookup customers;
     private final CreditGate credit;
@@ -91,7 +93,7 @@ public class PosBillService {
     private final ApplicationEventPublisher events;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
-            DiscountLimit discounts, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
+            DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
             BranchDirectory branches, BranchAccess branchAccess, BranchFiscalYear years, NumberSeriesFacade numbers,
             SettingsFacade settings, LookupLists lookups, PermissionChecker permissions, AuditRecorder audit,
             Clock clock,
@@ -101,6 +103,7 @@ public class PosBillService {
         this.stock = stock;
         this.taxRates = taxRates;
         this.discounts = discounts;
+        this.approvals = approvals;
         this.prescriptions = prescriptions;
         this.customers = customers;
         this.credit = credit;
@@ -205,10 +208,10 @@ public class PosBillService {
     }
 
     @Transactional(readOnly = true)
-    public PosQuote quote(NewBill bill) {
+    public PosQuote quote(NewBill bill, UUID approvalKey) {
         permissions.require(CREATE);
         UUID tenantId = TenantContext.requireTenantId();
-        Priced priced = price(tenantId, branch(tenantId, bill.branchId()), bill);
+        Priced priced = price(tenantId, branch(tenantId, bill.branchId()), bill, approvalKey);
         return new PosQuote(priced.lines().stream().map(PosBillService::view).toList(), view(priced.totals()));
     }
 
@@ -234,7 +237,7 @@ public class PosBillService {
         String customerName = customer != null ? customer.name()
                 : HeldBillRules.text(bill.customerName(), HeldBillRules.CUSTOMER_NAME_MAX,
                         "SALES_POS_CUSTOMER_NAME_INVALID", "customerName", "customer name");
-        Priced priced = price(tenantId, branchId, bill);
+        Priced priced = price(tenantId, branchId, bill, idempotencyKey);
         PosMaths.Totals t = priced.totals();
         prescriptions.enforce(branchId, priced.lines().stream().map(l -> l.item().id()).distinct().toList(),
                 bill.prescriptionId());
@@ -300,7 +303,7 @@ public class PosBillService {
     private record Priced(List<PricedLine> lines, PosMaths.Totals totals) {
     }
 
-    private Priced price(UUID tenantId, UUID branchId, NewBill bill) {
+    private Priced price(UUID tenantId, UUID branchId, NewBill bill, UUID approvalKey) {
         if (bill.lines() == null || bill.lines().isEmpty()) {
             throw bad("SALES_POS_LINES_REQUIRED", "lines", "Add at least one medicine to the bill.");
         }
@@ -351,7 +354,8 @@ public class PosBillService {
             BigDecimal combined = pct.add(billPct).subtract(pct.multiply(billPct).divide(HUNDRED));
             if (combined.signum() > 0) {
                 BigDecimal max = discounts.maximumPct(item.id(), bill.partyId());
-                if (combined.compareTo(max) > 0) {
+                // A manager's approval for this bill (POS-21, keyed by the bill's own client id) lifts the limit up to the percent approved.
+                if (combined.compareTo(max) > 0 && !(approvalKey != null && approvals.approved("DISCOUNT", approvalKey, combined))) {
                     throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_DISCOUNT_ABOVE_LIMIT",
                             "The discount on " + item.name() + " is above your limit of " + plain(max) + "%.")
                             .setProperty("field", at + "discountPct");
