@@ -10205,6 +10205,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/fast-moving": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ABC ranking of medicines by what was consumed, with the stock flow
+         * @description Needs inventory.fastmoving.view; limited to the branches the person works at. Consumed = sales less sales returns in the period (from / to, default the last windowDays ending today, at most maxDays), ranked by by=VALUE (landed cost, default) or VOLUME. Class A while the share before the medicine is under aPercent, B under bPercent, else C. Rows carry sold quantity and value, share and cumulative share (percent, 1 decimal) and opening + in - out = closing quantity from the ledger; flow is the value of opening, in, out and closing over every medicine with movements. classes counts the medicines per class over the search. Accept: text/csv returns every row of the filter as a file.
+         */
+        get: operations["listFastMovingStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/items/{itemId}/batches": {
         parameters: {
             query?: never;
@@ -15109,6 +15129,57 @@ export interface components {
             totalPages?: number;
             window?: string;
             windows?: number[];
+        };
+        FastMovingClassTotal: {
+            abc?: string;
+            /** Format: int64 */
+            items?: number;
+            value?: string;
+        };
+        FastMovingFlow: {
+            closingValue?: string;
+            inValue?: string;
+            openingValue?: string;
+            outValue?: string;
+        };
+        FastMovingPage: {
+            /** Format: int32 */
+            aPercent?: number;
+            /** Format: int32 */
+            bPercent?: number;
+            by?: string;
+            classes?: components["schemas"]["FastMovingClassTotal"][];
+            flow?: components["schemas"]["FastMovingFlow"];
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["FastMovingRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        FastMovingRow: {
+            abc?: string;
+            closing?: string;
+            cumulativeShare?: string;
+            in?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            opening?: string;
+            out?: string;
+            /** Format: int32 */
+            rank?: number;
+            share?: string;
+            soldQty?: string;
+            soldValue?: string;
         };
         FilterRequest: {
             dosageForm?: string;
@@ -50088,6 +50159,76 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ExpirySupplierPage"];
                     "text/csv": components["schemas"]["ExpirySupplierPage"];
+                };
+            };
+        };
+    };
+    listFastMovingStock: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                q?: string;
+                class?: string;
+                by?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page with the class totals and the flow card, or the CSV file for Accept: text/csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FastMovingPage"];
+                    "text/csv": string;
+                };
+            };
+            /** @description INVENTORY_ABC_CLASS_INVALID, INVENTORY_ABC_BASIS_INVALID, INVENTORY_ABC_PERIOD_INVALID, INVENTORY_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FastMovingPage"];
+                    "text/csv": components["schemas"]["FastMovingPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FastMovingPage"];
+                    "text/csv": components["schemas"]["FastMovingPage"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND (also a branch the person doesn't work at) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FastMovingPage"];
+                    "text/csv": components["schemas"]["FastMovingPage"];
+                };
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (CSV only) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FastMovingPage"];
+                    "text/csv": components["schemas"]["FastMovingPage"];
                 };
             };
         };

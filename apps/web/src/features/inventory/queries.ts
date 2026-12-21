@@ -455,3 +455,18 @@ export function useNonMoving(filter: NonMovingFilter, page: number) {
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- fast-moving stock, ABC ranking and stock flow (ANX-02)
+
+export const FAST_MOVING_PAGE_SIZE = 25;
+export type FastMovingFilter = { q?: string; branchId?: string; class?: string; by?: string; from?: string; to?: string };
+
+/** One page of the ABC ranking with the class totals and the stock-flow card. `enabled` holds the request back while the period is invalid. */
+export function useFastMoving(filter: FastMovingFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.inventory.fastMoving(filter, page),
+    queryFn: () => api.get("/api/v1/stock/fast-moving", { query: { ...filter, page, size: FAST_MOVING_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
