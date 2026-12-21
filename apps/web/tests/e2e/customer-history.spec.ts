@@ -196,7 +196,7 @@ test.describe("customer purchase history", () => {
 
     await useMock(page, "sample");
     await page.goto("/crm/customers/detail/");
-    await expect(page.getByText(/Open a customer from the/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Find a customer" })).toBeVisible();
 
     await page.goto(`/masters/customers/detail/?id=${RETAILER}`);
     await expect(page.getByRole("heading", { level: 1, name: "Example Medicals" })).toBeVisible();
