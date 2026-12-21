@@ -118,3 +118,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Visibility: receivables and credit breaches also need `party.outstanding.view`. Without it `showReceivables` / `showCreditBreaches` are false, those sections are null and their tiles are left out (the screen hides them).
 - Orders and dispatch: `sales.api.WholesaleOrderCounts` / `DispatchCounts` beans, optional (`ObjectProvider`); absent = NOT_AVAILABLE tiles naming WHS-01, DOC-01, WHS-05. Present = READY tile with the total and `orderStatuses` / `dispatchStages` lists.
 - Test: `WholesaleDashboardReportingIntegrationTest` (receivables = sum of every customer's outstanding page, ageing, breaches, salesmen, others, hidden sections, fake order / dispatch beans, cross-tenant) and the sales-side `WholesaleDashboardIntegrationTest`.
+
+## Built: Branch dashboard (DSH-06, RPT-10, MKT-10, Hub #1368/#1369)
+- `GET /api/v1/dashboard/branches?from&to` (`reporting.branch.view`, OWNER) and `GET /api/v1/reports/branches/export` (`reporting.branch.export`); V202612211000, report centre code `BRANCH_COMPARISON`. Month to date by default; period limit `meno.reporting.branches.max-range-days` (366). Only the branches the person works at (`identity.api.BranchAccess`).
+- Reads `sales::api` `BranchSales`, `inventory::api` `BranchStock`, `tenancy::api` `BranchDirectory`. Margin = taxable less batch cost (landed, else purchase rate) over bills whose every line has a cost; the rest are `uncostedBills`. Stock and expiry are as of now; sales are before returns.

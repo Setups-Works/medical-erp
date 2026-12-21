@@ -143,3 +143,5 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 | Add supplier page, remaining parts | building | PTY-20..23 follow-up: several bank accounts and a UPI ID per supplier, email and WhatsApp (provider off) payment reminders, reminders after the due date, Udyam certificate upload. Migration V202612191300. A WhatsApp provider adapter is not built. |
 
 - Customer receipts (ACC-01) built: `/finance/receipts`, allocation to invoices, reversal, voucher posting; customer ledger, outstanding, credit list and the Financial dashboard's receivables take receipts and money paid at billing into account.
+
+- Branch dashboard (DSH-06, RPT-10, MKT-10) built: `/dashboard/branches`, branches side by side (sales, margin, stock, expiry) with a consolidated total and CSV download.
