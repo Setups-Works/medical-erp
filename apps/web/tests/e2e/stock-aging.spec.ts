@@ -16,4 +16,12 @@ test.describe("stock aging", () => {
     await expect(page.getByTestId("aging-list")).not.toContainText("Paracetamol 500");
     await expect(page.getByTestId("aging-list")).toContainText("Cetirizine 10");
   });
+
+  test("the stock aging report shows the same buckets under Reports", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/reports/stock-aging/");
+    await expect(page.getByRole("heading", { level: 1, name: "Stock aging report" })).toBeVisible();
+    await expect(page.getByText("0 to 30 days").first()).toBeVisible();
+    await expect(page.getByTestId("aging-list")).toContainText("Paracetamol 500");
+  });
 });

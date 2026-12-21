@@ -96,6 +96,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Reports","label":"Sales Reports","route":"/reports/sales","edition":"B","features":["RPT-02","ANX-03","ANX-06"],"also":["/reports/sales-performance"],"live":false},
   {"group":"Reports","label":"Purchase Reports","route":"/reports/purchase","edition":"B","features":["RPT-03"],"permission":"reporting.purchase.view","live":true},
   {"group":"Reports","label":"Stock Reports","route":"/reports/stock","edition":"B","features":["RPT-04","INV-13"],"permission":"inventory.stock.view","live":true},
+  {"group":"Reports","label":"Stock Aging Report","route":"/reports/stock-aging","edition":"B","features":["INV-16"],"permission":"inventory.aging.view","live":true},
   {"group":"Reports","label":"Dead Stock Report","route":"/reports/dead-stock","edition":"B","features":["INV-13"],"permission":"inventory.nonmoving.view","live":true},
   {"group":"Reports","label":"Expiry Reports","route":"/reports/expiry","edition":"B","features":["RPT-05"],"permission":"inventory.stock.view","live":true},
   {"group":"Reports","label":"Profit Reports","route":"/reports/profit","edition":"B","features":["RPT-06","ANX-01"],"live":false},

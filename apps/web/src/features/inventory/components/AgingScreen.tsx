@@ -21,7 +21,7 @@ const BASIS_OPTIONS = [{ value: "INWARD", label: "By inward date" }, { value: "E
  * every medicine that matches the search and branch; the list shows each medicine's value per bucket. The API limits rows to the
  * branches the person works at; the CSV needs the same permission.
  */
-export function AgingScreen() {
+export function AgingScreen({ report = false }: { report?: boolean } = {}) {
   const permissions = usePermissions();
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
@@ -36,7 +36,7 @@ export function AgingScreen() {
     set(v);
     setPage(0);
   };
-  const header = { eyebrow: "Inventory", title: "Stock aging", description: "How old the stock is, or how soon it expires, and what it cost." };
+  const header = { eyebrow: report ? "Reports" : "Inventory", title: report ? "Stock aging report" : "Stock aging", description: "How old the stock is, or how soon it expires, and what it cost." };
   if (denied) {
     return (
       <ReportPage {...header}>
