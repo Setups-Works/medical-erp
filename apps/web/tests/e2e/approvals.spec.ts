@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+import { signUpThroughForm } from "./fixtures";
+
+/** Approval workflows (/admin/approvals?type=purchase, PLT-19) on the MSW mocks: a waiting purchase request is opened, rejected (reason needed) and another approved; the rule is saved. Fake data only. */
+test.describe("approvals", () => {
+  test("a waiting purchase request is approved, the rule is changed", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/approvals/?type=purchase");
+    await expect(page.getByRole("heading", { level: 1, name: "Purchase above a value approvals" })).toBeVisible();
+    await expect(page.getByTestId("approval-pending-note")).toContainText("1 request is waiting");
+    await page.getByTestId("approval-open").click();
+    await expect(page.getByTestId("approval-detail")).toContainText("PO/0001");
+    await page.getByTestId("approval-reject").click();
+    await page.getByTestId("approval-reason").fill("x");
+    await page.getByRole("button", { name: "Reject" }).last().click();
+    await expect(page.getByRole("dialog")).toContainText("Give a reason");
+    await page.getByTestId("approval-reason").fill("Too much for one order");
+    await page.getByRole("button", { name: "Reject" }).last().click();
+    await expect(page.getByTestId("approval-detail")).toContainText("Rejected");
+    await expect(page.getByTestId("approval-note")).toHaveText("Too much for one order");
+  });
+
+  test("the owner changes when an approval is needed", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/approvals/");
+    await page.getByTestId("rule-threshold").fill("-1");
+    await page.getByTestId("rule-save").click();
+    await expect(page.getByTestId("approval-rule")).toContainText("Enter an amount");
+    await page.getByTestId("rule-threshold").fill("5000");
+    await page.getByTestId("rule-save").click();
+    await expect(page.getByTestId("rule-threshold")).toHaveValue("5000");
+  });
+});

@@ -50,6 +50,7 @@ public enum AuditEntity {
     LEDGER("Ledger"),
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
+    APPROVAL("Approval"),
     INDENT("Indent"),
     STOCK_TRANSFER("Stock transfer"),
     PURCHASE_INVOICE("Purchase invoice"),

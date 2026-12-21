@@ -371,6 +371,12 @@ export const keys = {
     detail: (id: string) => ["party-registrations", "detail", id] as const,
     publicForm: (token: string) => ["party-registrations", "public", token] as const,
   },
+  approvals: {
+    all: ["approvals"] as const,
+    options: ["approvals", "options"] as const,
+    list: (type: string, status: string, q: string, page: number) => ["approvals", "list", type, status, q, page] as const,
+    detail: (id: string) => ["approvals", "detail", id] as const,
+  },
   indents: {
     all: ["indents"] as const,
     options: ["indents", "options"] as const,

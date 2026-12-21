@@ -902,6 +902,56 @@ const registrationHandlers = [
   }),
 ];
 
+// ---- approval workflows (PLT-19): one purchase request waiting, a rule, and the decisions with the API's own rules.
+type MockApproval = { id: string; type: string; typeLabel: string; entityNo: string; summary: string; amount: string; status: string; requestedBy: string; requestedAt: string; decidedBy?: string; decisionNote?: string; version: number };
+const mockApprovals: MockApproval[] = [{ id: "00000000-0000-4000-8000-0000000000e1", type: "PURCHASE", typeLabel: "Purchase above a value", entityNo: "PO/0001", summary: "Purchase order PO/0001 to Test Wholesaler, ₹2000.00", amount: "2000.00", status: "PENDING", requestedBy: "Asha (purchaser)", requestedAt: "2026-12-21T10:00:00Z", version: 0 }];
+const mockApprovalRule = { type: "PURCHASE", label: "Purchase above a value", enabled: true, threshold: "1000.00", allowSelfApproval: false, version: 0 };
+const approvalBody = (a: MockApproval) => ({ ...a, canDecide: a.status === "PENDING" });
+const approvalHandlers = [
+  http.get(`${API}/approvals/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("approval.request.view")) return denied();
+    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }], rules: [mockApprovalRule], canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
+  })),
+  http.put(`${API}/approvals/rules/:type`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("approval.rule.manage")) return denied();
+    const b = (await request.json()) as { enabled?: boolean; threshold?: string; allowSelfApproval?: boolean };
+    if (!/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/.test(b.threshold ?? "")) return problem(400, "APPROVAL_THRESHOLD_INVALID", "Enter an amount of 0 or more, with up to 2 decimals.");
+    Object.assign(mockApprovalRule, { enabled: Boolean(b.enabled), threshold: b.threshold, allowSelfApproval: Boolean(b.allowSelfApproval), version: mockApprovalRule.version + 1 });
+    return HttpResponse.json(mockApprovalRule);
+  })),
+  http.get(`${API}/approvals`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("approval.request.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    const all = mockSwitch("meno.mock.approvals", "empty") ? [] : mockApprovals;
+    const rows = all.filter((a) => (!status || a.status === status) && (!q || a.summary.toLowerCase().includes(q))).slice().sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"));
+    const counts: Record<string, number> = {};
+    all.forEach((a) => { counts[a.status] = (counts[a.status] ?? 0) + 1; });
+    return HttpResponse.json({ items: rows, counts, page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/approvals/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("approval.request.view")) return denied();
+    const a = mockApprovals.find((x) => x.id === params.id);
+    return a ? HttpResponse.json(approvalBody(a), { headers: { ETag: `"${a.version}"` } }) : problem(404, "APPROVAL_NOT_FOUND", "This request doesn't exist.");
+  })),
+  ...(["approve", "reject", "cancel"] as const).map((verb) => http.post(`${API}/approvals/:id/${verb}`, withAuth(async ({ user, params, request }) => {
+    const perms = permissionsOf(user);
+    if (verb !== "cancel" && !perms.includes("approval.request.decide")) return denied();
+    const a = mockApprovals.find((x) => x.id === params.id);
+    if (!a) return problem(404, "APPROVAL_NOT_FOUND", "This request doesn't exist.");
+    if (a.status !== "PENDING") return problem(409, "APPROVAL_NOT_PENDING", "This request is already decided.");
+    const note = (((await request.json()) as { note?: string }).note ?? "").trim();
+    if (verb === "reject" && note.length < 3) return problem(400, "APPROVAL_NOTE_REQUIRED", "Give a reason of 3 to 200 characters.");
+    a.status = verb === "approve" ? "APPROVED" : verb === "reject" ? "REJECTED" : "CANCELLED";
+    a.decisionNote = note || undefined;
+    a.decidedBy = "You";
+    a.version += 1;
+    return HttpResponse.json(approvalBody(a), { headers: { ETag: `"${a.version}"` } });
+  }))),
+];
+
 const mockStatementSends: Record<string, Record<string, unknown>[]> = {};
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
 function staffView(t: MockTenant, u: MockUser, me: MockUser) {
@@ -3331,6 +3381,7 @@ const customerHandlers = [
   // Chain indents (PUR-20) and the transfer that fulfils them. sessionStorage "meno.mock.indents": "empty" (no indents).
   ...indentHandlers,
   ...registrationHandlers,
+  ...approvalHandlers,
   // Account statements (PTY-13): channels, PDF and sending. sessionStorage "meno.mock.statement": "optin" (WhatsApp opt-in recorded), "nomail" (no email on record).
   http.get(`${API}/:kind/:id/statement/channels`, withAuth(({ user, params }) => {
     if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");

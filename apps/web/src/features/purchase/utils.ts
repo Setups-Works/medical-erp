@@ -93,7 +93,7 @@ const MESSAGES: Record<string, string> = {
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
 };
 /** Codes whose server text names the medicine or the limit, so it is more useful than the generic line above (all user-written). */
-const SERVER_TEXT = new Set(["PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_INVOICE_STATUS_INVALID", "PURCHASE_INVOICE_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
+const SERVER_TEXT = new Set(["PURCHASE_ORDER_APPROVAL_REQUIRED", "PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_INVOICE_STATUS_INVALID", "PURCHASE_INVOICE_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
 
 export function orderErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback;
