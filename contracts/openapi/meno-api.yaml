@@ -22890,8 +22890,10 @@ paths:
     get:
       description: "Orders of every branch of the tenant, newest first. Filters (all\
         \ optional): status (DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q\
-        \ (order number or customer name, 2+ characters), from / to (order date, inclusive).\
-        \ Needs sales.order.view."
+        \ (order number or customer name, 2+ characters), from / to (order date, inclusive),\
+        \ source (PHONE, WHATSAPP, VISIT, OTHER), incoming=true (only the sources\
+        \ configured as incoming, meno.sales.order.incoming-sources, default PHONE\
+        \ and WHATSAPP: the Retailer orders inbox). Needs sales.order.view."
       operationId: list_4
       parameters:
       - in: query
@@ -22932,6 +22934,19 @@ paths:
         schema:
           type: string
           format: date
+      - in: query
+        name: source
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: incoming
+        required: false
+        schema:
+          type: boolean
+          default: false
       - in: query
         name: page
         required: false
@@ -23139,6 +23154,22 @@ paths:
                 $ref: "#/components/schemas/SalesOrderOptions"
           description: COMMON_PERMISSION_DENIED
       summary: What the new-order screen needs
+      tags:
+      - Sales orders
+  /api/v1/sales-orders/sources:
+    get:
+      operationId: listSalesOrderSources
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SalesOrderIncomingSource"
+          description: OK
+      summary: "Ways an order can come in, and which count as incoming (needs only\
+        \ sales.order.view)"
       tags:
       - Sales orders
   /api/v1/sales-orders/{id}:
@@ -50740,6 +50771,15 @@ components:
         version:
           type: integer
           format: int64
+    SalesOrderIncomingSource:
+      type: object
+      properties:
+        code:
+          type: string
+        incoming:
+          type: boolean
+        label:
+          type: string
     SalesOrderLine:
       type: object
       properties:

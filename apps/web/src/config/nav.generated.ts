@@ -67,7 +67,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Masters","label":"Posting Rules","route":"/finance/posting-rules","edition":"B","features":["ACX-17"],"section":"Accounts masters","live":false},
   {"group":"Masters","label":"TDS / TCS Sections","route":"/finance/tds-sections","edition":"B","features":["ACX-06"],"section":"Accounts masters","live":false},
   {"group":"Wholesale","label":"Distributor Orders","route":"/wholesale/distributor-orders","edition":"B","features":["MKT-03"],"live":false},
-  {"group":"Wholesale","label":"Retailer Orders","route":"/wholesale/retailer-orders","edition":"W","features":["WHS-01","WHS-10"],"live":false},
+  {"group":"Wholesale","label":"Retailer Orders","route":"/wholesale/retailer-orders","edition":"W","features":["WHS-01","WHS-10"],"permission":"sales.order.view","live":true},
   {"group":"Wholesale","label":"Bulk Billing","route":"/wholesale/billing","edition":"W","features":["WHS-03","WHS-06","WHS-07"],"shortcut":"G W","live":false},
   {"group":"Wholesale","label":"Price Lists","route":"/wholesale/price-lists","edition":"W","features":["PRC-02","PRC-03"],"permission":"pricing.pricelist.view","also":["/wholesale/pricing"],"live":true},
   {"group":"Wholesale","label":"Schemes & Offers","route":"/wholesale/schemes","edition":"B","features":["PRC-04","PRC-05","PRC-10","WHS-08"],"permission":"pricing.scheme.view","also":["/wholesale/free-quantity"],"live":true},

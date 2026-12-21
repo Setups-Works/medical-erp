@@ -350,6 +350,37 @@ class SalesOrderIntegrationTest {
     // ---------------------------------------------------------------- helpers
 
     /** The dashboard calls the counts inside the signed-in request; a test thread has to bring the tenant itself (RLS). */
+    /** WHS-01 inbox: orders from outside (phone, WhatsApp) are told apart from the rest; the sources endpoint, filters, tenants and roles. */
+    @Test
+    void theRetailerInboxShowsOnlyOrdersThatCameInFromOutside() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "so-inbox", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "SO");
+        UUID shop = party(owner, "RETAILER", "Gamma Medicals", true);
+        UUID amox = item(owner, "Amoxicillin 250", true);
+        String phone = createOrder(owner, shop, line(amox, "1", "10"));
+        String whatsapp = createOrder(owner, shop, line(amox, "2", "10"));
+        String visit = createOrder(owner, shop, line(amox, "3", "10"));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update sales_order set source = 'WHATSAPP' where id = ?::uuid", whatsapp));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update sales_order set source = 'VISIT' where id = ?::uuid", visit));
+
+        call(get(BASE), owner).andExpect(jsonPath("$.totalItems").value(3));
+        call(get(BASE + "?incoming=true"), owner).andExpect(jsonPath("$.totalItems").value(2));
+        call(get(BASE + "?incoming=true&status=DRAFT"), owner).andExpect(jsonPath("$.totalItems").value(2));
+        call(get(BASE + "?incoming=true&status=CONFIRMED"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(BASE + "?source=VISIT"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(visit));
+        call(get(BASE + "?source=WHATSAPP&incoming=true"), owner).andExpect(jsonPath("$.totalItems").value(1));
+        call(get(BASE + "?source=NOPE"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_ORDER_SOURCE_INVALID"));
+        call(get(BASE + "/sources"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4)).andExpect(jsonPath("$[?(@.code=='PHONE')].incoming").value(true))
+                .andExpect(jsonPath("$[?(@.code=='VISIT')].incoming").value(false));
+        assertThat(phone).isNotBlank();
+
+        SignedUp other = CrossTenantSupport.signUp(mvc, "so-inbox2", "items-terms");
+        call(get(BASE + "?incoming=true"), other).andExpect(jsonPath("$.totalItems").value(0));
+        mvc.perform(get(BASE + "/sources").header("Authorization", staff(owner, "BILLING_OPERATOR", books.branch()))).andExpect(status().isForbidden());
+        mvc.perform(get(BASE + "/sources")).andExpect(status().isUnauthorized());
+    }
+
     private List<DashboardCount> tenantCounts(SignedUp who) {
         return TenantContext.callAs(who.tenantId(), who.userId(), () -> counts.byStatus(who.tenantId()));
     }

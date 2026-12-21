@@ -61,10 +61,17 @@ class SalesOrderController {
         this.service = service;
     }
 
+    @Operation(operationId = "listSalesOrderSources", summary = "Ways an order can come in, and which count as incoming (needs only sales.order.view)")
+    @GetMapping("/sources")
+    java.util.List<SalesOrderService.IncomingSource> sources() {
+        return service.sources();
+    }
+
     @Operation(summary = "Sales orders (page envelope)",
             description = "Orders of every branch of the tenant, newest first. Filters (all optional): status "
                     + "(DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q (order number or customer name, 2+ "
-                    + "characters), from / to (order date, inclusive). Needs sales.order.view.")
+                    + "characters), from / to (order date, inclusive), source (PHONE, WHATSAPP, VISIT, OTHER), incoming=true (only the sources "
+                    + "configured as incoming, meno.sales.order.incoming-sources, default PHONE and WHATSAPP: the Retailer orders inbox). Needs sales.order.view.")
     @ApiResponse(responseCode = "200", description = "One page of orders")
     @ApiResponse(responseCode = "400", description = "SALES_SEARCH_TOO_SHORT, SALES_ORDER_STATUS_INVALID, "
             + "SALES_ORDER_DATE_RANGE_INVALID, field errors")
@@ -75,9 +82,10 @@ class SalesOrderController {
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Size(max = 20) String source, @RequestParam(defaultValue = "false") boolean incoming,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
-        return service.list(new SalesOrderService.Filters(status, customerId, branchId, q, from, to), page, size);
+        return service.list(new SalesOrderService.Filters(status, customerId, branchId, q, from, to, source, incoming), page, size);
     }
 
     @Operation(summary = "What the new-order screen needs",
