@@ -157,6 +157,8 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 ## 9. Agents: what you must never do
 
 - Never commit to `main` or `develop` directly, force-push shared branches, or merge into `main` (merging your own PR into `develop` only through the self-merge gate, §8 step 7).
+- Never end a run with only an audit or gap list. A gap you find in a page (feature not Done, action disabled or missing, even when the Hub says Completed) is built in the same run, prerequisites first (a sales return and credit note, another page, a provider adapter). "Risky", "large" and "belongs to another page" are not reasons to stop; build it the §4 way.
+- Never run `git rm`, `git reset`, `git checkout -- .`, `git restore .`, `git clean` or `git branch -D` in the developer's checkout, and never touch uncommitted files or branches you did not create. Isolate with `git worktree add` on a new branch and remove only what you made.
 - Never edit an applied migration, a posted-document rule, or `contracts/test-vectors` without the issue explicitly saying so.
 - Never disable a failing test, lower coverage gates, or add `@Disabled`/`.skip` to get green.
 - Never touch production data or Azure resources. Infra changes go through PRs to `infrastructure/`.

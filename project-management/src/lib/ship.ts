@@ -1,4 +1,4 @@
-import { AUTONOMY, PHASES, RULES, type PhaseReport } from "./phase-gate";
+import { AUTONOMY, HARD_STOPS, PHASES, PREFLIGHT, RULES, type PhaseReport } from "./phase-gate";
 import type { MapItem, ProductMap } from "./product";
 
 /**
@@ -60,7 +60,7 @@ export function unlockers(map: ProductMap, reports: Record<string, PhaseReport>)
 /* ---------------------------------------------------------------- prompts */
 
 const SHARED_RULES = [
-  "NEVER ASK, NEVER STOP: do not end with a question, an offer (\"say if you want me to carry on\") or a list of options, and do not stop before the page is fully done. Anything you do not know (a rule, a format, a limit, how another product works, a library, an official notification): search the web yourself, official sources first, generic queries only, and decide. Taking a page someone else started is allowed: continue their work and keep the cards. A confidence-C rule always ships OFF behind a tenant setting; you never decide to ship it ON. Report only the result.",
+  "NEVER ASK, NEVER STOP: do not end with a question, an offer (\"say if you want me to carry on\") or a list of options, and do not stop before the page is fully done. Anything you do not know (a rule, a format, a limit, how another product works, a library, an official notification): search the web yourself, official sources first, generic queries only, and decide. A page another developer holds (the Hub shows Started by / Building) is NEVER taken: pick a free page with `next`. Continue only pages held by you. A confidence-C rule always ships OFF behind a tenant setting; you never decide to ship it ON. Report only the result.",
   "Never hard-code business values: tax rates, units, schedules, states, thresholds, option lists, number formats come from configuration tables, tenant settings or the API. Check permissions, never role names.",
   "Money is BigDecimal / decimal.js, never double or JS number. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS; every endpoint has a cross-tenant test.",
   "Reuse what exists: search the code first; do not create a parallel copy of an endpoint, table or component.",
@@ -85,6 +85,7 @@ export const COMPLETE_BAR = [
 ].join("\n");
 
 export const FINISH_ALL_PROMPT = [
+  PREFLIGHT,
   "You are the MENO finisher. Your job: take EVERY page of the software to Completed, in phase order, until the Hub has nothing left to build.",
   "Read AGENTS.md, then docs/team/SHIP_MENO.md.",
   "LOOP:",
@@ -96,10 +97,12 @@ export const FINISH_ALL_PROMPT = [
   "5. When `next` shows no free page and no open board card in any phase: run npm run agent-task -- phase <Pn> for every phase, list every open feature and which page holds it, build what is genuinely missing, and report what only the maintainers can do (merge, complete-page, sync-features) and what only sign-off can do (compliance, pilot, deploy: docs/team/SHIP_MENO.md release gates).",
   COMPLETE_BAR,
   SHARED_RULES,
+  HARD_STOPS,
   "Report after each page: what you built, PR link, what is left. No questions.",
 ].join("\n");
 
 export const BUILDER_PROMPT = [
+  PREFLIGHT,
   "You are a MENO builder. Your job: take the next free page and ship it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request, then keep going with the next one.",
   "Read AGENTS.md first.",
   "LOOP (repeat until the Hub says nothing is free):",
@@ -111,6 +114,7 @@ export const BUILDER_PROMPT = [
   COMPLETE_BAR,
   "Rules:",
   SHARED_RULES,
+  HARD_STOPS,
   "Finish each page with a result only (what you built, PR link, what is left). No questions.",
 ].join("\n");
 
@@ -173,7 +177,8 @@ export const AFTER_PR = [
 
 /* ------------------------------------------------------- all pages view */
 
-export type PageFeature = { id: string; name: string; column: string; done: boolean; phase: string };
+/** `builtOn` is set when the feature is listed on this page but is built on another page (one owner page per feature). */
+export type PageFeature = { id: string; name: string; column: string; done: boolean; phase: string; builtOn?: { name: string; route: string; by: string | null } };
 export type PageRow = {
   page: MapItem;
   phase: string;
@@ -195,29 +200,64 @@ function mergedSliceOnly(page: ProductMap["pages"][number]): boolean {
 /** Who took the page: the assignee of its Backend or Frontend card, once someone has started it. */
 export const startedBy = (r: { page: { tasks?: Record<"be" | "fe", { assignee: string | null } | null> } }): string | null => r.page.tasks?.be?.assignee || r.page.tasks?.fe?.assignee || null;
 
-/** Every page of every phase in PAGES.md order, with its features (name and state) resolved from the product map. */
+/** Someone is actively building the page: the assignee of a Backend or Frontend card that is not Done yet. */
+export const activeHolder = (r: { page: { tasks?: Record<"be" | "fe", { assignee: string | null; column: string } | null> } }): string | null => {
+  for (const t of [r.page.tasks?.be, r.page.tasks?.fe]) if (t && t.column !== "done" && t.assignee) return t.assignee;
+  return null;
+};
+
+/**
+ * Every page of every phase in PAGES.md order, with its features (name and state) resolved from the product map.
+ *
+ * A feature may be listed on several pages (PTY-15 sits on both the supplier and the customer form). Two developers
+ * must never build it twice, so every feature gets ONE owner page: the page somebody is already building, else the
+ * first page that lists it in PAGES.md order. The other pages show it as "built on <owner>" and do not count it as
+ * open work for their prompt.
+ */
 export function allPages(map: ProductMap): PageRow[] {
   const names = new Map(map.features.map((f) => [f.features[0]?.id ?? "", f.name] as [string, string]));
   // A feature has its own phase (FEATURES.md), which can differ from the phase of the page that delivers it.
   const phases = new Map(map.features.map((f) => [f.features[0]?.id ?? "", f.features[0]?.phase ?? ""] as [string, string]));
-  return map.pages.map((page) => {
-    const features = page.features.map((f) => ({ id: f.id, name: names.get(f.id) ?? f.id, column: f.column, done: f.column === "done", phase: phases.get(f.id) || f.phase || "" }));
+  const base = map.pages.map((page) => {
+    const features: PageFeature[] = page.features.map((f) => ({ id: f.id, name: names.get(f.id) ?? f.id, column: f.column, done: f.column === "done", phase: phases.get(f.id) || f.phase || "" }));
     const cols = [page.tasks?.be?.column, page.tasks?.fe?.column];
     const status: PageRow["status"] = page.checked ? "completed" : page.partial || mergedSliceOnly(page) ? "partial" : cols.includes("review") ? "review" : page.tasks?.be || page.tasks?.fe ? "started" : "free";
-    return { page, phase: String(page.meta.phase ?? ""), owner: [page.meta.backend, page.meta.frontend].filter(Boolean).join(" / ") || "No owner", status, features, open: features.filter((f) => !f.done) };
+    return { page, phase: String(page.meta.phase ?? ""), owner: [page.meta.backend, page.meta.frontend].filter(Boolean).join(" / ") || "No owner", status, features, open: [] as PageFeature[] } satisfies PageRow;
   });
+
+  const ownerOf = new Map<string, PageRow>();
+  for (const r of base) for (const f of r.features) {
+    const cur = ownerOf.get(f.id);
+    if (!cur || (!activeHolder(cur) && activeHolder(r))) ownerOf.set(f.id, r);
+  }
+  for (const r of base) {
+    r.features = r.features.map((f) => {
+      const o = ownerOf.get(f.id);
+      return o && o !== r ? { ...f, builtOn: { name: o.page.name, route: o.page.route, by: activeHolder(o) } } : f;
+    });
+    r.open = r.features.filter((f) => !f.done && !f.builtOn);
+  }
+  return base;
+}
+
+function holderLine(r: PageRow, me?: string): string {
+  const h = activeHolder(r);
+  if (!h) return startedBy(r) ? ` Earlier work by ${startedBy(r)} was merged: continue from develop.` : " Nobody has started it yet.";
+  if (me && h.toLowerCase() === me.toLowerCase()) return ` You (${h}) hold it: continue your own branch and cards, do not start over.`;
+  return ` HELD BY ${h}: another developer is building this page right now. Do NOT start it, do not take its cards, do not branch for it. Stop and run npm run agent-task -- next to pick a free page instead.`;
 }
 
 /**
  * One prompt that completes EVERY feature of a page: the AI audits what exists, builds only the gap for all open
  * features in one branch and one PR, and decides alone (no questions). Whole-page work, so it uses start-page.
  */
-export function pageAllFeaturesPrompt(r: PageRow): string {
-  const list = r.features.map((f) => `- ${f.id} ${f.name}: ${f.done ? "already Done (verify, do not rebuild)" : "BUILD / FINISH"}`).join("\n") || "- (no feature listed: read the page row in docs/product/PAGES.md and build what it describes)";
+export function pageAllFeaturesPrompt(r: PageRow, me?: string): string {
+  const list = r.features.map((f) => `- ${f.id} ${f.name}: ${f.done ? "already Done (verify, do not rebuild)" : f.builtOn ? `BUILT ON "${f.builtOn.name}" (${f.builtOn.route})${f.builtOn.by ? `, held by ${f.builtOn.by}` : ""}: do NOT build it here; if that page is merged reuse its code and only wire it into this page, otherwise skip it` : "BUILD / FINISH"}`).join("\n") || "- (no feature listed: read the page row in docs/product/PAGES.md and build what it describes)";
   const be = r.page.tasks?.be ? `BE #${r.page.tasks.be.number}` : "BE (created by start-page)";
   const fe = r.page.tasks?.fe ? `FE #${r.page.tasks.fe.number}` : "FE (created by start-page)";
   return [
-    `Complete the page "${r.page.name}" (${r.page.route}), phase ${r.phase}, with EVERY feature on it. Cards: ${be}, ${fe}. Owner: ${r.owner}.${startedBy(r) ? ` Started by ${startedBy(r)}: continue their branch and cards, do not start over.` : " Nobody has started it yet."}`,
+    PREFLIGHT,
+    `Complete the page "${r.page.name}" (${r.page.route}), phase ${r.phase}, with EVERY feature on it. Cards: ${be}, ${fe}. Owner: ${r.owner}.${holderLine(r, me)}`,
     "Features of this page (all must be finished and working when you are done):",
     list,
     "Follow docs/team/PAGE_RUNBOOK.md step by step (identity, take, audit, database, backend, frontend, tests, verify, PR, finish-page, wait for green, merge, confirm in the Hub, next page). Act as the developer whose HUB_AGENT_AS is set in project-management/.env.local; if it is missing, stop and say so.",
@@ -227,7 +267,7 @@ export function pageAllFeaturesPrompt(r: PageRow): string {
     "3. Verify and fix every failure: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav.",
     `4. One PR into develop titled as the start-page brief prints, with "Hub tasks: #<BE> #<FE>" and the DONE WHEN list ticked. Then npm run agent-task -- finish-page "${r.page.route}" "what changed · PR link · how verified" (never add --partial: finish EVERY feature of the page in this run, including any prerequisite page, module or feature it needs, even from a later phase; --partial is only for a feature blocked by something outside the repo, and you must name it). Run finish-page BEFORE merging (the merge workflow only ticks cards that are In review). Start the next page while CI runs; when every check is green, merge your PR into develop yourself (self-merge gate; maintainers merge into main only).`,
     `5. About a minute after the merge run npm run agent-task -- page "${r.page.route}": a full page shows Completed with its features Done and then reads Implemented on Hub → Pages + prompts. If it does not after ~10 minutes, comment on the BE card with the PR link; never tick anything by hand.`,
-    `STATE FIRST (one prompt covers the whole life of the page): run npm run agent-task -- page "${r.page.route}" and read the cards. (a) Not started or partly built → build it (steps 1 to 4). (b) Built and its PR merged but the page is not Completed yet → follow .claude/skills/accept-page/SKILL.md: check evidence per feature (real API, endpoints, migration, cross-tenant test, Playwright spec, no stubs, nothing hard-coded, DONE WHEN ticked), then npm run agent-task -- complete-page "${r.page.route}" and sync-features if HUB_AGENT_AS is Nitheesh or Meyyarivu, otherwise comment on the BE card with the evidence and '@nitheesh this can be accepted'; if anything is missing or the PR was partial, do not accept and do not stop at a report: build every missing part that can be built now in this run (ship-page steps), and if a missing part needs a page, module or feature that is not built (find it with npm run agent-task -- feature <ID>), take that prerequisite page first (ship-page), then come back to this page. Only a rule awaiting @prakalya sign-off is a legitimate wait; ship it as configuration, OFF by default. Always leave the result on the BE card with npm run agent-task -- comment <BE card#> "..." (comment works on any card); if that fails, print the exact text in your reply. (c) Already Completed with every feature Done → report that nothing is left.`,
+    `STATE FIRST (one prompt covers the whole life of the page): run npm run agent-task -- page "${r.page.route}" and read the cards. (a) Not started or partly built → build it (steps 1 to 4). (b) Built and its PR merged but the page is not Completed yet → follow .claude/skills/accept-page/SKILL.md: check evidence per feature (real API, endpoints, migration, cross-tenant test, Playwright spec, no stubs, nothing hard-coded, DONE WHEN ticked), then npm run agent-task -- complete-page "${r.page.route}" and sync-features if HUB_AGENT_AS is Nitheesh or Meyyarivu, otherwise comment on the BE card with the evidence and '@nitheesh this can be accepted'; if anything is missing or the PR was partial, do not accept and do not stop at a report: build every missing part that can be built now in this run (ship-page steps), and if a missing part needs a page, module or feature that is not built (find it with npm run agent-task -- feature <ID>), take that prerequisite page first (ship-page), then come back to this page. Only a rule awaiting @prakalya sign-off is a legitimate wait; ship it as configuration, OFF by default. Always leave the result on the BE card with npm run agent-task -- comment <BE card#> "..." (comment works on any card); if that fails, print the exact text in your reply. (c) Page shows Completed but a feature is still not Done, or the screen has an action that is disabled, hidden or missing (the Hub tick is not proof): this is NOT 'nothing left'. Compare each feature's FEATURES.md row and the page's DONE WHEN with the real code, then build every gap in this run exactly as in (a): prerequisite page, module or endpoint first (e.g. a posted sales return and credit note before 'cancel through credit note', the bill reprint page before 'reprint'), then this page, in one branch and one PR. Never reply with only an audit. (d) Completed with every feature Done and the code agreeing → report that nothing is left.`,
     COMPLETE_BAR,
     "When this page is done and its PR is open, do not stop: run npm run agent-task -- next and take the next free page the same way, until none is left.",
     RULES,

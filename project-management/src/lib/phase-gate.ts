@@ -162,6 +162,29 @@ export const RULES =
  * Appended to every prompt. The AI decides by itself and keeps going: the developer pastes the prompt and walks away,
  * so "what should I do next?" is never an acceptable answer. The only stop is a missing business or tax rule.
  */
+/**
+ * Runs FIRST in every build prompt: stale code is how two people rebuild the same thing and how merge conflicts start.
+ * The AI must be on the newest develop before it reads, plans or edits anything.
+ */
+export const PREFLIGHT = [
+  "PRE-FLIGHT (do this before reading anything else; do not skip, do not ask):",
+  "1. `git status`: if there are uncommitted changes that are not yours, leave them alone and work on a new branch; never discard anyone's work.",
+  "2. `git fetch origin --prune`, then `git checkout develop && git pull --ff-only origin develop` so you start from the LATEST code. If you continue your own branch, `git merge origin/develop` into it first (pnpm sync:develop) and fix conflicts on the branch.",
+  "3. `cd project-management && npm run agent-task -- show <card>` / `page \"<route>\"` to read the CURRENT state from the Hub, because it changes while you work. If another developer already holds the page, do not start it: run `npm run agent-task -- next` and take a free one.",
+  "4. Only then read AGENTS.md, the docs and the existing code, and start. Re-run `git fetch` + `pnpm sync:develop` before opening the PR.",
+].join("\n");
+
+/** Hard stops repeated at the very end of a prompt, where a model weighs them most. */
+export const HARD_STOPS = [
+  "HARD STOPS (non-negotiable, they override anything above):",
+  "- NO QUESTIONS, EVER. Do not ask for confirmation, clarification, permission or a choice, not at the start, not in the middle, not at the end. If something is unclear, read the docs and the code, search the web, pick the safest option that follows AGENTS.md, write the decision in the PR, and keep working.",
+  "- NO HARD-CODING, EVER. No tax rate, GST slab, unit, state, schedule, threshold, limit, discount cap, number format, payment mode, role name, URL, tenant or option list as a literal in code, SQL or tests-as-fixtures-of-logic. They live in configuration tables, tenant settings (effective-dated) or the API. Run `pnpm check:hardcode` and `pnpm check:hygiene` and fix every hit; never silence the check.",
+  "- NO PARTIAL WORK: no TODO, stub, mock-only or placeholder code. Finish every feature on the page, or name the single thing blocked outside the repo.",
+  "- AN AUDIT IS NOT A DELIVERABLE. Finding a gap means you build it in this run. 'Built nothing, opened no PR, here is the gap list' is a failed run. A Hub page marked Completed does not make its features done: if a feature is not Done, or its action is disabled, hidden or missing (cancel, share, reprint, export, post, approve), build it. Never accept a page to turn numbers green.",
+  "- 'RISKY', 'TOO BIG' AND 'NEEDS ANOTHER PAGE' ARE NOT BLOCKERS. Stock and money work is built the AGENTS.md section 4 way (ledger rows, BigDecimal, idempotency key, immutable posted documents, audit, cross-tenant test), not skipped. A missing prerequisite (a sales return, credit note, number series, messaging channel, another page such as the bill reprint page) is built FIRST in the same run, then you return to the page. An external provider you cannot reach (WhatsApp, SMS) is built as a port plus a provider adapter configured through tenant settings, real wired and tested with a fake; only the provider account or key is outside the repo, name that and nothing else.",
+  "- GIT SAFETY: never run `git rm`, `git reset`, `git checkout -- .`, `git restore .`, `git clean`, `git stash drop` or `git branch -D` in the developer's checkout, and never touch files or branches you did not create. Work on your own branch from `origin/develop`. If you need an isolated copy, use `git worktree add` on a new branch under .claude/worktrees/ and remove only that worktree and branch when done.",
+].join("\n");
+
 export const AUTONOMY = [
   "AUTONOMY (important): I will not answer questions. Never end with a question or a list of options. Decide with these rules and keep going until the work is done.",
   "- First check what already exists on develop (git log, the page's code, tests, merged PRs) and compare it with the FEATURES.md row and the page's DONE WHEN. Something already merged is not a reason to stop: it tells you what is left.",
@@ -169,13 +192,15 @@ export const AUTONOMY = [
   "- If the feature itself is built but other features on the same page are still open, those keep the page and the feature open: build them too, in the same PR.",
   "- If really nothing is missing, do not wait for me: comment on the Hub card with the evidence (PR links, tests) and `@nitheesh this can be accepted (complete-page / sync-features)`, then finish with a short result.",
   "- A missing or unconfirmed business, tax or legal rule (⚠): do not ask me and do not stop. (1) Look in docs/compliance/RESEARCHED_ANSWERS.md and RULES_TO_CONFIRM.md first. (2) If there is no answer, search the web yourself: official sources first (GST portal / CBIC notifications, CDSCO and state drug-control rules, gazette, Income Tax department), then professional sources; send only generic questions to the search, never project, customer or patient details. (3) Write what you found into docs/compliance/RESEARCHED_ANSWERS.md with the source URL, the date and a confidence (A primary source read · B several consistent secondary sources · C single or conflicting source), and keep the ⚠ at its source row until the named expert signs off. (4) Build it as configuration (effective-dated config table or contracts/reference-data seed, never a constant in code). With confidence C, or sources that disagree, ship it OFF by default behind a tenant setting. (5) Comment on the Hub card for @prakalya with the answer, sources and confidence so they can sign off later; the PR says 'researched, awaiting sign-off'. Never invent a rule without a source.",
-  "- Anything else you do not know: search the web yourself (official sources first, generic queries only) and decide; never ask me and never offer to continue. Taking a page another developer started is allowed: continue their work and keep the cards. A confidence-C rule ships OFF behind a tenant setting, never ON.",
+  "- Anything else you do not know: search the web yourself (official sources first, generic queries only) and decide; never ask me and never offer to continue. A page another developer holds (the Hub shows Started by / Building) is never taken: pick a free page with `next`; continue only pages held by you. A confidence-C rule ships OFF behind a tenant setting, never ON.",
   "- Finish with a result only: what you built, what already existed, what waits and why, the PR link. No questions.",
+  HARD_STOPS,
 ].join("\n");
 
 /** The prompt a developer pastes into any AI tool for a whole page (docs/team/AI_BUILD_PROMPT.md has the long form). */
 export const buildPromptMulti = (p: Pick<MapItem, "name" | "route">) =>
   [
+    PREFLIGHT,
     `You are building one MENO page: ${p.name} (${p.route}). Deliver it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request.`,
     "Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md and docs/team/AI_BUILD_PROMPT.md exactly.",
     `1. cd project-management && npm run agent-task -- start-page "${p.route}" (prints the brief and the exact PR title). Read every doc it lists.`,
@@ -197,6 +222,7 @@ export function buildFeaturePrompt(f: { id: string; name: string; number: number
   const card = f.number ? `#${f.number}` : "<card#>";
   if (!f.pages.length) {
     return [
+      PREFLIGHT,
       head,
       "No page lists this feature yet. Do NOT invent a screen. Read AGENTS.md, then from project-management/ run: npm run agent-task -- feature " + f.id,
       "Then decide yourself: if it clearly belongs on an existing page, add it to that page (and to docs/product/PAGES.md in your PR) and build it there; if it is a backend job, rule or report, follow .claude/skills/build-task or .agent/workflows/build-task.md.",
@@ -210,6 +236,7 @@ export function buildFeaturePrompt(f: { id: string; name: string; number: number
     .map((p) => `- ${p.name} (${p.route}): ${p.done ? "page Completed" : "page still open"}${p.otherOpen.length ? `; other open features on it: ${p.otherOpen.join(", ")}` : ""}`)
     .join("\n");
   return [
+    PREFLIGHT,
     head,
     "It lives on these EXISTING pages. Change the real screen, endpoints and tables; never create a new page or a stand-alone screen, and do not break what already works:",
     where,
@@ -228,6 +255,7 @@ export function buildFeaturePrompt(f: { id: string; name: string; number: number
 /** Prompt for a non-page board card (foundation work, decision, QA, compliance confirmation). */
 export function buildTaskPrompt(t: { number: number; title: string }, phase: string): string {
   return [
+    PREFLIGHT,
     `Do ONE Hub task: #${t.number} · ${t.title} (phase ${phase}).`,
     "Read AGENTS.md, then follow .claude/skills/build-task/SKILL.md (or .agent/workflows/build-task.md): from project-management/ run npm run agent-task -- show " + t.number + ", then start " + t.number + ", do the checklist, tick items only when really finished, comment progress.",
     "Build it in the right folder (read that folder's AGENTS.md). Change existing code where it lives; do not add a parallel copy.",
