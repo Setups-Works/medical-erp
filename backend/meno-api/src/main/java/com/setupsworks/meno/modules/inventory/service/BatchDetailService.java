@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
@@ -20,6 +21,7 @@ import com.setupsworks.meno.modules.inventory.domain.BatchStatus;
 import com.setupsworks.meno.modules.inventory.domain.BatchStatusRules;
 import com.setupsworks.meno.modules.inventory.domain.ExpiryState;
 import com.setupsworks.meno.modules.inventory.domain.StockRules;
+import com.setupsworks.meno.modules.inventory.repository.BatchCategoryStore;
 import com.setupsworks.meno.modules.inventory.repository.BatchDetailStore;
 import com.setupsworks.meno.modules.inventory.repository.BatchDetailStore.Batch;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -42,14 +44,16 @@ public class BatchDetailService {
     public static final String BLOCK = "inventory.batch.block";
 
     private final BatchDetailStore store;
+    private final BatchCategoryStore categories;
     private final InventoryProperties properties;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    BatchDetailService(BatchDetailStore store, InventoryProperties properties, PermissionChecker permissions,
+    BatchDetailService(BatchDetailStore store, BatchCategoryStore categories, InventoryProperties properties, PermissionChecker permissions,
             AuditRecorder audit, Clock clock) {
         this.store = store;
+        this.categories = categories;
         this.properties = properties;
         this.permissions = permissions;
         this.audit = audit;
@@ -63,7 +67,7 @@ public class BatchDetailService {
     public record BatchDetail(UUID id, UUID itemId, String itemCode, String itemName, UUID branchId, String branchName,
             String batchNo, LocalDate mfgDate, LocalDate expiryDate, String mrp, String ptr, String purchaseRate,
             String landedCost, String qty, String value, String status, String blockReason, long daysToExpiry,
-            ExpiryState expiryState, long version, List<SameBatch> elsewhere) {
+            ExpiryState expiryState, UUID categoryId, String categoryCode, String categoryName, long version, List<SameBatch> elsewhere) {
     }
 
     public record BatchMovement(UUID id, Instant occurredAt, String movementType, String qtyChange, String sourceType,
@@ -133,6 +137,57 @@ public class BatchDetailService {
         return detail(tenantId, batch(tenantId, id));
     }
 
+    /**
+     * Gives this batch a batch category, or takes it off (categoryId null) (IJX-03). Needs
+     * {@code inventory.batchcategory.manage} and If-Match. Only this batch row changes (other branches' rows of the same
+     * batch keep their own category). A new category must exist in this business and be active; keeping a category that
+     * was made inactive later is fine. Choosing what it already has changes nothing and writes no audit entry. No stock
+     * moves.
+     */
+    @Transactional
+    public BatchDetail changeCategory(UUID id, UUID categoryId, String ifMatch) {
+        permissions.require(BatchCategoryService.MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        batch(tenantId, id);
+        long seen = Versions.fromIfMatch(ifMatch);
+        store.lock(tenantId, id);
+        Batch current = batch(tenantId, id); // read again under the lock
+        if (current.version() != seen) {
+            throw new MenoException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+                    "Someone else changed this batch. Reload and try again.");
+        }
+        if (Objects.equals(current.categoryId(), categoryId)) {
+            return detail(tenantId, current);
+        }
+        String newCode = null;
+        String newName = null;
+        if (categoryId != null) {
+            BatchCategoryStore.Row row = categories.find(tenantId, categoryId, false).orElseThrow(
+                    () -> new MenoException(HttpStatus.NOT_FOUND, "INVENTORY_BATCH_CATEGORY_NOT_FOUND",
+                            "This batch category doesn't exist."));
+            if (!row.values().active()) {
+                throw new MenoException(HttpStatus.CONFLICT, "INVENTORY_BATCH_CATEGORY_INACTIVE",
+                        "This batch category is inactive. Make it active first, or choose another.");
+            }
+            newCode = row.values().code();
+            newName = row.values().name();
+        }
+        store.setCategory(tenantId, id, categoryId, TenantContext.userId().orElse(null), clock.instant());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BATCH, id,
+                (categoryId == null ? "Removed the category of batch " : "Set the category of batch ") + current.batchNo()
+                        + " of " + current.itemName() + " at " + current.branchName())
+                .before(categoryValues(current.categoryCode(), current.categoryName()))
+                .after(categoryValues(newCode, newName)));
+        return detail(tenantId, batch(tenantId, id));
+    }
+
+    private static Map<String, Object> categoryValues(String code, String name) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("categoryCode", code);
+        m.put("categoryName", name);
+        return m;
+    }
+
     private Batch batch(UUID tenantId, UUID id) {
         return store.find(tenantId, id).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
                 "INVENTORY_BATCH_NOT_FOUND", "This batch doesn't exist."));
@@ -149,7 +204,8 @@ public class BatchDetailService {
                 b.batchNo(), b.mfgDate(), b.expiryDate(), StockRules.text(b.mrp()), optional(b.ptr()),
                 optional(b.purchaseRate()), optional(b.landedCost()), StockRules.text(b.qty()), optional(value),
                 b.status(), b.blockReason(), StockRules.daysToExpiry(b.expiryDate(), today),
-                StockRules.expiryState(b.expiryDate(), today, properties.nearExpiryDays()), b.version(), elsewhere);
+                StockRules.expiryState(b.expiryDate(), today, properties.nearExpiryDays()), b.categoryId(), b.categoryCode(),
+                b.categoryName(), b.version(), elsewhere);
     }
 
     private static BatchStatus parse(String status) {

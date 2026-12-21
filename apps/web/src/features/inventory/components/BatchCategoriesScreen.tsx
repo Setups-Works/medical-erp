@@ -8,8 +8,9 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { BATCH_CATEGORY_PAGE_SIZE, useBatchCategories, useUpdateBatchCategory } from "../queries";
-import { BATCH_CATEGORY_MANAGE, BATCH_CATEGORY_NOT_BUILT, BATCH_CATEGORY_VIEW, isSearchTooShort } from "../utils";
+import { BATCH_CATEGORY_MANAGE, BATCH_CATEGORY_VIEW, isSearchTooShort } from "../utils";
 import { BatchCategoryDialog } from "./BatchCategoryDialog";
+import { StockByCategoryCard } from "./StockByCategoryCard";
 
 type Status = "ACTIVE" | "INACTIVE";
 
@@ -17,8 +18,8 @@ type Status = "ACTIVE" | "INACTIVE";
  * Batch categories (/masters/batch-categories, IJX-03): the groups a pharmacy makes for its batches, such as cold chain or
  * high value. Active / Inactive tabs with counts, search by code or name, server paging. Add and edit in a dialog (the code
  * is fixed once saved); a category is switched off and on again after a confirmation, never deleted. Needs
- * inventory.batchcategory.view to open and .manage to change. Giving a batch a category and reports by category are not
- * built yet and the page says so. "Esc" clears the search or closes the dialog.
+ * inventory.batchcategory.view to open and .manage to change. A batch is given its category on Batch details; this page
+ * also shows the stock by category (inventory.stock.view). "Esc" clears the search or closes the dialog.
  */
 export function BatchCategoriesScreen() {
   const permissions = usePermissions();
@@ -78,9 +79,6 @@ export function BatchCategoriesScreen() {
 
   const filters = (
     <div className="flex flex-col gap-3">
-      <Callout tone="info" data-testid="batch-category-not-built">
-        {BATCH_CATEGORY_NOT_BUILT}
-      </Callout>
       <div className="flex flex-col gap-2">
         <SearchInput value={search} onChange={reset(setSearch)} placeholder="Search code or name" label="Search batch categories" data-testid="batch-category-search" />
         {isSearchTooShort(search) && <p className="text-[12.5px] text-ink-3">Type at least 2 letters to search.</p>}
@@ -129,6 +127,9 @@ export function BatchCategoriesScreen() {
         footer={<Pagination page={page} size={BATCH_CATEGORY_PAGE_SIZE} totalItems={categories.data?.totalItems ?? 0} totalPages={categories.data?.totalPages ?? 0} onPageChange={setPage} busy={categories.isFetching} noun="batch categories" />}
       >
         {body}
+        <div className="mt-6">
+          <StockByCategoryCard />
+        </div>
       </ReportPage>
       {adding && <BatchCategoryDialog onClose={() => setAdding(false)} />}
       {editing && <BatchCategoryDialog category={editing} onClose={() => setEditingId(null)} />}

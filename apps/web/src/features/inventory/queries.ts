@@ -273,6 +273,16 @@ export function useUpdateBatchCategory() {
   });
 }
 
+/** Stock grouped by batch category (needs inventory.stock.view); `branchId` limits it to one branch. */
+export function useStockByCategory(branchId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.inventory.stockByCategory(branchId),
+    queryFn: () => api.get("/api/v1/stock/by-category", { query: { branchId } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
 // ---------------------------------------------------------------- low stock and reorder levels (INV-06)
 
 export const LOW_STOCK_PAGE_SIZE = 25;
@@ -402,6 +412,18 @@ export function useChangeBatchStatus(id: string) {
   return useMutation({
     mutationFn: ({ body, version }: { body: BatchStatusRequest; version: number }) =>
       api.post("/api/v1/stock/batches/{id}/status", { params: { id }, body, ifMatch: version }),
+    onSuccess: reload,
+    onError: reload,
+  });
+}
+
+/** Gives this batch a category, or takes it off (no categoryId). Never optimistic; every stock list and the report reload. */
+export function useChangeBatchCategory(id: string) {
+  const qc = useQueryClient();
+  const reload = () => qc.invalidateQueries({ queryKey: ["inventory"] });
+  return useMutation({
+    mutationFn: ({ categoryId, version }: { categoryId: string | undefined; version: number }) =>
+      api.put("/api/v1/stock/batches/{id}/category", { params: { id }, body: categoryId ? { categoryId } : {}, ifMatch: version }),
     onSuccess: reload,
     onError: reload,
   });

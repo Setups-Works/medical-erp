@@ -384,7 +384,6 @@ export const noteOrUndefined = (note: string) => (note.trim() ? note.trim() : un
 
 export const BATCH_CATEGORY_VIEW = "inventory.batchcategory.view";
 export const BATCH_CATEGORY_MANAGE = "inventory.batchcategory.manage";
-export const BATCH_CATEGORY_NOT_BUILT = "Batches are not assigned to these categories yet, and reports do not group by them: this comes later.";
 export const emptyBatchCategoryForm = { code: "", name: "", description: "" };
 
 /** The description box is optional: an empty box is sent as no description. */
@@ -593,3 +592,6 @@ export function daysPastExpiryText(days: number | null | undefined): string {
   const n = Math.abs(days);
   return `${formatCount(n)} ${n === 1 ? "day" : "days"} past expiry`;
 }
+
+/** The choice that means "no category" in the pick list (a list can't hold an empty value). */
+export const NO_BATCH_CATEGORY = "none";

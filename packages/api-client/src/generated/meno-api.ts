@@ -8595,6 +8595,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/batches/{id}/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a batch a batch category, or take it off
+         * @description Needs inventory.batchcategory.manage and If-Match. categoryId null removes the category. Only this batch row changes. The category must be active. Choosing the current one changes nothing. No stock moves.
+         */
+        put: operations["changeCategory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/batches/{id}/movements": {
         parameters: {
             query?: never;
@@ -8647,6 +8667,26 @@ export interface paths {
          * @description The tenant's branches by name (id, code, name), for the branch filter of the stock screens.
          */
         get: operations["listBranches_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/by-category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock by batch category
+         * @description Batches with stock, quantity and value per category (active ones, and inactive ones that still hold stock) and a last row with no category (null id). branchId limits it to one branch. Quantities and money are 4-decimal text. Needs inventory.stock.view.
+         */
+        get: operations["report_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10534,6 +10574,13 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        BatchCategoryRequest: {
+            /**
+             * Format: uuid
+             * @description A batch category id, or null to remove the category
+             */
+            categoryId?: string;
+        };
         BatchCategoryUpdateRequest: {
             active: boolean;
             description?: string;
@@ -10545,6 +10592,10 @@ export interface components {
             /** Format: uuid */
             branchId?: string;
             branchName?: string;
+            categoryCode?: string;
+            /** Format: uuid */
+            categoryId?: string;
+            categoryName?: string;
             /** Format: int64 */
             daysToExpiry?: number;
             elsewhere?: components["schemas"]["SameBatch"][];
@@ -11317,6 +11368,19 @@ export interface components {
         };
         ChannelSwitchRequest: {
             enabled: boolean;
+        };
+        CategoryStock: {
+            active?: boolean;
+            /** Format: int64 */
+            batchCount?: number;
+            /** Format: uuid */
+            categoryId?: string;
+            code?: string;
+            /** Format: int64 */
+            missingCostBatches?: number;
+            name?: string;
+            qty?: string;
+            value?: string;
         };
         Chart: {
             groups?: components["schemas"]["GroupView"][];
@@ -19118,6 +19182,13 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        StockByCategory: {
+            items?: components["schemas"]["CategoryStock"][];
+            /** Format: int64 */
+            totalBatches?: number;
+            totalQty?: string;
+            totalValue?: string;
         };
         StockItem: {
             code?: string;
@@ -43267,6 +43338,70 @@ export interface operations {
             };
         };
     };
+    changeCategory: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed (or already so) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDetail"];
+                };
+            };
+            /** @description INVENTORY_BATCH_NOT_FOUND, INVENTORY_BATCH_CATEGORY_NOT_FOUND (also anothertenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDetail"];
+                };
+            };
+            /** @description INVENTORY_BATCH_CATEGORY_INACTIVE, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDetail"];
+                };
+            };
+        };
+    };
     movements_1: {
         parameters: {
             query?: {
@@ -43399,6 +43534,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockBranch"][];
+                };
+            };
+        };
+    };
+    report_1: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockByCategory"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockByCategory"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockByCategory"];
                 };
             };
         };

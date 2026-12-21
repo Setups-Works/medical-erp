@@ -3254,7 +3254,7 @@ const stockMode = () => {
 };
 /** Block / recall / release done in this session (INV-20). */
 const BATCH_STORE_KEY = "meno.mock-batch-status.v1";
-type BatchOverride = { status: string; blockReason?: string; version: number };
+type BatchOverride = { status: string; blockReason?: string; version: number; categoryId?: string };
 const batchOverrides = (): Record<string, BatchOverride> => {
   try {
     return JSON.parse(sessionStorage.getItem(BATCH_STORE_KEY) ?? "{}") as Record<string, BatchOverride>;
@@ -3384,6 +3384,12 @@ const stockHandlers = [
 // E2E only: sessionStorage "meno.mock.batch" = "twin" adds the same batch in the second shop to the detail.
 const findBatch = (id: string) => stockItems().flatMap((i) => i.batches.map((b) => ({ i, b }))).find((x) => x.b.id === id);
 const batchMissing = () => problem(404, "INVENTORY_BATCH_NOT_FOUND", "This batch doesn't exist.");
+/** The category of a batch as the batch details answer carries it (synthetic categories, see the batch categories mocks below). */
+const batchCategoryFields = (categoryId: string | undefined) => {
+  seedBatchCategories();
+  const c = categoryId ? mockBatchCategories.find((x) => x.id === categoryId) : undefined;
+  return c ? { categoryId: c.id, categoryCode: c.code, categoryName: c.name } : {};
+};
 const batchDetail = (i: MockStockItem, b: MockBatch) => {
   const o = batchOverrides()[b.id];
   const version = o?.version ?? 0;
@@ -3391,6 +3397,7 @@ const batchDetail = (i: MockStockItem, b: MockBatch) => {
   const body = {
     ...batchView(b), itemId: i.id, itemCode: i.code, itemName: i.name, version,
     blockReason: o?.blockReason ?? (b.status === "BLOCKED" && !o ? "Seal damaged in transit" : undefined),
+    ...batchCategoryFields(o?.categoryId),
     elsewhere: twin ? [{ id: b.id, branchName: "Second shop", mrp: money(b.mrp), qty: "4.0000", status: b.status ?? "ACTIVE" }] : [],
   };
   return HttpResponse.json(body, { headers: { ETag: `"${version}"` } });
@@ -3456,6 +3463,60 @@ const batchDetailHandlers = [
       sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: { status, blockReason: status === "ACTIVE" ? undefined : reason, version: version + 1 } }));
       const next = findBatch(id);
       return next ? batchDetail(next.i, next.b) : batchMissing();
+    }),
+  ),
+  http.put(
+    `${API}/stock/batches/:id/category`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.batchcategory.manage")) return denied();
+      const id = String(params.id);
+      const found = findBatch(id);
+      if (!found) return batchMissing();
+      const { categoryId } = (await request.json()) as { categoryId?: string | null };
+      const existing = batchOverrides()[id];
+      const version = existing?.version ?? 0;
+      if (request.headers.get("If-Match") !== `"${version}"`) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this batch. Check it and try again.");
+      seedBatchCategories();
+      const category = categoryId ? mockBatchCategories.find((c) => c.id === categoryId) : undefined;
+      if (categoryId && !category) return problem(404, "INVENTORY_BATCH_CATEGORY_NOT_FOUND", "This batch category doesn't exist.");
+      if (category && !category.active && category.id !== existing?.categoryId) return problem(409, "INVENTORY_BATCH_CATEGORY_INACTIVE", "This batch category is inactive. Make it active first, or choose another.");
+      if ((existing?.categoryId ?? undefined) !== (categoryId ?? undefined)) {
+        const next: BatchOverride = { status: existing?.status ?? found.b.status ?? "ACTIVE", blockReason: existing?.blockReason, version: version + 1, categoryId: categoryId ?? undefined };
+        sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: next }));
+      }
+      const next = findBatch(id);
+      return next ? batchDetail(next.i, next.b) : batchMissing();
+    }),
+  ),
+  http.get(
+    `${API}/stock/by-category`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      seedBatchCategories();
+      const branchId = new URL(request.url).searchParams.get("branchId");
+      const held = stockItems()
+        .flatMap((i) => i.batches)
+        .filter((b) => b.qty > 0 && (!branchId || branchOf(b).id === branchId));
+      const overrides = batchOverrides();
+      const sum = (list: MockBatch[]) => ({
+        batchCount: list.length,
+        qty: list.reduce((n, b) => n + b.qty, 0).toFixed(4),
+        value: list.reduce((n, b) => n + b.qty * (b.landedCost ?? 0), 0).toFixed(4),
+        missingCostBatches: list.filter((b) => b.landedCost === undefined).length,
+      });
+      const rows = [...mockBatchCategories]
+        .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+        .map((c) => ({ categoryId: c.id, code: c.code, name: c.name, active: c.active, ...sum(held.filter((b) => overrides[b.id]?.categoryId === c.id)) }))
+        .filter((r) => r.active || r.batchCount > 0);
+      const none = { active: true, ...sum(held.filter((b) => !overrides[b.id]?.categoryId)) };
+      const all = [...rows, none];
+      return HttpResponse.json({
+        items: all,
+        totalBatches: all.reduce((n, r) => n + r.batchCount, 0),
+        totalQty: all.reduce((n, r) => n + Number(r.qty), 0).toFixed(4),
+        totalValue: all.reduce((n, r) => n + Number(r.value), 0).toFixed(4),
+      });
     }),
   ),
 ];

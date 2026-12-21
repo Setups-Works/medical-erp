@@ -20,10 +20,11 @@ const noSidewaysScroll = async (page: Page) => {
 };
 
 test.describe("batch categories", () => {
-  test("starts empty, says assigning is not built, and has no sideways scroll", async ({ page }) => {
+  test("starts empty, shows the stock with no category, and has no sideways scroll", async ({ page }) => {
     await signUpThroughForm(page);
     await openScreen(page);
-    await expect(page.getByTestId("batch-category-not-built")).toContainText("Batches are not assigned to these categories yet, and reports do not group by them: this comes later.");
+    await expect(page.getByTestId("stock-by-category-list").locator("li")).toHaveCount(1);
+    await expect(page.getByTestId("stock-category-none")).toContainText("No category");
     await expect(page.getByText("No batch categories yet.")).toBeVisible();
     await expect(page.getByTestId("tab-active")).toHaveText("Active (0)");
     await expect(page.getByTestId("tab-inactive")).toHaveText("Inactive (0)");
@@ -128,6 +129,36 @@ test.describe("batch categories", () => {
     await page.getByRole("button", { name: "Deactivate Narcotics" }).click();
     await page.getByTestId("confirm-action").click();
     await expect(page.getByRole("dialog")).toContainText("Someone else changed this category.");
+  });
+
+  test("a batch is given a category on Batch details and the stock by category follows", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.batchcategories", "sample"));
+    await page.goto("/inventory/batches/detail/?id=00000000-0000-4000-8000-0000000d0101");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Batch PCM-A1");
+    const card = page.getByTestId("batch-category-card");
+    await expect(page.getByTestId("batch-category-current")).toContainText("No category.");
+    // Only active categories are offered ("Old group" is switched off).
+    await card.getByRole("combobox", { name: "Category" }).click();
+    await expect(page.getByRole("option", { name: "Old group (OLD-GROUP)" })).toHaveCount(0);
+    await page.getByRole("option", { name: "Cold chain (COLD-CHAIN)" }).click();
+    await page.getByTestId("batch-category-save").click();
+    await expect(page.getByTestId("batch-category-current")).toContainText("Cold chain (COLD-CHAIN)");
+
+    await page.goto("/masters/batch-categories/");
+    const cold = page.getByTestId("stock-category-COLD-CHAIN");
+    await expect(cold).toContainText("1 batches");
+    await expect(cold).toContainText("120 on hand");
+    await expect(cold).toContainText("₹180.00");
+    await expect(page.getByTestId("stock-category-HIGH-VALUE")).toContainText("0 batches");
+    await expect(page.getByTestId("stock-category-none")).toBeVisible();
+
+    // Take it off again.
+    await page.goto("/inventory/batches/detail/?id=00000000-0000-4000-8000-0000000d0101");
+    await card.getByRole("combobox", { name: "Category" }).click();
+    await page.getByRole("option", { name: "No category" }).click();
+    await page.getByTestId("batch-category-save").click();
+    await expect(page.getByTestId("batch-category-current")).toContainText("No category.");
   });
 
   test("a failed load shows a friendly error and Try again recovers", async ({ page }) => {
