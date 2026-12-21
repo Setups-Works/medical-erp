@@ -38,6 +38,7 @@ public enum AuditEntity {
     IMPORT_JOB("Data import"),
     BULK_UPDATE_JOB("Bulk update"),
     SUPPLIER("Supplier"),
+    PURCHASE_INBOX("Purchase inbox"),
     CUSTOMER("Customer"),
     CUSTOMER_GROUP("Customer group"),
     CUSTOMER_CREDIT("Customer credit"),

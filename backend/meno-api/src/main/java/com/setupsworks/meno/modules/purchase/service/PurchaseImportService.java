@@ -53,7 +53,8 @@ public class PurchaseImportService {
             new ImportField("batchNo", "Batch number", true), new ImportField("expiry", "Expiry", true),
             new ImportField("qty", "Quantity", true), new ImportField("freeQty", "Free quantity", false),
             new ImportField("rate", "Rate", true), new ImportField("mrp", "MRP", true),
-            new ImportField("discountPct", "Discount %", false));
+            new ImportField("discountPct", "Discount %", false),
+            new ImportField("invoiceNo", "Invoice number", false), new ImportField("invoiceDate", "Invoice date", false));
 
     public record MappedItem(String supplierCode, UUID itemId, String itemName, boolean usable) {
     }

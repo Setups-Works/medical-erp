@@ -405,6 +405,10 @@ export const keys = {
   purchase: {
     // purchase invoice entry (/purchase/invoices/new)
     all: ["purchase"] as const,
+    // emailed supplier bills (/purchase/inbox)
+    inbox: ["purchase", "inbox"] as const,
+    inboxBills: (status: string | undefined, page: number) => ["purchase", "inbox", "bills", status ?? "", page] as const,
+    inboxBill: (id: string) => ["purchase", "inbox", "bill", id] as const,
     entry: (id: string) => ["purchase", "entry", id] as const,
     medicineSearch: (q: string) => ["purchase", "medicine-search", q] as const,
     attachments: (invoiceId: string) => ["purchase", "attachments", invoiceId] as const,

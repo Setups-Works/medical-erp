@@ -697,3 +697,6 @@ export type PosLineRequest = S["PosLineRequest"];
 export type PosPaymentRequest = S["PosPaymentRequest"];
 export type CashEntry = S["CashEntry"];
 export type CashEntryList = S["CashEntryList"];
+export type InboxSettings = S["InboxSettings"];
+export type InboxBill = S["InboxBill"];
+export type InboxPage = S["InboxPage"];

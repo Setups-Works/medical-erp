@@ -416,6 +416,8 @@ tags:
   name: Party interest
 - description: "MENO staff only (ADR-0020): the businesses and the dashboard."
   name: Platform customers
+- description: "Distributor bills received by email, drafts to review."
+  name: Purchase inbox
 paths:
   /api/v1/accounting/cash-entries:
     get:
@@ -1888,6 +1890,7 @@ paths:
           - IMPORT_JOB
           - BULK_UPDATE_JOB
           - SUPPLIER
+          - PURCHASE_INBOX
           - CUSTOMER
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
@@ -2126,6 +2129,7 @@ paths:
           - IMPORT_JOB
           - BULK_UPDATE_JOB
           - SUPPLIER
+          - PURCHASE_INBOX
           - CUSTOMER
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
@@ -17689,6 +17693,45 @@ paths:
       summary: Check a printed invoice from its QR code
       tags:
       - Sales invoices
+  /api/v1/public/purchase-inbox/mail:
+    post:
+      description: "multipart: email = the raw MIME message; recipient (optional).\
+        \ Header X-Meno-Inbound-Secret. 404 for a wrong secret or an unknown address,\
+        \ so neither can be probed."
+      operationId: receivePurchaseMail
+      parameters:
+      - in: header
+        name: X-Meno-Inbound-Secret
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: recipient
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: binary
+              required:
+              - email
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxReceived"
+          description: Kept
+      security: []
+      summary: The mail provider posts a received email here
+      tags:
+      - Purchase inbox
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -17881,6 +17924,212 @@ paths:
       summary: Remember the columns and item codes
       tags:
       - Purchase import mapping
+  /api/v1/purchase-inbox:
+    get:
+      operationId: getPurchaseInbox
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxSettings"
+          description: address is empty until set up
+      summary: The business's private bill address and the branch its drafts go to
+      tags:
+      - Purchase inbox
+    put:
+      operationId: savePurchaseInbox
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InboxSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxSettings"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxSettings"
+          description: PURCHASE_BRANCH_INVALID
+      summary: Set up or change the bill address
+      tags:
+      - Purchase inbox
+  /api/v1/purchase-inbox/bills:
+    get:
+      operationId: listInboxBills
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxPage"
+          description: One page
+      summary: "Bills received by email, newest first"
+      tags:
+      - Purchase inbox
+  /api/v1/purchase-inbox/bills/{id}:
+    get:
+      operationId: getInboxBill
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxBill"
+          description: ETag = its version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxBill"
+          description: PURCHASE_INBOX_BILL_NOT_FOUND
+      summary: One received bill
+      tags:
+      - Purchase inbox
+  /api/v1/purchase-inbox/bills/{id}/dismiss:
+    post:
+      description: "If-Match: the bill's version."
+      operationId: dismissInboxBill
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxBill"
+          description: DISMISSED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxBill"
+          description: "PURCHASE_INBOX_STATUS_CONFLICT, COMMON_VERSION_CONFLICT"
+      summary: Set a bill aside
+      tags:
+      - Purchase inbox
+  /api/v1/purchase-inbox/bills/{id}/file:
+    get:
+      operationId: getInboxBillFile
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: The bytes
+        "404":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: PURCHASE_INBOX_BILL_NOT_FOUND
+      summary: The received file
+      tags:
+      - Purchase inbox
+  /api/v1/purchase-inbox/bills/{id}/review:
+    post:
+      description: "If-Match: the bill's version. The bill says why when there is\
+        \ still no draft."
+      operationId: reviewInboxBill
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InboxReviewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxBill"
+          description: "DRAFTED, or NEEDS_REVIEW with reasons"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxBill"
+          description: "PURCHASE_INBOX_STATUS_CONFLICT, COMMON_VERSION_CONFLICT"
+      summary: "Choose the supplier (and number, date) and try to draft the purchase"
+      tags:
+      - Purchase inbox
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -37252,6 +37501,139 @@ components:
       - maxRows
       - permission
       - type
+    InboxBill:
+      type: object
+      properties:
+        fileName:
+          type: string
+        hasFile:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        invoiceDate:
+          type: string
+          format: date
+        invoiceNo:
+          type: string
+        purchaseInvoiceId:
+          type: string
+          format: uuid
+        rateChanges:
+          type: array
+          items:
+            $ref: "#/components/schemas/InboxRateChange"
+        reasons:
+          type: array
+          items:
+            type: string
+        receivedAt:
+          type: string
+          format: date-time
+        sender:
+          type: string
+        status:
+          type: string
+        subject:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    InboxBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    InboxPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InboxBill"
+        needsReview:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    InboxRateChange:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        newRate:
+          type: string
+        oldRate:
+          type: string
+    InboxReceived:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int32
+    InboxReviewRequest:
+      type: object
+      properties:
+        invoiceDate:
+          type: string
+          format: date
+        invoiceNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - supplierId
+    InboxSettings:
+      type: object
+      properties:
+        address:
+          type: string
+        available:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/InboxBranch"
+        maxFileBytes:
+          type: integer
+          format: int64
+    InboxSettingsRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        newAddress:
+          type: boolean
+      required:
+      - branchId
     IncidentList:
       type: object
       properties:

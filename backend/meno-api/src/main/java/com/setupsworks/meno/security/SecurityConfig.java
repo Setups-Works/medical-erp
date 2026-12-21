@@ -60,6 +60,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/invitations/*/accept").permitAll()
                         // Invoice QR (POS-25): whoever scans the printed code has no account; the token is the key.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invoice-verification/*").permitAll()
+                        // Emailed supplier bills (PUR-21): the mail provider has no account; a shared secret is checked.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/purchase-inbox/mail").permitAll()
                         // Platform staff (ADR-0020): their own login, and their tokens work only under /platform.
                         .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login").permitAll()
                         .requestMatchers("/api/v1/platform/**").access(PlatformRealm.PLATFORM_ONLY)
