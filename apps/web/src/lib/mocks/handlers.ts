@@ -5274,6 +5274,69 @@ const reorderHandlers = [
 // ---- purchase import mapping (/purchase/import, PUR-04). Kept in memory per business and supplier.
 const mockImportMaps: Record<string, { columns: Record<string, string>; items: Record<string, string> }> = {};
 const IMPORT_FIELDS = [["supplierCode", "Supplier item code", true], ["itemName", "Item name", false], ["batchNo", "Batch number", true], ["expiry", "Expiry", true], ["qty", "Quantity", true], ["freeQty", "Free quantity", false], ["rate", "Rate", true], ["mrp", "MRP", true], ["discountPct", "Discount %", false]] as const;
+// ---------------------------------------------------------------- purchase inbox (PUR-21): one drafted and one waiting bill in memory
+type MockInboxBill = { id: string; sender: string; subject: string; receivedAt: string; fileName: string; hasFile: boolean; supplierId?: string; supplierName?: string; status: string; reasons: string[]; rateChanges: { itemId: string; itemName: string; oldRate: string; newRate: string }[]; invoiceNo?: string; invoiceDate?: string; purchaseInvoiceId?: string; version: number };
+const INBOX_BILLS: MockInboxBill[] = [
+  { id: "00000000-0000-4000-8000-000000c00001", sender: "billing@sample-distributor.test", subject: "Bill", receivedAt: "2026-01-12T06:30:00Z", fileName: "bill-101.csv", hasFile: true, status: "NEEDS_REVIEW", reasons: ["Choose the supplier: this sender is new."], rateChanges: [], version: 0 },
+  { id: "00000000-0000-4000-8000-000000c00002", sender: "accounts@demo-pharma.test", subject: "Invoice", receivedAt: "2026-01-11T06:30:00Z", fileName: "inv-7.pdf", hasFile: true, supplierName: "Demo Pharma", status: "DRAFTED", reasons: [], rateChanges: [{ itemId: "i1", itemName: "Sample Tablet", oldRate: "100", newRate: "110" }], invoiceNo: "DP-7", purchaseInvoiceId: "00000000-0000-4000-8000-000000c00009", version: 1 },
+];
+let inboxAddress: { branchId: string; token: number } | null = null;
+const inboxView = (tenantId: string) => ({
+  available: true,
+  ...(inboxAddress ? { address: `bills+mock${inboxAddress.token}@bills.example.test`, branchId: inboxAddress.branchId } : {}),
+  branches: [{ id: `${tenantId}-main`, name: "Main shop" }],
+  maxFileBytes: 5242880,
+});
+const inboxMay = (user: Parameters<typeof permissionsOf>[0]) => permissionsOf(user).includes("purchase.inbox.manage");
+const inboxHandlers = [
+  http.get(`${API}/purchase-inbox`, withAuth(({ tenant, user }) => (inboxMay(user) ? HttpResponse.json(inboxView(tenant.id)) : denied()))),
+  http.put(
+    `${API}/purchase-inbox`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!inboxMay(user)) return denied();
+      const b = await body(request);
+      inboxAddress = { branchId: String(b.branchId), token: (inboxAddress?.token ?? 0) + (b.newAddress || !inboxAddress ? 1 : 0) };
+      return HttpResponse.json(inboxView(tenant.id));
+    }),
+  ),
+  http.get(
+    `${API}/purchase-inbox/bills`,
+    withAuth(({ user, request }) => {
+      if (!inboxMay(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const status = p.get("status");
+      const page = pageOf(INBOX_BILLS.filter((b) => !status || b.status === status), p);
+      return HttpResponse.json({ ...page, needsReview: INBOX_BILLS.filter((b) => b.status === "NEEDS_REVIEW").length });
+    }),
+  ),
+  http.post(
+    `${API}/purchase-inbox/bills/:id/review`,
+    withAuth<{ id: string }>(async ({ user, params, request }) => {
+      const bill = INBOX_BILLS.find((b) => b.id === params.id);
+      if (!inboxMay(user) || !bill) return denied();
+      const b = await body(request);
+      bill.supplierId = String(b.supplierId);
+      bill.version += 1;
+      if (b.invoiceNo && b.invoiceDate) {
+        bill.status = "DRAFTED";
+        bill.reasons = [];
+        bill.invoiceNo = String(b.invoiceNo);
+        bill.purchaseInvoiceId = "00000000-0000-4000-8000-000000c00010";
+      } else bill.reasons = ["Enter the supplier's invoice number."];
+      return HttpResponse.json(bill);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-inbox/bills/:id/dismiss`,
+    withAuth<{ id: string }>(({ user, params }) => {
+      const bill = INBOX_BILLS.find((b) => b.id === params.id);
+      if (!inboxMay(user) || !bill) return denied();
+      bill.status = "DISMISSED";
+      bill.version += 1;
+      return HttpResponse.json(bill);
+    }),
+  ),
+];
 const importMapView = (tenantId: string, supplierId: string) => {
   const m = mockImportMaps[`${tenantId}:${supplierId}`];
   return {
@@ -12589,6 +12652,7 @@ export const builtHandlers = [
   ...supplierOutstandingHandlers,
   ...customerOutstandingHandlers,
   ...creditHandlers,
+  ...inboxHandlers,
   ...customerHistoryHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,

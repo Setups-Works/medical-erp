@@ -33,6 +33,7 @@ Rules:
 | Purchase | Supplier Claims | /purchase/claims | B | RET-04 |  |  | `returns.claim.view` |
 | Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  | `returns.debitnote.view` |
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
+| Purchase | Purchase Inbox | /purchase/inbox | B | PUR-21 |  |  | `purchase.inbox.manage` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
 | Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
 | Purchase | Price Analysis | /purchase/price-analysis | B | PUR-09, PUR-15 |  |  | `purchase.supplierprice.view` |

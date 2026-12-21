@@ -154,7 +154,14 @@ public class PurchaseEntryService {
     /** Saves a draft. The same Idempotency-Key from the same person returns the first one. */
     @Transactional
     public PurchaseSaved create(PurchaseEntry in, UUID idempotencyKey) {
-        permissions.require(CREATE);
+        return create(in, idempotencyKey, true);
+    }
+
+    /** {@code checkPermission} false only for a bill the inbox drafts itself (PUR-21): no one is signed in. */
+    PurchaseSaved create(PurchaseEntry in, UUID idempotencyKey, boolean checkPermission) {
+        if (checkPermission) {
+            permissions.require(CREATE);
+        }
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
         if (idempotencyKey != null) {

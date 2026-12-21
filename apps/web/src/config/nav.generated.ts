@@ -24,6 +24,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Purchase","label":"Supplier Claims","route":"/purchase/claims","edition":"B","features":["RET-04"],"permission":"returns.claim.view","also":["/purchase/returns/new"],"live":true},
   {"group":"Purchase","label":"Debit Notes","route":"/purchase/debit-notes","edition":"B","features":["RET-03"],"permission":"returns.debitnote.view","live":true},
   {"group":"Purchase","label":"Purchase Import","route":"/purchase/import","edition":"B","features":["PUR-04"],"permission":"all","live":true},
+  {"group":"Purchase","label":"Purchase Inbox","route":"/purchase/inbox","edition":"B","features":["PUR-21"],"permission":"purchase.inbox.manage","live":true},
   {"group":"Purchase","label":"Pending Purchases","route":"/purchase/pending","edition":"B","features":["PUR-13"],"permission":"all","live":true},
   {"group":"Purchase","label":"Purchase Verification","route":"/purchase/verification","edition":"B","features":["PUR-14"],"permission":"all","live":true},
   {"group":"Purchase","label":"Price Analysis","route":"/purchase/price-analysis","edition":"B","features":["PUR-09","PUR-15"],"permission":"purchase.supplierprice.view","live":true},
