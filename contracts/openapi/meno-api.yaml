@@ -233,6 +233,8 @@ tags:
   name: Stock valuation
 - description: Money headline numbers for the owner and the accountant.
   name: Financial dashboard
+- description: "The widget library (permission-aware), the landing route and the highlights."
+  name: Home dashboard
 - description: Headline counter numbers for the retail dashboard.
   name: Retail dashboard
 - description: "PAN, TDS, related party and MSME details."
@@ -918,7 +920,7 @@ paths:
       - Party adjustments
   /api/v1/accounting/party-adjustments/{id}:
     get:
-      operationId: get_20
+      operationId: get_21
       parameters:
       - in: path
         name: id
@@ -3863,7 +3865,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_19
+      operationId: get_20
       parameters:
       - in: path
         name: id
@@ -5884,7 +5886,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to change the claim.
         Needs returns.customerclaim.view.
-      operationId: get_18
+      operationId: get_19
       parameters:
       - in: path
         name: id
@@ -7437,6 +7439,30 @@ paths:
       summary: Financial dashboard tiles and this month's sales by payment mode
       tags:
       - Financial dashboard
+  /api/v1/dashboard/home:
+    get:
+      description: "Widgets and landing rules are configuration (dashboard_widget,\
+        \ dashboard_landing). A widget without permission is left out; one without\
+        \ data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and\
+        \ stock figures cover only the branches the person may use."
+      operationId: get_18
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeDashboard"
+          description: The dashboard
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeDashboard"
+          description: Not signed in
+      summary: "Home dashboard: the widgets this person may see, where they land and\
+        \ plain-language highlights"
+      tags:
+      - Home dashboard
   /api/v1/dashboard/inventory:
     get:
       description: "Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch\
@@ -36937,6 +36963,65 @@ components:
         rxRequired:
           type: boolean
         schedule:
+          type: string
+    HomeDashboard:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        insights:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeInsight"
+        landing:
+          type: string
+        widgets:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeWidget"
+    HomeInsight:
+      type: object
+      properties:
+        code:
+          type: string
+        params:
+          type: object
+          additionalProperties:
+            type: string
+        route:
+          type: string
+        tone:
+          type: string
+    HomeWidget:
+      type: object
+      properties:
+        code:
+          type: string
+        group:
+          type: string
+        kind:
+          type: string
+        label:
+          type: string
+        reason:
+          type: string
+        route:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeWidgetRow"
+        status:
+          type: string
+        value:
+          type: string
+    HomeWidgetRow:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
           type: string
     HsnBranchOption:
       type: object

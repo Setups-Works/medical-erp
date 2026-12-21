@@ -282,3 +282,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 `/onboarding/plan` is `features/onboarding/components/PlanStep.tsx` (hooks `usePlanCatalogue`, `useStartTrial` in `features/subscription/queries.ts`, Zod `choosePlanForm`). Plans the business can't take are shown disabled with the server's reason. A license key is the other path (`/onboarding/license`). Mock switches: sessionStorage `meno.mock.plans` = `paid` | `error`.
 
 `/admin/subscription` is `features/subscription/components/SubscriptionScreen.tsx` (plan, usage bars, plan list with switch while on a trial, the license key box). Mock switch `meno.mock.plans=busy` fills the bills bar.
+
+## Home dashboard and command search (RPT-01, DSH-01, DSH-08, ANX-05, NAV-02)
+`/dashboard` is `features/dashboard/components/DashboardScreen.tsx` on `GET /api/v1/dashboard/home` (widgets by permission, landing route, highlights written by `insightText`); the first visit per sign-in moves a person to their landing route. Ctrl+K (and the top-bar search button) opens `features/search/components/CommandPalette.tsx`: menu items they may open (`matchPages`) plus medicines, customers, suppliers and bills from the lists' own endpoints, only those the menu lets them open. Mock switch `meno.mock.home` = `empty` | `error`.

@@ -25,4 +25,14 @@ public interface SalesFinanceTotals {
     /** The same invoices' tax by head, for the set-off. */
     java.util.Map<com.setupsworks.meno.common.money.GstSetOff.Head, BigDecimal> taxByHead(UUID tenantId, LocalDate from,
             LocalDate to);
+
+    /**
+     * What happened to the money of the same invoices: {@code paidAtBill} is what was handed over at the bill (the
+     * amount tendered less the change given back, never more than the bill), {@code onCredit} the rest.
+     * Invoices without any tender (wholesale, on account) are wholly on credit.
+     */
+    record DayFigures(long invoices, BigDecimal paidAtBill, BigDecimal onCredit) {
+    }
+
+    DayFigures dayFigures(UUID tenantId, LocalDate from, LocalDate to);
 }

@@ -276,7 +276,7 @@ export interface paths {
             cookie?: never;
         };
         /** One contra voucher or interest note */
-        get: operations["get_20"];
+        get: operations["get_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1464,7 +1464,7 @@ export interface paths {
          * One bulk update
          * @description ETag = the job's version; send it back in If-Match.
          */
-        get: operations["get_19"];
+        get: operations["get_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2142,7 +2142,7 @@ export interface paths {
          * One customer claim with its lines
          * @description ETag = the version; send it back in If-Match to change the claim. Needs returns.customerclaim.view.
          */
-        get: operations["get_18"];
+        get: operations["get_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2663,6 +2663,26 @@ export interface paths {
         };
         /** Financial dashboard tiles and this month's sales by payment mode */
         get: operations["getFinanceDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home dashboard: the widgets this person may see, where they land and plain-language highlights
+         * @description Widgets and landing rules are configuration (dashboard_widget, dashboard_landing). A widget without permission is left out; one without data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and stock figures cover only the branches the person may use.
+         */
+        get: operations["get_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14700,6 +14720,36 @@ export interface components {
             rxRequired?: boolean;
             schedule?: string;
         };
+        HomeDashboard: {
+            /** Format: date */
+            date?: string;
+            insights?: components["schemas"]["HomeInsight"][];
+            landing?: string;
+            widgets?: components["schemas"]["HomeWidget"][];
+        };
+        HomeInsight: {
+            code?: string;
+            params?: {
+                [key: string]: string;
+            };
+            route?: string;
+            tone?: string;
+        };
+        HomeWidget: {
+            code?: string;
+            group?: string;
+            kind?: string;
+            label?: string;
+            reason?: string;
+            route?: string;
+            rows?: components["schemas"]["HomeWidgetRow"][];
+            status?: string;
+            value?: string;
+        };
+        HomeWidgetRow: {
+            label?: string;
+            value?: string;
+        };
         HsnBranchOption: {
             code?: string;
             /** Format: uuid */
@@ -21912,7 +21962,7 @@ export interface operations {
             };
         };
     };
-    get_20: {
+    get_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -24859,7 +24909,7 @@ export interface operations {
             };
         };
     };
-    get_19: {
+    get_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -26824,7 +26874,7 @@ export interface operations {
             };
         };
     };
-    get_18: {
+    get_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -28375,6 +28425,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceDashboard"];
+                };
+            };
+        };
+    };
+    get_18: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeDashboard"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeDashboard"];
                 };
             };
         };

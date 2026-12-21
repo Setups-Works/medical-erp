@@ -104,7 +104,7 @@ public class FinanceDashboardService {
     }
 
     /** What is owed to suppliers: the same balance as each Supplier outstanding page; advances are not netted off. */
-    private BigDecimal payables(UUID tenantId) {
+    BigDecimal payables(UUID tenantId) {
         BigDecimal owed = BigDecimal.ZERO;
         for (var p : parties.all(tenantId)) {
             if (p.supplier()) {
@@ -118,7 +118,7 @@ public class FinanceDashboardService {
     }
 
     /** What customers owe: the same balance as each Customer outstanding page; advances are not netted off. */
-    private BigDecimal receivables(UUID tenantId) {
+    BigDecimal receivables(UUID tenantId) {
         BigDecimal due = BigDecimal.ZERO;
         for (var p : parties.all(tenantId)) {
             if (!p.supplier()) {
