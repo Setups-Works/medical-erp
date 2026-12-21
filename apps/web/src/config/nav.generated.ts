@@ -89,6 +89,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Reports","label":"Profit Reports","route":"/reports/profit","edition":"B","features":["RPT-06","ANX-01"],"live":false},
   {"group":"Reports","label":"GST Reports","route":"/reports/gst","edition":"B","features":["GST-03","GST-04","GST-05","RPT-08"],"live":false},
   {"group":"Reports","label":"Financial Reports","route":"/reports/financial","edition":"B","features":["ACX-07","RPT-07"],"also":["/reports/outstanding"],"live":false},
+  {"group":"Reports","label":"Branch Comparison","route":"/reports/branches","edition":"B","features":["RPT-10"],"permission":"reporting.branch.view","live":true},
   {"group":"Reports","label":"Audit Report","route":"/reports/audit","edition":"B","features":["PLT-12"],"permission":"audit.log.view","live":true},
   {"group":"GST & Compliance","label":"GST Summary","route":"/gst","edition":"B","features":["ACX-09","RPT-08"],"shortcut":"G T","live":false},
   {"group":"GST & Compliance","label":"GSTR Preparation","route":"/gst/gstr-1","edition":"B","features":["GST-03","GST-04","GST-11"],"also":["/gst/gstr-3b","/gst/validation"],"live":false},

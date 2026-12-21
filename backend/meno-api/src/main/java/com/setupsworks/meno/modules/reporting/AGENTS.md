@@ -122,3 +122,4 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Built: Branch dashboard (DSH-06, RPT-10, MKT-10, Hub #1368/#1369)
 - `GET /api/v1/dashboard/branches?from&to` (`reporting.branch.view`, OWNER) and `GET /api/v1/reports/branches/export` (`reporting.branch.export`); V202612211000, report centre code `BRANCH_COMPARISON`. Month to date by default; period limit `meno.reporting.branches.max-range-days` (366). Only the branches the person works at (`identity.api.BranchAccess`).
 - Reads `sales::api` `BranchSales`, `inventory::api` `BranchStock`, `tenancy::api` `BranchDirectory`. Margin = taxable less batch cost (landed, else purchase rate) over bills whose every line has a cost; the rest are `uncostedBills`. Stock and expiry are as of now; sales are before returns.
+- The report screen is `/reports/branches` (same endpoint); V202612211100 points the report centre at it.

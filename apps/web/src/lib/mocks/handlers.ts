@@ -4730,7 +4730,7 @@ const REPORT_TYPES: MockReportType[] = [
   { code: "PURCHASE_SUPPLIERS", group: "Purchase", label: "Supplier-wise purchase", description: "What you bought from each supplier.", route: "/reports/purchase/suppliers", permission: "reporting.purchase.view", supportsDateRange: true, supportsSearch: false },
   { code: "STOCK", group: "Stock", label: "Stock report", description: "Stock position by medicine and branch.", route: "/reports/stock", permission: "inventory.stock.view", supportsDateRange: false, supportsSearch: false },
   { code: "EXPIRY", group: "Stock", label: "Expiry report", description: "Batches that are expired or about to expire.", route: "/reports/expiry", permission: "inventory.stock.view", supportsDateRange: false, supportsSearch: false },
-  { code: "BRANCH_COMPARISON", group: "Sales", label: "Branch comparison", description: "Sales, margin, stock and expiry of each branch side by side.", route: "/dashboard/branches", permission: "reporting.branch.view", supportsDateRange: true, supportsSearch: false },
+  { code: "BRANCH_COMPARISON", group: "Sales", label: "Branch comparison", description: "Sales, margin, stock and expiry of each branch side by side.", route: "/reports/branches", permission: "reporting.branch.view", supportsDateRange: true, supportsSearch: false },
   { code: "AUDIT", group: "Administration", label: "Audit report", description: "Who changed what, and when.", route: "/reports/audit", permission: "audit.log.view", supportsDateRange: false, supportsSearch: false },
 ];
 type MockReportFilter = { id: string; userId: string; reportCode: string; name: string; from?: string; to?: string; search?: string };

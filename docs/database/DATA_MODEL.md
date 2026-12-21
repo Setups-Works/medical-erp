@@ -370,3 +370,5 @@ Money received from a customer and the sales invoices it settles. Tenant RLS; ne
 ## report_type route (V202612211000)
 
 The route may now be under `/reports` or `/dashboard`. New permissions `reporting.branch.view` / `.export` (OWNER). No business table changes.
+
+V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
