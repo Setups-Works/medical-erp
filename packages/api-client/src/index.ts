@@ -302,6 +302,15 @@ export type SalesOrderDetail = S["SalesOrderDetail"];
 export type SalesOrderLine = S["SalesOrderLine"];
 export type SalesOrderOptions = S["SalesOrderOptions"];
 export type SalesOrderRequest = S["SalesOrderCreateRequest"];
+export type DeliveryChallanSummary = S["DeliveryChallanSummary"];
+export type DeliveryChallanPage = S["DeliveryChallanPage"];
+export type DeliveryChallanDetail = S["DeliveryChallanDetail"];
+export type DeliveryChallanLine = S["DeliveryChallanLine"];
+export type DeliveryChallanOptions = S["DeliveryChallanOptions"];
+export type DeliveryChallanPending = S["DeliveryChallanPending"];
+export type DeliveryChallanPendingLine = S["DeliveryChallanPendingLine"];
+export type DeliveryChallanRequest = S["DeliveryChallanCreateRequest"];
+export type DeliveryChallanDispatchRequest = S["DeliveryChallanDispatchRequest"];
 export type SalesCustomerTerms = S["SalesCustomerTerms"];
 // customers and retailers (PTY-02, PTY-03)
 export type Customer = S["CustomerSummary"];

@@ -130,7 +130,7 @@ public class WholesaleDashboardService {
         long namedBilling = bySalesman.stream().filter(s -> s.salesmanId() != null).count();
 
         List<DashboardCount> orderCounts = java.util.Optional.ofNullable(orders.getIfAvailable()).map(o -> o.byStatus(tenantId)).orElse(null);
-        List<DashboardCount> dispatchCounts = dispatch.stream().findFirst().map(d -> d.byStage(tenantId, today)).orElse(null);
+        List<DashboardCount> dispatchCounts = java.util.Optional.ofNullable(dispatch.getIfAvailable()).map(d -> d.byStage(tenantId, today)).orElse(null);
 
         boolean outstanding = permissions.has(CreditListService.VIEW);
         Receivables receivables = null;
@@ -149,7 +149,7 @@ public class WholesaleDashboardService {
                 ? unavailable("ORDERS_BY_STATUS", "Needs sales orders (the Sales orders page, WHS-01, isn't built yet).")
                 : ready("ORDERS_BY_STATUS", Long.toString(orderCounts.stream().mapToLong(DashboardCount::count).sum())));
         tiles.add(dispatchCounts == null
-                ? unavailable("DISPATCH", "Needs delivery challans and dispatch (the Challans page DOC-01 and the Dispatch page WHS-05 aren't built yet).")
+                ? unavailable("DISPATCH", "Needs delivery challans and dispatch (the Challans page DOC-01 and the Dispatch page WHS-05).")
                 : ready("DISPATCH", Long.toString(dispatchCounts.stream().mapToLong(DashboardCount::count).sum())));
         if (receivables != null) {
             tiles.add(ready("RECEIVABLES", money(new BigDecimal(receivables.total()))));
