@@ -139,3 +139,7 @@ Location-level stock and moves between warehouses are built in the `inventory` m
 - `GET /api/v1/warehouse-settings` (every branch: `activeWarehouses`, `defaultInWarehouseId`, `defaultOutWarehouseId`, `version`, 0 when the branch has no row) and `PUT /api/v1/warehouse-settings/{branchId}` (`{ defaultInWarehouseId?, defaultOutWarehouseId? }`, If-Match = version, null clears). `WarehouseSettingService` + `WarehouseSettingStore` (JDBC) + `WarehouseSettingController`; audit entity `WAREHOUSE_SETTING`, before / after = changed ids; unchanged save keeps the version and writes no audit entry.
 - Rules (mine, Prakalya to confirm): a default is an active warehouse of the same branch (400 `TENANCY_DEFAULT_WAREHOUSE_INVALID`, also a composite FK); a warehouse that is a branch default cannot be made inactive (409 `TENANCY_WAREHOUSE_IS_BRANCH_DEFAULT`); a medicine's own default (CAT-27) is meant to win over the branch's.
 - `WarehouseDirectory.branchDefaults(tenantId, branchId)` for other modules. Not built: purchase receipts and billing actually choosing the default warehouse (they do not pick a warehouse at all yet).
+
+## Plan step (PLT-14)
+
+`PlanStepController` (`/api/v1/subscription`, `/trial`) and `PlanStepService` serve the onboarding Plan step: they read the primary company's edition, call `subscription.api.PlanSelection` and mark step `PLAN` done. The rules live in `subscription` (see its AGENTS.md).

@@ -440,3 +440,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Answer: integrated-tax credit pays integrated tax first, then central and state tax in any order and proportion, and is used up before the others; central credit pays central then integrated tax; state credit pays state then integrated tax; central and state credit never pay each other.
 - Source: CBIC Circular 98/17/2019-GST, 23 April 2019 (rule 88A, sections 49, 49A, 49B of the CGST Act), https://gstcouncil.gov.in/sites/default/files/2024-06/circular-98-17-2019-gst.pdf, read 2026-12-20. Confidence A. Cess credit pays only cess: GST (Compensation to States) Act s. 11 (confidence B, not re-read).
 - Built as: `gst_credit_utilisation` (effective-dated reference table).
+
+## Self-service trial on the Plan step (PLT-14)
+
+- Answer: no statute sets a free-trial length. The trial is 14 days by default, configurable (`meno.subscription.trial.days`, 1 to 90) and can be switched off (`meno.subscription.trial.enabled`). A business may start a trial only if it has no plan, may switch plans while on a trial without extending the dates, and may not change a paid plan itself. The plan's edition must equal the business's edition or be BOTH (ONBOARDING.md step 12). A plan below current users or branches is refused.
+- Source: `docs/product/ONBOARDING.md` step 12 (competitor trials of 7 to 14 days); no official source applies. Read 2026-12-21.
+- Confidence: C (builder's decision). Shipped as configuration; no sign-off awaited.
+- Built as: `SubscriptionProperties` (`meno.subscription.trial.*`), `PlanSelectionService`.
