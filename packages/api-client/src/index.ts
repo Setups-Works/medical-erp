@@ -735,3 +735,5 @@ export type ApprovalRuleView = S["ApprovalRuleView"];
 export type PosBundle = S["PosBundle"];
 export type StockTransferSummary = S["StockTransferSummary"];
 export type StockTransferOptions = S["StockTransferOptions"];
+export type StockVoucherSummary = S["StockVoucherSummary"];
+export type StockVoucherOptions = S["StockVoucherOptions"];

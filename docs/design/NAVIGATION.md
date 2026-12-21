@@ -43,6 +43,7 @@ Rules:
 | Inventory | Stock Movements | /inventory/movements | B | INV-02, RPT-04 |  |  | `inventory.stock.view` |
 | Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  | `inventory.stock.view` |
 | Inventory | Batch Recalls | /inventory/recalls | B | INV-20, RPT-14 |  |  | `inventory.stock.view` |
+| Inventory | Stock Vouchers | /inventory/stock-vouchers | B | IJX-01 |  |  | `inventory.voucher.view` |
 | Inventory | Stock Transfers | /inventory/transfers | B | INV-08 |  |  | `inventory.transfer.view` |
 | Inventory | Stock Adjustments | /inventory/adjustments | B | INV-07, MKT-04 |  |  | `inventory.adjustment.view` |
 | Inventory | Expiry Management | /inventory/expiry | B | INV-04, INV-05, RPT-05 |  | `G X` | `inventory.stock.view` |

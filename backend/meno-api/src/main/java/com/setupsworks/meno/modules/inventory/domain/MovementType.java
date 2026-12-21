@@ -10,7 +10,7 @@ import java.util.Optional;
  * to the UI so the screen never keeps its own copy.
  */
 public enum MovementType {
-    PURCHASE, SALE, SALES_RETURN, PURCHASE_RETURN, EXPIRY_RETURN, TRANSFER_OUT, TRANSFER_IN, ADJUSTMENT, OPENING, COUNT;
+    PURCHASE, SALE, SALES_RETURN, PURCHASE_RETURN, EXPIRY_RETURN, TRANSFER_OUT, TRANSFER_IN, ADJUSTMENT, OPENING, COUNT, VOUCHER_IN, VOUCHER_OUT;
 
     public static List<String> names() {
         return Arrays.stream(values()).map(Enum::name).toList();
