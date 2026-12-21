@@ -327,3 +327,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Non-moving stock (INV-13)
 `/inventory/non-moving` is `features/inventory/components/NonMovingScreen.tsx`: search, branch, class (dead / slow), the two thresholds (Zod `packages/validation/src/nonMoving.ts`, empty = tenant default), figures for the value of each class, a list and a CSV button. Mock switch `meno.mock.nonmoving` = `empty` | `error`.
+
+## Fast-moving stock (ANX-02)
+`/inventory/fast-moving` is `features/inventory/components/FastMovingScreen.tsx`: search, branch, rank by value / volume, class, a period (Zod `packages/validation/src/fastMoving.ts`, empty = the API's default window), the stock-flow figures (opening, in, out, closing value), the ranked list with the flow of each medicine, and a CSV button. Mock switch `meno.mock.fastmoving` = `empty` | `error`.

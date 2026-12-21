@@ -229,6 +229,7 @@ export const keys = {
     lowStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "list", filter, page] as const,
     reorderLevels: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "levels", filter, page] as const,
     nonMoving: (filter: Record<string, string | undefined>, page: number) => ["inventory", "non-moving", filter, page] as const,
+    fastMoving: (filter: Record<string, string | undefined>, page: number) => ["inventory", "fast-moving", filter, page] as const,
     valuation: (filter: Record<string, string | undefined>, page: number) => ["inventory", "valuation", filter, page] as const,
     reconciliation: (filter: Record<string, string | undefined>, page: number) => ["inventory", "reconciliation", "list", filter, page] as const,
     reconciliationRuns: (page: number) => ["inventory", "reconciliation", "runs", page] as const,

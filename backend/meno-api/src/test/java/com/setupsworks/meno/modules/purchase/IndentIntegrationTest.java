@@ -489,6 +489,63 @@ class IndentIntegrationTest {
         mvc.perform(get(url)).andExpect(status().isUnauthorized());
     }
 
+    /** ANX-02: ABC classes by consumed value or volume, the flow of each medicine and the flow card; filters, scope, CSV, cross-tenant, permissions. */
+    @SuppressWarnings("unchecked")
+    @Test
+    void medicinesAreRankedAbcByWhatWasConsumedWithTheirFlow() throws Exception {
+        World w = world("indabc");
+        SignedUp o = w.owner();
+        String url = "/api/v1/stock/fast-moving";
+        UUID z = item(o, "Test Zinc", true);
+        UUID x = w.paracetamol();
+        UUID y = w.cetirizine();
+        UUID bx = stock(o, w.outletA(), x, "X-1", 300, "100");
+        UUID by = stock(o, w.outletA(), y, "Y-1", 300, "100");
+        UUID bz = stock(o, w.outletA(), z, "Z-1", 300, "100");
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("""
+                insert into inventory_movement (id, tenant_id, branch_id, batch_id, qty_change, movement_type, occurred_at, created_at)
+                values (?, ?, ?, ?, 100::numeric, 'PURCHASE', now() - interval '200 days', now())""", Uuids.v7(), o.tenantId(), w.outletA(), bx));
+        sale(o, w.outletA(), bx, "80");
+        sale(o, w.outletA(), by, "15");
+        sale(o, w.outletA(), bz, "5");
+
+        String res = get1(o.bearer(), url).andExpect(status().isOk()).andExpect(jsonPath("$.by").value("VALUE")).andExpect(jsonPath("$.aPercent").value(80))
+                .andExpect(jsonPath("$.totalItems").value(3)).andReturn().getResponse().getContentAsString();
+        assertThat((List<String>) JsonPath.read(res, "$.items[*].itemName")).containsExactly("Test Paracetamol 500", "Test Cetirizine 10", "Test Zinc");
+        assertThat((List<String>) JsonPath.read(res, "$.items[*].abc")).containsExactly("A", "B", "C");
+        assertThat((String) JsonPath.read(res, "$.items[0].soldValue")).isEqualTo("2400.00");
+        assertThat((String) JsonPath.read(res, "$.items[0].share")).isEqualTo("80.0");
+        assertThat((String) JsonPath.read(res, "$.items[1].cumulativeShare")).isEqualTo("95.0");
+        // The flow of the first medicine: 100 bought long before the period, 80 sold in it.
+        assertThat((String) JsonPath.read(res, "$.items[0].opening")).isEqualTo("100");
+        assertThat((String) JsonPath.read(res, "$.items[0].out")).isEqualTo("80");
+        assertThat((String) JsonPath.read(res, "$.items[0].closing")).isEqualTo("20");
+        assertThat((String) JsonPath.read(res, "$.flow.openingValue")).isEqualTo("3000.00");
+        assertThat((String) JsonPath.read(res, "$.flow.outValue")).isEqualTo("3000.00");
+        assertThat((String) JsonPath.read(res, "$.flow.closingValue")).isEqualTo("0.00");
+        assertThat((List<Integer>) JsonPath.read(res, "$.classes[*].items")).containsExactly(1, 1, 1);
+        // Volume basis, class filter, search, a period with no sales.
+        get1(o.bearer(), url + "?by=VOLUME&class=B").andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].itemName").value("Test Cetirizine 10"));
+        get1(o.bearer(), url + "?q=zinc").andExpect(jsonPath("$.totalItems").value(1));
+        get1(o.bearer(), url + "?from=2020-01-01&to=2020-01-31").andExpect(jsonPath("$.totalItems").value(0));
+        get1(o.bearer(), url + "?class=Q").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVENTORY_ABC_CLASS_INVALID"));
+        get1(o.bearer(), url + "?by=SIZE").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVENTORY_ABC_BASIS_INVALID"));
+        get1(o.bearer(), url + "?from=2026-12-30&to=2026-12-01").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVENTORY_ABC_PERIOD_INVALID"));
+        get1(o.bearer(), url + "?q=a").andExpect(status().isBadRequest());
+        // Branch scope.
+        get1(w.managerA(), url).andExpect(jsonPath("$.totalItems").value(3));
+        get1(w.managerB(), url).andExpect(jsonPath("$.totalItems").value(0));
+        get1(w.managerB(), url + "?branchId=" + w.outletA()).andExpect(status().isNotFound());
+        // CSV.
+        String csv = mvc.perform(get(url).header("Authorization", o.bearer()).header("Accept", "text/csv")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(csv).contains("Cumulative %").contains("Test Paracetamol 500").contains("Test Zinc");
+        // Other businesses and the wrong roles.
+        World other = world("indabc2");
+        get1(other.owner().bearer(), url).andExpect(jsonPath("$.totalItems").value(0));
+        get1(staff(o, "BILLING_OPERATOR", w.outletA()), url).andExpect(status().isForbidden());
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+
     private void sale(SignedUp who, UUID branch, UUID batch, String qty) {
         TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
                 insert into inventory_movement (id, tenant_id, branch_id, batch_id, qty_change, movement_type, occurred_at, created_at)

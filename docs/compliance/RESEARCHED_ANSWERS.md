@@ -536,3 +536,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: no statutory source; general inventory-management practice (ageing analysis), read at summary level, 2026-12-22.
 - Confidence: C. Nothing waits on sign-off.
 - Built as: `NonMovingService`.
+
+## ABC ranking (ANX-02)
+
+- Answer: ABC analysis is a standard inventory-control method (Pareto) with no statutory cut-offs; common practice is A = first 70 to 80 percent of consumption value, B = next 15 to 20, C = the rest. Decided: A under 80 percent, B under 95 percent (cumulative share before the item), configurable (`meno.inventory.abc.*`); the measure is consumption at landed cost or quantity.
+- Source: general inventory-management practice (ABC / Pareto analysis), read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `FastMovingService`.

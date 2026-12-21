@@ -4788,6 +4788,34 @@ const nonMovingHandlers = [
   }),
 ];
 
+// ---- fast-moving stock (INV ANX-02): fixed ranking, filtered like the API.
+const FAST_ROWS = [
+  { rank: 1, itemId: "00000000-0000-4000-8000-0000000000e1", itemCode: "MED-8001", itemName: "Paracetamol 500", abc: "A", soldQty: "800", soldValue: "24000.00", share: "80.0", cumulativeShare: "80.0", opening: "1000", in: "200", out: "800", closing: "400" },
+  { rank: 2, itemId: "00000000-0000-4000-8000-0000000000e2", itemCode: "MED-8002", itemName: "Cetirizine 10", abc: "B", soldQty: "150", soldValue: "4500.00", share: "15.0", cumulativeShare: "95.0", opening: "300", in: "0", out: "150", closing: "150" },
+  { rank: 3, itemId: "00000000-0000-4000-8000-0000000000e3", itemCode: "MED-8003", itemName: "Zinc Tablets", abc: "C", soldQty: "50", soldValue: "1500.00", share: "5.0", cumulativeShare: "100.0", opening: "100", in: "0", out: "50", closing: "50" },
+];
+const fastMovingHandlers = [
+  http.get(`${API}/stock/fast-moving`, (info) => {
+    if (wantsCsv(info.request)) return undefined; // the CSV handler answers
+    return withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.fastmoving.view")) return denied();
+      if (mockSwitch("meno.mock.fastmoving", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const cls = p.get("class");
+      if (cls && !["A", "B", "C"].includes(cls)) return invalid("INVENTORY_ABC_CLASS_INVALID", "Class must be A, B or C.");
+      const from = p.get("from") ?? "2026-09-24";
+      const to = p.get("to") ?? "2026-12-22";
+      if (from > to) return invalid("INVENTORY_ABC_PERIOD_INVALID", "Pick a period that ends today or earlier, starts before it ends and is at most 366 days long.");
+      const base = (mockSwitch("meno.mock.fastmoving", "empty") ? [] : FAST_ROWS).filter((r) => !q || `${r.itemName} ${r.itemCode}`.toLowerCase().includes(q));
+      const shown = base.filter((r) => !cls || r.abc === cls);
+      const classes = ["A", "B", "C"].map((c) => ({ abc: c, items: base.filter((r) => r.abc === c).length, value: base.filter((r) => r.abc === c).reduce((n, r) => n + Number(r.soldValue), 0).toFixed(2) }));
+      return HttpResponse.json({ ...pageOf(shown, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), classes, flow: { openingValue: "40000.00", inValue: "6000.00", outValue: "30000.00", closingValue: "16000.00" }, from, to, by: p.get("by") ?? "VALUE", aPercent: 80, bPercent: 95 });
+    })(info);
+  }),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -5333,6 +5361,7 @@ const STOCK_DOWNLOADS: { path: string; permission: string; name: string }[] = [
   { path: "/stock/low-stock", permission: "inventory.lowstock.view", name: "low-stock-20261213.csv" },
   { path: "/stock/valuation", permission: "inventory.valuation.view", name: "stock-valuation-20261213.csv" },
   { path: "/stock/non-moving", permission: "inventory.nonmoving.view", name: "non-moving-stock-20261213.csv" },
+  { path: "/stock/fast-moving", permission: "inventory.fastmoving.view", name: "fast-moving-stock-20261213.csv" },
 ];
 const reportExportHandlers = [
   ...EXPORTS.map((e) =>
@@ -13375,6 +13404,7 @@ export const builtHandlers = [
   ...bundleHandlers,
   ...lowStockHandlers,
   ...nonMovingHandlers,
+  ...fastMovingHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,
