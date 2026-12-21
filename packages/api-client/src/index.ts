@@ -709,3 +709,14 @@ export type CashEntryList = S["CashEntryList"];
 export type InboxSettings = S["InboxSettings"];
 export type InboxBill = S["InboxBill"];
 export type InboxPage = S["InboxPage"];
+
+// Chain indents (PUR-20) and stock transfers (INV-08 core)
+export type IndentDetail = S["IndentDetail"];
+export type IndentLine = S["IndentLine"];
+export type IndentSummary = S["IndentSummary"];
+export type IndentOptions = S["IndentOptions"];
+export type IndentSuggestion = S["IndentSuggestion"];
+export type IndentConsolidatedItem = S["IndentConsolidatedItem"];
+export type IndentOutletQty = S["IndentOutletBreakdown"];
+export type IndentOutletStatus = S["IndentOutletStatus"];
+export type StockTransferDetail = S["StockTransferDetail"];

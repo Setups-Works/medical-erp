@@ -15,6 +15,7 @@ export * from "./firms";
 export * from "./taxation";
 export * from "./settings";
 export * from "./purchase";
+export * from "./indent";
 export * from "./salesOrder";
 export * from "./deliveryChallan";
 export * from "./subscriptionPlan";

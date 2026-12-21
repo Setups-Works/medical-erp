@@ -12,6 +12,9 @@ security:
 tags:
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
+- description: "Stock sent from one branch to another: in transit until the receiver\
+    \ confirms."
+  name: Stock transfers
 - description: "The warnings and steps counter billing will show for restricted medicines,\
     \ from the pharmacy's own drug classification."
   name: Restricted medicine alerts
@@ -347,6 +350,9 @@ tags:
   name: Reorder
 - description: "How medicines are stored: temperature range and cold chain."
   name: Storage conditions
+- description: "Outlet requests for stock: raised by an outlet, put on a purchase\
+    \ order or sent from a warehouse by head office."
+  name: Indents
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
 - description: "The business's own details, changed after set-up."
@@ -1909,6 +1915,8 @@ paths:
           - LEDGER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - INDENT
+          - STOCK_TRANSFER
           - PURCHASE_INVOICE
           - SHORT_BOOK
           - SUPPLIER_CLAIM
@@ -2149,6 +2157,8 @@ paths:
           - LEDGER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - INDENT
+          - STOCK_TRANSFER
           - PURCHASE_INVOICE
           - SHORT_BOOK
           - SUPPLIER_CLAIM
@@ -10857,6 +10867,472 @@ paths:
         \ (page envelope)"
       tags:
       - Data import
+  /api/v1/indents:
+    get:
+      description: "Needs purchase.indent.view. Head office (purchase.indent.consolidate)\
+        \ sees every outlet; others see their own branches. Filter by status (DRAFT,\
+        \ SUBMITTED, PARTIAL, FULFILLED, CLOSED, CANCELLED), outlet or number."
+      operationId: listIndents
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentPage"
+          description: One page
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentPage"
+          description: PURCHASE_INDENT_STATUS_INVALID
+      summary: "Indents, newest first"
+      tags:
+      - Indents
+    post:
+      description: "Needs purchase.indent.manage and work at the outlet. Takes the\
+        \ next number of the outlet's Indent series. Send an Idempotency-Key (UUID):\
+        \ repeating the request returns the same indent (200)."
+      operationId: createIndent
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IndentNew"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: "Field errors, PURCHASE_INDENT_LINES_REQUIRED, PURCHASE_INDENT_QTY_INVALID,\
+            \ PURCHASE_INDENT_NEEDED_BY_INVALID, PURCHASE_INDENT_BRANCH_INVALID"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: PURCHASE_INDENT_ITEM_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: TENANCY_NUMBER_SERIES_MISSING
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: "PURCHASE_INDENT_DUPLICATE_ITEM, PURCHASE_INDENT_ITEM_INACTIVE,\
+            \ CATALOG_ITEM_DISCONTINUED, PURCHASE_INDENT_NO_FINANCIAL_YEAR"
+      summary: Raise an indent (as a draft)
+      tags:
+      - Indents
+  /api/v1/indents/consolidation:
+    get:
+      description: Needs purchase.indent.consolidate. warehouseBranchId (optional)
+        adds what that branch holds of each medicine.
+      operationId: getIndentConsolidation
+      parameters:
+      - in: query
+        name: warehouseBranchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentConsolidation"
+          description: Open lines per medicine with their outlets
+      summary: Head office's list of open lines grouped by medicine
+      tags:
+      - Indents
+  /api/v1/indents/consolidation/purchase-order:
+    post:
+      description: Needs purchase.indent.consolidate and purchase.order.manage. The
+        chosen open lines are summed per medicine into a draft purchase order; each
+        line is marked ordered with the order's number. A rate is required for every
+        medicine. Send an Idempotency-Key.
+      operationId: orderIndentLines
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IndentOrderRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentOrderResult"
+          description: The purchase order made
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentOrderResult"
+          description: "PURCHASE_INDENT_LINES_REQUIRED, PURCHASE_INDENT_RATE_REQUIRED,\
+            \ purchase order field errors"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentOrderResult"
+          description: "PURCHASE_INDENT_LINE_NOT_OPEN, TENANCY_NUMBER_SERIES_MISSING"
+      summary: Put open lines on one supplier purchase order
+      tags:
+      - Indents
+  /api/v1/indents/consolidation/transfer:
+    post:
+      description: "Needs purchase.indent.consolidate and work at the sending branch.\
+        \ Stock leaves the sender earliest expiry first and is in transit until the\
+        \ outlet receives it. A line may be sent in a smaller quantity than asked,\
+        \ never a larger one."
+      operationId: sendIndentFromWarehouse
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IndentSendRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentSendResult"
+          description: The transfer made
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentSendResult"
+          description: "PURCHASE_INDENT_NOT_OPEN, PURCHASE_INDENT_LINE_NOT_OPEN, INVENTORY_INSUFFICIENT_STOCK"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentSendResult"
+          description: "PURCHASE_INDENT_SAME_BRANCH, PURCHASE_INDENT_LINE_MISMATCH,\
+            \ PURCHASE_INDENT_QTY_ABOVE_ASKED"
+      summary: Send lines of one indent from a warehouse branch by stock transfer
+      tags:
+      - Indents
+  /api/v1/indents/lines/{lineId}/decline:
+    post:
+      description: Needs purchase.indent.consolidate.
+      operationId: declineIndentLine
+      parameters:
+      - in: path
+        name: lineId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IndentReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: The indent after the change
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: PURCHASE_INDENT_REASON_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: PURCHASE_INDENT_LINE_NOT_OPEN
+      summary: Decline an open line with a reason
+      tags:
+      - Indents
+  /api/v1/indents/options:
+    get:
+      operationId: getIndentOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Branches the person works at, limits and what they may do"
+      tags:
+      - Indents
+  /api/v1/indents/outlet-status:
+    get:
+      description: How many indents of each status every outlet has. Needs purchase.indent.view.
+      operationId: getIndentOutletStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IndentOutletStatus"
+          description: One entry per outlet
+      summary: Indent status per outlet
+      tags:
+      - Indents
+  /api/v1/indents/suggestions:
+    get:
+      description: "Needs purchase.indent.manage. Medicines at or below their minimum,\
+        \ up to the maximum (else the reorder quantity), less what the outlet already\
+        \ asked for on open indents."
+      operationId: getIndentSuggestions
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentSuggestions"
+          description: Suggested lines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentSuggestions"
+          description: "PURCHASE_INDENT_BRANCH_INVALID, PURCHASE_INDENT_BRANCH_REQUIRED"
+      summary: What an outlet would order from its min / max levels
+      tags:
+      - Indents
+  /api/v1/indents/{id}:
+    get:
+      operationId: getIndent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: The indent; ETag = version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: "PURCHASE_INDENT_NOT_FOUND (also another business's, or an\
+            \ outlet you don't work at)"
+      summary: One indent with its lines and what happened to each
+      tags:
+      - Indents
+    put:
+      description: "Replaces the date, notes and every line. If-Match = version."
+      operationId: updateIndent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IndentNew"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: Changed
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: "PURCHASE_INDENT_NOT_DRAFT, COMMON_VERSION_CONFLICT"
+      summary: Change a draft indent
+      tags:
+      - Indents
+  /api/v1/indents/{id}/cancel:
+    post:
+      description: If-Match = version.
+      operationId: cancelIndent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IndentReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: Cancelled
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: PURCHASE_INDENT_REASON_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: "PURCHASE_INDENT_NOT_CANCELLABLE, COMMON_VERSION_CONFLICT"
+      summary: Withdraw an indent head office has not started on
+      tags:
+      - Indents
+  /api/v1/indents/{id}/submit:
+    post:
+      description: If-Match = version.
+      operationId: submitIndent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: Submitted
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: "PURCHASE_INDENT_NOT_DRAFT, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndentDetail"
+          description: PURCHASE_INDENT_NO_LINES
+      summary: Send a draft indent to head office
+      tags:
+      - Indents
   /api/v1/invitations/{token}:
     get:
       operationId: getInvitation
@@ -23883,6 +24359,221 @@ paths:
       summary: Reject a pending adjustment (stock does not change)
       tags:
       - Stock adjustments
+  /api/v1/stock-transfers:
+    get:
+      description: "Needs inventory.transfer.view. Filter by status (IN_TRANSIT, RECEIVED,\
+        \ CANCELLED), sending or receiving branch, or indent."
+      operationId: listStockTransfers
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: fromBranchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: toBranchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: indentId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferPage"
+          description: One page
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferPage"
+          description: INVENTORY_TRANSFER_STATUS_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Stock transfers, newest first"
+      tags:
+      - Stock transfers
+    post:
+      description: "Needs inventory.transfer.manage and work at the sending branch.\
+        \ Takes the next number of the sending branch's Stock transfer series. Each\
+        \ medicine is taken from unexpired, active batches, earliest expiry first;\
+        \ the whole quantity must be there. The transfer is IN_TRANSIT until the receiving\
+        \ branch confirms."
+      operationId: createStockTransfer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockTransferNew"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: Sent; ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: "INVENTORY_TRANSFER_LINES_REQUIRED, INVENTORY_TRANSFER_QTY_INVALID,\
+            \ INVENTORY_TRANSFER_BRANCHES_INVALID, INVENTORY_TRANSFER_BRANCH_INVALID,\
+            \ INVENTORY_TRANSFER_NOTES_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: "INVENTORY_INSUFFICIENT_STOCK, TENANCY_NUMBER_SERIES_MISSING"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: "INVENTORY_TRANSFER_DUPLICATE_ITEM, INVENTORY_TRANSFER_NO_FINANCIAL_YEAR"
+      summary: Send stock to another branch
+      tags:
+      - Stock transfers
+  /api/v1/stock-transfers/{id}:
+    get:
+      operationId: getStockTransfer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: The transfer; ETag = version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: INVENTORY_TRANSFER_NOT_FOUND
+      summary: One stock transfer with its batches
+      tags:
+      - Stock transfers
+  /api/v1/stock-transfers/{id}/cancel:
+    post:
+      description: Needs inventory.transfer.manage and work at the sending branch.
+        If-Match = version. Each line returns to its own batch.
+      operationId: cancelStockTransfer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockTransferReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: Cancelled
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: INVENTORY_TRANSFER_REASON_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: "INVENTORY_TRANSFER_NOT_IN_TRANSIT, COMMON_VERSION_CONFLICT"
+      summary: Cancel a transfer still in transit
+      tags:
+      - Stock transfers
+  /api/v1/stock-transfers/{id}/receive:
+    post:
+      description: Needs inventory.transfer.manage and work at the receiving branch.
+        If-Match = version. The stock goes into the receiving branch's own batches.
+      operationId: receiveStockTransfer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: Received
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferDetail"
+          description: "INVENTORY_TRANSFER_NOT_IN_TRANSIT, COMMON_VERSION_CONFLICT"
+      summary: Receive a transfer in transit
+      tags:
+      - Stock transfers
   /api/v1/stock/batches:
     get:
       description: "Batch stock (INV-01): one line per batch with its medicine and\
@@ -38249,6 +38940,375 @@ components:
       - severity
       - status
       - title
+    IndentBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    IndentConsolidatedItem:
+      type: object
+      properties:
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        onHand:
+          type: string
+        outlets:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentOutletBreakdown"
+        totalQty:
+          type: string
+    IndentConsolidation:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentConsolidatedItem"
+        warehouseBranchId:
+          type: string
+          format: uuid
+    IndentDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentLine"
+        neededBy:
+          type: string
+          format: date
+        notes:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    IndentDocRef:
+      type: object
+      properties:
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+    IndentLine:
+      type: object
+      properties:
+        declinedReason:
+          type: string
+        fulfilment:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        purchaseOrder:
+          $ref: "#/components/schemas/IndentDocRef"
+        qty:
+          type: string
+        qtyFulfilled:
+          type: string
+        stockTransfer:
+          $ref: "#/components/schemas/IndentDocRef"
+    IndentNew:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentNewLine"
+        neededBy:
+          type: string
+          format: date
+        notes:
+          type: string
+        source:
+          type: string
+    IndentNewLine:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+    IndentOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentBranchOption"
+        canConsolidate:
+          type: boolean
+        canManage:
+          type: boolean
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+        warehouses:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentBranchOption"
+    IndentOrderLineRate:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        rate:
+          type: string
+    IndentOrderRequest:
+      type: object
+      properties:
+        deliveryBranchId:
+          type: string
+          format: uuid
+        expectedDate:
+          type: string
+          format: date
+        lineIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        notes:
+          type: string
+        rates:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentOrderLineRate"
+        supplierId:
+          type: string
+          format: uuid
+    IndentOrderResult:
+      type: object
+      properties:
+        indentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        lines:
+          type: integer
+          format: int32
+        purchaseOrderId:
+          type: string
+          format: uuid
+        purchaseOrderNo:
+          type: string
+    IndentOutletBreakdown:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        indentId:
+          type: string
+          format: uuid
+        indentNo:
+          type: string
+        lineId:
+          type: string
+          format: uuid
+        neededBy:
+          type: string
+          format: date
+        qty:
+          type: string
+    IndentOutletStatus:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        byStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        total:
+          type: integer
+          format: int64
+    IndentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    IndentReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    IndentSendLine:
+      type: object
+      properties:
+        lineId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+    IndentSendRequest:
+      type: object
+      properties:
+        fromBranchId:
+          type: string
+          format: uuid
+        indentId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentSendLine"
+        notes:
+          type: string
+    IndentSendResult:
+      type: object
+      properties:
+        lines:
+          type: integer
+          format: int32
+        stockTransferId:
+          type: string
+          format: uuid
+        stockTransferNo:
+          type: string
+    IndentSuggestion:
+      type: object
+      properties:
+        alreadyAsked:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        maxQty:
+          type: string
+        minQty:
+          type: string
+        onHand:
+          type: string
+        qty:
+          type: string
+    IndentSuggestions:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        cutShort:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndentSuggestion"
+    IndentSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        handledLines:
+          type: integer
+          format: int64
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: integer
+          format: int64
+        neededBy:
+          type: string
+          format: date
+        source:
+          type: string
+        status:
+          type: string
     InterestNoteRequest:
       type: object
       properties:
@@ -48567,6 +49627,151 @@ components:
         totalQty:
           type: string
         totalValue:
+          type: string
+    StockTransferDetail:
+      type: object
+      properties:
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        dispatchedAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fromBranchId:
+          type: string
+          format: uuid
+        fromBranchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        indentId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockTransferLine"
+        notes:
+          type: string
+        receivedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        toBranchId:
+          type: string
+          format: uuid
+        toBranchName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    StockTransferLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mrp:
+          type: string
+        qty:
+          type: string
+    StockTransferNew:
+      type: object
+      properties:
+        fromBranchId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockTransferNewLine"
+        notes:
+          type: string
+        toBranchId:
+          type: string
+          format: uuid
+    StockTransferNewLine:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+    StockTransferPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockTransferSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    StockTransferReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    StockTransferSummary:
+      type: object
+      properties:
+        dispatchedAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fromBranchId:
+          type: string
+          format: uuid
+        fromBranchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        indentId:
+          type: string
+          format: uuid
+        lines:
+          type: integer
+          format: int64
+        status:
+          type: string
+        toBranchId:
+          type: string
+          format: uuid
+        toBranchName:
           type: string
     StorageCondition:
       type: object

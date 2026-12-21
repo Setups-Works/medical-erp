@@ -364,6 +364,15 @@ export const keys = {
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,
   homeDashboard: ["home-dashboard"] as const,
+  indents: {
+    all: ["indents"] as const,
+    options: ["indents", "options"] as const,
+    list: (status: string, branchId: string, q: string, page: number) => ["indents", "list", status, branchId, q, page] as const,
+    outlets: ["indents", "outlets"] as const,
+    detail: (id: string) => ["indents", "detail", id] as const,
+    suggestions: (branchId: string) => ["indents", "suggestions", branchId] as const,
+    consolidation: (warehouse: string) => ["indents", "consolidation", warehouse] as const,
+  },
   search: (q: string) => ["command-search", q] as const,
   branchDashboard: (from: string, to: string) => ["dashboard", "branches", from, to] as const,
   // wholesale dashboard (sales /api/v1/dashboard/wholesale, DSH-03)

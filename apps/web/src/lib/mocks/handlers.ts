@@ -676,6 +676,151 @@ const permissionsOf = (u: MockUser) => {
   return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHelp && p.startsWith("tenancy.help.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
 };
 const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
+// ---- chain indents (PUR-20): an in-memory outlet / head-office flow with the same rules as the API.
+type MockIndentLine = { id: string; lineNo: number; itemId: string; itemName: string; qty: string; fulfilment?: string; qtyFulfilled?: string; declinedReason?: string; purchaseOrder?: { id: string; docNo: string; status: string }; stockTransfer?: { id: string; docNo: string; status: string } };
+type MockIndent = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; neededBy?: string; source: string; status: string; notes?: string; cancelReason?: string; version: number; lines: MockIndentLine[] };
+const INDENT_BRANCHES = [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN", headOffice: true }, { id: "00000000-0000-4000-8000-0000000000c2", name: "Outlet A", code: "OUTA", headOffice: false }];
+const INDENT_ITEMS = [{ id: "00000000-0000-4000-8000-0000000000d1", name: "Paracetamol 500", onHand: "40" }, { id: "00000000-0000-4000-8000-0000000000d2", name: "Cetirizine 10", onHand: "0" }];
+const mockIndents: MockIndent[] = [];
+let indentSeq = 0;
+const indentSummary = (i: MockIndent) => ({ id: i.id, branchId: i.branchId, branchName: i.branchName, docNo: i.docNo, docDate: i.docDate, neededBy: i.neededBy, source: i.source, status: i.status, lines: i.lines.length, handledLines: i.lines.filter((l) => l.fulfilment).length });
+const indentRefresh = (i: MockIndent) => {
+  const handled = i.lines.filter((l) => l.fulfilment).length;
+  if (i.status === "SUBMITTED" || i.status === "PARTIAL") i.status = handled === 0 ? "SUBMITTED" : handled < i.lines.length ? "PARTIAL" : i.lines.some((l) => l.fulfilment === "PURCHASE" || l.fulfilment === "TRANSFER") ? "FULFILLED" : "CLOSED";
+  i.version += 1;
+};
+const indentBody = (i: MockIndent) => ({ ...i, lines: i.lines });
+const indentHandlers = [
+  http.get(`${API}/indents/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("purchase.indent.view")) return denied();
+    const c = p.includes("purchase.indent.consolidate");
+    return HttpResponse.json({ branches: INDENT_BRANCHES, warehouses: c ? INDENT_BRANCHES : [], canManage: p.includes("purchase.indent.manage"), canConsolidate: c, maxLines: 200, notesMaxLength: 300, statuses: ["DRAFT", "SUBMITTED", "PARTIAL", "FULFILLED", "CLOSED", "CANCELLED"] });
+  })),
+  http.get(`${API}/indents/outlet-status`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("purchase.indent.view")) return denied();
+    const by = new Map<string, { branchId: string; branchName: string; byStatus: Record<string, number>; total: number }>();
+    for (const i of mockIndents) {
+      const o = by.get(i.branchId) ?? { branchId: i.branchId, branchName: i.branchName, byStatus: {}, total: 0 };
+      o.byStatus[i.status] = (o.byStatus[i.status] ?? 0) + 1;
+      o.total += 1;
+      by.set(i.branchId, o);
+    }
+    return HttpResponse.json([...by.values()]);
+  })),
+  http.get(`${API}/indents/suggestions`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    return HttpResponse.json({ branchId: INDENT_BRANCHES[1]!.id, cutShort: false, items: [{ itemId: INDENT_ITEMS[0]!.id, itemName: INDENT_ITEMS[0]!.name, onHand: "4", minQty: "10", maxQty: "50", alreadyAsked: "0", qty: "46" }] });
+  })),
+  http.get(`${API}/indents/consolidation`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.consolidate")) return denied();
+    const warehouse = new URL(request.url).searchParams.get("warehouseBranchId");
+    const open = mockIndents.filter((i) => i.status === "SUBMITTED" || i.status === "PARTIAL");
+    const items = INDENT_ITEMS.map((it) => {
+      const outlets = open.flatMap((i) => i.lines.filter((l) => !l.fulfilment && l.itemId === it.id).map((l) => ({ lineId: l.id, indentId: i.id, indentNo: i.docNo, branchId: i.branchId, branchName: i.branchName, neededBy: i.neededBy, qty: l.qty })));
+      return { itemId: it.id, itemName: it.name, totalQty: String(outlets.reduce((n, o) => n + Number(o.qty), 0)), onHand: warehouse ? it.onHand : undefined, outlets };
+    }).filter((i) => i.outlets.length > 0);
+    return HttpResponse.json({ warehouseBranchId: warehouse ?? undefined, items });
+  })),
+  http.get(`${API}/indents`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    const rows = (mockSwitch("meno.mock.indents", "empty") ? [] : mockIndents).filter((i) => (!status || i.status === status) && (!q || i.docNo.toLowerCase().includes(q))).slice().reverse();
+    return HttpResponse.json({ items: rows.map(indentSummary), page: 0, size: 20, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/indents/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("purchase.indent.view")) return denied();
+    const i = mockIndents.find((x) => x.id === params.id);
+    return i ? HttpResponse.json(indentBody(i), { headers: { ETag: `"${i.version}"` } }) : problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+  })),
+  http.post(`${API}/indents`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    const b = (await request.json()) as { branchId?: string; neededBy?: string; notes?: string; source?: string; lines?: { itemId: string; qty: string }[] };
+    if (!b.lines?.length) return problem(400, "PURCHASE_INDENT_LINES_REQUIRED", "Add at least one medicine to the indent.");
+    const branch = INDENT_BRANCHES.find((x) => x.id === b.branchId) ?? INDENT_BRANCHES[1]!;
+    const indent: MockIndent = { id: crypto.randomUUID(), branchId: branch.id, branchName: branch.name, docNo: `IND/${String(++indentSeq).padStart(4, "0")}`, docDate: new Date().toISOString().slice(0, 10), neededBy: b.neededBy, source: b.source ?? "MANUAL", status: "DRAFT", notes: b.notes, version: 0, lines: b.lines.map((l, n) => ({ id: crypto.randomUUID(), lineNo: n + 1, itemId: l.itemId, itemName: INDENT_ITEMS.find((x) => x.id === l.itemId)?.name ?? "Medicine", qty: l.qty })) };
+    mockIndents.push(indent);
+    return HttpResponse.json(indentBody(indent), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.put(`${API}/indents/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    const i = mockIndents.find((x) => x.id === params.id);
+    if (!i) return problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+    if (i.status !== "DRAFT") return problem(409, "PURCHASE_INDENT_NOT_DRAFT", "Only a draft can be changed.");
+    const b = (await request.json()) as { neededBy?: string; notes?: string; lines?: { itemId: string; qty: string }[] };
+    i.neededBy = b.neededBy;
+    i.notes = b.notes;
+    i.lines = (b.lines ?? []).map((l, n) => ({ id: crypto.randomUUID(), lineNo: n + 1, itemId: l.itemId, itemName: INDENT_ITEMS.find((x) => x.id === l.itemId)?.name ?? "Medicine", qty: l.qty }));
+    i.version += 1;
+    return HttpResponse.json(indentBody(i), { headers: { ETag: `"${i.version}"` } });
+  })),
+  http.post(`${API}/indents/:id/submit`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    const i = mockIndents.find((x) => x.id === params.id);
+    if (!i) return problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+    i.status = "SUBMITTED";
+    i.version += 1;
+    return HttpResponse.json(indentBody(i), { headers: { ETag: `"${i.version}"` } });
+  })),
+  http.post(`${API}/indents/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    const i = mockIndents.find((x) => x.id === params.id);
+    if (!i) return problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "PURCHASE_INDENT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    i.status = "CANCELLED";
+    i.cancelReason = reason;
+    i.version += 1;
+    return HttpResponse.json(indentBody(i));
+  })),
+  http.post(`${API}/indents/consolidation/purchase-order`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.consolidate")) return denied();
+    const b = (await request.json()) as { lineIds: string[] };
+    const po = { id: crypto.randomUUID(), docNo: `PO/${String(++indentSeq).padStart(4, "0")}`, status: "DRAFT" };
+    const touched = new Set<string>();
+    for (const i of mockIndents) for (const l of i.lines) if (b.lineIds.includes(l.id) && !l.fulfilment) { l.fulfilment = "PURCHASE"; l.qtyFulfilled = l.qty; l.purchaseOrder = po; touched.add(i.id); }
+    mockIndents.filter((i) => touched.has(i.id)).forEach(indentRefresh);
+    return HttpResponse.json({ purchaseOrderId: po.id, purchaseOrderNo: po.docNo, lines: b.lineIds.length, indentIds: [...touched] });
+  })),
+  http.post(`${API}/indents/consolidation/transfer`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.consolidate")) return denied();
+    const b = (await request.json()) as { indentId: string; lines: { lineId: string; qty?: string }[] };
+    const i = mockIndents.find((x) => x.id === b.indentId);
+    if (!i) return problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+    const tr = { id: crypto.randomUUID(), docNo: `STF/${String(++indentSeq).padStart(4, "0")}`, status: "IN_TRANSIT" };
+    mockTransfers.set(tr.id, tr);
+    for (const l of i.lines) { const w = b.lines.find((x) => x.lineId === l.id); if (w && !l.fulfilment) { l.fulfilment = "TRANSFER"; l.qtyFulfilled = w.qty || l.qty; l.stockTransfer = tr; } }
+    indentRefresh(i);
+    return HttpResponse.json({ stockTransferId: tr.id, stockTransferNo: tr.docNo, lines: b.lines.length });
+  })),
+  http.post(`${API}/indents/lines/:lineId/decline`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.consolidate")) return denied();
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "PURCHASE_INDENT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    const i = mockIndents.find((x) => x.lines.some((l) => l.id === params.lineId));
+    const l = i?.lines.find((x) => x.id === params.lineId);
+    if (!i || !l || l.fulfilment) return problem(409, "PURCHASE_INDENT_LINE_NOT_OPEN", "One of these lines was already handled.");
+    l.fulfilment = "DECLINED";
+    l.declinedReason = reason;
+    indentRefresh(i);
+    return HttpResponse.json(indentBody(i));
+  })),
+  http.get(`${API}/stock-transfers/:id`, withAuth(({ params }) => {
+    const t = mockTransfers.get(String(params.id));
+    return t ? HttpResponse.json({ ...t, version: t.status === "IN_TRANSIT" ? 0 : 1 }) : problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+  })),
+  http.post(`${API}/stock-transfers/:id/receive`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const t = mockTransfers.get(String(params.id));
+    if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+    t.status = "RECEIVED";
+    return HttpResponse.json({ ...t, version: 1 });
+  })),
+];
+const mockTransfers = new Map<string, { id: string; docNo: string; status: string }>();
+
 const mockStatementSends: Record<string, Record<string, unknown>[]> = {};
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
 function staffView(t: MockTenant, u: MockUser, me: MockUser) {
@@ -3102,6 +3247,8 @@ const customerHandlers = [
     delete mockReminders[`${tenant.id}:${String(params.id)}`];
     return new HttpResponse(null, { status: 204 });
   })),
+  // Chain indents (PUR-20) and the transfer that fulfils them. sessionStorage "meno.mock.indents": "empty" (no indents).
+  ...indentHandlers,
   // Account statements (PTY-13): channels, PDF and sending. sessionStorage "meno.mock.statement": "optin" (WhatsApp opt-in recorded), "nomail" (no email on record).
   http.get(`${API}/:kind/:id/statement/channels`, withAuth(({ user, params }) => {
     if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");
