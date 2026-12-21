@@ -145,3 +145,4 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 - Customer receipts (ACC-01) built: `/finance/receipts`, allocation to invoices, reversal, voucher posting; customer ledger, outstanding, credit list and the Financial dashboard's receivables take receipts and money paid at billing into account.
 
 - Branch dashboard (DSH-06, RPT-10, MKT-10) built: `/dashboard/branches`, branches side by side (sales, margin, stock, expiry) with a consolidated total and CSV download.
+- Branch comparison report (RPT-10) built: `/reports/branches?from=&to=`, every figure per branch with an all-branches row and CSV.

@@ -98,6 +98,7 @@ Rules:
 | Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  |  |
 | Reports | GST Reports | /reports/gst | B | GST-03, GST-04, GST-05, RPT-08 |  |  |  |
 | Reports | Financial Reports | /reports/financial | B | ACX-07, RPT-07 |  |  |  |
+| Reports | Branch Comparison | /reports/branches | B | RPT-10 |  |  | `reporting.branch.view` |
 | Reports | Audit Report | /reports/audit | B | PLT-12 |  |  | `audit.log.view` |
 | GST & Compliance | GST Summary | /gst | B | ACX-09, RPT-08 |  | `G T` |  |
 | GST & Compliance | GSTR Preparation | /gst/gstr-1 | B | GST-03, GST-04, GST-11 |  |  |  |

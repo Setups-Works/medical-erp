@@ -5,7 +5,6 @@ import { isApiError, type BranchFigures } from "@meno/api-client";
 import { Callout, DataList, DatePicker, Field, FilterBar, PageHeader, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
 import { branchPeriodFor } from "@meno/validation";
 import { ExportButton } from "@/features/reports/components/ExportButton";
-import { NoteReportOpened } from "@/features/reportsCentre/components/NoteReportOpened";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useBranchDashboard } from "../queries";
@@ -90,7 +89,6 @@ export function BranchDashboardScreen() {
   const chosen = branchMetric(metric);
   return (
     <div className="flex flex-col gap-6" data-testid="branch-dashboard">
-      <NoteReportOpened code="BRANCH_COMPARISON" />
       {header}
       {filters}
       <Callout tone="info">

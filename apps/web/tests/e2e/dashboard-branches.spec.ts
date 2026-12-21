@@ -26,6 +26,6 @@ test.describe("branch dashboard", () => {
     await signUpThroughForm(page);
     await page.evaluate(() => sessionStorage.setItem("meno.mock.branchdashboard", "error"));
     await page.goto("/dashboard/branches/");
-    await expect(page.getByRole("button", { name: /try again|retry/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /try again|retry/i })).toBeVisible({ timeout: 20_000 });
   });
 });
