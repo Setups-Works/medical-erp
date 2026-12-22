@@ -10,6 +10,8 @@ servers:
 security:
 - bearerAuth: []
 tags:
+- description: Gross margin and price differences.
+  name: Profit report
 - description: "Stock sent from one branch to another: in transit until the receiver\
     \ confirms."
   name: Stock transfers
@@ -11354,7 +11356,7 @@ paths:
     get:
       description: "ids = 1 to 50 bill ids. A file for the person to upload on the\
         \ e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage."
-      operationId: export
+      operationId: export_1
       parameters:
       - in: query
         name: ids
@@ -25279,6 +25281,178 @@ paths:
       summary: Open bills to micro and small suppliers and their legal due date
       tags:
       - MSME payables
+  /api/v1/reports/profit:
+    get:
+      operationId: profit
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - BILL
+          - ITEM
+          - CATEGORY
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfitPage"
+          description: OK
+      summary: "Margin on landed cost by bill, medicine or category"
+      tags:
+      - Profit report
+  /api/v1/reports/profit/export:
+    get:
+      operationId: export
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - BILL
+          - ITEM
+          - CATEGORY
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the profit report (CSV)
+      tags:
+      - Profit report
+  /api/v1/reports/profit/rates:
+    get:
+      operationId: rates
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateDifferencePage"
+          description: OK
+      summary: Buy and sell rate and quantity differences by medicine
+      tags:
+      - Profit report
+  /api/v1/reports/profit/rates/export:
+    get:
+      operationId: exportRates
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the rate and quantity differences (CSV)
+      tags:
+      - Profit report
   /api/v1/reports/purchase:
     get:
       description: "Newest invoice date first. from / to are inclusive dates on the\
@@ -54293,6 +54467,48 @@ components:
           type: string
         label:
           type: string
+    ProfitPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfitRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ProfitRow:
+      type: object
+      properties:
+        cost:
+          type: string
+        date:
+          type: string
+          format: date
+        key:
+          type: string
+        label:
+          type: string
+        margin:
+          type: string
+        marginPct:
+          type: string
+        qty:
+          type: string
+        taxable:
+          type: string
+        uncostedLines:
+          type: integer
+          format: int64
     PurchaseDashboard:
       type: object
       properties:
@@ -55523,6 +55739,47 @@ components:
         stockQty:
           type: string
         stockValue:
+          type: string
+    RateDifferencePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateDifferenceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RateDifferenceRow:
+      type: object
+      properties:
+        boughtQty:
+          type: string
+        buyRate:
+          type: string
+        buyRateDrift:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qtyDifference:
+          type: string
+        rateDifference:
+          type: string
+        sellRate:
+          type: string
+        soldQty:
           type: string
     Readiness:
       type: object

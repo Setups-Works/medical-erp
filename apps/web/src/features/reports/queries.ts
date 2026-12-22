@@ -186,6 +186,8 @@ export type ReportExportPath =
   | "/api/v1/reports/purchase/export/items"
   | "/api/v1/reports/purchase/export/suppliers"
   | "/api/v1/reports/sales/export/items"
+  | "/api/v1/reports/profit/export"
+  | "/api/v1/reports/profit/rates/export"
   | "/api/v1/reports/sales/export/register"
   | "/api/v1/reports/sales/export/bills"
   | "/api/v1/reports/sales/export/shifts"

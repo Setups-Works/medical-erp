@@ -4264,7 +4264,7 @@ export interface paths {
          * The portal's bulk-upload file (JSON) for prepared bills
          * @description ids = 1 to 50 bill ids. A file for the person to upload on the e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage.
          */
-        get: operations["export"];
+        get: operations["export_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10096,6 +10096,74 @@ export interface paths {
          * @description Legal due date = bill date + the supplier's agreed days (at most the tenant's limit) or the tenant's default. Worst first. Off until the tenant turns on party.msme_tracking_enabled.
          */
         get: operations["getMsmePayables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Margin on landed cost by bill, medicine or category */
+        get: operations["profit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the profit report (CSV) */
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buy and sell rate and quantity differences by medicine */
+        get: operations["rates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit/rates/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the rate and quantity differences (CSV) */
+        get: operations["exportRates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22812,6 +22880,30 @@ export interface components {
             code?: string;
             label?: string;
         };
+        ProfitPage: {
+            items?: components["schemas"]["ProfitRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ProfitRow: {
+            cost?: string;
+            /** Format: date */
+            date?: string;
+            key?: string;
+            label?: string;
+            margin?: string;
+            marginPct?: string;
+            qty?: string;
+            taxable?: string;
+            /** Format: int64 */
+            uncostedLines?: number;
+        };
         PurchaseDashboard: {
             tiles?: components["schemas"]["PurchaseTile"][];
         };
@@ -23445,6 +23537,29 @@ export interface components {
             openOrderCount?: number;
             stockQty?: string;
             stockValue?: string;
+        };
+        RateDifferencePage: {
+            items?: components["schemas"]["RateDifferenceRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        RateDifferenceRow: {
+            boughtQty?: string;
+            buyRate?: string;
+            buyRateDrift?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            qtyDifference?: string;
+            rateDifference?: string;
+            sellRate?: string;
+            soldQty?: string;
         };
         Readiness: {
             checks?: components["schemas"]["Check"][];
@@ -38901,7 +39016,7 @@ export interface operations {
             };
         };
     };
-    export: {
+    export_1: {
         parameters: {
             query: {
                 ids: string[];
@@ -53859,6 +53974,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MsmePayablesReport"];
                 };
+            };
+        };
+    };
+    profit: {
+        parameters: {
+            query: {
+                by: "BILL" | "ITEM" | "CATEGORY";
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitPage"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query: {
+                by: "BILL" | "ITEM" | "CATEGORY";
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rates: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateDifferencePage"];
+                };
+            };
+        };
+    };
+    exportRates: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
