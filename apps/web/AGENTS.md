@@ -360,3 +360,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Sales order processing (WHS-02)
 `/wholesale/orders/processing` renders `PendingOrdersScreen` with `processing`: the same pending list, pick list, partial invoice and cancel-backorder as `/sales/orders?status=pending` (same permissions and API), under the Wholesale heading. No new endpoint.
+
+## Wholesale dashboard, listed twice (DSH-03)
+`/dashboard/wholesale` appears in PAGES.md under both B (Dashboards) and I (Wholesale & distribution): one route, one screen (`features/sales/components/WholesaleDashboardScreen.tsx`, built in #446 / #448). The Hub tracks them as two pages (BE #1274 / FE #1275 and BE #1455 / FE #1457); pick one with `npm run agent-task -- page "I.|/dashboard/wholesale"`.
