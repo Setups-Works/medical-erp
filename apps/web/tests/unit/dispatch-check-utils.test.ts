@@ -8,6 +8,7 @@ describe("dispatch check utils", () => {
     expect(outcomeView("SHORT").label).toBe("Short");
     expect(outcomeView("OVER").tint).toBe("red");
     expect(outcomeView("UNEXPECTED").label).toBe("Not on challan");
+    expect(outcomeView("UNEXPECTED", "note").label).toBe("Not on note");
     expect(outcomeView("ODD").label).toBe("ODD");
     expect(outcomeView(undefined).label).toBe("Unknown");
   });

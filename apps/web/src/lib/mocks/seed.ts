@@ -199,7 +199,7 @@ for (const role of ["OWNER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...
 
 // goods received notes (PUR-03): view and manage for the roles that receive stock. Appended here, not in the lists above,
 // so this block stays apart from the other purchase permissions.
-for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "purchase.grn.manage", "purchase.grn.view"];
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "purchase.grn.manage", "purchase.grn.view", "purchase.grn-check.manage", "purchase.grn-check.view"];
 
 // devices (AUT-11, V202612052100): owner and branch manager, as in the migration (ADMIN has no mock role).
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sync.device.manage", "sync.device.view"];

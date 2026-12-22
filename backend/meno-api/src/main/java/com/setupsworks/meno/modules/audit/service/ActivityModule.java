@@ -32,7 +32,7 @@ public enum ActivityModule {
             AuditEntity.CUSTOMER_SALES_SETUP)),
     COMPLIANCE("Compliance", EnumSet.of(AuditEntity.DOCTOR, AuditEntity.PHARMACIST, AuditEntity.BANNED_DRUG, AuditEntity.CEILING_PRICE)),
     SALES("Sales", EnumSet.of(AuditEntity.HELD_BILL, AuditEntity.QUOTATION, AuditEntity.CASH_SHIFT, AuditEntity.SALES_INVOICE, AuditEntity.SALES_ORDER, AuditEntity.DELIVERY_CHALLAN, AuditEntity.DISPATCH_CHECK, AuditEntity.RETURN_INSPECTION, AuditEntity.SALES_RETURN, AuditEntity.CUSTOMER_CLAIM)),
-    PURCHASING("Purchasing", EnumSet.of(AuditEntity.GOODS_RECEIPT, AuditEntity.PURCHASE_ORDER, AuditEntity.APPROVAL, AuditEntity.INDENT, AuditEntity.PURCHASE_INVOICE, AuditEntity.SHORT_BOOK, AuditEntity.SUPPLIER_CLAIM,
+    PURCHASING("Purchasing", EnumSet.of(AuditEntity.GOODS_RECEIPT, AuditEntity.GRN_CHECK, AuditEntity.PURCHASE_ORDER, AuditEntity.APPROVAL, AuditEntity.INDENT, AuditEntity.PURCHASE_INVOICE, AuditEntity.SHORT_BOOK, AuditEntity.SUPPLIER_CLAIM,
             AuditEntity.PURCHASE_RETURN,
             AuditEntity.FREE_QTY_SCHEME, AuditEntity.TRADE_SCHEME)),
     INVENTORY("Inventory", EnumSet.of(AuditEntity.RACK, AuditEntity.STOCK_ADJUSTMENT, AuditEntity.STOCK_TRANSFER, AuditEntity.STOCK_VOUCHER, AuditEntity.STOCK_COUNT, AuditEntity.STOCK_RESERVATION, AuditEntity.STOCK_LOCATION_MOVE,

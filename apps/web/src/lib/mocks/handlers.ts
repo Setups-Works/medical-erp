@@ -9656,7 +9656,8 @@ const dispatchCheckHandlers = [
       if (!c || !ch) return problem(404, "SALES_DISPATCH_CHECK_NOT_FOUND", "This dispatch check doesn't exist.");
       if (c.status !== "OPEN") return problem(409, "SALES_DISPATCH_CHECK_CLOSED", "This check is already completed.");
       const body = (await request.json()) as { code: string; batchNo: string; qty?: string };
-      const line = ch.lines.find((l) => (l.itemCode ?? l.itemName.split(" ")[0] ?? "").toLowerCase() === body.code.toLowerCase());
+      const wanted = body.code.trim().toLowerCase();
+      const line = ch.lines.find((l) => (l.itemCode ?? "").toLowerCase() === wanted || (l.itemName.split(" ")[0] ?? "").toLowerCase() === wanted);
       if (!line) return problem(404, "SALES_DISPATCH_CHECK_ITEM_NOT_FOUND", "No medicine has this barcode or code.");
       if (body.batchNo.toUpperCase() === "BAD") return problem(422, "SALES_DISPATCH_CHECK_BATCH_UNKNOWN", `${line.itemName} has no batch ${body.batchNo} at this branch. Check the batch number on the strip.`);
       const scan: MockScan = { id: `scan-${c.scans.length + 1}-${Date.now()}`, itemId: line.itemId, itemName: line.itemName, itemCode: line.itemCode, batchNo: body.batchNo, qty: body.qty || "1", scannedBy: user.id, scannedByName: user.fullName ?? "Owner", scannedAt: new Date().toISOString() };
@@ -9693,6 +9694,128 @@ const dispatchCheckHandlers = [
       const next = { ...c, status: "COMPLETED" as const, completedAt: new Date().toISOString(), version: c.version + 1 };
       saveChecks(tenant, list.map((x) => (x.id === c.id ? next : x)));
       return checkReply(next, ch);
+    }),
+  ),
+];
+
+// ---- GRN check-in (WHS-19, inward half): one check per mock goods received note, per tenant in sessionStorage. E2E only:
+// the scanned code matches the first word of a medicine's name (or its item code); racks "A-1" and "B-2" are active, any
+// other rack code is refused. Pieces to shelve per medicine + batch = received + free - damaged.
+type MockGrnScan = { id: string; itemId: string; itemName: string; itemCode?: string; batchNo: string; qty: string; rackId: string; rackCode: string; scannedBy: string; scannedByName: string; scannedAt: string };
+type MockGrnCheck = { id: string; receiptId: string; status: "OPEN" | "COMPLETED"; startedAt: string; completedAt?: string; version: number; scans: MockGrnScan[] };
+const GRN_CHECK_KEY = "meno.mock-grn-checks.v1";
+const GRN_CHECK_RACKS = [{ id: "rack-a1", code: "A-1", name: "Rack A-1" }, { id: "rack-b2", code: "B-2", name: "Rack B-2" }];
+const grnCheckStores = (): Record<string, MockGrnCheck[]> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(GRN_CHECK_KEY) ?? "{}") as Record<string, MockGrnCheck[]>;
+  } catch {
+    return {};
+  }
+};
+const grnCheckList = (t: MockTenant) => grnCheckStores()[t.id] ?? [];
+const saveGrnChecks = (t: MockTenant, list: MockGrnCheck[]) => sessionStorage.setItem(GRN_CHECK_KEY, JSON.stringify({ ...grnCheckStores(), [t.id]: list }));
+const grnCheckDetail = (c: MockGrnCheck, n: MockGrn) => {
+  const keyOf = (itemId: string, batch: string) => `${itemId}|${batch.trim().toUpperCase()}`;
+  const rows: { itemId: string; itemCode?: string; itemName: string; batchNo: string; expected: bigint; scanned: bigint; outcome: string; racks: string[] }[] = [];
+  const scannedOf = (k: string) => c.scans.filter((s) => keyOf(s.itemId, s.batchNo) === k);
+  for (const l of n.lines) {
+    const toShelve = grnMilli(l.receivedQty) + grnMilli(l.freeQty) - grnMilli(l.damagedQty);
+    const k = keyOf(l.itemId, l.batchNo);
+    const mine = scannedOf(k);
+    if (toShelve <= 0n && mine.length === 0) continue;
+    const scanned = mine.reduce((a, s) => a + grnMilli(s.qty), 0n);
+    rows.push({ itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, batchNo: l.batchNo, expected: toShelve < 0n ? 0n : toShelve, scanned, outcome: scanned === toShelve ? "MATCH" : scanned < toShelve ? "SHORT" : "OVER", racks: [...new Set(mine.map((s) => s.rackCode))] });
+  }
+  for (const s of c.scans) {
+    const k = keyOf(s.itemId, s.batchNo);
+    if (rows.some((r) => keyOf(r.itemId, r.batchNo) === k)) continue;
+    const mine = scannedOf(k);
+    rows.push({ itemId: s.itemId, itemCode: s.itemCode, itemName: s.itemName, batchNo: s.batchNo, expected: 0n, scanned: mine.reduce((a, x) => a + grnMilli(x.qty), 0n), outcome: "UNEXPECTED", racks: [...new Set(mine.map((x) => x.rackCode))] });
+  }
+  return {
+    id: c.id, receiptId: c.receiptId, receiptNo: n.docNo, receiptStatus: n.status, supplierName: n.supplierName, status: c.status, startedAt: c.startedAt, completedAt: c.completedAt, version: c.version,
+    allMatch: rows.length > 0 && rows.every((r) => r.outcome === "MATCH"),
+    checkers: [...new Set(c.scans.map((s) => s.scannedByName))],
+    rows: rows.map((r) => ({ ...r, expected: grnQty(r.expected), scanned: grnQty(r.scanned) })),
+    scans: c.scans.map((s) => ({ ...s, qty: grnQty(grnMilli(s.qty)) })),
+    racks: c.status === "OPEN" ? GRN_CHECK_RACKS : [],
+  };
+};
+const grnCheckReply = (c: MockGrnCheck, n: MockGrn, status = 200) => HttpResponse.json(grnCheckDetail(c, n), { status, headers: { ETag: `"${c.version}"` } });
+const grnCheckOf = (t: MockTenant, id: string) => {
+  const c = grnCheckList(t).find((x) => x.id === id);
+  const n = c && grnStore(t).notes.find((x) => x.id === c.receiptId);
+  return c && n ? { c, n } : null;
+};
+const grnCheckHandlers = [
+  http.get(
+    `${API}/grn-checks/by-receipt/:receiptId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.view")) return denied();
+      const c = grnCheckList(tenant).find((x) => x.receiptId === params.receiptId);
+      const n = grnStore(tenant).notes.find((x) => x.id === params.receiptId);
+      if (c && n) return grnCheckReply(c, n);
+      return problem(404, "PURCHASE_GRN_CHECK_NOT_FOUND", "Nobody has started checking this goods received note.");
+    }),
+  ),
+  http.post(
+    `${API}/grn-checks/by-receipt/:receiptId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.manage")) return denied();
+      const n = grnStore(tenant).notes.find((x) => x.id === params.receiptId);
+      if (!n) return problem(404, "PURCHASE_GRN_NOT_FOUND", "This goods received note doesn't exist.");
+      if (n.status !== "DRAFT") return problem(422, "PURCHASE_GRN_CHECK_NOT_OPEN", "Only a goods received note that is not cancelled can be checked.");
+      const list = grnCheckList(tenant);
+      const c = list.find((x) => x.receiptId === n.id) ?? { id: `gchk-${n.id}`, receiptId: n.id, status: "OPEN" as const, startedAt: new Date().toISOString(), version: 0, scans: [] };
+      if (!list.includes(c)) saveGrnChecks(tenant, [...list, c]);
+      return grnCheckReply(c, n, 201);
+    }),
+  ),
+  http.post(
+    `${API}/grn-checks/:id/scans`,
+    withAuth(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.manage")) return denied();
+      const found = grnCheckOf(tenant, String(params.id));
+      if (!found) return problem(404, "PURCHASE_GRN_CHECK_NOT_FOUND", "This GRN check doesn't exist.");
+      const { c, n } = found;
+      if (c.status !== "OPEN") return problem(409, "PURCHASE_GRN_CHECK_CLOSED", "This check is already completed.");
+      const body = (await request.json()) as { code: string; batchNo: string; rackCode: string; qty?: string };
+      const wanted = body.code.trim().toLowerCase();
+      const line = n.lines.find((l) => (l.itemCode ?? "").toLowerCase() === wanted || (l.itemName.split(" ")[0] ?? "").toLowerCase() === wanted);
+      if (!line) return problem(404, "PURCHASE_GRN_CHECK_ITEM_NOT_FOUND", "No medicine has this barcode or code.");
+      const rack = GRN_CHECK_RACKS.find((r) => r.code === body.rackCode.trim().toUpperCase());
+      if (!rack) return problem(422, "PURCHASE_GRN_CHECK_RACK_UNKNOWN", `Rack ${body.rackCode.trim().toUpperCase()} is not an active rack of this branch.`);
+      const scan: MockGrnScan = { id: `gscan-${c.scans.length + 1}-${Date.now()}`, itemId: line.itemId, itemName: line.itemName, itemCode: line.itemCode, batchNo: body.batchNo, qty: body.qty || "1", rackId: rack.id, rackCode: rack.code, scannedBy: user.id, scannedByName: user.fullName ?? "Owner", scannedAt: new Date().toISOString() };
+      const next = { ...c, scans: [...c.scans, scan], version: c.version + 1 };
+      saveGrnChecks(tenant, grnCheckList(tenant).map((x) => (x.id === c.id ? next : x)));
+      const detail = grnCheckDetail(next, n);
+      const row = detail.rows.find((r) => r.itemId === line.itemId && r.batchNo.toUpperCase() === body.batchNo.trim().toUpperCase());
+      const outcome = row?.outcome ?? "UNEXPECTED";
+      const message = outcome === "MATCH" ? `${line.itemName} batch ${body.batchNo} matches the note (${row?.scanned}).` : outcome === "UNEXPECTED" ? `${line.itemName} batch ${body.batchNo} is not on this note. Remove the scan.` : `${line.itemName} batch ${body.batchNo}: ${row?.scanned} of ${row?.expected} scanned so far.`;
+      return HttpResponse.json({ check: detail, scan: detail.scans.at(-1), outcome, message });
+    }),
+  ),
+  http.delete(
+    `${API}/grn-checks/:id/scans/:scanId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.manage")) return denied();
+      const found = grnCheckOf(tenant, String(params.id));
+      if (!found) return problem(404, "PURCHASE_GRN_CHECK_NOT_FOUND", "This GRN check doesn't exist.");
+      const next = { ...found.c, scans: found.c.scans.filter((s) => s.id !== params.scanId), version: found.c.version + 1 };
+      saveGrnChecks(tenant, grnCheckList(tenant).map((x) => (x.id === next.id ? next : x)));
+      return grnCheckReply(next, found.n);
+    }),
+  ),
+  http.post(
+    `${API}/grn-checks/:id/complete`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.manage")) return denied();
+      const found = grnCheckOf(tenant, String(params.id));
+      if (!found) return problem(404, "PURCHASE_GRN_CHECK_NOT_FOUND", "This GRN check doesn't exist.");
+      if (!grnCheckDetail(found.c, found.n).allMatch) return problem(422, "PURCHASE_GRN_CHECK_MISMATCH", "Some medicines don't match the goods received note. Fix the shortages and extras before completing.");
+      const next = { ...found.c, status: "COMPLETED" as const, completedAt: new Date().toISOString(), version: found.c.version + 1 };
+      saveGrnChecks(tenant, grnCheckList(tenant).map((x) => (x.id === next.id ? next : x)));
+      return grnCheckReply(next, found.n);
     }),
   ),
 ];
@@ -14018,6 +14141,7 @@ export const builtHandlers = [
   ...salesOrderHandlers,
   ...challanHandlers,
   ...dispatchCheckHandlers,
+  ...grnCheckHandlers,
   ...purchaseInvoiceHandlers,
   ...salesInvoiceHandlers,
   ...salesReturnHandlers,
