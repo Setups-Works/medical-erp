@@ -247,6 +247,8 @@ tags:
 - description: "The business's own plan: plans on sale, usage against the limits and\
     \ the free trial."
   name: Subscription
+- description: Public service status; staff post incidents and maintenance.
+  name: Status page
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
 - description: "Posted purchase rates by medicine, supplier and time."
@@ -18502,6 +18504,179 @@ paths:
       summary: "Change a limit (CERT-In hours, log retention, VAPT interval)"
       tags:
       - Platform security
+  /api/v1/platform/status/notices:
+    get:
+      description: "MENO staff, platform.security.view. At most 200, newest first."
+      operationId: listStatusNotices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNoticeList"
+          description: The notices with their updates
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNoticeList"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Incidents and maintenance, published or not"
+      tags:
+      - Status page
+    post:
+      description: platform.security.manage. Publishing maintenance needs the notice
+        period.
+      operationId: createStatusNotice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusNoticeCreate"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: Created; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: "Field errors, STATUS_KIND_UNKNOWN, STATUS_IMPACT_UNKNOWN,\
+            \ STATUS_SCHEDULE_REQUIRED, STATUS_SCHEDULE_ORDER, STATUS_DATE_FUTURE,\
+            \ STATUS_NOTICE_TOO_SHORT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: COMMON_PERMISSION_DENIED
+      summary: Record an incident or plan maintenance
+      tags:
+      - Status page
+  /api/v1/platform/status/notices/{id}:
+    put:
+      description: "If-Match: the notice's version. Unpublish instead of deleting."
+      operationId: updateStatusNotice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusNoticeChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: Saved; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: STATUS_NOTICE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change or publish a notice
+      tags:
+      - Status page
+  /api/v1/platform/status/notices/{id}/updates:
+    post:
+      description: "Moves an incident along (resolved closes it) or cancels a maintenance\
+        \ window. If-Match: the notice's version."
+      operationId: postStatusUpdate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusUpdatePost"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: Posted; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: STATUS_STATE_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: STATUS_NOTICE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: "COMMON_VERSION_CONFLICT, STATUS_ALREADY_RESOLVED, STATUS_MAINTENANCE_ENDED"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusNotice"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Post an update on a notice
+      tags:
+      - Status page
   /api/v1/pos/bills:
     post:
       operationId: posPost
@@ -19405,6 +19580,22 @@ paths:
       summary: The disclosure policy and the hall of fame
       tags:
       - Security disclosure
+  /api/v1/public/status:
+    get:
+      description: "Public. Overall status, open incidents and running maintenance,\
+        \ upcoming maintenance, and recent history."
+      operationId: serviceStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusPage"
+          description: OK
+      security: []
+      summary: "Service status, incidents and planned maintenance"
+      tags:
+      - Status page
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -53515,6 +53706,172 @@ components:
           type: boolean
         mobileVerified:
           type: boolean
+    StatusNotice:
+      type: object
+      properties:
+        endsAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        impact:
+          type: string
+        kind:
+          type: string
+        published:
+          type: boolean
+        startsAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+        title:
+          type: string
+        updates:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusUpdate"
+        version:
+          type: integer
+          format: int64
+    StatusNoticeChange:
+      type: object
+      properties:
+        endsAt:
+          type: string
+          format: date-time
+        impact:
+          type: string
+          maxLength: 5
+          minLength: 0
+        published:
+          type: boolean
+        startsAt:
+          type: string
+          format: date-time
+        title:
+          type: string
+          maxLength: 120
+          minLength: 3
+      required:
+      - impact
+      - title
+    StatusNoticeCreate:
+      type: object
+      properties:
+        endsAt:
+          type: string
+          format: date-time
+        impact:
+          type: string
+          maxLength: 5
+          minLength: 0
+        kind:
+          type: string
+          maxLength: 12
+          minLength: 0
+        message:
+          type: string
+          maxLength: 1000
+          minLength: 3
+        published:
+          type: boolean
+        startsAt:
+          type: string
+          format: date-time
+        title:
+          type: string
+          maxLength: 120
+          minLength: 3
+      required:
+      - impact
+      - kind
+      - message
+      - title
+    StatusNoticeList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusNotice"
+    StatusPage:
+      type: object
+      properties:
+        active:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusPublicNotice"
+        bannerHours:
+          type: integer
+          format: int32
+        generatedAt:
+          type: string
+          format: date-time
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusPublicNotice"
+        maintenanceLeadHours:
+          type: integer
+          format: int32
+        overall:
+          type: string
+        upcoming:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusPublicNotice"
+    StatusPublicNotice:
+      type: object
+      properties:
+        endsAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        impact:
+          type: string
+        kind:
+          type: string
+        phase:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+        title:
+          type: string
+        updates:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusUpdate"
+    StatusUpdate:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        message:
+          type: string
+        state:
+          type: string
+    StatusUpdatePost:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 1000
+          minLength: 3
+        state:
+          type: string
+          maxLength: 13
+          minLength: 0
+      required:
+      - message
+      - state
     StepStatus:
       type: object
       properties:

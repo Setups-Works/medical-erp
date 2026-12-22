@@ -3,7 +3,7 @@
  * real API). `proposedHandlers` serve endpoints that only exist in contracts/openapi/proposed/auth.yaml (none right
  * now). Mode "missing" uses only the proposed ones.
  */
-import { fixTargets, publishedCredits } from "./platformSecurity";
+import { fixTargets, publicStatus, publishedCredits } from "./platformSecurity";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@meno/validation";
@@ -8164,6 +8164,7 @@ const salesInvoiceHandlers = [
       hallOfFame: publishedCredits(),
     }),
   ),
+  http.get(`${API}/public/status`, () => HttpResponse.json(publicStatus())),
   http.get(`${API}/public/accessibility`, () =>
     HttpResponse.json({
       standard: "WCAG 2.1",

@@ -766,3 +766,7 @@ export type StockCountOptions = S["StockCountOptions"];
 export type StockCountLine = S["StockCountLine"];
 export type DisclosurePolicy = S["DisclosurePolicy"];
 export type DisclosureCredit = S["DisclosureCredit"];
+export type StatusPage = S["StatusPage"];
+export type StatusPublicNotice = S["StatusPublicNotice"];
+export type StatusNotice = S["StatusNotice"];
+export type StatusUpdate = S["StatusUpdate"];
