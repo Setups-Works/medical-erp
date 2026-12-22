@@ -6479,6 +6479,49 @@ const centralControlHandlers = [
     : denied()))),
 ];
 
+// ---- Custom fields (PLT-30): in memory.
+type CfDef = { id: string; target: string; targetLabel: string; key: string; label: string; type: string; options?: string[]; required: boolean; searchable: boolean; printable: boolean; active: boolean; sortOrder: number; version: number };
+const cfTargets = [{ code: "ITEM", label: "Items" }, { code: "PARTY", label: "Customers and suppliers" }, { code: "SALES_INVOICE", label: "Sales invoices" }];
+const cfDefs: CfDef[] = [];
+const cfValues: Record<string, string> = {};
+const customFieldHandlers = [
+  http.get(`${API}/custom-fields/options`, withAuth(() => HttpResponse.json({ targets: cfTargets, types: ["TEXT", "NUMBER", "DATE", "LIST"], maxChoices: 50, maxTextLength: 500 }))),
+  http.get(`${API}/custom-fields/values`, withAuth(({ request }) => {
+    const u = new URL(request.url);
+    const target = u.searchParams.get("target");
+    const recordId = u.searchParams.get("recordId");
+    return HttpResponse.json({ target, recordId, locked: false, fields: cfDefs.filter((d) => d.target === target && d.active).map((d) => ({ fieldId: d.id, key: d.key, label: d.label, type: d.type, options: d.options, required: d.required, printable: d.printable, value: cfValues[`${d.id}:${recordId}`] })) });
+  })),
+  http.put(`${API}/custom-fields/values`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { target: string; recordId: string; values: Record<string, string> };
+    for (const [fieldId, v] of Object.entries(b.values)) {
+      const d = cfDefs.find((x) => x.id === fieldId);
+      if (d?.required && !v.trim()) return HttpResponse.json({ code: "CUSTOM_FIELD_INVALID", detail: `${d.label} is required.`, field: d.key }, { status: 400 });
+      cfValues[`${fieldId}:${b.recordId}`] = v;
+    }
+    return HttpResponse.json({ target: b.target, recordId: b.recordId, locked: false, fields: [] });
+  })),
+  http.get(`${API}/custom-fields`, withAuth(({ request }) => {
+    const target = new URL(request.url).searchParams.get("target");
+    return HttpResponse.json(cfDefs.filter((d) => !target || d.target === target));
+  })),
+  http.post(`${API}/custom-fields`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as Omit<CfDef, "targetLabel" | "active" | "sortOrder" | "version">;
+    if (cfDefs.some((d) => d.target === b.target && d.key === b.key)) return HttpResponse.json({ code: "CUSTOM_FIELD_KEY_TAKEN", detail: "A field with this key already exists.", field: "key" }, { status: 409 });
+    const row: CfDef = { ...b, targetLabel: cfTargets.find((t) => t.code === b.target)?.label ?? b.target, active: true, sortOrder: cfDefs.length * 10, version: 0 };
+    cfDefs.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.put(`${API}/custom-fields/:id`, withAuth(async ({ params, request }) => {
+    const i = cfDefs.findIndex((d) => d.id === params.id);
+    const cur = cfDefs[i];
+    if (!cur) return HttpResponse.json({ code: "CUSTOM_FIELD_NOT_FOUND", detail: "We couldn’t find that field." }, { status: 404 });
+    const b = (await request.json()) as Partial<CfDef>;
+    cfDefs[i] = { ...cur, ...b, version: cur.version + 1 };
+    return HttpResponse.json(cfDefs[i]);
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15975,6 +16018,7 @@ export const builtHandlers = [
   ...securityPolicyHandlers,
   ...dataResidencyHandlers,
   ...centralControlHandlers,
+  ...customFieldHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

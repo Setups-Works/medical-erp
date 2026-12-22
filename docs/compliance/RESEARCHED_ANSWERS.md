@@ -783,3 +783,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: no statute governs how a chain pushes its masters. Decided: nothing is overridable by an outlet until the business ticks it (the default is central control), a push is refused when nothing changed, and every push and override is audited. GST rules are not relaxed: an outlet override never changes an item's HSN or GST rate (those fields are not in the override catalogue), because the rate is set by notification and must be the same in every outlet of one GSTIN.
 - Source: design decision; CGST Act 2017 s.15 and the rate notifications (the rate follows the supply, not the outlet). Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
+
+## Custom fields on items, parties and documents (PLT-30)
+
+- Answer: no statute prescribes extra fields. Decided: values on a posted document are fixed with it (AGENTS.md rule 6, GST invoices are immutable once issued), so only drafts accept values; a custom field never replaces a mandatory GST invoice field (the GST invoice content is fixed by CGST Rules r.46 and is not configurable here); a printable field prints in addition to them. Fields are switched off, never deleted, so history keeps its meaning.
+- Source: design decision; CGST Rules 2017 r.46 (invoice particulars). Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.

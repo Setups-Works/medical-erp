@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CustomFieldsCard } from "@/features/customFields/components/CustomFieldsCard";
 import { useEffect } from "react";
 import { isApiError, type CustomerDetail } from "@meno/api-client";
 import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "@meno/ui";
@@ -165,6 +166,7 @@ export function CustomerDetailsScreen() {
       <PartyReminderCard id={id} customer={true} />
       <PartyRoleLinkCard id={id} customer={true} />
       {data.type === "CUSTOMER" ? <CustomerHealthCard customerId={id} /> : <SalesSetupCard customerId={id} />}
+      <CustomFieldsCard target="PARTY" recordId={id} />
       <NotBuilt />
     </div>
   );

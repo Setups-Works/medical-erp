@@ -492,3 +492,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Head-office control (PLT-29)
 `/admin/central-control` is `features/centralControl/components/CentralControlScreen.tsx` with four tabs: push to outlets, push log per outlet, override rules (which fields an outlet may change) and outlet overrides (set by an outlet manager, cleared by head office).
+
+## Custom fields (PLT-30)
+`/admin/custom-fields` is `features/customFields/components/CustomFieldsScreen.tsx` (list by place, `FieldSheet` to define or change). `CustomFieldsCard` (target + record id) shows and saves a record's values; it is mounted on the medicine and customer detail screens and renders nothing when no field is defined for that kind of record.

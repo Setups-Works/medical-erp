@@ -49,6 +49,7 @@ export * from "./fraudAlerts";
 export * from "./securityPolicy";
 export * from "./dataExit";
 export * from "./centralControl";
+export * from "./customFields";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";

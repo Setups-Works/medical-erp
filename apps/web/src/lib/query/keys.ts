@@ -403,6 +403,7 @@ export const keys = {
   },
   patientHistory: { all: ["patient-history"] as const, one: (id: string, purpose: string, page: number) => ["patient-history", id, purpose, page] as const },
   licenceRegister: { all: ["licence-register"] as const, own: (status: string) => ["licence-register", "own", status] as const, parties: (filter: Record<string, string | undefined>, page: number) => ["licence-register", "parties", filter, page] as const },
+  customFields: { all: ["custom-fields"] as const, list: (target: string | undefined) => ["custom-fields", "list", target] as const, options: ["custom-fields", "options"] as const, values: (target: string, recordId: string) => ["custom-fields", "values", target, recordId] as const },
   centralControl: { all: ["central-control"] as const, status: ["central-control", "status"] as const, pushes: (entity: string | undefined, branchId: string | undefined, page: number) => ["central-control", "pushes", entity, branchId, page] as const, overrides: (branchId: string | undefined, entity: string | undefined) => ["central-control", "overrides", branchId, entity] as const, records: (entity: string, q: string) => ["central-control", "records", entity, q] as const },
   dataResidency: { all: ["data-residency"] as const, status: ["data-residency", "status"] as const, certificate: (id: string) => ["data-residency", "certificate", id] as const },
   securityPolicy: { all: ["security-policy"] as const, policy: ["security-policy", "policy"] as const, protection: ["security-policy", "protection"] as const },

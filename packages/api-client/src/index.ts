@@ -952,3 +952,9 @@ export type CentralPushPage = S["CentralPushPage"];
 export type CentralPolicyEntity = S["CentralPolicyEntity"];
 export type CentralRecord = S["CentralRecord"];
 export type OutletOverride = S["OutletOverride"];
+
+// Custom fields (PLT-30)
+export type CustomFieldDef = S["CustomFieldDef"];
+export type CustomFieldOptions = S["CustomFieldOptions"];
+export type CustomFieldValue = S["CustomFieldValue"];
+export type CustomFieldValues = S["CustomFieldValues"];
