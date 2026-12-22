@@ -753,3 +753,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: an outside accountant or auditor reading a business's books is ordinary practice; no statute prescribes a format. The business stays responsible for the personal data it lets them see (DPDP Act 2023 s.8), so the access is read-only, time-boxed, scoped to books, GST and reports (no customer, patient or prescription masters) and every view is recorded. Decided: default 90 days, at most 366 days, ended at once on request. All limits are configuration (`meno.identity.accountant-access`).
 - Source: Digital Personal Data Protection Act, 2023, s.8 (general reading, not re-read for this change). Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.
+
+## WhatsApp per-message rates in India (NTF-08)
+
+- Answer: Meta charges per delivered message by category (marketing, utility, authentication; service messages are free or limited-free) since 1 July 2025, in INR for India. Published figures disagree between sources: ₹0.8631 marketing and ₹0.115 utility and authentication (several provider pages), against ₹1.09 and ₹0.145 (one provider page updated for October 2026); the free-service allowance is also reported differently. Decided: no rate is built in; each business enters the per-message rates its provider charges, effective-dated, and the page's cost is an estimate from them (0 and a notice when none is entered). Billing for India accounts moves to INR by 31 December 2026 (Meta documentation).
+- Source: https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing and provider pages (not reconciled). Date 2026-12-24. Confidence C; configuration (rates, cap). Nothing waits on sign-off.

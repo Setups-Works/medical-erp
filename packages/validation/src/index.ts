@@ -42,6 +42,7 @@ export * from "./stockRequest";
 export * from "./exportCentre";
 export * from "./accountantAccess";
 export * from "./printDesign";
+export * from "./whatsappUsage";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";

@@ -471,3 +471,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Print designer (DOC-05)
 `/admin/printing/designer` is `features/printDesigner/components/PrintDesignerScreen.tsx`: field checklist, logo upload, terms, copies and copy names on the left; the preview on the right is the real `InvoiceSheet` on a made-up bill (`sampleBill.ts`), so it never drifts from what prints.
+
+## WhatsApp usage (NTF-08)
+`/admin/integrations/whatsapp/usage` is `features/whatsappUsage/components/WhatsAppUsageScreen.tsx`: tabs Usage (month, totals, cap card with form, by category / branch / template), Templates (list and sheet), Rates (effective-dated form and table), Messages (log with status filter).

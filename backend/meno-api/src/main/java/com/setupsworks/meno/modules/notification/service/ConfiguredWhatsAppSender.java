@@ -18,7 +18,10 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
 
     private final String provider;
 
-    ConfiguredWhatsAppSender(WhatsAppProperties properties) {
+    private final WhatsAppUsageService usage;
+
+    ConfiguredWhatsAppSender(WhatsAppProperties properties, WhatsAppUsageService usage) {
+        this.usage = usage;
         this.provider = properties.provider().trim().toLowerCase(Locale.ROOT);
         if (!provider.equals("none") && !provider.equals("log")) {
             throw new IllegalStateException("meno.whatsapp.provider must be none or log (got '" + provider + "')");
@@ -36,7 +39,19 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
             log.warn("WhatsApp message to {} not sent: meno.whatsapp.provider is none", masked(message.to()));
             return;
         }
-        log.info("[local WhatsApp] to {} ({}): {}", masked(message.to()), message.template(), message.logText());
+        // The month's cap may refuse it (recorded as BLOCKED); a message that goes is recorded with its category and cost (NTF-08).
+        WhatsAppUsageService.Decision decision = usage.admit(message);
+        if (!decision.allowed()) {
+            log.warn("WhatsApp message to {} not sent: the monthly cap was reached", masked(message.to()));
+            return;
+        }
+        try {
+            log.info("[local WhatsApp] to {} ({}): {}", masked(message.to()), message.template(), message.logText());
+            usage.record(message, decision, true, null);
+        } catch (RuntimeException e) {
+            usage.record(message, decision, false, "The provider could not send it.");
+            throw e;
+        }
     }
 
     private static String masked(String to) {

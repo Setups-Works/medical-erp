@@ -568,6 +568,9 @@ tags:
 - description: "Count what is on the shelf against the system, then post the differences\
     \ into the stock ledger."
   name: Stock counts
+- description: "Messages by Meta category, template approval status, cost per branch\
+    \ and month, and the monthly cap with its alert."
+  name: WhatsApp usage
 - description: Link a supplier and a customer that are the same business.
   name: Party role links
 - description: "Cash book, bank book and day book."
@@ -3279,6 +3282,7 @@ paths:
           - LEDGER_ACCOUNT
           - ACCOUNTANT_ACCESS
           - PRINT_DESIGN
+          - WHATSAPP_USAGE
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -3550,6 +3554,7 @@ paths:
           - LEDGER_ACCOUNT
           - ACCOUNTANT_ACCESS
           - PRINT_DESIGN
+          - WHATSAPP_USAGE
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -41361,6 +41366,215 @@ paths:
       summary: Change a warehouse (whole set of values)
       tags:
       - Warehouses
+  /api/v1/whatsapp-usage:
+    get:
+      description: "Needs notification.whatsapp.view. month = YYYY-MM (this month\
+        \ by default, India time). Cost is at the per-message rates the business entered;\
+        \ money is a decimal string."
+      operationId: getWhatsAppUsage
+      parameters:
+      - in: query
+        name: month
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppUsageSummary"
+          description: OK
+      summary: "A month's messages and cost by category, branch and template, with\
+        \ the cap"
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/cap:
+    put:
+      description: "Needs notification.whatsapp.manage. 0 = no cap on that measure.\
+        \ First save: no If-Match; later: If-Match = version."
+      operationId: setWhatsAppCap
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppCapRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppCapState"
+          description: OK
+      summary: Set the monthly cap and the alert percent
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/messages:
+    get:
+      description: "Needs notification.whatsapp.view. Status SENT, FAILED or BLOCKED\
+        \ (cap reached)."
+      operationId: listWhatsAppMessages
+      parameters:
+      - in: query
+        name: month
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppMessagePage"
+          description: OK
+      summary: "The month's messages, newest first (numbers are masked)"
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/rates:
+    get:
+      description: Needs notification.whatsapp.view.
+      operationId: listWhatsAppRates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppRate"
+          description: OK
+      summary: Per-message rates by category and the date they start
+      tags:
+      - WhatsApp usage
+    put:
+      description: Needs notification.whatsapp.manage. A message costs the rate in
+        force on the day it is sent.
+      operationId: setWhatsAppRate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppRateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppRate"
+          description: OK
+      summary: Set a category's per-message rate from a date
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/templates:
+    get:
+      description: Needs notification.whatsapp.view.
+      operationId: listWhatsAppTemplates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppTemplate"
+          description: OK
+      summary: The business's templates and their approval status
+      tags:
+      - WhatsApp usage
+    post:
+      description: Needs notification.whatsapp.manage. The id is made by the client.
+        Repeating it returns the same template.
+      operationId: createWhatsAppTemplate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppTemplateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppTemplate"
+          description: Created
+      summary: Add a template to the list
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/templates/{id}:
+    delete:
+      operationId: deleteWhatsAppTemplate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove a template from the list
+      tags:
+      - WhatsApp usage
+    put:
+      description: Needs notification.whatsapp.manage. If-Match = version.
+      operationId: updateWhatsAppTemplate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppTemplate"
+          description: OK
+      summary: "Change a template's category, status or refusal reason"
+      tags:
+      - WhatsApp usage
   /api/v1/wholesale/invoices/options:
     get:
       operationId: wholesaleInvoiceOptions
@@ -72485,6 +72699,213 @@ components:
         defaultOutWarehouseId:
           type: string
           format: uuid
+    WhatsAppCap:
+      type: object
+      properties:
+        alertPercent:
+          type: integer
+          format: int32
+        monthlyCost:
+          type: string
+        monthlyMessages:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    WhatsAppCapRequest:
+      type: object
+      properties:
+        alertPercent:
+          type: integer
+          format: int32
+        monthlyCost:
+          type: string
+        monthlyMessages:
+          type: integer
+          format: int32
+    WhatsAppCapState:
+      type: object
+      properties:
+        cap:
+          $ref: "#/components/schemas/WhatsAppCap"
+        percentUsed:
+          type: integer
+          format: int32
+        state:
+          type: string
+        usedCost:
+          type: string
+        usedMessages:
+          type: integer
+          format: int64
+    WhatsAppMessage:
+      type: object
+      properties:
+        branch:
+          type: string
+        category:
+          type: string
+        cost:
+          type: string
+        id:
+          type: string
+        reason:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        template:
+          type: string
+        to:
+          type: string
+    WhatsAppMessagePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppMessage"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    WhatsAppOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    WhatsAppRate:
+      type: object
+      properties:
+        category:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        rate:
+          type: string
+    WhatsAppRateRequest:
+      type: object
+      properties:
+        category:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        rate:
+          type: string
+    WhatsAppTemplate:
+      type: object
+      properties:
+        category:
+          type: string
+        id:
+          type: string
+        language:
+          type: string
+        name:
+          type: string
+        rejectionReason:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    WhatsAppTemplateRequest:
+      type: object
+      properties:
+        category:
+          type: string
+        id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        name:
+          type: string
+        rejectionReason:
+          type: string
+        status:
+          type: string
+    WhatsAppUsageSummary:
+      type: object
+      properties:
+        blocked:
+          type: integer
+          format: int64
+        byBranch:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppUsageTotal"
+        byCategory:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppUsageTotal"
+        byTemplate:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppUsageTotal"
+        canManage:
+          type: boolean
+        cap:
+          $ref: "#/components/schemas/WhatsAppCapState"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppOption"
+        cost:
+          type: string
+        failed:
+          type: integer
+          format: int64
+        messages:
+          type: integer
+          format: int64
+        month:
+          type: string
+        providerOn:
+          type: boolean
+        ratesMissing:
+          type: boolean
+        sent:
+          type: integer
+          format: int64
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppOption"
+    WhatsAppUsageTotal:
+      type: object
+      properties:
+        cost:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        messages:
+          type: integer
+          format: int64
+        sent:
+          type: integer
+          format: int64
     WholesaleAgeingBucket:
       type: object
       properties:

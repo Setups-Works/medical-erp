@@ -6183,6 +6183,72 @@ const printDesignHandlers = [
   })),
 ];
 
+// ---- WhatsApp usage and cost (NTF-08): in memory; two made-up messages so the tables have rows.
+type MockWaTemplate = { id: string; name: string; language: string; category: string; status: string; rejectionReason?: string; updatedAt: string; version: number };
+const waTemplates: MockWaTemplate[] = [];
+const waRates: { category: string; effectiveFrom: string; rate: string }[] = [];
+let waCap = { monthlyMessages: 0, monthlyCost: "0.00", alertPercent: 80, version: undefined as number | undefined };
+const WA_CATEGORIES = [{ code: "AUTHENTICATION", label: "Authentication" }, { code: "MARKETING", label: "Marketing" }, { code: "SERVICE", label: "Service" }, { code: "UTILITY", label: "Utility" }];
+const WA_STATUSES = ["APPROVED", "DRAFT", "PAUSED", "PENDING", "REJECTED"].map((code) => ({ code, label: code }));
+const waMessages = [
+  { id: "m1", branch: "Main shop", template: "invoice_ready", category: "UTILITY", to: "******3210", status: "SENT", cost: "0.12", sentAt: new Date().toISOString() },
+  { id: "m2", branch: "No branch", template: "promo_offer", category: "MARKETING", to: "******1111", status: "SENT", cost: "0.86", sentAt: new Date().toISOString() },
+];
+const whatsappUsageHandlers = [
+  http.get(`${API}/whatsapp-usage/messages`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json({ items: waMessages, page: 0, size: 25, totalItems: waMessages.length, totalPages: 1 }) : denied()))),
+  http.get(`${API}/whatsapp-usage/templates`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json(waTemplates) : denied()))),
+  http.post(`${API}/whatsapp-usage/templates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const b = (await request.json()) as Omit<MockWaTemplate, "updatedAt" | "version">;
+    const found = waTemplates.find((t) => t.id === b.id);
+    if (found) return HttpResponse.json(found, { status: 201 });
+    if (waTemplates.some((t) => t.name === b.name && t.language === b.language)) return problem(409, "WHATSAPP_TEMPLATE_EXISTS", "This template name and language is already on the list.");
+    const t = { ...b, updatedAt: new Date().toISOString(), version: 0 };
+    waTemplates.push(t);
+    return HttpResponse.json(t, { status: 201 });
+  })),
+  http.put(`${API}/whatsapp-usage/templates/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const t = waTemplates.find((x) => x.id === params.id);
+    if (!t) return problem(404, "WHATSAPP_TEMPLATE_NOT_FOUND", "We couldn’t find that template.");
+    const b = (await request.json()) as Partial<MockWaTemplate>;
+    Object.assign(t, { category: b.category ?? t.category, status: b.status ?? t.status, rejectionReason: b.rejectionReason, version: t.version + 1 });
+    return HttpResponse.json(t);
+  })),
+  http.delete(`${API}/whatsapp-usage/templates/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const i = waTemplates.findIndex((x) => x.id === params.id);
+    if (i < 0) return problem(404, "WHATSAPP_TEMPLATE_NOT_FOUND", "We couldn’t find that template.");
+    waTemplates.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/whatsapp-usage/rates`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json(waRates) : denied()))),
+  http.put(`${API}/whatsapp-usage/rates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const b = (await request.json()) as { category: string; rate: string; effectiveFrom: string };
+    const i = waRates.findIndex((r) => r.category === b.category && r.effectiveFrom === b.effectiveFrom);
+    const row = { category: b.category, effectiveFrom: b.effectiveFrom, rate: Number(b.rate).toFixed(4) };
+    if (i >= 0) waRates[i] = row; else waRates.push(row);
+    return HttpResponse.json(waRates);
+  })),
+  http.put(`${API}/whatsapp-usage/cap`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const b = (await request.json()) as { monthlyMessages: number; monthlyCost: string; alertPercent: number };
+    waCap = { monthlyMessages: b.monthlyMessages, monthlyCost: Number(b.monthlyCost).toFixed(2), alertPercent: b.alertPercent, version: (waCap.version ?? -1) + 1 };
+    return HttpResponse.json({ cap: waCap, usedMessages: 2, usedCost: "0.98", percentUsed: b.monthlyMessages ? Math.floor((2 * 100) / b.monthlyMessages) : 0, state: b.monthlyMessages ? "OK" : "NONE" });
+  })),
+  http.get(`${API}/whatsapp-usage`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.view")) return denied();
+    const month = new URL(request.url).searchParams.get("month") || new Date().toISOString().slice(0, 7);
+    const pct = waCap.monthlyMessages ? Math.floor((2 * 100) / waCap.monthlyMessages) : 0;
+    return HttpResponse.json({ month, providerOn: true, messages: 2, sent: 2, failed: 0, blocked: 0, cost: "0.98", ratesMissing: waRates.length === 0,
+      byCategory: [{ key: "MARKETING", label: "MARKETING", messages: 1, sent: 1, cost: "0.86" }, { key: "UTILITY", label: "UTILITY", messages: 1, sent: 1, cost: "0.12" }],
+      byBranch: [{ key: "", label: "No branch", messages: 1, sent: 1, cost: "0.86" }, { key: "b1", label: "Main shop", messages: 1, sent: 1, cost: "0.12" }],
+      byTemplate: [{ key: "invoice_ready", label: "invoice_ready", messages: 1, sent: 1, cost: "0.12" }, { key: "promo_offer", label: "promo_offer", messages: 1, sent: 1, cost: "0.86" }],
+      cap: { cap: waCap, usedMessages: 2, usedCost: "0.98", percentUsed: pct, state: waCap.monthlyMessages ? "OK" : "NONE" }, categories: WA_CATEGORIES, statuses: WA_STATUSES, canManage: permissionsOf(user).includes("notification.whatsapp.manage") });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15672,6 +15738,7 @@ export const builtHandlers = [
   ...exportCentreHandlers,
   ...accountantAccessHandlers,
   ...printDesignHandlers,
+  ...whatsappUsageHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

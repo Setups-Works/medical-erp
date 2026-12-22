@@ -9,5 +9,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * here once an account exists, like SMS (INT-02).
  */
 @ConfigurationProperties("meno.whatsapp")
-public record WhatsAppProperties(@DefaultValue("none") String provider) {
+public record WhatsAppProperties(@DefaultValue("none") String provider, @DefaultValue("UTILITY") String defaultCategory) {
 }

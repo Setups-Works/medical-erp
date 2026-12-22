@@ -133,6 +133,7 @@ public enum AuditEntity {
     LEDGER_ACCOUNT("Ledger account"),
     ACCOUNTANT_ACCESS("Accountant access"),
     PRINT_DESIGN("Print design"),
+    WHATSAPP_USAGE("WhatsApp usage"),
     EXPORT_JOB("Export"),
     EXPORT_SCHEDULE("Export schedule"),
     REPORT("Report");
