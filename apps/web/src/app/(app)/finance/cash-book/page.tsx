@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { CashBookScreen } from "@/features/finance/components/CashBookScreen";
+import { CashBankBookScreen } from "@/features/finance/components/CashBankBookScreen";
 
 export const metadata: Metadata = { title: "Cash book" };
 
@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Cash book" };
 export default function Page() {
   return (
     <Suspense>
-      <CashBookScreen />
+      <CashBankBookScreen />
     </Suspense>
   );
 }

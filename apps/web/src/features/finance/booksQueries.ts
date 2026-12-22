@@ -29,14 +29,6 @@ export const useLedgerBook = (id: string, from: string, to: string) =>
     enabled: id !== "",
   });
 
-/** The cash book (book CASH) or bank book (BANK), day by day (ACC-06); an empty ledgerId is every ledger of the book. */
-export const useCashBook = (book: string, ledgerId: string, from: string, to: string) =>
-  useQuery({
-    queryKey: keys.books.cashBook(book, ledgerId, from, to),
-    queryFn: () => api.get("/api/v1/accounting/cash-book", { query: { book, ledgerId: ledgerId || undefined, from: from || undefined, to: to || undefined } }),
-    placeholderData: keepPreviousData,
-  });
-
 export const useTrialBalance = (asOn: string) =>
   useQuery({ queryKey: keys.books.trial(asOn), queryFn: () => api.get("/api/v1/accounting/trial-balance", { query: { asOn: asOn || undefined } }) });
 

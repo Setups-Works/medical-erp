@@ -74,24 +74,6 @@ public class BooksService {
             Balance opening, List<EntryView> entries, Balance closing, boolean truncated) {
     }
 
-    public record MoneyLedger(UUID id, String code, String name) {
-    }
-
-    /** One line of the cash or bank book: money in ({@code receipt}) or out ({@code payment}), and who it was with. */
-    public record MoneyEntry(UUID voucherId, String voucherType, String narration, String sourceType, UUID sourceId,
-            UUID ledgerId, String ledgerName, String particulars, String receipt, String payment) {
-    }
-
-    /** One day: what the book stood at that morning, what came in and went out, and what it stood at that night. */
-    public record MoneyDay(LocalDate date, Balance opening, String receipts, String payments, Balance closing,
-            List<MoneyEntry> entries) {
-    }
-
-    public record CashBook(String book, UUID ledgerId, List<MoneyLedger> ledgers, LocalDate from, LocalDate to,
-            Balance opening, List<MoneyDay> days, String totalReceipts, String totalPayments, Balance closing,
-            boolean truncated) {
-    }
-
     public record VoucherLine(int lineNo, UUID ledgerId, String ledgerCode, String ledgerName, String debit, String credit) {
     }
 
@@ -189,74 +171,6 @@ public class BooksService {
                     "CR".equals(r.side()) ? money(r.amount()) : null, balance(running)));
         }
         return new LedgerBook(ledger.id(), ledger.code(), ledger.name(), ledger.kind(), start, end, opening, out,
-                balance(running), rows.size() >= 2000);
-    }
-
-    /**
-     * The cash book (ACC-06, {@code book} = CASH) or bank book ({@code BANK}): every receipt and payment on the money
-     * ledgers of that group, day by day, with the opening and closing of each day. A ledger id narrows it to one
-     * ledger (the petty cash, one bank account). Days with no entries are left out; the opening of a day is the
-     * closing of the one before it.
-     */
-    @Transactional(readOnly = true)
-    public CashBook cashBook(String book, UUID ledgerId, LocalDate from, LocalDate to) {
-        permissions.require(VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        String group = "CASH".equals(book) ? "CASH_IN_HAND" : "BANK".equals(book) ? "BANK_ACCOUNTS" : null;
-        if (group == null) {
-            throw bad("ACCOUNTING_BOOK_INVALID", "Choose the cash book or the bank book.", "book");
-        }
-        LocalDate end = to == null ? today() : to;
-        LocalDate start = from == null ? end.withDayOfMonth(1) : from;
-        if (start.isAfter(end)) {
-            throw bad("ACCOUNTING_RANGE_INVALID", "The From date must be on or before the To date.", "from");
-        }
-        if (start.plusDays(3660).isBefore(end)) {
-            throw bad("ACCOUNTING_RANGE_INVALID", "Choose a period of up to ten years.", "to");
-        }
-        List<BooksQueries.MoneyLedgerRow> all = queries.moneyLedgers(tenantId, group);
-        List<BooksQueries.MoneyLedgerRow> chosen = ledgerId == null ? all
-                : all.stream().filter(l -> l.id().equals(ledgerId)).toList();
-        if (ledgerId != null && chosen.isEmpty()) {
-            throw new MenoException(HttpStatus.NOT_FOUND, "ACCOUNTING_LEDGER_NOT_FOUND", "This ledger isn't part of this book.");
-        }
-        List<MoneyLedger> ledgers = all.stream().map(l -> new MoneyLedger(l.id(), l.code(), l.name())).toList();
-        if (chosen.isEmpty()) {
-            return new CashBook(book, ledgerId, ledgers, start, end, balance(BigDecimal.ZERO), List.of(), "0.00", "0.00",
-                    balance(BigDecimal.ZERO), false);
-        }
-        List<UUID> ids = chosen.stream().map(BooksQueries.MoneyLedgerRow::id).toList();
-        BigDecimal running = BigDecimal.ZERO;
-        for (UUID id : ids) {
-            running = running.add(queries.balanceBefore(tenantId, id, start));
-        }
-        BigDecimal opening = running;
-        List<BooksQueries.MoneyEntryRow> rows = queries.moneyEntries(tenantId, ids, start, end);
-        List<MoneyDay> days = new ArrayList<>();
-        BigDecimal totalIn = BigDecimal.ZERO;
-        BigDecimal totalOut = BigDecimal.ZERO;
-        int i = 0;
-        while (i < rows.size()) {
-            LocalDate day = rows.get(i).date();
-            BigDecimal dayOpening = running;
-            BigDecimal in = BigDecimal.ZERO;
-            BigDecimal out = BigDecimal.ZERO;
-            List<MoneyEntry> entries = new ArrayList<>();
-            for (; i < rows.size() && rows.get(i).date().equals(day); i++) {
-                BooksQueries.MoneyEntryRow r = rows.get(i);
-                boolean receipt = "DR".equals(r.side());
-                in = receipt ? in.add(r.amount()) : in;
-                out = receipt ? out : out.add(r.amount());
-                entries.add(new MoneyEntry(r.voucherId(), r.voucherType(), r.narration(), r.sourceType(), r.sourceId(),
-                        r.ledgerId(), r.ledgerName(), r.particulars(), receipt ? money(r.amount()) : null,
-                        receipt ? null : money(r.amount())));
-            }
-            running = dayOpening.add(in).subtract(out);
-            totalIn = totalIn.add(in);
-            totalOut = totalOut.add(out);
-            days.add(new MoneyDay(day, balance(dayOpening), money(in), money(out), balance(running), entries));
-        }
-        return new CashBook(book, ledgerId, ledgers, start, end, balance(opening), days, money(totalIn), money(totalOut),
                 balance(running), rows.size() >= 2000);
     }
 

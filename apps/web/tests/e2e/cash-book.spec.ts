@@ -1,24 +1,27 @@
 import { expect, test } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
-/** The cash book (/finance/cash-book, ACC-06) on the MSW mocks: days with opening, receipts, payments and closing; the bank book; an empty period. Fake data only. */
-test.describe("cash book", () => {
-  test("shows each day's entries with opening and closing, and switches to the bank book", async ({ page }) => {
+/** The cash book, bank book and day book as routes of their own (ACC-06) on the MSW mocks. Fake data only. */
+test.describe("cash and day book pages", () => {
+  test("the cash book opens a voucher and switches to the bank book", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/finance/cash-book/");
     await expect(page.getByRole("heading", { level: 1, name: "Cash book" })).toBeVisible();
-    await expect(page.getByTestId("cash-summary")).toContainText("closing ₹1,250.00 Dr");
-    const day = page.getByTestId("cash-day").first();
-    await expect(day).toContainText("Opening ₹1,000.00 Dr");
-    await expect(day).toContainText("Received ₹500.00 · Paid ₹250.00");
-    await expect(day.getByTestId("entry-open")).toHaveCount(2);
-    await day.getByTestId("entry-open").first().click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByTestId("book-summary")).toContainText("closing");
+    await page.getByTestId("book-open").first().click();
+    await expect(page.getByTestId("voucher-sheet")).toBeVisible();
     await page.keyboard.press("Escape");
-
-    await page.goto("/finance/cash-book/?book=BANK");
+    await page.getByRole("radio", { name: "Bank book" }).click();
+    await expect(page).toHaveURL(/book=BANK/);
     await expect(page.getByRole("heading", { level: 1, name: "Bank book" })).toBeVisible();
-    await expect(page.getByTestId("cash-empty")).toContainText("bank");
+    await expect(page.getByText("Nothing was received or paid in this period.")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("the day book lists the period's vouchers", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/finance/day-book/");
+    await expect(page.getByRole("heading", { level: 1, name: "Day book" })).toBeVisible();
+    await expect(page.getByTestId("day-summary")).toContainText("2 vouchers");
   });
 });

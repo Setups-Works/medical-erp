@@ -402,7 +402,7 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 ## Posting rules (ACX-17)
 `/finance/posting-rules` is `features/finance/components/PostingRulesScreen.tsx`: per event the parts of the voucher with the ledger in force (Default / Yours), coming rules (removable) and history; "Change" opens a sheet (ledger of an allowed kind, start day today or later; Zod in `packages/validation/src/postingRules.ts`). Needs `accounting.posting.view`; changing needs `accounting.posting.manage`.
 
-## Cash book (ACC-06)
-`/finance/cash-book` is `features/finance/components/CashBookScreen.tsx` on `GET /accounting/cash-book` (`useCashBook`): one card per day (opening, entries, received / paid, closing), the book (`?book=BANK` for the bank book), ledger and date filters; an entry opens `VoucherSheet`. Needs `accounting.books.view` (`BooksGate`).
 ## Cash book, bank book, day book (ACC-06)
 `/finance/ledger` (`GeneralLedgerScreen`) has four views (`?book=cash|bank|day`): the ledger statement (printable), `MoneyBookView` (cash and bank) and `DayBookView`; each entry or voucher opens `VoucherSheet`.
+
+`/finance/cash-book` (`?book=BANK` for the bank book) and `/finance/day-book` are their own routes (nav entry "Cash & Bank", `G B`) over the same `MoneyBookView` and `DayBookView`.

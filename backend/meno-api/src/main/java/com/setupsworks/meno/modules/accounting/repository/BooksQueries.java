@@ -41,13 +41,6 @@ public class BooksQueries {
     public record VoucherLineRow(int lineNo, UUID ledgerId, String ledgerCode, String ledgerName, String side, BigDecimal amount) {
     }
 
-    public record MoneyLedgerRow(UUID id, String code, String name) {
-    }
-
-    public record MoneyEntryRow(LocalDate date, UUID voucherId, String voucherType, String narration, String sourceType,
-            UUID sourceId, UUID ledgerId, String ledgerName, String particulars, String side, BigDecimal amount) {
-    }
-
     private final NamedParameterJdbcTemplate jdbc;
 
     BooksQueries(NamedParameterJdbcTemplate jdbc) {
@@ -125,44 +118,6 @@ public class BooksQueries {
                   from ledger_account a where a.tenant_id = :tenantId and a.id = :ledger""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("ledger", ledgerId)
                         .addValue("before", Date.valueOf(before)), BigDecimal.class);
-    }
-
-    /**
-     * The ledgers of one book: those under the system group (and its sub-groups) given by {@code groupCode}
-     * (CASH_IN_HAND for the cash book, BANK_ACCOUNTS for the bank book), by name.
-     */
-    public List<MoneyLedgerRow> moneyLedgers(UUID tenantId, String groupCode) {
-        return jdbc.query("""
-                with recursive g as (
-                    select id from ledger_group where tenant_id = :tenantId and system_code = :groupCode
-                    union
-                    select c.id from ledger_group c join g on c.parent_id = g.id where c.tenant_id = :tenantId)
-                select a.id, a.code, a.name from ledger_account a
-                 where a.tenant_id = :tenantId and a.group_id in (select id from g)
-                 order by lower(a.name), a.id""",
-                new MapSqlParameterSource("tenantId", tenantId).addValue("groupCode", groupCode),
-                (rs, n) -> new MoneyLedgerRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)));
-    }
-
-    /** Every entry on the given ledgers between two dates, oldest first, with the other ledgers of its voucher as particulars. */
-    public List<MoneyEntryRow> moneyEntries(UUID tenantId, List<UUID> ledgerIds, LocalDate from, LocalDate to) {
-        return jdbc.query("""
-                select v.voucher_date, v.id, v.voucher_type, v.narration, v.source_type, v.source_id, a.id as ledger_id,
-                       a.name as ledger_name, e.side, e.amount,
-                       (select string_agg(distinct a2.name, ', ') from voucher_entry e2
-                          join ledger_account a2 on a2.tenant_id = e2.tenant_id and a2.id = e2.ledger_id
-                         where e2.tenant_id = v.tenant_id and e2.voucher_id = v.id and e2.ledger_id <> e.ledger_id) as particulars
-                  from voucher_entry e
-                  join voucher v on v.tenant_id = e.tenant_id and v.id = e.voucher_id
-                  join ledger_account a on a.tenant_id = e.tenant_id and a.id = e.ledger_id
-                 where e.tenant_id = :tenantId and e.ledger_id in (:ids) and v.voucher_date between :from and :to
-                 order by v.voucher_date, v.id, e.line_no limit 2000""",
-                new MapSqlParameterSource("tenantId", tenantId).addValue("ids", ledgerIds)
-                        .addValue("from", Date.valueOf(from)).addValue("to", Date.valueOf(to)),
-                (rs, n) -> new MoneyEntryRow(rs.getObject("voucher_date", LocalDate.class), rs.getObject("id", UUID.class),
-                        rs.getString("voucher_type"), rs.getString("narration"), rs.getString("source_type"),
-                        rs.getObject("source_id", UUID.class), rs.getObject("ledger_id", UUID.class),
-                        rs.getString("ledger_name"), rs.getString("particulars"), rs.getString("side"), rs.getBigDecimal("amount")));
     }
 
     public boolean codeTaken(UUID tenantId, String code) {

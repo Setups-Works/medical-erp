@@ -8268,19 +8268,6 @@ const booksHandlers = [
     return HttpResponse.json({ id: l.id, code: l.code, name: l.name, kind: l.kind, from: "2026-12-01", to: "2026-12-18", opening: { amount: "0.00", side: null }, truncated: false, closing: l.balance,
       entries: [{ date: "2026-12-18", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", debit: cr ? null : (l.balance as { amount: string }).amount, credit: cr ? "1008.00" : null, running: l.balance }] });
   })),
-  http.get(`${API}/accounting/cash-book`, withAuth(({ user, request }) => {
-    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
-    const u = new URL(request.url);
-    const book = u.searchParams.get("book") ?? "CASH";
-    if (book !== "CASH" && book !== "BANK") return problem(400, "ACCOUNTING_BOOK_INVALID", "Choose the cash book or the bank book.");
-    const ledgers = book === "BANK" ? [{ id: "00000000-0000-4000-8000-0000000000b1", code: "BANK_DEFAULT", name: "Bank Account" }] : [{ id: "00000000-0000-4000-8000-0000000000a1", code: "CASH", name: "Cash" }, { id: "00000000-0000-4000-8000-0000000000a2", code: "PETTY_CASH", name: "Petty Cash" }];
-    const base = { book, ledgers, from: u.searchParams.get("from") ?? "2026-12-01", to: u.searchParams.get("to") ?? "2026-12-18", truncated: false };
-    if (u.searchParams.get("empty") === "1" || book === "BANK") return HttpResponse.json({ ...base, ledgerId: null, opening: { amount: "0.00", side: null }, days: [], totalReceipts: "0.00", totalPayments: "0.00", closing: { amount: "0.00", side: null } });
-    return HttpResponse.json({ ...base, ledgerId: null, opening: { amount: "1000.00", side: "DR" }, totalReceipts: "500.00", totalPayments: "250.00", closing: { amount: "1250.00", side: "DR" },
-      days: [{ date: "2026-12-18", opening: { amount: "1000.00", side: "DR" }, receipts: "500.00", payments: "250.00", closing: { amount: "1250.00", side: "DR" },
-        entries: [{ voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "SALES", narration: "Cash sale", sourceType: "SALES_INVOICE", ledgerId: "00000000-0000-4000-8000-0000000000a1", ledgerName: "Cash", particulars: "Sales", receipt: "500.00" },
-          { voucherId: "00000000-0000-4000-8000-0000000000d2", voucherType: "EXPENSE", narration: "Courier", sourceType: "CASH_ENTRY", ledgerId: "00000000-0000-4000-8000-0000000000a1", ledgerName: "Cash", particulars: "Postage", payment: "250.00" }] }] });
-  })),
   http.get(`${API}/accounting/vouchers/:id`, withAuth(({ user, params }) => {
     if (!permissionsOf(user).includes("accounting.books.view")) return denied();
     if (params.id !== "00000000-0000-4000-8000-0000000000d1") return problem(404, "ACCOUNTING_VOUCHER_NOT_FOUND", "This voucher doesn't exist.");
