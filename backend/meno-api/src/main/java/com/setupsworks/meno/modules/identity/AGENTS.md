@@ -56,3 +56,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Built: alert recipients (NTF-05, 18-12-2026)
 `AlertRecipientsService` implements `notification.api.AlertRecipients` (active holders of a permission), so modules that identity depends on, like tenancy, can address alerts without a module cycle.
+
+## Accountant (CA) access (PLT-27, `/admin/accountant-access`, 24-12-2026, `V202612241600`)
+- The owner invites an outside accountant by email (`AccountantAccessService.invite`, `identity.accountant.manage`): an ordinary invitation made through `InvitationService.inviteExternal` (role `EXTERNAL_ACCOUNTANT`, every branch, no plan seat, not on the Team step) plus an `accountant_access` row with the last day (end of that day, India time; default 90, at most 366 days: `meno.identity.accountant-access.*`).
+- `security/AccountantAccessFilter` (after the support filter): a token with that role may only GET/HEAD (else 403 `ACCOUNTANT_READ_ONLY`; `/api/v1/auth/` passes) and every call goes through `accountant_access_record()` which checks the access (not revoked, before the last day) and writes the append-only `accountant_view` row (method and path, never the query string); otherwise 403 `ACCOUNTANT_ACCESS_ENDED`. Ending or the last day passing stops the very next call.
+- Read-only scope = the role's permissions (views and exports of books, GST, reports; no master, sales or settings). Endpoints: `GET/POST /api/v1/accountant-access`, `/options`, `PUT /{id}` (If-Match, last day), `POST /{id}/revoke` (If-Match), `/{id}/resend`, `GET /{id}/views`. Every change is audited (`ACCOUNTANT_ACCESS`).
+- Not built: narrowing an accountant to some branches or one company (every branch today), an email to the owner when the access is about to end, a sign-in that expires the refresh token (the filter makes the token useless at once).

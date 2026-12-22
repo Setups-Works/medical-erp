@@ -403,6 +403,7 @@ export const keys = {
   },
   patientHistory: { all: ["patient-history"] as const, one: (id: string, purpose: string, page: number) => ["patient-history", id, purpose, page] as const },
   licenceRegister: { all: ["licence-register"] as const, own: (status: string) => ["licence-register", "own", status] as const, parties: (filter: Record<string, string | undefined>, page: number) => ["licence-register", "parties", filter, page] as const },
+  accountantAccess: { all: ["accountant-access"] as const, options: ["accountant-access", "options"] as const, list: (page: number) => ["accountant-access", "list", page] as const, views: (id: string, page: number) => ["accountant-access", "views", id, page] as const },
   exportCentre: { all: ["export-centre"] as const, options: ["export-centre", "options"] as const, fields: ["export-centre", "fields"] as const, schedules: ["export-centre", "schedules"] as const, jobs: (filter: Record<string, string | undefined>, page: number) => ["export-centre", "jobs", filter, page] as const },
   stockRequests: { all: ["stock-requests"] as const, options: ["stock-requests", "options"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["stock-requests", "list", filter, page] as const },
   sms: { all: ["sms"] as const },

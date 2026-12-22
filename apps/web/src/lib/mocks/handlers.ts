@@ -6113,6 +6113,45 @@ const exportCentreHandlers = [
   })),
 ];
 
+// ---- Accountant (CA) access (PLT-27): in memory; status follows the dates.
+type MockAccountant = { id: string; fullName: string; email: string; status: string; endsAt: string; endsOn: string; invitedAt: string; note?: string; views: number; canResend: boolean; canExtend: boolean; canRevoke: boolean; version: number; lastViewAt?: string };
+const accountants: MockAccountant[] = [];
+const accountantAccessHandlers = [
+  http.get(`${API}/accountant-access/options`, withAuth(({ user }) => (permissionsOf(user).includes("identity.accountant.view") ? HttpResponse.json({ defaultDays: 90, maxDays: 366, emailReady: true, canManage: permissionsOf(user).includes("identity.accountant.manage"), scope: [{ code: "accounting.books.view", description: "See the books of account" }, { code: "reporting.sales.view", description: "See sales reports" }] }) : denied()))),
+  http.get(`${API}/accountant-access/:id/views`, withAuth(({ user }) => (permissionsOf(user).includes("identity.accountant.view") ? HttpResponse.json({ items: [{ id: "v1", at: new Date().toISOString(), method: "GET", path: "/api/v1/reports/sales/register" }], page: 0, size: 25, totalItems: 1, totalPages: 1 }) : denied()))),
+  http.get(`${API}/accountant-access`, withAuth(({ user }) => (permissionsOf(user).includes("identity.accountant.view") ? HttpResponse.json({ items: accountants.slice().reverse(), page: 0, size: 25, totalItems: accountants.length, totalPages: accountants.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/accountant-access`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const b = (await request.json()) as { id: string; fullName: string; email: string; endsOn: string; note?: string };
+    const found = accountants.find((a) => a.id === b.id);
+    if (found) return HttpResponse.json(found, { status: 201 });
+    if (accountants.some((a) => a.email === b.email && a.status !== "REVOKED")) return problem(409, "ACCOUNTANT_ACCESS_EXISTS", "This accountant already has access. Extend it instead.");
+    const a: MockAccountant = { id: b.id, fullName: b.fullName, email: b.email, status: "INVITED", endsAt: `${b.endsOn}T18:30:00Z`, endsOn: b.endsOn, invitedAt: new Date().toISOString(), note: b.note, views: 0, canResend: true, canExtend: true, canRevoke: true, version: 0 };
+    accountants.push(a);
+    return HttpResponse.json(a, { status: 201 });
+  })),
+  http.put(`${API}/accountant-access/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const a = accountants.find((x) => x.id === params.id);
+    if (!a) return problem(404, "ACCOUNTANT_ACCESS_NOT_FOUND", "We couldn’t find that accountant.");
+    const b = (await request.json()) as { endsOn: string };
+    Object.assign(a, { endsOn: b.endsOn, endsAt: `${b.endsOn}T18:30:00Z`, version: a.version + 1 });
+    return HttpResponse.json(a);
+  })),
+  http.post(`${API}/accountant-access/:id/revoke`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const a = accountants.find((x) => x.id === params.id);
+    if (!a) return problem(404, "ACCOUNTANT_ACCESS_NOT_FOUND", "We couldn’t find that accountant.");
+    Object.assign(a, { status: "REVOKED", canResend: false, canExtend: false, canRevoke: false, version: a.version + 1 });
+    return HttpResponse.json(a);
+  })),
+  http.post(`${API}/accountant-access/:id/resend`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const a = accountants.find((x) => x.id === params.id);
+    return a ? HttpResponse.json(a) : problem(404, "ACCOUNTANT_ACCESS_NOT_FOUND", "We couldn’t find that accountant.");
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15600,6 +15639,7 @@ export const builtHandlers = [
   ...staffPerformanceHandlers,
   ...salesmanReportHandlers,
   ...exportCentreHandlers,
+  ...accountantAccessHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

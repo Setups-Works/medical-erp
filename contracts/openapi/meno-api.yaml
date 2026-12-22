@@ -347,6 +347,9 @@ tags:
   name: Prescription gate
 - description: GST field checks of invoices and the masters they depend on.
   name: Invoice validation
+- description: "Invite an outside accountant to see the books, GST and reports read-only\
+    \ until a chosen day; every view is recorded."
+  name: Accountant access
 - description: "Claims a customer or retailer makes for short supply, damaged goods\
     \ or a rate difference, tracked until they are resolved by a credit note. A claim\
     \ is a record: it moves no stock and posts no credit note. Status: OPEN, RESOLVED,\
@@ -583,6 +586,184 @@ tags:
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
 paths:
+  /api/v1/accountant-access:
+    get:
+      description: "Needs identity.accountant.view. Status: INVITED, INVITE_EXPIRED,\
+        \ ACTIVE, ENDED (last day passed) or REVOKED."
+      operationId: listAccountantAccess
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccessPage"
+          description: OK
+      summary: "Outside accountants, newest first"
+      tags:
+      - Accountant access
+    post:
+      description: "Needs identity.accountant.manage. The id is made by the client:\
+        \ repeating the call returns the same access. The invitation goes by email."
+      operationId: inviteAccountant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteAccountantRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccess"
+          description: Created
+      summary: Invite an outside accountant
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/options:
+    get:
+      description: Needs identity.accountant.view. The scope is the list of view and
+        export permissions the accountant role holds.
+      operationId: getAccountantAccessOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccessOptions"
+          description: OK
+      summary: Limits and what an accountant can see
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/{id}:
+    put:
+      description: Needs identity.accountant.manage. If-Match = version.
+      operationId: extendAccountantAccess
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtendAccountantRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccess"
+          description: OK
+      summary: Change the last day of access
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/{id}/resend:
+    post:
+      description: Needs identity.accountant.manage. Only while the invitation is
+        not accepted.
+      operationId: resendAccountantInvitation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccess"
+          description: OK
+      summary: Send the invitation again
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/{id}/revoke:
+    post:
+      description: Needs identity.accountant.manage. The next call the accountant
+        makes is refused. If-Match = version.
+      operationId: revokeAccountantAccess
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccess"
+          description: OK
+      summary: End an accountant's access now
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/{id}/views:
+    get:
+      description: "Needs identity.accountant.view. Every call the accountant made\
+        \ (method and path), newest first."
+      operationId: listAccountantViews
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantViewPage"
+          description: OK
+      summary: What the accountant looked at
+      tags:
+      - Accountant access
   /api/v1/accounting/bank-book:
     get:
       description: Needs accounting.books.view. Ledgers under the Bank accounts group.
@@ -3094,6 +3275,7 @@ paths:
           - EWAY_BILL
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
+          - ACCOUNTANT_ACCESS
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -3363,6 +3545,7 @@ paths:
           - EWAY_BILL
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
+          - ACCOUNTANT_ACCESS
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -41311,6 +41494,123 @@ components:
       - fullName
       - mobile
       - password
+    AccountantAccess:
+      type: object
+      properties:
+        acceptedAt:
+          type: string
+          format: date-time
+        canExtend:
+          type: boolean
+        canResend:
+          type: boolean
+        canRevoke:
+          type: boolean
+        email:
+          type: string
+        endsAt:
+          type: string
+          format: date-time
+        endsOn:
+          type: string
+          format: date
+        fullName:
+          type: string
+        id:
+          type: string
+        inviteExpiresAt:
+          type: string
+          format: date-time
+        invitedAt:
+          type: string
+          format: date-time
+        lastViewAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+        views:
+          type: integer
+          format: int64
+    AccountantAccessOptions:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        defaultDays:
+          type: integer
+          format: int32
+        emailReady:
+          type: boolean
+        maxDays:
+          type: integer
+          format: int32
+        scope:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountantScope"
+    AccountantAccessPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountantAccess"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    AccountantScope:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+    AccountantView:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        id:
+          type: string
+        method:
+          type: string
+        path:
+          type: string
+    AccountantViewPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountantView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     ActivateLicenseRequest:
       type: object
       properties:
@@ -51120,6 +51420,12 @@ components:
           type: array
           items:
             type: string
+    ExtendAccountantRequest:
+      type: object
+      properties:
+        endsOn:
+          type: string
+          format: date
     FastMovingClassTotal:
       type: object
       properties:
@@ -54434,6 +54740,21 @@ components:
       - invitedByName
       - minPasswordLength
       - roleName
+    InviteAccountantRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        endsOn:
+          type: string
+          format: date
+        fullName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
     InvoiceChargeRequest:
       type: object
       properties:
