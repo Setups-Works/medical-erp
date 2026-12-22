@@ -3116,6 +3116,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delivery-challans/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shipment tracking: where every challan stands and for how long
+         * @description Needs sales.challan.view. stage PACKED (waiting to leave), DISPATCHED (in transit), DELIVERED, or OPEN (default: packed and in transit); lateOnly = only those open for lateAfterDays or more (configuration meno.sales.challan.late-after-days, default 3); q matches challan, order, customer or L.R. (2+ letters). Open ones come longest-waiting first. The summary counts every stage, not just the page.
+         */
+        get: operations["trackShipments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-challans/{id}": {
         parameters: {
             query?: never;
@@ -23274,6 +23294,50 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        ShipmentPage: {
+            items?: components["schemas"]["ShipmentRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["ShipmentSummary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ShipmentRow: {
+            customerName?: string;
+            /** Format: int32 */
+            days?: number;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            late?: boolean;
+            lrNo?: string;
+            orderNo?: string;
+            /** Format: int32 */
+            parcels?: number;
+            /** Format: date-time */
+            since?: string;
+            stage?: string;
+            transporterName?: string;
+            vehicleNo?: string;
+        };
+        ShipmentSummary: {
+            /** Format: int64 */
+            deliveredThisWeek?: number;
+            /** Format: int64 */
+            inTransit?: number;
+            /** Format: int64 */
+            late?: number;
+            /** Format: int32 */
+            lateAfterDays?: number;
+            /** Format: int64 */
+            packed?: number;
+        };
         ShortBook: {
             items?: components["schemas"]["ShortBookEntry"][];
         };
@@ -33346,6 +33410,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PodPage"];
+                };
+            };
+        };
+    };
+    trackShipments: {
+        parameters: {
+            query?: {
+                stage?: string;
+                lateOnly?: boolean;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentPage"];
+                };
+            };
+            /** @description SALES_TRACK_STAGE_INVALID, SALES_TRACK_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentPage"];
                 };
             };
         };

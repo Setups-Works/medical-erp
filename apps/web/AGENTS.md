@@ -381,3 +381,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Dispatch: cases, packing slips and the POD register (WHS-20)
 In `features/delivery-challans`: `ChallanCasesSection` (in the challan drawer: the cases, what is not in a case, an editor in a FormSheet while the challan is packed, "Print slip" per case and "Print all case slips" via the browser print of a `hidden print:block` block) and `PodReport` (the "Acknowledgements (POD)" view of `/wholesale/dispatch`: awaiting / delivered, dates). Zod in `packages/validation/src/challanCases.ts`.
+
+## Delivery tracking (WHS-05)
+`/wholesale/delivery` is `features/delivery-challans/components/DeliveryTrackingScreen.tsx`: stage filter, late-only, search, figures; a row opens the read-only challan drawer. Dispatching and acknowledging stay on `/wholesale/dispatch`.

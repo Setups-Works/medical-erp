@@ -8514,6 +8514,65 @@ paths:
       summary: Delivery acknowledgement (POD) register
       tags:
       - Challan parcels
+  /api/v1/delivery-challans/tracking:
+    get:
+      description: "Needs sales.challan.view. stage PACKED (waiting to leave), DISPATCHED\
+        \ (in transit), DELIVERED, or OPEN (default: packed and in transit); lateOnly\
+        \ = only those open for lateAfterDays or more (configuration meno.sales.challan.late-after-days,\
+        \ default 3); q matches challan, order, customer or L.R. (2+ letters). Open\
+        \ ones come longest-waiting first. The summary counts every stage, not just\
+        \ the page."
+      operationId: trackShipments
+      parameters:
+      - in: query
+        name: stage
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: lateOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShipmentPage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShipmentPage"
+          description: "SALES_TRACK_STAGE_INVALID, SALES_TRACK_SEARCH_TOO_SHORT"
+      summary: "Shipment tracking: where every challan stands and for how long"
+      tags:
+      - Challan parcels
   /api/v1/delivery-challans/{id}:
     get:
       description: "ETag = the version; send it back in If-Match to dispatch, deliver\
@@ -54606,6 +54665,79 @@ components:
           items:
             $ref: "#/components/schemas/SettingGroup"
         version:
+          type: integer
+          format: int64
+    ShipmentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShipmentRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/ShipmentSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ShipmentRow:
+      type: object
+      properties:
+        customerName:
+          type: string
+        days:
+          type: integer
+          format: int32
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        late:
+          type: boolean
+        lrNo:
+          type: string
+        orderNo:
+          type: string
+        parcels:
+          type: integer
+          format: int32
+        since:
+          type: string
+          format: date-time
+        stage:
+          type: string
+        transporterName:
+          type: string
+        vehicleNo:
+          type: string
+    ShipmentSummary:
+      type: object
+      properties:
+        deliveredThisWeek:
+          type: integer
+          format: int64
+        inTransit:
+          type: integer
+          format: int64
+        late:
+          type: integer
+          format: int64
+        lateAfterDays:
+          type: integer
+          format: int32
+        packed:
           type: integer
           format: int64
     ShortBook:

@@ -78,7 +78,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Wholesale","label":"Schemes & Offers","route":"/wholesale/schemes","edition":"B","features":["PRC-04","PRC-05","PRC-10","WHS-08"],"permission":"pricing.scheme.view","also":["/wholesale/free-quantity"],"live":true},
   {"group":"Wholesale","label":"Credit Limits","route":"/wholesale/credit","edition":"W","features":["PTY-07","WHS-04"],"permission":"party.outstanding.view","live":true},
   {"group":"Wholesale","label":"Customer Claims","route":"/wholesale/claims","edition":"W","features":["WHS-13"],"permission":"returns.customerclaim.view","live":true},
-  {"group":"Wholesale","label":"Delivery Management","route":"/wholesale/delivery","edition":"W","features":["WHS-05"],"live":false},
+  {"group":"Wholesale","label":"Delivery Management","route":"/wholesale/delivery","edition":"W","features":["WHS-05"],"permission":"sales.challan.view","live":true},
   {"group":"Wholesale","label":"Dispatch","route":"/wholesale/dispatch","edition":"W","features":["WHS-05","WHS-20"],"permission":"sales.challan.view","live":true},
   {"group":"Finance","label":"Cash & Bank","route":"/finance/cash-book","edition":"B","features":["ACC-06","ACX-08"],"shortcut":"G B","also":["/finance/bank-book","/finance/day-book"],"live":false},
   {"group":"Finance","label":"Receipts","route":"/finance/receipts","edition":"B","features":["ACC-01"],"permission":"payment.customer.view","live":true},

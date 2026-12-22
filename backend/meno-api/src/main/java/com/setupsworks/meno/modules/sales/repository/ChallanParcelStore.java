@@ -123,6 +123,62 @@ public class ChallanParcelStore {
                 });
     }
 
+    public record TrackRow(UUID id, String docNo, LocalDate docDate, String customerName, String status, String orderNo, int parcels, String lrNo, String transporterName, String vehicleNo, Instant since, int days) {
+    }
+
+    private static final String TRACK_FROM = """
+             from delivery_challan c
+             join party p on p.id = c.party_id and p.tenant_id = c.tenant_id
+             left join sales_order o on o.id = c.order_id and o.tenant_id = c.tenant_id
+             left join transporter t on t.id = c.transporter_id and t.tenant_id = c.tenant_id
+            where c.tenant_id = :tenantId and c.status <> 'CANCELLED'""";
+    private static final String SINCE = "case c.status when 'PACKED' then c.packed_at when 'DISPATCHED' then c.dispatched_at else c.delivered_at end";
+    private static final String DAYS = "floor(extract(epoch from (:now - (" + SINCE + "))) / 86400)::int";
+
+    private static String trackWhere(String stage, boolean lateOnly, String like, int lateAfter, MapSqlParameterSource p) {
+        StringBuilder w = new StringBuilder();
+        if (stage == null) {
+            w.append(" and c.status in ('PACKED', 'DISPATCHED')");
+        } else {
+            w.append(" and c.status = :stage");
+            p.addValue("stage", stage);
+        }
+        if (lateOnly) {
+            w.append(" and c.status in ('PACKED', 'DISPATCHED') and ").append(DAYS).append(" >= :late");
+        }
+        p.addValue("late", lateAfter);
+        if (like != null) {
+            w.append(" and (lower(c.doc_no) like :like escape '\\' or lower(p.name) like :like escape '\\' or lower(coalesce(c.lr_no, '')) like :like escape '\\' or lower(coalesce(o.doc_no, '')) like :like escape '\\')");
+            p.addValue("like", like);
+        }
+        return w.toString();
+    }
+
+    public long trackCount(UUID tenantId, String stage, boolean lateOnly, String like, int lateAfter, Instant now) {
+        MapSqlParameterSource p = tenant(tenantId).addValue("now", Timestamp.from(now));
+        Long n = jdbc.queryForObject("select count(*)" + TRACK_FROM + trackWhere(stage, lateOnly, like, lateAfter, p), p, Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** The longest-waiting first for the open stages; the latest first for delivered. */
+    public List<TrackRow> track(UUID tenantId, String stage, boolean lateOnly, String like, int lateAfter, Instant now, int offset, int limit) {
+        MapSqlParameterSource p = tenant(tenantId).addValue("now", Timestamp.from(now)).addValue("o", offset).addValue("n", limit);
+        String w = trackWhere(stage, lateOnly, like, lateAfter, p);
+        return jdbc.query("select c.id, c.doc_no, c.doc_date, p.name, c.status, o.doc_no, c.parcels, c.lr_no, t.name, c.vehicle_no, " + SINCE + ", " + DAYS + TRACK_FROM + w
+                + " order by " + SINCE + ("DELIVERED".equals(stage) ? " desc" : "") + ", c.doc_no offset :o limit :n", p,
+                (rs, n) -> new TrackRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getDate(3).toLocalDate(), rs.getString(4), rs.getString(5), rs.getString(6), rs.getInt(7), rs.getString(8), rs.getString(9), rs.getString(10),
+                        rs.getTimestamp(11).toInstant(), rs.getInt(12)));
+    }
+
+    /** packed, in transit, late among those two, delivered in the last 7 days. */
+    public long[] trackCounts(UUID tenantId, int lateAfter, Instant now) {
+        MapSqlParameterSource p = tenant(tenantId).addValue("now", Timestamp.from(now)).addValue("late", lateAfter).addValue("week", Timestamp.from(now.minus(java.time.Duration.ofDays(7))));
+        return jdbc.query("select count(*) filter (where status = 'PACKED'), count(*) filter (where status = 'DISPATCHED'), "
+                + "count(*) filter (where status in ('PACKED', 'DISPATCHED') and floor(extract(epoch from (:now - (case status when 'PACKED' then packed_at else dispatched_at end))) / 86400) >= :late), "
+                + "count(*) filter (where status = 'DELIVERED' and delivered_at >= :week) from delivery_challan c where tenant_id = :tenantId", p,
+                rs -> rs.next() ? new long[] { rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4) } : new long[4]);
+    }
+
     public long[] podCounts(UUID tenantId) {
         MapSqlParameterSource p = tenant(tenantId);
         return jdbc.query("select count(*) filter (where status = 'DISPATCHED'), count(*) filter (where status = 'DELIVERED') from delivery_challan where tenant_id = :tenantId", p,
