@@ -417,3 +417,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Period lock (PLT-23)
 `/finance/period-lock` is `features/periodLock/components/PeriodLockScreen.tsx`: the locks (locked / unlocked history), "Lock a period" (company, a month shortcut or two days, a note; the range rules mirror the server) and "Unlock" with a reason (its own permission). Zod in `packages/validation/src/periodLock.ts`.
+
+## Journal entries (ACX-01)
+`/finance/journal` is `features/journal/components/JournalScreen.tsx` (vouchers list with kind / status filters, search and dates; a "New journal / contra / receipt / payment" button per kind) with `NewJournalSheet` (the ledgers offered on each side follow the kind; Dr = Cr checked before the server; one client id per form), `JournalVoucherSheet` (lines, reverse with a reason) and `NarrationTemplatesTab`. Zod and the per-kind line rules in `packages/validation/src/journal.ts`.

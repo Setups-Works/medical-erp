@@ -32,6 +32,7 @@ export * from "./postingRules";
 export * from "./cheques";
 export * from "./rateNotes";
 export * from "./periodLock";
+export * from "./journal";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";
