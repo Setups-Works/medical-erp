@@ -3304,6 +3304,7 @@ paths:
           - TENANT_EXIT
           - CENTRAL_PUSH
           - CUSTOM_FIELD
+          - BRANCH_CLONE
           - CUSTOM_FIELD_VALUE
           - OUTLET_OVERRIDE
           - OUTLET_POLICY
@@ -3589,6 +3590,7 @@ paths:
           - TENANT_EXIT
           - CENTRAL_PUSH
           - CUSTOM_FIELD
+          - BRANCH_CLONE
           - CUSTOM_FIELD_VALUE
           - OUTLET_OVERRIDE
           - OUTLET_POLICY
@@ -4780,6 +4782,89 @@ paths:
       summary: Change a batch category (whole set of values)
       tags:
       - Batch categories
+  /api/v1/branch-clone:
+    post:
+      description: Needs tenancy.clone.manage. The id makes a retry safe. Nothing
+        is overwritten.
+      operationId: cloneBranchSetup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloneJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CloneRun"
+          description: Created
+      summary: Copy one branch's set-up to another
+      tags:
+      - Clone set-up
+  /api/v1/branch-clone/history:
+    get:
+      description: Needs tenancy.clone.view.
+      operationId: listCloneHistory
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CloneHistory"
+          description: OK
+      summary: "Earlier clones, newest first"
+      tags:
+      - Clone set-up
+  /api/v1/branch-clone/options:
+    get:
+      description: Needs tenancy.clone.view.
+      operationId: getCloneOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CloneOptions"
+          description: OK
+      summary: "The branches, what can be cloned and what every branch already shares"
+      tags:
+      - Clone set-up
+  /api/v1/branch-clone/preview:
+    get:
+      description: Needs tenancy.clone.view. Changes nothing.
+      operationId: previewClone
+      parameters:
+      - in: query
+        name: sourceBranchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: targetBranchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClonePreview"
+          description: OK
+      summary: "What a clone would copy, add or leave out"
+      tags:
+      - Clone set-up
   /api/v1/branches:
     get:
       description: "Head office first, then in the order they were added. Each item\
@@ -47136,6 +47221,146 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    CloneBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        company:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+        name:
+          type: string
+    CloneHistory:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CloneRun"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CloneJson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kinds:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+            minLength: 0
+          maxItems: 20
+          minItems: 0
+        sourceBranchId:
+          type: string
+          format: uuid
+        targetBranchId:
+          type: string
+          format: uuid
+    CloneKind:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        label:
+          type: string
+    CloneKindResult:
+      type: object
+      properties:
+        code:
+          type: string
+        copied:
+          type: integer
+          format: int64
+        label:
+          type: string
+        note:
+          type: string
+        skipped:
+          type: integer
+          format: int64
+    CloneOptions:
+      type: object
+      properties:
+        alreadyShared:
+          type: array
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CloneBranch"
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/CloneKind"
+    ClonePreview:
+      type: object
+      properties:
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClonePreviewKind"
+    ClonePreviewKind:
+      type: object
+      properties:
+        action:
+          type: string
+        code:
+          type: string
+        inSource:
+          type: integer
+          format: int64
+        inTarget:
+          type: integer
+          format: int64
+        label:
+          type: string
+        reason:
+          type: string
+    CloneRun:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        copied:
+          type: integer
+          format: int64
+        id:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CloneKindResult"
+        sourceId:
+          type: string
+        sourceName:
+          type: string
+        targetId:
+          type: string
+        targetName:
           type: string
     ColdChainItem:
       type: object

@@ -495,3 +495,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Custom fields (PLT-30)
 `/admin/custom-fields` is `features/customFields/components/CustomFieldsScreen.tsx` (list by place, `FieldSheet` to define or change). `CustomFieldsCard` (target + record id) shows and saves a record's values; it is mounted on the medicine and customer detail screens and renders nothing when no field is defined for that kind of record.
+
+## Clone set-up (PLT-31)
+`/admin/clone` is `features/branchClone/components/CloneScreen.tsx`: pick a source and a target branch, see the preview per kind, tick the kinds and clone; the result and the history show what was copied and what was left out.

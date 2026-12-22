@@ -958,3 +958,11 @@ export type CustomFieldDef = S["CustomFieldDef"];
 export type CustomFieldOptions = S["CustomFieldOptions"];
 export type CustomFieldValue = S["CustomFieldValue"];
 export type CustomFieldValues = S["CustomFieldValues"];
+
+// Clone set-up (PLT-31)
+export type CloneOptions = S["CloneOptions"];
+export type ClonePreview = S["ClonePreview"];
+export type ClonePreviewKind = S["ClonePreviewKind"];
+export type CloneRun = S["CloneRun"];
+export type CloneHistory = S["CloneHistory"];
+export type CloneKindResult = S["CloneKindResult"];
