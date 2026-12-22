@@ -345,6 +345,9 @@ tags:
 - description: "Sales, discounts, returns and cancellations by person, salesman, outlet\
     \ and counter."
   name: Staff performance
+- description: "Security score, passkey coverage, administrators, sessions, devices,\
+    \ risky events and the security policy."
+  name: Security centre
 - description: What a distributor agreed for a medicine between two dates.
   name: Rate contracts
 - description: "No prescription, no sale: what a bill needs before it can be posted."
@@ -561,6 +564,8 @@ tags:
   name: Expiry dashboard
 - description: "Who owes what, grouped."
   name: Outstanding report
+- description: "Register, list and remove your own passkeys."
+  name: Passkeys
 - description: "Stock received or given out without a purchase or a sale: samples,\
     \ free goods, own use."
   name: Stock vouchers
@@ -3286,6 +3291,8 @@ paths:
           - PRINT_DESIGN
           - WHATSAPP_USAGE
           - OWNER_DIGEST
+          - PASSKEY
+          - SECURITY_POLICY
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -3559,6 +3566,8 @@ paths:
           - PRINT_DESIGN
           - WHATSAPP_USAGE
           - OWNER_DIGEST
+          - PASSKEY
+          - SECURITY_POLICY
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -4112,6 +4121,34 @@ paths:
       summary: Options for the sign-up screen
       tags:
       - Sign-up
+  /api/v1/auth/step-up:
+    post:
+      description: "After login answered 401 AUTH_STEP_UP_REQUIRED with a challenge:\
+        \ send the passkey's answer here. Sets meno_refresh like login."
+      operationId: stepUp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StepUpRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: Signed in
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: AUTH_STEP_UP_FAILED
+      security: []
+      summary: Finish a risky sign-in with a passkey
+      tags:
+      - Auth
   /api/v1/auth/verification:
     get:
       operationId: status
@@ -33445,6 +33482,173 @@ paths:
       summary: Rename a salt or make it active / inactive
       tags:
       - Salts
+  /api/v1/security-centre:
+    get:
+      description: Needs security.centre.view.
+      operationId: getSecurityCentre
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSecurityCentre"
+          description: OK
+      summary: "The score, coverage, administrators, live sessions, devices, latest\
+        \ events and policy"
+      tags:
+      - Security centre
+  /api/v1/security-centre/events:
+    get:
+      description: "Needs security.centre.view. New device, new network, passkey checks,\
+        \ passkeys added or removed, sessions ended."
+      operationId: listSecurityEvents
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSecurityEventPage"
+          description: OK
+      summary: "Risky events, newest first"
+      tags:
+      - Security centre
+  /api/v1/security-centre/policy:
+    get:
+      description: Needs security.centre.view.
+      operationId: getSecurityPolicy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSecurityPolicy"
+          description: OK
+      summary: The security policy (defaults when none is saved)
+      tags:
+      - Security centre
+    put:
+      description: "Needs security.centre.manage. First save: no If-Match; later:\
+        \ If-Match = version. The passkey check needs passkeys set up on the server."
+      operationId: saveSecurityPolicy
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePolicyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSecurityPolicy"
+          description: OK
+      summary: Change the alerts and the passkey check for risky sign-ins
+      tags:
+      - Security centre
+  /api/v1/security-centre/sessions/{id}:
+    delete:
+      description: Needs security.centre.manage. The session id is the one in the
+        centre's list.
+      operationId: endSecuritySession
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Sign one live session out
+      tags:
+      - Security centre
+  /api/v1/security/passkeys:
+    get:
+      description: Needs security.passkey.manage. configured = false when the server
+        has no site and origins set for passkeys.
+      operationId: listPasskeys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyList"
+          description: OK
+      summary: Your passkeys
+      tags:
+      - Passkeys
+    post:
+      description: Needs security.passkey.manage. A challenge is used once.
+      operationId: registerPasskey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterPasskeyRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyView"
+          description: Created
+      summary: Register the passkey the browser made
+      tags:
+      - Passkeys
+  /api/v1/security/passkeys/options:
+    post:
+      description: Needs security.passkey.manage. Pass the answer to POST /api/v1/security/passkeys
+        within the challenge's few minutes.
+      operationId: startPasskeyRegistration
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyRegistrationOptions"
+          description: OK
+      summary: The browser's options to register a new passkey
+      tags:
+      - Passkeys
+  /api/v1/security/passkeys/{id}:
+    delete:
+      description: Needs security.passkey.manage.
+      operationId: removePasskey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove one of your passkeys
+      tags:
+      - Passkeys
   /api/v1/settings:
     get:
       description: "version covers every setting: send it back in If-Match when saving."
@@ -59929,6 +60133,39 @@ components:
           maxLength: 50
           minLength: 0
           pattern: "[A-Z0-9_]*"
+    PasskeyList:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PasskeyView"
+        max:
+          type: integer
+          format: int32
+    PasskeyRegistrationOptions:
+      type: object
+      properties:
+        challengeId:
+          type: string
+        publicKey:
+          type: object
+          additionalProperties: {}
+    PasskeyView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        label:
+          type: string
+        lastUsedAt:
+          type: string
+          format: date-time
     PatientHistory:
       type: object
       properties:
@@ -64789,6 +65026,17 @@ components:
         totalPages:
           type: integer
           format: int32
+    RegisterPasskeyRequest:
+      type: object
+      properties:
+        attestationObject:
+          type: string
+        challengeId:
+          type: string
+        clientDataJSON:
+          type: string
+        label:
+          type: string
     RegisterSummary:
       type: object
       properties:
@@ -67840,6 +68088,15 @@ components:
           type: string
         status:
           type: string
+    SavePolicyRequest:
+      type: object
+      properties:
+        alertNewDevice:
+          type: boolean
+        alertNewNetwork:
+          type: boolean
+        stepUpRisky:
+          type: boolean
     SavePrintDesignRequest:
       type: object
       properties:
@@ -69398,6 +69655,34 @@ components:
           type: string
         status:
           type: string
+    StepUpRequest:
+      type: object
+      properties:
+        authenticatorData:
+          type: string
+          maxLength: 8192
+          minLength: 0
+        challengeId:
+          type: string
+          format: uuid
+        clientDataJSON:
+          type: string
+          maxLength: 8192
+          minLength: 0
+        credentialId:
+          type: string
+          maxLength: 2048
+          minLength: 0
+        signature:
+          type: string
+          maxLength: 2048
+          minLength: 0
+      required:
+      - authenticatorData
+      - challengeId
+      - clientDataJSON
+      - credentialId
+      - signature
     StockAdjustmentApproval:
       type: object
       properties:
@@ -72287,6 +72572,183 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlatformTenant"
+    TenantSecurityAdmin:
+      type: object
+      properties:
+        email:
+          type: string
+        id:
+          type: string
+        lastLoginAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        passkeys:
+          type: integer
+          format: int32
+    TenantSecurityCentre:
+      type: object
+      properties:
+        admins:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityAdmin"
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityCheck"
+        coverage:
+          $ref: "#/components/schemas/TenantSecurityCoverage"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityDevice"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityEvent"
+        level:
+          type: string
+        policy:
+          $ref: "#/components/schemas/TenantSecurityPolicy"
+        recommendations:
+          type: array
+          items:
+            type: string
+        score:
+          type: integer
+          format: int32
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecuritySession"
+    TenantSecurityCheck:
+      type: object
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        label:
+          type: string
+        passed:
+          type: boolean
+        recommendation:
+          type: string
+        weight:
+          type: integer
+          format: int32
+    TenantSecurityCoverage:
+      type: object
+      properties:
+        adminPercent:
+          type: integer
+          format: int32
+        admins:
+          type: integer
+          format: int64
+        adminsWithPasskey:
+          type: integer
+          format: int64
+        userPercent:
+          type: integer
+          format: int32
+        users:
+          type: integer
+          format: int64
+        usersWithPasskey:
+          type: integer
+          format: int64
+    TenantSecurityDevice:
+      type: object
+      properties:
+        device:
+          type: string
+        firstSeen:
+          type: string
+          format: date-time
+        lastSeen:
+          type: string
+          format: date-time
+        userName:
+          type: string
+    TenantSecurityEvent:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        detail:
+          type: string
+        device:
+          type: string
+        id:
+          type: string
+        kind:
+          type: string
+        network:
+          type: string
+        userName:
+          type: string
+    TenantSecurityEventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityEvent"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    TenantSecurityPolicy:
+      type: object
+      properties:
+        alertNewDevice:
+          type: boolean
+        alertNewNetwork:
+          type: boolean
+        canManage:
+          type: boolean
+        passkeysAvailable:
+          type: boolean
+        saved:
+          type: boolean
+        stepUpRisky:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    TenantSecuritySession:
+      type: object
+      properties:
+        canEnd:
+          type: boolean
+        device:
+          type: string
+        id:
+          type: string
+        ip:
+          type: string
+        lastUsedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        userId:
+          type: string
+        userName:
+          type: string
     TokenResponse:
       type: object
       properties:

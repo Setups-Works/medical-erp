@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.meno.modules.platform.domain.PlatformUser;
-import com.setupsworks.meno.modules.platform.domain.SoftwareKey;
+import com.setupsworks.meno.common.crypto.SoftwareKey;
 import com.setupsworks.meno.modules.platform.repository.PlatformUserRepository;
 import com.setupsworks.meno.security.TenantContext;
 import com.setupsworks.meno.support.CrossTenantSupport;

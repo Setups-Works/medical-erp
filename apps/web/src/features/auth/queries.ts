@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AcceptInvitationRequest, SignupRequest } from "@meno/api-client";
+import { signChallenge } from "@/features/platform/webauthn";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { sessionStore } from "@/lib/session";
@@ -29,6 +30,18 @@ export function useLogin() {
   const signedIn = useSignedIn();
   return useMutation({
     mutationFn: (body: { identifier: string; password: string }) => api.post("/api/v1/auth/login", { body }),
+    onSuccess: signedIn,
+  });
+}
+
+/** The second step of a risky sign-in (SEC-13): the browser's passkey signs the challenge the sign-in sent; the server checks the answer and issues the tokens. */
+export function useStepUpLogin() {
+  const signedIn = useSignedIn();
+  return useMutation({
+    mutationFn: async (c: { challengeId: string; challenge: string; rpId: string; credentialIds: string[]; timeoutSeconds: number }) => {
+      const answer = await signChallenge(c);
+      return api.post("/api/v1/auth/step-up", { body: { challengeId: c.challengeId, credentialId: answer.credentialId, clientDataJSON: answer.clientDataJSON, authenticatorData: answer.authenticatorData, signature: answer.signature } });
+    },
     onSuccess: signedIn,
   });
 }

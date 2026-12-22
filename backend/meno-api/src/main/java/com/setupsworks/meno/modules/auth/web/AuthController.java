@@ -74,6 +74,17 @@ class AuthController {
                 HttpStatus.OK);
     }
 
+    @Operation(summary = "Finish a risky sign-in with a passkey", description = "After login answered 401 AUTH_STEP_UP_REQUIRED with a challenge: send the passkey's answer here. Sets meno_refresh like login.")
+    @SecurityRequirements
+    @ApiResponse(responseCode = "200", description = "Signed in")
+    @ApiResponse(responseCode = "401", description = "AUTH_STEP_UP_FAILED",
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping("/step-up")
+    ResponseEntity<SessionResponses.TokenResponse> stepUp(@Valid @RequestBody StepUpRequest request, HttpServletRequest http) {
+        return responses.withRefreshCookie(TenantContext.callAsSystem(() -> authService.stepUp(request.challengeId(), request.credentialId(), request.clientDataJSON(), request.authenticatorData(), request.signature(),
+                SessionResponses.clientInfo(http))), HttpStatus.OK);
+    }
+
     @Operation(summary = "Get a new access token",
             description = "Uses the meno_refresh cookie, rotates it and returns a new access token.")
     @SecurityRequirements
@@ -150,6 +161,10 @@ class AuthController {
     }
 
     /** identifier: email or Indian mobile. Its format is checked in identity, where a bad one looks like a wrong password. */
+    record StepUpRequest(@jakarta.validation.constraints.NotNull java.util.UUID challengeId, @NotBlank @Size(max = 2048) String credentialId, @NotBlank @Size(max = 8192) String clientDataJSON,
+            @NotBlank @Size(max = 8192) String authenticatorData, @NotBlank @Size(max = 2048) String signature) {
+    }
+
     record LoginRequest(
             @NotBlank @Size(max = 254) @Schema(example = "owner@example.com or 9876543210") String identifier,
             @NotBlank @Size(max = 128) String password) {

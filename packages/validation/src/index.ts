@@ -44,6 +44,7 @@ export * from "./accountantAccess";
 export * from "./printDesign";
 export * from "./whatsappUsage";
 export * from "./ownerDigest";
+export * from "./securityCentre";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";
