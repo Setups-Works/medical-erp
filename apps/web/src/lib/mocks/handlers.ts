@@ -5951,6 +5951,25 @@ const smsHandlers = [
   })),
 ];
 
+// ---- final accounts (ACX-07): fixed statements that balance; the period is echoed.
+const finalAccountsHandlers = [
+  http.get(`${API}/accounting/final-accounts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const u = new URL(request.url);
+    const from = u.searchParams.get("from") ?? "2026-04-01";
+    const to = u.searchParams.get("to") ?? "2026-12-23";
+    if (from > to) return problem(400, "FINAL_ACCOUNTS_RANGE_INVALID", "The start date must be on or before the end date.");
+    const L = (label: string, amount: string, ledgers: { id: string; code: string; name: string; amount: string }[] = []) => ({ label, amount, ledgers });
+    return HttpResponse.json({ from, to, openingStock: "40.00", closingStock: "40.00",
+      tradingDebit: { lines: [L("Opening stock", "40.00"), L("Purchase Accounts", "300.00", [{ id: "1", code: "PUR", name: "Purchases", amount: "300.00" }])], total: "340.00" },
+      tradingCredit: { lines: [L("Sales Accounts", "1000.00", [{ id: "2", code: "SAL", name: "Sales", amount: "1000.00" }]), L("Closing stock", "40.00")], total: "1040.00" },
+      grossProfit: "700.00", plDebit: { lines: [L("Indirect Expenses", "100.00", [{ id: "3", code: "RENT", name: "Rent", amount: "100.00" }])], total: "100.00" }, plCredit: { lines: [L("Gross profit", "700.00")], total: "700.00" }, netProfit: "600.00",
+      assets: { lines: [L("Cash-in-hand", "600.00"), L("Stock in hand", "40.00")], total: "640.00" }, liabilities: { lines: [L("Stock brought in before the books", "40.00"), L("Profit and loss account (profit so far)", "600.00")], total: "640.00" }, balanced: true,
+      groups: [{ name: "Sales Accounts", nature: "INCOME", credit: "1000.00", ledgers: 1 }, { name: "Cash-in-hand", nature: "ASSET", debit: "600.00", ledgers: 1 }],
+      notes: ["Stock is valued at the batches' landed cost from the stock movements, not from a ledger."] });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15428,6 +15447,7 @@ export const builtHandlers = [
   ...licenceHandlers,
   ...stockRequestHandlers,
   ...smsHandlers,
+  ...finalAccountsHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

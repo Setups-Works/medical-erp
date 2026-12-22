@@ -202,6 +202,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/final-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Final accounts: trading account, profit and loss account, balance sheet and the group register for a period
+         * @description Needs accounting.books.view. from defaults to the start of the Indian financial year of `to`, to to today (400 FINAL_ACCOUNTS_RANGE_INVALID / _TOO_LARGE). Stock comes from the stock movements at landed cost. Money is a decimal string.
+         */
+        get: operations["getFinalAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/journal": {
         parameters: {
             query?: never;
@@ -20863,6 +20883,49 @@ export interface components {
             /** @enum {string} */
             status?: "ACTIVE" | "INACTIVE" | "ALL";
         };
+        FinalAccounts: {
+            assets?: components["schemas"]["FinalAccountsSide"];
+            balanced?: boolean;
+            closingStock?: string;
+            /** Format: date */
+            from?: string;
+            grossProfit?: string;
+            groups?: components["schemas"]["FinalAccountsGroup"][];
+            liabilities?: components["schemas"]["FinalAccountsSide"];
+            netProfit?: string;
+            notes?: string[];
+            openingStock?: string;
+            plCredit?: components["schemas"]["FinalAccountsSide"];
+            plDebit?: components["schemas"]["FinalAccountsSide"];
+            /** Format: date */
+            to?: string;
+            tradingCredit?: components["schemas"]["FinalAccountsSide"];
+            tradingDebit?: components["schemas"]["FinalAccountsSide"];
+        };
+        FinalAccountsGroup: {
+            credit?: string;
+            debit?: string;
+            /** Format: int32 */
+            ledgers?: number;
+            name?: string;
+            nature?: string;
+        };
+        FinalAccountsLedger: {
+            amount?: string;
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        FinalAccountsLine: {
+            amount?: string;
+            label?: string;
+            ledgers?: components["schemas"]["FinalAccountsLedger"][];
+        };
+        FinalAccountsSide: {
+            lines?: components["schemas"]["FinalAccountsLine"][];
+            total?: string;
+        };
         FinanceDashboard: {
             /** Format: date */
             from?: string;
@@ -31844,6 +31907,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DayBookPage"];
+                };
+            };
+        };
+    };
+    getFinalAccounts: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalAccounts"];
                 };
             };
         };
