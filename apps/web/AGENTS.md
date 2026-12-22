@@ -435,3 +435,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Drug licence management (CMP-05, PTY-04)
 `/compliance/licences` is `features/licenceRegister/components/LicenceRegisterScreen.tsx`: tabs "Our licences" (expired / expiring notices, status filter) and "Suppliers and customers" (search, status filter, paging, links to the party page). Read-only, needs `compliance.licence.view`.
+
+## Stock requests (CRM-11)
+`/crm/stock-requests` is `features/stockRequests/components/StockRequestsScreen.tsx` (list, filters, Check now, Collected, Cancel with a reason) and `NewStockRequestSheet` (customer, medicine, quantity; one client-made id per form). Zod in `packages/validation/src/stockRequest.ts`.

@@ -59,6 +59,7 @@ public enum AuditEntity {
     STOCK_RESERVATION("Stock reservation"),
     PURCHASE_INVOICE("Purchase invoice"),
     SHORT_BOOK("Short book"),
+    STOCK_REQUEST("Stock request"),
     SUPPLIER_CLAIM("Supplier claim"),
     CUSTOMER_CLAIM("Customer claim"),
     PURCHASE_RETURN("Purchase return"),

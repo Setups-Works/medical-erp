@@ -161,6 +161,9 @@ tags:
   name: Stock
 - description: ABC ranking of medicines and the stock flow.
   name: Fast-moving stock
+- description: Customers waiting for out-of-stock medicines; they are told when stock
+    arrives and the medicine goes to the short book.
+  name: Stock requests
 - description: "Stock claimed for orders, held bills and by hand; available = on hand\
     \ - reserved."
   name: Stock reservation
@@ -2857,6 +2860,7 @@ paths:
           - STOCK_RESERVATION
           - PURCHASE_INVOICE
           - SHORT_BOOK
+          - STOCK_REQUEST
           - SUPPLIER_CLAIM
           - CUSTOMER_CLAIM
           - PURCHASE_RETURN
@@ -3121,6 +3125,7 @@ paths:
           - STOCK_RESERVATION
           - PURCHASE_INVOICE
           - SHORT_BOOK
+          - STOCK_REQUEST
           - SUPPLIER_CLAIM
           - CUSTOMER_CLAIM
           - PURCHASE_RETURN
@@ -32743,6 +32748,158 @@ paths:
       summary: Where non-moving or short-expiry stock could go
       tags:
       - Stock reallocation
+  /api/v1/stock-requests:
+    get:
+      description: Needs crm.stockrequest.view. Only your own branches.
+      operationId: listStockRequests
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequestPage"
+          description: OK
+      summary: "Customers' stock requests, waiting and notified first"
+      tags:
+      - Stock requests
+    post:
+      description: "Needs crm.stockrequest.manage. The id is made by the client: a\
+        \ retry returns the first answer (200, replayed). Adds the medicine to the\
+        \ branch's short book. 409 STOCK_REQUEST_IN_STOCK while it is in stock, STOCK_REQUEST_DUPLICATE\
+        \ for the same customer, medicine and branch."
+      operationId: createStockRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewStockRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequestCreated"
+          description: OK
+      summary: Record a customer's request for an out-of-stock medicine
+      tags:
+      - Stock requests
+  /api/v1/stock-requests/check:
+    post:
+      description: Needs crm.stockrequest.manage. The same check the 15-minute job
+        runs.
+      operationId: checkStockRequests
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequestCheck"
+          description: OK
+      summary: Look for arrived stock now and tell the waiting customers
+      tags:
+      - Stock requests
+  /api/v1/stock-requests/options:
+    get:
+      description: Needs crm.stockrequest.view.
+      operationId: getStockRequestOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequestOptions"
+          description: OK
+      summary: The branches the viewer works at
+      tags:
+      - Stock requests
+  /api/v1/stock-requests/{id}/cancel:
+    post:
+      description: Needs crm.stockrequest.manage. If-Match = the request's version.
+      operationId: cancelStockRequest
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockRequestCancel"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequest"
+          description: OK
+      summary: Cancel a request with a reason
+      tags:
+      - Stock requests
+  /api/v1/stock-requests/{id}/fulfil:
+    post:
+      description: Needs crm.stockrequest.manage. If-Match = the request's version.
+      operationId: fulfilStockRequest
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequest"
+          description: OK
+      summary: Mark a request as collected
+      tags:
+      - Stock requests
   /api/v1/stock-reservations:
     get:
       description: "Needs inventory.reservation.view; limited to the branches the\
@@ -54313,6 +54470,25 @@ components:
       required:
       - batchId
       - qtyChange
+    NewStockRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        note:
+          type: string
+        qty:
+          type: string
     NewTaxRateRequest:
       type: object
       properties:
@@ -65695,6 +65871,117 @@ components:
           format: int32
         totals:
           $ref: "#/components/schemas/StockTotals"
+    StockRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        closeReason:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        note:
+          type: string
+        notifiedAt:
+          type: string
+          format: date-time
+        notifyChannel:
+          type: string
+        notifyStatus:
+          type: string
+        qty:
+          type: string
+        shortBookFed:
+          type: boolean
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    StockRequestBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    StockRequestCancel:
+      type: object
+      properties:
+        reason:
+          type: string
+    StockRequestCheck:
+      type: object
+      properties:
+        notSent:
+          type: integer
+          format: int32
+        notified:
+          type: integer
+          format: int32
+        sent:
+          type: integer
+          format: int32
+    StockRequestCreated:
+      type: object
+      properties:
+        replayed:
+          type: boolean
+        request:
+          $ref: "#/components/schemas/StockRequest"
+    StockRequestOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockRequestBranch"
+    StockRequestPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockRequest"
+        notified:
+          type: integer
+          format: int64
+        open:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     StockReservationBranch:
       type: object
       properties:
