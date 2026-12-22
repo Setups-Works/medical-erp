@@ -5751,6 +5751,59 @@ const yearHandlers = [
   })),
 ];
 
+// ---- stock destruction register (CMP-14): one approved write-off with two batches; recording and cancelling work in memory against its remaining quantities.
+type MockDestruction = { id: string; docNo: string; destroyedOn: string; reasonCode: string; methodCode: string; location: string; agency?: string; notes?: string; status: string; cancelReason?: string; version: number; lines: { adjustmentLineId: string; itemName: string; batchNo: string; qty: string }[]; witnesses: { name: string; designation?: string }[] };
+const DST_ADJ = "00000000-0000-4000-8000-0000000000d1";
+const DST_LINES = [{ lineId: "00000000-0000-4000-8000-0000000000d2", lineNo: 1, batchId: "00000000-0000-4000-8000-0000000000d4", itemName: "Sample medicine", batchNo: "B1", expiry: "2026-11-01", written: 4 }, { lineId: "00000000-0000-4000-8000-0000000000d3", lineNo: 2, batchId: "00000000-0000-4000-8000-0000000000d5", itemName: "Sample medicine", batchNo: "B2", expiry: "2026-12-01", written: 2 }];
+const destructions: MockDestruction[] = [];
+const dstQty = (n: number) => n.toFixed(3);
+const dstDone = (lineId: string) => destructions.filter((d) => d.status === "POSTED").flatMap((d) => d.lines).filter((l) => l.adjustmentLineId === lineId).reduce((s, l) => s + Number(l.qty), 0);
+const dstSummary = (d: MockDestruction) => ({ id: d.id, docNo: d.docNo, branchId: "00000000-0000-4000-8000-0000000000d6", branchName: "Main shop", destroyedOn: d.destroyedOn, adjustmentId: DST_ADJ, adjustmentNo: "ADJ/1", reasonCode: d.reasonCode, methodCode: d.methodCode, status: d.status, lineCount: d.lines.length, totalQty: dstQty(d.lines.reduce((s, l) => s + Number(l.qty), 0)), version: d.version });
+const dstDetail = (d: MockDestruction) => ({ ...dstSummary(d), reasonLabel: d.reasonCode === "EXPIRED" ? "Expired" : "Damaged", methodLabel: "Incineration", location: d.location, agency: d.agency, notes: d.notes, cancelReason: d.cancelReason, lines: d.lines.map((l, i) => ({ id: `${d.id}-${i}`, lineNo: i + 1, adjustmentLineId: l.adjustmentLineId, batchId: l.adjustmentLineId, itemName: l.itemName, batchNo: l.batchNo, expiry: "2026-11-01", qty: dstQty(Number(l.qty)) })), witnesses: d.witnesses });
+const destructionHandlers = [
+  http.get(`${API}/stock-destructions/options`, withAuth(({ user }) => (permissionsOf(user).includes("compliance.destruction.view") ? HttpResponse.json({ reasons: [{ code: "EXPIRED", label: "Expired" }, { code: "DAMAGED", label: "Damaged" }], methods: [{ code: "INCINERATION", label: "Incineration" }, { code: "AGENCY", label: "Handed to an authorised agency" }], minWitnesses: 2, maxWitnesses: 6 }) : denied()))),
+  http.get(`${API}/stock-destructions/candidates`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.manage")) return denied();
+    const lines = DST_LINES.map((l) => ({ lineId: l.lineId, lineNo: l.lineNo, batchId: l.batchId, itemName: l.itemName, batchNo: l.batchNo, expiry: l.expiry, writtenOff: dstQty(l.written), destroyed: dstQty(dstDone(l.lineId)), remaining: dstQty(l.written - dstDone(l.lineId)) })).filter((l) => Number(l.remaining) > 0);
+    return HttpResponse.json(lines.length ? [{ adjustmentId: DST_ADJ, adjustmentNo: "ADJ/1", branchId: "00000000-0000-4000-8000-0000000000d6", branchName: "Main shop", reasonCode: "DAMAGE", reasonLabel: "Damage", approvedOn: "2026-12-20", lines }] : []);
+  })),
+  http.get(`${API}/stock-destructions`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = destructions.filter((d) => (!status || d.status === status) && (!q || d.docNo.toLowerCase().includes(q) || d.lines.some((l) => l.batchNo.toLowerCase().includes(q)))).map(dstSummary).reverse();
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+  http.get(`${API}/stock-destructions/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.view")) return denied();
+    const d = destructions.find((x) => x.id === params.id);
+    return d ? HttpResponse.json(dstDetail(d)) : problem(404, "DESTRUCTION_NOT_FOUND", "This destruction record doesn't exist.");
+  })),
+  http.post(`${API}/stock-destructions`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.manage")) return denied();
+    const b = (await request.json()) as { destroyedOn: string; reasonCode: string; methodCode: string; location: string; agency?: string; notes?: string; lines: { adjustmentLineId: string; qty: string }[]; witnesses: { name: string; designation?: string }[] };
+    if (b.witnesses.length < 2) return invalid("DESTRUCTION_WITNESSES_INVALID", "Name 2 to 6 witnesses.");
+    for (const l of b.lines) {
+      const src = DST_LINES.find((x) => x.lineId === l.adjustmentLineId);
+      if (!src || Number(l.qty) > src.written - dstDone(src.lineId)) return problem(409, "DESTRUCTION_QTY_EXCEEDS", "That is more than is left to record as destroyed.");
+    }
+    const d: MockDestruction = { id: newId(), docNo: `DST/26-27/${String(destructions.length + 1).padStart(6, "0")}`, destroyedOn: b.destroyedOn, reasonCode: b.reasonCode, methodCode: b.methodCode, location: b.location, agency: b.agency, notes: b.notes, status: "POSTED", version: 0,
+      lines: b.lines.map((l) => { const src = DST_LINES.find((x) => x.lineId === l.adjustmentLineId)!; return { adjustmentLineId: l.adjustmentLineId, itemName: src.itemName, batchNo: src.batchNo, qty: l.qty }; }), witnesses: b.witnesses };
+    destructions.push(d);
+    return HttpResponse.json({ destruction: dstDetail(d), replayed: false }, { status: 201 });
+  })),
+  http.post(`${API}/stock-destructions/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.manage")) return denied();
+    const d = destructions.find((x) => x.id === params.id);
+    if (!d) return problem(404, "DESTRUCTION_NOT_FOUND", "This destruction record doesn't exist.");
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? "").trim().length < 3) return invalid("DESTRUCTION_CANCEL_REASON_INVALID", "Say why it is cancelled, in at least 3 characters.");
+    Object.assign(d, { status: "CANCELLED", cancelReason: b.reason?.trim(), version: d.version + 1 });
+    return HttpResponse.json(dstDetail(d));
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15189,6 +15242,7 @@ export const builtHandlers = [
   ...lockHandlers,
   ...journalHandlers,
   ...yearHandlers,
+  ...destructionHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

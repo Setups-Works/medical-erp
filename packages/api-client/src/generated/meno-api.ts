@@ -12938,6 +12938,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-destructions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The destruction register, newest first
+         * @description Needs compliance.destruction.view. Only your own branches.
+         */
+        get: operations["listStockDestructions"];
+        put?: never;
+        /**
+         * Record the destruction of expired or damaged stock
+         * @description Needs compliance.destruction.manage. Linked to an approved write-off; quantities cannot exceed what that write-off took out and is not yet recorded. Idempotency-Key (8-64 of letters, digits . _ : -) makes a retry return the original (200, replayed).
+         */
+        post: operations["createStockDestruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-destructions/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approved write-offs of expired or damaged stock that still have quantity to record as destroyed
+         * @description Needs compliance.destruction.manage.
+         */
+        get: operations["listDestructionCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-destructions/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reasons, methods and witness limits
+         * @description Needs compliance.destruction.view.
+         */
+        get: operations["getDestructionOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-destructions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One destruction record with its batches and witnesses
+         * @description Needs compliance.destruction.view. 404 DESTRUCTION_NOT_FOUND.
+         */
+        get: operations["getStockDestruction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-destructions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a mistaken destruction record
+         * @description Needs compliance.destruction.manage. If-Match = the record's version; the reason is kept and the quantities can be recorded again.
+         */
+        post: operations["cancelStockDestruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-reallocation/suggestions": {
         parameters: {
             query?: never;
@@ -19033,6 +19137,104 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        DestructionCancelRequest: {
+            reason?: string;
+        };
+        DestructionCandidate: {
+            /** Format: uuid */
+            adjustmentId?: string;
+            adjustmentNo?: string;
+            /** Format: date */
+            approvedOn?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            lines?: components["schemas"]["DestructionCandidateLine"][];
+            reasonCode?: string;
+            reasonLabel?: string;
+        };
+        DestructionCandidateLine: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            destroyed?: string;
+            /** Format: date */
+            expiry?: string;
+            itemName?: string;
+            /** Format: uuid */
+            lineId?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            remaining?: string;
+            writtenOff?: string;
+        };
+        DestructionCreated: {
+            destruction?: components["schemas"]["StockDestruction"];
+            replayed?: boolean;
+        };
+        DestructionLine: {
+            /** Format: uuid */
+            adjustmentLineId?: string;
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: date */
+            expiry?: string;
+            /** Format: uuid */
+            id?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+        };
+        DestructionOption: {
+            code?: string;
+            label?: string;
+        };
+        DestructionOptions: {
+            /** Format: int32 */
+            maxWitnesses?: number;
+            methods?: components["schemas"]["DestructionOption"][];
+            /** Format: int32 */
+            minWitnesses?: number;
+            reasons?: components["schemas"]["DestructionOption"][];
+        };
+        DestructionPage: {
+            items?: components["schemas"]["DestructionSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        DestructionSummary: {
+            /** Format: uuid */
+            adjustmentId?: string;
+            adjustmentNo?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            destroyedOn?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            methodCode?: string;
+            reasonCode?: string;
+            status?: string;
+            totalQty?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        DestructionWitness: {
+            designation?: string;
+            name?: string;
+        };
         Details: {
             addressLine1?: string;
             addressLine2?: string;
@@ -22452,6 +22654,28 @@ export interface components {
         };
         NewCompositionRequest: {
             lines: components["schemas"]["CompositionLineRequest"][];
+        };
+        NewDestruction: {
+            /** Format: uuid */
+            adjustmentId?: string;
+            agency?: string;
+            /** Format: date */
+            destroyedOn?: string;
+            lines?: components["schemas"]["NewDestructionLine"][];
+            location?: string;
+            methodCode?: string;
+            notes?: string;
+            reasonCode?: string;
+            witnesses?: components["schemas"]["NewDestructionWitness"][];
+        };
+        NewDestructionLine: {
+            /** Format: uuid */
+            adjustmentLineId?: string;
+            qty?: string;
+        };
+        NewDestructionWitness: {
+            designation?: string;
+            name?: string;
         };
         NewDocumentMasterRequest: {
             body?: string;
@@ -28269,6 +28493,37 @@ export interface components {
             scope?: string;
             status?: string;
         };
+        StockDestruction: {
+            /** Format: uuid */
+            adjustmentId?: string;
+            adjustmentNo?: string;
+            agency?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            cancelReason?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date */
+            destroyedOn?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            lines?: components["schemas"]["DestructionLine"][];
+            location?: string;
+            methodCode?: string;
+            methodLabel?: string;
+            notes?: string;
+            reasonCode?: string;
+            reasonLabel?: string;
+            status?: string;
+            totalQty?: string;
+            /** Format: int64 */
+            version?: number;
+            witnesses?: components["schemas"]["DestructionWitness"][];
+        };
         StockItem: {
             code?: string;
             /** Format: uuid */
@@ -32424,7 +32679,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -32473,7 +32728,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -62427,6 +62682,153 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockCountDetail"];
+                };
+            };
+        };
+    };
+    listStockDestructions: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestructionPage"];
+                };
+            };
+        };
+    };
+    createStockDestruction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDestruction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestructionCreated"];
+                };
+            };
+        };
+    };
+    listDestructionCandidates: {
+        parameters: {
+            query?: {
+                q?: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestructionCandidate"][];
+                };
+            };
+        };
+    };
+    getDestructionOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestructionOptions"];
+                };
+            };
+        };
+    };
+    getStockDestruction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockDestruction"];
+                };
+            };
+        };
+    };
+    cancelStockDestruction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestructionCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockDestruction"];
                 };
             };
         };

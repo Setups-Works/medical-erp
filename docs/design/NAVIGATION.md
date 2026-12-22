@@ -137,6 +137,7 @@ Rules:
 | GST & Compliance | Input Tax Credit | /gst/itc | B | GST-10, GST-05 |  |  |  |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
 | GST & Compliance | Restricted Alerts | /compliance/alerts | R | CMP-09 |  |  | `compliance.alerts.view` |
+| GST & Compliance | Destruction Register | /compliance/destruction | R | CMP-14 |  |  | `compliance.destruction.view` |
 | GST & Compliance | Drug Licences | /compliance/licences | B | CMP-05, PTY-04 |  |  |  |
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  |  |
 | GST & Compliance | GST Configuration | /gst/settings | B | GST-09 |  |  | `taxation.settings.manage` |

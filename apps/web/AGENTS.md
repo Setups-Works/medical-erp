@@ -426,3 +426,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Financial year closing (PLT-04)
 `/finance/year-closing` is `features/yearClosing/components/YearClosingScreen.tsx` (years per company, Start next year, Close year with a note, Reopen with a reason) and `YearClosingSheet` (what a closed year carried forward: ledger balances and movement, net profit, stock). Zod in `packages/validation/src/yearClosing.ts`.
+
+## Stock destruction register (CMP-14)
+`/compliance/destruction` is `features/destruction/components/DestructionScreen.tsx` (list, filters, Record a destruction), `NewDestructionSheet` (pick the approved write-off, quantity per batch up to what is left, method, place, witnesses; one Idempotency-Key per form) and `DestructionSheet` (read one, cancel with a reason). Zod in `packages/validation/src/destruction.ts`.

@@ -510,6 +510,9 @@ tags:
   name: Set-up help
 - description: Download a report as a CSV file.
   name: Report exports
+- description: "Records of expired or damaged stock destroyed, linked to the write-off\
+    \ that took it out of the books."
+  name: Stock destruction
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
   name: Reference data
 - description: The most discount each role may give. A role without a limit has no
@@ -2904,6 +2907,7 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - FINANCIAL_YEAR
+          - STOCK_DESTRUCTION
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -3167,6 +3171,7 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - FINANCIAL_YEAR
+          - STOCK_DESTRUCTION
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -32405,6 +32410,187 @@ paths:
       summary: Post the differences into the stock ledger
       tags:
       - Stock counts
+  /api/v1/stock-destructions:
+    get:
+      description: Needs compliance.destruction.view. Only your own branches.
+      operationId: listStockDestructions
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestructionPage"
+          description: OK
+      summary: "The destruction register, newest first"
+      tags:
+      - Stock destruction
+    post:
+      description: "Needs compliance.destruction.manage. Linked to an approved write-off;\
+        \ quantities cannot exceed what that write-off took out and is not yet recorded.\
+        \ Idempotency-Key (8-64 of letters, digits . _ : -) makes a retry return the\
+        \ original (200, replayed)."
+      operationId: createStockDestruction
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDestruction"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestructionCreated"
+          description: OK
+      summary: Record the destruction of expired or damaged stock
+      tags:
+      - Stock destruction
+  /api/v1/stock-destructions/candidates:
+    get:
+      description: Needs compliance.destruction.manage.
+      operationId: listDestructionCandidates
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DestructionCandidate"
+          description: OK
+      summary: Approved write-offs of expired or damaged stock that still have quantity
+        to record as destroyed
+      tags:
+      - Stock destruction
+  /api/v1/stock-destructions/options:
+    get:
+      description: Needs compliance.destruction.view.
+      operationId: getDestructionOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestructionOptions"
+          description: OK
+      summary: "Reasons, methods and witness limits"
+      tags:
+      - Stock destruction
+  /api/v1/stock-destructions/{id}:
+    get:
+      description: Needs compliance.destruction.view. 404 DESTRUCTION_NOT_FOUND.
+      operationId: getStockDestruction
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockDestruction"
+          description: OK
+      summary: One destruction record with its batches and witnesses
+      tags:
+      - Stock destruction
+  /api/v1/stock-destructions/{id}/cancel:
+    post:
+      description: Needs compliance.destruction.manage. If-Match = the record's version;
+        the reason is kept and the quantities can be recorded again.
+      operationId: cancelStockDestruction
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DestructionCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockDestruction"
+          description: OK
+      summary: Cancel a mistaken destruction record
+      tags:
+      - Stock destruction
   /api/v1/stock-reallocation/suggestions:
     get:
       description: "Needs inventory.reallocation.view. Only branches the person works\
@@ -46696,6 +46882,176 @@ components:
         version:
           type: integer
           format: int64
+    DestructionCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    DestructionCandidate:
+      type: object
+      properties:
+        adjustmentId:
+          type: string
+          format: uuid
+        adjustmentNo:
+          type: string
+        approvedOn:
+          type: string
+          format: date
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DestructionCandidateLine"
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+    DestructionCandidateLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        destroyed:
+          type: string
+        expiry:
+          type: string
+          format: date
+        itemName:
+          type: string
+        lineId:
+          type: string
+          format: uuid
+        lineNo:
+          type: integer
+          format: int32
+        remaining:
+          type: string
+        writtenOff:
+          type: string
+    DestructionCreated:
+      type: object
+      properties:
+        destruction:
+          $ref: "#/components/schemas/StockDestruction"
+        replayed:
+          type: boolean
+    DestructionLine:
+      type: object
+      properties:
+        adjustmentLineId:
+          type: string
+          format: uuid
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+    DestructionOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    DestructionOptions:
+      type: object
+      properties:
+        maxWitnesses:
+          type: integer
+          format: int32
+        methods:
+          type: array
+          items:
+            $ref: "#/components/schemas/DestructionOption"
+        minWitnesses:
+          type: integer
+          format: int32
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/DestructionOption"
+    DestructionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DestructionSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DestructionSummary:
+      type: object
+      properties:
+        adjustmentId:
+          type: string
+          format: uuid
+        adjustmentNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        destroyedOn:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        methodCode:
+          type: string
+        reasonCode:
+          type: string
+        status:
+          type: string
+        totalQty:
+          type: string
+        version:
+          type: integer
+          format: int64
+    DestructionWitness:
+      type: object
+      properties:
+        designation:
+          type: string
+        name:
+          type: string
     Details:
       type: object
       properties:
@@ -53624,6 +53980,48 @@ components:
           minItems: 0
       required:
       - lines
+    NewDestruction:
+      type: object
+      properties:
+        adjustmentId:
+          type: string
+          format: uuid
+        agency:
+          type: string
+        destroyedOn:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewDestructionLine"
+        location:
+          type: string
+        methodCode:
+          type: string
+        notes:
+          type: string
+        reasonCode:
+          type: string
+        witnesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewDestructionWitness"
+    NewDestructionLine:
+      type: object
+      properties:
+        adjustmentLineId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+    NewDestructionWitness:
+      type: object
+      properties:
+        designation:
+          type: string
+        name:
+          type: string
     NewDocumentMasterRequest:
       type: object
       properties:
@@ -64866,6 +65264,64 @@ components:
           type: string
         status:
           type: string
+    StockDestruction:
+      type: object
+      properties:
+        adjustmentId:
+          type: string
+          format: uuid
+        adjustmentNo:
+          type: string
+        agency:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        destroyedOn:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DestructionLine"
+        location:
+          type: string
+        methodCode:
+          type: string
+        methodLabel:
+          type: string
+        notes:
+          type: string
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        status:
+          type: string
+        totalQty:
+          type: string
+        version:
+          type: integer
+          format: int64
+        witnesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/DestructionWitness"
     StockItem:
       type: object
       properties:
