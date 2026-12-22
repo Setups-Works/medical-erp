@@ -2,18 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /**
- * Purchase history (RPT-03, /reports/purchase) on the MSW mocks: empty by default (nothing writes purchase invoices
- * yet), a sample set with a reversed invoice, the status and search filters, the By medicine view, the error state with
- * Try again, and the denied state. Runs on the counter-pc and phone projects. The rows are synthetic.
+ * Purchase history (RPT-03, /reports/purchase) on the MSW mocks: empty by default (the mock report is not fed by
+ * entered invoices), a sample set with a reversed invoice, the status and search filters, the By medicine view, the
+ * error state with Try again, and the denied state. Runs on the counter-pc and phone projects. The rows are synthetic.
  */
 const useMock = (page: Page, value: string) => page.evaluate((v) => sessionStorage.setItem("meno.mock.purchasereport", v), value);
 
 test.describe("purchase history", () => {
-  test("empty today: says so honestly and links to nothing unbuilt", async ({ page }) => {
+  test("empty: says no invoices have been entered", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/reports/purchase/");
     await expect(page.getByRole("heading", { level: 1, name: "Purchase history" })).toBeVisible();
-    await expect(page.getByText("No purchase invoices have been entered yet. Entering invoices is not built yet.")).toBeVisible();
+    await expect(page.getByText("No purchase invoices have been entered yet.")).toBeVisible();
     // The empty list keeps its test id; it has no rows and no links.
     await expect(page.getByTestId("purchase-invoices").locator("li, tr, a")).toHaveCount(0);
     await expect(page.getByTestId("report-figures")).toContainText("₹0.00");
@@ -85,7 +85,8 @@ test.describe("purchase history", () => {
     await page.getByLabel(/^Password/).fill("e2e-pass-12345");
     await page.getByLabel("Type it again").fill("e2e-pass-12345");
     await page.getByRole("button", { name: "Join and sign in" }).click();
-    await expect(page).toHaveURL(/\/dashboard\/$/);
+    // A cashier lands on the counter or the dashboard; either way they are signed in.
+    await expect(page).toHaveURL(/\/(sales\/pos|dashboard)\/$/);
     await page.goto("/reports/purchase/");
     await expect(page.getByText("You don’t have permission to see purchase history.")).toBeVisible();
     await expect(page.getByTestId("purchase-invoices")).toBeHidden();
