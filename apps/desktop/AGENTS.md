@@ -36,6 +36,13 @@ tests/             Vitest for offline/sync logic; Playwright-Electron smoke (Ash
 
 Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop start`. Dev against `pnpm dev:web`: `pnpm --filter desktop dev` (`MENO_DESKTOP_DEV_URL`, ignored when packaged). Packaging copies `apps/web/out` to `resources/web`.
 
+## Device bridge (DSK-05, part of SEC-09)
+
+- `src/devices/vault.ts`: this computer's registration, encrypted by the OS keystore (`safeStorage`); nothing is written without a keystore. `window.meno.device.{get,set,wipe}`; the web `DeviceGuard` wipes and signs out when the server says the device is retired.
+- Idle lock: `config.json` `idleLockMinutes` (default 15, 0 = off) or a locked screen sends `meno:idle-lock`; the web app signs out.
+- Packaging fuses: asar only, asar integrity validation, no `runAsNode` / inspect arguments. Code signing needs the certificate secrets (outside the repo).
+- Not yet (needs the offline store, DSK-02): SQLCipher for local data and device-signed offline bills (SEC-02).
+
 ## Rules
 
 1. Security: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, strict CSP, no `remote`. Every IPC channel validates input with Zod.

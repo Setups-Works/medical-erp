@@ -139,6 +139,30 @@ public class AuthService {
         log.info("User {} signed out of all devices ({} sessions revoked)", userId, revoked);
     }
 
+    /** A signed-in browser or desktop app of the person (PLT-11). */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "SignInSession")
+    public record Session(UUID id, String device, String ip, java.time.Instant signedInAt, java.time.Instant lastUsedAt, boolean current) {
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<Session> sessions(UUID userId, String currentRefreshToken) {
+        UUID current = currentRefreshToken == null || currentRefreshToken.isBlank() ? null
+                : refreshTokens.findByTokenHash(hash(currentRefreshToken)).map(RefreshToken::getFamilyId).orElse(null);
+        return refreshTokens.findLive(userId, clock.instant()).stream()
+                .map(t -> new Session(t.getFamilyId(), t.getUserAgent(), t.getCreatedByIp(),
+                        refreshTokens.startedAt(t.getFamilyId()), t.getCreatedAt(), t.getFamilyId().equals(current)))
+                .toList();
+    }
+
+    /** Signs one of the person's own sessions out; another person's (or tenant's) session is not found. */
+    @Transactional
+    public void endSession(UUID userId, UUID sessionId) {
+        if (refreshTokens.revokeFamilyOfUser(sessionId, userId, clock.instant()) == 0) {
+            throw new MenoException(HttpStatus.NOT_FOUND, "AUTH_SESSION_NOT_FOUND", "That session is already signed out or isn't yours.");
+        }
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.USER, userId, "Signed out one session"));
+    }
+
     public Duration refreshTokenTtl() {
         return properties.refreshTokenTtl();
     }

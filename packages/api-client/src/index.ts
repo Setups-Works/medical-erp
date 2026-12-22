@@ -787,3 +787,4 @@ export type StatusPage = S["StatusPage"];
 export type StatusPublicNotice = S["StatusPublicNotice"];
 export type StatusNotice = S["StatusNotice"];
 export type StatusUpdate = S["StatusUpdate"];
+export type DispatchCheckScanResult = S["DispatchCheckScanResult"];

@@ -62,6 +62,10 @@ const mockSupplierBank: Record<string, { id?: string; holderName: string; ifsc: 
 const mockBankOthers: Record<string, { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; upiId?: string; primary: boolean; updatedAt: string; version: number }[]> = {};
 const bankView = (k: string) => ({ account: mockSupplierBank[k] ? { ...mockSupplierBank[k], id: mockSupplierBank[k]!.id ?? "main", primary: true } : null, others: mockBankOthers[k] ?? [], pending: mockBankPending[k], approvalRequired: true, maxAccounts: 3 });
 
+const mockSessions = [
+  { id: "0192f3a4-5000-7000-8000-000000000001", device: "This browser", ip: "127.0.0.1", signedInAt: "2026-12-20T09:00:00Z", lastUsedAt: "2026-12-22T09:00:00Z", current: true },
+  { id: "0192f3a4-5000-7000-8000-000000000002", device: "Old counter PC", ip: "127.0.0.1", signedInAt: "2026-12-01T09:00:00Z", lastUsedAt: "2026-12-10T09:00:00Z", current: false },
+];
 const API = "*/api/v1";
 
 function problem(status: number, code: string, detail: string, extra: Record<string, unknown> = {}) {
@@ -13514,6 +13518,13 @@ export const builtHandlers = [
   http.post(`${API}/auth/refresh`, () => {
     const user = db.get().users.find((u) => u.id === db.get().sessionUserId);
     return user ? signIn(user) : problem(401, "AUTH_REFRESH_INVALID", "Session expired. Please sign in again.");
+  }),
+  http.get(`${API}/auth/sessions`, () => HttpResponse.json({ items: mockSessions })),
+  http.delete(`${API}/auth/sessions/:id`, ({ params }) => {
+    const i = mockSessions.findIndex((s) => s.id === params.id);
+    if (i < 0) return HttpResponse.json({ status: 404, code: "AUTH_SESSION_NOT_FOUND", detail: "That session is already signed out or isn't yours." }, { status: 404, headers: { "content-type": "application/problem+json" } });
+    mockSessions.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.post(`${API}/auth/logout`, () => {
     db.get().sessionUserId = null;

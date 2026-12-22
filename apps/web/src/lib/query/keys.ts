@@ -10,6 +10,10 @@ export const keys = {
   disclosure: { policy: ["disclosure", "policy"] as const },
   // public service status and the in-app banner (/status, ADM-16)
   serviceStatus: ["status", "page"] as const,
+  // where the person is signed in, and this computer's registration (/admin/devices, PLT-11)
+  signInSessions: ["auth", "sessions"] as const,
+  thisDevice: ["devices", "this-computer"] as const,
+  thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,
   invitation: (token: string) => ["auth", "invitation", token] as const,
 
   // onboarding — Nitheesh (backend) / Meyyarivu

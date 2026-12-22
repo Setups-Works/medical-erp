@@ -118,6 +118,17 @@ public class DeviceService {
                 properties.printerMaxCopies());
     }
 
+    /** Is this computer still allowed? Any signed-in person of the business may ask, so a counter PC can wipe itself. */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "DeviceStatus")
+    public record DeviceStatus(UUID id, boolean active) {
+    }
+
+    @Transactional(readOnly = true)
+    public DeviceStatus status(UUID id) {
+        Device device = devices.findByIdAndTenantId(id, TenantContext.requireTenantId()).orElseThrow(DeviceService::notFound);
+        return new DeviceStatus(device.getId(), device.getStatus() == Device.Status.ACTIVE);
+    }
+
     @Transactional
     public DeviceView register(NewDevice c) {
         permissions.require(MANAGE);

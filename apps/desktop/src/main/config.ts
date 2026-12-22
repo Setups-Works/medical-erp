@@ -21,6 +21,21 @@ export function parseApiOrigin(value: unknown): string | null {
  * Where meno-api lives. Order: MENO_API_URL env, then `config.json` in the app's user-data folder
  * (`{ "apiUrl": "https://…" }`, written by IT or the installer), then the local default. No secrets here.
  */
+/** Minutes of no keyboard or mouse before the app signs out (SEC-09). `config.json` `idleLockMinutes`; 0 switches it off. */
+export function parseIdleLockMinutes(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 480 ? value : DEFAULT_IDLE_LOCK_MINUTES;
+}
+export const DEFAULT_IDLE_LOCK_MINUTES = 15;
+
+export function loadIdleLockMinutes(): number {
+  const file = join(app.getPath("userData"), "config.json");
+  try {
+    return parseIdleLockMinutes(existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { idleLockMinutes?: unknown }).idleLockMinutes : undefined);
+  } catch {
+    return DEFAULT_IDLE_LOCK_MINUTES;
+  }
+}
+
 export function loadApiOrigin(): string {
   const fromEnv = parseApiOrigin(process.env.MENO_API_URL);
   if (fromEnv) return fromEnv;

@@ -3039,6 +3039,44 @@ paths:
       summary: Get a new access token
       tags:
       - Auth
+  /api/v1/auth/sessions:
+    get:
+      description: The signed-in person's own live sessions; current marks this one.
+      operationId: listSessions
+      parameters:
+      - in: cookie
+        name: meno_refresh
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInSessionList"
+          description: "Sessions, most recently used first"
+      summary: Where I am signed in
+      tags:
+      - Auth
+  /api/v1/auth/sessions/{id}:
+    delete:
+      operationId: endSession
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Signed out
+        "404":
+          description: AUTH_SESSION_NOT_FOUND (also another person's session)
+      summary: Sign one of my sessions out
+      tags:
+      - Auth
   /api/v1/auth/signup:
     post:
       description: "Creates the tenant, its OWNER user and the terms/privacy consent\
@@ -32388,6 +32426,34 @@ paths:
       summary: "Assign a device to a counter, or take it off"
       tags:
       - Devices
+  /api/v1/sync/devices/{id}/status:
+    get:
+      description: Any signed-in person of the business. A retired device's desktop
+        app erases its local data.
+      operationId: deviceStatus
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceStatus"
+          description: Active or retired
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceStatus"
+          description: SYNC_DEVICE_NOT_FOUND (also another tenant's device)
+      summary: Is this computer still registered and active?
+      tags:
+      - Devices
   /api/v1/sync/printer-profiles:
     get:
       description: Filter by branch and by active.
@@ -40409,6 +40475,14 @@ components:
       required:
       - branchId
       - name
+    DeviceStatus:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
     DeviceUpdateRequest:
       type: object
       properties:
@@ -55273,6 +55347,31 @@ components:
           minLength: 0
       required:
       - keys
+    SignInSession:
+      type: object
+      properties:
+        current:
+          type: boolean
+        device:
+          type: string
+        id:
+          type: string
+          format: uuid
+        ip:
+          type: string
+        lastUsedAt:
+          type: string
+          format: date-time
+        signedInAt:
+          type: string
+          format: date-time
+    SignInSessionList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SignInSession"
     SignupRequest:
       type: object
       properties:
