@@ -8,4 +8,6 @@ test("staff see the license console", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.goto("/platform/licenses/");
   await expect(page.getByRole("heading", { level: 1, name: "License console" })).toBeVisible();
+  await page.getByTestId("billing-open").click();
+  await expect(page.getByTestId("billing-profile")).toBeVisible();
 });

@@ -27,3 +27,29 @@ export type LicenseIssueValues = z.infer<typeof licenseIssueForm>;
 
 export const licenseReasonForm = z.object({ reason, expiresAt: z.string(), planId: z.string(), tenantId: z.string() });
 export type LicenseReasonValues = z.infer<typeof licenseReasonForm>;
+
+/** LIC-11: MENO's own GST details, and one invoice. */
+export const billingProfileForm = z
+  .object({
+    effectiveFrom: z.string(),
+    legalName: z.string().trim().min(1, "Enter the legal name.").max(200),
+    address: z.string().trim().min(5, "Enter the address.").max(500),
+    gstin: z.string().trim().toUpperCase().regex(GSTIN, "Enter a 15-character GSTIN."),
+    sacCode: z.string().trim().regex(/^[0-9]{6,8}$/, "Enter the 6 to 8 digit service code."),
+    gstRate: z.string().trim().refine((v) => /^[0-9]{1,3}(\.[0-9]{1,2})?$/.test(v) && Number(v) <= 100, "Enter a percentage from 0 to 100."),
+    invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,4}$/, "1 to 4 letters or digits."),
+    creditPrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,4}$/, "1 to 4 letters or digits."),
+  })
+  .refine((v) => v.invoicePrefix !== v.creditPrefix, { message: "Use a different prefix for credit notes.", path: ["creditPrefix"] });
+export type BillingProfileValues = z.infer<typeof billingProfileForm>;
+
+export const licenseInvoiceForm = z
+  .object({
+    amount: z.string().trim().regex(/^[0-9]{1,12}(\.[0-9]{1,2})?$/, "Enter an amount with up to 2 decimals.").refine((v) => /[1-9]/.test(v), "Enter an amount above zero."),
+    buyerAddress: z.string().trim().min(5, "Enter the buyer's address.").max(500),
+    buyerGstin: z.string().trim().toUpperCase().refine((v) => v === "" || GSTIN.test(v), "Enter a 15-character GSTIN, or leave it empty."),
+    buyerStateCode: z.string(),
+    sendEmail: z.boolean(),
+  })
+  .refine((v) => v.buyerGstin !== "" || v.buyerStateCode !== "", { message: "Choose the buyer's state.", path: ["buyerStateCode"] });
+export type LicenseInvoiceValues = z.infer<typeof licenseInvoiceForm>;

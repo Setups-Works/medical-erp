@@ -17,7 +17,38 @@ const detail = (l: Licence) => ({ licence: l, events: events[l.id] ?? [], activa
 const newKey = () => "MENO-7K3QP-9XW2M-H4TZR-C8VNF";
 const NEXT: Record<string, string> = { suspend: "SUSPENDED", resume: "ACTIVE", revoke: "REVOKED" };
 
+const BILLING = "*/api/v1/platform/billing-profile";
+let profile: Record<string, unknown> | null = null;
+const invoices: Record<string, unknown>[] = [];
+
 export const platformLicenseHandlers = [
+  http.get(BILLING, ({ request }) => gate(request, "platform.license.view") ?? HttpResponse.json({ profile })),
+  http.put(BILLING, async ({ request }) => {
+    const denied = gate(request, "platform.billing.manage");
+    if (denied) return denied;
+    profile = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ profile });
+  }),
+  http.get(`${API}/:id/invoices`, ({ request, params }) => gate(request, "platform.license.view") ?? HttpResponse.json({ items: invoices.filter((i) => i.licenseId === params.id), ready: profile !== null })),
+  http.post(`${API}/:id/invoices`, async ({ request, params }) => {
+    const denied = gate(request, "platform.license.manage");
+    if (denied) return denied;
+    if (!profile) return problem(409, "SUBSCRIPTION_BILLING_NOT_CONFIGURED", "Enter MENO's billing details before raising an invoice.");
+    const b = (await request.json()) as { amount: string; buyerAddress: string };
+    const l = licences.find((x) => x.id === params.id);
+    // The figures are fixed sample values: the server does the GST maths, not the mock.
+    const invoice = { id: crypto.randomUUID(), kind: "INVOICE", number: `MN/26-27/${String(invoices.length + 1).padStart(5, "0")}`, issuedOn: new Date().toISOString().slice(0, 10), licenseId: params.id, buyerName: l?.buyerName, buyerAddress: b.buyerAddress, taxable: b.amount, cgst: "0.00", sgst: "0.00", igst: "0.00", total: b.amount };
+    invoices.unshift(invoice);
+    return HttpResponse.json(invoice, { status: 201 });
+  }),
+  http.post("*/api/v1/platform/license-invoices/:invoiceId/credit-note", async ({ request, params }) => {
+    const denied = gate(request, "platform.license.manage");
+    const original = invoices.find((i) => i.id === params.invoiceId);
+    if (denied || !original) return denied ?? problem(404, "SUBSCRIPTION_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+    const note = { ...original, id: crypto.randomUUID(), kind: "CREDIT_NOTE", originalId: original.id, number: `CN/26-27/${String(invoices.length + 1).padStart(5, "0")}`, reason: ((await request.json()) as { reason: string }).reason };
+    invoices.unshift(note);
+    return HttpResponse.json(note, { status: 201 });
+  }),
   http.get(API, ({ request }) => {
     const denied = gate(request, "platform.license.view");
     if (denied) return denied;

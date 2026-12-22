@@ -9,6 +9,7 @@ import { licenseReasonForm, type LicenseReasonValues } from "@meno/validation";
 import { problemMessage } from "@/lib/problem";
 import { useBusinesses } from "../businessQueries";
 import { useLicense, useLicenseAction, type LicenseAction } from "../licenseQueries";
+import { LicenseInvoices } from "./LicenseInvoices";
 import { LicenseKeyNotice } from "./LicenseKeyNotice";
 
 const ACTIONS = {
@@ -149,6 +150,7 @@ export function LicenseDetail({ id, plans, canManage }: { id: string; plans: Pla
             ))}
           </div>
         ))}
+      <LicenseInvoices licence={l} canManage={canManage} />
       <section className="flex flex-col gap-2">
         <h3 className="text-[13.5px] font-medium text-ink">History</h3>
         <ul className="flex flex-col divide-y divide-line text-[12.5px]">

@@ -7,6 +7,7 @@ import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useLicenses, type LicenseStatus } from "../licenseQueries";
 import { usePlatformStaff } from "../session";
+import { BillingProfileForm } from "./BillingProfileForm";
 import { LicenseDetail } from "./LicenseDetail";
 import { LicenseIssueForm } from "./LicenseIssueForm";
 
@@ -31,6 +32,8 @@ export function LicensesScreen() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<SoldLicense | "new" | null>(null);
+  const [billing, setBilling] = useState(false);
+  const canBill = staff?.permissions?.includes("platform.billing.manage") ?? false;
   useEffect(() => setPage(0), [status, planId, expiring, q]);
   const filter = { status: status === ALL ? undefined : (status as LicenseStatus), planId: planId === ALL ? undefined : planId, expiringBefore: expiring || undefined, q: q.trim() || undefined };
   const licenses = useLicenses(filter, page, canView);
@@ -42,7 +45,12 @@ export function LicensesScreen() {
       title="License console"
       description="License keys sold: issue, extend, suspend, revoke and transfer."
       className="mb-0"
-      actions={canManage ? <Button onClick={() => setOpen("new")} data-testid="license-add">Issue license</Button> : undefined}
+      actions={
+        <>
+          {canBill && <Button variant="outline" onClick={() => setBilling(true)} data-testid="billing-open">Billing details</Button>}
+          {canManage && <Button onClick={() => setOpen("new")} data-testid="license-add">Issue license</Button>}
+        </>
+      }
     />
   );
 
@@ -72,6 +80,9 @@ export function LicensesScreen() {
           <DatePicker value={expiring} onChange={setExpiring} placeholder="Any date" />
         </Field>
       </FilterBar>
+      <FormSheet open={billing} title="Billing details" onClose={() => setBilling(false)}>
+        {billing && <BillingProfileForm onDone={() => setBilling(false)} />}
+      </FormSheet>
       <FormSheet open={open !== null} title={open === "new" ? "Issue license" : (open?.buyerName ?? "License")} onClose={() => setOpen(null)}>
         {open === "new" && <LicenseIssueForm plans={plans} onDone={() => setOpen(null)} />}
         {open !== null && open !== "new" && <LicenseDetail id={open.id ?? ""} plans={plans} canManage={canManage} />}

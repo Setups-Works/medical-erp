@@ -686,6 +686,8 @@ export const keys = {
     licensesAll: ["platform", "licenses"] as const,
     licenses: (filter: Record<string, string | undefined>, page: number) => ["platform", "licenses", filter, page] as const,
     licenseAll: ["platform", "license"] as const,
+    billingProfile: ["platform", "billing-profile"] as const,
+    licenseInvoices: (id: string) => ["platform", "license", id, "invoices"] as const,
     license: (id: string) => ["platform", "license", id] as const,
     dashboard: ["platform", "dashboard"] as const,
     analytics: ["platform", "analytics"] as const,
