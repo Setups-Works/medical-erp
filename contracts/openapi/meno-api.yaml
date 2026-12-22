@@ -346,6 +346,8 @@ tags:
     \ REJECTED, CANCELLED. Quantities are decimal text with 3 decimals, money decimal\
     \ text with 4."
   name: Customer claims
+- description: "Bank balances, entries the bank has not cleared yet and cheque status."
+  name: Bank dashboard
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
 - description: The signed-in person's in-app notifications.
@@ -602,6 +604,117 @@ paths:
         \ balance"
       tags:
       - Books of account
+  /api/v1/accounting/bank-dashboard:
+    get:
+      description: "Needs accounting.books.view. Per bank ledger: the balance in the\
+        \ books, the balance of the opening and cleared entries only, and the entries\
+        \ not cleared yet, as on today. Cheques: issued and received ones not cleared,\
+        \ post-dated ones among the received."
+      operationId: getBankDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankDashboard"
+          description: OK
+      summary: "Bank balances, unreconciled entries and cheque status"
+      tags:
+      - Bank dashboard
+  /api/v1/accounting/bank-entries:
+    get:
+      description: "Needs accounting.books.view. cleared=false (default) lists the\
+        \ unreconciled entries, oldest first; true the cleared ones, latest first.\
+        \ ledgerId narrows to one bank ledger."
+      operationId: listBankEntries
+      parameters:
+      - in: query
+        name: ledgerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: cleared
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankEntryPage"
+          description: OK
+      summary: Bank entries by cleared state
+      tags:
+      - Bank dashboard
+  /api/v1/accounting/bank-entries/clear:
+    post:
+      description: Needs accounting.bankclear.manage. 1 to 200 entries; the day is
+        not in the future (400 ACCOUNTING_CLEARED_ON_FUTURE) and not before an entry's
+        date (400 ACCOUNTING_CLEARED_ON_BEFORE_ENTRY); an entry already cleared is
+        409 ACCOUNTING_ENTRY_ALREADY_CLEARED. All or none. Changes no voucher or balance.
+      operationId: clearBankEntries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankEntryClearRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BankEntry"
+          description: OK
+      summary: Mark bank entries as cleared by the bank
+      tags:
+      - Bank dashboard
+  /api/v1/accounting/bank-entries/unclear:
+    post:
+      description: Needs accounting.bankclear.manage. All or none; an entry that is
+        not cleared is 409 ACCOUNTING_ENTRY_NOT_CLEARED.
+      operationId: unclearBankEntries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankEntryUnclearRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BankEntry"
+          description: OK
+      summary: Take the cleared mark back
+      tags:
+      - Bank dashboard
   /api/v1/accounting/cash-book:
     get:
       description: "Needs accounting.books.view. Ledgers under the Cash-in-hand group.\
@@ -41114,6 +41227,152 @@ components:
           type: string
           maxLength: 200
           minLength: 0
+    BankDashboard:
+      type: object
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankDashboardAccount"
+        asOn:
+          type: string
+          format: date
+        cheques:
+          $ref: "#/components/schemas/BankDashboardCheques"
+        markMax:
+          type: integer
+          format: int32
+        totalBookBalance:
+          $ref: "#/components/schemas/Balance"
+        totalClearedBalance:
+          $ref: "#/components/schemas/Balance"
+        unreconciledCount:
+          type: integer
+          format: int64
+    BankDashboardAccount:
+      type: object
+      properties:
+        bookBalance:
+          $ref: "#/components/schemas/Balance"
+        clearedBalance:
+          $ref: "#/components/schemas/Balance"
+        ledgerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        oldestUnreconciled:
+          type: string
+          format: date
+        unreconciledCount:
+          type: integer
+          format: int64
+        unreconciledPayments:
+          type: string
+        unreconciledReceipts:
+          type: string
+    BankDashboardCheques:
+      type: object
+      properties:
+        issued:
+          type: integer
+          format: int64
+        issuedAmount:
+          type: string
+        issuedCancelled:
+          type: integer
+          format: int64
+        issuedCleared:
+          type: integer
+          format: int64
+        postDated:
+          type: integer
+          format: int64
+        postDatedAmount:
+          type: string
+        received:
+          type: integer
+          format: int64
+        receivedAmount:
+          type: string
+        receivedCleared:
+          type: integer
+          format: int64
+    BankEntry:
+      type: object
+      properties:
+        clearedOn:
+          type: string
+          format: date
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        ledgerId:
+          type: string
+          format: uuid
+        ledgerName:
+          type: string
+        narration:
+          type: string
+        payment:
+          type: string
+        receipt:
+          type: string
+        voucherId:
+          type: string
+          format: uuid
+        voucherType:
+          type: string
+    BankEntryClearRequest:
+      type: object
+      properties:
+        clearedOn:
+          type: string
+          format: date
+        entryIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 0
+      required:
+      - clearedOn
+      - entryIds
+    BankEntryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankEntry"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BankEntryUnclearRequest:
+      type: object
+      properties:
+        entryIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 0
+      required:
+      - entryIds
     BannedDrug:
       type: object
       properties:
