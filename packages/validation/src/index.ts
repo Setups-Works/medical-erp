@@ -47,6 +47,7 @@ export * from "./ownerDigest";
 export * from "./securityCentre";
 export * from "./fraudAlerts";
 export * from "./securityPolicy";
+export * from "./dataExit";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";

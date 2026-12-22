@@ -6387,6 +6387,45 @@ const securityPolicyHandlers = [
   })),
 ];
 
+// ---- Data residency and leaving MENO (PLT-37): in memory.
+type DrExit = { id: string; status: string; reason?: string; requestedAt: string; requestedBy: string; eraseAfter: string; coolingOff: boolean; exportName?: string; exportSize?: number; exportFiles?: number; exportRows?: number; exportedAt?: string; completedAt?: string; certificateNo?: string };
+let drExit: DrExit | null = null;
+const drRules = [
+  { code: "GST_RECORDS", label: "Tax invoices, purchase bills and GST records", legalBasis: "CGST Act 2017 s.36", years: 6, confidence: "B" },
+  { code: "BOOKS_OF_ACCOUNT", label: "Books of account and vouchers", legalBasis: "Companies Act 2013 s.128", years: 8, confidence: "B" },
+];
+const drStatus = (user: Parameters<typeof permissionsOf>[0]) => ({
+  locations: [{ key: "database", label: "Database", region: "centralindia", verdict: "IN_INDIA" }, { key: "backups", label: "Backups", region: "southindia", verdict: "IN_INDIA" }, { key: "files", label: "Files and attachments", region: "us-east-1", verdict: "OUTSIDE_INDIA" }],
+  residencyOk: false, provider: "Test cloud", indianRegions: ["centralindia", "southindia"], rules: drRules, erases: ["Customer health details"], exit: drExit, history: drExit ? [drExit] : [], confirmPhrase: "Demo Pharmacy", coolingOffDays: 30, canManage: permissionsOf(user).includes("data.exit.manage"),
+});
+const dataResidencyHandlers = [
+  http.get(`${API}/data-residency`, withAuth(({ user }) => (permissionsOf(user).includes("data.exit.view") ? HttpResponse.json(drStatus(user)) : denied()))),
+  http.post(`${API}/data-residency/exit`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("data.exit.manage")) return denied();
+    const b = (await request.json()) as { id: string; reason?: string };
+    if (drExit?.status === "REQUESTED") return HttpResponse.json({ code: "DATA_EXIT_OPEN", detail: "A request to leave is already open. Cancel it or finish it first." }, { status: 409 });
+    drExit = { id: b.id, status: "REQUESTED", reason: b.reason, requestedAt: new Date().toISOString(), requestedBy: "Owner", eraseAfter: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10), coolingOff: true };
+    return HttpResponse.json(drExit, { status: 201 });
+  })),
+  http.post(`${API}/data-residency/exit/:id/cancel`, withAuth(() => {
+    if (drExit) drExit = { ...drExit, status: "CANCELLED" };
+    return HttpResponse.json(drExit);
+  })),
+  http.post(`${API}/data-residency/exit/:id/export`, withAuth(() => {
+    if (drExit) drExit = { ...drExit, exportName: "meno-full-export.zip", exportSize: 20480, exportFiles: 12, exportRows: 340, exportedAt: new Date().toISOString() };
+    return HttpResponse.json(drExit);
+  })),
+  http.get(`${API}/data-residency/exit/:id/export`, withAuth(() => new HttpResponse("zip", { headers: { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="meno-full-export.zip"' } }))),
+  http.post(`${API}/data-residency/exit/:id/complete`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { confirm: string };
+    if (b.confirm !== "Demo Pharmacy") return HttpResponse.json({ code: "DATA_EXIT_CONFIRM", detail: "Type the business name exactly to confirm.", field: "confirm" }, { status: 400 });
+    if (drExit) drExit = { ...drExit, status: "COMPLETED", coolingOff: false, completedAt: new Date().toISOString(), certificateNo: "EXIT/2026/ABCD1234" };
+    return HttpResponse.json({ number: "EXIT/2026/ABCD1234" });
+  })),
+  http.get(`${API}/data-residency/exit/:id/certificate`, withAuth(() => HttpResponse.json({ number: "EXIT/2026/ABCD1234", businessName: "Demo Pharmacy", erased: [{ code: "CUSTOMER_HEALTH", label: "Customer health details", records: 3 }], kept: [{ label: "Tax invoices", ruleCode: "GST_RECORDS", ruleLabel: "GST", legalBasis: "CGST Act 2017 s.36", years: 6, records: 120, newest: "2026-12-01", keepUntil: "2032-12-01" }], usersClosed: 4, statement: "The data listed as erased was deleted." }))),
+  http.get(`${API}/data-residency/exit/:id/certificate.pdf`, withAuth(() => new HttpResponse("%PDF-", { headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="certificate.pdf"' } }))),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15881,6 +15920,7 @@ export const builtHandlers = [
   ...securityCentreHandlers,
   ...fraudHandlers,
   ...securityPolicyHandlers,
+  ...dataResidencyHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

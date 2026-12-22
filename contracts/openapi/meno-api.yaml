@@ -3301,6 +3301,7 @@ paths:
           - FRAUD_ALERT
           - SECURITY_POLICY_SETTING
           - KEY_ROTATION
+          - TENANT_EXIT
           - FRAUD_RULE
           - SECURITY_POLICY
           - EXPORT_JOB
@@ -3580,6 +3581,7 @@ paths:
           - FRAUD_ALERT
           - SECURITY_POLICY_SETTING
           - KEY_ROTATION
+          - TENANT_EXIT
           - FRAUD_RULE
           - SECURITY_POLICY
           - EXPORT_JOB
@@ -10560,6 +10562,176 @@ paths:
       summary: Run the data health checks
       tags:
       - Data health
+  /api/v1/data-residency:
+    get:
+      description: Needs data.exit.view.
+      operationId: getDataResidency
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataResidency"
+          description: OK
+      summary: "Where the data lives, what the law makes the business keep, and the\
+        \ exit status"
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit:
+    post:
+      description: Needs data.exit.manage. The id makes a retry safe; the data can
+        be erased only after the cooling-off period.
+      operationId: requestExit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitRequestJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitRequest"
+          description: Created
+      summary: Ask to leave MENO
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/cancel:
+    post:
+      description: Needs data.exit.manage.
+      operationId: cancelExit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitRequest"
+          description: OK
+      summary: Cancel an open request to leave
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/certificate:
+    get:
+      description: Needs data.exit.view.
+      operationId: getExitCertificate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitCertificate"
+          description: OK
+      summary: The deletion certificate
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/certificate.pdf:
+    get:
+      description: Needs data.exit.view.
+      operationId: downloadExitCertificate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: OK
+      summary: The deletion certificate as a PDF
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/complete:
+    post:
+      description: "Needs data.exit.manage, the full export, the end of the cooling-off\
+        \ period and the business name typed in."
+      operationId: completeExit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitCompleteJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitCertificate"
+          description: OK
+      summary: Erase the data and issue the deletion certificate
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/export:
+    get:
+      description: Needs data.exit.manage.
+      operationId: downloadExitExport
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: OK
+      summary: Download the full export
+      tags:
+      - Data residency
+    post:
+      description: Needs data.exit.manage. Replaces an earlier copy.
+      operationId: takeExitExport
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitRequest"
+          description: OK
+      summary: Build the full export (a ZIP of every export source)
+      tags:
+      - Data residency
   /api/v1/delivery-challans:
     get:
       description: "Challans of every branch of the tenant, newest first. Filters\
@@ -49752,6 +49924,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DataHealthCheckResult"
+    DataLocation:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        region:
+          type: string
+        verdict:
+          type: string
     DataPathRequest:
       type: object
       properties:
@@ -49784,6 +49967,42 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VaultStatus"
+    DataResidency:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        confirmPhrase:
+          type: string
+        coolingOffDays:
+          type: integer
+          format: int32
+        erases:
+          type: array
+          items:
+            type: string
+        exit:
+          $ref: "#/components/schemas/ExitRequest"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitRequest"
+        indianRegions:
+          type: array
+          items:
+            type: string
+        locations:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataLocation"
+        provider:
+          type: string
+        residencyOk:
+          type: boolean
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetentionRule"
     DayBookPage:
       type: object
       properties:
@@ -52013,6 +52232,126 @@ components:
           - NO_STOCK
         userName:
           type: string
+    ExitCertificate:
+      type: object
+      properties:
+        businessName:
+          type: string
+        erased:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitErasure"
+        exportedAt:
+          type: string
+          format: date-time
+        issuedAt:
+          type: string
+          format: date-time
+        kept:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitKept"
+        number:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        statement:
+          type: string
+        usersClosed:
+          type: integer
+          format: int32
+    ExitCompleteJson:
+      type: object
+      properties:
+        confirm:
+          type: string
+          maxLength: 200
+          minLength: 0
+    ExitErasure:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        records:
+          type: integer
+          format: int64
+    ExitKept:
+      type: object
+      properties:
+        keepUntil:
+          type: string
+          format: date
+        label:
+          type: string
+        legalBasis:
+          type: string
+        newest:
+          type: string
+          format: date
+        records:
+          type: integer
+          format: int64
+        ruleCode:
+          type: string
+        ruleLabel:
+          type: string
+        years:
+          type: integer
+          format: int32
+    ExitRequest:
+      type: object
+      properties:
+        cancelledAt:
+          type: string
+          format: date-time
+        certificateNo:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+        coolingOff:
+          type: boolean
+        eraseAfter:
+          type: string
+          format: date
+        exportFiles:
+          type: integer
+          format: int32
+        exportName:
+          type: string
+        exportRows:
+          type: integer
+          format: int64
+        exportSize:
+          type: integer
+          format: int64
+        exportedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        reason:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        requestedBy:
+          type: string
+        status:
+          type: string
+    ExitRequestJson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
     ExpiryAction:
       type: object
       properties:
@@ -66354,6 +66693,22 @@ components:
           type: string
         value:
           type: string
+    RetentionRule:
+      type: object
+      properties:
+        code:
+          type: string
+        confidence:
+          type: string
+        label:
+          type: string
+        legalBasis:
+          type: string
+        sourceUrl:
+          type: string
+        years:
+          type: integer
+          format: int32
     ReturnBranch:
       type: object
       properties:

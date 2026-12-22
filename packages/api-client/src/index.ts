@@ -935,3 +935,10 @@ export type DataProtection = S["DataProtection"];
 export type VaultStatus = S["VaultStatus"];
 export type KeyRotationRun = S["KeyRotationRun"];
 export type KeyRotationResult = S["KeyRotationResult"];
+
+// Data residency and leaving MENO (PLT-37)
+export type DataResidency = S["DataResidency"];
+export type DataLocation = S["DataLocation"];
+export type RetentionRule = S["RetentionRule"];
+export type ExitRequest = S["ExitRequest"];
+export type ExitCertificate = S["ExitCertificate"];
