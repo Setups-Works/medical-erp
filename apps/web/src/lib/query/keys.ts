@@ -376,6 +376,17 @@ export const keys = {
     trial: (asOn: string) => ["books", "trial", asOn] as const,
     voucher: (id: string) => ["books", "voucher", id] as const,
     postingRules: ["books", "posting-rules"] as const,
+    moneyBook: (kind: string, from: string, to: string) => ["books", "money-book", kind, from, to] as const,
+    dayBook: (from: string, to: string, type: string, page: number) => ["books", "day-book", from, to, type, page] as const,
+  },
+  cheques: {
+    all: ["cheques"] as const,
+    options: ["cheques", "options"] as const,
+    formats: ["cheques", "formats"] as const,
+    books: (status: string) => ["cheques", "books", status] as const,
+    book: (id: string) => ["cheques", "book", id] as const,
+    register: (filter: Record<string, string | undefined>, page: number) => ["cheques", "register", filter, page] as const,
+    print: (id: string) => ["cheques", "print", id] as const,
   },
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,
