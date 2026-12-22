@@ -8287,6 +8287,16 @@ const booksHandlers = [
     return HttpResponse.json({ id: params.id, date: "2026-12-18", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", sourceId: "00000000-0000-4000-8000-0000000000e1", total: "1008.00",
       lines: [{ lineNo: 1, ledgerId: "00000000-0000-4000-8000-0000000000c1", ledgerCode: "PURCHASE", ledgerName: "Purchase", debit: "900.00" }, { lineNo: 2, ledgerId: "00000000-0000-4000-8000-0000000000c2", ledgerCode: "INPUT_CGST", ledgerName: "Input CGST", debit: "54.00" }, { lineNo: 3, ledgerId: "00000000-0000-4000-8000-0000000000c3", ledgerCode: "SUP-S1", ledgerName: "Sample Distributors", credit: "1008.00" }] });
   })),
+  http.get(`${API}/accounting/cash-book`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json({ kind: "CASH", from: "2026-12-01", to: "2026-12-23", ledgers: ["Cash"], opening: { amount: "0.00", side: null }, totalReceipts: "1000.00", totalPayments: "300.00", closing: { amount: "700.00", side: "DR" }, truncated: false,
+    entries: [{ date: "2026-12-20", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "INCOME", narration: "Test", sourceType: "CASH_ENTRY", ledgerName: "Cash", receipt: "1000.00", counterName: "Sales", counterCount: 1, running: { amount: "1000.00", side: "DR" } },
+      { date: "2026-12-21", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "EXPENSE", narration: "Rent", sourceType: "CASH_ENTRY", ledgerName: "Cash", payment: "300.00", counterName: "Rent", counterCount: 1, running: { amount: "700.00", side: "DR" } }] }) : denied()))),
+  http.get(`${API}/accounting/bank-book`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json({ kind: "BANK", from: "2026-12-01", to: "2026-12-23", ledgers: ["Bank Account"], opening: { amount: "0.00", side: null }, totalReceipts: "0.00", totalPayments: "0.00", closing: { amount: "0.00", side: null }, truncated: false, entries: [] }) : denied()))),
+  http.get(`${API}/accounting/day-book`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const rows = [{ id: "00000000-0000-4000-8000-0000000000d1", date: "2026-12-20", voucherType: "INCOME", narration: "Test", sourceType: "CASH_ENTRY", total: "1000.00" }, { id: "00000000-0000-4000-8000-0000000000d2", date: "2026-12-21", voucherType: "EXPENSE", narration: "Rent", sourceType: "CASH_ENTRY", total: "300.00" }].filter((r) => !p.get("type") || r.voucherType === p.get("type"));
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), from: "2026-12-01", to: "2026-12-23", types: ["EXPENSE", "INCOME"], totalAmount: rows.reduce((s, r) => s + Number(r.total), 0).toFixed(2) });
+  })),
   http.get(`${API}/accounting/trial-balance`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("accounting.books.view")) return denied();
     return HttpResponse.json({ asOn: "2026-12-18", balanced: true, totalDebit: "954.00", totalCredit: "954.00",

@@ -404,3 +404,5 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Cash book (ACC-06)
 `/finance/cash-book` is `features/finance/components/CashBookScreen.tsx` on `GET /accounting/cash-book` (`useCashBook`): one card per day (opening, entries, received / paid, closing), the book (`?book=BANK` for the bank book), ledger and date filters; an entry opens `VoucherSheet`. Needs `accounting.books.view` (`BooksGate`).
+## Cash book, bank book, day book (ACC-06)
+`/finance/ledger` (`GeneralLedgerScreen`) has four views (`?book=cash|bank|day`): the ledger statement (printable), `MoneyBookView` (cash and bank) and `DayBookView`; each entry or voucher opens `VoucherSheet`.
