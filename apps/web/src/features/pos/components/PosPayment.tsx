@@ -1,0 +1,99 @@
+"use client";
+
+import { forwardRef, useImperativeHandle, useRef } from "react";
+import type { PosOptions } from "@meno/api-client";
+import { Button, Input, cn, formatMoney } from "@meno/ui";
+import { tenderPayments, type Tender } from "../payment";
+import { PosPanel } from "./PosPanel";
+
+export type PosPaymentHandle = { /** F9: into the panel; pressed again inside it, the next mode. */ next: () => void };
+
+const cell = "h-[30px] truncate rounded-tab px-1 text-[12.5px]";
+
+/** The payment beside the bill: one mode for the whole amount, or Split for several (POS-07). Modes come from the API. */
+export const PosPayment = forwardRef<PosPaymentHandle, {
+  tenders: NonNullable<PosOptions["tenders"]>;
+  upiId: string | undefined;
+  tender: Tender;
+  onChange: (tender: Tender) => void;
+  /** undefined until the server has priced the bill. */
+  total: string | undefined;
+  hasCustomer: boolean;
+  onSplit: () => void;
+  splitDisabled: boolean;
+  onSave: () => void;
+}>(function PosPayment({ tenders, upiId, tender, onChange, total, hasCustomer, onSplit, splitDisabled, onSave }, ref) {
+  const panel = useRef<HTMLDivElement>(null);
+  const radios = useRef<Record<string, HTMLButtonElement | null>>({});
+  const choose = (code: string) => {
+    onChange({ code, received: "", reference: "" });
+    radios.current[code]?.focus();
+  };
+  const move = (by: number) => {
+    const at = tenders.findIndex((t) => t.code === tender.code);
+    const next = tenders[(at + by + tenders.length) % tenders.length];
+    if (next?.code) choose(next.code);
+  };
+  useImperativeHandle(ref, () => ({
+    next: () => (panel.current?.contains(document.activeElement) ? move(1) : radios.current[tender.code]?.focus()),
+  }));
+
+  const result = tenderPayments(tender, total ?? "0", hasCustomer);
+  const problem = "problem" in result && (total !== undefined || tender.code === "CREDIT") ? result.problem : null;
+  const enterSaves = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    onSave();
+  };
+
+  return (
+    <PosPanel title="Payment" hotkey="F9" data-testid="pos-payment">
+      <div ref={panel} className="flex flex-col gap-2">
+        <div className="grid grid-cols-3 gap-0.5 rounded-ctl bg-sunken p-[3px]">
+          <div role="radiogroup" aria-label="Payment mode" className="contents" onKeyDown={(e) => {
+            if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+            e.preventDefault();
+            move(e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1);
+          }}>
+            {tenders.map((t) => {
+              const on = t.code === tender.code;
+              return (
+                <button
+                  key={t.code}
+                  ref={(el) => { radios.current[t.code!] = el; }}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  aria-label={t.label}
+                  title={t.label}
+                  tabIndex={on ? 0 : -1}
+                  onClick={() => choose(t.code!)}
+                  className={cn(cell, on ? "bg-raised font-medium text-ink shadow-[0_0_0_1px_var(--line)]" : "text-ink-3 hover:text-ink")}
+                  data-testid={`pos-mode-${t.code}`}
+                >
+                  {(t.label ?? "").split(" (")[0]}
+                </button>
+              );
+            })}
+          </div>
+          <Button variant="ghost" onClick={onSplit} disabled={splitDisabled} className={cn(cell, "text-ink-3 font-normal hover:text-ink pointer-coarse:h-[30px]")} data-testid="pos-split">Split…</Button>
+        </div>
+
+        {tender.code === "CASH" ? (
+          <div className="flex items-center gap-2 text-[13px] text-ink-3">
+            <label htmlFor="pos-received">Received</label>
+            <Input id="pos-received" inputMode="decimal" placeholder="Exact" className="h-8 w-24 px-2 text-right tabular-nums" value={tender.received} onChange={(e) => onChange({ ...tender, received: e.target.value.trim() })} onKeyDown={enterSaves} data-testid="pos-received" />
+            <span className="ml-auto">Change</span>
+            <b className="min-w-16 text-right font-medium tabular-nums text-ink" role="status" data-testid="pos-quick-change">{"change" in result && tender.received !== "" && total !== undefined ? formatMoney(result.change) : "—"}</b>
+          </div>
+        ) : tender.code !== "CREDIT" && (
+          <>
+            <Input aria-label="Payment reference" placeholder="Reference number (optional)" maxLength={40} className="h-8 px-2.5 text-[13px]" value={tender.reference} onChange={(e) => onChange({ ...tender, reference: e.target.value })} onKeyDown={enterSaves} data-testid="pos-reference" />
+            {tender.code === "UPI" && upiId && <p className="text-[12px] text-ink-3">Customer pays to <span className="font-mono text-ink-2">{upiId}</span></p>}
+          </>
+        )}
+        {problem && <p className="text-[12px] text-critical" role="alert" data-testid="pos-payment-problem">{problem}</p>}
+      </div>
+    </PosPanel>
+  );
+});

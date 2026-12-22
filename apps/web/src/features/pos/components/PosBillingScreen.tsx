@@ -10,7 +10,10 @@ import { usePosCounters, usePosOptions } from "../queries";
 import { BillingCounter } from "./BillingCounter";
 
 const CREATE_BILL = "sales.bill.create";
+/** Until a counter chooses its own columns, those that fit a 1280 px counter PC without scrolling sideways. */
+const DEFAULT_COLUMNS = POS_LINE_COLUMNS.filter((c) => c !== "TAXABLE" && c !== "HSN");
 
+/** Counter billing (/sales/pos): permission, the counter of this computer and its settings, then the bill. */
 export function PosBillingScreen() {
   const permissions = usePermissions();
   const canBill = permissions.has(CREATE_BILL);
@@ -18,53 +21,46 @@ export function PosBillingScreen() {
   const options = usePosOptions(canBill);
   const [pickedCounterId, setPickedCounterId] = useState("");
 
-  if (permissions.isPending) return <main className="flex flex-col gap-3 p-4"><Skeleton className="h-10" /><Skeleton className="h-48" /></main>;
+  if (permissions.isPending) return <div className="flex flex-col gap-3"><Skeleton className="h-10" /><Skeleton className="h-48" /></div>;
   if (permissions.isError || !canBill) {
-    return <main className="p-4" data-testid="pos-denied"><Callout tone="warning">You don&rsquo;t have permission to make counter bills. Ask the business owner if you need it.</Callout></main>;
+    return <div data-testid="pos-denied"><Callout tone="warning">You don&rsquo;t have permission to make counter bills. Ask the business owner if you need it.</Callout></div>;
   }
-  if (counters.isPending || options.isPending) return <main className="flex flex-col gap-3 p-4"><Skeleton className="h-10" /><Skeleton className="h-48" /></main>;
+  if (counters.isPending || options.isPending) return <div className="flex flex-col gap-3"><Skeleton className="h-10" /><Skeleton className="h-48" /></div>;
   if (counters.isError || options.isError) {
     return (
-      <main className="p-4" data-testid="pos-error">
+      <div data-testid="pos-error">
         <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => { void counters.refetch(); void options.refetch(); }}>Try again</Button>}>
           {problemMessage(counters.error ?? options.error, "Couldn't load the billing counter.")}
         </Callout>
-      </main>
+      </div>
     );
   }
 
   const activeCounters = (counters.data?.items ?? []).filter((counter) => counter.active && counter.id);
   const selected = activeCounters.find((counter) => counter.id === pickedCounterId) ?? activeCounters[0];
-  const columns = selected?.visibleLineColumns ?? [...POS_LINE_COLUMNS];
+  const columns = selected?.visibleLineColumns ?? DEFAULT_COLUMNS;
 
   return (
-    <main className="flex min-h-full flex-col gap-3 p-3 sm:p-4" data-testid="pos-billing">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[12px] text-ink-3">Sales / Counter</p>
-          <h1 className="font-display text-[clamp(26px,3vw,32px)] font-semibold leading-tight tracking-[-0.022em] text-ink">POS billing</h1>
+    // A new counter is a new bill: its branch holds different stock.
+    <BillingCounter
+      key={selected?.id ?? "none"}
+      branchId={selected?.branchId ?? options.data?.branches?.[0]?.code}
+      options={options.data!}
+      columns={columns}
+      counter={selected ? (
+        <div className="w-52 max-w-full">
+          <Select
+            className="h-8 px-2.5 text-[12.5px]"
+            value={selected.id ?? ""}
+            onValueChange={setPickedCounterId}
+            options={activeCounters.map((counter: Counter) => ({ value: counter.id ?? "", label: `${counter.name} · ${counter.branchName}` }))}
+            aria-label="Billing counter"
+            data-testid="pos-counter"
+          />
         </div>
-        {selected && (
-          <div className="w-full sm:w-64">
-            <label htmlFor="pos-counter" className="mb-1 block text-[12px] font-medium text-ink-3">Counter</label>
-            <Select
-              value={selected.id ?? ""}
-              onValueChange={setPickedCounterId}
-              options={activeCounters.map((counter: Counter) => ({ value: counter.id ?? "", label: `${counter.name} · ${counter.branchName}` }))}
-              aria-label="Billing counter"
-              data-testid="pos-counter"
-            />
-          </div>
-        )}
-      </header>
-
-      {!selected && (
-        <Callout tone="info" data-testid="pos-no-counter">
-          No counter is set up for this device. Bills are still saved; add one in <a className="font-medium underline underline-offset-2" href="/onboarding/devices/">Devices</a> to keep its columns.
-        </Callout>
+      ) : (
+        <span data-testid="pos-no-counter">No counter set up · <a className="underline underline-offset-2 hover:text-ink" href="/onboarding/devices/">Devices</a></span>
       )}
-      {/* A new counter is a new bill: its branch holds different stock. */}
-      <BillingCounter key={selected?.id ?? "none"} branchId={selected?.branchId ?? options.data?.branches?.[0]?.code} options={options.data!} columns={columns} />
-    </main>
+    />
   );
 }

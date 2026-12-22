@@ -217,9 +217,9 @@ export function usePrescriptionBilling(id: string, enabled = true) {
  * Does this sale's bill need a prescription, and does this one satisfy it (POS-06, the prescription gate)? Read-only; asked
  * once the sale's medicines are known.
  */
-export function usePrescriptionGate(args: { branchId: string; itemIds: string[]; prescriptionId: string; invoiceId: string }, enabled = true) {
+export function usePrescriptionGate(args: { branchId: string; itemIds: string[]; prescriptionId?: string; invoiceId?: string }, enabled = true) {
   return useQuery({
-    queryKey: keys.compliance.rxGate(args.branchId, args.itemIds, args.prescriptionId, args.invoiceId),
+    queryKey: keys.compliance.rxGate(args.branchId, args.itemIds, args.prescriptionId ?? "", args.invoiceId ?? ""),
     queryFn: () => api.post("/api/v1/compliance/prescription-gate/check", { body: args }),
     enabled: enabled && args.itemIds.length > 0,
     retry: false,
