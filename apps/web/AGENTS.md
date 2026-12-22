@@ -420,3 +420,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Journal entries (ACX-01)
 `/finance/journal` is `features/journal/components/JournalScreen.tsx` (vouchers list with kind / status filters, search and dates; a "New journal / contra / receipt / payment" button per kind) with `NewJournalSheet` (the ledgers offered on each side follow the kind; Dr = Cr checked before the server; one client id per form), `JournalVoucherSheet` (lines, reverse with a reason) and `NarrationTemplatesTab`. Zod and the per-kind line rules in `packages/validation/src/journal.ts`.
+
+## Contra entries (ACX-01)
+`/finance/contra` renders `JournalScreen only="CONTRA"` (kind filter hidden, only "New contra"); everything else (form, reversal, templates, API) is the Journal entries page.

@@ -100,6 +100,7 @@ Rules:
 | Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  | `accounting.books.view` |
 | Finance | Trial Balance | /finance/trial-balance | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
 | Finance | Journal Entries | /finance/journal | B | ACX-01 |  | `G J` | `accounting.journal.view` |
+| Finance | Contra Entries | /finance/contra | B | ACX-01 |  |  | `accounting.journal.view` |
 | Finance | Fixed Assets | /finance/assets | B | ACX-04 |  |  |  |
 | Finance | Loans | /finance/loans | B | ACX-05 |  |  |  |
 | Finance | Bank Reconciliation | /finance/bank-reconciliation | B | ACC-07 |  |  |  |
