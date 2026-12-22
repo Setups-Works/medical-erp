@@ -427,6 +427,9 @@ tags:
   name: Manufacturers
 - description: "One batch: facts and stock, movement ledger, block / recall / release."
   name: Batches
+- description: "Mark a customer's cheque as bounced: reverse the receipt, record the\
+    \ bank's reason and charge, flag the customer."
+  name: Cheque bounce
 - description: "One retail customer on one page: bills, returns, prescriptions, outstanding\
     \ and refill pattern."
   name: Customer history
@@ -2624,6 +2627,7 @@ paths:
           - GRN_CHECK
           - BANK_ACCOUNT
           - CHEQUE
+          - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
           - SUPPLIER_PAYMENT
@@ -2882,6 +2886,7 @@ paths:
           - GRN_CHECK
           - BANK_ACCOUNT
           - CHEQUE
+          - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
           - SUPPLIER_PAYMENT
@@ -4891,6 +4896,49 @@ paths:
       summary: Write a cheque on the next unused leaf (or the named one)
       tags:
       - Cheque management
+  /api/v1/cheque-bounces:
+    get:
+      description: "Needs payment.customer.view. With customerId: the count and whether\
+        \ the customer is flagged."
+      operationId: listChequeBounces
+      parameters:
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBounces"
+          description: "Newest first, up to 200"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBounces"
+          description: BOUNCE_CUSTOMER_NOT_FOUND (also another business's)
+      summary: "Bounced cheques, newest first, of one customer or of everyone"
+      tags:
+      - Cheque bounce
+  /api/v1/cheque-bounces/options:
+    get:
+      description: Needs payment.customer.view or payment.customer.manage.
+      operationId: getChequeBounceOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeBounceOptions"
+          description: "Reasons, whether the charge may be billed, the flag limit"
+      summary: "Bounce reasons, whether the bank charge may be billed, and the flag\
+        \ limit"
+      tags:
+      - Cheque bounce
   /api/v1/cheque-formats:
     get:
       description: Needs payment.cheque.view. A person with payment.cheque.manage
@@ -8295,6 +8343,98 @@ paths:
       summary: One customer payment with its allocations
       tags:
       - Customer receipts
+  /api/v1/customer-receipts/{id}/bounce:
+    get:
+      description: Needs payment.customer.view.
+      operationId: getChequeBounce
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BounceView"
+          description: The bounce
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BounceView"
+          description: "RECEIPT_NOT_FOUND (also another business's), BOUNCE_NOT_FOUND"
+      summary: The bounce of one receipt
+      tags:
+      - Cheque bounce
+    post:
+      description: "Needs payment.customer.manage. If-Match = the receipt's version.\
+        \ Reverses the receipt (its invoices open again), records the bounce, bills\
+        \ the optional bank charge while the setting is on, flags the customer and\
+        \ tells the people who manage receipts."
+      operationId: bounceCheque
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BounceRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BounceView"
+          description: Recorded
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BounceView"
+          description: "COMMON_VALIDATION_FAILED (BOUNCE_DATE_INVALID, BOUNCE_REASON_INVALID,\
+            \ BOUNCE_CHARGE_INVALID)"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BounceView"
+          description: RECEIPT_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BounceView"
+          description: "COMMON_VERSION_CONFLICT, BOUNCE_ALREADY_RECORDED, RECEIPT_STATE_INVALID"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BounceView"
+          description: "BOUNCE_NOT_A_CHEQUE, BOUNCE_CHARGE_OFF"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BounceView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Mark a cheque receipt as bounced
+      tags:
+      - Cheque bounce
   /api/v1/customer-receipts/{id}/clear:
     post:
       description: "Needs payment.customer.manage. If-Match: its version. Only a RECORDED\
@@ -38267,6 +38407,68 @@ components:
       required:
       - booksStartDate
       - financialYearStart
+    BounceRequest:
+      type: object
+      properties:
+        bouncedOn:
+          type: string
+          format: date
+        charge:
+          type: string
+          pattern: "[0-9]{1,8}(\\.[0-9]{1,2})?"
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        reasonCode:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - bouncedOn
+      - reasonCode
+    BounceView:
+      type: object
+      properties:
+        amount:
+          type: string
+        bouncedOn:
+          type: string
+          format: date
+        charge:
+          type: string
+        chargeBilled:
+          type: boolean
+        chequeBank:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        receiptDocNo:
+          type: string
+        receiptId:
+          type: string
+          format: uuid
     BranchDashboard:
       type: object
       properties:
@@ -39986,6 +40188,18 @@ components:
         toNo:
           type: integer
           format: int32
+    ChequeBounceOptions:
+      type: object
+      properties:
+        chargeEnabled:
+          type: boolean
+        flagAfter:
+          type: integer
+          format: int32
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReasonOption"
     ChequeFormat:
       type: object
       properties:
@@ -41873,6 +42087,23 @@ components:
           minLength: 3
       required:
       - reason
+    CustomerBounces:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        flagged:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BounceView"
     CustomerClaimBranch:
       type: object
       properties:
