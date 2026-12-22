@@ -42,6 +42,17 @@ public interface ApprovalGate {
      * @param summary one line for the approver
      */
     void requireSecondPerson(String type, String change, String summary);
+    /** Like {@link #request} for a request about another record: {@code subjectId} is the party or document it concerns (a customer for a credit override); stored on the request. */
+    Result requestFor(String type, UUID entityId, UUID subjectId, String entityNo, UUID branchId, BigDecimal amount, String summary, UUID requestedBy);
+
+    /** True when a request of this type about this subject is waiting (PENDING). */
+    boolean pendingFor(String type, UUID subjectId);
+
+    /**
+     * The module decided the entity itself (the stock adjustment page): closes its waiting request with the same outcome, in the caller's transaction. Does nothing when there is none or it is
+     * already decided, which is also how the inbox's own decisions avoid deciding twice. {@code status} is APPROVED, REJECTED or CANCELLED.
+     */
+    void resolve(String type, UUID entityId, String status, UUID by, String note);
 
     /** True when the entity has an APPROVED request whose value is at least {@code atLeast}. */
     boolean approved(String type, UUID entityId, BigDecimal atLeast);

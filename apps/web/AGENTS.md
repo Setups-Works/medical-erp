@@ -441,3 +441,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## SMS integration (NTF-04)
 `/admin/integrations/sms` is `features/sms/components/SmsScreen.tsx` (DLT registration card, registered templates, recent messages, last-error and no-provider notices), `SmsTemplateSheet` (register or change a template) and `SmsTestSheet` (send a test). Zod in `packages/validation/src/sms.ts`.
+
+## Approval inbox kinds (PLT-19)
+`features/approvals/components/ApprovalsScreen.tsx` shows a request's value by kind (rupees, percent for a discount, units for a stock adjustment). Credit page: `CreditOverrideAskSheet` ("Ask a manager" for people who hold `approval.credit.request` but not `credit.override.grant`).

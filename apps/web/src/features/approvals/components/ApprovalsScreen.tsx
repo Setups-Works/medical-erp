@@ -17,7 +17,8 @@ import { APPROVAL_PAGE_SIZE, useApprovalOptions, useApproval, useApprovals, useA
 const ANY = "ANY";
 /** Setting changes (ADM-19) have no value, a discount is a percent, everything else is money. */
 const isSetting = (type: string | undefined) => (type ?? "").startsWith("SETTING_");
-const valueText = (r: { type?: string; amount?: string }) => (isSetting(r.type) ? "" : r.type === "DISCOUNT" ? `${r.amount}%` : `₹${r.amount}`);
+/** What a request's value means: rupees for a document, a percent for a discount, units for a stock adjustment; a setting change has none. */
+const valueText = (r: { type?: string; amount?: string }) => (isSetting(r.type) ? "" : r.type === "DISCOUNT" ? `${r.amount}%` : r.type === "STOCK_ADJUSTMENT" ? `${r.amount} units` : `₹${r.amount}`);
 const STATUS: Record<string, { label: string; tint: Tint }> = {
   PENDING: { label: "Waiting for a decision", tint: "amber" },
   APPROVED: { label: "Approved", tint: "green" },
@@ -30,7 +31,7 @@ const STATUS_OPTIONS = [{ value: ANY, label: "Any status" }, ...Object.entries(S
 /**
  * Approval workflows (/admin/approvals, /admin/approvals?type=purchase, PLT-19): documents above a value wait here for a second
  * person. A purchase order above the value set for Purchase can't be issued until someone else approves it. Approvers see the
- * waiting requests first, open one and approve or reject it with a reason; changes to sensitive settings (ADM-19) wait here too; the person who asked can withdraw it. The owner
+ * waiting requests first, open one and approve or reject it with a reason; discounts, returns, stock adjustments (approving one here does what the adjustment page does) and credit-limit overrides wait here too, and so do changes to sensitive settings (ADM-19); the person who asked can withdraw it. The owner
  * sets, per approval, whether it is on and the value above which it is needed. Needs approval.request.view; deciding needs
  * approval.request.decide; the rules need approval.rule.manage. The API checks every call.
  */

@@ -54,3 +54,16 @@ test.describe("approvals by kind", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Return above a value approvals" })).toBeVisible();
   });
 });
+
+test.describe("approvals: stock adjustments", () => {
+  test("a waiting stock adjustment shows its units and is approved in the inbox", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/approvals/?type=stock_adjustment");
+    await expect(page.getByRole("heading", { level: 1, name: "Stock adjustment approvals" })).toBeVisible();
+    await expect(page.getByText("4.00 units").first()).toBeVisible();
+    await page.getByTestId("approval-open").click();
+    await expect(page.getByTestId("approval-detail")).toContainText("ADJ/26-27/000001");
+    await page.getByTestId("approval-approve").click();
+    await expect(page.getByTestId("approval-detail")).toContainText("Approved");
+  });
+});

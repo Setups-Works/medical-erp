@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -76,10 +77,12 @@ public class StockAdjustmentService {
     private final AuditRecorder audit;
     private final AuditPeople people;
     private final Clock clock;
+    private final ApprovalGate approvals;
 
     StockAdjustmentService(StockAdjustmentStore store, InventoryLimitsProperties limits,
             NumberSeriesFacade numberSeries, PermissionChecker permissions, AuditRecorder audit, AuditPeople people,
-            Clock clock) {
+            Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.store = store;
         this.limits = limits;
         this.numberSeries = numberSeries;
@@ -243,6 +246,11 @@ public class StockAdjustmentService {
         after.put("note", note);
         after.put("lines", parsed.stream().map(l -> Map.of("batchId", l.batchId(),
                 "qtyChange", StockRules.text(l.qtyChange()))).toList());
+        // PLT-19: the same waiting adjustment shows in the approval inbox, which decides it exactly as the adjustment page does. Asked before this transaction's first audit entry: the request is made in its
+        // own transaction and the audit log is a chain, so it would otherwise wait for this one.
+        BigDecimal units = parsed.stream().map(l -> l.qtyChange().abs()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        approvals.request("STOCK_ADJUSTMENT", id, docNo, branchId, units, "Stock adjustment " + docNo + ": " + reason.label() + ", " + parsed.size() + (parsed.size() == 1 ? " batch" : " batches") + ", "
+                + StockRules.text(units) + " units", userId);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.STOCK_ADJUSTMENT, id,
                 "Recorded stock adjustment " + docNo + " (" + parsed.size() + " lines), waiting for approval")
                 .after(after));
@@ -302,6 +310,7 @@ public class StockAdjustmentService {
         audit.record(AuditEvent.of(AuditAction.APPROVE, AuditEntity.STOCK_ADJUSTMENT, id,
                 "Approved stock adjustment " + h.docNo() + (reason == null ? "" : " (" + reason.label() + ")"))
                 .before(before).after(afterValues));
+        approvals.resolve("STOCK_ADJUSTMENT", id, "APPROVED", userId, note);
         return view(tenantId, store.find(tenantId, id, false).orElseThrow(StockAdjustmentService::notFound));
     }
 
@@ -321,6 +330,7 @@ public class StockAdjustmentService {
                 "Rejected stock adjustment " + h.docNo())
                 .before(Map.of("status", AdjustmentStatus.PENDING_APPROVAL.name()))
                 .after(Map.of("status", AdjustmentStatus.REJECTED.name(), "decisionNote", note)));
+        approvals.resolve("STOCK_ADJUSTMENT", id, "REJECTED", userId, note);
         return view(tenantId, store.find(tenantId, id, false).orElseThrow(StockAdjustmentService::notFound));
     }
 
@@ -341,6 +351,7 @@ public class StockAdjustmentService {
                 "Cancelled stock adjustment " + h.docNo())
                 .before(Map.of("status", AdjustmentStatus.PENDING_APPROVAL.name()))
                 .after(Map.of("status", AdjustmentStatus.CANCELLED.name())));
+        approvals.resolve("STOCK_ADJUSTMENT", id, "CANCELLED", userId, null);
         return view(tenantId, store.find(tenantId, id, false).orElseThrow(StockAdjustmentService::notFound));
     }
 

@@ -61,3 +61,12 @@ export function useRevokeCreditOverride() {
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.credit.all }),
   });
 }
+
+/** Asks a manager to allow one bill above the limit (PLT-19); the grant happens when the request is approved in the approval inbox. */
+export function useAskCreditOverride() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, amount, note }: { id: string; amount: string; note: string }) => api.post("/api/v1/credit/customers/{id}/override-requests", { params: { id }, body: { amount, note } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["approvals"] }),
+  });
+}

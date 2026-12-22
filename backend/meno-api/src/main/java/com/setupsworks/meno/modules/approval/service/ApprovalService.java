@@ -13,6 +13,7 @@ import java.util.UUID;
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.approval.api.ApprovalGate;
+import com.setupsworks.meno.modules.approval.api.ApprovalHandler;
 import com.setupsworks.meno.modules.approval.repository.ApprovalStore;
 import com.setupsworks.meno.modules.approval.repository.ApprovalStore.Request;
 import com.setupsworks.meno.modules.approval.repository.ApprovalStore.Rule;
@@ -96,9 +97,12 @@ public class ApprovalService implements ApprovalGate {
     private final PermissionChecker permissions;
     private final Clock clock;
     private final TransactionTemplate ownTransaction;
+    // Looked up when a decision is made, not at start-up: the handlers belong to modules that themselves call this gate.
+    private final org.springframework.beans.factory.ObjectProvider<ApprovalHandler> handlers;
 
-    ApprovalService(ApprovalStore store, AuditPeople people, AlertRecipients recipients, InAppNotifier notifier, AuditRecorder audit,
+    ApprovalService(org.springframework.beans.factory.ObjectProvider<ApprovalHandler> handlers, ApprovalStore store, AuditPeople people, AlertRecipients recipients, InAppNotifier notifier, AuditRecorder audit,
             PermissionChecker permissions, Clock clock, PlatformTransactionManager transactions) {
+        this.handlers = handlers;
         this.ownTransaction = new TransactionTemplate(transactions);
         this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.store = store;
@@ -178,6 +182,45 @@ public class ApprovalService implements ApprovalGate {
         }
         throw new MenoException(HttpStatus.CONFLICT, "APPROVAL_SETTING_REQUIRED",
                 "This change needs a second person. It was sent for approval: save the same change again once it is approved.");
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Result requestFor(String type, UUID entityId, UUID subjectId, String entityNo, UUID branchId, BigDecimal amount, String summary, UUID requestedBy) {
+        UUID tenantId = TenantContext.requireTenantId();
+        Request live = store.live(tenantId, type, entityId).orElse(null);
+        if (live != null) {
+            return new Result("APPROVED".equals(live.status()) ? Outcome.APPROVED : Outcome.PENDING, live.id());
+        }
+        UUID id = store.insertFor(tenantId, type, entityId, subjectId, entityNo, branchId, amount, cut(summary, 200), requestedBy, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.APPROVAL, id, "Approval asked: " + summary));
+        notifyApprovers(tenantId, requestedBy, type, summary);
+        return new Result(Outcome.PENDING, id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean pendingFor(String type, UUID subjectId) {
+        return store.pendingFor(TenantContext.requireTenantId(), type, subjectId);
+    }
+
+    @Override
+    @Transactional
+    public void resolve(String type, UUID entityId, String status, UUID by, String note) {
+        UUID tenantId = TenantContext.requireTenantId();
+        Request r = store.pending(tenantId, type, entityId).orElse(null);
+        if (r == null) {
+            return;
+        }
+        Request locked = store.find(tenantId, r.id(), true).orElse(null);
+        if (locked == null || !"PENDING".equals(locked.status())) {
+            return;
+        }
+        String text = note == null || note.isBlank() ? null : cut(note.trim(), 200);
+        if (store.decide(tenantId, locked.id(), locked.version(), status, "REJECTED".equals(status) && text == null ? "Rejected" : text, by, clock.instant())) {
+            audit.record(AuditEvent.of("APPROVED".equals(status) ? AuditAction.APPROVE : "REJECTED".equals(status) ? AuditAction.REJECT : AuditAction.CANCEL, AuditEntity.APPROVAL, locked.id(),
+                    status.charAt(0) + status.substring(1).toLowerCase(Locale.ROOT) + " on the document's own page: " + locked.summary()));
+        }
     }
 
     @Override
@@ -365,6 +408,15 @@ public class ApprovalService implements ApprovalGate {
         if (!store.decide(tenantId, r.id(), r.version(), status, text, userId, clock.instant())) {
             throw conflict();
         }
+        // The module that asked does its part in this transaction, as the deciding person; its refusal undoes the decision.
+        ApprovalHandler.Request asked = new ApprovalHandler.Request(r.id(), r.entityId(), store.subjectOf(tenantId, r.id()).orElse(null), r.amount(), r.summary(), r.requestedBy(), text);
+        handlers.orderedStream().filter(h -> h.type().equals(r.type())).forEach(h -> {
+            switch (status) {
+                case "APPROVED" -> h.approved(asked);
+                case "REJECTED" -> h.rejected(asked);
+                default -> h.cancelled(asked);
+            }
+        });
         AuditAction action = switch (status) {
             case "APPROVED" -> AuditAction.APPROVE;
             case "REJECTED" -> AuditAction.REJECT;

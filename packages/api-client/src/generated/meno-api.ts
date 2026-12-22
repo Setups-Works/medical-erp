@@ -3108,6 +3108,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credit/customers/{id}/override-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a manager to let one bill go above the credit limit
+         * @description Needs approval.credit.request. The request shows in the approval inbox; approving it there grants the override (PLT-19). One waiting request per customer.
+         */
+        post: operations["askCustomerCreditOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/credit/customers/{id}/overrides": {
         parameters: {
             query?: never;
@@ -18516,6 +18536,14 @@ export interface components {
             usedDocumentId?: string;
             /** Format: date-time */
             validUntil?: string;
+        };
+        CreditOverrideAsk: {
+            /** Format: uuid */
+            requestId?: string;
+        };
+        CreditOverrideAskRequest: {
+            amount?: string;
+            note?: string;
         };
         CreditOverrideRequest: {
             amount: string;
@@ -38497,6 +38525,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditHistoryEntry"][];
+                };
+            };
+        };
+    };
+    askCustomerCreditOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditOverrideAskRequest"];
+            };
+        };
+        responses: {
+            /** @description Asked; the request id */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverrideAsk"];
+                };
+            };
+            /** @description PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID, PARTY_CREDIT_REASON_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverrideAsk"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverrideAsk"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverrideAsk"];
+                };
+            };
+            /** @description PARTY_CREDIT_OVERRIDE_REQUESTED, PARTY_MERGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverrideAsk"];
                 };
             };
         };

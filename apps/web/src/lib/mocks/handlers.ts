@@ -901,7 +901,7 @@ const registrationHandlers = [
 
 // ---- approval workflows (PLT-19): one purchase request waiting, a rule, and the decisions with the API's own rules.
 type MockApproval = { id: string; type: string; typeLabel: string; entityNo: string; summary: string; amount: string; status: string; requestedBy: string; requestedAt: string; decidedBy?: string; decisionNote?: string; version: number };
-const mockApprovals: MockApproval[] = [{ id: "00000000-0000-4000-8000-0000000000e1", type: "PURCHASE", typeLabel: "Purchase above a value", entityNo: "PO/0001", summary: "Purchase order PO/0001 to Test Wholesaler, ₹2000.00", amount: "2000.00", status: "PENDING", requestedBy: "Asha (purchaser)", requestedAt: "2026-12-21T10:00:00Z", version: 0 }];
+const mockApprovals: MockApproval[] = [{ id: "00000000-0000-4000-8000-0000000000e2", type: "STOCK_ADJUSTMENT", typeLabel: "Stock adjustment", entityNo: "ADJ/26-27/000001", summary: "Stock adjustment ADJ/26-27/000001: Damage, 1 batch, 4 units", amount: "4.00", status: "PENDING", requestedBy: "Staff", requestedAt: "2026-12-22T10:00:00Z", version: 0 }, { id: "00000000-0000-4000-8000-0000000000e1", type: "PURCHASE", typeLabel: "Purchase above a value", entityNo: "PO/0001", summary: "Purchase order PO/0001 to Test Wholesaler, ₹2000.00", amount: "2000.00", status: "PENDING", requestedBy: "Asha (purchaser)", requestedAt: "2026-12-21T10:00:00Z", version: 0 }];
 const mockApprovalRules = [
   { type: "PURCHASE", label: "Purchase above a value", amountBased: true, enabled: true, threshold: "1000.00", allowSelfApproval: false, version: 0 },
   { type: "SETTING_PRICE", label: "Price lists", amountBased: false, enabled: false, threshold: "0.00", allowSelfApproval: false, version: 0 },
@@ -911,7 +911,7 @@ const approvalHandlers = [
   http.get(`${API}/approvals/options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
     if (!p.includes("approval.request.view")) return denied();
-    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }, { code: "DISCOUNT", label: "Discount above the limit", amountBased: false }, { code: "RETURN", label: "Return above a value", amountBased: true }, { code: "SETTING_PRICE", label: "Price lists", amountBased: false }], rules: mockApprovalRules, canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
+    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }, { code: "DISCOUNT", label: "Discount above the limit", amountBased: false }, { code: "STOCK_ADJUSTMENT", label: "Stock adjustment", amountBased: false }, { code: "CREDIT_OVERRIDE", label: "Credit limit override", amountBased: false }, { code: "RETURN", label: "Return above a value", amountBased: true }, { code: "SETTING_PRICE", label: "Price lists", amountBased: false }], rules: mockApprovalRules, canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
   })),
   http.put(`${API}/approvals/rules/:type`, withAuth(async ({ user, params, request }) => {
     if (!permissionsOf(user).includes("approval.rule.manage")) return denied();
@@ -933,6 +933,12 @@ const approvalHandlers = [
     const counts: Record<string, number> = {};
     all.forEach((a) => { counts[a.status] = (counts[a.status] ?? 0) + 1; });
     return HttpResponse.json({ items: rows, counts, page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.post(`${API}/credit/customers/:id/override-requests`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("approval.credit.request")) return denied();
+    const b = (await request.json()) as { amount?: string; note?: string };
+    if (!/^\d{1,12}(\.\d{1,2})?$/.test(b.amount ?? "") || Number(b.amount) <= 0) return invalid("PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID", "Enter the bill amount you need, above 0, with up to 2 decimals.");
+    return HttpResponse.json({ requestId: newId() }, { status: 201 });
   })),
   http.post(`${API}/approvals/discount`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("approval.discount.request")) return denied();
