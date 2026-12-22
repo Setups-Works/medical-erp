@@ -119,6 +119,36 @@ class ChequeBounceIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void withTheSettingOnTheBankChargeIsBilledToTheCustomerAsOneVoucherAndTheManagersAreTold() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "bnch", "items-terms");
+        var support = new SupplierPaymentSupport(jdbc);
+        var books = support.books(a, false);
+        series(a, books.branch(), books.fy());
+        support.mode(a, "CASH", "Cash", true);
+        UUID customer = support.party(a, "CUSTOMER", "Ravi Stores");
+        UUID onCredit = invoice(a, books, customer, "INV-9", "CREDIT", "500.00");
+        String today = SupplierPaymentSupport.TODAY.toString();
+        TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.update(
+                "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'payment.bounce_charge_enabled', 'true', now())", a.tenantId()));
+
+        String cheque = """
+                {"customerId":"%s","branchId":"%s","receiptDate":"%s","amount":"200","modeCode":"CASH",
+                 "chequeNo":"004599","chequeDate":"%s","chequeBank":"Sample Bank",
+                 "allocations":[{"invoiceId":"%s","amount":"200"}]}""".formatted(customer, books.branch(), today, today, onCredit);
+        String id = JsonPath.read(send(a.bearer(), "bnc-key-0010", cheque).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        read(a, "/api/v1/cheque-bounces/options").andExpect(jsonPath("$.chargeEnabled").value(true));
+        bounce(a, id, "\"0\"", "{\"bouncedOn\":\"" + today + "\",\"reasonCode\":\"INSUFFICIENT_FUNDS\",\"charge\":\"250.00\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.chargeBilled").value(true)).andExpect(jsonPath("$.charge").value("250.00"));
+
+        int vouchers = TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.queryForObject(
+                "select count(*) from voucher where tenant_id = ? and source_type = 'CHEQUE_BOUNCE' and voucher_type = 'BOUNCE_CHARGE' and total = 250", Integer.class, a.tenantId()));
+        org.assertj.core.api.Assertions.assertThat(vouchers).isEqualTo(1);
+        int notices = TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.queryForObject(
+                "select count(*) from notification where tenant_id = ? and kind = 'CHEQUE_BOUNCED'", Integer.class, a.tenantId()));
+        org.assertj.core.api.Assertions.assertThat(notices).isGreaterThanOrEqualTo(1);
+    }
+
     private ResultActions bounce(SignedUp who, String id, String version, String json) throws Exception {
         return mvc.perform(post(URL + "/" + id + "/bounce").header("Authorization", who.bearer()).header("If-Match", version)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
