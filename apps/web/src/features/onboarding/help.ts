@@ -10,7 +10,6 @@ export const NOT_USABLE_YET = "Support tools that use this access are not availa
 export const NOT_BUILT_ITEMS = [
   "The MENO support tools that would use your access (so nothing can be viewed or changed with it today)",
   "Staff handling of call requests, a calendar to pick an exact slot, and confirmation messages by email or WhatsApp",
-  "Chat",
   "A list of partners: only the partner code you gave at sign-up is held",
 ];
 
