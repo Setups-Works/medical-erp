@@ -411,6 +411,8 @@ tags:
 - description: The most discount each role may give. A role without a limit has no
     role-level cap.
   name: Role discount limits
+- description: Margin price rules and company-wise discounts.
+  name: Distributor pricing
 - description: The prescribing doctors a pharmacy records.
   name: Doctors
 - description: Batches with stock that are expired or about to expire.
@@ -2325,6 +2327,8 @@ paths:
           - HELD_BILL
           - QUOTATION
           - CASH_SHIFT
+          - PRICE_RULE
+          - COMPANY_DISCOUNT
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -2574,6 +2578,8 @@ paths:
           - HELD_BILL
           - QUOTATION
           - CASH_SHIFT
+          - PRICE_RULE
+          - COMPANY_DISCOUNT
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -4486,6 +4492,123 @@ paths:
       summary: Medicines whose storage condition is cold chain (page envelope)
       tags:
       - Cold-chain medicines
+  /api/v1/company-discounts:
+    get:
+      description: "Needs pricing.rule.view. A discount percent for a manufacturer's\
+        \ medicines, for everyone (no price list) or for the customers on one price\
+        \ list, between dates. status ACTIVE | INACTIVE | ALL (default)."
+      operationId: listCompanyDiscounts
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyDiscountPage"
+          description: OK
+      summary: Company-wise (manufacturer-wise) discounts
+      tags:
+      - Distributor pricing
+    post:
+      description: Needs pricing.rule.manage. Two active discounts of one manufacturer
+        and price list may not overlap in dates (409 PRICING_COMPANY_DISCOUNT_OVERLAP).
+        validFrom defaults to today.
+      operationId: addCompanyDiscount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyDiscountCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyDiscount"
+          description: Added
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyDiscount"
+          description: "PRICING_DISCOUNT_INVALID, PRICING_DATES_INVALID"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyDiscount"
+          description: "PRICING_MANUFACTURER_NOT_FOUND, PRICING_PRICE_LIST_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyDiscount"
+          description: PRICING_COMPANY_DISCOUNT_OVERLAP
+      summary: Add a company-wise discount
+      tags:
+      - Distributor pricing
+  /api/v1/company-discounts/{id}:
+    put:
+      description: Needs pricing.rule.manage; If-Match carries the version. The manufacturer
+        and price list can't change.
+      operationId: updateCompanyDiscount
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyDiscountUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyDiscount"
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyDiscount"
+          description: "COMMON_VERSION_CONFLICT, PRICING_COMPANY_DISCOUNT_OVERLAP"
+      summary: Change a company-wise discount or switch it off
+      tags:
+      - Distributor pricing
   /api/v1/company-profile:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
@@ -19396,6 +19519,131 @@ paths:
       summary: Set the rate of a medicine on a price list
       tags:
       - Price lists
+  /api/v1/price-rules:
+    get:
+      description: "Needs pricing.rule.view. status ACTIVE | INACTIVE | ALL (default).\
+        \ A rule works out the rate of a medicine on a price list when the list has\
+        \ no explicit rate: MRP less a percent (PTR = MRP - 20%) or cost plus a percent,\
+        \ never above the MRP. Scope ALL, MANUFACTURER or ITEM; the most specific\
+        \ rule wins, an explicit list rate always wins."
+      operationId: listPriceRules
+      parameters:
+      - in: query
+        name: priceListId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceRulePage"
+          description: OK
+      summary: "Margin price rules, by price list"
+      tags:
+      - Distributor pricing
+    post:
+      description: Needs pricing.rule.manage. One active rule per price list and scope
+        (409 PRICING_RULE_DUPLICATE).
+      operationId: addPriceRule
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceRuleCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceRule"
+          description: Added
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceRule"
+          description: "PRICING_RULE_SCOPE_INVALID, PRICING_RULE_KIND_INVALID, PRICING_RULE_PCT_INVALID"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceRule"
+          description: "PRICING_PRICE_LIST_NOT_FOUND, PRICING_MANUFACTURER_NOT_FOUND,\
+            \ PRICING_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceRule"
+          description: PRICING_RULE_DUPLICATE
+      summary: Add a margin price rule
+      tags:
+      - Distributor pricing
+  /api/v1/price-rules/{id}:
+    put:
+      description: Needs pricing.rule.manage; If-Match carries the version. The price
+        list and scope can't change.
+      operationId: updatePriceRule
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceRuleUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceRule"
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceRule"
+          description: "COMMON_VERSION_CONFLICT, PRICING_RULE_DUPLICATE"
+      summary: Change a margin price rule or switch it off
+      tags:
+      - Distributor pricing
   /api/v1/pricing/discount-policy/check:
     post:
       description: "When cap enforcement is disabled, returns allowed=true without\
@@ -19436,6 +19684,43 @@ paths:
       summary: Check a requested sale discount against configured caps
       tags:
       - Discount policy
+  /api/v1/pricing/rate-check:
+    get:
+      description: "Needs pricing.rule.view. source LIST (an explicit rate on the\
+        \ customer's price list), MARGIN_RULE (worked out by the list's most specific\
+        \ rule from the latest MRP or cost, never above the MRP) or NONE. companyDiscountPct\
+        \ is the manufacturer's discount for the customer's rate level today, a default\
+        \ line discount."
+      operationId: distributorRateCheck
+      parameters:
+      - in: query
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributorRate"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributorRate"
+          description: "PRICING_CUSTOMER_NOT_FOUND, PRICING_ITEM_NOT_FOUND"
+      summary: The rate and company discount a customer gets for a medicine
+      tags:
+      - Distributor pricing
   /api/v1/public/accessibility:
     get:
       description: "Contact, review date and response days are null when they are\
@@ -36128,6 +36413,88 @@ components:
           type: string
         total:
           type: string
+    CompanyDiscount:
+      type: object
+      properties:
+        active:
+          type: boolean
+        discountPct:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        priceListId:
+          type: string
+          format: uuid
+        priceListName:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    CompanyDiscountCreateRequest:
+      type: object
+      properties:
+        discountPct:
+          type: string
+          maxLength: 8
+          minLength: 0
+        manufacturerId:
+          type: string
+          format: uuid
+        priceListId:
+          type: string
+          format: uuid
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+    CompanyDiscountPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyDiscount"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CompanyDiscountUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        discountPct:
+          type: string
+          maxLength: 8
+          minLength: 0
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
     CompanyProfileOptions:
       type: object
       properties:
@@ -38299,9 +38666,13 @@ components:
     CustomerRate:
       type: object
       properties:
+        companyDiscountPct:
+          type: string
         priceListName:
           type: string
         rate:
+          type: string
+        source:
           type: string
     CustomerReceiptAllocationRequest:
       type: object
@@ -39614,6 +39985,25 @@ components:
           type: string
           format: uuid
         userName:
+          type: string
+    DistributorRate:
+      type: object
+      properties:
+        companyDiscountPct:
+          type: string
+        cost:
+          type: string
+        manufacturerName:
+          type: string
+        mrp:
+          type: string
+        priceListName:
+          type: string
+        rate:
+          type: string
+        ruleDescription:
+          type: string
+        source:
           type: string
     Doctor:
       type: object
@@ -48362,6 +48752,88 @@ components:
           minLength: 0
       required:
       - rate
+    PriceRule:
+      type: object
+      properties:
+        active:
+          type: boolean
+        description:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        pct:
+          type: string
+        priceListId:
+          type: string
+          format: uuid
+        priceListName:
+          type: string
+        scopeId:
+          type: string
+          format: uuid
+        scopeName:
+          type: string
+        scopeType:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PriceRuleCreateRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          maxLength: 14
+          minLength: 0
+        pct:
+          type: string
+          maxLength: 12
+          minLength: 0
+        priceListId:
+          type: string
+          format: uuid
+        scopeId:
+          type: string
+          format: uuid
+        scopeType:
+          type: string
+          maxLength: 14
+          minLength: 0
+    PriceRulePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceRule"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PriceRuleUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        kind:
+          type: string
+          maxLength: 14
+          minLength: 0
+        pct:
+          type: string
+          maxLength: 12
+          minLength: 0
     PriceSupplier:
       type: object
       properties:

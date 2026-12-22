@@ -395,6 +395,12 @@ export const keys = {
   reallocation: {
     list: (from: string, reason: string) => ["reallocation", from, reason] as const,
   },
+  distributorPricing: {
+    all: ["distributor-pricing"] as const,
+    rules: (filter: Record<string, string | undefined>, page: number) => ["distributor-pricing", "rules", filter, page] as const,
+    discounts: (filter: Record<string, string | undefined>, page: number) => ["distributor-pricing", "discounts", filter, page] as const,
+    check: (customerId: string, itemId: string) => ["distributor-pricing", "check", customerId, itemId] as const,
+  },
   wholesaleInvoice: {
     all: ["wholesale-invoice"] as const,
     options: ["wholesale-invoice", "options"] as const,

@@ -93,6 +93,7 @@ public class SalesOrderService {
     private final PartyDiscounts discounts;
     private final CustomerPriceList customerPriceLists;
     private final PriceListRates priceRates;
+    private final DistributorRateService distributorRates;
     private final LookupLists lookups;
     private final CatalogFacade catalog;
     private final BranchDirectory branches;
@@ -105,7 +106,7 @@ public class SalesOrderService {
     private final Clock clock;
 
     SalesOrderService(StockReservations reservations, SalesOrderStore store, CustomerLookup customers, CreditGate credit, CustomerDues dues, PartyDiscounts discounts,
-            CustomerPriceList customerPriceLists, PriceListRates priceRates,
+            CustomerPriceList customerPriceLists, PriceListRates priceRates, DistributorRateService distributorRates,
             LookupLists lookups, CatalogFacade catalog,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
             PermissionChecker permissions, AuditRecorder audit, SalesOrderProperties properties, Clock clock) {
@@ -117,6 +118,7 @@ public class SalesOrderService {
         this.discounts = discounts;
         this.customerPriceLists = customerPriceLists;
         this.priceRates = priceRates;
+        this.distributorRates = distributorRates;
         this.lookups = lookups;
         this.catalog = catalog;
         this.branches = branches;
@@ -186,7 +188,7 @@ public class SalesOrderService {
     }
 
     /** The rate on the customer's price list; both null when the group has no active list or the medicine is not on it. */
-    public record CustomerRate(String priceListName, String rate) {
+    public record CustomerRate(String priceListName, String rate, String companyDiscountPct, String source) {
     }
 
     public record NewLine(UUID itemId, String qty, String freeQty, String rate, String discountPct) {
@@ -379,10 +381,9 @@ public class SalesOrderService {
     public CustomerRate customerRate(UUID customerId, UUID itemId) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        UUID list = customerPriceLists.priceListOf(tenantId, customerId).orElse(null);
-        BigDecimal rate = list == null ? null : priceRates.rate(tenantId, list, itemId).orElse(null);
-        return rate == null ? new CustomerRate(null, null)
-                : new CustomerRate(priceRates.name(tenantId, list).orElse(null), rate.stripTrailingZeros().toPlainString());
+        // PRC-02 / PRC-03 / PRC-11: the list's explicit rate, else its margin rule; and the manufacturer's company discount as a default line discount.
+        DistributorRateService.Result r = distributorRates.resolve(tenantId, customerId, itemId);
+        return new CustomerRate(r.priceListName(), r.rate(), r.companyDiscountPct(), r.source());
     }
 
     @Transactional(readOnly = true)

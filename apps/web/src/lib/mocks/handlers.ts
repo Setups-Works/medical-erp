@@ -5078,6 +5078,69 @@ const wholesaleInvoiceHandlers = [
   })),
 ];
 
+// ---- distributor pricing (PRC-02 / PRC-03 / PRC-11): rules and discounts in memory, a rate check that follows them.
+type MockPriceRule = { id: string; priceListId: string; priceListName: string; scopeType: string; scopeId?: string; scopeName?: string; kind: string; pct: string; active: boolean; version: number };
+type MockCompanyDiscount = { id: string; manufacturerId: string; manufacturerName: string; priceListId?: string; priceListName?: string; discountPct: string; validFrom: string; validTo?: string; active: boolean; version: number };
+const mockPriceRules: MockPriceRule[] = [];
+const mockCompanyDiscounts: MockCompanyDiscount[] = [];
+const priceRuleView = (r: MockPriceRule) => ({ ...r, description: `${r.kind === "MRP_LESS_PCT" ? "MRP less " : "Cost plus "}${r.pct}%${r.scopeName ? ` for ${r.scopeName}` : ""}` });
+const distributorPricingHandlers = [
+  http.get(`${API}/price-rules`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const rows = mockPriceRules.filter((r) => (!p.get("priceListId") || r.priceListId === p.get("priceListId")) && (!status || (status === "ACTIVE") === r.active)).map(priceRuleView);
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/price-rules`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.manage")) return denied();
+    const b = (await request.json()) as { priceListId: string; scopeType: string; scopeId?: string; kind: string; pct: string };
+    if (!/^\d{1,4}(\.\d{1,4})?$/.test(b.pct) || (b.kind === "MRP_LESS_PCT" && Number(b.pct) >= 100)) return problem(400, "PRICING_RULE_PCT_INVALID", "Enter the percent below the MRP, 0 up to 99.9999.");
+    if (mockPriceRules.some((r) => r.active && r.priceListId === b.priceListId && r.scopeType === b.scopeType && r.scopeId === b.scopeId)) return problem(409, "PRICING_RULE_DUPLICATE", "This price list already has an active rule for that. Change it instead.");
+    const r: MockPriceRule = { id: crypto.randomUUID(), priceListId: b.priceListId, priceListName: "Retailer A", scopeType: b.scopeType, scopeId: b.scopeId, scopeName: b.scopeType === "ALL" ? undefined : "Chosen", kind: b.kind, pct: b.pct, active: true, version: 0 };
+    mockPriceRules.push(r);
+    return HttpResponse.json(priceRuleView(r), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.put(`${API}/price-rules/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.manage")) return denied();
+    const r = mockPriceRules.find((x) => x.id === params.id);
+    if (!r) return problem(404, "PRICING_RULE_NOT_FOUND", "This rule doesn't exist.");
+    const b = (await request.json()) as { kind: string; pct: string; active: boolean };
+    Object.assign(r, { kind: b.kind, pct: b.pct, active: b.active, version: r.version + 1 });
+    return HttpResponse.json(priceRuleView(r));
+  })),
+  http.get(`${API}/company-discounts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const rows = mockCompanyDiscounts.filter((d) => !status || (status === "ACTIVE") === d.active);
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/company-discounts`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.manage")) return denied();
+    const b = (await request.json()) as { manufacturerId: string; priceListId?: string; discountPct: string; validFrom?: string; validTo?: string };
+    if (!/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/.test(b.discountPct) || Number(b.discountPct) <= 0) return problem(400, "PRICING_DISCOUNT_INVALID", "Enter a discount above 0 up to 100, with up to 2 decimals.");
+    if (mockCompanyDiscounts.some((d) => d.active && d.manufacturerId === b.manufacturerId && d.priceListId === b.priceListId)) return problem(409, "PRICING_COMPANY_DISCOUNT_OVERLAP", "There is already a discount for this manufacturer and rate level in those dates.");
+    const d: MockCompanyDiscount = { id: crypto.randomUUID(), manufacturerId: b.manufacturerId, manufacturerName: "Acme Pharma", priceListId: b.priceListId, priceListName: b.priceListId ? "Retailer A" : undefined, discountPct: Number(b.discountPct).toFixed(2), validFrom: b.validFrom ?? "2026-12-22", validTo: b.validTo, active: true, version: 0 };
+    mockCompanyDiscounts.push(d);
+    return HttpResponse.json(d, { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.put(`${API}/company-discounts/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.manage")) return denied();
+    const d = mockCompanyDiscounts.find((x) => x.id === params.id);
+    if (!d) return problem(404, "PRICING_COMPANY_DISCOUNT_NOT_FOUND", "This discount doesn't exist.");
+    const b = (await request.json()) as { discountPct: string; active: boolean };
+    Object.assign(d, { discountPct: Number(b.discountPct).toFixed(2), active: b.active, version: d.version + 1 });
+    return HttpResponse.json(d);
+  })),
+  http.get(`${API}/pricing/rate-check`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("pricing.rule.view")) return denied();
+    const rule = mockPriceRules.find((r) => r.active && r.scopeType === "ALL" && r.kind === "MRP_LESS_PCT");
+    const discount = mockCompanyDiscounts.find((d) => d.active);
+    return HttpResponse.json({ source: rule ? "MARGIN_RULE" : "NONE", ruleDescription: rule ? priceRuleView(rule).description : undefined, priceListName: "Retailer A", rate: rule ? String(100 - Number(rule.pct)) : undefined, mrp: "100", cost: "60", manufacturerName: "Acme Pharma", companyDiscountPct: discount ? String(Number(discount.discountPct)) : undefined });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -13746,6 +13809,7 @@ export const builtHandlers = [
   ...quotationHandlers,
   ...shiftHandlers,
   ...wholesaleInvoiceHandlers,
+  ...distributorPricingHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,
