@@ -379,6 +379,9 @@ tags:
   name: Company profile
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
+- description: "Pending orders, pick lists and invoices raised from an order (partial\
+    \ fulfilment)."
+  name: Order fulfilment
 - description: "Ask for a set-up call and give or stop time-boxed support access.\
     \ Consent record only: no support tool reads data with it yet. There is no chat."
   name: Set-up help
@@ -23156,6 +23159,71 @@ paths:
       summary: What the new-order screen needs
       tags:
       - Sales orders
+  /api/v1/sales-orders/pending:
+    get:
+      description: Needs sales.order.view; limited to the branches the person works
+        at. An order is pending while ordered (and free) quantity exceeds what its
+        live invoice lines hold; an order with nothing pending is left out. status
+        NOT_STARTED (nothing invoiced yet) or PARTIAL (a backorder). q searches order
+        number and customer (2+ characters).
+      operationId: listPendingSalesOrders
+      parameters:
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOrderPage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOrderPage"
+          description: SALES_SEARCH_TOO_SHORT
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOrderPage"
+          description: SALES_ORDER_BRANCH_NOT_FOUND
+      summary: "Confirmed orders with something still pending, oldest first"
+      tags:
+      - Order fulfilment
   /api/v1/sales-orders/sources:
     get:
       operationId: listSalesOrderSources
@@ -23330,6 +23398,95 @@ paths:
       summary: Confirm a draft order
       tags:
       - Sales orders
+  /api/v1/sales-orders/{id}/invoice:
+    post:
+      description: "Needs sales.order.fulfil, sales.invoice.create and sales.invoice.post;\
+        \ Idempotency-Key makes a retry safe. Each line names an order line, a batch\
+        \ and the paid and free quantity to invoice now (never more than is pending).\
+        \ The order's agreed rate and discount are carried as the invoice discount\
+        \ against the batch's MRP (never below 0), the free quantity goes on as a\
+        \ line at 100% discount. Posts the invoice (stock leaves, GST, ledger) and\
+        \ re-makes the order's stock reservation for what is left. The rest stays\
+        \ a backorder."
+      operationId: invoiceSalesOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInvoiceRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: "SALES_ORDER_INVOICE_LINES_REQUIRED, SALES_ORDER_QTY_INVALID,\
+            \ plus the invoice's own field errors (pharmacist, template)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: "SALES_ORDER_NOT_CONFIRMED, SALES_ORDER_INVOICE_REPLAYED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: "SALES_ORDER_QTY_EXCEEDS_PENDING, SALES_ORDER_BATCH_INVALID,\
+            \ and the invoice's own refusals (INVENTORY_INSUFFICIENT_STOCK)"
+      summary: Raise and post a wholesale invoice from the pending lines of an order
+      tags:
+      - Order fulfilment
+  /api/v1/sales-orders/{id}/pick-list:
+    get:
+      description: "Needs sales.order.fulfil. For each line with something pending:\
+        \ what to pick, from which batches (earliest expiry first, up to what each\
+        \ holds) and the shortfall that stays a backorder."
+      operationId: salesOrderPickList
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickList"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickList"
+          description: SALES_ORDER_NOT_FOUND
+      summary: Pick list of a confirmed order
+      tags:
+      - Order fulfilment
   /api/v1/sales-returns:
     get:
       description: "Returns of every branch of the tenant, newest return date first,\
@@ -44146,6 +44303,51 @@ components:
         version:
           type: integer
           format: int64
+    OrderInvoiceLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        freeQty:
+          type: string
+          maxLength: 12
+          minLength: 0
+        orderLineId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          maxLength: 12
+          minLength: 0
+    OrderInvoiceRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderInvoiceLineRequest"
+        paymentMode:
+          type: string
+          maxLength: 50
+          minLength: 0
+        pharmacistId:
+          type: string
+          format: uuid
+    OrderInvoiced:
+      type: object
+      properties:
+        fulfilled:
+          type: boolean
+        grandTotal:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNo:
+          type: string
+        remaining:
+          type: string
     OrderLine:
       type: object
       properties:
@@ -45488,6 +45690,69 @@ components:
         totalPages:
           type: integer
           format: int32
+    PendingOrderPage:
+      type: object
+      properties:
+        backorderLines:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingOrderRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PendingOrderRow:
+      type: object
+      properties:
+        ageDays:
+          type: integer
+          format: int64
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fulfilledPct:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        invoiced:
+          type: string
+        lines:
+          type: integer
+          format: int64
+        ordered:
+          type: string
+        pending:
+          type: string
+        pendingLines:
+          type: integer
+          format: int64
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
     PermissionCatalogue:
       type: object
       properties:
@@ -45694,6 +45959,74 @@ components:
         inactive:
           type: integer
           format: int64
+    PickAllocation:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        onHand:
+          type: string
+        take:
+          type: string
+    PickLine:
+      type: object
+      properties:
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/PickAllocation"
+        invoiced:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        orderLineId:
+          type: string
+          format: uuid
+        ordered:
+          type: string
+        pending:
+          type: string
+        pendingFree:
+          type: string
+        pendingQty:
+          type: string
+        shortfall:
+          type: string
+    PickList:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        complete:
+          type: boolean
+        customerName:
+          type: string
+        docNo:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PickLine"
+        orderId:
+          type: string
+          format: uuid
     PickableBatch:
       type: object
       properties:

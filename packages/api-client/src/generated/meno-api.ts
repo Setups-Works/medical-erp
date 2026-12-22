@@ -9015,6 +9015,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales-orders/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confirmed orders with something still pending, oldest first
+         * @description Needs sales.order.view; limited to the branches the person works at. An order is pending while ordered (and free) quantity exceeds what its live invoice lines hold; an order with nothing pending is left out. status NOT_STARTED (nothing invoiced yet) or PARTIAL (a backorder). q searches order number and customer (2+ characters).
+         */
+        get: operations["listPendingSalesOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales-orders/sources": {
         parameters: {
             query?: never;
@@ -9086,6 +9106,46 @@ export interface paths {
          * @description DRAFT to CONFIRMED after the credit check (what they owe + their other confirmed orders + this one against the limit; an active override lets one order through). If-Match = the version. Needs sales.order.manage. Sending it by email / WhatsApp is not built.
          */
         post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Raise and post a wholesale invoice from the pending lines of an order
+         * @description Needs sales.order.fulfil, sales.invoice.create and sales.invoice.post; Idempotency-Key makes a retry safe. Each line names an order line, a batch and the paid and free quantity to invoice now (never more than is pending). The order's agreed rate and discount are carried as the invoice discount against the batch's MRP (never below 0), the free quantity goes on as a line at 100% discount. Posts the invoice (stock leaves, GST, ledger) and re-makes the order's stock reservation for what is left. The rest stays a backorder.
+         */
+        post: operations["invoiceSalesOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-orders/{id}/pick-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pick list of a confirmed order
+         * @description Needs sales.order.fulfil. For each line with something pending: what to pick, from which batches (earliest expiry first, up to what each holds) and the shortfall that stays a backorder.
+         */
+        get: operations["salesOrderPickList"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17965,6 +18025,28 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        OrderInvoiceLineRequest: {
+            /** Format: uuid */
+            batchId?: string;
+            freeQty?: string;
+            /** Format: uuid */
+            orderLineId?: string;
+            qty?: string;
+        };
+        OrderInvoiceRequest: {
+            lines?: components["schemas"]["OrderInvoiceLineRequest"][];
+            paymentMode?: string;
+            /** Format: uuid */
+            pharmacistId?: string;
+        };
+        OrderInvoiced: {
+            fulfilled?: boolean;
+            grandTotal?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            invoiceNo?: string;
+            remaining?: string;
+        };
         OrderLine: {
             amount?: string;
             itemCode?: string;
@@ -18622,6 +18704,44 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        PendingOrderPage: {
+            /** Format: int64 */
+            backorderLines?: number;
+            items?: components["schemas"]["PendingOrderRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PendingOrderRow: {
+            /** Format: int64 */
+            ageDays?: number;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            customerName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: int32 */
+            fulfilledPct?: number;
+            /** Format: uuid */
+            id?: string;
+            invoiced?: string;
+            /** Format: int64 */
+            lines?: number;
+            ordered?: string;
+            pending?: string;
+            /** Format: int64 */
+            pendingLines?: number;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         PermissionCatalogue: {
             modules?: components["schemas"]["PermissionModule"][];
             roles?: components["schemas"]["RoleColumn"][];
@@ -18725,6 +18845,43 @@ export interface components {
             expiring?: number;
             /** Format: int64 */
             inactive?: number;
+        };
+        PickAllocation: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: date */
+            expiryDate?: string;
+            onHand?: string;
+            take?: string;
+        };
+        PickLine: {
+            allocations?: components["schemas"]["PickAllocation"][];
+            invoiced?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            /** Format: uuid */
+            orderLineId?: string;
+            ordered?: string;
+            pending?: string;
+            pendingFree?: string;
+            pendingQty?: string;
+            shortfall?: string;
+        };
+        PickList: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            complete?: boolean;
+            customerName?: string;
+            docNo?: string;
+            lines?: components["schemas"]["PickLine"][];
+            /** Format: uuid */
+            orderId?: string;
         };
         PickableBatch: {
             /** Format: uuid */
@@ -47461,6 +47618,50 @@ export interface operations {
             };
         };
     };
+    listPendingSalesOrders: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                branchId?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingOrderPage"];
+                };
+            };
+            /** @description SALES_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingOrderPage"];
+                };
+            };
+            /** @description SALES_ORDER_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingOrderPage"];
+                };
+            };
+        };
+    };
     listSalesOrderSources: {
         parameters: {
             query?: never;
@@ -47659,6 +47860,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderDetail"];
+                };
+            };
+        };
+    };
+    invoiceSalesOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderInvoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+            /** @description SALES_ORDER_INVOICE_LINES_REQUIRED, SALES_ORDER_QTY_INVALID, plus the invoice's own field errors (pharmacist, template) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+            /** @description SALES_ORDER_NOT_CONFIRMED, SALES_ORDER_INVOICE_REPLAYED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+            /** @description SALES_ORDER_QTY_EXCEEDS_PENDING, SALES_ORDER_BATCH_INVALID, and the invoice's own refusals (INVENTORY_INSUFFICIENT_STOCK) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+        };
+    };
+    salesOrderPickList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickList"];
+                };
+            };
+            /** @description SALES_ORDER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickList"];
                 };
             };
         };

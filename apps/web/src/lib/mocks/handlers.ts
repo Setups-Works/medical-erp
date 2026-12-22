@@ -9101,6 +9101,8 @@ const salesOrderVersion = (request: Request) => {
   const h = request.headers.get("If-Match");
   return h === null ? null : Number(h.replace(/^W\//, "").replace(/"/g, ""));
 };
+type MockPending = { id: string; docNo: string; docDate: string; ageDays: number; branchId: string; branchName: string; customerName: string; lines: number; pendingLines: number; ordered: string; invoiced: string; pending: string; fulfilledPct: number; status: string; version: number };
+const mockPending: MockPending[] = [{ id: "00000000-0000-4000-8000-0000000000e1", docNo: "SO/26-27/00001", docDate: "2026-12-15", ageDays: 7, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", customerName: "Gamma Medicals", lines: 1, pendingLines: 1, ordered: "12", invoiced: "0", pending: "12", fulfilledPct: 0, status: "NOT_STARTED", version: 1 }];
 const SALES_ORDER_STATUSES = ["DRAFT", "CONFIRMED", "CANCELLED"];
 const salesOrderHandlers = [
   http.get(
@@ -9109,6 +9111,41 @@ const salesOrderHandlers = [
       if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("sales.order.manage")) return denied();
       return HttpResponse.json({ branches: orderBranches(tenant), maxLines: ORDER_MAX_LINES, notesMaxLength: ORDER_NOTES_MAX, reasonMaxLength: ORDER_REASON_MAX, statuses: SALES_ORDER_STATUSES, sources: SALES_ORDER_SOURCES });
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders/pending`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("sales.order.view")) return denied();
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const rows = (salesOrderFlag("empty") ? [] : mockPending).filter((o) => o.status !== "DONE" && (!q || `${o.docNo} ${o.customerName}`.toLowerCase().includes(q)));
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), backorderLines: rows.reduce((n, o) => n + (o.pendingLines ?? 0), 0) });
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders/:id/pick-list`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("sales.order.fulfil")) return denied();
+      const o = mockPending.find((x) => x.id === params.id);
+      if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      return HttpResponse.json({ orderId: o.id, docNo: o.docNo, customerName: o.customerName, branchName: "Main shop", complete: false, lines: o.status === "DONE" ? [] : [{ orderLineId: "00000000-0000-4000-8000-0000000000f1", lineNo: 1, itemId: "00000000-0000-4000-8000-0000000000f2", itemName: "Amoxicillin 250", ordered: "12", invoiced: "0", pendingQty: "10", pendingFree: "2", pending: "12", shortfall: "6", allocations: [{ batchId: "00000000-0000-4000-8000-0000000000f3", batchNo: "AMX-1", expiryDate: "2027-12-31", onHand: "6", take: "6" }] }] });
+    }),
+  ),
+  http.post(
+    `${API}/sales-orders/:id/invoice`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("sales.order.fulfil")) return denied();
+      const o = mockPending.find((x) => x.id === params.id);
+      if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      const b = (await request.json()) as { lines?: unknown[] };
+      if (!b.lines?.length) return problem(400, "SALES_ORDER_INVOICE_LINES_REQUIRED", "Choose at least one line and batch to invoice.");
+      o.status = "PARTIAL";
+      o.invoiced = "6";
+      o.pending = "6";
+      return HttpResponse.json({ invoiceId: crypto.randomUUID(), invoiceNo: "INV/26-27/00001", grandTotal: "456.00", remaining: "6", fulfilled: false });
     }),
   ),
   http.get(

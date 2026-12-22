@@ -167,7 +167,7 @@ public class SalesInvoiceStore {
                        p.discount_pct, p.cash_discount_pct, p.special_discount_pct
                   from party p
                  where p.tenant_id = :tenantId and p.id = :id
-                   and p.party_type in ('CUSTOMER', 'RETAILER') and p.active
+                   and p.party_type in ('CUSTOMER', 'RETAILER') and p.is_active
                  limit 1""",
                 tenant(tenantId).addValue("id", partyId),
                 (rs, n) -> new PartyFacts(rs.getObject("id", UUID.class), rs.getString("name"),
@@ -178,15 +178,15 @@ public class SalesInvoiceStore {
 
     public Optional<ItemFacts> item(UUID tenantId, UUID itemId) {
         return jdbc.query("""
-                select i.id, i.name, i.units_per_pack,
-                       coalesce((select hr.gst_rate from hsn_tax h
+                select i.id, i.name, i.pack_quantity as units_per_pack,
+                       coalesce((select hr.rate from hsn_tax h
                                   join tax_rate hr on hr.id = h.tax_rate_id and hr.tenant_id = h.tenant_id
                                  where h.tenant_id = :tenantId and h.hsn = i.hsn_code
                                    and h.valid_from <= current_date
                                    and (h.valid_to is null or h.valid_to >= current_date)
                                  order by h.valid_from desc limit 1), 0) as gst_rate
                   from item i
-                 where i.tenant_id = :tenantId and i.id = :id and i.active
+                 where i.tenant_id = :tenantId and i.id = :id and i.is_active
                  limit 1""",
                 tenant(tenantId).addValue("id", itemId),
                 (rs, n) -> new ItemFacts(rs.getObject("id", UUID.class), rs.getString("name"),
