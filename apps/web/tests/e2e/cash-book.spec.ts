@@ -18,6 +18,14 @@ test.describe("cash and day book pages", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
+  test("the bank book is a route of its own", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/finance/bank-book/");
+    await expect(page.getByRole("heading", { level: 1, name: "Bank book" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Cash book" })).toHaveCount(0);
+    await expect(page.getByText("Nothing was received or paid in this period.")).toBeVisible();
+  });
+
   test("the day book lists the period's vouchers", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/finance/day-book/");
