@@ -391,6 +391,8 @@ export const keys = {
     postingRules: ["books", "posting-rules"] as const,
     moneyBook: (kind: string, from: string, to: string) => ["books", "money-book", kind, from, to] as const,
     dayBook: (from: string, to: string, type: string, page: number) => ["books", "day-book", from, to, type, page] as const,
+    bankDashboard: ["books", "bank-dashboard"] as const,
+    bankEntries: (ledgerId: string, cleared: boolean, page: number) => ["books", "bank-entries", ledgerId, cleared, page] as const,
   },
   journal: {
     all: ["journal"] as const,

@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { PageHeader, Segmented } from "@meno/ui";
+import { BankDashboard } from "./BankDashboard";
 import { BooksGate } from "./BooksGate";
 import { MoneyBookView } from "./MoneyBookView";
 
@@ -15,6 +16,7 @@ export function CashBankBookScreen({ fixed }: { fixed?: "BANK" } = {}) {
       <PageHeader eyebrow="Finance" title={kind === "BANK" ? "Bank book" : "Cash book"} description="Every receipt and payment with a running balance, from the opening to the closing." className="mb-0" />
       <BooksGate>
         {!fixed && <Segmented aria-label="Book" value={kind} onValueChange={(v) => router.replace(`/finance/cash-book/?book=${v}`)} options={[{ value: "CASH", label: "Cash book" }, { value: "BANK", label: "Bank book" }]} />}
+        {fixed === "BANK" && <BankDashboard />}
         <MoneyBookView kind={kind} />
       </BooksGate>
     </div>

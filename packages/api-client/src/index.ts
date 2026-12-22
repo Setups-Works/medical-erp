@@ -882,3 +882,5 @@ export type OfflineBill = S["OfflineBill"];
 export type OfflineBillList = S["OfflineBillList"];
 export type SignInSession = S["SignInSession"];
 export type DataHealthReport = S["DataHealthReport"];
+export type BankDashboardAccount = S["BankDashboardAccount"];
+export type BankEntry = S["BankEntry"];

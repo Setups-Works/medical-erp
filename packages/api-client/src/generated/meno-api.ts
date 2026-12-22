@@ -24,6 +24,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/bank-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bank balances, unreconciled entries and cheque status
+         * @description Needs accounting.books.view. Per bank ledger: the balance in the books, the balance of the opening and cleared entries only, and the entries not cleared yet, as on today. Cheques: issued and received ones not cleared, post-dated ones among the received.
+         */
+        get: operations["getBankDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/bank-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bank entries by cleared state
+         * @description Needs accounting.books.view. cleared=false (default) lists the unreconciled entries, oldest first; true the cleared ones, latest first. ledgerId narrows to one bank ledger.
+         */
+        get: operations["listBankEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/bank-entries/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark bank entries as cleared by the bank
+         * @description Needs accounting.bankclear.manage. 1 to 200 entries; the day is not in the future (400 ACCOUNTING_CLEARED_ON_FUTURE) and not before an entry's date (400 ACCOUNTING_CLEARED_ON_BEFORE_ENTRY); an entry already cleared is 409 ACCOUNTING_ENTRY_ALREADY_CLEARED. All or none. Changes no voucher or balance.
+         */
+        post: operations["clearBankEntries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/bank-entries/unclear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the cleared mark back
+         * @description Needs accounting.bankclear.manage. All or none; an entry that is not cleared is 409 ACCOUNTING_ENTRY_NOT_CLEARED.
+         */
+        post: operations["unclearBankEntries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/cash-book": {
         parameters: {
             query?: never;
@@ -7015,7 +7095,7 @@ export interface paths {
         };
         /**
          * Set-up help: call request, support access, what support did
-         * @description The open call request, the grant in force (derived from the database clock), the grant history, the newest support activity (page one), the sign-up partner code (null when none) and the limits the form needs. chat.available is false: there is no chat yet.
+         * @description The open call request, the grant in force (derived from the database clock), the grant history, the newest support activity (page one), the sign-up partner code (null when none) and the limits the form needs. chat is available only when a chat link is configured.
          */
         get: operations["getSetUpHelp"];
         put?: never;
@@ -16032,6 +16112,84 @@ export interface components {
         };
         BankChangeDecision: {
             note?: string;
+        };
+        BankDashboard: {
+            accounts?: components["schemas"]["BankDashboardAccount"][];
+            /** Format: date */
+            asOn?: string;
+            cheques?: components["schemas"]["BankDashboardCheques"];
+            /** Format: int32 */
+            markMax?: number;
+            totalBookBalance?: components["schemas"]["Balance"];
+            totalClearedBalance?: components["schemas"]["Balance"];
+            /** Format: int64 */
+            unreconciledCount?: number;
+        };
+        BankDashboardAccount: {
+            bookBalance?: components["schemas"]["Balance"];
+            clearedBalance?: components["schemas"]["Balance"];
+            /** Format: uuid */
+            ledgerId?: string;
+            name?: string;
+            /** Format: date */
+            oldestUnreconciled?: string;
+            /** Format: int64 */
+            unreconciledCount?: number;
+            unreconciledPayments?: string;
+            unreconciledReceipts?: string;
+        };
+        BankDashboardCheques: {
+            /** Format: int64 */
+            issued?: number;
+            issuedAmount?: string;
+            /** Format: int64 */
+            issuedCancelled?: number;
+            /** Format: int64 */
+            issuedCleared?: number;
+            /** Format: int64 */
+            postDated?: number;
+            postDatedAmount?: string;
+            /** Format: int64 */
+            received?: number;
+            receivedAmount?: string;
+            /** Format: int64 */
+            receivedCleared?: number;
+        };
+        BankEntry: {
+            /** Format: date */
+            clearedOn?: string;
+            /** Format: date */
+            date?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            ledgerId?: string;
+            ledgerName?: string;
+            narration?: string;
+            payment?: string;
+            receipt?: string;
+            /** Format: uuid */
+            voucherId?: string;
+            voucherType?: string;
+        };
+        BankEntryClearRequest: {
+            /** Format: date */
+            clearedOn: string;
+            entryIds: string[];
+        };
+        BankEntryPage: {
+            items?: components["schemas"]["BankEntry"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        BankEntryUnclearRequest: {
+            entryIds: string[];
         };
         BannedDrug: {
             batchNo?: string;
@@ -30926,6 +31084,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyBook"];
+                };
+            };
+        };
+    };
+    getBankDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankDashboard"];
+                };
+            };
+        };
+    };
+    listBankEntries: {
+        parameters: {
+            query?: {
+                ledgerId?: string;
+                cleared?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankEntryPage"];
+                };
+            };
+        };
+    };
+    clearBankEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankEntryClearRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankEntry"][];
+                };
+            };
+        };
+    };
+    unclearBankEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankEntryUnclearRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankEntry"][];
                 };
             };
         };
