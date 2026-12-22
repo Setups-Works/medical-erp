@@ -194,6 +194,8 @@ tags:
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: "Each salesman's customers, sales, returns and commission."
+  name: Salesman report
 - description: "A pharmacist decides, for each line of a returned sale, whether it\
     \ is saleable, damaged or expired, before stock goes back. Only the decision is\
     \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
@@ -29963,6 +29965,110 @@ paths:
       summary: "Monthly sales, money collected and purchases"
       tags:
       - Sales reports
+  /api/v1/reports/salesmen:
+    get:
+      description: "Needs reporting.salesman.view. from / to default to the last 30\
+        \ days. Commission = the salesman's commission percent on net sales, before\
+        \ GST by default (configuration). A salesman is the one on the customer's\
+        \ sales setup. Money is a decimal string."
+      operationId: getSalesmanReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: activeOnly
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesmanReport"
+          description: OK
+      summary: "Each salesman's customers, bills, sales, returns, net sales and commission\
+        \ for a period"
+      tags:
+      - Salesman report
+  /api/v1/reports/salesmen/export:
+    get:
+      description: The same filters as the list. Needs reporting.salesman.export;
+        audited.
+      operationId: exportSalesmanReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: activeOnly
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the salesman report as a CSV file
+      tags:
+      - Salesman report
   /api/v1/reports/staff-performance:
     get:
       description: "Needs reporting.staff.view. by = USER, SALESMAN or BRANCH (400\
@@ -66055,6 +66161,76 @@ components:
         month:
           type: string
         purchases:
+          type: string
+        sales:
+          type: string
+    SalesmanReport:
+      type: object
+      properties:
+        commissionOn:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesmanReportRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/SalesmanReportTotals"
+    SalesmanReportRow:
+      type: object
+      properties:
+        active:
+          type: boolean
+        bills:
+          type: integer
+          format: int64
+        code:
+          type: string
+        commission:
+          type: string
+        commissionPercent:
+          type: string
+        customers:
+          type: integer
+          format: int64
+        name:
+          type: string
+        netSales:
+          type: string
+        returned:
+          type: string
+        sales:
+          type: string
+        salesmanId:
+          type: string
+    SalesmanReportTotals:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        commission:
+          type: string
+        netSales:
+          type: string
+        returned:
           type: string
         sales:
           type: string

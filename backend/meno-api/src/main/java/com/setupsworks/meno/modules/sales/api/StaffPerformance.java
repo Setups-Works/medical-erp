@@ -14,8 +14,8 @@ public interface StaffPerformance {
 
     enum By { USER, SALESMAN, BRANCH }
 
-    /** {@code gross} is the bills' value before discounts, {@code sales} their grand total, {@code discount} the line and bill discounts given. */
-    record Row(String key, String name, long bills, BigDecimal gross, BigDecimal sales, BigDecimal discount, long returns, BigDecimal returned, long cancelled, BigDecimal cancelledValue) {
+    /** {@code taxable} and {@code returnedTaxable} are the bills' and returns' value before GST. {@code gross} is the bills' value before discounts, {@code sales} their grand total, {@code discount} the line and bill discounts given. */
+    record Row(String key, String name, long bills, BigDecimal gross, BigDecimal sales, BigDecimal discount, long returns, BigDecimal returned, long cancelled, BigDecimal cancelledValue, BigDecimal taxable, BigDecimal returnedTaxable) {
     }
 
     List<Row> rows(UUID tenantId, By by, UUID branchId, LocalDate from, LocalDate to);

@@ -459,3 +459,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Staff performance (ANX-08)
 `/reports/staff-performance` is `features/staffPerformance/components/StaffPerformanceScreen.tsx`: a view switch (person, salesman, outlet, counter shifts), totals, the table, search, dates and a download.
+
+## Salesman report (WHS-09)
+`/reports/salesmen` is `features/salesmanReport/components/SalesmanReportScreen.tsx`: totals, a table per salesman (commission %, customers, bills, sales, returned, net sales, commission), search, dates, an active filter and a download. Salesman names link to the master.
