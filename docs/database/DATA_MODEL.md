@@ -484,3 +484,5 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 
 ### Clone set-up (PLT-31, V202612251200)
 - `branch_clone(id, tenant_id, source_branch_id, target_branch_id (different), kinds jsonb, result jsonb, copied_total, cloned_by, cloned_at)`, RLS: the history of clones. Nothing else changes: each module copies its own rows through `common.branchclone.BranchCloner` (number series, warehouses and defaults, printer profiles and counters, racks, people with access). Permissions `tenancy.clone.view` (owner, admin), `tenancy.clone.manage` (owner).
+
+- **Built (V202612251300, break-glass review reminder, SEC-06):** `privileged_setting` row `break_glass_review_hours` (24, hours); `break_glass_event.reminded_at timestamptz null`; `security_detection_rule` row `BREAK_GLASS_UNREVIEWED` (HIGH, raised by the reminder job).

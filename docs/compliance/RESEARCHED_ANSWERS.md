@@ -793,3 +793,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: CGST Rules 2017 r.46 requires a tax invoice to carry a consecutive serial number, unique for a financial year; so a cloned series never reuses the source prefix, always starts at 1 and is left out (and named) when no unused prefix fits, instead of risking a duplicate invoice number. A new branch with its own series is allowed (the rule is unique per financial year per registered person, not per branch).
 - Source: CGST Rules 2017 r.46(b), indiacode.nic.in; general reading. Date 2026-12-25. Confidence B. Nothing waits on sign-off.
+
+## Break-glass review reminder (SEC-06)
+
+- Answer: ISO/IEC 27001:2022 A.8.2 (privileged access rights) and A.8.15 (logging) expect emergency-account use to be reviewed. No statute fixes a period; the 24-hour default and the repeat interval are the builder's choice, configurable and switchable off (0) on the Privileged access page.
+- Source: ISO/IEC 27001:2022 Annex A 8.2, 8.15; general reading. Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
