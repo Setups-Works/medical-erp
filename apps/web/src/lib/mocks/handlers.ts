@@ -6426,6 +6426,59 @@ const dataResidencyHandlers = [
   http.get(`${API}/data-residency/exit/:id/certificate.pdf`, withAuth(() => new HttpResponse("%PDF-", { headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="certificate.pdf"' } }))),
 ];
 
+// ---- Head-office control (PLT-29): in memory.
+const ccEntities = [
+  { code: "ITEM", label: "Items, HSN and GST", description: "The medicine and product master with its HSN code and GST rate", records: 120 },
+  { code: "USER", label: "Users", description: "People who can sign in and their roles", records: 4 },
+];
+const ccOutlets = [{ id: "b-hq", name: "Head office", code: "HQ", headOffice: true, activeDevices: 0, overrides: 0 }, { id: "b-north", name: "North outlet", code: "NORTH", headOffice: false, activeDevices: 0, overrides: 0 }, { id: "b-south", name: "South outlet", code: "SOUTH", headOffice: false, activeDevices: 1, overrides: 0 }];
+let ccAllowed: Record<string, boolean> = {};
+const ccPushes: { id: string; entity: string; entityLabel: string; records: number; note?: string; by: string; at: string; outlets: { branchId: string; branchName: string; status: string }[] }[] = [];
+const ccOverrides: { id: string; branchId: string; branchName: string; entity: string; entityId: string; entityLabel: string; field: string; fieldLabel: string; value: string; by: string; at: string }[] = [];
+const ccFields = [{ entity: "ITEM", entityLabel: "Items, HSN and GST", field: "sellingPrice", label: "Selling price" }, { entity: "ITEM", entityLabel: "Items, HSN and GST", field: "rack", label: "Rack or shelf" }];
+const ccPolicy = () => ["ITEM"].map((e) => ({ entity: e, label: "Items, HSN and GST", fields: ccFields.filter((f) => f.entity === e).map((f) => ({ field: f.field, label: f.label, allowed: ccAllowed[`${e}.${f.field}`] ?? false })) }));
+const centralControlHandlers = [
+  http.get(`${API}/central-control/pushes`, withAuth(({ user }) => (permissionsOf(user).includes("central.control.view") ? HttpResponse.json({ items: ccPushes, page: 0, size: 10, totalItems: ccPushes.length, totalPages: ccPushes.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/central-control/pushes`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("central.control.manage")) return denied();
+    const b = (await request.json()) as { id: string; entity: string; note?: string };
+    const e = ccEntities.find((x) => x.code === b.entity);
+    if (!e) return HttpResponse.json({ code: "CENTRAL_INVALID", detail: "Choose what to push.", field: "entity" }, { status: 400 });
+    const row = { id: b.id, entity: e.code, entityLabel: e.label, records: e.records, note: b.note, by: "Owner", at: new Date().toISOString(), outlets: ccOutlets.filter((o) => !o.headOffice).map((o) => ({ branchId: o.id, branchName: o.name, status: o.activeDevices ? "PENDING" : "DELIVERED" })) };
+    ccPushes.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.put(`${API}/central-control/policy`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("central.control.manage")) return denied();
+    const b = (await request.json()) as { changes: { entity: string; field: string; allowed: boolean }[] };
+    b.changes.forEach((c) => { ccAllowed[`${c.entity}.${c.field}`] = c.allowed; });
+    ccAllowed = { ...ccAllowed };
+    for (let i = ccOverrides.length - 1; i >= 0; i--) {
+      const o = ccOverrides[i];
+      if (o && !ccAllowed[`${o.entity}.${o.field}`]) ccOverrides.splice(i, 1);
+    }
+    return HttpResponse.json(ccPolicy());
+  })),
+  http.get(`${API}/central-control/records`, withAuth(() => HttpResponse.json([{ id: "rec-1", label: "Paracetamol 500 mg" }, { id: "rec-2", label: "Amoxicillin 250 mg" }]))),
+  http.get(`${API}/central-control/overrides`, withAuth(() => HttpResponse.json(ccOverrides))),
+  http.post(`${API}/central-control/overrides`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { id: string; branchId: string; entity: string; entityId: string; field: string; value: string };
+    if (!ccAllowed[`${b.entity}.${b.field}`]) return HttpResponse.json({ code: "CENTRAL_OVERRIDE_NOT_ALLOWED", detail: "Head office has not allowed outlets to change this field." }, { status: 409 });
+    const f = ccFields.find((x) => x.entity === b.entity && x.field === b.field);
+    const row = { id: b.id, branchId: b.branchId, branchName: ccOutlets.find((o) => o.id === b.branchId)?.name ?? "", entity: b.entity, entityId: b.entityId, entityLabel: b.entityId === "rec-1" ? "Paracetamol 500 mg" : "Amoxicillin 250 mg", field: b.field, fieldLabel: f?.label ?? b.field, value: b.value, by: "Owner", at: new Date().toISOString() };
+    ccOverrides.unshift(row);
+    return HttpResponse.json(row);
+  })),
+  http.delete(`${API}/central-control/overrides/:id`, withAuth(({ params }) => {
+    const i = ccOverrides.findIndex((o) => o.id === params.id);
+    if (i >= 0) ccOverrides.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/central-control`, withAuth(({ user }) => (permissionsOf(user).includes("central.control.view")
+    ? HttpResponse.json({ entities: ccEntities.map((e) => ({ ...e, changedSincePush: !ccPushes.some((p) => p.entity === e.code), lastPush: ccPushes.find((p) => p.entity === e.code) ? { id: "x", at: new Date().toISOString(), by: "Owner", records: e.records, pendingOutlets: 1 } : undefined })), outlets: ccOutlets, policy: ccPolicy(), canManage: permissionsOf(user).includes("central.control.manage"), canOverride: permissionsOf(user).includes("central.override.set") })
+    : denied()))),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15921,6 +15974,7 @@ export const builtHandlers = [
   ...fraudHandlers,
   ...securityPolicyHandlers,
   ...dataResidencyHandlers,
+  ...centralControlHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

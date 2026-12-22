@@ -489,3 +489,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Data & residency (PLT-37)
 `/admin/data` is `features/dataResidency/components/DataResidencyScreen.tsx`: where the database, backups and files are kept (verdict per place), the records the law makes the business keep, and `ExitPanel` (ask to leave with a client id, take and download the full export, type the business name to erase after the cooling-off period, certificate view with PDF download).
+
+## Head-office control (PLT-29)
+`/admin/central-control` is `features/centralControl/components/CentralControlScreen.tsx` with four tabs: push to outlets, push log per outlet, override rules (which fields an outlet may change) and outlet overrides (set by an outlet manager, cleared by head office).
