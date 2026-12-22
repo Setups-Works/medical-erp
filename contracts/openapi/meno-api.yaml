@@ -336,6 +336,9 @@ tags:
   name: Sales invoices
 - description: Headline stock numbers for the inventory dashboard.
   name: Inventory dashboard
+- description: "Sales, discounts, returns and cancellations by person, salesman, outlet\
+    \ and counter."
+  name: Staff performance
 - description: What a distributor agreed for a medicine between two dates.
   name: Rate contracts
 - description: "No prescription, no sale: what a bill needs before it can be posted."
@@ -29960,6 +29963,154 @@ paths:
       summary: "Monthly sales, money collected and purchases"
       tags:
       - Sales reports
+  /api/v1/reports/staff-performance:
+    get:
+      description: "Needs reporting.staff.view. by = USER, SALESMAN or BRANCH (400\
+        \ REPORTING_STAFF_BY_INVALID); from / to default to the last 30 days. A salesman\
+        \ is the one on the customer's sales setup. Money is a decimal string."
+      operationId: getStaffPerformance
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPerformance"
+          description: OK
+      summary: "Bills, sales, average bill, discounts, returns and cancellations per\
+        \ person, salesman or outlet"
+      tags:
+      - Staff performance
+  /api/v1/reports/staff-performance/counters:
+    get:
+      description: Needs reporting.staff.view.
+      operationId: getStaffCounters
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterShiftPage"
+          description: OK
+      summary: "The counter shifts of the POS register: cashier, bills, sales and\
+        \ average bill"
+      tags:
+      - Staff performance
+  /api/v1/reports/staff-performance/export:
+    get:
+      description: The same filters as the list. Needs reporting.staff.export; audited.
+      operationId: exportStaffPerformance
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the staff performance as a CSV file
+      tags:
+      - Staff performance
   /api/v1/return-inspections:
     get:
       description: "Lines of sales returns, newest return first. status: PENDING (default;\
@@ -45740,6 +45891,54 @@ components:
       - branchId
       - hasCashDrawer
       - name
+    CounterShiftPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CounterShiftRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CounterShiftRow:
+      type: object
+      properties:
+        averageBill:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        branchName:
+          type: string
+        cashierName:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        openedAt:
+          type: string
+          format: date-time
+        sales:
+          type: string
+        shiftId:
+          type: string
+          format: uuid
     CounterUpdateRequest:
       type: object
       properties:
@@ -67047,6 +67246,79 @@ components:
         totalPages:
           type: integer
           format: int32
+    StaffPerformance:
+      type: object
+      properties:
+        by:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StaffPerformanceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/StaffPerformanceTotals"
+    StaffPerformanceRow:
+      type: object
+      properties:
+        averageBill:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        cancelled:
+          type: integer
+          format: int64
+        cancelledValue:
+          type: string
+        discount:
+          type: string
+        discountPct:
+          type: string
+        key:
+          type: string
+        name:
+          type: string
+        returned:
+          type: string
+        returns:
+          type: integer
+          format: int64
+        sales:
+          type: string
+    StaffPerformanceTotals:
+      type: object
+      properties:
+        averageBill:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        cancelledValue:
+          type: string
+        discount:
+          type: string
+        returned:
+          type: string
+        sales:
+          type: string
     StaffUser:
       type: object
       properties:

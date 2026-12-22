@@ -456,3 +456,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Manufacturer-wise reports (RPT-20)
 `/reports/manufacturers` is `features/manufacturerReport/components/ManufacturerReportScreen.tsx`: totals, a table per manufacturer (sold, returned with rate, net, stock value, expired, near expiry), search, dates and a download.
+
+## Staff performance (ANX-08)
+`/reports/staff-performance` is `features/staffPerformance/components/StaffPerformanceScreen.tsx`: a view switch (person, salesman, outlet, counter shifts), totals, the table, search, dates and a download.
