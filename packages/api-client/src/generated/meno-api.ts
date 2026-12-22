@@ -52344,8 +52344,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description SUBSCRIPTION_LICENSE_NOT_FOUND */
-            404: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

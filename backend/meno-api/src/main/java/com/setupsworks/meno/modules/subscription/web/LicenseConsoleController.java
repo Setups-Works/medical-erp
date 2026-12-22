@@ -84,7 +84,6 @@ class LicenseConsoleController {
     }
 
     @Operation(summary = "One license with its history and activations")
-    @ApiResponse(responseCode = "404", description = "SUBSCRIPTION_LICENSE_NOT_FOUND")
     @GetMapping("/{id}")
     Detail getLicense(@PathVariable UUID id) {
         return service.get(id);
