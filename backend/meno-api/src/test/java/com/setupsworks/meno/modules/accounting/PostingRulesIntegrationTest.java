@@ -71,7 +71,7 @@ class PostingRulesIntegrationTest {
         SignedUp b = CrossTenantSupport.signUp(mvc, "postb", "items-terms");
         LocalDate today = LocalDate.now(IST);
         // The defaults reproduce the engine as it was.
-        String list = call(get(BASE), a).andExpect(status().isOk()).andExpect(jsonPath("$.events.length()").value(9)).andExpect(jsonPath("$.events[0].event").value("SALE"))
+        String list = call(get(BASE), a).andExpect(status().isOk()).andExpect(jsonPath("$.events.length()").value(11)).andExpect(jsonPath("$.events[0].event").value("SALE"))
                 .andExpect(jsonPath("$.events[0].roles[0].current.ledgerCode").value("SALES")).andExpect(jsonPath("$.events[0].roles[0].current.own").value(false)).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<List<Object>>>read(list, "$.events[?(@.event == 'RECEIPT')].roles").getFirst()).isEmpty();
         assertThat(JsonPath.<List<String>>read(list, "$.ledgers[*].code")).contains("PURCHASE_RETURN", "SALES");
@@ -122,7 +122,7 @@ class PostingRulesIntegrationTest {
         // A refunded credit note: Dr Sales Return 100, Dr Output CGST 9, Dr Output SGST 9, Dr round off 0.20 ... Cr Cash 118.20.
         TenantContext.callAs(a.tenantId(), a.userId(), () -> t.execute(s -> {
             events.publishEvent(new CreditNotePosted(a.tenantId(), null, note, "CN/1", today, null, null, new BigDecimal("100.00"), new BigDecimal("9.00"), new BigDecimal("9.00"), BigDecimal.ZERO, BigDecimal.ZERO,
-                    new BigDecimal("0.20"), new BigDecimal("118.20"), "REFUND"));
+                    new BigDecimal("0.20"), new BigDecimal("118.20"), "REFUND", false));
             return null;
         }));
         assertThat(sum(a, "CREDIT_NOTE", note, "DR")).isEqualByComparingTo("118.20");
@@ -130,19 +130,19 @@ class PostingRulesIntegrationTest {
         // Publishing it again adds nothing (one voucher per document).
         TenantContext.callAs(a.tenantId(), a.userId(), () -> t.execute(s -> {
             events.publishEvent(new CreditNotePosted(a.tenantId(), null, note, "CN/1", today, null, null, new BigDecimal("100.00"), new BigDecimal("9.00"), new BigDecimal("9.00"), BigDecimal.ZERO, BigDecimal.ZERO,
-                    new BigDecimal("0.20"), new BigDecimal("118.20"), "REFUND"));
+                    new BigDecimal("0.20"), new BigDecimal("118.20"), "REFUND", false));
             return null;
         }));
         assertThat(jdbcString(a, "select count(*)::text from voucher where source_id = '" + note + "'")).isEqualTo("1");
         TenantContext.callAs(a.tenantId(), a.userId(), () -> t.execute(s -> {
-            events.publishEvent(new CreditNoteCancelled(a.tenantId(), null, note, "CN/1", today));
+            events.publishEvent(new CreditNoteCancelled(a.tenantId(), null, note, "CN/1", today, false));
             return null;
         }));
         assertThat(jdbcString(a, "select count(*)::text from voucher where source_id = '" + note + "'")).isEqualTo("2");
         // A debit note: Dr the supplier 59.00, Cr Purchase Return 50, Cr Input CGST 4.50, Cr Input SGST 4.50.
         TenantContext.callAs(a.tenantId(), a.userId(), () -> t.execute(s -> {
             events.publishEvent(new DebitNotePosted(a.tenantId(), null, debit, "DN/1", today, supplier, new BigDecimal("50.00"), new BigDecimal("4.50"), new BigDecimal("4.50"), BigDecimal.ZERO, BigDecimal.ZERO,
-                    new BigDecimal("59.00")));
+                    new BigDecimal("59.00"), false));
             return null;
         }));
         assertThat(sum(a, "DEBIT_NOTE", debit, "DR")).isEqualByComparingTo("59.00");
@@ -151,12 +151,12 @@ class PostingRulesIntegrationTest {
         add(a, "PURCHASE_RETURN", "PURCHASE_RETURN", "PURCHASE", today).andExpect(status().isOk());
         UUID debit2 = UUID.randomUUID();
         TenantContext.callAs(a.tenantId(), a.userId(), () -> t.execute(s -> {
-            events.publishEvent(new DebitNotePosted(a.tenantId(), null, debit2, "DN/2", today, supplier, new BigDecimal("10.00"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10.00")));
+            events.publishEvent(new DebitNotePosted(a.tenantId(), null, debit2, "DN/2", today, supplier, new BigDecimal("10.00"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10.00"), false));
             return null;
         }));
         assertThat(jdbcString(a, "select a.system_code from voucher_entry e join voucher v on v.id = e.voucher_id join ledger_account a on a.id = e.ledger_id where v.source_id = '" + debit2 + "' and e.side = 'CR'")).isEqualTo("PURCHASE");
         TenantContext.callAs(a.tenantId(), a.userId(), () -> t.execute(s -> {
-            events.publishEvent(new DebitNoteCancelled(a.tenantId(), null, debit2, "DN/2", today));
+            events.publishEvent(new DebitNoteCancelled(a.tenantId(), null, debit2, "DN/2", today, false));
             return null;
         }));
         assertThat(jdbcString(a, "select count(*)::text from voucher where source_id = '" + debit2 + "'")).isEqualTo("2");
