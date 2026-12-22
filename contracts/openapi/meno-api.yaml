@@ -129,6 +129,8 @@ tags:
   name: GSTIN
 - description: "How a branch prints a bill: paper size, copies, auto cut."
   name: Printer profiles
+- description: "Choose the fields, logo, terms and copies of printed documents."
+  name: Print designer
 - description: What sold from each batch and who received a batch (recalls).
   name: Batch-wise sales
 - description: Stock grouped by the batch categories a pharmacy made.
@@ -3276,6 +3278,7 @@ paths:
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - ACCOUNTANT_ACCESS
+          - PRINT_DESIGN
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -3546,6 +3549,7 @@ paths:
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - ACCOUNTANT_ACCESS
+          - PRINT_DESIGN
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -25230,6 +25234,154 @@ paths:
       summary: The rate and company discount a customer gets for a medicine
       tags:
       - Distributor pricing
+  /api/v1/print-designs/options:
+    get:
+      description: Needs sales.printdesign.view.
+      operationId: getPrintDesignOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesignOptions"
+          description: OK
+      summary: "Document types, their choosable fields and the limits"
+      tags:
+      - Print designer
+  /api/v1/print-designs/{docType}:
+    delete:
+      description: Needs sales.printdesign.manage. Deletes the saved design.
+      operationId: resetPrintDesign
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: Go back to the standard design
+      tags:
+      - Print designer
+    get:
+      description: Needs sales.printdesign.view. The ETag is the version.
+      operationId: getPrintDesign
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: The design of a document type (the defaults when none is saved)
+      tags:
+      - Print designer
+    put:
+      description: "Needs sales.printdesign.manage. First save: no If-Match. Later\
+        \ saves: If-Match = version (409 when it moved on)."
+      operationId: savePrintDesign
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePrintDesignRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: Save the design of a document type
+      tags:
+      - Print designer
+  /api/v1/print-designs/{docType}/logo:
+    delete:
+      operationId: removePrintLogo
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: Remove the logo
+      tags:
+      - Print designer
+    get:
+      description: Needs sales.printdesign.view or sales.invoice.print.
+      operationId: getPrintLogo
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+          description: The image
+      summary: The logo image
+      tags:
+      - Print designer
+    post:
+      description: "Needs sales.printdesign.manage and a saved design. The kind is\
+        \ found from the bytes, not the name."
+      operationId: uploadPrintLogo
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/LogoForm"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: Set the logo (PNG or JPEG)
+      tags:
+      - Print designer
   /api/v1/public/accessibility:
     get:
       description: "Contact, review date and response days are null when they are\
@@ -56387,6 +56539,15 @@ components:
       required:
       - identifier
       - password
+    LogoForm:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: PNG or JPEG image
+      required:
+      - file
     LookupEntry:
       type: object
       properties:
@@ -61450,6 +61611,75 @@ components:
           format: uuid
         name:
           type: string
+    PrintDesign:
+      type: object
+      properties:
+        copies:
+          type: integer
+          format: int32
+        copyLabels:
+          type: array
+          items:
+            type: string
+        docType:
+          type: string
+        fields:
+          type: array
+          items:
+            type: string
+        hasLogo:
+          type: boolean
+        saved:
+          type: boolean
+        terms:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    PrintDesignDocType:
+      type: object
+      properties:
+        code:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintDesignField"
+        label:
+          type: string
+    PrintDesignField:
+      type: object
+      properties:
+        code:
+          type: string
+        defaultOn:
+          type: boolean
+        label:
+          type: string
+    PrintDesignOptions:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        docTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintDesignDocType"
+        maxCopies:
+          type: integer
+          format: int32
+        maxLabel:
+          type: integer
+          format: int32
+        maxLogoBytes:
+          type: integer
+          format: int64
+        maxTerms:
+          type: integer
+          format: int32
     PrintRequest:
       type: object
       properties:
@@ -66410,6 +66640,8 @@ components:
     SalesPrintView:
       type: object
       properties:
+        design:
+          $ref: "#/components/schemas/PrintDesign"
         einvoice:
           $ref: "#/components/schemas/SalesPrintEInvoice"
         history:
@@ -67138,6 +67370,22 @@ components:
         qty:
           type: string
         status:
+          type: string
+    SavePrintDesignRequest:
+      type: object
+      properties:
+        copies:
+          type: integer
+          format: int32
+        copyLabels:
+          type: array
+          items:
+            type: string
+        fields:
+          type: array
+          items:
+            type: string
+        terms:
           type: string
     SaveSettingsRequest:
       type: object

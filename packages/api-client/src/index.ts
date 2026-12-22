@@ -419,6 +419,7 @@ export type ExportFieldClass = S["ExportFieldClass"];
 export type ExportSchedule = S["ExportSchedule"];
 export type AccountantAccess = S["AccountantAccess"];
 export type AccountantView = S["AccountantView"];
+export type PrintDesign = S["PrintDesign"];
 export type SalesmanReportRow = S["SalesmanReportRow"];
 export type StaffPerformance = S["StaffPerformance"];
 export type StaffPerformanceRow = S["StaffPerformanceRow"];

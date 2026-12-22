@@ -6152,6 +6152,37 @@ const accountantAccessHandlers = [
   })),
 ];
 
+// ---- Print designer (DOC-05): in memory; one document type.
+const PD_FIELDS = [["LOGO", "Logo"], ["HEADER_LINES", "Extra header lines"], ["DRUG_LICENCE", "Drug licence numbers"], ["BATCH_EXPIRY", "Batch and expiry on each line"], ["MRP", "MRP column"], ["DISCOUNT", "Discount column"], ["GST_RATE", "GST % column"], ["TAX_SUMMARY", "GST summary by rate"], ["TERMS", "Terms and conditions"], ["BANK_DETAILS", "Bank details (wholesale bills)"], ["DECLARATION", "Declaration"], ["PHARMACIST", "Pharmacist name and registration"], ["UPI_QR", "UPI payment QR"], ["VERIFY_QR", "Verification QR"]];
+type MockPrintDesign = { docType: string; fields: string[]; terms?: string; copies: number; copyLabels: string[]; hasLogo: boolean; saved: boolean; version?: number };
+let printDesign: MockPrintDesign = { docType: "SALES_INVOICE", fields: PD_FIELDS.map(([c]) => c as string), copies: 1, copyLabels: ["Original"], hasLogo: false, saved: false };
+const printDesignHandlers = [
+  http.get(`${API}/print-designs/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.printdesign.view") ? HttpResponse.json({ docTypes: [{ code: "SALES_INVOICE", label: "Sales invoice / bill", fields: PD_FIELDS.map(([code, label]) => ({ code, label, defaultOn: true })) }], maxCopies: 5, maxLabel: 40, maxTerms: 1000, maxLogoBytes: 524288, canManage: permissionsOf(user).includes("sales.printdesign.manage") }) : denied()))),
+  http.get(`${API}/print-designs/:docType/logo`, withAuth(({ user }) => (permissionsOf(user).includes("sales.printdesign.view") ? problem(404, "PRINT_LOGO_NOT_FOUND", "There is no logo.") : denied()))),
+  http.post(`${API}/print-designs/:docType/logo`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    printDesign = { ...printDesign, hasLogo: true, version: (printDesign.version ?? 0) + 1 };
+    return HttpResponse.json(printDesign);
+  })),
+  http.delete(`${API}/print-designs/:docType/logo`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    printDesign = { ...printDesign, hasLogo: false, version: (printDesign.version ?? 0) + 1 };
+    return HttpResponse.json(printDesign);
+  })),
+  http.get(`${API}/print-designs/:docType`, withAuth(({ user }) => (permissionsOf(user).includes("sales.printdesign.view") ? HttpResponse.json(printDesign) : denied()))),
+  http.put(`${API}/print-designs/:docType`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    const b = (await request.json()) as { fields: string[]; terms?: string; copies: number; copyLabels: string[] };
+    printDesign = { ...printDesign, ...b, saved: true, version: (printDesign.version ?? -1) + 1 };
+    return HttpResponse.json(printDesign);
+  })),
+  http.delete(`${API}/print-designs/:docType`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    printDesign = { docType: "SALES_INVOICE", fields: PD_FIELDS.map(([c]) => c as string), copies: 1, copyLabels: ["Original"], hasLogo: false, saved: false };
+    return HttpResponse.json(printDesign);
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15640,6 +15671,7 @@ export const builtHandlers = [
   ...salesmanReportHandlers,
   ...exportCentreHandlers,
   ...accountantAccessHandlers,
+  ...printDesignHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

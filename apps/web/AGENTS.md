@@ -468,3 +468,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Accountant access (PLT-27)
 `/admin/accountant-access` is `features/accountantAccess/components/AccountantAccessScreen.tsx`: list with status, last day and view count; Invite sheet (Zod `accountantInviteForm`), Last day sheet, What they viewed sheet, End access confirmation; the scope (what an accountant can see) is listed from the API.
+
+## Print designer (DOC-05)
+`/admin/printing/designer` is `features/printDesigner/components/PrintDesignerScreen.tsx`: field checklist, logo upload, terms, copies and copy names on the left; the preview on the right is the real `InvoiceSheet` on a made-up bill (`sampleBill.ts`), so it never drifts from what prints.

@@ -16,7 +16,9 @@ const SIGNED = (rows: SalesPrintTaxRow[] | undefined, key: "cgst" | "sgst" | "ig
  * number, who printed it and when; the QR opens the public verification page. The Printing rules in globals.css print
  * only this element.
  */
-export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrintView; template: string; copy: SalesPrintCopy | null; token: string | null }) {
+export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }: { view: SalesPrintView; template: string; copy: SalesPrintCopy | null; token: string | null; logoUrl?: string | null; copyLabel?: string | null }) {
+  // The business's print design (DOC-05): which fields show. No design means everything shows.
+  const show = (code: string) => !view.design || (view.design.fields ?? []).includes(code);
   const inv = view.invoice;
   const head = view.letterhead;
   const t = inv?.totals;
@@ -26,6 +28,10 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
   const gstTitle = inv?.billOfSupply ? "BILL OF SUPPLY" : "TAX INVOICE";
   const rows = view.taxSummary ?? [];
   const rule = "border-t border-dashed";
+  // The design's own terms replace the Settings terms when set.
+  const terms = show("TERMS") ? view.design?.terms || view.wording?.terms : null;
+  const bank = show("BANK_DETAILS") && inv?.saleType !== "RETAIL" ? view.wording?.bankDetails : null;
+  const declaration = show("DECLARATION") ? view.wording?.declaration : null;
   if (!inv) return null;
 
   return (
@@ -43,14 +49,20 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
           </span>
         </p>
       )}
+      {copyLabel && <p className="mb-1 text-center text-[11px] font-semibold uppercase tracking-wide" data-testid="sheet-copy-label">{copyLabel}</p>}
       <header className="text-center">
+        {show("LOGO") && logoUrl && (
+          // A blob URL of the business's own logo: next/image can't optimise it.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt="" className="mx-auto mb-1 max-h-16 object-contain" data-testid="sheet-logo" />
+        )}
         <h2 className="text-[15px] font-semibold">{head?.tradeName || head?.companyName}</h2>
         {head?.tradeName && head.companyName && head.tradeName !== head.companyName && <p>{head.companyName}</p>}
         <p>{head?.branchAddress || head?.companyAddress}</p>
         {(head?.branchPhone || head?.companyPhone) && <p>Phone {head?.branchPhone || head?.companyPhone}</p>}
         {head?.gstin && <p>GSTIN {head.gstin}</p>}
-        {inv.sellerDl && <p>Drug licence {inv.sellerDl}</p>}
-        {view.wording?.headerLines && <p className="whitespace-pre-line" data-testid="sheet-header-lines">{view.wording.headerLines}</p>}
+        {show("DRUG_LICENCE") && inv.sellerDl && <p>Drug licence {inv.sellerDl}</p>}
+        {show("HEADER_LINES") && view.wording?.headerLines && <p className="whitespace-pre-line" data-testid="sheet-header-lines">{view.wording.headerLines}</p>}
         <p className="mt-1 font-semibold">{gstTitle}</p>
       </header>
 
@@ -73,7 +85,7 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
             <dd className="font-mono">{inv.customer.gstin}</dd>
           </div>
         )}
-        {inv.buyerDl && (
+        {show("DRUG_LICENCE") && inv.buyerDl && (
           <div className="flex gap-1">
             <dt>Buyer DL</dt>
             <dd className="font-mono">{inv.buyerDl}</dd>
@@ -91,12 +103,12 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
         <thead>
           <tr className="text-left" style={{ borderBottom: "1px solid black" }}>
             <th className="py-0.5 pr-1 font-semibold">{thermal ? "Item" : "S."}</th>
-            {!thermal && <th className="py-0.5 pr-1 font-semibold">Item · batch · expiry</th>}
+            {!thermal && <th className="py-0.5 pr-1 font-semibold">{show("BATCH_EXPIRY") ? "Item · batch · expiry" : "Item"}</th>}
             <th className="py-0.5 pr-1 text-right font-semibold">Qty</th>
-            {!thermal && <th className="py-0.5 pr-1 text-right font-semibold">MRP</th>}
+            {!thermal && show("MRP") && <th className="py-0.5 pr-1 text-right font-semibold">MRP</th>}
             <th className="py-0.5 pr-1 text-right font-semibold">Rate</th>
-            {!thermal && <th className="py-0.5 pr-1 text-right font-semibold">Disc</th>}
-            {!thermal && <th className="py-0.5 pr-1 text-right font-semibold">GST %</th>}
+            {!thermal && show("DISCOUNT") && <th className="py-0.5 pr-1 text-right font-semibold">Disc</th>}
+            {!thermal && show("GST_RATE") && <th className="py-0.5 pr-1 text-right font-semibold">GST %</th>}
             <th className="py-0.5 text-right font-semibold">Amount</th>
           </tr>
         </thead>
@@ -106,20 +118,24 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
               {thermal ? (
                 <td className="py-0.5 pr-1">
                   {l.itemName}
-                  <span className="block text-[11px]">
-                    {l.batchNo ? `B ${l.batchNo}` : ""}
-                    {l.expiryDate ? ` · Exp ${formatDate(l.expiryDate)}` : ""}
-                  </span>
+                  {show("BATCH_EXPIRY") && (
+                    <span className="block text-[11px]">
+                      {l.batchNo ? `B ${l.batchNo}` : ""}
+                      {l.expiryDate ? ` · Exp ${formatDate(l.expiryDate)}` : ""}
+                    </span>
+                  )}
                 </td>
               ) : (
                 <>
                   <td className="py-0.5 pr-1 font-mono">{l.lineNo}</td>
                   <td className="py-0.5 pr-1">
                     {l.itemName}
-                    <span className="block text-[11px]">
-                      {l.batchNo ? `Batch ${l.batchNo}` : ""}
-                      {l.expiryDate ? ` · Exp ${formatDate(l.expiryDate)}` : ""}
-                    </span>
+                    {show("BATCH_EXPIRY") && (
+                      <span className="block text-[11px]">
+                        {l.batchNo ? `Batch ${l.batchNo}` : ""}
+                        {l.expiryDate ? ` · Exp ${formatDate(l.expiryDate)}` : ""}
+                      </span>
+                    )}
                   </td>
                 </>
               )}
@@ -127,17 +143,17 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
                 {formatQty(l.qty)}
                 {Number(l.freeQty ?? 0) > 0 ? ` +${formatQty(l.freeQty)}` : ""}
               </td>
-              {!thermal && <td className="py-0.5 pr-1 text-right font-mono">{formatMoney(l.mrp)}</td>}
+              {!thermal && show("MRP") && <td className="py-0.5 pr-1 text-right font-mono">{formatMoney(l.mrp)}</td>}
               <td className="py-0.5 pr-1 text-right font-mono">{formatMoney(l.rate)}</td>
-              {!thermal && <td className="py-0.5 pr-1 text-right font-mono">{Number(l.discount ?? 0) !== 0 ? formatMoney(l.discount) : ""}</td>}
-              {!thermal && <td className="py-0.5 pr-1 text-right font-mono">{formatMoney(l.gstRate)}</td>}
+              {!thermal && show("DISCOUNT") && <td className="py-0.5 pr-1 text-right font-mono">{Number(l.discount ?? 0) !== 0 ? formatMoney(l.discount) : ""}</td>}
+              {!thermal && show("GST_RATE") && <td className="py-0.5 pr-1 text-right font-mono">{formatMoney(l.gstRate)}</td>}
               <td className="py-0.5 text-right font-mono">{formatMoney(l.lineTotal)}</td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      {rows.length > 0 && !inv.billOfSupply && (
+      {show("TAX_SUMMARY") && rows.length > 0 && !inv.billOfSupply && (
         <table className={`mt-1 w-full ${rule}`} style={{ borderColor: "black" }} data-testid="sheet-gst-summary">
           <thead>
             <tr className="text-right">
@@ -192,17 +208,17 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
           {view.einvoice.signedQr && <InvoiceQr value={view.einvoice.signedQr} size={thermal ? 80 : 96} label="Government e-invoice QR code" />}
         </div>
       )}
-      {(view.wording?.terms || view.wording?.declaration || (view.wording?.bankDetails && inv.saleType !== "RETAIL")) && (
+      {(terms || declaration || bank) && (
         <div className={`mt-2 ${rule} pt-1 text-[11px]`} style={{ borderColor: "black" }} data-testid="sheet-wording">
-          {view.wording?.terms && <p className="whitespace-pre-line">{view.wording.terms}</p>}
-          {view.wording?.bankDetails && inv.saleType !== "RETAIL" && <p className="whitespace-pre-line">{view.wording.bankDetails}</p>}
-          {view.wording?.declaration && <p className="whitespace-pre-line">{view.wording.declaration}</p>}
+          {terms && <p className="whitespace-pre-line">{terms}</p>}
+          {bank && <p className="whitespace-pre-line">{bank}</p>}
+          {declaration && <p className="whitespace-pre-line">{declaration}</p>}
         </div>
       )}
 
       <footer className={`mt-2 flex items-end justify-between gap-3 ${rule} pt-2`} style={{ borderColor: "black" }}>
         <div className="min-w-0">
-          {inv.pharmacistName && (
+          {show("PHARMACIST") && inv.pharmacistName && (
             <p>
               Pharmacist {inv.pharmacistName}
               {inv.pharmacistRegNo ? ` · Reg. ${inv.pharmacistRegNo}` : ""}
@@ -212,13 +228,13 @@ export function InvoiceSheet({ view, template, copy, token }: { view: SalesPrint
           {!copy && <p className="text-[11px]">Original</p>}
         </div>
         <div className="flex shrink-0 items-end gap-2">
-          {view.upiUri && (
+          {show("UPI_QR") && view.upiUri && (
             <figure className="text-center text-[11px]" data-testid="sheet-upi">
               <InvoiceQr value={view.upiUri} size={thermal ? 72 : 88} label="Scan to pay by UPI" />
               <figcaption>Pay by UPI</figcaption>
             </figure>
           )}
-          {qrValue ? (
+          {!show("VERIFY_QR") ? null : qrValue ? (
             <figure className="text-center text-[11px]" data-testid="sheet-verify">
               <InvoiceQr value={qrValue} size={thermal ? 72 : 88} label="Scan to verify this invoice" />
               <figcaption>Verify</figcaption>
