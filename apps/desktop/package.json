@@ -35,6 +35,14 @@
       "output": "release",
       "buildResources": "resources/icons"
     },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "asar": true,
     "files": [
       "dist/**",
       "package.json"

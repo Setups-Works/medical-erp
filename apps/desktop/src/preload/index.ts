@@ -16,6 +16,18 @@ contextBridge.exposeInMainWorld("meno", {
       ipcRenderer.invoke(PRINT_SILENT, { deviceName: request?.deviceName, copies: request?.copies }),
     printers: (): Promise<string[]> => ipcRenderer.invoke(PRINT_LIST),
   },
+  /** This computer's registration, kept encrypted by the OS keystore (DSK-05); wipe when the server retires it. */
+  device: {
+    get: (): Promise<{ id: string; name: string } | null> => ipcRenderer.invoke("meno:device-get"),
+    set: (record: { id: string; name: string }): Promise<boolean> => ipcRenderer.invoke("meno:device-set", { id: record.id, name: record.name }),
+    wipe: (): Promise<boolean> => ipcRenderer.invoke("meno:device-wipe"),
+  },
+  /** Idle lock (SEC-09): the computer sat idle, or its screen was locked. Returns an unsubscribe function. */
+  onIdleLock(handler: () => void): () => void {
+    const listener = () => handler();
+    ipcRenderer.on("meno:idle-lock", listener);
+    return () => ipcRenderer.removeListener("meno:idle-lock", listener);
+  },
   /** Native menu → SPA route change (NAV-03). Returns an unsubscribe function. */
   onNavigate(handler: (route: string) => void): () => void {
     const listener = (_e: unknown, route: unknown) => {

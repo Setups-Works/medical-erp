@@ -1,6 +1,7 @@
 import { app, BrowserWindow, net, protocol, session, shell } from "electron";
 import { join } from "node:path";
-import { loadApiOrigin } from "./config";
+import { loadApiOrigin, loadIdleLockMinutes } from "./config";
+import { registerDeviceHandlers } from "../devices/register";
 import { initUpdater } from "../updater";
 import { registerPrintHandlers } from "../devices/printer/silentPrint";
 import { installMenu } from "./menu";
@@ -119,6 +120,7 @@ app.whenReady().then(() => {
     !app.isPackaged,
   );
   registerPrintHandlers(() => mainWindow);
+  registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
   createWindow();
   initUpdater(() => mainWindow);
   app.on("activate", () => {

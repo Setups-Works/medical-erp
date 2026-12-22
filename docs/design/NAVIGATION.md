@@ -133,6 +133,7 @@ Rules:
 | Administration | Branches & Warehouses | /admin/branches | B | PLT-03, MKT-06 |  |  | `tenancy.branch.view` |
 | Administration | Number Series | /admin/number-series | B | PLT-05 |  |  | `tenancy.numbering.manage` |
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
+| Administration | Devices | /admin/devices | B | PLT-11, DSK-05 |  |  | `sync.device.view` |
 | Administration | Import Centre | /admin/imports | B | PLT-16, ADM-06 |  |  | `imports.job.view` |
 | Administration | Data Migration | /admin/migration | B | PLT-26 |  |  | `imports.job.view` |
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  | `approval.request.view` |

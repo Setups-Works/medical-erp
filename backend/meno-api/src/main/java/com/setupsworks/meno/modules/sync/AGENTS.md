@@ -44,3 +44,8 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Built: device not synced alert (NTF-05, 18-12-2026)
 `DeviceNotSyncedAlertSource` (DEVICE_NOT_SYNCED) over `DeviceAlertStore`: ACTIVE devices with `coalesce(last_sync_at, created_at)` older than the rule's hours; weekly repeat; recipients `sync.device.manage`. Module now depends on `notification::api`. Rules: R-62.
+
+## Device management (PLT-11, DSK-05, `/admin/devices`, Hub BE #1476 / FE #1477)
+- `GET /api/v1/sync/devices/{id}/status` (any signed-in person of the tenant): `active` false once a device is retired; the desktop app then erases its local data. Registering, renaming and retiring stay on the endpoints above.
+- `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`: a person's own sign-in sessions (one per refresh-token family); another person's is 404 `AUTH_SESSION_NOT_FOUND`.
+- Not built yet: SEC-02 (device-signed offline bills) needs offline billing (DSK-02), which does not exist.

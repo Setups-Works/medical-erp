@@ -124,6 +124,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Branches & Warehouses","route":"/admin/branches","edition":"B","features":["PLT-03","MKT-06"],"permission":"tenancy.branch.view","also":["/admin/warehouses"],"live":true},
   {"group":"Administration","label":"Number Series","route":"/admin/number-series","edition":"B","features":["PLT-05"],"permission":"tenancy.numbering.manage","live":true},
   {"group":"Administration","label":"Users & Roles","route":"/admin/users","edition":"B","features":["PLT-06","PLT-07"],"permission":"identity.user.view","also":["/admin/permissions","/admin/roles"],"live":true},
+  {"group":"Administration","label":"Devices","route":"/admin/devices","edition":"B","features":["PLT-11","DSK-05"],"permission":"sync.device.view","live":true},
   {"group":"Administration","label":"Import Centre","route":"/admin/imports","edition":"B","features":["PLT-16","ADM-06"],"permission":"imports.job.view","live":true},
   {"group":"Administration","label":"Data Migration","route":"/admin/migration","edition":"B","features":["PLT-26"],"permission":"imports.job.view","live":true},
   {"group":"Administration","label":"Approval Workflows","route":"/admin/approvals","edition":"B","features":["PLT-19"],"permission":"approval.request.view","live":true},
