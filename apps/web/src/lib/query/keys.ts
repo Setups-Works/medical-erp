@@ -391,6 +391,13 @@ export const keys = {
     moneyBook: (kind: string, from: string, to: string) => ["books", "money-book", kind, from, to] as const,
     dayBook: (from: string, to: string, type: string, page: number) => ["books", "day-book", from, to, type, page] as const,
   },
+  journal: {
+    all: ["journal"] as const,
+    options: ["journal", "options"] as const,
+    templates: ["journal", "templates"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["journal", "list", filter, page] as const,
+    one: (id: string) => ["journal", "one", id] as const,
+  },
   periodLocks: { all: ["period-locks"] as const, list: (company: string, status: string) => ["period-locks", company, status] as const },
   rateNotes: {
     all: ["rate-notes"] as const,

@@ -294,8 +294,8 @@ ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.wholesale.vi
 // license activation (LIC-03, V202612171600): the owner only.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "subscription.license.activate", "subscription.license.view", "subscription.plan.view", "subscription.plan.manage", "reporting.dashboard.view", "reporting.margin.view"];
 // business bank accounts (ADM-02, V202612092200): owner adds, accountant looks.
-ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "payment.bank.manage", "payment.bank.view", "payment.cheque.manage", "payment.cheque.view", "accounting.posting.manage", "accounting.posting.view", "returns.ratenote.manage", "returns.ratenote.view", "tenancy.periodlock.view", "tenancy.periodlock.manage", "tenancy.periodlock.unlock"];
-ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "payment.bank.view", "payment.cheque.manage", "payment.cheque.view", "accounting.posting.manage", "accounting.posting.view", "returns.ratenote.manage", "returns.ratenote.view", "tenancy.periodlock.view", "tenancy.periodlock.manage"];
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "payment.bank.manage", "payment.bank.view", "payment.cheque.manage", "payment.cheque.view", "accounting.posting.manage", "accounting.posting.view", "returns.ratenote.manage", "returns.ratenote.view", "tenancy.periodlock.view", "tenancy.periodlock.manage", "tenancy.periodlock.unlock", "accounting.journal.view", "accounting.journal.manage"];
+ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "payment.bank.view", "payment.cheque.manage", "payment.cheque.view", "accounting.posting.manage", "accounting.posting.view", "returns.ratenote.manage", "returns.ratenote.view", "tenancy.periodlock.view", "tenancy.periodlock.manage", "accounting.journal.view", "accounting.journal.manage"];
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "party.bank.manage", "party.record.merge"];
 ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "party.bank.manage"];
 // bank approval, income-tax / MSME and payment reminders (PTY-20..23, V202612191100).
