@@ -153,3 +153,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Sending: EMAIL attaches the PDF (`EmailSender.Attachment`) to the party's primary contact email; WHATSAPP sends the approved template (`meno.reporting.statement.whatsapp-template`) with party name, period and closing balance (templates carry no file) and only to a party whose WhatsApp opt-in is recorded (payment-reminder rule, `party.api.PartyContact`). Refused with 409: STATEMENT_NO_EMAIL, STATEMENT_NO_PHONE, STATEMENT_WHATSAPP_NO_CONSENT, STATEMENT_CHANNEL_UNAVAILABLE (channel not set up), STATEMENT_PARTY_MERGED; 400 STATEMENT_CHANNEL_INVALID, STATEMENT_TOO_LONG (over `max-entries` 5000); 502 STATEMENT_SEND_FAILED. Every attempt (also a failed one) is a `statement_send` row with a masked recipient and an audit entry SEND; a PDF download is an audit entry EXPORT.
 - "Sent" means handed to the mail server / WhatsApp provider; delivery receipts are not read.
 - Not built: statements by branch, scheduled monthly sending, a letterhead / logo, non-Latin text in the PDF.
+
+## Exception report (RPT-18, `/reports/exceptions`)
+- `GET /api/v1/reports/exceptions`, `…/by-user`, `…/export` (`reporting.exceptions.view|export`: OWNER, BRANCH_MANAGER, AUDITOR), read through `sales.api.SalesExceptions`. Cancelled, back-dated, reprinted, below batch cost, discount approved above the limit, FEFO override, held bill discarded, refused for want of stock (`sales_refused_bill`, written by the counter's post endpoint). Posted bills are never edited and held bills are the only drafts.
+
+## Group register (RPT-22, `/reports/groups`)
+- `GET /api/v1/reports/groups?by=GROUP|CATEGORY|BRAND|MANUFACTURER&from&to` and `…/export` (`reporting.groups.view|export`: OWNER, BRANCH_MANAGER), read through `sales.api.SalesGroupRegister`. Posted bills less posted returns; growth against the period of the same length just before; margin from batch cost, not reduced by returns.

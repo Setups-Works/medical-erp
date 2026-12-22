@@ -421,3 +421,6 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 ### Offline bills (SEC-02, V202612231400)
 - `device.public_key`, `device.key_registered_at`: the computer's Ed25519 public key.
 - `offline_bill(id = idempotency key, tenant_id, device_id, branch_id, issued_at, payload, signature, signature_ok, status POSTED|QUARANTINED|DISMISSED, reason_code, reason_text, invoice_id, doc_no, resolution, audit columns)`, RLS `tenant_isolation`. Checks: POSTED has an invoice; anything else has a reason.
+
+### Refused counter bills (RPT-18, V202612231600)
+- `sales_refused_bill` (tenant, branch, user, time, reason code, message; RLS): a counter bill the server refused for want of stock. Permissions `reporting.exceptions.view|export`, `reporting.groups.view|export`.
