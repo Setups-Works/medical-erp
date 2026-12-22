@@ -40883,6 +40883,8 @@ components:
       properties:
         allowSelfApproval:
           type: boolean
+        amountBased:
+          type: boolean
         enabled:
           type: boolean
         label:

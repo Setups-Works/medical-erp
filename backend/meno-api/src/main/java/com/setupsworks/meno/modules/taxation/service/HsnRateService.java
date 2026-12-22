@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -40,9 +41,11 @@ public class HsnRateService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApprovalGate approvals;
 
     HsnRateService(HsnRateStore store, TaxRateStore rates, PermissionChecker permissions, AuditRecorder audit,
-            Clock clock) {
+            Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.store = store;
         this.rates = rates;
         this.permissions = permissions;
@@ -91,6 +94,8 @@ public class HsnRateService {
         if (store.startTaken(tenantId, hsn, c.validFrom()) || store.overlaps(tenantId, hsn, c.validFrom(), c.validTo(), null)) {
             throw overlap();
         }
+        approvals.requireSecondPerson("SETTING_TAX", "HSN|" + hsn + "|" + c.taxRateId() + "|" + c.validFrom() + "|" + c.validTo(),
+                "Set HSN " + hsn + " to " + TaxRules.show(rate.rate()) + "%, cess " + TaxRules.show(rate.cess()) + "%, from " + c.validFrom() + (c.validTo() == null ? "" : " to " + c.validTo()));
         UUID id;
         try {
             id = store.insert(tenantId, hsn, c.taxRateId(), c.validFrom(), c.validTo(),
@@ -125,6 +130,7 @@ public class HsnRateService {
         if (store.overlaps(tenantId, current.hsn(), current.validFrom(), validTo, id)) {
             throw overlap();
         }
+        approvals.requireSecondPerson("SETTING_TAX", "HSN_END|" + id + "|" + version + "|" + validTo, "End HSN " + current.hsn() + " rate on " + validTo);
         store.updateValidTo(tenantId, id, validTo, TenantContext.userId().orElse(null), clock.instant());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.HSN_TAX, id,
                 "Ended HSN " + current.hsn() + " rate on " + validTo)

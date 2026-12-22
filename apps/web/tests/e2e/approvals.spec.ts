@@ -23,12 +23,24 @@ test.describe("approvals", () => {
   test("the owner changes when an approval is needed", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/admin/approvals/");
+    const purchase = page.getByTestId("approval-rule").filter({ hasText: "Purchase above a value" });
     await page.getByTestId("rule-threshold").fill("-1");
-    await page.getByTestId("rule-save").click();
-    await expect(page.getByTestId("approval-rule")).toContainText("Enter an amount");
+    await purchase.getByTestId("rule-save").click();
+    await expect(purchase).toContainText("Enter an amount");
     await page.getByTestId("rule-threshold").fill("5000");
-    await page.getByTestId("rule-save").click();
+    await purchase.getByTestId("rule-save").click();
     await expect(page.getByTestId("rule-threshold")).toHaveValue("5000");
+  });
+
+  test("the owner asks for a second person on price list changes (ADM-19)", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/approvals/");
+    const prices = page.getByTestId("approval-rule").filter({ hasText: "Price lists" });
+    await expect(prices).toContainText("Off");
+    await expect(prices.getByTestId("rule-threshold")).toHaveCount(0);
+    await prices.getByTestId("rule-enabled").check();
+    await prices.getByTestId("rule-save").click();
+    await expect(prices).toContainText("On");
   });
 });
 

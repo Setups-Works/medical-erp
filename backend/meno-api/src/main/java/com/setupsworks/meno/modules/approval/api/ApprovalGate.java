@@ -30,6 +30,19 @@ public interface ApprovalGate {
      */
     Result request(String type, UUID entityId, String entityNo, UUID branchId, BigDecimal amount, String summary, UUID requestedBy);
 
+    /**
+     * A second person for a sensitive setting (ADM-19). Call it inside the change's own transaction, after validating and before
+     * saving. Returns when the business has not switched the rule on, or when this exact change was approved; the approval is then
+     * used up with the caller's transaction. Otherwise the change is sent for approval (kept although the caller rolls back) and
+     * 409 APPROVAL_SETTING_REQUIRED is thrown: the person saves the same change again once it is approved.
+     *
+     * @param type    a SETTING_ approval_type code
+     * @param change  everything that identifies the change, the version it starts from included; only a hash is kept, but never
+     *                pass a secret or an account number (pass a keyed fingerprint)
+     * @param summary one line for the approver
+     */
+    void requireSecondPerson(String type, String change, String summary);
+
     /** True when the entity has an APPROVED request whose value is at least {@code atLeast}. */
     boolean approved(String type, UUID entityId, BigDecimal atLeast);
 }

@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -49,9 +50,11 @@ public class BankAccountService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApprovalGate approvals;
 
     BankAccountService(BankAccountStore store, BankAccountCipher cipher, ReferenceLookup reference,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.store = store;
         this.cipher = cipher;
         this.reference = reference;
@@ -121,6 +124,9 @@ public class BankAccountService {
             throw new MenoException(HttpStatus.CONFLICT, "PAYMENT_BANK_ACCOUNT_TAKEN",
                     "This account is already in the list.");
         }
+        // The approval keeps a keyed fingerprint, never the number; approved for one number, it can't be used for another.
+        approvals.requireSecondPerson("SETTING_BANK", "ADD|" + cipher.fingerprint(tenantId, String.join("|", number, ifsc, bank, branch, holder)),
+                "Add bank account ending " + last4 + " at " + ifsc + ", holder " + holder);
         Instant now = clock.instant();
         store.insert(tenantId, new BankAccountStore.Row(id, holder, ifsc, bank, branch, last4, true, now, 0), sealed,
                 TenantContext.userId().orElse(null), now);
@@ -144,6 +150,8 @@ public class BankAccountService {
         if (holder.equals(current.holderName()) && active == current.active()) {
             return view(current); // nothing changed: no new version, no audit entry
         }
+        approvals.requireSecondPerson("SETTING_BANK", "EDIT|" + id + "|" + version + "|" + active + "|" + holder,
+                "Bank account ending " + current.last4() + ": holder " + holder + (active ? ", in use" : ", not in use"));
         store.update(tenantId, id, holder, active, TenantContext.userId().orElse(null), clock.instant());
         BankAccountStore.Row saved = store.find(tenantId, id, false).orElseThrow(BankAccountService::notFound);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BANK_ACCOUNT, id,
