@@ -24,6 +24,20 @@ test.describe("the books", () => {
     await expect(page.getByTestId("entries-table")).toContainText("Purchase PI/26-27/00001");
   });
 
+  test("a ledger entry opens its voucher with every line and the document that made it", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/finance/ledger/?code=PURCHASE");
+    await expect(page.getByTestId("ledger-opening")).toContainText("Purchase");
+    await page.getByTestId("entry-open").first().click();
+    const sheet = page.getByTestId("voucher-sheet");
+    await expect(sheet).toContainText("1,008.00");
+    await expect(sheet.getByTestId("voucher-lines")).toContainText("Input CGST");
+    await expect(sheet.getByTestId("voucher-lines")).toContainText("Sample Distributors");
+    await expect(sheet.getByTestId("voucher-document")).toHaveAttribute("href", /\/purchase\/invoices\//);
+    await sheet.getByRole("link", { name: "Input CGST" }).click();
+    await expect(page).toHaveURL(/finance\/ledger\/\?id=/);
+  });
+
   test("groups take a sub-group and a ledger of their own, with an opening balance", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/finance/accounts/");

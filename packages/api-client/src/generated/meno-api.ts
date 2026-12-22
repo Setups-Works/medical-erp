@@ -322,6 +322,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/vouchers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One voucher with all its lines (drill-down from a ledger entry)
+         * @description Needs accounting.books.view. sourceType / sourceId name the document that made the voucher (SALES_INVOICE, PURCHASE_INVOICE, SUPPLIER_PAYMENT, CUSTOMER_RECEIPT, PARTY_ADJUSTMENT, ...).
+         */
+        get: operations["getVoucher"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activity": {
         parameters: {
             query?: never;
@@ -19615,6 +19635,7 @@ export interface components {
             name?: string;
             supplier?: boolean;
             system?: boolean;
+            systemCode?: string;
         };
         LegalHoldRequest: {
             legalHold: boolean;
@@ -26861,6 +26882,31 @@ export interface components {
         VerifyRequest: {
             token: string;
         };
+        VoucherLine: {
+            credit?: string;
+            debit?: string;
+            ledgerCode?: string;
+            /** Format: uuid */
+            ledgerId?: string;
+            ledgerName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+        };
+        VoucherView: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date */
+            date?: string;
+            /** Format: uuid */
+            id?: string;
+            lines?: components["schemas"]["VoucherLine"][];
+            narration?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            sourceType?: string;
+            total?: string;
+            voucherType?: string;
+        };
         Warehouse: {
             active?: boolean;
             /** Format: uuid */
@@ -27659,6 +27705,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrialBalance"];
+                };
+            };
+        };
+    };
+    getVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The voucher */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherView"];
+                };
+            };
+            /** @description ACCOUNTING_VOUCHER_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherView"];
                 };
             };
         };

@@ -1086,6 +1086,35 @@ paths:
       summary: Trial balance on a day
       tags:
       - Books
+  /api/v1/accounting/vouchers/{id}:
+    get:
+      description: "Needs accounting.books.view. sourceType / sourceId name the document\
+        \ that made the voucher (SALES_INVOICE, PURCHASE_INVOICE, SUPPLIER_PAYMENT,\
+        \ CUSTOMER_RECEIPT, PARTY_ADJUSTMENT, ...)."
+      operationId: getVoucher
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoucherView"
+          description: The voucher
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoucherView"
+          description: ACCOUNTING_VOUCHER_NOT_FOUND (also another business's)
+      summary: One voucher with all its lines (drill-down from a ledger entry)
+      tags:
+      - Books
   /api/v1/activity:
     get:
       description: "Filter by person, area of the product and period (from inclusive,\
@@ -47979,6 +48008,8 @@ components:
           type: boolean
         system:
           type: boolean
+        systemCode:
+          type: string
     LegalHoldRequest:
       type: object
       properties:
@@ -61970,6 +62001,50 @@ components:
           minLength: 0
       required:
       - token
+    VoucherLine:
+      type: object
+      properties:
+        credit:
+          type: string
+        debit:
+          type: string
+        ledgerCode:
+          type: string
+        ledgerId:
+          type: string
+          format: uuid
+        ledgerName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+    VoucherView:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/VoucherLine"
+        narration:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+        total:
+          type: string
+        voucherType:
+          type: string
     Warehouse:
       type: object
       properties:

@@ -373,6 +373,7 @@ export const keys = {
     ledgers: (kind: string, q: string, asOn: string) => ["books", "ledgers", kind, q, asOn] as const,
     book: (id: string, from: string, to: string) => ["books", "book", id, from, to] as const,
     trial: (asOn: string) => ["books", "trial", asOn] as const,
+    voucher: (id: string) => ["books", "voucher", id] as const,
   },
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,

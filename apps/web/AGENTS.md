@@ -393,3 +393,5 @@ In `features/delivery-challans`: `ChallanCasesSection` (in the challan drawer: t
 
 ## Replacements (RET-07)
 `/returns/replacements` is `features/replacements/components/ReplacementsScreen.tsx`: tabs Open / Fulfilled / Cancelled / All with counts and units still owed, search and date filters; `NewReplacementDialog` (customer, then a quantity per returned line, capped at what is left); `ReplacementDrawer` (lines, supplies, record supply on an invoice with replacement-marked lines, cancel). Rules mirror the API in `packages/validation/src/replacement.ts`. Needs `returns.replacement.view`; changes need `returns.replacement.manage`.
+## General ledger drill-down (ACX-13)
+Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash and bank tiles open `/finance/ledger/?code=CASH` / `BANK_DEFAULT` (the screen finds the ledger by `systemCode`); each entry opens `VoucherSheet` (all lines, each linking to its ledger, and the source document via `features/finance/documentLinks.ts`).

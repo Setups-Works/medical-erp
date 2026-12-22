@@ -71,6 +71,15 @@ class BooksController {
         return service.book(id, from, to);
     }
 
+    @Operation(operationId = "getVoucher", summary = "One voucher with all its lines (drill-down from a ledger entry)",
+            description = "Needs accounting.books.view. sourceType / sourceId name the document that made the voucher (SALES_INVOICE, PURCHASE_INVOICE, SUPPLIER_PAYMENT, CUSTOMER_RECEIPT, PARTY_ADJUSTMENT, ...).")
+    @ApiResponse(responseCode = "200", description = "The voucher")
+    @ApiResponse(responseCode = "404", description = "ACCOUNTING_VOUCHER_NOT_FOUND (also another business's)")
+    @GetMapping("/vouchers/{id}")
+    BooksService.VoucherView voucher(@PathVariable UUID id) {
+        return service.voucher(id);
+    }
+
     @Operation(summary = "Trial balance on a day")
     @ApiResponse(responseCode = "200", description = "Ledgers the books have touched, Dr or Cr, and whether the sides agree")
     @GetMapping("/trial-balance")

@@ -36,3 +36,6 @@ ACCOUNTING_UNBALANCED, ACCOUNTING_PERIOD_LOCKED
 2. Σ debit = Σ credit enforced by trigger.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## General ledger drill-down (ACX-13, `/finance/ledger`, 23-12-2026)
+- No table. `GET /api/v1/accounting/vouchers/{id}` (`accounting.books.view`, `BooksService.voucher`): the voucher (date, type, narration, total, branch) with every line (ledger, Dr / Cr) and `sourceType` / `sourceId` of the document that made it; 404 ACCOUNTING_VOUCHER_NOT_FOUND (also another business's). `LedgerView` now carries `systemCode` (null for the business's own ledgers) so a dashboard tile can open the cash or bank ledger (`/finance/ledger/?code=CASH`). Source types: SALES_INVOICE, PURCHASE_INVOICE, SUPPLIER_PAYMENT, CUSTOMER_RECEIPT, PARTY_ADJUSTMENT, cash entries. Not built: a posted-document viewer for every source (the frontend maps a source to the page that can show it; unknown sources get no link), opening a voucher by number, export.
