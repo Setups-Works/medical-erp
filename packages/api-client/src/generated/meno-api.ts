@@ -11908,6 +11908,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer-wise sales for a period against the period just before it
+         * @description Needs reporting.salesregister.view. from / to default to the last 90 days (configuration); status = NEW, GROWING, STEADY, DECLINING or DORMANT. Walk-in bills are in the summary only.
+         */
+        get: operations["getCustomerSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/customers/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the customer-wise sales as a CSV file
+         * @description The same filters as the list. Needs reporting.salesregister.export; audited.
+         */
+        get: operations["exportCustomerSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/sales/export/batches": {
         parameters: {
             query?: never;
@@ -19511,6 +19551,53 @@ export interface components {
             gstStatus?: string;
             name?: string;
             warning?: string;
+        };
+        CustomerSales: {
+            cutShort?: boolean;
+            /** Format: int32 */
+            declinePct?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: int32 */
+            growthPct?: number;
+            items?: components["schemas"]["CustomerSalesRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: date */
+            previousFrom?: string;
+            /** Format: date */
+            previousTo?: string;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["CustomerSalesSummary"];
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CustomerSalesRow: {
+            averageBill?: string;
+            /** Format: int64 */
+            bills?: number;
+            changePct?: string;
+            customerId?: string;
+            name?: string;
+            previousSales?: string;
+            sales?: string;
+            sharePct?: string;
+            status?: string;
+        };
+        CustomerSalesSummary: {
+            byStatus?: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            customers?: number;
+            sales?: string;
+            topShare?: string;
+            walkInSales?: string;
         };
         CustomerSummary: {
             active?: boolean;
@@ -60922,6 +61009,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesRegisterBillPage"];
+                };
+            };
+        };
+    };
+    getCustomerSales: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSales"];
+                };
+            };
+        };
+    };
+    exportCustomerSales: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };
