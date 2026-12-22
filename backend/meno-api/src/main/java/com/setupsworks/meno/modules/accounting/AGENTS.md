@@ -39,3 +39,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## General ledger drill-down (ACX-13, `/finance/ledger`, 23-12-2026)
 - No table. `GET /api/v1/accounting/vouchers/{id}` (`accounting.books.view`, `BooksService.voucher`): the voucher (date, type, narration, total, branch) with every line (ledger, Dr / Cr) and `sourceType` / `sourceId` of the document that made it; 404 ACCOUNTING_VOUCHER_NOT_FOUND (also another business's). `LedgerView` now carries `systemCode` (null for the business's own ledgers) so a dashboard tile can open the cash or bank ledger (`/finance/ledger/?code=CASH`). Source types: SALES_INVOICE, PURCHASE_INVOICE, SUPPLIER_PAYMENT, CUSTOMER_RECEIPT, PARTY_ADJUSTMENT, cash entries. Not built: a posted-document viewer for every source (the frontend maps a source to the page that can show it; unknown sources get no link), opening a voucher by number, export.
+
+## Ledger groups page (ACX-14, `/finance/account-groups`, 23-12-2026)
+No backend change: the page uses `GET /accounting/chart`, `POST /ledger-groups` and `PUT /ledger-groups/{id}` (ACX-11). "System groups locked" is read as: never deletable (trigger), kept in place; renaming stays allowed (the earlier ACX-11 decision). Not built: moving a group under another parent, deleting a group of your own.
