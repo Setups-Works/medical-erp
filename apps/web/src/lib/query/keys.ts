@@ -514,6 +514,8 @@ export const keys = {
     one: (id: string) => ["sales-orders", "one", id] as const,
     options: ["sales-orders", "options"] as const,
     sources: ["sales-orders", "sources"] as const,
+    pending: (filter: Record<string, string | undefined>, page: number) => ["sales-orders", "pending", filter, page] as const,
+    pickList: (id: string) => ["sales-orders", "pick-list", id] as const,
     terms: (customerId: string) => ["sales-orders", "terms", customerId] as const,
   },
 

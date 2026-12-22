@@ -348,3 +348,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Retailer orders (WHS-01 inbox)
 `/wholesale/retailer-orders` renders `SalesOrdersScreen` with `inbox`: the same list, drawer, confirm (credit check) and cancel as `/sales/orders`, filtered to incoming sources (`incoming=true`), opening on the drafts, with a "how it came in" filter from `GET /sales-orders/sources`.
+
+## Pending orders (WHS-02)
+`/sales/orders?status=pending` is `features/sales-orders/components/PendingOrdersScreen.tsx` (chosen by `SalesOrdersRoute`): confirmed orders with something still to send, a pick-list sheet with suggested batches prefilled as paid then free quantities, "Invoice what is ready" (pharmacist on duty; Zod `packages/validation/src/orderInvoice.ts`) and "Cancel backorder" (the existing cancel dialog). Mock flags `meno.mock.salesorders` = `empty` | `error`.

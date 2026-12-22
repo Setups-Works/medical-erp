@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { SalesOrdersScreen } from "@/features/sales-orders/components/SalesOrdersScreen";
+import { SalesOrdersRoute } from "@/features/sales-orders/components/SalesOrdersRoute";
 
 export const metadata: Metadata = { title: "Sales orders" };
 
-// PAGES.md routes /sales/orders and /sales/orders?status=pending (WHS-01, WHS-02): the status filter is read from the query.
+// PAGES.md routes /sales/orders (WHS-01) and /sales/orders?status=pending (WHS-02, pending fulfilment: pick list and invoice).
 export default function Page() {
   return (
     <Suspense>
-      <SalesOrdersScreen />
+      <SalesOrdersRoute />
     </Suspense>
   );
 }

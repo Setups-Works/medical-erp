@@ -571,3 +571,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: general wholesale practice; none statutory, 2026-12-22.
 - Confidence: C. Nothing waits on sign-off.
 - Built as: `SalesOrderService.list` with `incoming` / `source`.
+
+## Order fulfilment, partial invoicing and backorders (WHS-02)
+
+- Answer: GST law allows an invoice for each consignment: where goods are supplied in parts, a separate tax invoice may be issued for each part, each at its own time of supply (CGST Act s.31 and the Invoice Rules); so an order can be invoiced in several instalments. A backorder is a commercial record, not a tax one. Decided: each partial fulfilment is its own posted invoice, nothing is invoiced above what the order holds (paid and free counted apart), the pick list suggests earliest expiry first, and the shortfall stays pending until stock arrives or the backorder is cancelled with a reason.
+- Source: CGST Act 2017 s.31 (invoice per supply), read at summary level, 2026-12-22.
+- Confidence: B for per-consignment invoicing, C for the pick and carry-over rules. Nothing waits on sign-off.
+- Built as: `OrderFulfilmentService`.

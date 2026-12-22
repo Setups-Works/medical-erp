@@ -76,3 +76,33 @@ export function useCancelSalesOrder() {
     onSettled: () => qc.invalidateQueries({ queryKey: keys.salesOrders.all }),
   });
 }
+
+// ---------------------------------------------------------------- pending orders, pick list, invoice from an order (WHS-02)
+
+export const PENDING_PAGE_SIZE = 25;
+export type PendingFilter = { q?: string; branchId?: string };
+
+/** Confirmed orders with something still pending, oldest first. */
+export function usePendingOrders(filter: PendingFilter, page: number, enabled = true) {
+  return useQuery({ queryKey: keys.salesOrders.pending(filter, page), queryFn: () => api.get("/api/v1/sales-orders/pending", { query: { ...filter, page, size: PENDING_PAGE_SIZE } }), placeholderData: keepPreviousData, enabled });
+}
+
+/** What to pick for one order, earliest expiry first, with the shortfall that stays a backorder. */
+export const usePickList = (id: string | null) =>
+  useQuery({ queryKey: keys.salesOrders.pickList(id ?? ""), queryFn: () => api.get("/api/v1/sales-orders/{id}/pick-list", { params: { id: id ?? "" } }), enabled: Boolean(id) });
+
+export type OrderInvoiceBody = { pharmacistId: string; paymentMode?: string; lines: { orderLineId: string; batchId: string; qty?: string; freeQty?: string }[] };
+
+/** Raises and posts the invoice: stock leaves, so everything that shows stock or orders reloads. */
+export function useInvoiceOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body, key }: { id: string; body: OrderInvoiceBody; key: string }) => api.post("/api/v1/sales-orders/{id}/invoice", { params: { id }, body, idempotencyKey: key }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: keys.salesOrders.all });
+      void qc.invalidateQueries({ queryKey: keys.sales.all });
+      void qc.invalidateQueries({ queryKey: ["inventory"] });
+      void qc.invalidateQueries({ queryKey: ["stock-reservations"] });
+    },
+  });
+}
