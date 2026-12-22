@@ -162,7 +162,7 @@ class SalesRegisterReportIntegrationTest {
         call(get(url + "&q=rav"), owner).andExpect(jsonPath("$.items[0].name").value("Ravi Medicals"));
         call(get(url + "&size=2&page=1"), owner).andExpect(jsonPath("$.items.length()").value(2)).andExpect(jsonPath("$.totalPages").value(2)).andExpect(jsonPath("$.items[0].name").value("Meena Stores"));
         // Defaults and rules.
-        call(get(URL + "/customers"), owner).andExpect(status().isOk());
+        call(get("/api/v1/reports/sales/customers"), owner).andExpect(status().isOk());
         call(get(url + "&status=BOGUS"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORTING_CUSTOMER_STATUS_INVALID"));
         call(get(URL + "/customers?from=2026-07-01&to=2026-06-01"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORTING_RANGE_INVALID"));
         call(get(URL + "/customers?from=2020-01-01&to=2026-06-01"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORTING_RANGE_TOO_LARGE"));

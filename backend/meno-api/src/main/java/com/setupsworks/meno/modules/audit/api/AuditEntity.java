@@ -131,6 +131,8 @@ public enum AuditEntity {
     EWAY_BILL("E-way bill"),
     PARTY_ADJUSTMENT("Contra voucher or interest note"),
     LEDGER_ACCOUNT("Ledger account"),
+    EXPORT_JOB("Export"),
+    EXPORT_SCHEDULE("Export schedule"),
     REPORT("Report");
 
     private final String label;

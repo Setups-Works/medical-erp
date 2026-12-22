@@ -45,7 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * the person cancels. Needs {@code catalog.item.export}.
  */
 @Service
-public class ItemExportService {
+public class ItemExportService implements com.setupsworks.meno.modules.catalog.api.ItemExports {
 
     public static final String EXPORT = "catalog.item.export";
     public static final String CONTENT_TYPE = "text/csv;charset=UTF-8";
@@ -83,6 +83,11 @@ public class ItemExportService {
         this.audit = audit;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
+    }
+
+    @Override
+    public long export(String q, com.setupsworks.meno.common.export.ReportExporter.Sink sink) {
+        return export(new Request(q, null, null, null, ItemListService.StatusFilter.ALL), sink::open);
     }
 
     /** Writes the file to the sink and returns how many medicines it holds. */

@@ -6041,6 +6041,78 @@ const salesmanReportHandlers = [
   })),
 ];
 
+// ---- Export centre (RPT-11, ADM-07, SEC-11): in memory; the owner may export restricted data, so every job is READY at once, except the sources that say approval is needed for others.
+type MockExportJob = { id: string; kind: string; sourceCode?: string; sourceLabel: string; format: string; filters: Record<string, string>; status: string; dataClass: string; dataClassLabel: string; rowCount: number; fileName: string; sizeBytes: number; bulk: boolean; expiresAt: string; createdAt: string; createdBy: string; mine: boolean; canDownload: boolean; canRun: boolean; canCancel: boolean; version: number; message?: string };
+const EXPORT_CLASSES = [{ code: "PUBLIC", label: "Public", approvalRequired: false }, { code: "INTERNAL", label: "Internal", approvalRequired: false }, { code: "CONFIDENTIAL", label: "Confidential", approvalRequired: false }, { code: "RESTRICTED_FINANCIAL", label: "Restricted: financial", approvalRequired: true }, { code: "RESTRICTED_HEALTH", label: "Restricted: health", approvalRequired: true }];
+const EXPORT_SOURCES = [
+  { code: "sales-bills", label: "Bill-wise sales register", group: "Sales", master: false, params: ["from", "to", "branchId", "q"], dataClass: "RESTRICTED_HEALTH", approvalNeeded: false, allowed: true },
+  { code: "manufacturer-sales", label: "Manufacturer-wise sales and stock", group: "Sales", master: false, params: ["from", "to", "branchId", "q"], dataClass: "CONFIDENTIAL", approvalNeeded: false, allowed: true },
+  { code: "outstanding-customers", label: "Customer outstanding", group: "Money", master: false, params: ["asOf", "q"], dataClass: "RESTRICTED_FINANCIAL", approvalNeeded: false, allowed: true },
+  { code: "items", label: "Medicines (item master)", group: "Masters", master: true, params: ["q"], dataClass: "INTERNAL", approvalNeeded: false, allowed: true },
+];
+const exportJobs: MockExportJob[] = [];
+type MockExportSchedule = { id: string; name: string; sourceCode: string; sourceLabel: string; format: string; filters: Record<string, string>; period: string; frequency: string; runDay?: number; runHour: number; recipients: string[]; active: boolean; nextRunAt: string; lastStatus?: string; lastMessage?: string; createdBy: string; mine: boolean; version: number };
+const exportSchedules: MockExportSchedule[] = [];
+const exportCentreHandlers = [
+  http.get(`${API}/exports/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("reporting.export.view")) return denied();
+    return HttpResponse.json({ sources: EXPORT_SOURCES, formats: [{ code: "CSV", label: "CSV" }, { code: "XLSX", label: "Excel" }, { code: "PDF", label: "PDF" }], periods: [{ code: "DAY", label: "Yesterday" }, { code: "WEEK", label: "The last 7 days" }, { code: "MONTH_TO_DATE", label: "This month so far" }, { code: "PREVIOUS_MONTH", label: "The previous month" }],
+      frequencies: [{ code: "DAILY", label: "Every day" }, { code: "WEEKLY", label: "Every week" }, { code: "MONTHLY", label: "Every month" }], classes: EXPORT_CLASSES, canFull: permissionsOf(user).includes("reporting.export.full"), canSchedule: permissionsOf(user).includes("reporting.export.schedule"), canManage: true, emailReady: true });
+  })),
+  http.get(`${API}/exports/fields`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.export.view") ? HttpResponse.json([{ sourceCode: "sales-bills", sourceLabel: "Bill-wise sales register", column: "Doctor", dataClass: "RESTRICTED_HEALTH", dataClassLabel: "Restricted: health" }, { sourceCode: "outstanding-customers", sourceLabel: "Customer outstanding", column: "Owes us", dataClass: "RESTRICTED_FINANCIAL", dataClassLabel: "Restricted: financial" }]) : denied()))),
+  http.get(`${API}/exports/schedules`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.export.view") ? HttpResponse.json(exportSchedules) : denied()))),
+  http.post(`${API}/exports/schedules`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.schedule")) return denied();
+    const b = (await request.json()) as Omit<MockExportSchedule, "sourceLabel" | "nextRunAt" | "createdBy" | "mine" | "version">;
+    const source = EXPORT_SOURCES.find((s) => s.code === b.sourceCode);
+    if (!source) return problem(400, "EXPORT_SCHEDULE_INVALID", "Choose a report from the list.");
+    if (source.dataClass.startsWith("RESTRICTED")) return problem(422, "EXPORT_SCHEDULE_RESTRICTED", "This report has restricted data, which can’t be emailed on a schedule. Export it here instead.");
+    const s: MockExportSchedule = { ...b, active: b.active ?? true, sourceLabel: source.label, nextRunAt: new Date(Date.now() + 86_400_000).toISOString(), createdBy: "Owner", mine: true, version: 0 };
+    exportSchedules.push(s);
+    return HttpResponse.json(s, { status: 201 });
+  })),
+  http.put(`${API}/exports/schedules/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.schedule")) return denied();
+    const s = exportSchedules.find((x) => x.id === params.id);
+    if (!s) return problem(404, "EXPORT_SCHEDULE_NOT_FOUND", "We couldn’t find that schedule.");
+    Object.assign(s, (await request.json()) as object, { version: s.version + 1 });
+    return HttpResponse.json(s);
+  })),
+  http.delete(`${API}/exports/schedules/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("reporting.export.schedule")) return denied();
+    const i = exportSchedules.findIndex((x) => x.id === params.id);
+    if (i < 0) return problem(404, "EXPORT_SCHEDULE_NOT_FOUND", "We couldn’t find that schedule.");
+    exportSchedules.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/exports`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    const items = exportJobs.filter((j) => !status || j.status === status).slice().reverse();
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+  http.post(`${API}/exports`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.run")) return denied();
+    const b = (await request.json()) as { id: string; sourceCode?: string; format: string; filters: Record<string, string> };
+    const existing = exportJobs.find((j) => j.id === b.id);
+    if (existing) return HttpResponse.json(existing, { status: 201 });
+    const source = EXPORT_SOURCES.find((s) => s.code === b.sourceCode);
+    if (b.sourceCode && !source) return problem(400, "EXPORT_SOURCE_UNKNOWN", "Choose what to export from the list.");
+    const cls = EXPORT_CLASSES.find((c) => c.code === (source?.dataClass ?? "RESTRICTED_HEALTH"));
+    const ext = b.format.toLowerCase();
+    const job: MockExportJob = { id: b.id, kind: source ? (source.master ? "MASTER" : "REPORT") : "FULL", sourceCode: b.sourceCode, sourceLabel: source?.label ?? "Everything", format: b.format, filters: b.filters ?? {}, status: "READY", dataClass: cls?.code ?? "INTERNAL", dataClassLabel: cls?.label ?? "Internal",
+      rowCount: 3, fileName: `${b.sourceCode ?? "meno-everything"}-20261224.${ext === "xlsx" ? "xlsx" : ext}`, sizeBytes: 2048, bulk: false, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), createdAt: new Date().toISOString(), createdBy: "Owner", mine: true, canDownload: true, canRun: false, canCancel: false, version: 0 };
+    exportJobs.push(job);
+    return HttpResponse.json(job, { status: 201 });
+  })),
+  http.get(`${API}/exports/:id/file`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("reporting.export.view")) return denied();
+    const job = exportJobs.find((j) => j.id === params.id);
+    if (!job) return problem(404, "EXPORT_NOT_FOUND", "We couldn’t find that export.");
+    return new HttpResponse("Exported by Owner on 2026-12-24\r\n", { status: 200, headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="${job.fileName}"` } });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15527,6 +15599,7 @@ export const builtHandlers = [
   ...manufacturerReportHandlers,
   ...staffPerformanceHandlers,
   ...salesmanReportHandlers,
+  ...exportCentreHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,
