@@ -620,3 +620,8 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 
 - Answer: no statute or drug rule governs internal stock reservation; it is an inventory-control practice (available = on hand - reserved). Decided: whether a counter bill may sell reserved stock is a tenant setting `stock.reserved_blocks_sale`, OFF by default, so billing behaviour does not change until the pharmacy chooses.
 - Source: general inventory-control practice (available-to-promise); no legal source. Date 2026-12-23. Confidence: C, ships OFF as configuration. Nothing waits on sign-off.
+
+## Cash refunds in the counter shift (POS-14)
+
+- Answer: no statute prescribes the till reconciliation; it is cash-handling practice that cash given back for a return reduces the cash that should be in the drawer. Decided: a posted sales credit note settled as REFUND, at the shift's branch and inside its window, reduces expected cash (the refund is assumed paid in cash); other settlements do not.
+- Source: general retail cash-management practice; no legal source. Date 2026-12-23. Confidence C, a default of the day-end report only (nothing posted changes). Nothing waits on sign-off.

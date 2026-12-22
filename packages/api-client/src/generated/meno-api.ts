@@ -13777,6 +13777,7 @@ export interface components {
             /** Format: uuid */
             branchId?: string;
             branchName?: string;
+            cashRefunds?: string;
             cashSales?: string;
             closeNote?: string;
             /** Format: date-time */

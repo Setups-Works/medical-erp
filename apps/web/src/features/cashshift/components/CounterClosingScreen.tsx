@@ -137,6 +137,7 @@ export function Figures({ r }: { r: CashShiftReport }) {
       <dt className="text-ink-3">Bills</dt><dd className="text-right">{r.bills}</dd>
       <dt className="text-ink-3">Sales</dt><dd className="text-right">{formatMoney(r.salesTotal)}</dd>
       {(r.tenders ?? []).map((t) => (<><dt key={`${t.tender}-l`} className="pl-3 text-ink-3">{t.label}</dt><dd key={`${t.tender}-v`} className="text-right">{formatMoney(t.amount)}</dd></>))}
+      {r.cashRefunds && Number(r.cashRefunds) > 0 && (<><dt className="text-ink-3">Cash refunds paid out</dt><dd className="text-right" data-testid="shift-refunds">&minus;{formatMoney(r.cashRefunds)}</dd></>)}
       <dt className="font-medium text-ink">Expected cash</dt><dd className="text-right font-medium text-ink" data-testid="shift-expected">{formatMoney(r.expectedCash)}</dd>
     </dl>
   );
