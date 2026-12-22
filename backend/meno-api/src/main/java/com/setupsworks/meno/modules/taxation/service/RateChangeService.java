@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -52,9 +53,11 @@ public class RateChangeService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApprovalGate approvals;
 
     RateChangeService(RateChangeStore store, HsnRateStore hsnRates, TaxRateStore rates, PermissionChecker permissions,
-            AuditRecorder audit, Clock clock) {
+            AuditRecorder audit, Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.store = store;
         this.hsnRates = hsnRates;
         this.rates = rates;
@@ -133,6 +136,8 @@ public class RateChangeService {
                             + ". Remove them, or end their later rate first.").setProperty("hsns", refused);
         }
 
+        approvals.requireSecondPerson("SETTING_TAX", "CHANGE|" + c.rate().id() + "|" + c.from() + "|" + sorted,
+                "GST rate change of " + sorted.size() + " HSN to " + TaxRules.show(c.rate().rate()) + "% from " + c.from() + ": " + String.join(", ", sorted));
         Map<String, Impact> impact = store.impact(c.tenantId(), sorted);
         UUID changeId = store.insertChange(c.tenantId(), c.from(), c.rate().id(), c.rate().rate(), c.rate().cess(),
                 sorted.size(), notes(in.notes()), userId, now);

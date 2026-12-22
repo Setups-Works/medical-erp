@@ -716,3 +716,6 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 
 ## Bank dashboard: cleared marks (ACX-08)
 Marking a book entry as cleared by the bank is ordinary bank-reconciliation practice, not a statutory rule. The day limits (not in the future, not before the entry) and who may mark (owner, accountant) are the builder's choice. Confidence C, decided by the AI, 23-12-2026.
+
+## Second approver for sensitive settings (ADM-19)
+No statute asks for it; it is ordinary internal control (separation of duties). Decided by the AI, 23-12-2026, confidence C: five kinds (tax, number series, posting rules, own bank accounts, price lists), each off until the owner switches it on; anyone with `approval.request.decide` (owner, branch manager) other than the person who asked may approve; an approval covers one exact change and works once. Built as: `ApprovalGate.requireSecondPerson`.

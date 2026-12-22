@@ -16152,6 +16152,7 @@ export interface components {
         };
         ApprovalRuleView: {
             allowSelfApproval?: boolean;
+            amountBased?: boolean;
             enabled?: boolean;
             label?: string;
             threshold?: string;

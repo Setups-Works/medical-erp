@@ -18,7 +18,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ApprovalStore {
 
-    public record Type(String code, String label, String entityType, boolean amountBased) {
+    public record Type(String code, String label, String entityType, boolean amountBased, boolean ruleBased) {
     }
 
     public record Rule(UUID id, String type, boolean enabled, BigDecimal threshold, boolean allowSelfApproval, long version) {
@@ -43,8 +43,8 @@ public class ApprovalStore {
     }
 
     public List<Type> types() {
-        return jdbc.query("select code, label, entity_type, amount_based from approval_type order by sort_order, code",
-                (rs, n) -> new Type(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4)));
+        return jdbc.query("select code, label, entity_type, amount_based, rule_based from approval_type order by sort_order, code",
+                (rs, n) -> new Type(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getBoolean(5)));
     }
 
     private static Rule rule(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
@@ -77,8 +77,16 @@ public class ApprovalStore {
 
     /** The pending or approved request of a document, if any (at most one by the unique index). */
     public Optional<Request> live(UUID tenantId, String type, UUID entityId) {
-        return jdbc.query(REQUEST + " and r.approval_type = :type and r.entity_id = :e and r.status in ('PENDING', 'APPROVED')",
+        return jdbc.query(REQUEST + " and r.approval_type = :type and r.entity_id = :e and r.status in ('PENDING', 'APPROVED') and r.used_at is null",
                 new MapSqlParameterSource("t", tenantId).addValue("type", type).addValue("e", entityId), (rs, n) -> row(rs)).stream().findFirst();
+    }
+
+    /** Uses an approval up; false when it was used already. */
+    public boolean markUsed(UUID tenantId, UUID id, UUID by, Instant now) {
+        return jdbc.update("""
+                update approval_request set used_at = :now, updated_at = :now, updated_by = :by, version = version + 1
+                 where tenant_id = :t and id = :id and status = 'APPROVED' and used_at is null""",
+                new MapSqlParameterSource("t", tenantId).addValue("id", id).addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now))) == 1;
     }
 
     public UUID insert(UUID tenantId, String type, UUID entityId, String entityNo, UUID branchId, BigDecimal amount, String summary, UUID by, Instant now) {

@@ -19,6 +19,7 @@ import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.taxation.repository.TaxRateStore;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -34,7 +35,7 @@ class TaxRateServiceTest {
     private final PermissionChecker permissions = mock(PermissionChecker.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-02T00:00:00Z"), ZoneOffset.UTC);
-    private final TaxRateService service = new TaxRateService(store, permissions, audit, clock);
+    private final TaxRateService service = new TaxRateService(store, permissions, audit, clock, mock(ApprovalGate.class));
 
     private final UUID tenant = UUID.randomUUID();
     private final UUID id = UUID.randomUUID();

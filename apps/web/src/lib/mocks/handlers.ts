@@ -902,20 +902,25 @@ const registrationHandlers = [
 // ---- approval workflows (PLT-19): one purchase request waiting, a rule, and the decisions with the API's own rules.
 type MockApproval = { id: string; type: string; typeLabel: string; entityNo: string; summary: string; amount: string; status: string; requestedBy: string; requestedAt: string; decidedBy?: string; decisionNote?: string; version: number };
 const mockApprovals: MockApproval[] = [{ id: "00000000-0000-4000-8000-0000000000e1", type: "PURCHASE", typeLabel: "Purchase above a value", entityNo: "PO/0001", summary: "Purchase order PO/0001 to Test Wholesaler, ₹2000.00", amount: "2000.00", status: "PENDING", requestedBy: "Asha (purchaser)", requestedAt: "2026-12-21T10:00:00Z", version: 0 }];
-const mockApprovalRule = { type: "PURCHASE", label: "Purchase above a value", enabled: true, threshold: "1000.00", allowSelfApproval: false, version: 0 };
+const mockApprovalRules = [
+  { type: "PURCHASE", label: "Purchase above a value", amountBased: true, enabled: true, threshold: "1000.00", allowSelfApproval: false, version: 0 },
+  { type: "SETTING_PRICE", label: "Price lists", amountBased: false, enabled: false, threshold: "0.00", allowSelfApproval: false, version: 0 },
+];
 const approvalBody = (a: MockApproval) => ({ ...a, canDecide: a.status === "PENDING" });
 const approvalHandlers = [
   http.get(`${API}/approvals/options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
     if (!p.includes("approval.request.view")) return denied();
-    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }, { code: "DISCOUNT", label: "Discount above the limit", amountBased: false }, { code: "RETURN", label: "Return above a value", amountBased: true }], rules: [mockApprovalRule], canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
+    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }, { code: "DISCOUNT", label: "Discount above the limit", amountBased: false }, { code: "RETURN", label: "Return above a value", amountBased: true }, { code: "SETTING_PRICE", label: "Price lists", amountBased: false }], rules: mockApprovalRules, canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
   })),
-  http.put(`${API}/approvals/rules/:type`, withAuth(async ({ user, request }) => {
+  http.put(`${API}/approvals/rules/:type`, withAuth(async ({ user, params, request }) => {
     if (!permissionsOf(user).includes("approval.rule.manage")) return denied();
+    const rule = mockApprovalRules.find((r) => r.type === params.type);
+    if (!rule) return problem(404, "APPROVAL_TYPE_NOT_FOUND", "There is no such approval.");
     const b = (await request.json()) as { enabled?: boolean; threshold?: string; allowSelfApproval?: boolean };
     if (!/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/.test(b.threshold ?? "")) return problem(400, "APPROVAL_THRESHOLD_INVALID", "Enter an amount of 0 or more, with up to 2 decimals.");
-    Object.assign(mockApprovalRule, { enabled: Boolean(b.enabled), threshold: b.threshold, allowSelfApproval: Boolean(b.allowSelfApproval), version: mockApprovalRule.version + 1 });
-    return HttpResponse.json(mockApprovalRule);
+    Object.assign(rule, { enabled: Boolean(b.enabled), threshold: b.threshold, allowSelfApproval: Boolean(b.allowSelfApproval), version: rule.version + 1 });
+    return HttpResponse.json(rule);
   })),
   http.get(`${API}/approvals`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("approval.request.view")) return denied();
