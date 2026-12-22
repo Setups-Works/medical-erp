@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.setupsworks.meno.common.persistence.Uuids;
+
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -119,6 +121,18 @@ public class LicenseStore {
                         .addValue("trial", l.trial()).addValue("starts", Date.valueOf(l.startsAt()))
                         .addValue("expires", Date.valueOf(l.expiresAt())).addValue("by", by, Types.OTHER)
                         .addValue("now", Timestamp.from(now)));
+    }
+
+    // ---- history (license_event, insert-only)
+
+    public void event(UUID licenseId, String type, String summary, String reason, UUID byStaff, Instant now) {
+        jdbc.update("""
+                insert into license_event (id, license_id, type, summary, reason, by_staff, at)
+                values (:id, :license, :type, :summary, :reason, :by, :at)""",
+                new MapSqlParameterSource("id", Uuids.v7()).addValue("license", licenseId).addValue("type", type)
+                        .addValue("summary", summary.length() > 300 ? summary.substring(0, 300) : summary)
+                        .addValue("reason", reason, Types.VARCHAR).addValue("by", byStaff, Types.OTHER)
+                        .addValue("at", Timestamp.from(now)));
     }
 
     private static Licence licence(ResultSet rs) throws SQLException {

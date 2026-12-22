@@ -8228,6 +8228,184 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/licenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** License keys sold, newest first */
+        get: operations["listLicenses"];
+        put?: never;
+        /**
+         * Issue a license key
+         * @description The key is in this answer only. A repeat with the same Idempotency-Key answers without it.
+         */
+        post: operations["issueLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/licenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One license with its history and activations */
+        get: operations["getLicense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/licenses/{id}/change-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the plan
+         * @description If-Match: the license's version.
+         */
+        post: operations["changeLicensePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/licenses/{id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the end date later
+         * @description If-Match: the license's version.
+         */
+        post: operations["extendLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/licenses/{id}/reissue-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the key
+         * @description If-Match: the license's version. The new key is shown once.
+         */
+        post: operations["reissueLicenseKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/licenses/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a suspended license
+         * @description If-Match: the license's version.
+         */
+        post: operations["resumeLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/licenses/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a license for good
+         * @description If-Match: the license's version.
+         */
+        post: operations["revokeLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/licenses/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend an active license
+         * @description If-Match: the license's version.
+         */
+        post: operations["suspendLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/licenses/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an activated license to another business
+         * @description If-Match: the license's version.
+         */
+        post: operations["transferLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/plans": {
         parameters: {
             query?: never;
@@ -22143,12 +22321,40 @@ export interface components {
             /** Format: uuid */
             invoiceId: string;
         };
+        IssueLicenseRequest: {
+            buyerEmail: string;
+            buyerGstin?: string;
+            buyerName: string;
+            buyerPhone?: string;
+            /** Format: date */
+            expiresAt?: string;
+            /** Format: int32 */
+            maxBranches?: number;
+            /** Format: int32 */
+            maxDevices?: number;
+            /** Format: int32 */
+            maxInvoicesPerMonth?: number;
+            /** Format: int32 */
+            maxUsers?: number;
+            notes?: string;
+            /** Format: uuid */
+            planId: string;
+            sendEmail?: boolean;
+            /** Format: date */
+            startsAt?: string;
+            trial?: boolean;
+        };
         IssueView: {
             code?: string;
             /** Format: int32 */
             lineNo?: number;
             message?: string;
             severity?: string;
+        };
+        IssuedLicense: {
+            emailed?: boolean;
+            key?: string;
+            licence?: components["schemas"]["SoldLicense"];
         };
         ItemBarcodes: {
             /** Format: uuid */
@@ -22612,6 +22818,26 @@ export interface components {
             pharmacistName: string;
             pharmacistRegNo: string;
         };
+        LicenseActivationTry: {
+            /** Format: date-time */
+            at?: string;
+            outcome?: string;
+            sourceIp?: string;
+            tenantName?: string;
+        };
+        LicenseEvent: {
+            /** Format: date-time */
+            at?: string;
+            reason?: string;
+            staffName?: string;
+            summary?: string;
+            type?: string;
+        };
+        LicenseExtendRequest: {
+            /** Format: date */
+            expiresAt: string;
+            reason: string;
+        };
         LicenseLimits: {
             /** Format: int32 */
             maxBranches?: number;
@@ -22626,6 +22852,14 @@ export interface components {
             code?: string;
             edition?: string;
             name?: string;
+        };
+        LicensePlanRequest: {
+            /** Format: uuid */
+            planId: string;
+            reason: string;
+        };
+        LicenseReasonRequest: {
+            reason: string;
         };
         LicenseState: {
             activated?: boolean;
@@ -22645,6 +22879,11 @@ export interface components {
             validUntil?: string;
             /** Format: int64 */
             version?: number;
+        };
+        LicenseTransferRequest: {
+            reason: string;
+            /** Format: uuid */
+            tenantId: string;
         };
         LineCheck: {
             cgst?: string;
@@ -28747,6 +28986,64 @@ export interface components {
         SmsTestResult: {
             error?: string;
             status?: string;
+        };
+        SoldLicense: {
+            /** Format: date-time */
+            activatedAt?: string;
+            buyerEmail?: string;
+            buyerGstin?: string;
+            buyerName?: string;
+            buyerPhone?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            edition?: string;
+            /** Format: date */
+            expiresAt?: string;
+            features?: string[];
+            /** Format: int32 */
+            graceDays?: number;
+            /** Format: uuid */
+            id?: string;
+            keyLast4?: string;
+            /** Format: int32 */
+            maxBranches?: number;
+            /** Format: int32 */
+            maxDevices?: number;
+            /** Format: int32 */
+            maxInvoicesPerMonth?: number;
+            /** Format: int32 */
+            maxUsers?: number;
+            notes?: string;
+            planCode?: string;
+            /** Format: uuid */
+            planId?: string;
+            planName?: string;
+            /** Format: date */
+            startsAt?: string;
+            status?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            tenantName?: string;
+            trial?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        SoldLicenseDetail: {
+            activations?: components["schemas"]["LicenseActivationTry"][];
+            events?: components["schemas"]["LicenseEvent"][];
+            licence?: components["schemas"]["SoldLicense"];
+        };
+        SoldLicensePage: {
+            items?: components["schemas"]["SoldLicense"][];
+            /** Format: int32 */
+            page?: number;
+            planOptions?: components["schemas"]["PlanOption"][];
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         StaffUser: {
             allBranches?: boolean;
@@ -51692,6 +51989,277 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformDashboard"];
+                };
+            };
+        };
+    };
+    listLicenses: {
+        parameters: {
+            query?: {
+                status?: string;
+                planId?: string;
+                expiringBefore?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoldLicensePage"];
+                };
+            };
+        };
+    };
+    issueLicense: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueLicenseRequest"];
+            };
+        };
+        responses: {
+            /** @description Issued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedLicense"];
+                };
+            };
+        };
+    };
+    getLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SUBSCRIPTION_LICENSE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoldLicenseDetail"];
+                };
+            };
+        };
+    };
+    changeLicensePlan: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicensePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoldLicenseDetail"];
+                };
+            };
+        };
+    };
+    extendLicense: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseExtendRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoldLicenseDetail"];
+                };
+            };
+        };
+    };
+    reissueLicenseKey: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedLicense"];
+                };
+            };
+        };
+    };
+    resumeLicense: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoldLicenseDetail"];
+                };
+            };
+        };
+    };
+    revokeLicense: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoldLicenseDetail"];
+                };
+            };
+        };
+    };
+    suspendLicense: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoldLicenseDetail"];
+                };
+            };
+        };
+    };
+    transferLicense: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoldLicenseDetail"];
                 };
             };
         };

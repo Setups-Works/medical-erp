@@ -107,4 +107,5 @@ export * from "./replacement";
 export * from "./privileged";
 export * from "./dosageLabel";
 export * from "./loginHistory";
+export * from "./platformLicense";
 export * from "./bankClear";
