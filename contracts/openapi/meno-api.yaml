@@ -474,6 +474,8 @@ tags:
   name: Customer history
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
+- description: "Sales, returns, stock and expiry by manufacturer."
+  name: Manufacturer-wise reports
 - description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
     \ MRP check."
   name: Ceiling prices
@@ -28134,6 +28136,99 @@ paths:
       summary: Download the group register (CSV)
       tags:
       - Group register
+  /api/v1/reports/manufacturers:
+    get:
+      description: "Needs reporting.manufacturer.view. from / to default to the last\
+        \ 90 days (configuration); q matches the manufacturer's name (2+ letters).\
+        \ Medicines with no manufacturer are one row. Money is a decimal string, before\
+        \ GST."
+      operationId: getManufacturerReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManufacturerReport"
+          description: OK
+      summary: "Sales and returns of a period and today's stock and expiry, per manufacturer"
+      tags:
+      - Manufacturer-wise reports
+  /api/v1/reports/manufacturers/export:
+    get:
+      description: The same filters as the list. Needs reporting.manufacturer.export;
+        audited.
+      operationId: exportManufacturerReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the manufacturer-wise report as a CSV file
+      tags:
+      - Manufacturer-wise reports
   /api/v1/reports/msme-payables:
     get:
       description: Legal due date = bill date + the supplier's agreed days (at most
@@ -55300,6 +55395,87 @@ components:
         totalPages:
           type: integer
           format: int32
+    ManufacturerReport:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManufacturerReportRow"
+        nearExpiryDays:
+          type: integer
+          format: int32
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        stockOn:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/ManufacturerReportTotals"
+    ManufacturerReportRow:
+      type: object
+      properties:
+        batches:
+          type: integer
+          format: int64
+        bills:
+          type: integer
+          format: int64
+        expiredValue:
+          type: string
+        manufacturerId:
+          type: string
+        name:
+          type: string
+        nearExpiryValue:
+          type: string
+        netAmount:
+          type: string
+        returnRatePct:
+          type: string
+        returnedAmount:
+          type: string
+        returnedQty:
+          type: string
+        soldAmount:
+          type: string
+        soldQty:
+          type: string
+        stockQty:
+          type: string
+        stockValue:
+          type: string
+    ManufacturerReportTotals:
+      type: object
+      properties:
+        expiredValue:
+          type: string
+        nearExpiryValue:
+          type: string
+        netAmount:
+          type: string
+        returnedAmount:
+          type: string
+        soldAmount:
+          type: string
+        stockValue:
+          type: string
     ManufacturerRequest:
       type: object
       properties:

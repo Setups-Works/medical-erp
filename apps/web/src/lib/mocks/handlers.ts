@@ -5989,6 +5989,22 @@ const customerSalesHandlers = [
   })),
 ];
 
+// ---- manufacturer-wise reports (RPT-20): fixed rows; search is the API's.
+const MANUFACTURER_ROWS = [
+  { manufacturerId: "m1", name: "Acme Pharma", bills: 1, soldQty: "7.00", soldAmount: "20.00", returnedQty: "1.00", returnedAmount: "10.00", returnRatePct: "50.00", netAmount: "10.00", stockQty: "13.00", stockValue: "65.00", expiredValue: "15.00", nearExpiryValue: "0.00", batches: 2 },
+  { manufacturerId: "m2", name: "Beta Labs", bills: 1, soldQty: "2.00", soldAmount: "10.00", returnedQty: "0.00", returnedAmount: "0.00", returnRatePct: "0.00", netAmount: "10.00", stockQty: "2.00", stockValue: "20.00", expiredValue: "0.00", nearExpiryValue: "20.00", batches: 1 },
+  { name: "No manufacturer", bills: 1, soldQty: "1.00", soldAmount: "10.00", returnedQty: "0.00", returnedAmount: "0.00", returnRatePct: "0.00", netAmount: "10.00", stockQty: "1.00", stockValue: "4.00", expiredValue: "0.00", nearExpiryValue: "0.00", batches: 1 },
+];
+const manufacturerReportHandlers = [
+  http.get(`${API}/reports/manufacturers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.manufacturer.view")) return denied();
+    const u = new URL(request.url);
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = MANUFACTURER_ROWS.filter((r) => !q || r.name.toLowerCase().includes(q));
+    return HttpResponse.json({ from: u.searchParams.get("from") ?? "2026-09-25", to: u.searchParams.get("to") ?? "2026-12-23", stockOn: "2026-12-23", nearExpiryDays: 90, totals: { soldAmount: "40.00", returnedAmount: "10.00", netAmount: "30.00", stockValue: "89.00", expiredValue: "15.00", nearExpiryValue: "20.00" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -6611,6 +6627,7 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reorder/suggestions/export", permission: "purchase.reorder.view", name: "reorder-20261213.csv", header: ["Medicine"], row: ["x"] },
   { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/manufacturers/export", permission: "reporting.manufacturer.export", name: "manufacturer-wise-20261213.csv", header: ["Manufacturer", "Net sales"], row: ["Acme Pharma", "10.00"] },
   { path: "/reports/sales/customers/export", permission: "reporting.salesregister.export", name: "sales-by-customer-performance-20261213.csv", header: ["Customer", "Sales"], row: ["Ravi Medicals", "300.00"] },
   { path: "/finance/ledgers/customers/export", permission: "reporting.outstanding.export", name: "receivables-ageing-20261213.csv", header: ["Customer", "Owes us"], row: ["Example Medicals", "500.00"] },
   { path: "/finance/ledgers/suppliers/export", permission: "reporting.outstanding.export", name: "payables-ageing-20261213.csv", header: ["Supplier", "We owe"], row: ["Sample Supplier", "250.00"] },
@@ -15469,6 +15486,7 @@ export const builtHandlers = [
   ...smsHandlers,
   ...finalAccountsHandlers,
   ...customerSalesHandlers,
+  ...manufacturerReportHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

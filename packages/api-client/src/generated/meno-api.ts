@@ -11532,6 +11532,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/manufacturers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales and returns of a period and today's stock and expiry, per manufacturer
+         * @description Needs reporting.manufacturer.view. from / to default to the last 90 days (configuration); q matches the manufacturer's name (2+ letters). Medicines with no manufacturer are one row. Money is a decimal string, before GST.
+         */
+        get: operations["getManufacturerReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/manufacturers/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the manufacturer-wise report as a CSV file
+         * @description The same filters as the list. Needs reporting.manufacturer.export; audited.
+         */
+        get: operations["exportManufacturerReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/msme-payables": {
         parameters: {
             query?: never;
@@ -23421,6 +23461,52 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        ManufacturerReport: {
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["ManufacturerReportRow"][];
+            /** Format: int32 */
+            nearExpiryDays?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            stockOn?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["ManufacturerReportTotals"];
+        };
+        ManufacturerReportRow: {
+            /** Format: int64 */
+            batches?: number;
+            /** Format: int64 */
+            bills?: number;
+            expiredValue?: string;
+            manufacturerId?: string;
+            name?: string;
+            nearExpiryValue?: string;
+            netAmount?: string;
+            returnRatePct?: string;
+            returnedAmount?: string;
+            returnedQty?: string;
+            soldAmount?: string;
+            soldQty?: string;
+            stockQty?: string;
+            stockValue?: string;
+        };
+        ManufacturerReportTotals: {
+            expiredValue?: string;
+            nearExpiryValue?: string;
+            netAmount?: string;
+            returnedAmount?: string;
+            soldAmount?: string;
+            stockValue?: string;
         };
         ManufacturerRequest: {
             active?: boolean;
@@ -60267,6 +60353,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getManufacturerReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturerReport"];
+                };
+            };
+        };
+    };
+    exportManufacturerReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
             };
         };
     };

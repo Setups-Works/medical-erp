@@ -453,3 +453,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Customer-wise sales (RPT-02)
 `/reports/sales/customers` is `features/customerSales/components/CustomerSalesScreen.tsx`: summary cards, a status filter with counts, the table and a download.
+
+## Manufacturer-wise reports (RPT-20)
+`/reports/manufacturers` is `features/manufacturerReport/components/ManufacturerReportScreen.tsx`: totals, a table per manufacturer (sold, returned with rate, net, stock value, expired, near expiry), search, dates and a download.
