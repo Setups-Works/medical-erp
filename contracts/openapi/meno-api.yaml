@@ -99,6 +99,8 @@ tags:
   name: Counters
 - description: "MENO staff only (ADR-0020): the plan catalogue."
   name: Platform plans
+- description: The end-of-day summary sent to the owner by email and WhatsApp.
+  name: Owner digest
 - description: "The business's DLT sender header and entity id, its registered templates,\
     \ a test send and recent results."
   name: SMS integration
@@ -3283,6 +3285,7 @@ paths:
           - ACCOUNTANT_ACCESS
           - PRINT_DESIGN
           - WHATSAPP_USAGE
+          - OWNER_DIGEST
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -3555,6 +3558,7 @@ paths:
           - ACCOUNTANT_ACCESS
           - PRINT_DESIGN
           - WHATSAPP_USAGE
+          - OWNER_DIGEST
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
@@ -19079,6 +19083,104 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/owner-digest:
+    get:
+      description: Needs reporting.digest.view.
+      operationId: getOwnerDigestSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestSettings"
+          description: OK
+      summary: The digest settings (defaults when none are saved) and what can be
+        chosen
+      tags:
+      - Owner digest
+    put:
+      description: "Needs reporting.digest.manage. First save: no If-Match; later:\
+        \ If-Match = version. A scheduled send runs as the person who saved."
+      operationId: saveOwnerDigestSettings
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerDigestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestSettings"
+          description: OK
+      summary: Set up or change the digest
+      tags:
+      - Owner digest
+  /api/v1/owner-digest/preview:
+    get:
+      description: Needs reporting.digest.view. Sections the person may not see say
+        so.
+      operationId: previewOwnerDigest
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestPreview"
+          description: OK
+      summary: Today's digest as it would be sent
+      tags:
+      - Owner digest
+  /api/v1/owner-digest/runs:
+    get:
+      description: Needs reporting.digest.view. Addresses and numbers are masked.
+      operationId: listOwnerDigestRuns
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestRunPage"
+          description: OK
+      summary: "The send log, newest first"
+      tags:
+      - Owner digest
+  /api/v1/owner-digest/send:
+    post:
+      description: Needs reporting.digest.manage and saved settings. Each send is
+        logged.
+      operationId: sendOwnerDigestNow
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestSendResult"
+          description: OK
+      summary: Send today's digest now to the saved recipients
+      tags:
+      - Owner digest
   /api/v1/parties/merge:
     post:
       description: "keepId survives, mergeId is made inactive and points at it; it\
@@ -58477,6 +58579,159 @@ components:
         validTo:
           type: string
           format: date
+    OwnerDigestLine:
+      type: object
+      properties:
+        available:
+          type: boolean
+        code:
+          type: string
+        label:
+          type: string
+        note:
+          type: string
+        value:
+          type: string
+    OwnerDigestPreview:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDigestLine"
+        subject:
+          type: string
+        text:
+          type: string
+    OwnerDigestRequest:
+      type: object
+      properties:
+        emailTo:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+        sections:
+          type: array
+          items:
+            type: string
+        sendHour:
+          type: integer
+          format: int32
+        viaEmail:
+          type: boolean
+        viaWhatsapp:
+          type: boolean
+        whatsappTo:
+          type: array
+          items:
+            type: string
+    OwnerDigestRun:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        channel:
+          type: string
+        day:
+          type: string
+          format: date
+        id:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+        to:
+          type: string
+        trigger:
+          type: string
+    OwnerDigestRunPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDigestRun"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    OwnerDigestSection:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    OwnerDigestSendResult:
+      type: object
+      properties:
+        failed:
+          type: integer
+          format: int32
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDigestRun"
+        sent:
+          type: integer
+          format: int32
+    OwnerDigestSettings:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        emailReady:
+          type: boolean
+        emailTo:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+        lastSentFor:
+          type: string
+          format: date
+        saved:
+          type: boolean
+        sectionOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDigestSection"
+        sections:
+          type: array
+          items:
+            type: string
+        sendHour:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+        viaEmail:
+          type: boolean
+        viaWhatsapp:
+          type: boolean
+        whatsappReady:
+          type: boolean
+        whatsappTo:
+          type: array
+          items:
+            type: string
     PaperSizeOption:
       type: object
       properties:

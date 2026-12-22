@@ -134,6 +134,7 @@ public enum AuditEntity {
     ACCOUNTANT_ACCESS("Accountant access"),
     PRINT_DESIGN("Print design"),
     WHATSAPP_USAGE("WhatsApp usage"),
+    OWNER_DIGEST("Owner digest"),
     EXPORT_JOB("Export"),
     EXPORT_SCHEDULE("Export schedule"),
     REPORT("Report");

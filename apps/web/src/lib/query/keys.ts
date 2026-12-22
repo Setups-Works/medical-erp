@@ -403,6 +403,7 @@ export const keys = {
   },
   patientHistory: { all: ["patient-history"] as const, one: (id: string, purpose: string, page: number) => ["patient-history", id, purpose, page] as const },
   licenceRegister: { all: ["licence-register"] as const, own: (status: string) => ["licence-register", "own", status] as const, parties: (filter: Record<string, string | undefined>, page: number) => ["licence-register", "parties", filter, page] as const },
+  ownerDigest: { all: ["owner-digest"] as const, settings: ["owner-digest", "settings"] as const, preview: ["owner-digest", "preview"] as const, runs: (page: number) => ["owner-digest", "runs", page] as const },
   whatsappUsage: { all: ["whatsapp-usage"] as const, summary: (month: string) => ["whatsapp-usage", "summary", month] as const, templates: ["whatsapp-usage", "templates"] as const, rates: ["whatsapp-usage", "rates"] as const, messages: (month: string, status: string, page: number) => ["whatsapp-usage", "messages", month, status, page] as const },
   printDesign: { all: ["print-design"] as const, options: ["print-design", "options"] as const, one: (docType: string) => ["print-design", "one", docType] as const, logo: (docType: string, version: number) => ["print-design", "logo", docType, version] as const },
   accountantAccess: { all: ["accountant-access"] as const, options: ["accountant-access", "options"] as const, list: (page: number) => ["accountant-access", "list", page] as const, views: (id: string, page: number) => ["accountant-access", "views", id, page] as const },

@@ -474,3 +474,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## WhatsApp usage (NTF-08)
 `/admin/integrations/whatsapp/usage` is `features/whatsappUsage/components/WhatsAppUsageScreen.tsx`: tabs Usage (month, totals, cap card with form, by category / branch / template), Templates (list and sheet), Rates (effective-dated form and table), Messages (log with status filter).
+
+## Owner digest (NTF-07)
+`/admin/notifications/digest` is `features/ownerDigest/components/OwnerDigestScreen.tsx`: the settings card (switch, hour, sections, email and WhatsApp recipients; Zod `ownerDigestForm`), today's preview with Send now, and the send log.

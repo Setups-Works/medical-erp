@@ -6249,6 +6249,30 @@ const whatsappUsageHandlers = [
   })),
 ];
 
+// ---- Owner daily digest (NTF-07): in memory.
+const DIGEST_SECTIONS = [["SALES", "Sales"], ["COLLECTIONS", "Collections"], ["PURCHASES", "Purchases"], ["CASH", "Cash and bank balance"], ["LOW_STOCK", "Low stock"], ["NEAR_EXPIRY", "Near expiry"], ["OVERDUE", "Overdue from customers"], ["EXCEPTIONS", "Exceptions"]];
+type MockDigest = { enabled: boolean; sendHour: number; sections: string[]; viaEmail: boolean; emailTo: string[]; viaWhatsapp: boolean; whatsappTo: string[]; saved: boolean; version?: number };
+let digest: MockDigest = { enabled: false, sendHour: 20, sections: DIGEST_SECTIONS.map(([c]) => c as string), viaEmail: true, emailTo: [], viaWhatsapp: false, whatsappTo: [], saved: false };
+const digestRuns: { id: string; day: string; trigger: string; channel: string; to: string; status: string; at: string }[] = [];
+const ownerDigestHandlers = [
+  http.get(`${API}/owner-digest/preview`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.digest.view") ? HttpResponse.json({ day: "2026-12-24", subject: "Daily digest: 24 Dec 2026", text: "Your day on 24 Dec 2026", lines: DIGEST_SECTIONS.map(([code, label]) => ({ code, label, value: code === "LOW_STOCK" || code === "NEAR_EXPIRY" || code === "EXCEPTIONS" ? "2" : "Rs 1000.00", available: true })) }) : denied()))),
+  http.get(`${API}/owner-digest/runs`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.digest.view") ? HttpResponse.json({ items: digestRuns.slice().reverse(), page: 0, size: 25, totalItems: digestRuns.length, totalPages: digestRuns.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/owner-digest/send`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("reporting.digest.manage")) return denied();
+    if (!digest.saved) return problem(409, "DIGEST_NOT_SET_UP", "Save the digest settings first.");
+    const runs = digest.emailTo.map((to, i) => ({ id: `r${digestRuns.length + i}`, day: "2026-12-24", trigger: "MANUAL", channel: "EMAIL", to: `${to[0]}***${to.slice(to.indexOf("@"))}`, status: "SENT", at: new Date().toISOString() }));
+    digestRuns.push(...runs);
+    return HttpResponse.json({ sent: runs.length, failed: 0, runs });
+  })),
+  http.get(`${API}/owner-digest`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.digest.view") ? HttpResponse.json({ ...digest, sectionOptions: DIGEST_SECTIONS.map(([code, label]) => ({ code, label })), emailReady: true, whatsappReady: true, canManage: permissionsOf(user).includes("reporting.digest.manage") }) : denied()))),
+  http.put(`${API}/owner-digest`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.digest.manage")) return denied();
+    const b = (await request.json()) as Omit<MockDigest, "saved" | "version">;
+    digest = { ...b, saved: true, version: (digest.version ?? -1) + 1 };
+    return HttpResponse.json({ ...digest, sectionOptions: DIGEST_SECTIONS.map(([code, label]) => ({ code, label })), emailReady: true, whatsappReady: true, canManage: true });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15739,6 +15763,7 @@ export const builtHandlers = [
   ...accountantAccessHandlers,
   ...printDesignHandlers,
   ...whatsappUsageHandlers,
+  ...ownerDigestHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,
