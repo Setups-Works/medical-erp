@@ -96,6 +96,7 @@ Rules:
 | Finance | Receipts | /finance/receipts | B | ACC-01, ACC-14 |  |  | `payment.customer.view` |
 | Finance | Cheques | /finance/cheques | B | ACC-16 |  |  | `payment.cheque.view` |
 | Finance | Period Lock | /finance/period-lock | B | PLT-23 |  |  | `tenancy.periodlock.view` |
+| Finance | Year Closing | /finance/year-closing | B | PLT-04 |  |  | `accounting.yearclose.view` |
 | Finance | Rate-difference Notes | /finance/notes | B | ACC-15 |  |  | `returns.ratenote.view` |
 | Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |
 | Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  | `accounting.books.view` |

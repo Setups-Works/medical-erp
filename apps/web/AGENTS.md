@@ -423,3 +423,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Contra entries (ACX-01)
 `/finance/contra` renders `JournalScreen only="CONTRA"` (kind filter hidden, only "New contra"); everything else (form, reversal, templates, API) is the Journal entries page.
+
+## Financial year closing (PLT-04)
+`/finance/year-closing` is `features/yearClosing/components/YearClosingScreen.tsx` (years per company, Start next year, Close year with a note, Reopen with a reason) and `YearClosingSheet` (what a closed year carried forward: ledger balances and movement, net profit, stock). Zod in `packages/validation/src/yearClosing.ts`.

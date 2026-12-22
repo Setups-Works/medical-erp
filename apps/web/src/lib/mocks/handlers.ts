@@ -5706,6 +5706,51 @@ const journalHandlers = [
   })),
 ];
 
+// ---- financial year closing (PLT-04): one company with an ended year; starting the next year and closing it work in memory.
+type MockYear = { id: string; startDate: string; endDate: string; status: string; version: number; closed?: { status: string; income: string; expense: string; netProfit: string; stockValue: string; ledgers: number; closedAt: string; reopenReason?: string } };
+const YEAR_COMPANY = "00000000-0000-4000-8000-0000000000c9";
+const yearState: MockYear[] = [{ id: "00000000-0000-4000-8000-0000000000y1".replace("y", "a"), startDate: "2025-04-01", endDate: "2026-03-31", status: "OPEN", version: 0 }];
+const yearView = (y: MockYear) => {
+  const next = yearState.find((x) => x.startDate > y.endDate);
+  const blocker = y.status !== "OPEN" ? undefined : !next ? "Start the next financial year first, so the balances have somewhere to carry forward to." : yearState.some((x) => x.endDate < y.startDate && x.status === "OPEN") ? "Close the earlier financial year first." : y.endDate >= "2026-12-23" ? `A year can be closed after its last day, ${y.endDate}.` : undefined;
+  return { id: y.id, companyId: YEAR_COMPANY, companyName: "Example Medicals", startDate: y.startDate, endDate: y.endDate, status: y.status, ended: y.endDate < "2026-12-23", hasNext: Boolean(next), canClose: y.status === "OPEN" && !blocker, closeBlocker: blocker, canReopen: y.status === "CLOSED" && !(next?.status === "CLOSED"), version: y.version, closing: y.closed };
+};
+const yearList = () => ({ today: "2026-12-23", items: [...yearState].sort((a, b) => b.startDate.localeCompare(a.startDate)).map(yearView), companies: [{ id: YEAR_COMPANY, name: "Example Medicals", canStartNext: yearState.length < 2, startNextBlocker: yearState.length < 2 ? undefined : "The next year can be started within 120 days of the current year's last day." }] });
+const yearDetail = (y: MockYear) => ({ year: yearView(y), ledgers: [{ ledgerId: "00000000-0000-4000-8000-0000000000b1", name: "Cash", kind: "ASSET", balance: "700.00", side: "DR", yearMovement: "700.00" }, { ledgerId: "00000000-0000-4000-8000-0000000000b2", name: "Sales", kind: "INCOME", balance: "1000.00", side: "CR", yearMovement: "-1000.00" }], stock: [{ itemId: "00000000-0000-4000-8000-0000000000b3", itemName: "Sample medicine", qty: "5.000", value: "40.00" }], stockLines: 1 });
+const yearHandlers = [
+  http.get(`${API}/year-closing/years`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.yearclose.view") ? HttpResponse.json(yearList()) : denied()))),
+  http.post(`${API}/year-closing/years`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("accounting.yearclose.manage")) return denied();
+    if (yearState.length >= 2) return problem(409, "YEAR_START_TOO_EARLY", "The next year can be started within 120 days of the current year's last day.");
+    const y: MockYear = { id: newId(), startDate: "2026-04-01", endDate: "2027-03-31", status: "OPEN", version: 0 };
+    yearState.push(y);
+    return HttpResponse.json({ year: yearView(y), seriesCopied: 0 }, { status: 201 });
+  })),
+  http.get(`${API}/year-closing/years/:id/closing`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.yearclose.view")) return denied();
+    const y = yearState.find((x) => x.id === params.id);
+    return y?.closed ? HttpResponse.json(yearDetail(y)) : problem(404, "YEAR_CLOSING_NOT_FOUND", "This year has not been closed.");
+  })),
+  http.post(`${API}/year-closing/years/:id/close`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.yearclose.manage")) return denied();
+    const y = yearState.find((x) => x.id === params.id);
+    if (!y) return problem(404, "YEAR_NOT_FOUND", "This financial year doesn't exist.");
+    const v = yearView(y);
+    if (!v.canClose) return problem(409, "YEAR_CLOSE_BLOCKED", v.closeBlocker ?? "This year can't be closed.");
+    Object.assign(y, { status: "CLOSED", version: y.version + 1, closed: { status: "CLOSED", income: "1000.00", expense: "300.00", netProfit: "700.00", stockValue: "40.00", ledgers: 2, closedAt: new Date().toISOString() } });
+    return HttpResponse.json(yearDetail(y));
+  })),
+  http.post(`${API}/year-closing/years/:id/reopen`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.yearclose.reopen")) return denied();
+    const y = yearState.find((x) => x.id === params.id);
+    if (!y || y.status !== "CLOSED") return problem(409, "YEAR_NOT_CLOSED", "This year is not closed.");
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? "").trim().length < 3) return invalid("YEAR_REOPEN_REASON_INVALID", "Say why it is reopened, in 3 to 200 characters.");
+    Object.assign(y, { status: "OPEN", version: y.version + 1, closed: { ...y.closed!, status: "REOPENED", reopenReason: b.reason?.trim() } });
+    return HttpResponse.json({ year: yearView(y), ledgers: [], stock: [], stockLines: 0 });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15143,6 +15188,7 @@ export const builtHandlers = [
   ...rateNoteHandlers,
   ...lockHandlers,
   ...journalHandlers,
+  ...yearHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,
