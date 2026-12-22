@@ -8823,6 +8823,13 @@ const mockAttachments: Record<string, unknown>[] & { ownerId?: string }[] = [];
 const mockContracts: Record<string, string | number | undefined>[] = [];
 const paise = (n: number) => n.toFixed(2);
 // ---- the books (/finance/accounts, /finance/ledger, /finance/trial-balance): a made-up purchase of 1,008.00 on one supplier.
+const MOCK_BANK = "00000000-0000-4000-8000-0000000000b1";
+/** Two bank entries the bank hasn't cleared (ACX-08). */
+const mockBankEntries: { id: string; voucherId: string; date: string; voucherType: string; narration: string; ledgerId: string; ledgerName: string; receipt?: string; payment?: string; clearedOn?: string }[] = [
+  { id: "00000000-0000-4000-8000-0000000000b2", voucherId: "00000000-0000-4000-8000-0000000000d1", date: "2026-12-18", voucherType: "RECEIPT", narration: "Cheque from Ravi Medicals", ledgerId: MOCK_BANK, ledgerName: "Bank Account", receipt: "1000.00" },
+  { id: "00000000-0000-4000-8000-0000000000b3", voucherId: "00000000-0000-4000-8000-0000000000d1", date: "2026-12-20", voucherType: "PAYMENT", narration: "Rent", ledgerId: MOCK_BANK, ledgerName: "Bank Account", payment: "300.00" },
+];
+
 const mockLedgers: Record<string, unknown>[] = [
   { id: "00000000-0000-4000-8000-0000000000c1", code: "PURCHASE", name: "Purchase", kind: "EXPENSE", system: true, supplier: false, balance: { amount: "900.00", side: "DR" }, systemCode: "PURCHASE" },
   { id: "00000000-0000-4000-8000-0000000000c2", code: "INPUT_CGST", name: "Input CGST", kind: "ASSET", system: true, supplier: false, balance: { amount: "54.00", side: "DR" } },
@@ -8927,6 +8934,31 @@ const booksHandlers = [
     entries: [{ date: "2026-12-20", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "INCOME", narration: "Test", sourceType: "CASH_ENTRY", ledgerName: "Cash", receipt: "1000.00", counterName: "Sales", counterCount: 1, running: { amount: "1000.00", side: "DR" } },
       { date: "2026-12-21", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "EXPENSE", narration: "Rent", sourceType: "CASH_ENTRY", ledgerName: "Cash", payment: "300.00", counterName: "Rent", counterCount: 1, running: { amount: "700.00", side: "DR" } }] }) : denied()))),
   http.get(`${API}/accounting/bank-book`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json({ kind: "BANK", from: "2026-12-01", to: "2026-12-23", ledgers: ["Bank Account"], opening: { amount: "0.00", side: null }, totalReceipts: "0.00", totalPayments: "0.00", closing: { amount: "0.00", side: null }, truncated: false, entries: [] }) : denied()))),
+  http.get(`${API}/accounting/bank-dashboard`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const open = mockBankEntries.filter((e) => !e.clearedOn);
+    const sum = (rows: typeof mockBankEntries, k: "receipt" | "payment") => rows.reduce((t, e) => t + Number(e[k] ?? 0), 0);
+    const side = (n: number) => ({ amount: Math.abs(n).toFixed(2), side: n === 0 ? null : n > 0 ? "DR" : "CR" });
+    const book = side(sum(mockBankEntries, "receipt") - sum(mockBankEntries, "payment"));
+    const done = mockBankEntries.filter((e) => e.clearedOn);
+    const cleared = side(sum(done, "receipt") - sum(done, "payment"));
+    return HttpResponse.json({ asOn: "2026-12-23", totalBookBalance: book, totalClearedBalance: cleared, unreconciledCount: open.length, markMax: 200,
+      accounts: [{ ledgerId: MOCK_BANK, name: "Bank Account", bookBalance: book, clearedBalance: cleared, unreconciledCount: open.length, unreconciledReceipts: sum(open, "receipt").toFixed(2), unreconciledPayments: sum(open, "payment").toFixed(2), oldestUnreconciled: open[0]?.date }],
+      cheques: { issued: 2, issuedAmount: "4500.00", issuedCleared: 5, issuedCancelled: 1, received: 3, receivedAmount: "7200.00", postDated: 1, postDatedAmount: "2000.00", receivedCleared: 4 } });
+  })),
+  http.get(`${API}/accounting/bank-entries`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    return HttpResponse.json(pageOf(mockBankEntries.filter((e) => Boolean(e.clearedOn) === (p.get("cleared") === "true")), new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/accounting/bank-entries/:action`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.bankclear.manage")) return denied();
+    const b = (await request.json()) as { entryIds: string[]; clearedOn?: string };
+    const rows = mockBankEntries.filter((e) => b.entryIds.includes(e.id));
+    if (params.action === "clear" && rows.some((e) => e.date > (b.clearedOn ?? ""))) return problem(400, "ACCOUNTING_CLEARED_ON_BEFORE_ENTRY", "The bank can't clear an entry before its own date.");
+    rows.forEach((e) => (e.clearedOn = params.action === "clear" ? b.clearedOn : undefined));
+    return HttpResponse.json(rows);
+  })),
   http.get(`${API}/accounting/day-book`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("accounting.books.view")) return denied();
     const p = new URL(request.url).searchParams;

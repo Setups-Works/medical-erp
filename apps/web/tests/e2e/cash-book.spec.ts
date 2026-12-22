@@ -26,6 +26,22 @@ test.describe("cash and day book pages", () => {
     await expect(page.getByText("Nothing was received or paid in this period.")).toBeVisible();
   });
 
+  test("the bank dashboard marks an entry as cleared and takes it back (ACX-08)", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/finance/bank-book/");
+    await expect(page.getByTestId("bank-accounts")).toContainText("700.00 Dr");
+    await expect(page.getByTestId("bank-cheques")).toContainText("post-dated");
+    await expect(page.getByTestId("bank-entries")).toContainText("Rent");
+    await page.getByRole("checkbox", { name: /Cheque from Ravi Medicals/ }).check();
+    await page.getByTestId("bank-mark").click();
+    await expect(page.getByTestId("bank-entries")).not.toContainText("Cheque from Ravi Medicals");
+    await page.getByRole("radio", { name: "Cleared" }).click();
+    await page.getByRole("checkbox", { name: /Cheque from Ravi Medicals/ }).check();
+    await page.getByTestId("bank-unmark").click();
+    await expect(page.getByTestId("bank-entries")).not.toContainText("Cheque from Ravi Medicals");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
   test("the day book lists the period's vouchers", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/finance/day-book/");
