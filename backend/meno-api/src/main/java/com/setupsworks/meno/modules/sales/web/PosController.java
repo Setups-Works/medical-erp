@@ -3,7 +3,9 @@ package com.setupsworks.meno.modules.sales.web;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.sales.service.PosBillService;
+import com.setupsworks.meno.modules.sales.service.RefusedBillRecorder;
 import com.setupsworks.meno.modules.sales.service.PosBillService.NewBill;
 import com.setupsworks.meno.modules.sales.service.PosBillService.NewLine;
 import com.setupsworks.meno.modules.sales.service.PosBillService.NewPayment;
@@ -40,9 +42,11 @@ import org.springframework.web.bind.annotation.RestController;
 class PosController {
 
     private final PosBillService service;
+    private final RefusedBillRecorder refused;
 
-    PosController(PosBillService service) {
+    PosController(PosBillService service, RefusedBillRecorder refused) {
         this.service = service;
+        this.refused = refused;
     }
 
     record PosLineRequest(@NotNull UUID itemId, @NotNull UUID batchId, @Size(max = 14) String qty,
@@ -100,7 +104,16 @@ class PosController {
     @PostMapping(path = "/bills", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<PosBill> posPost(@Valid @RequestBody PosBillRequest body,
             @RequestHeader("Idempotency-Key") UUID idempotencyKey) {
-        PosBill bill = service.post(body.toBill(), idempotencyKey);
+        PosBill bill;
+        try {
+            bill = service.post(body.toBill(), idempotencyKey);
+        } catch (MenoException e) {
+            // The billing transaction has rolled back; keep a note for the exception report (RPT-18).
+            if ("INVENTORY_INSUFFICIENT_STOCK".equals(e.code())) {
+                refused.record(body.branchId(), e.code(), e.getMessage());
+            }
+            throw e;
+        }
         return ResponseEntity.status(bill.replayed() ? HttpStatus.OK : HttpStatus.CREATED).body(bill);
     }
 }
