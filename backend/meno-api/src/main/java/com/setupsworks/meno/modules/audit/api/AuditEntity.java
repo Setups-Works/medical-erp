@@ -48,6 +48,7 @@ public enum AuditEntity {
     RATE_CONTRACT("Rate contract"),
     VOUCHER("Voucher"),
     LEDGER("Ledger"),
+    POSTING_RULE("Posting rule"),
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
     APPROVAL("Approval"),

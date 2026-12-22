@@ -35,3 +35,16 @@ export const useTrialBalance = (asOn: string) =>
 /** One voucher with all its lines, for the drill-down from a ledger entry. Fetched only while the sheet is open. */
 export const useVoucher = (id: string | null) =>
   useQuery({ queryKey: keys.books.voucher(id ?? ""), queryFn: () => api.get("/api/v1/accounting/vouchers/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id) });
+
+// ---------------------------------------------------------------- posting rules (ACX-17)
+
+export const usePostingRules = (enabled = true) => useQuery({ queryKey: keys.books.postingRules, queryFn: () => api.get("/api/v1/accounting/posting-rules"), enabled });
+
+function usePostingWrite<T>(fn: (v: T) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: keys.books.postingRules }) });
+}
+
+export const useAddPostingRule = () =>
+  usePostingWrite((body: { event: string; role: string; ledgerCode: string; effectiveFrom: string }) => api.post("/api/v1/accounting/posting-rules", { body }));
+export const useRemovePostingRule = () => usePostingWrite((id: string) => api.delete("/api/v1/accounting/posting-rules/{id}", { params: { id } }));

@@ -36,15 +36,18 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
 
     private static final String SOURCE = "SALES_INVOICE";
     private static final String TYPE = "SALES";
+    private static final String EVENT = "SALE";
 
     private final SalesBookSource sales;
     private final VoucherStore vouchers;
     private final CashEntryStore books;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final PostingRuleService rules;
 
     SalesVoucherPoster(SalesBookSource sales, VoucherStore vouchers, CashEntryStore books, AuditRecorder audit,
-            Clock clock) {
+            Clock clock, PostingRuleService rules) {
+        this.rules = rules;
         this.sales = sales;
         this.vouchers = vouchers;
         this.books = books;
@@ -99,16 +102,16 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
                 add(lines, money(tenantId, sale, paid.tender(), userId), paid.amount());
             }
         }
-        credit(lines, tenantId, "SALES", sale.taxable(), userId);
-        credit(lines, tenantId, "INVOICE_CHARGES", sale.charges(), userId);
-        credit(lines, tenantId, "OUTPUT_CGST", sale.cgst(), userId);
-        credit(lines, tenantId, "OUTPUT_SGST", sale.sgst(), userId);
-        credit(lines, tenantId, "OUTPUT_IGST", sale.igst(), userId);
-        credit(lines, tenantId, "OUTPUT_CESS", sale.cess(), userId);
-        credit(lines, tenantId, "TCS_PAYABLE", sale.tcs(), userId);
-        credit(lines, tenantId, "TDS_PAYABLE", sale.tds(), userId);
+        credit(lines, tenantId, rules.code(tenantId, EVENT, "SALES", sale.docDate()), sale.taxable(), userId);
+        credit(lines, tenantId, rules.code(tenantId, EVENT, "INVOICE_CHARGES", sale.docDate()), sale.charges(), userId);
+        credit(lines, tenantId, rules.code(tenantId, EVENT, "OUTPUT_CGST", sale.docDate()), sale.cgst(), userId);
+        credit(lines, tenantId, rules.code(tenantId, EVENT, "OUTPUT_SGST", sale.docDate()), sale.sgst(), userId);
+        credit(lines, tenantId, rules.code(tenantId, EVENT, "OUTPUT_IGST", sale.docDate()), sale.igst(), userId);
+        credit(lines, tenantId, rules.code(tenantId, EVENT, "OUTPUT_CESS", sale.docDate()), sale.cess(), userId);
+        credit(lines, tenantId, rules.code(tenantId, EVENT, "TCS_PAYABLE", sale.docDate()), sale.tcs(), userId);
+        credit(lines, tenantId, rules.code(tenantId, EVENT, "TDS_PAYABLE", sale.docDate()), sale.tds(), userId);
         BigDecimal rest = lines.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        credit(lines, tenantId, "ROUND_OFF", rest, userId);
+        credit(lines, tenantId, rules.code(tenantId, EVENT, "ROUND_OFF", sale.docDate()), rest, userId);
         List<VoucherStore.Entry> entries = new ArrayList<>();
         lines.forEach((ledger, amount) -> {
             if (amount.signum() != 0) {
@@ -123,12 +126,12 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
 
     /** Where a payment went: the cash or bank ledger of the mode, or the customer's ledger when it is owed. */
     private UUID money(UUID tenantId, SalesBookSource.Sale sale, String mode, UUID userId) {
-        String system = moneyLedger(tenantId, sale.partyId(), mode);
+        String system = moneyLedger(tenantId, sale.partyId(), mode, sale.docDate());
         if (system != null) {
             return vouchers.systemLedger(tenantId, system, userId, clock.instant());
         }
         if (sale.partyId() == null) {
-            return vouchers.systemLedger(tenantId, "CASH", userId, clock.instant());
+            return vouchers.systemLedger(tenantId, rules.code(tenantId, EVENT, "CASH", sale.docDate()), userId, clock.instant());
         }
         String id = sale.partyId().toString().replace("-", "");
         String name = sale.partyName() == null ? "Customer " + id.substring(20) : sale.partyName();
@@ -138,11 +141,11 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
 
     @Override
     public boolean onAccount(UUID tenantId, UUID partyId, String paymentMode) {
-        return partyId != null && moneyLedger(tenantId, partyId, paymentMode) == null;
+        return partyId != null && moneyLedger(tenantId, partyId, paymentMode, LocalDate.now(clock)) == null;
     }
 
     /** The system ledger a payment mode lands in; null when it is owed by the customer. */
-    private String moneyLedger(UUID tenantId, UUID partyId, String mode) {
+    private String moneyLedger(UUID tenantId, UUID partyId, String mode, LocalDate on) {
         String code = mode == null ? "" : mode.trim().toUpperCase(java.util.Locale.ROOT);
         if ("CREDIT".equals(code)) {
             return null;
@@ -152,9 +155,9 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
             return configured;
         }
         return switch (code) {
-            case "CASH" -> "CASH";
-            case "UPI", "CARD", "WALLET" -> "CARD_UPI_CLEARING";
-            default -> partyId == null ? "CASH" : null;
+            case "CASH" -> rules.code(tenantId, EVENT, "CASH", on);
+            case "UPI", "CARD", "WALLET" -> rules.code(tenantId, EVENT, "CLEARING", on);
+            default -> partyId == null ? rules.code(tenantId, EVENT, "CASH", on) : null;
         };
     }
 
