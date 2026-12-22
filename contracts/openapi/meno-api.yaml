@@ -12311,6 +12311,43 @@ paths:
       summary: "Customers who owe the business, with ageing"
       tags:
       - Party balances
+  /api/v1/finance/ledgers/customers/export:
+    get:
+      description: "The same filters as GET /api/v1/finance/ledgers/customers (q,\
+        \ asOf, overdueOnly), every party and every ageing bucket, with a totals row.\
+        \ Needs reporting.outstanding.export and party.outstanding.view; audited."
+      operationId: exportReceivablesAgeing
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: overdueOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename receivables-ageing-yyyyMMdd.csv"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+      summary: Download the receivables ageing as a CSV file
+      tags:
+      - Party balances
   /api/v1/finance/ledgers/suppliers:
     get:
       description: Needs party.outstanding.view. Each row equals the supplier's own
@@ -12368,6 +12405,42 @@ paths:
                 $ref: "#/components/schemas/PartyBalances"
           description: COMMON_PERMISSION_DENIED
       summary: "Suppliers the business owes, with ageing"
+      tags:
+      - Party balances
+  /api/v1/finance/ledgers/suppliers/export:
+    get:
+      description: The same filters as GET /api/v1/finance/ledgers/suppliers. Needs
+        reporting.outstanding.export and party.outstanding.view; audited.
+      operationId: exportPayablesAgeing
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: overdueOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename payables-ageing-yyyyMMdd.csv"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+      summary: Download the payables ageing as a CSV file
       tags:
       - Party balances
   /api/v1/firms:

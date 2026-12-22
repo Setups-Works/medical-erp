@@ -1,5 +1,10 @@
 package com.setupsworks.meno.modules.reporting.web;
 
+import jakarta.servlet.http.HttpServletResponse;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Content;
+import com.setupsworks.meno.modules.reporting.service.PartyBalancesExportService;
+import com.setupsworks.meno.common.export.ReportDownload;
 import java.time.LocalDate;
 
 import com.setupsworks.meno.modules.reporting.service.PartyBalancesService;
@@ -24,8 +29,11 @@ class PartyBalancesController {
 
     private final PartyBalancesService service;
 
-    PartyBalancesController(PartyBalancesService service) {
+    private final PartyBalancesExportService exports;
+
+    PartyBalancesController(PartyBalancesService service, PartyBalancesExportService exports) {
         this.service = service;
+        this.exports = exports;
     }
 
     @Operation(operationId = "getReceivables", summary = "Customers who owe the business, with ageing",
@@ -53,5 +61,27 @@ class PartyBalancesController {
             @RequestParam(defaultValue = "false") boolean overdueOnly,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
         return service.payables(q, asOf, overdueOnly, page, size);
+    }
+
+    @Operation(operationId = "exportReceivablesAgeing", summary = "Download the receivables ageing as a CSV file",
+            description = "The same filters as GET /api/v1/finance/ledgers/customers (q, asOf, overdueOnly), every party and every ageing bucket, with a totals row. Needs reporting.outstanding.export and party.outstanding.view; audited.")
+    @ApiResponse(responseCode = "200", description = "The file, filename receivables-ageing-yyyyMMdd.csv",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping(path = "/customers/export", produces = { "text/csv", MediaType.APPLICATION_JSON_VALUE })
+    void exportReceivables(@RequestParam(required = false) String q, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf,
+            @RequestParam(defaultValue = "false") boolean overdueOnly, HttpServletResponse response) {
+        exports.export(false, q, asOf, overdueOnly, ReportDownload.sink(response));
+    }
+
+    @Operation(operationId = "exportPayablesAgeing", summary = "Download the payables ageing as a CSV file",
+            description = "The same filters as GET /api/v1/finance/ledgers/suppliers. Needs reporting.outstanding.export and party.outstanding.view; audited.")
+    @ApiResponse(responseCode = "200", description = "The file, filename payables-ageing-yyyyMMdd.csv",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping(path = "/suppliers/export", produces = { "text/csv", MediaType.APPLICATION_JSON_VALUE })
+    void exportPayables(@RequestParam(required = false) String q, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf,
+            @RequestParam(defaultValue = "false") boolean overdueOnly, HttpServletResponse response) {
+        exports.export(true, q, asOf, overdueOnly, ReportDownload.sink(response));
     }
 }
