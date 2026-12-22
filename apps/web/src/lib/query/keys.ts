@@ -399,6 +399,7 @@ export const keys = {
     one: (id: string) => ["journal", "one", id] as const,
   },
   patientHistory: { all: ["patient-history"] as const, one: (id: string, purpose: string, page: number) => ["patient-history", id, purpose, page] as const },
+  licenceRegister: { all: ["licence-register"] as const, own: (status: string) => ["licence-register", "own", status] as const, parties: (filter: Record<string, string | undefined>, page: number) => ["licence-register", "parties", filter, page] as const },
   destruction: { all: ["destruction"] as const, options: ["destruction", "options"] as const, candidates: (q: string) => ["destruction", "candidates", q] as const, list: (filter: Record<string, string | undefined>, page: number) => ["destruction", "list", filter, page] as const, one: (id: string) => ["destruction", "one", id] as const },
   yearClosing: { all: ["year-closing"] as const, years: ["year-closing", "years"] as const, one: (id: string) => ["year-closing", "one", id] as const },
   periodLocks: { all: ["period-locks"] as const, list: (company: string, status: string) => ["period-locks", company, status] as const },

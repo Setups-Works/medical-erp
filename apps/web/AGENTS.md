@@ -432,3 +432,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Patient history (CMP-08)
 `/compliance/patients/detail?id=` (PAGES.md `/compliance/patients/[id]`) is `features/patientHistory/components/PatientHistoryScreen.tsx`: choose a purpose, then the prescriptions with medicines and quantities; closed without consent. Reached from the customer's health card ("Prescription history"). The query keeps nothing once the page closes (`gcTime: 0`).
+
+## Drug licence management (CMP-05, PTY-04)
+`/compliance/licences` is `features/licenceRegister/components/LicenceRegisterScreen.tsx`: tabs "Our licences" (expired / expiring notices, status filter) and "Suppliers and customers" (search, status filter, paging, links to the party page). Read-only, needs `compliance.licence.view`.

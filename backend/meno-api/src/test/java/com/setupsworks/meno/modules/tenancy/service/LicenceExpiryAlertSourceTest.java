@@ -46,7 +46,7 @@ class LicenceExpiryAlertSourceTest {
         assertThat(found.get(1).notice().severity()).isEqualTo(Severity.WARNING);
         assertThat(found.get(1).notice().body()).contains("Main shop", "30-12-2026");
         assertThat(found.get(1).recipients()).containsExactly(person);
-        assertThat(found.get(1).notice().link()).isEqualTo("/onboarding/licences");
+        assertThat(found.get(1).notice().link()).isEqualTo("/compliance/licences");
     }
 
     @Test

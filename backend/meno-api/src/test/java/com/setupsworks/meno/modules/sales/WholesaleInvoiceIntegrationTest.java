@@ -260,6 +260,38 @@ class WholesaleInvoiceIntegrationTest {
         call(post(WH + "/" + UUID.randomUUID() + "/einvoice"), o).andExpect(status().isNotFound());
     }
 
+    /** PTY-04 / CMP-05: the seller's drug licence is printed on the bill, and a retailer whose drug licence has ended (or is missing) is refused when the tenant turns the check on. */
+    @Test
+    void theSellersLicenceIsOnTheBillAndAnExpiredRetailerLicenceBlocksTheSaleWhenTheSettingIsOn() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-licence", "items-terms");
+        Stock s = shop(o);
+        gst(o, s);
+        UUID company = TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select company_id from branch where id = ?", UUID.class, s.branch()));
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> {
+            jdbc.update("insert into licence (id, tenant_id, company_id, branch_id, kind, number, valid_to, created_at, updated_at) values (?, ?, ?, null, 'DRUG_RETAIL', 'DL-RETAIL-1', current_date + 300, now(), now())", Uuids.v7(), o.tenantId(), company);
+            jdbc.update("insert into licence (id, tenant_id, company_id, branch_id, kind, number, valid_to, created_at, updated_at) values (?, ?, ?, ?, 'DRUG_WHOLESALE', 'DL-WHOLESALE-1', current_date + 300, now(), now())", Uuids.v7(), o.tenantId(), company, s.branch());
+            return null;
+        });
+        String create = INV;
+
+        // Off by default: a retailer with no licence on file still gets a draft, and the bill carries the seller's wholesale licence (the branch's own).
+        String first = call(post(create).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(invoiceBody(s, "")), o).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String firstId = JsonPath.read(first, "$.id");
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select seller_dl_no from sales_invoice where id = ?::uuid", String.class, firstId))).isEqualTo("DL-WHOLESALE-1");
+
+        // On: no licence on file, then an expired one, are refused at the draft and at posting; a valid one passes.
+        setting(o, "sales.block_expired_retailer_licence", "true");
+        call(post(create).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(invoiceBody(s, "")), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_RETAILER_LICENCE_MISSING"));
+        call(post(INV + "/" + firstId + "/post").header("If-Match", "\"0\""), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_RETAILER_LICENCE_MISSING"));
+        UUID licence = Uuids.v7();
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("insert into party_licence (id, tenant_id, party_id, kind, form, number, valid_to, created_at, updated_at) values (?, ?, ?, 'DRUG', '20', 'DL-BUYER-1', current_date - 1, now(), now())", licence, o.tenantId(), s.customer()));
+        call(post(create).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(invoiceBody(s, "")), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_RETAILER_LICENCE_EXPIRED"));
+        call(post(INV + "/" + firstId + "/post").header("If-Match", "\"0\""), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_RETAILER_LICENCE_EXPIRED"));
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update party_licence set valid_to = current_date + 90 where id = ?", licence));
+        call(post(INV + "/" + firstId + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk());
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select count(*) from sales_invoice where id = ?::uuid and status = 'POSTED'", Long.class, firstId))).isEqualTo(1);
+    }
+
     private ResultActions get(String bearer, String url) throws Exception {
         return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url).header("Authorization", bearer));
     }

@@ -6342,6 +6342,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/licence-register/own": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business's own licences (company and the viewer's branches) with expiry status and counts
+         * @description Needs compliance.licence.view. status = EXPIRED, EXPIRING or VALID (400 LICENCE_STATUS_INVALID); the counts cover every own licence shown to the viewer.
+         */
+        get: operations["getOwnLicenceRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/licence-register/parties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suppliers', retailers' and customers' licences, soonest expiry first
+         * @description Needs compliance.licence.view. status = EXPIRED, EXPIRING or VALID; q searches the party name or licence number.
+         */
+        get: operations["getPartyLicenceRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/license": {
         parameters: {
             query?: never;
@@ -23101,6 +23141,33 @@ export interface components {
         OverrideRequest: {
             enabled: boolean;
         };
+        OwnLicenceRegister: {
+            /** Format: int64 */
+            expired?: number;
+            /** Format: int64 */
+            expiring?: number;
+            /** Format: int32 */
+            expiringDays?: number;
+            items?: components["schemas"]["OwnLicenceRow"][];
+            /** Format: date */
+            today?: string;
+        };
+        OwnLicenceRow: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            companyName?: string;
+            /** Format: int64 */
+            daysLeft?: number;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            kindLabel?: string;
+            number?: string;
+            status?: string;
+            /** Format: date */
+            validTo?: string;
+        };
         PaperSizeOption: {
             code?: string;
             label?: string;
@@ -23290,6 +23357,40 @@ export interface components {
             validFrom?: string;
             /** Format: date */
             validTo: string;
+        };
+        PartyLicenceRegister: {
+            /** Format: int32 */
+            expiringDays?: number;
+            items?: components["schemas"]["PartyLicenceRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            today?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PartyLicenceRow: {
+            /** Format: int64 */
+            daysLeft?: number;
+            form?: string;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            kindLabel?: string;
+            number?: string;
+            /** Format: uuid */
+            partyId?: string;
+            partyName?: string;
+            partyType?: string;
+            status?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
         };
         PartyLicenceView: {
             form?: string;
@@ -46736,6 +46837,53 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    getOwnLicenceRegister: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLicenceRegister"];
+                };
+            };
+        };
+    };
+    getPartyLicenceRegister: {
+        parameters: {
+            query?: {
+                status?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyLicenceRegister"];
                 };
             };
         };
