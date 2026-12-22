@@ -8391,7 +8391,7 @@ export interface paths {
          * The accessibility statement
          * @description Contact, review date and response days are null when they are not set.
          */
-        get: operations["statement"];
+        get: operations["statement_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11054,6 +11054,46 @@ export interface paths {
          * @description Needs inventory.reservation.manage; If-Match carries the version. Only a manual reservation can be released here; one held for an order or a held bill is released when that is cancelled or discarded.
          */
         post: operations["releaseStockReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The statement for a month (page of medicines with totals)
+         * @description month yyyy-MM (default this month, never a later one: 400 INVENTORY_STATEMENT_MONTH_INVALID). A medicine is listed when it had stock at the start of the month or any movement in it, sorted by company (those without one last), then name. Sales are the units sold without the free units, which are in Free; Other movements is the net of adjustments, counts, transfers, vouchers and opening stock, so Closing is always the ledger's stock at the end of the month. manufacturerId limits to one company, branchId to one branch, q searches medicine name and code (2+ characters). totals cover the whole filtered set. Needs inventory.statement.view. Accept: text/csv returns every row of the filter as a file instead (no paging, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
+         */
+        get: operations["statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-statements/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email the statement to a company
+         * @description Sends the month's statement of one company (the CSV file) to the email address on that company's master record, never to an address from the request. Needs inventory.statement.send and inventory.statement.view. branchId limits it to one branch. The send is audited.
+         */
+        post: operations["email"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24778,6 +24818,66 @@ export interface components {
             status?: string;
             /** Format: int64 */
             version?: number;
+        };
+        StockStatementEmailRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            manufacturerId: string;
+            month?: string;
+        };
+        StockStatementPage: {
+            /** Format: date */
+            from?: string;
+            inProgress?: boolean;
+            items?: components["schemas"]["StockStatementRow"][];
+            month?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["StockStatementTotals"];
+        };
+        StockStatementRow: {
+            closing?: string;
+            free?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            manufacturerName?: string;
+            opening?: string;
+            other?: string;
+            purchase?: string;
+            purchaseReturn?: string;
+            sales?: string;
+            salesReturn?: string;
+        };
+        StockStatementSent: {
+            companyName?: string;
+            /** Format: int64 */
+            items?: number;
+            month?: string;
+        };
+        StockStatementTotals: {
+            closing?: string;
+            free?: string;
+            /** Format: int64 */
+            itemCount?: number;
+            opening?: string;
+            other?: string;
+            purchase?: string;
+            purchaseReturn?: string;
+            sales?: string;
+            salesReturn?: string;
         };
         StockTotals: {
             /** Format: int64 */
@@ -48480,7 +48580,7 @@ export interface operations {
             };
         };
     };
-    statement: {
+    statement_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -55169,6 +55269,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockReservationRow"];
+                };
+            };
+        };
+    };
+    statement: {
+        parameters: {
+            query?: {
+                month?: string;
+                branchId?: string;
+                manufacturerId?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of medicines and the totals, or the CSV file for Accept: text/csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementPage"];
+                    "text/csv": string;
+                };
+            };
+            /** @description INVENTORY_STATEMENT_MONTH_INVALID, INVENTORY_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementPage"];
+                    "text/csv": components["schemas"]["StockStatementPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementPage"];
+                    "text/csv": components["schemas"]["StockStatementPage"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND, INVENTORY_STATEMENT_COMPANY_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementPage"];
+                    "text/csv": components["schemas"]["StockStatementPage"];
+                };
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementPage"];
+                    "text/csv": components["schemas"]["StockStatementPage"];
+                };
+            };
+        };
+    };
+    email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockStatementEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementSent"];
+                };
+            };
+            /** @description INVENTORY_STATEMENT_MONTH_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementSent"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementSent"];
+                };
+            };
+            /** @description INVENTORY_STATEMENT_COMPANY_NOT_FOUND, INVENTORY_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementSent"];
+                };
+            };
+            /** @description INVENTORY_STATEMENT_NO_EMAIL (the company has no email address), INVENTORY_STATEMENT_EMAIL_OFF (no mail server is set up), REPORTING_EXPORT_TOO_LARGE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatementSent"];
                 };
             };
         };

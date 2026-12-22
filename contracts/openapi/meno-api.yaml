@@ -395,6 +395,10 @@ tags:
 - description: "A posted invoice with dispatch details, additional charges, the combined\
     \ distributor bill and the e-invoice."
   name: Wholesale invoice
+- description: "Per company and medicine for a month: opening, purchase, purchase\
+    \ return, sales, sales return, free, other movements and closing stock, replayed\
+    \ from the stock ledger. Quantities are 4-decimal text."
+  name: Stock and sales statement
 - description: A second person approves a document above a value before it is acted
     on.
   name: Approvals
@@ -21350,7 +21354,7 @@ paths:
     get:
       description: "Contact, review date and response days are null when they are\
         \ not set."
-      operationId: statement
+      operationId: statement_1
       responses:
         "200":
           content:
@@ -28571,6 +28575,162 @@ paths:
       summary: Release a manual reservation
       tags:
       - Stock reservation
+  /api/v1/stock-statements:
+    get:
+      description: "month yyyy-MM (default this month, never a later one: 400 INVENTORY_STATEMENT_MONTH_INVALID).\
+        \ A medicine is listed when it had stock at the start of the month or any\
+        \ movement in it, sorted by company (those without one last), then name. Sales\
+        \ are the units sold without the free units, which are in Free; Other movements\
+        \ is the net of adjustments, counts, transfers, vouchers and opening stock,\
+        \ so Closing is always the ledger's stock at the end of the month. manufacturerId\
+        \ limits to one company, branchId to one branch, q searches medicine name\
+        \ and code (2+ characters). totals cover the whole filtered set. Needs inventory.statement.view.\
+        \ Accept: text/csv returns every row of the filter as a file instead (no paging,\
+        \ audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE)."
+      operationId: statement
+      parameters:
+      - in: query
+        name: month
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: manufacturerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementPage"
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "One page of medicines and the totals, or the CSV file for\
+            \ Accept: text/csv"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/StockStatementPage"
+          description: "INVENTORY_STATEMENT_MONTH_INVALID, INVENTORY_SEARCH_TOO_SHORT,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/StockStatementPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/StockStatementPage"
+          description: "INVENTORY_BRANCH_NOT_FOUND, INVENTORY_STATEMENT_COMPANY_NOT_FOUND\
+            \ (also another business's)"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/StockStatementPage"
+          description: "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)"
+      summary: The statement for a month (page of medicines with totals)
+      tags:
+      - Stock and sales statement
+  /api/v1/stock-statements/email:
+    post:
+      description: "Sends the month's statement of one company (the CSV file) to the\
+        \ email address on that company's master record, never to an address from\
+        \ the request. Needs inventory.statement.send and inventory.statement.view.\
+        \ branchId limits it to one branch. The send is audited."
+      operationId: email
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockStatementEmailRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementSent"
+          description: Sent
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementSent"
+          description: "INVENTORY_STATEMENT_MONTH_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementSent"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementSent"
+          description: "INVENTORY_STATEMENT_COMPANY_NOT_FOUND, INVENTORY_BRANCH_NOT_FOUND"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockStatementSent"
+          description: "INVENTORY_STATEMENT_NO_EMAIL (the company has no email address),\
+            \ INVENTORY_STATEMENT_EMAIL_OFF (no mail server is set up), REPORTING_EXPORT_TOO_LARGE"
+      summary: Email the statement to a company
+      tags:
+      - Stock and sales statement
   /api/v1/stock-transfers:
     get:
       description: "Needs inventory.transfer.view. Filter by status (IN_TRANSIT, RECEIVED,\
@@ -57836,6 +57996,113 @@ components:
         version:
           type: integer
           format: int64
+    StockStatementEmailRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        month:
+          type: string
+      required:
+      - manufacturerId
+    StockStatementPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        inProgress:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockStatementRow"
+        month:
+          type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/StockStatementTotals"
+    StockStatementRow:
+      type: object
+      properties:
+        closing:
+          type: string
+        free:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        opening:
+          type: string
+        other:
+          type: string
+        purchase:
+          type: string
+        purchaseReturn:
+          type: string
+        sales:
+          type: string
+        salesReturn:
+          type: string
+    StockStatementSent:
+      type: object
+      properties:
+        companyName:
+          type: string
+        items:
+          type: integer
+          format: int64
+        month:
+          type: string
+    StockStatementTotals:
+      type: object
+      properties:
+        closing:
+          type: string
+        free:
+          type: string
+        itemCount:
+          type: integer
+          format: int64
+        opening:
+          type: string
+        other:
+          type: string
+        purchase:
+          type: string
+        purchaseReturn:
+          type: string
+        sales:
+          type: string
+        salesReturn:
+          type: string
     StockTotals:
       type: object
       properties:

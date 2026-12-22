@@ -562,6 +562,11 @@ export const keys = {
     all: ["grn-checks"] as const,
     byReceipt: (receiptId: string) => ["grn-checks", "by-receipt", receiptId] as const,
   },
+  // stock and sales statement (inventory /api/v1/stock-statements, WHS-17)
+  stockStatement: {
+    all: ["stock-statement"] as const,
+    page: (filter: Record<string, string | undefined>, page: number) => ["stock-statement", "page", filter, page] as const,
+  },
   // collection tagging (payment /api/v1/collection-sheets, WHS-21)
   collections: {
     all: ["collection-sheets"] as const,

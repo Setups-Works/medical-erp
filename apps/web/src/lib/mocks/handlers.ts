@@ -1512,7 +1512,7 @@ let itemState: MockItem[] | null = null;
 const mockItems = () => (itemState ??= buildItems());
 type MockCompany = { id: string; name: string; manufacturer: boolean; marketer: boolean; gstin?: string; contactPerson?: string; phone?: string; email?: string; address?: string; active: boolean; updatedAt: string; version: number };
 // The manufacturer master of the dev session: the two synthetic makers plus any added on the fly or on the Manufacturers page.
-const mockCompanies: MockCompany[] = MOCK_MAKERS.map((m) => ({ ...m, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 }));
+const mockCompanies: MockCompany[] = MOCK_MAKERS.map((m) => ({ ...m, email: m.id.endsWith("a001") ? "orders@demo-remedies.example" : undefined, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 }));
 type MockHistory = { id: string; at: string; userName: string; action: string; actionLabel: string; summary: string; before: Record<string, unknown>; after: Record<string, unknown> };
 const itemHistory = new Map<string, MockHistory[]>();
 /**
@@ -9747,6 +9747,71 @@ const grnCheckOf = (t: MockTenant, id: string) => {
   const n = c && grnStore(t).notes.find((x) => x.id === c.receiptId);
   return c && n ? { c, n } : null;
 };
+// ---------------------------------------------------------------- stock and sales statement (inventory /api/v1/stock-statements, WHS-17)
+// Local dev only: the figures are made up from each synthetic medicine's position in the list (the same for every month),
+// but the sums hold: closing = opening + purchase - purchase return - sales - free + sales return + other.
+const stmtRows = () =>
+  mockItems().map((item, i) => {
+    const opening = 40 + ((i * 7) % 60);
+    const purchase = i % 3 === 0 ? 0 : 30 + ((i * 5) % 40);
+    const purchaseReturn = i % 5 === 0 ? 2 + (i % 4) : 0;
+    const free = i % 4 === 0 ? 2 : 0;
+    const sales = 10 + ((i * 3) % 25);
+    const salesReturn = i % 6 === 0 ? 1 : 0;
+    const other = i % 7 === 0 ? -1 : 0;
+    const closing = opening + purchase - purchaseReturn - sales - free + salesReturn + other;
+    return { item, opening, purchase, purchaseReturn, sales, salesReturn, free, other, closing };
+  });
+const stmtQty = (n: number) => `${n < 0 ? "-" : ""}${Math.abs(n)}.0000`;
+const stmtHandlers = [
+  http.get(
+    `${API}/stock-statements`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.statement.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const currentMonth = stockDay(0).slice(0, 7);
+      const month = p.get("month") ?? currentMonth;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > currentMonth) return invalid("INVENTORY_STATEMENT_MONTH_INVALID", "Pick this month or an earlier one: a statement can't cover the future.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const maker = p.get("manufacturerId");
+      if (maker && !mockCompanies.some((c) => c.id === maker)) return problem(404, "INVENTORY_STATEMENT_COMPANY_NOT_FOUND", "This company doesn't exist.");
+      const rows = stmtRows()
+        .filter((r) => (!maker || r.item.manufacturerId === maker) && (!q || `${r.item.name} ${r.item.code ?? ""}`.toLowerCase().includes(q)))
+        .sort((a, b) => a.item.manufacturerName.localeCompare(b.item.manufacturerName) || a.item.name.localeCompare(b.item.name));
+      const view = (r: (typeof rows)[number]) => ({ itemId: r.item.id, itemCode: r.item.code, itemName: r.item.name, manufacturerId: r.item.manufacturerId, manufacturerName: r.item.manufacturerName, opening: stmtQty(r.opening), purchase: stmtQty(r.purchase), purchaseReturn: stmtQty(r.purchaseReturn), sales: stmtQty(r.sales), salesReturn: stmtQty(r.salesReturn), free: stmtQty(r.free), other: stmtQty(r.other), closing: stmtQty(r.closing) });
+      if (wantsCsv(request)) {
+        const lines = ["Company,Medicine code,Medicine,Opening,Purchase,Purchase return,Sales,Sales return,Free,Other movements,Closing", ...rows.map((r) => { const v = view(r); return [v.manufacturerName, v.itemCode ?? "", v.itemName, v.opening, v.purchase, v.purchaseReturn, v.sales, v.salesReturn, v.free, v.other, v.closing].join(","); })];
+        return new HttpResponse("\uFEFF" + lines.join("\r\n") + "\r\n", { headers: { "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="stock-sales-statement-${month}-20261223.csv"` } });
+      }
+      const sum = (pick: (r: (typeof rows)[number]) => number) => stmtQty(rows.reduce((a, r) => a + pick(r), 0));
+      const page = Number(p.get("page") ?? 0);
+      const size = Number(p.get("size") ?? 50);
+      const [y, m] = month.split("-").map(Number) as [number, number];
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      return HttpResponse.json({
+        month, from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}`, inProgress: month === currentMonth,
+        items: rows.slice(page * size, page * size + size).map(view),
+        totals: { itemCount: rows.length, opening: sum((r) => r.opening), purchase: sum((r) => r.purchase), purchaseReturn: sum((r) => r.purchaseReturn), sales: sum((r) => r.sales), salesReturn: sum((r) => r.salesReturn), free: sum((r) => r.free), other: sum((r) => r.other), closing: sum((r) => r.closing) },
+        page, size, totalItems: rows.length, totalPages: Math.ceil(rows.length / size),
+      });
+    }),
+  ),
+  http.post(
+    `${API}/stock-statements/email`,
+    withAuth(async ({ user, request }) => {
+      const mine = permissionsOf(user);
+      if (!mine.includes("inventory.statement.send") || !mine.includes("inventory.statement.view")) return denied();
+      const b = (await request.json()) as { month?: string; manufacturerId?: string };
+      const company = mockCompanies.find((c) => c.id === b.manufacturerId);
+      if (!company) return problem(404, "INVENTORY_STATEMENT_COMPANY_NOT_FOUND", "This company doesn't exist.");
+      if (!company.email) return problem(422, "INVENTORY_STATEMENT_NO_EMAIL", `${company.name} has no email address. Add it on the company's page first.`);
+      const month = b.month ?? stockDay(0).slice(0, 7);
+      return HttpResponse.json({ month, companyName: company.name, items: stmtRows().filter((r) => r.item.manufacturerId === company.id).length });
+    }),
+  ),
+];
+
 // ---------------------------------------------------------------- collection tagging (payment /api/v1/collection-sheets, WHS-21)
 // Local dev only: sheets live in sessionStorage per tenant, amounts in whole paise. Every customer has three synthetic open bills.
 type MockColLine = { id: string; lineNo: number; customerId: string; customerName: string; invoiceId: string; invoiceNo: string; invoiceDate: string; dueDate: string; assigned: number };
@@ -14325,6 +14390,7 @@ export const builtHandlers = [
   ...dispatchCheckHandlers,
   ...grnCheckHandlers,
   ...collectionHandlers,
+  ...stmtHandlers,
   ...purchaseInvoiceHandlers,
   ...salesInvoiceHandlers,
   ...salesReturnHandlers,
