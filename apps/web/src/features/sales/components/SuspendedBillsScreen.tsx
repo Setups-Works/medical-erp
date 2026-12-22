@@ -9,7 +9,7 @@ import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useHeldBills } from "../heldQueries";
-import { HELD_NOT_BUILT, HELD_PAGE_SIZE, STATUS_OPTIONS, heldErrorMessage, type HeldStatusChoice } from "../heldUtils";
+import { HELD_NOTE, HELD_PAGE_SIZE, STATUS_OPTIONS, heldErrorMessage, type HeldStatusChoice } from "../heldUtils";
 import { DiscardHeldBillDialog, type HeldBillRef } from "./DiscardHeldBillDialog";
 import { HeldBillDrawer } from "./HeldBillDrawer";
 import { HeldBillsList } from "./HeldBillsList";
@@ -17,8 +17,8 @@ import { HeldBillsList } from "./HeldBillsList";
 /**
  * Suspended bills (/sales/pos/held, POS-09): the bills the counter set aside, newest first. Filter by status (open by
  * default), text (bill name, customer or medicine, 2+ letters) and "only mine", with server paging. A row opens a
- * drawer with the lines; people with sales.held.manage can discard a bill. A bill is held and resumed at the counter,
- * which is not built yet, so nothing here holds or resumes one. Needs sales.held.view; the API checks every call.
+ * drawer with the lines; people with sales.held.manage can discard a bill. A bill is held (F6) and recalled
+ * (F7) at the billing counter, so nothing here does either. Needs sales.held.view; the API checks every call.
  */
 export function SuspendedBillsScreen() {
   const permissions = usePermissions();
@@ -97,7 +97,7 @@ export function SuspendedBillsScreen() {
           <HeldBillsList rows={rows} loading={bills.isPending} filtered={filtered} showBranch={showBranch} onOpen={(r) => setOpenId(r.id ?? null)} />
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="hld-note">
-          {HELD_NOT_BUILT} A bill is held and resumed at the counter, which is not built yet. A branch can hold up to {maxOpen} open bills, with up to {maxLines} medicines each.
+          {HELD_NOTE} Hold (F6) and recall (F7) are at the billing counter. A branch can hold up to {maxOpen} open bills, with up to {maxLines} medicines each.
         </p>
       </ListPage>
 
