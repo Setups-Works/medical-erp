@@ -14,16 +14,16 @@ public final class ReturnNoteEvents {
     }
 
     public record CreditNotePosted(UUID tenantId, UUID branchId, UUID noteId, String docNo, LocalDate date, UUID customerId, String customerName, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
-            BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal grandTotal, String settleMode) {
+            BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal grandTotal, String settleMode, boolean rateDifference) {
     }
 
-    public record CreditNoteCancelled(UUID tenantId, UUID branchId, UUID noteId, String docNo, LocalDate on) {
+    public record CreditNoteCancelled(UUID tenantId, UUID branchId, UUID noteId, String docNo, LocalDate on, boolean rateDifference) {
     }
 
     public record DebitNotePosted(UUID tenantId, UUID branchId, UUID noteId, String docNo, LocalDate date, UUID supplierId, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst,
-            BigDecimal roundOff, BigDecimal grandTotal) {
+            BigDecimal roundOff, BigDecimal grandTotal, boolean rateDifference) {
     }
 
-    public record DebitNoteCancelled(UUID tenantId, UUID branchId, UUID noteId, String docNo, LocalDate on) {
+    public record DebitNoteCancelled(UUID tenantId, UUID branchId, UUID noteId, String docNo, LocalDate on, boolean rateDifference) {
     }
 }

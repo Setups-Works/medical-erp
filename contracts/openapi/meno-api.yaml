@@ -459,6 +459,10 @@ tags:
     \ only if saleable, credit note, GST) and exchange are not built. Money and quantities\
     \ are decimal text with 4 decimals."
   name: Sales returns
+- description: Credit notes to customers (side SALE) and debit notes to suppliers
+    (side PURCHASE) for a price difference on a posted invoice; no stock moves; GST
+    at the invoice's own rates.
+  name: Rate-difference notes
 - description: Groups of customers with default discount and credit terms.
   name: Customer groups
 - description: The number is stored encrypted and only its last four digits come back.
@@ -2663,6 +2667,7 @@ paths:
           - GRN_CHECK
           - BANK_ACCOUNT
           - CHEQUE
+          - RATE_NOTE
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -2922,6 +2927,7 @@ paths:
           - GRN_CHECK
           - BANK_ACCOUNT
           - CHEQUE
+          - RATE_NOTE
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -25651,6 +25657,232 @@ paths:
       summary: Change a rate contract
       tags:
       - Rate contracts
+  /api/v1/rate-notes:
+    get:
+      description: "Needs returns.ratenote.view. side SALE, PURCHASE or ALL; status\
+        \ POSTED, CANCELLED or ALL; q matches note number, party or invoice number\
+        \ (2+ letters); date range on the note date."
+      operationId: listRateNotes
+      parameters:
+      - in: query
+        name: side
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateNotePage"
+          description: OK
+      summary: "Rate-difference notes, newest first"
+      tags:
+      - Rate-difference notes
+    post:
+      description: "Needs returns.ratenote.manage. Lines: one per GST rate of the\
+        \ invoice with the price difference (taxable value, above 0, up to 2 decimals,\
+        \ not above what is left at that rate). GST is worked out at that rate and\
+        \ split like the invoice. A reason is required; a credit note needs a settlement.\
+        \ Takes the next RCN (credit) or RDN (debit) number of the invoice's branch.\
+        \ Idempotency-Key: repeating with the same key returns the same note (200)."
+      operationId: createRateNote
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateNoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateNoteDetail"
+          description: OK
+      summary: Raise a rate-difference note against a posted invoice
+      tags:
+      - Rate-difference notes
+  /api/v1/rate-notes/invoices:
+    get:
+      description: "Needs returns.ratenote.manage. side SALE (sales invoices) or PURCHASE\
+        \ (purchase invoices); q matches the invoice number or the party (2+ letters);\
+        \ the newest 20, at branches the person works at."
+      operationId: searchRateNoteInvoices
+      parameters:
+      - in: query
+        name: side
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RateNoteInvoice"
+          description: OK
+      summary: "Posted invoices to raise a note against, with their GST rates and\
+        \ what is left to adjust at each"
+      tags:
+      - Rate-difference notes
+  /api/v1/rate-notes/invoices/{side}/{id}:
+    get:
+      description: Needs returns.ratenote.manage.
+      operationId: getRateNoteInvoice
+      parameters:
+      - in: path
+        name: side
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateNoteInvoice"
+          description: OK
+      summary: One invoice with its GST rates and what is left to adjust
+      tags:
+      - Rate-difference notes
+  /api/v1/rate-notes/options:
+    get:
+      description: Needs returns.ratenote.view.
+      operationId: getRateNoteOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateNoteOptions"
+          description: OK
+      summary: Settlements and limits for the note form
+      tags:
+      - Rate-difference notes
+  /api/v1/rate-notes/{side}/{id}:
+    get:
+      description: Needs returns.ratenote.view. ETag = the version.
+      operationId: getRateNote
+      parameters:
+      - in: path
+        name: side
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateNoteDetail"
+          description: OK
+      summary: One note with its GST lines
+      tags:
+      - Rate-difference notes
+  /api/v1/rate-notes/{side}/{id}/cancel:
+    post:
+      description: Needs returns.ratenote.manage. If-Match = the version. Posts the
+        mirror voucher; the invoice's room is given back.
+      operationId: cancelRateNote
+      parameters:
+      - in: path
+        name: side
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateNoteCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateNoteDetail"
+          description: OK
+      summary: "Cancel a posted note, with a reason"
+      tags:
+      - Rate-difference notes
   /api/v1/reference/ifsc/{ifsc}:
     get:
       operationId: lookupIfsc
@@ -58420,6 +58652,171 @@ components:
           type: string
         soldQty:
           type: string
+    RateNoteBucket:
+      type: object
+      properties:
+        gstRate:
+          type: string
+        noted:
+          type: string
+        room:
+          type: string
+        taxable:
+          type: string
+    RateNoteCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    RateNoteDetail:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateNoteLineView"
+        note:
+          $ref: "#/components/schemas/RateNoteSummary"
+    RateNoteInvoice:
+      type: object
+      properties:
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateNoteBucket"
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        partyName:
+          type: string
+        side:
+          type: string
+        split:
+          type: string
+    RateNoteLineRequest:
+      type: object
+      properties:
+        gstRate:
+          type: string
+        taxable:
+          type: string
+    RateNoteLineView:
+      type: object
+      properties:
+        cgst:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+    RateNoteOptions:
+      type: object
+      properties:
+        linesMax:
+          type: integer
+          format: int32
+        notesMax:
+          type: integer
+          format: int32
+        settleModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateNoteSettle"
+    RateNotePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateNoteSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RateNoteRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateNoteLineRequest"
+        notes:
+          type: string
+        settleMode:
+          type: string
+        side:
+          type: string
+    RateNoteSettle:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    RateNoteSummary:
+      type: object
+      properties:
+        cancelReason:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNo:
+          type: string
+        kind:
+          type: string
+        notes:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        partyName:
+          type: string
+        settleMode:
+          type: string
+        side:
+          type: string
+        status:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        version:
+          type: integer
+          format: int64
     Readiness:
       type: object
       properties:
