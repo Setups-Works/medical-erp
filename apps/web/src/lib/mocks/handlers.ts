@@ -6101,6 +6101,21 @@ const profitHandlers = [
   profitHandler("profit/rates", { itemId: "00000000-0000-4000-8000-0000000053a1", itemName: "Paracetamol 500", soldQty: "10.0000", sellRate: "35.0000", boughtQty: "20.0000", buyRate: "20.0000", rateDifference: "15.0000", buyRateDrift: "1.0000", qtyDifference: "10.0000" }),
 ];
 
+// ---- exception report (RPT-18) and group register (RPT-22). Empty unless sessionStorage "meno.mock.audits" is "sample".
+const auditHandler = (path: string, permission: string, row: object) =>
+  http.get(
+    `${API}/reports/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes(permission)) return denied();
+      return HttpResponse.json(pageOf(sessionStorage.getItem("meno.mock.audits") === "sample" ? [row] : [], new URL(request.url).searchParams));
+    }),
+  );
+const auditReportHandlers = [
+  auditHandler("exceptions", "reporting.exceptions.view", { kind: "CANCELLED", at: "2026-12-13T10:00:00Z", userName: "Asha Kumar", branchName: "Main shop", docNo: "INV-1", detail: "Wrong medicine", amount: "168.0000" }),
+  auditHandler("exceptions/by-user", "reporting.exceptions.view", { day: "2026-12-13", userName: "Asha Kumar", kind: "CANCELLED", count: 1 }),
+  auditHandler("groups", "reporting.groups.view", { key: "g1", name: "Analgesics", qty: "10.0000", amount: "350.0000", margin: "150.0000", previousAmount: "300.0000", growthPct: "16.67" }),
+];
+
 // ---- outstanding by area / route / salesman (RPT-17). Empty unless sessionStorage "meno.mock.outstandinggroups" is "sample".
 const outstandingGroupHandlers = [
   http.get(
@@ -6133,6 +6148,8 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reports/sales/export/bills", permission: "reporting.salesregister.export", name: "sales-bills-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
   { path: "/reports/sales/export/shifts", permission: "reporting.salesregister.export", name: "sales-shifts-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
   { path: "/reports/sales/export/returns", permission: "reporting.salesregister.export", name: "sales-returns-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/exceptions/export", permission: "reporting.exceptions.export", name: "exceptions-20261213.csv", header: ["Exception"], row: ["x"] },
+  { path: "/reports/groups/export", permission: "reporting.groups.export", name: "group-register-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/outstanding/groups/export", permission: "reporting.outstanding.export", name: "outstanding-20261213.csv", header: ["Name"], row: ["x"] },
@@ -14947,7 +14964,7 @@ export const builtHandlers = [
   ...notificationHandlers,
   ...salesReportHandlers,
   ...salesRegisterHandlers,
-  ...outstandingGroupHandlers,
+  ...auditReportHandlers, ...outstandingGroupHandlers,
   ...profitHandlers,
   ...batchSalesHandlers,
   ...discountHandlers,
