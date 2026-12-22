@@ -11937,6 +11937,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/invoices/{id}/label-prints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that dosage labels were printed from a bill
+         * @description Audit only: which bill and lines. The patient name and dose printed are never sent or stored. Needs sales.invoice.print. A draft, another tenant's invoice or an unknown id is 404.
+         */
+        post: operations["recordLabelPrint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/invoices/{id}/print": {
         parameters: {
             query?: never;
@@ -21129,6 +21149,9 @@ export interface components {
             /** Format: int32 */
             maxPerJob?: number;
             sizes?: components["schemas"]["LabelSize"][];
+        };
+        LabelPrintRequest: {
+            lineNos: number[];
         };
         LabelSize: {
             code?: string;
@@ -59314,6 +59337,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SalesInvoiceDetail"];
                 };
+            };
+        };
+    };
+    recordLabelPrint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelPrintRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -125,6 +125,23 @@ public class SalesInvoicePrintService {
                 einv, templates(tenantId), inv.printTemplate(), token, last, last + 1, taxSummary(inv), history);
     }
 
+    /** Dosage labels (INV-21): an audit entry only, so no health information about a patient is kept. */
+    @Transactional
+    public void labelsPrinted(UUID id, List<Integer> lineNos) {
+        permissions.require(PRINT);
+        InvoiceDetail inv = invoices.load(id);
+        if (!"POSTED".equals(inv.status())) {
+            throw notPosted();
+        }
+        List<Integer> known = inv.lines().stream().map(SalesInvoiceService.DetailLine::lineNo).toList();
+        if (!known.containsAll(lineNos)) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_LABEL_LINE_UNKNOWN",
+                    "That medicine is not on this bill.");
+        }
+        audit.record(AuditEvent.of(AuditAction.PRINT, AuditEntity.SALES_INVOICE, id,
+                "Printed " + lineNos.size() + " dosage label(s) for sales invoice " + inv.docNo()));
+    }
+
     @Transactional
     public PrintResult print(UUID id, String template, UUID idempotencyKey) {
         permissions.require(PRINT);

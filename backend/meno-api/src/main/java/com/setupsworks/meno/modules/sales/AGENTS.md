@@ -193,3 +193,7 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 
 ## Tenant health probe (PLT-40, Hub BE #1504)
 - `QueueHealthProbes` (EInvoiceQueue, EwayQueue) / `SalesHealthStore` answer the EINVOICE_QUEUE and EWAY_QUEUE checks of the tenant health page (`platform::api` `TenantHealthProbe`): pending e-invoices (only when `einvoice.enabled`) and PREPARED e-way bills, aged by the oldest. `sales` now also depends on `platform::api`.
+
+## Dosage labels (INV-21, `/sales/labels`, Hub BE #1521 / FE #1523)
+- `POST /api/v1/sales/invoices/{id}/label-prints {lineNos}` (`sales.invoice.print`): audit only. The label itself is built in the web app from `GET /{id}/print`; patient name, dose and directions are typed there and never sent or stored.
+- Particulars follow Drugs Rules 1945 Rule 94(2) (docs/compliance/COMPLIANCE.md). MENO never suggests a dose.
