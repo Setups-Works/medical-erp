@@ -143,10 +143,33 @@ public class InvitationService {
     @Transactional
     public TeamInvitation invite(NewInvitation cmd) {
         permissions.require(MANAGE);
+        return create(cmd, false);
+    }
+
+    /**
+     * The invitation of an external accountant (PLT-27), made by {@link AccountantAccessService} after its own permission check: any role (the accountant role is not on the Team step), every branch,
+     * and no seat of the plan (an outside accountant is not staff). Email only.
+     */
+    @Transactional
+    TeamInvitation inviteExternal(NewInvitation cmd) {
+        return create(cmd, true);
+    }
+
+    @Transactional
+    TeamInvitation resendExternal(UUID id) {
+        return doResend(id);
+    }
+
+    @Transactional
+    TeamInvitation revokeExternal(UUID id) {
+        return doRevoke(id);
+    }
+
+    private TeamInvitation create(NewInvitation request, boolean external) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID by = TenantContext.userId().orElse(null);
-        String email = AppUser.normalizeEmail(blankToNull(cmd.email()));
-        String mobile = cmd.mobileE164();
+        String email = AppUser.normalizeEmail(blankToNull(request.email()));
+        String mobile = request.mobileE164();
         if (email == null && mobile == null) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "IDENTITY_INVITATION_CONTACT_REQUIRED",
                     "Enter an email address or a mobile number.");
@@ -156,11 +179,12 @@ public class InvitationService {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "NOTIFICATION_CHANNEL_DISABLED",
                     "SMS isn't set up yet. Add an email address to send the invitation.");
         }
-        RoleDefinition role = roles.findVisible(tenantId, cmd.roleCode()).filter(RoleDefinition::isInvitable)
+        RoleDefinition role = roles.findVisible(tenantId, request.roleCode()).filter(r -> external || r.isInvitable())
                 .orElseThrow(() -> new MenoException(HttpStatus.BAD_REQUEST, "IDENTITY_ROLE_INVALID",
                         "Choose a role from the list."));
         Lookups lookups = lookups(tenantId);
-        if (cmd.branchIds().isEmpty() || !lookups.branches().keySet().containsAll(cmd.branchIds())) {
+        Set<UUID> branchIds = external ? Set.copyOf(lookups.branches().keySet()) : request.branchIds();
+        if (branchIds.isEmpty() || !lookups.branches().keySet().containsAll(branchIds)) {
             // Another tenant's branch id looks exactly like a missing one.
             throw new MenoException(HttpStatus.BAD_REQUEST, "IDENTITY_INVITATION_BRANCH_INVALID",
                     "Choose at least one of your branches.");
@@ -184,14 +208,21 @@ public class InvitationService {
                     "This person already has an open invitation. Resend it instead.");
         }
         // A person invited counts as a user already, so an open invitation can't take the plan past its limit.
-        entitlements.requireRoomForOneMore(EntitlementGuard.Capacity.USERS,
-                users.countByTenantIdAndStatus(tenantId, AppUser.Status.ACTIVE)
-                        + invitations.countByTenantIdAndStatus(tenantId, Invitation.Status.PENDING));
+        if (!external) {
+            entitlements.requireRoomForOneMore(EntitlementGuard.Capacity.USERS,
+                    users.countByTenantIdAndStatus(tenantId, AppUser.Status.ACTIVE)
+                            + invitations.countByTenantIdAndStatus(tenantId, Invitation.Status.PENDING));
+        }
         Instant now = clock.instant();
         String token = OneTimeTokens.newToken();
-        Invitation invitation = invitations.save(new Invitation(tenantId, cmd.fullName().trim(), email, mobile,
-                role.getCode(), cmd.branchIds(), OneTimeTokens.sha256Hex(token), properties.ttl(), by, now));
-        onboardingSteps.markDone(tenantId, TEAM_STEP);
+        Invitation invitation = invitations.save(new Invitation(tenantId, request.fullName().trim(), email, mobile,
+                role.getCode(), branchIds, OneTimeTokens.sha256Hex(token), properties.ttl(), by, now));
+        if (!external) {
+            onboardingSteps.markDone(tenantId, TEAM_STEP);
+        } else {
+            // The accountant access row (plain JDBC) points at this invitation, so it must be in the database first.
+            invitations.flush();
+        }
         audit.record(AuditEvent.of(AuditAction.INVITE, AuditEntity.INVITATION, invitation.getId(),
                 "Invited " + invitation.getFullName() + " as " + role.getLabel())
                 .after(invitationSnapshot(invitation, role.getLabel(), lookups)));
@@ -203,6 +234,10 @@ public class InvitationService {
     @Transactional
     public TeamInvitation resend(UUID id) {
         permissions.require(MANAGE);
+        return doResend(id);
+    }
+
+    private TeamInvitation doResend(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
         Invitation invitation = pending(id, tenantId);
         Instant now = clock.instant();
@@ -223,6 +258,10 @@ public class InvitationService {
     @Transactional
     public TeamInvitation revoke(UUID id) {
         permissions.require(MANAGE);
+        return doRevoke(id);
+    }
+
+    private TeamInvitation doRevoke(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
         Invitation invitation = pending(id, tenantId);
         Instant now = clock.instant();

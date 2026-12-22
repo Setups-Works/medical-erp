@@ -465,3 +465,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Export centre (RPT-11, ADM-07, SEC-11)
 `/admin/exports` is `features/exportCentre/components/ExportCentreScreen.tsx`: tabs New export (source, format, filters; restricted data says it waits for approval), Exports (jobs with Download / Run now / Cancel, class and bulk badges, kept-until date), Scheduled emails (list, pause, edit, remove; sheet with Zod `exportScheduleForm`), Data classes. Options, formats, periods, frequencies and classes all come from `GET /api/v1/exports/options`.
+
+## Accountant access (PLT-27)
+`/admin/accountant-access` is `features/accountantAccess/components/AccountantAccessScreen.tsx`: list with status, last day and view count; Invite sheet (Zod `accountantInviteForm`), Last day sheet, What they viewed sheet, End access confirmation; the scope (what an accountant can see) is listed from the API.

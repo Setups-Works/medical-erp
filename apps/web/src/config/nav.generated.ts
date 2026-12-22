@@ -145,6 +145,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Users & Roles","route":"/admin/users","edition":"B","features":["PLT-06","PLT-07"],"permission":"identity.user.view","also":["/admin/permissions","/admin/roles"],"live":true},
   {"group":"Administration","label":"Devices","route":"/admin/devices","edition":"B","features":["PLT-11","DSK-05"],"permission":"sync.device.view","live":true},
   {"group":"Administration","label":"Import Centre","route":"/admin/imports","edition":"B","features":["PLT-16","ADM-06"],"permission":"imports.job.view","live":true},
+  {"group":"Administration","label":"Accountant Access","route":"/admin/accountant-access","edition":"B","features":["PLT-27"],"permission":"identity.accountant.view","live":true},
   {"group":"Administration","label":"Export Centre","route":"/admin/exports","edition":"B","features":["RPT-11","ADM-07","SEC-11"],"permission":"reporting.export.view","live":true},
   {"group":"Administration","label":"Data Migration","route":"/admin/migration","edition":"B","features":["PLT-26"],"permission":"imports.job.view","live":true},
   {"group":"Administration","label":"Approval Workflows","route":"/admin/approvals","edition":"B","features":["PLT-19"],"permission":"approval.request.view","live":true},
