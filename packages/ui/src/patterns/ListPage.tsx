@@ -7,6 +7,8 @@ type ListPageProps = {
   description?: React.ReactNode;
   /** Primary actions top right (Add, Import). Hidden from people without the permission by the caller. */
   actions?: React.ReactNode;
+  /** A strip of headline figures between the header and the toolbar. */
+  figures?: React.ReactNode;
   /** The <SearchInput> and the filters (Segmented, Select) in one row. */
   toolbar?: React.ReactNode;
   /** Hint under the toolbar, e.g. "Type at least 2 letters to search." */
@@ -22,10 +24,11 @@ type ListPageProps = {
  * The shell of every master / admin list: header, one toolbar row, the list, the pager. It draws no data and holds no
  * state, so server data stays in TanStack Query hooks and the permission check stays in the screen.
  */
-export function ListPage({ eyebrow, title, description, actions, toolbar, hint, children, footer, className }: ListPageProps) {
+export function ListPage({ eyebrow, title, description, actions, figures, toolbar, hint, children, footer, className }: ListPageProps) {
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <PageHeader eyebrow={eyebrow} title={title} description={description} actions={actions} className="mb-0" />
+      {figures}
       {(toolbar || hint) && (
         <div className="flex flex-col gap-3">
           {toolbar && <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">{toolbar}</div>}

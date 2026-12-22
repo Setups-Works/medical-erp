@@ -68,4 +68,46 @@ test.describe("purchase invoice entry", () => {
     await page.getByTestId("attachment-row").getByRole("button", { name: "Remove" }).click();
     await expect(page.getByTestId("attachment-row")).toHaveCount(0);
   });
+
+  test("shows live totals, checks the supplier's bill total and moves through the line by keyboard", async ({ page }, info) => {
+    await signUpThroughForm(page);
+    await page.goto("/purchase/invoices/new/");
+    // The supplier box has focus, so its list is open; Enter takes the first match.
+    await expect(page.getByTestId("purchase-supplier-picker-results")).toBeVisible();
+    // No GSTIN: this supplier bills no GST, so the total is known while typing.
+    await page.getByTestId("purchase-supplier-picker-search").fill("Test Healthcare");
+    await expect(page.getByTestId("purchase-supplier-picker-results").getByRole("button")).toHaveCount(1);
+    await page.getByTestId("purchase-supplier-picker-search").press("Enter");
+    await expect(page.getByTestId("purchase-supplier")).toHaveText("Test Healthcare Agencies");
+    await expect(page.getByTestId("purchase-number")).toBeFocused();
+
+    await page.getByTestId("purchase-medicine-picker-search").fill("para");
+    await expect(page.getByTestId("purchase-medicine-picker-results")).toBeVisible();
+    await page.getByTestId("purchase-medicine-picker-search").press("Enter");
+    await expect(page.getByTestId("line-0-batchNo")).toBeFocused();
+    await page.getByTestId("line-0-qty").fill("10");
+    await page.getByTestId("line-0-rate").fill("100");
+    await page.getByTestId("line-0-schemePct").fill("10");
+    await expect(page.getByTestId("estimate-taxable")).toHaveText("₹900.00");
+    await expect(page.getByTestId("estimate-total")).toHaveText("₹900.00");
+    await page.getByTestId("purchase-bill-total").fill("950");
+    await expect(page.getByTestId("bill-check")).toContainText("₹50.00");
+    await page.getByTestId("purchase-bill-total").fill("900");
+    await expect(page.getByTestId("bill-check")).toContainText("Matches");
+
+    if (info.project.name === "counter-pc") {
+      await page.getByTestId("line-0-batchNo").press("Enter");
+      await expect(page.getByTestId("line-0-expiry")).toBeFocused();
+      await page.getByTestId("line-0-sellingRate").press("Enter");
+      await expect(page.getByTestId("purchase-medicine-picker-search")).toBeFocused();
+      await page.getByTestId("line-0-qty").press("Control+Delete");
+      await expect(page.getByTestId("purchase-line")).toHaveCount(0);
+    }
+
+    // Leaving with typed work asks first.
+    await page.getByTestId("purchase-cancel").click();
+    await expect(page.getByText("Leave without saving?")).toBeVisible();
+    await page.getByTestId("confirm-action").click();
+    await expect(page).toHaveURL(/\/purchase\/invoices\/$/);
+  });
 });

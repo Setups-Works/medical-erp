@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Field, Input, Skeleton, cn } from "@meno/ui";
 import { MIN_SEARCH } from "@/features/catalog/utils";
 
@@ -26,6 +26,8 @@ type Props = {
   required?: boolean;
   fieldError?: string;
   inputRef?: React.Ref<HTMLInputElement>;
+  /** Show the results as a dropdown over the page while the picker has focus, instead of pushing the page down. */
+  floating?: boolean;
 };
 
 /**
@@ -33,9 +35,10 @@ type Props = {
  * them, Enter picks (Enter in the box picks the first result), ↑ on the first result returns to the box, Esc
  * clears. A result that can't be added says why when it is picked. The screen decides what picking means.
  */
-export function SearchPicker({ label, hint, placeholder, testId, text, onTextChange, hits, searching, active, error, emptyText, onPick, disabled, required, fieldError, inputRef }: Props) {
+export function SearchPicker({ label, hint, placeholder, testId, text, onTextChange, hits, searching, active, error, emptyText, onPick, disabled, required, fieldError, inputRef, floating }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement | null>(null);
+  const [focused, setFocused] = useState(false);
   const tooShort = text.trim().length > 0 && text.trim().length < MIN_SEARCH;
   const buttons = () => Array.from(list.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
   const first = hits?.[0];
@@ -45,34 +48,8 @@ export function SearchPicker({ label, hint, placeholder, testId, text, onTextCha
     else if (inputRef) (inputRef as React.MutableRefObject<HTMLInputElement | null>).current = node;
   };
 
-  return (
-    <div className="flex flex-col gap-2" data-testid={testId}>
-      <Field label={label} hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : hint} error={fieldError} required={required}>
-        <Input
-          ref={setRef}
-          type="search"
-          value={text}
-          onChange={(e) => onTextChange(e.target.value)}
-          placeholder={placeholder}
-          autoComplete="off"
-          disabled={disabled}
-          data-testid={`${testId}-search`}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              buttons()[0]?.focus();
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              if (first) onPick(first.id);
-            } else if (e.key === "Escape" && text) {
-              e.preventDefault();
-              e.stopPropagation();
-              onTextChange("");
-            }
-          }}
-        />
-      </Field>
-      {active &&
+  const results =
+    active &&
         (error ? (
           <p role="alert" className="text-[12.5px] text-critical">
             {error}
@@ -113,7 +90,50 @@ export function SearchPicker({ label, hint, placeholder, testId, text, onTextCha
               </li>
             ))}
           </ul>
-        ))}
+        ));
+
+  return (
+    <div
+      className={cn("flex flex-col gap-2", floating && "relative")}
+      data-testid={testId}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
+    >
+      <Field label={label} hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : hint} error={fieldError} required={required}>
+        <Input
+          ref={setRef}
+          type="search"
+          value={text}
+          onChange={(e) => onTextChange(e.target.value)}
+          placeholder={placeholder}
+          autoComplete="off"
+          disabled={disabled}
+          data-testid={`${testId}-search`}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              buttons()[0]?.focus();
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              if (first) onPick(first.id);
+            } else if (e.key === "Escape" && text) {
+              e.preventDefault();
+              e.stopPropagation();
+              onTextChange("");
+            }
+          }}
+        />
+      </Field>
+      {floating ? (
+        results && focused && (
+          // Keeps focus in the box while a result is clicked, so the list is still there on mouse up.
+          <div onMouseDown={(e) => e.preventDefault()} className="absolute inset-x-0 top-full z-20 mt-1 rounded-tile bg-raised p-2 shadow-pop">
+            {results}
+          </div>
+        )
+      ) : (
+        results
+      )}
     </div>
   );
 }
