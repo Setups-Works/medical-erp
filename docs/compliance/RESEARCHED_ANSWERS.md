@@ -64,6 +64,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-51 | Default chart of accounts | chart of accounts, CHART_OF_ACCOUNTS | CA |
 | R-52 | AI assistant and an external LLM provider | AI assistant, LLM, Groq, AIA-03, AIA-08, R-52 | Lawyer |
 | R-54 | Place of supply of goods (intra / inter-state) | GST-01, place of supply, IGST, CGST SGST | CA |
+| R-68 | Public status page and maintenance notice | ADM-16, status page, maintenance notice, 72 h | Team |
 | R-67 | Responsible disclosure (security.txt, safe harbour) | SEC-16, security.txt, responsible disclosure, safe harbour, hall of fame | Lawyer |
 | R-64 | UPI ID shape and WhatsApp reminders | PTY-20, PTY-21, UPI ID, VPA, WhatsApp, opt-in, template | Lawyer |
 | R-63 | MSME payment limits and TDS on purchases | PTY-22, PTY-23, MSME, Udyam, TDS, 194Q, 43B(h) | CA |
@@ -593,4 +594,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - **Response times (confidence C, builder's numbers):** acknowledge in 3 days, confirm or reject in 7 days: configuration (`meno.platform.disclosure.acknowledge-days` / `triage-days`). Fix targets are not new numbers: the page shows the patch days of `security_severity` (critical 7, high 30, medium 90, low 180; SECURITY.md control 21), so the promise outside equals what the findings register tracks inside.
 - **Safe harbour (confidence C, ships OFF):** a promise not to take legal action is a legal commitment of the business. The paragraph is written (modelled on common disclosure policies) but shown only when `MENO_DISCLOSURE_SAFE_HARBOUR=true`. A lawyer should read it first (R-30 list); nothing waits for that, the page works without it.
 - **Hall of fame:** credits are staff-entered, shown only when published, and only for a fixed issue; the name and link are shown only because the reporter agreed. A bug bounty is not built (the feature says "later").
+- Decided by the AI; FYI comment on the Hub card.
+
+### R-68 Public status page and maintenance notice period (ADM-16) — confidence C
+- **No statute applies (22-12-2026):** no Indian law or CERT-In direction was found that prescribes a public status page or a notice period for planned maintenance; the 72-hour notice is the product promise in FEATURES.md ADM-16, not a legal rule. The search was generic (status page practice); no single authoritative source was read.
+- Built as configuration: `meno.platform.status.maintenance-lead-hours` (72, allowed 1 to 720), `banner-hours` (72), `history-days` (90). The API refuses to publish planned maintenance that starts sooner than the notice period; an emergency is an incident, which has no notice period.
+- Incidents and maintenance are staff-written, never automatic; nothing is published unless a person publishes it. A lawyer may want to review SLA wording before the page is linked from a contract (R-30 list); the page makes no uptime promise.
 - Decided by the AI; FYI comment on the Hub card.

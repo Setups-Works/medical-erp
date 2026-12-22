@@ -292,6 +292,11 @@ meno:
   # MENO staff realm (ADR-0020) and reference data imports (PLT-22). Starting values.
   platform:
     # Responsible disclosure (SEC-16): security.txt and /security/disclosure. Contact and base URL empty = no security.txt.
+    # Public status page (ADM-16): the notice period for planned maintenance, the in-app banner window and the history shown.
+    status:
+      maintenance-lead-hours: ${MENO_STATUS_MAINTENANCE_LEAD_HOURS:72}
+      banner-hours: ${MENO_STATUS_BANNER_HOURS:72}
+      history-days: ${MENO_STATUS_HISTORY_DAYS:90}
     disclosure:
       contact: ${MENO_DISCLOSURE_CONTACT:}
       base-url: ${MENO_DISCLOSURE_BASE_URL:}
@@ -437,6 +442,7 @@ meno:
       purchase-inbox-mail: { method: POST, path: /api/v1/public/purchase-inbox/mail, capacity: "${MENO_RATE_LIMIT_INBOUND_MAIL:120}", window: PT1M }
       security-disclosure: { method: GET, path: "/api/v1/public/security-disclosure", capacity: "${MENO_RATE_LIMIT_DISCLOSURE:120}", window: PT10M }
       security-txt: { method: GET, path: "/.well-known/security.txt", capacity: "${MENO_RATE_LIMIT_DISCLOSURE:120}", window: PT10M }
+      status-page: { method: GET, path: /api/v1/public/status, capacity: "${MENO_RATE_LIMIT_STATUS:240}", window: PT10M }
       accessibility-statement: { method: GET, path: /api/v1/public/accessibility, capacity: "${MENO_RATE_LIMIT_ACCESSIBILITY:120}", window: PT10M }
       invoice-verification: { method: GET, path: "/api/v1/public/invoice-verification/*", capacity: "${MENO_RATE_LIMIT_INVOICE_VERIFICATION:60}", window: PT10M }
       invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }

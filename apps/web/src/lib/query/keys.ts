@@ -8,6 +8,8 @@ export const keys = {
   accessibility: { statement: ["accessibility", "statement"] as const },
   // public responsible-disclosure policy (/security/disclosure, SEC-16)
   disclosure: { policy: ["disclosure", "policy"] as const },
+  // public service status and the in-app banner (/status, ADM-16)
+  serviceStatus: ["status", "page"] as const,
   invitation: (token: string) => ["auth", "invitation", token] as const,
 
   // onboarding — Nitheesh (backend) / Meyyarivu
@@ -589,6 +591,7 @@ export const keys = {
     security: ["platform", "security"] as const,
     securityOptions: ["platform", "security", "options"] as const,
     disclosureCredits: ["platform", "security", "disclosure-credits"] as const,
+    statusNotices: ["platform", "status", "notices"] as const,
     securityOverview: ["platform", "security", "overview"] as const,
     findings: (f: Record<string, string>) => ["platform", "security", "findings", f] as const,
     incidents: (status: string) => ["platform", "security", "incidents", status] as const,

@@ -7268,6 +7268,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/status/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incidents and maintenance, published or not
+         * @description MENO staff, platform.security.view. At most 200, newest first.
+         */
+        get: operations["listStatusNotices"];
+        put?: never;
+        /**
+         * Record an incident or plan maintenance
+         * @description platform.security.manage. Publishing maintenance needs the notice period.
+         */
+        post: operations["createStatusNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/status/notices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or publish a notice
+         * @description If-Match: the notice's version. Unpublish instead of deleting.
+         */
+        put: operations["updateStatusNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/status/notices/{id}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post an update on a notice
+         * @description Moves an incident along (resolved closes it) or cancels a maintenance window. If-Match: the notice's version.
+         */
+        post: operations["postStatusUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/bills": {
         parameters: {
             query?: never;
@@ -7691,6 +7755,26 @@ export interface paths {
          * @description Public. Contact is null until it is configured; the safe-harbour text is empty unless enabled.
          */
         get: operations["disclosurePolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Service status, incidents and planned maintenance
+         * @description Public. Overall status, open incidents and running maintenance, upcoming maintenance, and recent history.
+         */
+        get: operations["serviceStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22778,6 +22862,81 @@ export interface components {
         Status: {
             emailVerified?: boolean;
             mobileVerified?: boolean;
+        };
+        StatusNotice: {
+            /** Format: date-time */
+            endsAt?: string;
+            /** Format: uuid */
+            id?: string;
+            impact?: string;
+            kind?: string;
+            published?: boolean;
+            /** Format: date-time */
+            startsAt?: string;
+            state?: string;
+            title?: string;
+            updates?: components["schemas"]["StatusUpdate"][];
+            /** Format: int64 */
+            version?: number;
+        };
+        StatusNoticeChange: {
+            /** Format: date-time */
+            endsAt?: string;
+            impact: string;
+            published?: boolean;
+            /** Format: date-time */
+            startsAt?: string;
+            title: string;
+        };
+        StatusNoticeCreate: {
+            /** Format: date-time */
+            endsAt?: string;
+            impact: string;
+            kind: string;
+            message: string;
+            published?: boolean;
+            /** Format: date-time */
+            startsAt?: string;
+            title: string;
+        };
+        StatusNoticeList: {
+            items?: components["schemas"]["StatusNotice"][];
+        };
+        StatusPage: {
+            active?: components["schemas"]["StatusPublicNotice"][];
+            /** Format: int32 */
+            bannerHours?: number;
+            /** Format: date-time */
+            generatedAt?: string;
+            history?: components["schemas"]["StatusPublicNotice"][];
+            /** Format: int32 */
+            maintenanceLeadHours?: number;
+            overall?: string;
+            upcoming?: components["schemas"]["StatusPublicNotice"][];
+        };
+        StatusPublicNotice: {
+            /** Format: date-time */
+            endsAt?: string;
+            /** Format: uuid */
+            id?: string;
+            impact?: string;
+            kind?: string;
+            phase?: string;
+            /** Format: date-time */
+            startsAt?: string;
+            state?: string;
+            title?: string;
+            updates?: components["schemas"]["StatusUpdate"][];
+        };
+        StatusUpdate: {
+            /** Format: date-time */
+            at?: string;
+            message?: string;
+            state?: string;
+        };
+        StatusUpdatePost: {
+            message: string;
+            state: string;
         };
         StepStatus: {
             available?: boolean;
@@ -43750,6 +43909,214 @@ export interface operations {
             };
         };
     };
+    listStatusNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notices with their updates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNoticeList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNoticeList"];
+                };
+            };
+        };
+    };
+    createStatusNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusNoticeCreate"];
+            };
+        };
+        responses: {
+            /** @description Created; ETag = version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description Field errors, STATUS_KIND_UNKNOWN, STATUS_IMPACT_UNKNOWN, STATUS_SCHEDULE_REQUIRED, STATUS_SCHEDULE_ORDER, STATUS_DATE_FUTURE, STATUS_NOTICE_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+        };
+    };
+    updateStatusNotice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusNoticeChange"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description STATUS_NOTICE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+        };
+    };
+    postStatusUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusUpdatePost"];
+            };
+        };
+        responses: {
+            /** @description Posted; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description STATUS_STATE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description STATUS_NOTICE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, STATUS_ALREADY_RESOLVED, STATUS_MAINTENANCE_ENDED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusNotice"];
+                };
+            };
+        };
+    };
     posPost: {
         parameters: {
             query?: never;
@@ -44720,6 +45087,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DisclosurePolicy"];
+                };
+            };
+        };
+    };
+    serviceStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusPage"];
                 };
             };
         };
