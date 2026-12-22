@@ -548,6 +548,11 @@ export const keys = {
     terms: (customerId: string) => ["sales-orders", "terms", customerId] as const,
   },
 
+  // dispatch checking (sales /api/v1/dispatch-checks, WHS-19)
+  dispatchChecks: {
+    all: ["dispatch-checks"] as const,
+    byChallan: (challanId: string) => ["dispatch-checks", "by-challan", challanId] as const,
+  },
   // delivery challans and dispatch (sales /api/v1/delivery-challans, DOC-01, WHS-05)
   challans: {
     all: ["delivery-challans"] as const,

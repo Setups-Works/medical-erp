@@ -84,11 +84,12 @@ public class DeliveryChallanService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final DeliveryChallanProperties properties;
+    private final DispatchCheckService checks;
     private final Clock clock;
 
     DeliveryChallanService(DeliveryChallanStore store, SalesOrderStore orders, TransporterDirectory transporters,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, DeliveryChallanProperties properties, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, DeliveryChallanProperties properties, DispatchCheckService checks, Clock clock) {
         this.store = store;
         this.orders = orders;
         this.transporters = transporters;
@@ -99,6 +100,7 @@ public class DeliveryChallanService {
         this.permissions = permissions;
         this.audit = audit;
         this.properties = properties;
+        this.checks = checks;
         this.clock = clock;
     }
 
@@ -130,7 +132,7 @@ public class DeliveryChallanService {
             UUID orderId, String orderNo, ChallanCustomer customer, String status, int parcels, String notes,
             UUID transporterId, String transporterName, String vehicleNo, String lrNo, LocalDate lrDate,
             Instant packedAt, Instant dispatchedAt, Instant deliveredAt, String receivedBy, Instant cancelledAt,
-            String cancelReason, long version, List<ChallanLine> lines) {
+            String cancelReason, long version, List<ChallanLine> lines, List<String> checkers) {
     }
 
     /** {@code replayed}: an earlier create with the same Idempotency-Key was returned. */
@@ -483,7 +485,7 @@ public class DeliveryChallanService {
                 h.orderNo(), new ChallanCustomer(h.customerId(), h.customerCode(), h.customerName()), h.status(),
                 h.parcels(), h.notes(), h.transporterId(), h.transporterName(), h.vehicleNo(), h.lrNo(), h.lrDate(),
                 h.packedAt(), h.dispatchedAt(), h.deliveredAt(), h.receivedBy(), h.cancelledAt(), h.cancelReason(),
-                h.version(), lines);
+                h.version(), lines, checks.checkerNames(tenantId, h.id()));
     }
 
     private static ChallanSummary summary(Header h) {

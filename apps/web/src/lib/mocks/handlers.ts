@@ -9586,6 +9586,113 @@ const challanLeft = (orders: MockSalesOrder[], challans: MockChallan[], orderId:
     }),
   };
 };
+
+// ---- dispatch checking (WHS-19): one check per packed mock challan, per tenant in sessionStorage. E2E only: the scanned
+// code matches the first word of a medicine's name (or its item code); batch "BAD" is a batch the branch doesn't hold.
+type MockScan = { id: string; itemId: string; itemName: string; itemCode?: string; batchNo: string; qty: string; scannedBy: string; scannedByName: string; scannedAt: string };
+type MockCheck = { id: string; challanId: string; status: "OPEN" | "COMPLETED"; startedAt: string; completedAt?: string; version: number; scans: MockScan[] };
+const CHECK_KEY = "meno.mock-dispatch-checks.v1";
+const checkStores = (): Record<string, MockCheck[]> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(CHECK_KEY) ?? "{}") as Record<string, MockCheck[]>;
+  } catch {
+    return {};
+  }
+};
+const checkList = (t: MockTenant) => checkStores()[t.id] ?? [];
+const saveChecks = (t: MockTenant, list: MockCheck[]) => sessionStorage.setItem(CHECK_KEY, JSON.stringify({ ...checkStores(), [t.id]: list }));
+const num = (v: string) => Number.parseFloat(v);
+const q3 = (n: number) => n.toFixed(3);
+const checkDetail = (c: MockCheck, ch: MockChallan) => {
+  const rows: { itemId: string; itemCode?: string; itemName: string; expected: number; scanned: number; outcome: string }[] = ch.lines.map((l) => {
+    const expected = num(l.qty) + num(l.freeQty);
+    const scanned = c.scans.filter((s) => s.itemId === l.itemId).reduce((a, s) => a + num(s.qty), 0);
+    return { itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, expected, scanned, outcome: scanned === expected ? "MATCH" : scanned < expected ? "SHORT" : "OVER" };
+  });
+  for (const s of c.scans) if (!ch.lines.some((l) => l.itemId === s.itemId) && !rows.some((r) => r.itemId === s.itemId)) rows.push({ itemId: s.itemId, itemCode: s.itemCode, itemName: s.itemName, expected: 0, scanned: c.scans.filter((x) => x.itemId === s.itemId).reduce((a, x) => a + num(x.qty), 0), outcome: "UNEXPECTED" });
+  return {
+    id: c.id, challanId: c.challanId, challanNo: ch.docNo, challanStatus: ch.status, customerName: ch.customerName, status: c.status, startedAt: c.startedAt, completedAt: c.completedAt, version: c.version,
+    allMatch: rows.length > 0 && rows.every((r) => r.outcome === "MATCH"),
+    checkers: [...new Set(c.scans.map((s) => s.scannedByName))],
+    rows: rows.map((r) => ({ ...r, expected: q3(r.expected), scanned: q3(r.scanned) })),
+    scans: c.scans.map((s) => ({ ...s, qty: q3(num(s.qty)) })),
+  };
+};
+const checkReply = (c: MockCheck, ch: MockChallan, status = 200) => HttpResponse.json(checkDetail(c, ch), { status, headers: { ETag: `"${c.version}"` } });
+const dispatchCheckHandlers = [
+  http.get(
+    `${API}/dispatch-checks/by-challan/:challanId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.view")) return denied();
+      const c = checkList(tenant).find((x) => x.challanId === params.challanId);
+      const ch = challanStore(tenant).challans.find((x) => x.id === params.challanId);
+      if (c && ch) return checkReply(c, ch);
+      return problem(404, "SALES_DISPATCH_CHECK_NOT_FOUND", "Nobody has started checking this challan.");
+    }),
+  ),
+  http.post(
+    `${API}/dispatch-checks/by-challan/:challanId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.manage")) return denied();
+      const ch = challanStore(tenant).challans.find((x) => x.id === params.challanId);
+      if (!ch) return problem(404, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist.");
+      const list = checkList(tenant);
+      const c = list.find((x) => x.challanId === ch.id) ?? { id: `chk-${ch.id}`, challanId: ch.id, status: "OPEN" as const, startedAt: new Date().toISOString(), version: 0, scans: [] };
+      if (!list.includes(c)) saveChecks(tenant, [...list, c]);
+      return checkReply(c, ch, 201);
+    }),
+  ),
+  http.post(
+    `${API}/dispatch-checks/:id/scans`,
+    withAuth(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.manage")) return denied();
+      const list = checkList(tenant);
+      const c = list.find((x) => x.id === params.id);
+      const ch = c && challanStore(tenant).challans.find((x) => x.id === c.challanId);
+      if (!c || !ch) return problem(404, "SALES_DISPATCH_CHECK_NOT_FOUND", "This dispatch check doesn't exist.");
+      if (c.status !== "OPEN") return problem(409, "SALES_DISPATCH_CHECK_CLOSED", "This check is already completed.");
+      const body = (await request.json()) as { code: string; batchNo: string; qty?: string };
+      const line = ch.lines.find((l) => (l.itemCode ?? l.itemName.split(" ")[0] ?? "").toLowerCase() === body.code.toLowerCase());
+      if (!line) return problem(404, "SALES_DISPATCH_CHECK_ITEM_NOT_FOUND", "No medicine has this barcode or code.");
+      if (body.batchNo.toUpperCase() === "BAD") return problem(422, "SALES_DISPATCH_CHECK_BATCH_UNKNOWN", `${line.itemName} has no batch ${body.batchNo} at this branch. Check the batch number on the strip.`);
+      const scan: MockScan = { id: `scan-${c.scans.length + 1}-${Date.now()}`, itemId: line.itemId, itemName: line.itemName, itemCode: line.itemCode, batchNo: body.batchNo, qty: body.qty || "1", scannedBy: user.id, scannedByName: user.fullName ?? "Owner", scannedAt: new Date().toISOString() };
+      const next = { ...c, scans: [...c.scans, scan], version: c.version + 1 };
+      saveChecks(tenant, list.map((x) => (x.id === c.id ? next : x)));
+      const detail = checkDetail(next, ch);
+      const row = detail.rows.find((r) => r.itemId === line.itemId);
+      const outcome = row?.outcome ?? "MATCH";
+      return HttpResponse.json({ check: detail, scan: detail.scans.at(-1), outcome, message: outcome === "MATCH" ? `${line.itemName} matches the challan (${row?.scanned}).` : `${line.itemName}: ${row?.scanned} of ${row?.expected} scanned so far.` });
+    }),
+  ),
+  http.delete(
+    `${API}/dispatch-checks/:id/scans/:scanId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.manage")) return denied();
+      const list = checkList(tenant);
+      const c = list.find((x) => x.id === params.id);
+      const ch = c && challanStore(tenant).challans.find((x) => x.id === c.challanId);
+      if (!c || !ch) return problem(404, "SALES_DISPATCH_CHECK_NOT_FOUND", "This dispatch check doesn't exist.");
+      const next = { ...c, scans: c.scans.filter((s) => s.id !== params.scanId), version: c.version + 1 };
+      saveChecks(tenant, list.map((x) => (x.id === c.id ? next : x)));
+      return checkReply(next, ch);
+    }),
+  ),
+  http.post(
+    `${API}/dispatch-checks/:id/complete`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.manage")) return denied();
+      const list = checkList(tenant);
+      const c = list.find((x) => x.id === params.id);
+      const ch = c && challanStore(tenant).challans.find((x) => x.id === c.challanId);
+      if (!c || !ch) return problem(404, "SALES_DISPATCH_CHECK_NOT_FOUND", "This dispatch check doesn't exist.");
+      if (!checkDetail(c, ch).allMatch) return problem(422, "SALES_DISPATCH_CHECK_MISMATCH", "Some medicines don't match the challan. Fix the shortages and extras before completing.");
+      const next = { ...c, status: "COMPLETED" as const, completedAt: new Date().toISOString(), version: c.version + 1 };
+      saveChecks(tenant, list.map((x) => (x.id === c.id ? next : x)));
+      return checkReply(next, ch);
+    }),
+  ),
+];
+
 const challanHandlers = [
   http.get(
     `${API}/delivery-challans/options`,
@@ -13817,6 +13924,7 @@ export const builtHandlers = [
   ...purchaseOrderHandlers,
   ...salesOrderHandlers,
   ...challanHandlers,
+  ...dispatchCheckHandlers,
   ...purchaseInvoiceHandlers,
   ...salesInvoiceHandlers,
   ...salesReturnHandlers,

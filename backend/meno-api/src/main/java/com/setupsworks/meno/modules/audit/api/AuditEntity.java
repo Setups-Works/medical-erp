@@ -108,6 +108,7 @@ public enum AuditEntity {
     SALES_INVOICE("Sales invoice"),
     SALES_ORDER("Sales order"),
     DELIVERY_CHALLAN("Delivery challan"),
+    DISPATCH_CHECK("Dispatch check"),
     BANK_ACCOUNT("Bank account"),
     LICENSE("License"),
     SUBSCRIPTION("Subscription"),
