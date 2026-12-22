@@ -165,3 +165,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Reorder report (PUR-11, `/reports/reorder`)
 - A read-only view of the purchase module's `GET /api/v1/reorder/suggestions`, with `…/suggestions/export` for CSV (`purchase.reorder.view`). Ordering stays on `/inventory/reorder`.
+
+## Outstanding and ageing report download (RPT-07, 24-12-2026)
+- `GET /api/v1/finance/ledgers/customers/export` and `/suppliers/export` (`PartyBalancesController`, `PartyBalancesExportService`): the receivables or payables ageing as CSV through the export framework (RPT-16): the screen's filters (`q`, `asOf`, `overdueOnly`), one row per party with every ageing bucket as a column, money at two decimals, a totals row of what the file shows, a "cut short" note when the business has more parties than `meno.reporting.balances.scan-limit`. Needs `reporting.outstanding.export` (the permission the grouped report already uses: everyone holding `party.outstanding.view`) and `party.outstanding.view`; audited. No schema change.
+- Not built: Excel / PDF of the report, a branch filter (balances are the parties', not a branch's), payment reminders from the report (they run from the reminder job).
