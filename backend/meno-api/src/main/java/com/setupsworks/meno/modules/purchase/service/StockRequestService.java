@@ -286,7 +286,7 @@ public class StockRequestService {
         String text = r.itemName() + " that you asked for is now available at " + r.branchName() + ". Please visit us.";
         try {
             if (contact.whatsappOptIn() && whatsapp.enabled()) {
-                whatsapp.send(new WhatsAppSender.OutgoingWhatsApp(to, properties.whatsappTemplate(), List.of(contact.name(), r.itemName(), r.branchName()), text));
+                whatsapp.send(new WhatsAppSender.OutgoingWhatsApp(to, properties.whatsappTemplate(), List.of(contact.name(), r.itemName(), r.branchName()), text, r.branchId()));
                 return new String[] { "WHATSAPP", "SENT" };
             }
             // SMS goes only through the business's registered DLT template for this purpose (NTF-04); two values: the medicine and the branch, each cut to the DLT variable length.
