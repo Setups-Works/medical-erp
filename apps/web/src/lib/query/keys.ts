@@ -4,6 +4,8 @@ export const keys = {
   session: ["session"] as const,
   signupOptions: ["auth", "signup-options"] as const,
   verification: ["auth", "verification"] as const,
+  // tenant health (/admin/health, PLT-40)
+  health: { report: ["health", "report"] as const },
   // public accessibility statement (/accessibility, PLT-42)
   accessibility: { statement: ["accessibility", "statement"] as const },
   // public responsible-disclosure policy (/security/disclosure, SEC-16)

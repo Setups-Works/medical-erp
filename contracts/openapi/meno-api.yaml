@@ -117,6 +117,9 @@ tags:
   name: Supplier prices
 - description: "Enter, post and reverse a purchase invoice."
   name: Purchase entry
+- description: "Device sync, failed jobs, e-invoice and e-way queues, licence and\
+    \ backups of the signed-in business."
+  name: Tenant health
 - description: "Shops and warehouses: name, code, address, contact and their own licences."
   name: Branches
 - description: Verify a GSTIN and fetch its registration details.
@@ -1440,6 +1443,26 @@ paths:
       summary: "Filter lists: the tenant's people and the areas of the product"
       tags:
       - Activity
+  /api/v1/admin/health:
+    get:
+      description: Needs tenancy.health.view. Read only; nothing here changes data.
+      operationId: health
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantHealthReport"
+          description: "One check per area, worst status first in 'overall'"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantHealthReport"
+          description: Missing tenancy.health.view
+      summary: The health of the business
+      tags:
+      - Tenant health
   /api/v1/admin/permissions:
     get:
       operationId: permissionCatalogue
@@ -46811,6 +46834,54 @@ components:
         version:
           type: integer
           format: int64
+    HealthCheckView:
+      type: object
+      properties:
+        code:
+          type: string
+        count:
+          type: integer
+          format: int64
+        detail:
+          type: string
+        fix:
+          $ref: "#/components/schemas/HealthFix"
+        hint:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthItem"
+        oldestAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - OK
+          - WARNING
+          - CRITICAL
+          - NOT_APPLICABLE
+          - UNKNOWN
+        title:
+          type: string
+    HealthFix:
+      type: object
+      properties:
+        label:
+          type: string
+        path:
+          type: string
+    HealthItem:
+      type: object
+      properties:
+        label:
+          type: string
+        note:
+          type: string
+        since:
+          type: string
+          format: date-time
     HealthRequest:
       type: object
       properties:
@@ -63323,6 +63394,24 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TemplateView"
+    TenantHealthReport:
+      type: object
+      properties:
+        checkedAt:
+          type: string
+          format: date-time
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthCheckView"
+        overall:
+          type: string
+          enum:
+          - OK
+          - WARNING
+          - CRITICAL
+          - NOT_APPLICABLE
+          - UNKNOWN
     TenantList:
       type: object
       properties:
