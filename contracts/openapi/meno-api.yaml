@@ -402,6 +402,9 @@ tags:
   name: Purchase returns
 - description: "What each warehouse of a branch holds, and moving stock between them."
   name: Stock locations
+- description: "Manual journal, contra, receipt and payment vouchers with narration\
+    \ templates."
+  name: Journal vouchers
 - description: "Merge a duplicate supplier, customer or retailer into another (final)."
   name: Party merge
 - description: Public service status; staff post incidents and maintenance.
@@ -773,6 +776,230 @@ paths:
       summary: "The day book: every voucher in a period"
       tags:
       - Books of account
+  /api/v1/accounting/journal:
+    get:
+      description: "Needs accounting.journal.view. kind JOURNAL, CONTRA, RECEIPT,\
+        \ PAYMENT or ALL; status POSTED, REVERSED or ALL; q matches number, narration\
+        \ or reference (2+ letters); date range."
+      operationId: listJournalVouchers
+      parameters:
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPage"
+          description: OK
+      summary: "Manual vouchers, newest first"
+      tags:
+      - Journal vouchers
+    post:
+      description: "Needs accounting.journal.manage. The body carries a client-made\
+        \ id: repeating it with the same content returns the same voucher (200), with\
+        \ other content 409 ACCOUNTING_JOURNAL_ID_REUSED. Lines are Dr / Cr amounts\
+        \ with total Dr = total Cr. A journal touches no cash or bank ledger; a contra\
+        \ is one Dr and one Cr, both cash or bank; a receipt debits cash or bank;\
+        \ a payment credits cash or bank; no customer's or supplier's own ledger.\
+        \ The date is not in the future. A locked period refuses it (422 PERIOD_LOCKED)."
+      operationId: postJournalVoucher
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JournalRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalDetail"
+          description: OK
+      summary: "Post a journal, contra, receipt or payment voucher"
+      tags:
+      - Journal vouchers
+  /api/v1/accounting/journal/options:
+    get:
+      description: "Needs accounting.journal.view. Ledgers are the chart's, without\
+        \ customers' and suppliers' own; `money` marks cash and bank ledgers."
+      operationId: getJournalOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalOptions"
+          description: OK
+      summary: "Kinds, branches, ledgers and narration templates for the voucher form"
+      tags:
+      - Journal vouchers
+  /api/v1/accounting/journal/templates:
+    get:
+      description: Needs accounting.journal.view.
+      operationId: listNarrationTemplates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JournalTemplate"
+          description: OK
+      summary: Narration templates
+      tags:
+      - Journal vouchers
+    post:
+      description: Needs accounting.journal.manage. kind may be empty (every kind).
+        409 ACCOUNTING_TEMPLATE_NAME_TAKEN.
+      operationId: addNarrationTemplate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JournalTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalTemplate"
+          description: OK
+      summary: Add a narration template
+      tags:
+      - Journal vouchers
+  /api/v1/accounting/journal/templates/{id}:
+    put:
+      description: Needs accounting.journal.manage. If-Match = the version.
+      operationId: updateNarrationTemplate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JournalTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalTemplate"
+          description: OK
+      summary: Change or switch off a narration template
+      tags:
+      - Journal vouchers
+  /api/v1/accounting/journal/{id}:
+    get:
+      description: Needs accounting.journal.view. ETag = the version.
+      operationId: getJournalVoucher
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalDetail"
+          description: OK
+      summary: One manual voucher with its lines
+      tags:
+      - Journal vouchers
+  /api/v1/accounting/journal/{id}/reverse:
+    post:
+      description: Needs accounting.journal.manage. If-Match = the version. Posts
+        the mirror voucher today; refused while the voucher's own date is in a locked
+        period.
+      operationId: reverseJournalVoucher
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JournalReverseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalDetail"
+          description: OK
+      summary: "Reverse a manual voucher, with a reason"
+      tags:
+      - Journal vouchers
   /api/v1/accounting/ledger-groups:
     post:
       operationId: addGroup
@@ -2672,6 +2899,7 @@ paths:
           - CHEQUE
           - RATE_NOTE
           - PERIOD_LOCK
+          - JOURNAL
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -2933,6 +3161,7 @@ paths:
           - CHEQUE
           - RATE_NOTE
           - PERIOD_LOCK
+          - JOURNAL
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -51804,6 +52033,195 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    JournalBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    JournalDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalLine"
+        reverseReason:
+          type: string
+        voucher:
+          $ref: "#/components/schemas/JournalSummary"
+    JournalLedger:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        money:
+          type: boolean
+        name:
+          type: string
+    JournalLine:
+      type: object
+      properties:
+        credit:
+          type: string
+        debit:
+          type: string
+        ledgerId:
+          type: string
+          format: uuid
+        ledgerName:
+          type: string
+    JournalLineRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+        ledgerId:
+          type: string
+          format: uuid
+        side:
+          type: string
+    JournalOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalBranch"
+        kinds:
+          type: array
+          items:
+            type: string
+        ledgers:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalLedger"
+        linesMax:
+          type: integer
+          format: int32
+        narrationMax:
+          type: integer
+          format: int32
+        referenceMax:
+          type: integer
+          format: int32
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalTemplate"
+    JournalPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    JournalRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalLineRequest"
+        narration:
+          type: string
+        reference:
+          type: string
+    JournalReverseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    JournalSummary:
+      type: object
+      properties:
+        amount:
+          type: string
+        branchName:
+          type: string
+        date:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        lines:
+          type: integer
+          format: int32
+        narration:
+          type: string
+        reference:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    JournalTemplate:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        text:
+          type: string
+        version:
+          type: integer
+          format: int64
+    JournalTemplateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        kind:
+          type: string
+        name:
+          type: string
+        text:
           type: string
     KindOption:
       type: object

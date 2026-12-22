@@ -5637,6 +5637,75 @@ const lockHandlers = [
   })),
 ];
 
+// ---- journal vouchers (ACX-01): in-memory vouchers, ledgers and templates.
+type MockJournal = { id: string; kind: string; docNo: string; date: string; narration: string; reference?: string; amount: string; status: string; reverseReason?: string; version: number; lines: { ledgerId: string; side: string; amount: string }[] };
+const JL = { cash: "00000000-0000-4000-8000-0000000000b1", bank: "00000000-0000-4000-8000-0000000000b2", rent: "00000000-0000-4000-8000-0000000000b3", capital: "00000000-0000-4000-8000-0000000000b4" };
+const JOURNAL_LEDGERS = [{ id: JL.cash, code: "CASH", name: "Cash", kind: "ASSET", money: true }, { id: JL.bank, code: "BANK_DEFAULT", name: "Bank Account", kind: "ASSET", money: true }, { id: JL.rent, code: "RENT", name: "Rent", kind: "EXPENSE", money: false }, { id: JL.capital, code: "CAPITAL", name: "Capital", kind: "EQUITY", money: false }];
+const journalState: { vouchers: MockJournal[]; templates: { id: string; kind?: string; name: string; text: string; active: boolean; version: number }[] } = { vouchers: [], templates: [] };
+const journalPrefix: Record<string, string> = { JOURNAL: "JNL", CONTRA: "CTR", RECEIPT: "RVC", PAYMENT: "PVC" };
+const journalSummary = (v: MockJournal) => ({ id: v.id, kind: v.kind, docNo: v.docNo, date: v.date, branchName: "Main shop", narration: v.narration, reference: v.reference, amount: v.amount, lines: v.lines.length, status: v.status, version: v.version });
+const journalDetail = (v: MockJournal) => ({ voucher: journalSummary(v), reverseReason: v.reverseReason, lines: v.lines.map((l) => ({ ledgerId: l.ledgerId, ledgerName: JOURNAL_LEDGERS.find((x) => x.id === l.ledgerId)?.name ?? "", debit: l.side === "DR" ? l.amount : undefined, credit: l.side === "CR" ? l.amount : undefined })) });
+const journalHandlers = [
+  http.get(`${API}/accounting/journal/options`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.journal.view") ? HttpResponse.json({ kinds: ["JOURNAL", "CONTRA", "RECEIPT", "PAYMENT"], branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop" }], ledgers: JOURNAL_LEDGERS, templates: journalState.templates.filter((t) => t.active), linesMax: 200, narrationMax: 200, referenceMax: 60 }) : denied()))),
+  http.get(`${API}/accounting/journal/templates`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.journal.view") ? HttpResponse.json(journalState.templates) : denied()))),
+  http.post(`${API}/accounting/journal/templates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.manage")) return denied();
+    const b = (await request.json()) as { kind?: string; name?: string; text?: string };
+    if (!b.name?.trim()) return invalid("ACCOUNTING_TEMPLATE_NAME_INVALID", "Enter a name of up to 60 characters.");
+    if (!b.text?.trim()) return invalid("ACCOUNTING_TEMPLATE_TEXT_INVALID", "Write the narration, up to 200 characters, on one line.");
+    if (journalState.templates.some((t) => t.name.toLowerCase() === b.name?.trim().toLowerCase())) return problem(409, "ACCOUNTING_TEMPLATE_NAME_TAKEN", "There is already a template with this name.");
+    const t = { id: newId(), kind: b.kind, name: b.name.trim(), text: b.text.trim(), active: true, version: 0 };
+    journalState.templates.push(t);
+    return HttpResponse.json(t, { status: 201 });
+  })),
+  http.put(`${API}/accounting/journal/templates/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.manage")) return denied();
+    const t = journalState.templates.find((x) => x.id === params.id);
+    if (!t) return problem(404, "ACCOUNTING_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const b = (await request.json()) as { kind?: string; name?: string; text?: string; active?: boolean };
+    Object.assign(t, { kind: b.kind, name: b.name ?? t.name, text: b.text ?? t.text, active: b.active ?? t.active, version: t.version + 1 });
+    return HttpResponse.json(t);
+  })),
+  http.get(`${API}/accounting/journal`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").toLowerCase();
+    if (q && q.length < 2) return invalid("ACCOUNTING_JOURNAL_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = journalState.vouchers.filter((v) => (!p.get("kind") || p.get("kind") === "ALL" || v.kind === p.get("kind")) && (!p.get("status") || p.get("status") === "ALL" || v.status === p.get("status")) && (!q || `${v.docNo} ${v.narration} ${v.reference ?? ""}`.toLowerCase().includes(q))).map(journalSummary);
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/accounting/journal`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.manage")) return denied();
+    const b = (await request.json()) as { id?: string; kind?: string; date?: string; narration?: string; reference?: string; lines?: { ledgerId: string; side: string; amount: string }[] };
+    const earlier = journalState.vouchers.find((v) => v.id === b.id);
+    if (earlier) return HttpResponse.json(journalDetail(earlier));
+    if (!b.narration?.trim()) return invalid("ACCOUNTING_NARRATION_INVALID", "Write a narration of up to 200 characters, on one line.");
+    const lines = b.lines ?? [];
+    const dr = lines.filter((l) => l.side === "DR").reduce((s, l) => s + Number(l.amount), 0);
+    const cr = lines.filter((l) => l.side === "CR").reduce((s, l) => s + Number(l.amount), 0);
+    if (lines.length < 2) return invalid("ACCOUNTING_JOURNAL_LINES_INVALID", "A voucher has 2 to 200 lines.");
+    if (Math.abs(dr - cr) > 0.001) return problem(422, "ACCOUNTING_JOURNAL_UNBALANCED", `Debits ${dr.toFixed(2)} and credits ${cr.toFixed(2)} must be equal.`);
+    const v: MockJournal = { id: b.id ?? newId(), kind: b.kind ?? "JOURNAL", docNo: `${journalPrefix[b.kind ?? "JOURNAL"] ?? "JNL"}/26-27/${String(journalState.vouchers.length + 1).padStart(5, "0")}`, date: b.date ?? "2026-12-23", narration: b.narration.trim(), reference: b.reference, amount: dr.toFixed(2), status: "POSTED", version: 0, lines };
+    journalState.vouchers.unshift(v);
+    return HttpResponse.json(journalDetail(v), { status: 201 });
+  })),
+  http.get(`${API}/accounting/journal/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.journal.view")) return denied();
+    const v = journalState.vouchers.find((x) => x.id === params.id);
+    return v ? HttpResponse.json(journalDetail(v)) : problem(404, "ACCOUNTING_JOURNAL_NOT_FOUND", "This voucher doesn't exist.");
+  })),
+  http.post(`${API}/accounting/journal/:id/reverse`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.manage")) return denied();
+    const v = journalState.vouchers.find((x) => x.id === params.id);
+    if (!v) return problem(404, "ACCOUNTING_JOURNAL_NOT_FOUND", "This voucher doesn't exist.");
+    if (v.status !== "POSTED") return problem(409, "ACCOUNTING_JOURNAL_ALREADY_REVERSED", "This voucher is already reversed.");
+    const b = (await request.json()) as { reason?: string };
+    if (!b.reason?.trim()) return invalid("ACCOUNTING_REVERSAL_REASON", "Say why it is reversed, in up to 200 characters.");
+    Object.assign(v, { status: "REVERSED", reverseReason: b.reason.trim(), version: v.version + 1 });
+    return HttpResponse.json(journalDetail(v));
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15064,6 +15133,7 @@ export const builtHandlers = [
   ...chequeHandlers,
   ...rateNoteHandlers,
   ...lockHandlers,
+  ...journalHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,
