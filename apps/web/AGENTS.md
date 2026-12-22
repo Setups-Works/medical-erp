@@ -363,3 +363,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Wholesale dashboard, listed twice (DSH-03)
 `/dashboard/wholesale` appears in PAGES.md under both B (Dashboards) and I (Wholesale & distribution): one route, one screen (`features/sales/components/WholesaleDashboardScreen.tsx`, built in #446 / #448). The Hub tracks them as two pages (BE #1274 / FE #1275 and BE #1455 / FE #1457); pick one with `npm run agent-task -- page "I.|/dashboard/wholesale"`.
+
+## Bulk billing (WHS-03)
+`/wholesale/billing` renders `NewSalesInvoiceScreen` with `wholesale`: the same form and API (`POST /api/v1/sales/invoices`, `saleType` WHOLESALE, A4 by default), a wholesale heading and default. The buyer's and the seller's drug licence numbers are taken from the party licence and the branch and printed by the invoice sheet / print view (`buyerDl`, `sellerDl`). Not built: a bulk run that makes many invoices at once from orders (use Pending orders -> Invoice what is ready), e-invoice and dispatch fields on the invoice.
