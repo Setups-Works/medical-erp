@@ -232,6 +232,27 @@ class WholesaleInvoiceIntegrationTest {
         assertThat((String) JsonPath.read(made, "$.signedQr")).isNotBlank();
         call(post(WH + "/" + id + "/einvoice"), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EINVOICE_ALREADY_MADE"));
         get(o.bearer(), WH + "/" + id).andExpect(jsonPath("$.einvoice.irn").value((String) JsonPath.read(made, "$.irn")));
+        // E-invoice management: the list by state, the summary and the bulk call.
+        String E = "/api/v1/gst/e-invoices";
+        get(o.bearer(), E + "?status=MADE").andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].status").value("MADE")).andExpect(jsonPath("$.summary.made").value(1)).andExpect(jsonPath("$.summary.pending").value(0))
+                .andExpect(jsonPath("$.summary.enabled").value(true)).andExpect(jsonPath("$.summary.applicable").value(true)).andExpect(jsonPath("$.summary.thresholdCrore").value(5));
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update stock_balance set qty = 10 where batch_id = ?", s.amoxBatch()));
+        String second = postedInvoice(o, s, "");
+        get(o.bearer(), E + "?status=PENDING").andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(second)).andExpect(jsonPath("$.summary.pending").value(1));
+        get(o.bearer(), E).andExpect(jsonPath("$.totalItems").value(2));
+        get(o.bearer(), E + "?status=NOPE").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("EINVOICE_STATUS_INVALID"));
+        get(o.bearer(), E + "?q=a").andExpect(status().isBadRequest());
+        get(o.bearer(), E + "?from=2026-12-31&to=2026-01-01").andExpect(status().isBadRequest());
+        call(post(E + "/generate").contentType(JSON).content("{\"invoiceIds\":[]}"), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("EINVOICE_BULK_SIZE_INVALID"));
+        call(post(E + "/generate").contentType(JSON).content("{\"invoiceIds\":[\"%s\",\"%s\"]}".formatted(id, second)), o).andExpect(status().isOk()).andExpect(jsonPath("$.made").value(1)).andExpect(jsonPath("$.failed").value(1))
+                .andExpect(jsonPath("$.results[?(@.invoiceId=='%s')].code".formatted(id)).value("EINVOICE_ALREADY_MADE")).andExpect(jsonPath("$.results[?(@.invoiceId=='%s')].ok".formatted(second)).value(true));
+        get(o.bearer(), E + "?status=PENDING").andExpect(jsonPath("$.totalItems").value(0));
+        String viewer = staff(o, "ACCOUNTANT", s.branch());
+        get(viewer, E).andExpect(status().isOk());
+        mvc.perform(post(E + "/generate").header("Authorization", viewer).contentType(JSON).content("{\"invoiceIds\":[\"%s\"]}".formatted(second))).andExpect(status().isOk());
+        SignedUp other = CrossTenantSupport.signUp(mvc, "wh-einv-other", "items-terms");
+        get(other.bearer(), E).andExpect(jsonPath("$.totalItems").value(0));
+        mvc.perform(post(E + "/generate").header("Authorization", staff(o, "BILLING_OPERATOR", s.branch())).contentType(JSON).content("{\"invoiceIds\":[\"%s\"]}".formatted(second))).andExpect(status().isForbidden());
         // A customer without a GSTIN gets none.
         UUID walkIn = party(o, "RETAILER", "Delta Medicals", true);
         String plain = call(post(INV).contentType(JSON).content(invoiceBody(s, "").replace(s.customer().toString(), walkIn.toString()).replace("\"qty\":\"5\"", "\"qty\":\"0.5\"").replace("\"qty\":\"1\"", "\"qty\":\"0.5\"")), o).andReturn().getResponse().getContentAsString();

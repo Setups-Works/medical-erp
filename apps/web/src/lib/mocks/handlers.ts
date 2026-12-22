@@ -5141,6 +5141,38 @@ const distributorPricingHandlers = [
   })),
 ];
 
+// ---- e-invoice management (WHS-06 / GST-06): two fixed invoices, one pending and one made; bulk makes the pending one.
+const eInvoiceRows = [
+  { id: "00000000-0000-4000-8000-0000000000d1", docNo: "INV/26-27/000001", docDate: "2026-12-20", customerName: "Gamma Medicals", buyerGstin: "33ABCDE1234F1Z5", grandTotal: "840.00", status: "PENDING" as string, irn: undefined as string | undefined },
+  { id: "00000000-0000-4000-8000-0000000000d2", docNo: "INV/26-27/000002", docDate: "2026-12-21", customerName: "Delta Medicals", buyerGstin: "33ABCDE1234F1Z5", grandTotal: "1200.00", status: "MADE", irn: "b".repeat(64) },
+];
+const eInvoiceHandlers = [
+  http.get(`${API}/gst/e-invoices`, withAuth(({ user, request }) => {
+    const perms = permissionsOf(user);
+    if (!perms.includes("sales.invoice.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    if (status && !["PENDING", "MADE", "NOT_REGISTERED", "ALL"].includes(status)) return invalid("EINVOICE_STATUS_INVALID", "Status must be PENDING, MADE, NOT_REGISTERED or ALL.");
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("EINVOICE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = eInvoiceRows.filter((r) => (!status || status === "ALL" || r.status === status) && (!q || `${r.docNo} ${r.customerName}`.toLowerCase().includes(q)));
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { pending: eInvoiceRows.filter((r) => r.status === "PENDING").length, made: eInvoiceRows.filter((r) => r.status === "MADE").length, notRegistered: 0, enabled: true, applicable: true, provider: "TEST", thresholdCrore: 5, turnoverCrore: 12, canMake: perms.includes("sales.invoice.einvoice") } });
+  })),
+  http.post(`${API}/gst/e-invoices/generate`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.invoice.einvoice")) return denied();
+    const b = (await request.json()) as { invoiceIds?: string[] };
+    if (!b.invoiceIds?.length) return invalid("EINVOICE_BULK_SIZE_INVALID", "Choose 1 to 50 invoices.");
+    const results = b.invoiceIds.map((id) => {
+      const r = eInvoiceRows.find((x) => x.id === id);
+      if (!r || r.status === "MADE") return { invoiceId: id, ok: false, code: "EINVOICE_ALREADY_MADE", message: "This invoice already has an IRN." };
+      r.status = "MADE";
+      r.irn = "c".repeat(64);
+      return { invoiceId: id, ok: true, irn: r.irn };
+    });
+    return HttpResponse.json({ results, made: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -13810,6 +13842,7 @@ export const builtHandlers = [
   ...shiftHandlers,
   ...wholesaleInvoiceHandlers,
   ...distributorPricingHandlers,
+  ...eInvoiceHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,

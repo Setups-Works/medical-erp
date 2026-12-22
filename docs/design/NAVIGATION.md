@@ -120,7 +120,7 @@ Rules:
 | Reports | Audit Report | /reports/audit | B | PLT-12 |  |  | `audit.log.view` |
 | GST & Compliance | GST Summary | /gst | B | ACX-09, RPT-08 |  | `G T` |  |
 | GST & Compliance | GSTR Preparation | /gst/gstr-1 | B | GST-03, GST-04, GST-11 |  |  |  |
-| GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  |  |
+| GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  | `sales.invoice.view` |
 | GST & Compliance | Input Tax Credit | /gst/itc | B | GST-10, GST-05 |  |  |  |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
 | GST & Compliance | Restricted Alerts | /compliance/alerts | R | CMP-09 |  |  | `compliance.alerts.view` |
