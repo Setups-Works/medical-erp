@@ -422,7 +422,7 @@ ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "purchase.indent.vi
 
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "party.registration.view", "party.registration.manage"];
 
-ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "approval.request.view", "approval.request.decide", "approval.rule.manage", "approval.discount.request"];
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "approval.request.view", "approval.request.decide", "approval.rule.manage", "approval.discount.request", "approval.credit.request"];
 
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "inventory.voucher.view", "inventory.voucher.manage"];
 

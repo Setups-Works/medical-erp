@@ -10,13 +10,14 @@ import { problemMessage } from "@/lib/problem";
 import { CREDIT_PAGE_SIZE, useCreditList } from "../queries";
 import { ALL, CREDIT_MANAGE, CREDIT_OVERRIDE, CREDIT_VIEW, STATUS_ORDER, ageText, daysText, parseStatus, statusBadge } from "../utils";
 import { CreditHistorySheet } from "./CreditHistorySheet";
+import { CreditOverrideAskSheet } from "./CreditOverrideAskSheet";
 import { CreditOverrideDialog } from "./CreditOverrideDialog";
 import { CreditTermsSheet } from "./CreditTermsSheet";
 import { UtilisationBar } from "./UtilisationBar";
 
 const ZONE = "Asia/Kolkata";
 
-type Panel = { kind: "terms" | "override" | "history"; row: CreditListRow } | null;
+type Panel = { kind: "terms" | "override" | "history" | "ask"; row: CreditListRow } | null;
 
 /**
  * Customer credit limit (/wholesale/credit, PTY-07): every customer and retailer with their limit, credit days, what they owe
@@ -39,6 +40,7 @@ export function CreditLimitScreen() {
   const denied = (ready && !permissions.has(CREDIT_VIEW)) || (list.isError && isApiError(list.error) && list.error.status === 403);
   const canManage = ready && permissions.has(CREDIT_MANAGE);
   const canOverride = ready && permissions.has(CREDIT_OVERRIDE);
+  const canAsk = ready && !canOverride && permissions.has("approval.credit.request");
   const header = { eyebrow: "Wholesale", title: "Customer credit limit", description: "What each customer may owe, what they owe now and how much credit is left." };
 
   if (denied) {
@@ -75,6 +77,11 @@ export function CreditLimitScreen() {
       {canOverride && (r.creditLimit != null || r.status === "OVERDUE" || r.maxOpenBills != null || r.maxBillAgeDays != null) && (
         <Button variant="outline" size="sm" onClick={() => setPanel({ kind: "override", row: r })} data-testid={`credit-override-${r.code ?? r.id}`} aria-label={`Override the limit of ${r.name}`}>
           Override
+        </Button>
+      )}
+      {canAsk && (r.creditLimit != null || r.status === "OVERDUE" || r.maxOpenBills != null || r.maxBillAgeDays != null) && (
+        <Button variant="outline" size="sm" onClick={() => setPanel({ kind: "ask", row: r })} data-testid={`credit-ask-${r.code ?? r.id}`} aria-label={`Ask a manager to override the limit of ${r.name}`}>
+          Ask a manager
         </Button>
       )}
       <Button variant="ghost" size="sm" onClick={() => setPanel({ kind: "history", row: r })} data-testid={`credit-history-${r.code ?? r.id}`} aria-label={`History of ${r.name}`}>
@@ -188,6 +195,7 @@ export function CreditLimitScreen() {
       </ReportPage>
       <CreditTermsSheet row={panel?.kind === "terms" ? panel.row : null} open={panel?.kind === "terms"} onOpenChange={(o) => !o && setPanel(null)} />
       <CreditOverrideDialog row={panel?.kind === "override" ? panel.row : null} limits={list.data?.limits} open={panel?.kind === "override"} onOpenChange={(o) => !o && setPanel(null)} />
+      <CreditOverrideAskSheet row={panel?.kind === "ask" ? panel.row : null} onClose={() => setPanel(null)} />
       <CreditHistorySheet row={panel?.kind === "history" ? panel.row : null} open={panel?.kind === "history"} onOpenChange={(o) => !o && setPanel(null)} />
     </>
   );

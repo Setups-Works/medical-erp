@@ -7809,6 +7809,59 @@ paths:
       summary: "Who changed a customer's credit terms, and overrides"
       tags:
       - Credit limit
+  /api/v1/credit/customers/{id}/override-requests:
+    post:
+      description: Needs approval.credit.request. The request shows in the approval
+        inbox; approving it there grants the override (PLT-19). One waiting request
+        per customer.
+      operationId: askCustomerCreditOverride
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditOverrideAskRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverrideAsk"
+          description: Asked; the request id
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverrideAsk"
+          description: "PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID, PARTY_CREDIT_REASON_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverrideAsk"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverrideAsk"
+          description: PARTY_CUSTOMER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverrideAsk"
+          description: "PARTY_CREDIT_OVERRIDE_REQUESTED, PARTY_MERGED"
+      summary: Ask a manager to let one bill go above the credit limit
+      tags:
+      - Credit limit
   /api/v1/credit/customers/{id}/overrides:
     get:
       description: "Includes used, revoked and expired ones. An override past its\
@@ -45846,6 +45899,19 @@ components:
         validUntil:
           type: string
           format: date-time
+    CreditOverrideAsk:
+      type: object
+      properties:
+        requestId:
+          type: string
+          format: uuid
+    CreditOverrideAskRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+        note:
+          type: string
     CreditOverrideRequest:
       type: object
       properties:

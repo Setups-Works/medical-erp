@@ -100,6 +100,27 @@ public class ApprovalStore {
         return id;
     }
 
+    public UUID insertFor(UUID tenantId, String type, UUID entityId, UUID subjectId, String entityNo, UUID branchId, BigDecimal amount, String summary, UUID by, Instant now) {
+        UUID id = insert(tenantId, type, entityId, entityNo, branchId, amount, summary, by, now);
+        jdbc.update("update approval_request set subject_id = :s where tenant_id = :t and id = :id", new MapSqlParameterSource("t", tenantId).addValue("id", id).addValue("s", subjectId));
+        return id;
+    }
+
+    public Optional<UUID> subjectOf(UUID tenantId, UUID id) {
+        return jdbc.query("select subject_id from approval_request where tenant_id = :t and id = :id and subject_id is not null", new MapSqlParameterSource("t", tenantId).addValue("id", id), (rs, n) -> rs.getObject(1, UUID.class)).stream().findFirst();
+    }
+
+    public boolean pendingFor(UUID tenantId, String type, UUID subjectId) {
+        Boolean b = jdbc.queryForObject("select exists (select 1 from approval_request where tenant_id = :t and approval_type = :type and subject_id = :s and status = 'PENDING')",
+                new MapSqlParameterSource("t", tenantId).addValue("type", type).addValue("s", subjectId), Boolean.class);
+        return Boolean.TRUE.equals(b);
+    }
+
+    /** The waiting request of an entity, if any. */
+    public Optional<Request> pending(UUID tenantId, String type, UUID entityId) {
+        return live(tenantId, type, entityId).filter(r -> "PENDING".equals(r.status()));
+    }
+
     public Optional<Request> find(UUID tenantId, UUID id, boolean forUpdate) {
         return jdbc.query(REQUEST + " and r.id = :id" + (forUpdate ? " for update of r" : ""),
                 new MapSqlParameterSource("t", tenantId).addValue("id", id), (rs, n) -> row(rs)).stream().findFirst();
