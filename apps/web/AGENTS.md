@@ -438,3 +438,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Stock requests (CRM-11)
 `/crm/stock-requests` is `features/stockRequests/components/StockRequestsScreen.tsx` (list, filters, Check now, Collected, Cancel with a reason) and `NewStockRequestSheet` (customer, medicine, quantity; one client-made id per form). Zod in `packages/validation/src/stockRequest.ts`.
+
+## SMS integration (NTF-04)
+`/admin/integrations/sms` is `features/sms/components/SmsScreen.tsx` (DLT registration card, registered templates, recent messages, last-error and no-provider notices), `SmsTemplateSheet` (register or change a template) and `SmsTestSheet` (send a test). Zod in `packages/validation/src/sms.ts`.

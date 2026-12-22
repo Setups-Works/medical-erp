@@ -22,7 +22,7 @@ import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.identity.api.BranchAccess;
 import com.setupsworks.meno.modules.inventory.api.ReorderFacts;
-import com.setupsworks.meno.modules.notification.api.SmsSender;
+import com.setupsworks.meno.modules.notification.api.TenantSms;
 import com.setupsworks.meno.modules.notification.api.WhatsAppSender;
 import com.setupsworks.meno.modules.party.api.CustomerLookup;
 import com.setupsworks.meno.modules.party.api.PartyContact;
@@ -85,6 +85,9 @@ public class StockRequestService {
     public record NewRequest(UUID id, UUID branchId, UUID customerId, UUID itemId, String qty, String note) {
     }
 
+    /** The registered template purpose (notification module list sms_purpose) and the DLT variable length (meno.sms.dlt.variable-max default). */
+    private static final String SMS_PURPOSE = "STOCK_AVAILABLE";
+    private static final int SMS_VARIABLE_MAX = 30;
     private static final String VIEW = "crm.stockrequest.view";
     private static final String MANAGE = "crm.stockrequest.manage";
     private static final Pattern QTY = Pattern.compile("^\\d{1,7}(\\.\\d{1,3})?$");
@@ -98,14 +101,14 @@ public class StockRequestService {
     private final BranchDirectory branches;
     private final BranchAccess access;
     private final WhatsAppSender whatsapp;
-    private final SmsSender sms;
+    private final TenantSms sms;
     private final Properties properties;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    StockRequestService(StockRequestStore store, ReorderFacts stock, CustomerLookup customers, PartyContact contacts, BranchDirectory branches, BranchAccess access, WhatsAppSender whatsapp, SmsSender sms, Properties properties,
+    StockRequestService(StockRequestStore store, ReorderFacts stock, CustomerLookup customers, PartyContact contacts, BranchDirectory branches, BranchAccess access, WhatsAppSender whatsapp, TenantSms sms, Properties properties,
             PermissionChecker permissions, AuditRecorder audit, PlatformTransactionManager txm, Clock clock) {
         this.store = store;
         this.stock = stock;
@@ -286,14 +289,19 @@ public class StockRequestService {
                 whatsapp.send(new WhatsAppSender.OutgoingWhatsApp(to, properties.whatsappTemplate(), List.of(contact.name(), r.itemName(), r.branchName()), text));
                 return new String[] { "WHATSAPP", "SENT" };
             }
-            if (sms.enabled()) {
-                sms.send(new SmsSender.OutgoingSms(to, text));
-                return new String[] { "SMS", "SENT" };
+            // SMS goes only through the business's registered DLT template for this purpose (NTF-04); two values: the medicine and the branch, each cut to the DLT variable length.
+            if (sms.ready(SMS_PURPOSE)) {
+                var result = sms.send(SMS_PURPOSE, to, List.of(fit(r.itemName()), fit(r.branchName())));
+                return new String[] { "SMS", result.sent() ? "SENT" : "FAILED" };
             }
         } catch (RuntimeException e) {
             return new String[] { contact.whatsappOptIn() && whatsapp.enabled() ? "WHATSAPP" : "SMS", "FAILED" };
         }
         return new String[] { "NONE", "NOT_SENT" };
+    }
+
+    private static String fit(String s) {
+        return s.length() <= SMS_VARIABLE_MAX ? s : s.substring(0, SMS_VARIABLE_MAX).strip();
     }
 
     private BigDecimal onHand(UUID tenantId, UUID branchId, UUID itemId) {

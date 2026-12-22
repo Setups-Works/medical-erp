@@ -147,6 +147,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Login History","route":"/admin/login-history","edition":"B","features":["ADM-05"],"permission":"audit.log.view","live":true},
   {"group":"Administration","label":"Data Health","route":"/admin/data-health","edition":"B","features":["ADM-14"],"permission":"audit.datahealth.view","live":true},
   {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"live":false},
+  {"group":"Administration","label":"SMS Integration","route":"/admin/integrations/sms","edition":"B","features":["NTF-04"],"permission":"notification.sms.view","live":true},
   {"group":"Administration","label":"Subscriptions","route":"/admin/subscription","edition":"B","features":["PLT-14"],"permission":"subscription.plan.view","live":true},
   {"group":"Administration","label":"Tenant Health","route":"/admin/health","edition":"B","features":["PLT-40"],"permission":"tenancy.health.view","live":true},
 ];
