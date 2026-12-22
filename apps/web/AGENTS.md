@@ -480,3 +480,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Security centre (SEC-12, SEC-13)
 `/admin/security-center` is `features/securityCentre/components/SecurityCentreScreen.tsx`: score and recommendations, passkey coverage and administrators, your passkeys (browser WebAuthn through `features/platform/webauthn.ts`), the login-protection policy, live sessions and devices, and the risky-event log. The sign-in screen answers `AUTH_STEP_UP_REQUIRED` by asking the browser's passkey and posting `/api/v1/auth/step-up` (`useStepUpLogin`).
+
+## Fraud alerts (SEC-05)
+`/reports/fraud-alerts` is `features/fraudAlerts/components/FraudAlertsScreen.tsx`: tabs Alerts (status and rule filters, Check now, a case sheet with notes and Start review / Dismiss / Confirm, each needing a note) and Rules (on or off, threshold, look-back days, business hours).

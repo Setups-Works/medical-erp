@@ -111,6 +111,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Reports","label":"Customer-wise Sales","route":"/reports/sales/customers","edition":"B","features":["RPT-02","ANX-03"],"permission":"reporting.salesregister.view","live":true},
   {"group":"Reports","label":"Manufacturer-wise Reports","route":"/reports/manufacturers","edition":"B","features":["RPT-20"],"permission":"reporting.manufacturer.view","live":true},
   {"group":"Reports","label":"Staff Performance","route":"/reports/staff-performance","edition":"B","features":["ANX-08"],"permission":"reporting.staff.view","live":true},
+  {"group":"Reports","label":"Fraud Alerts","route":"/reports/fraud-alerts","edition":"B","features":["SEC-05"],"permission":"reporting.fraud.view","live":true},
   {"group":"Reports","label":"Salesman Report","route":"/reports/salesmen","edition":"W","features":["WHS-09"],"permission":"reporting.salesman.view","live":true},
   {"group":"Reports","label":"Outstanding Report","route":"/reports/outstanding","edition":"B","features":["RPT-07","RPT-17"],"permission":"party.outstanding.view","live":true},
   {"group":"Reports","label":"Purchase Reports","route":"/reports/purchase","edition":"B","features":["RPT-03"],"permission":"reporting.purchase.view","live":true},

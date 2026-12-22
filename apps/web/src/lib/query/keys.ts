@@ -403,6 +403,7 @@ export const keys = {
   },
   patientHistory: { all: ["patient-history"] as const, one: (id: string, purpose: string, page: number) => ["patient-history", id, purpose, page] as const },
   licenceRegister: { all: ["licence-register"] as const, own: (status: string) => ["licence-register", "own", status] as const, parties: (filter: Record<string, string | undefined>, page: number) => ["licence-register", "parties", filter, page] as const },
+  fraudAlerts: { all: ["fraud-alerts"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["fraud-alerts", "list", filter, page] as const, one: (id: string) => ["fraud-alerts", "one", id] as const, rules: ["fraud-alerts", "rules"] as const },
   securityCentre: { all: ["security-centre"] as const, centre: ["security-centre", "centre"] as const, passkeys: ["security-centre", "passkeys"] as const, events: (page: number) => ["security-centre", "events", page] as const },
   ownerDigest: { all: ["owner-digest"] as const, settings: ["owner-digest", "settings"] as const, preview: ["owner-digest", "preview"] as const, runs: (page: number) => ["owner-digest", "runs", page] as const },
   whatsappUsage: { all: ["whatsapp-usage"] as const, summary: (month: string) => ["whatsapp-usage", "summary", month] as const, templates: ["whatsapp-usage", "templates"] as const, rates: ["whatsapp-usage", "rates"] as const, messages: (month: string, status: string, page: number) => ["whatsapp-usage", "messages", month, status, page] as const },
