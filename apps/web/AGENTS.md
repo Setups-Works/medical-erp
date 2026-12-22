@@ -390,3 +390,6 @@ In `features/delivery-challans`: `ChallanCasesSection` (in the challan drawer: t
 
 ## E-way bills (WHS-07)
 `/gst/eway-bills` is `features/ewayBills/components/EwayBillsScreen.tsx`: tabs To prepare / Prepared / Generated / Cancelled / All with counts, search and date filters; one `EwayDialog` for prepare (Part B prefilled from the invoice's dispatch details), change transport, record the portal's number and cancel (all send the version seen); a ticked selection downloads the portal's bulk-upload JSON. Rules mirror the API in `packages/validation/src/ewayBill.ts`. Needs `sales.eway.view`; changes and the download need `sales.eway.manage`. The screen says plainly that the person generates the bill on the portal.
+
+## Replacements (RET-07)
+`/returns/replacements` is `features/replacements/components/ReplacementsScreen.tsx`: tabs Open / Fulfilled / Cancelled / All with counts and units still owed, search and date filters; `NewReplacementDialog` (customer, then a quantity per returned line, capped at what is left); `ReplacementDrawer` (lines, supplies, record supply on an invoice with replacement-marked lines, cancel). Rules mirror the API in `packages/validation/src/replacement.ts`. Needs `returns.replacement.view`; changes need `returns.replacement.manage`.

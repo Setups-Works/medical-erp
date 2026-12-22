@@ -424,3 +424,4 @@ ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.shift.view",
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.invoice.dispatch", "sales.invoice.einvoice"];
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "pricing.rule.view", "pricing.rule.manage"];
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.eway.view", "sales.eway.manage"];
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "returns.replacement.view", "returns.replacement.manage"];
