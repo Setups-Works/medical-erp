@@ -40,12 +40,16 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         {...aria}
         className={cn(
           controlClass,
-          "flex h-9 items-center justify-between gap-2 px-3 text-left text-[14px] pointer-coarse:h-10 data-[placeholder]:text-ink-4",
+          // Browsers match :read-only on every button, so undo controlClass's read-only grey; disabled still greys.
+          "flex h-9 items-center justify-between gap-2 px-3 text-left text-[14px] read-only:bg-raised disabled:bg-sunken pointer-coarse:h-10 data-[placeholder]:text-ink-4",
           className,
         )}
       >
-        <SelectPrimitive.Value placeholder={placeholder} />
-        <SelectPrimitive.Icon>
+        {/* Radix ignores className on Value, so the one-line cut lives on a wrapper; the title keeps the full name readable. */}
+        <span className="min-w-0 flex-1 truncate" title={options.find((o) => o.value === value)?.label}>
+          <SelectPrimitive.Value placeholder={placeholder} />
+        </span>
+        <SelectPrimitive.Icon className="shrink-0">
           <ChevronDown className="size-4 text-ink-3" aria-hidden />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
@@ -53,7 +57,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         <SelectPrimitive.Content
           position="popper"
           sideOffset={6}
-          className="z-50 max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-tile bg-raised shadow-pop"
+          className="z-50 max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-tile bg-raised shadow-pop"
         >
           <SelectPrimitive.Viewport className="p-1">
             {options.map((o) => (

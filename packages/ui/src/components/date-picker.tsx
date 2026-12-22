@@ -79,7 +79,8 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
           type="button"
           disabled={disabled}
           {...aria}
-          className={cn(controlClass, "flex h-9 items-center gap-2 px-3 text-left text-[14px] pointer-coarse:h-10")}
+          // read-only:bg-raised for the same reason as Select: a button always matches :read-only.
+          className={cn(controlClass, "flex h-9 items-center gap-2 px-3 text-left text-[14px] read-only:bg-raised disabled:bg-sunken pointer-coarse:h-10")}
         >
           <CalendarDays className="size-4 text-ink-3" aria-hidden />
           {selected ? <span className="tabular-nums">{format(selected, "dd MMM yyyy")}</span> : <span className="text-ink-4">{placeholder}</span>}

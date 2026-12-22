@@ -5,14 +5,14 @@ import { signUpThroughForm } from "./fixtures";
  * /onboarding/devices (AUT-11) on the MSW mocks: register, duplicate name, rename, retire, and the browser scan test.
  * Branches are seeded because the branch step is its own page. Fake data only.
  */
-async function seedBranches(page: Page) {
-  await page.evaluate(() => {
+async function seedBranches(page: Page, name = "Main shop") {
+  await page.evaluate((name) => {
     const key = "meno.mock-db.v1";
     const s = JSON.parse(sessionStorage.getItem(key) ?? "{}");
     const tenant = s.tenants[s.users[0].tenantId];
-    tenant.branches = [{ id: crypto.randomUUID(), headOffice: true, details: { name: "Main shop", code: "HO" } }];
+    tenant.branches = [{ id: crypto.randomUUID(), headOffice: true, details: { name, code: "HO" } }];
     sessionStorage.setItem(key, JSON.stringify(s));
-  });
+  }, name);
 }
 
 test.describe("devices step", () => {
@@ -68,5 +68,30 @@ test.describe("devices step", () => {
     await page.keyboard.type("8901234567890", { delay: 0 });
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("scan-result")).toHaveText("Works");
+  });
+
+  test("a long branch name stays on one line in the select, which looks enabled", async ({ page }) => {
+    const longName = "SAMPLE HERBAL AND SURGICAL DISTRIBUTORS PRIVATE LIMITED";
+    await signUpThroughForm(page);
+    await seedBranches(page, longName);
+    await page.goto("/onboarding/devices/");
+
+    const form = page.getByTestId("device-form");
+    const branch = form.getByRole("combobox");
+    await expect(branch).toHaveText(longName);
+    await expect(branch.getByTitle(longName)).toBeVisible();
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      const look = await branch.evaluate((el: HTMLElement) => {
+        const text = el.querySelector("span")!;
+        return { lines: Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight)), inside: text.offsetHeight <= el.offsetHeight, background: getComputedStyle(el).backgroundColor };
+      });
+      expect(look.lines).toBe(1);
+      expect(look.inside).toBe(true);
+      // A button always matches :read-only, which used to paint every working select grey like a disabled one.
+      await expect(form.getByLabel(/Device name/)).toHaveCSS("background-color", look.background);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await form.screenshot({ path: test.info().outputPath(`branch-select-${width}.png`) });
+    }
   });
 });
