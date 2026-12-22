@@ -84,6 +84,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Finance","label":"Cash & Bank","route":"/finance/cash-book","edition":"B","features":["ACC-06","ACX-08"],"shortcut":"G B","permission":"accounting.books.view","also":["/finance/bank-book","/finance/day-book"],"live":true},
   {"group":"Finance","label":"Receipts","route":"/finance/receipts","edition":"B","features":["ACC-01","ACC-14"],"permission":"payment.customer.view","live":true},
   {"group":"Finance","label":"Cheques","route":"/finance/cheques","edition":"B","features":["ACC-16"],"permission":"payment.cheque.view","live":true},
+  {"group":"Finance","label":"Period Lock","route":"/finance/period-lock","edition":"B","features":["PLT-23"],"permission":"tenancy.periodlock.view","live":true},
   {"group":"Finance","label":"Rate-difference Notes","route":"/finance/notes","edition":"B","features":["ACC-15"],"permission":"returns.ratenote.view","live":true},
   {"group":"Finance","label":"Payments","route":"/finance/payments","edition":"B","features":["ACC-02"],"permission":"payment.supplier.view","live":true},
   {"group":"Finance","label":"Expenses","route":"/finance/expenses","edition":"B","features":["ACC-05","ACX-02"],"permission":"accounting.books.view","also":["/finance/income"],"live":true},

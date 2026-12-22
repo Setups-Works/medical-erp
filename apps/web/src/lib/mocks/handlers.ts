@@ -5602,6 +5602,41 @@ const rateNoteHandlers = [
   })),
 ];
 
+// ---- period lock (PLT-23): one company; locks stay in memory.
+type MockPeriodLock = { id: string; companyId: string; companyName: string; fromDate: string; toDate: string; status: string; note?: string; lockedAt: string; unlockedAt?: string; unlockReason?: string; version: number };
+const LOCK_COMPANY = "00000000-0000-4000-8000-0000000000c0";
+const lockState: MockPeriodLock[] = [];
+const lockHandlers = [
+  http.get(`${API}/period-locks`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("tenancy.periodlock.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    if (status && !["LOCKED", "UNLOCKED", "ALL"].includes(status)) return invalid("PERIOD_LOCK_STATUS_INVALID", "Status must be LOCKED, UNLOCKED or ALL.");
+    return HttpResponse.json({ today: "2026-12-23", maxDays: 366, companies: [{ id: LOCK_COMPANY, name: "Example Medicals" }], items: lockState.filter((l) => !status || status === "ALL" || l.status === status) });
+  })),
+  http.post(`${API}/period-locks`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("tenancy.periodlock.manage")) return denied();
+    const b = (await request.json()) as { companyId?: string; fromDate?: string; toDate?: string; note?: string };
+    if (b.companyId !== LOCK_COMPANY) return invalid("PERIOD_LOCK_COMPANY_INVALID", "Choose one of your companies.");
+    if (!b.fromDate || !b.toDate || b.fromDate > b.toDate) return invalid("PERIOD_LOCK_RANGE_INVALID", "Choose a first and a last day, the first not after the last.");
+    if (b.toDate > "2026-12-23") return invalid("PERIOD_LOCK_FUTURE", "You can lock up to today, not a future day.");
+    if (lockState.some((l) => l.status === "LOCKED" && l.fromDate <= (b.toDate ?? "") && l.toDate >= (b.fromDate ?? ""))) return problem(409, "PERIOD_LOCK_OVERLAP", "Part of this period is already locked for this company.");
+    const l: MockPeriodLock = { id: newId(), companyId: LOCK_COMPANY, companyName: "Example Medicals", fromDate: b.fromDate, toDate: b.toDate, status: "LOCKED", note: b.note, lockedAt: new Date().toISOString(), version: 0 };
+    lockState.unshift(l);
+    return HttpResponse.json(l, { status: 201 });
+  })),
+  http.post(`${API}/period-locks/:id/unlock`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("tenancy.periodlock.unlock")) return denied();
+    const l = lockState.find((x) => x.id === params.id);
+    if (!l) return problem(404, "PERIOD_LOCK_NOT_FOUND", "This lock doesn't exist.");
+    if (l.status !== "LOCKED") return problem(409, "PERIOD_LOCK_NOT_LOCKED", "This period is already unlocked.");
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? "").trim().length < 3) return invalid("PERIOD_LOCK_REASON_INVALID", "Say why it is unlocked, in 3 to 200 characters.");
+    Object.assign(l, { status: "UNLOCKED", unlockedAt: new Date().toISOString(), unlockReason: b.reason?.trim(), version: l.version + 1 });
+    return HttpResponse.json(l);
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15028,6 +15063,7 @@ export const builtHandlers = [
   ...postingHandlers,
   ...chequeHandlers,
   ...rateNoteHandlers,
+  ...lockHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

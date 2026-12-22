@@ -414,3 +414,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Rate-difference notes (ACC-15)
 `/finance/notes` is `features/rateNotes/components/RateNotesScreen.tsx` (list, filters, search), `NewRateNoteSheet` (side, invoice search, an amount per GST rate of the invoice with the room left, reason, settlement, a paise-exact tax preview; one Idempotency-Key per form) and `RateNoteSheet` (GST lines, cancel with a reason). Zod in `packages/validation/src/rateNotes.ts`.
+
+## Period lock (PLT-23)
+`/finance/period-lock` is `features/periodLock/components/PeriodLockScreen.tsx`: the locks (locked / unlocked history), "Lock a period" (company, a month shortcut or two days, a note; the range rules mirror the server) and "Unlock" with a reason (its own permission). Zod in `packages/validation/src/periodLock.ts`.

@@ -408,6 +408,9 @@ tags:
   name: Status page
 - description: "How much discount was given, by medicine and by user."
   name: Discount report
+- description: "Close a date range of a company's books: no posting, back-dating or\
+    \ reversal into it."
+  name: Period lock
 - description: "PAN, TDS, related party and MSME details."
   name: Party tax details
 - description: "What is owed by one customer: posted sales invoices and credit notes."
@@ -2668,6 +2671,7 @@ paths:
           - BANK_ACCOUNT
           - CHEQUE
           - RATE_NOTE
+          - PERIOD_LOCK
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -2928,6 +2932,7 @@ paths:
           - BANK_ACCOUNT
           - CHEQUE
           - RATE_NOTE
+          - PERIOD_LOCK
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -19141,6 +19146,90 @@ paths:
       summary: Remove a link
       tags:
       - Party role links
+  /api/v1/period-locks:
+    get:
+      description: "Needs tenancy.periodlock.view. companyId and status (LOCKED, UNLOCKED,\
+        \ ALL) narrow it. An unlocked lock stays as history."
+      operationId: listPeriodLocks
+      parameters:
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeriodLockList"
+          description: OK
+      summary: "The locks of the business's companies, newest period first, with the\
+        \ companies to choose from"
+      tags:
+      - Period lock
+    post:
+      description: "Needs tenancy.periodlock.manage. From not after To, To not after\
+        \ today, at most 366 days (configuration), no overlap with a range that is\
+        \ still locked. 400 PERIOD_LOCK_COMPANY_INVALID / RANGE_INVALID / FUTURE /\
+        \ TOO_LONG / NOTE_INVALID; 409 PERIOD_LOCK_OVERLAP."
+      operationId: lockPeriod
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PeriodLockRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeriodLock"
+          description: OK
+      summary: Lock a date range of a company's books
+      tags:
+      - Period lock
+  /api/v1/period-locks/{id}/unlock:
+    post:
+      description: Needs tenancy.periodlock.unlock. If-Match = the version. A reason
+        of 3 to 200 characters; the row stays as history and the unlock is audited.
+        409 PERIOD_LOCK_NOT_LOCKED.
+      operationId: unlockPeriod
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PeriodUnlockRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeriodLock"
+          description: OK
+      summary: "Unlock a locked range, with a reason"
+      tags:
+      - Period lock
   /api/v1/pharmacists:
     get:
       description: "q (2+ characters) finds names and registration numbers containing\
@@ -30571,30 +30660,6 @@ paths:
       summary: One sales invoice with its lines
       tags:
       - Sales invoices
-  /api/v1/sales/invoices/{id}/post:
-    post:
-      operationId: post
-      parameters:
-      - in: path
-        name: id
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - in: header
-        name: If-Match
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SalesInvoiceDetail"
-          description: OK
-      tags:
-      - Sales invoices
   /api/v1/sales/invoices/{id}/label-prints:
     post:
       description: "Audit only: which bill and lines. The patient name and dose printed\
@@ -30618,6 +30683,30 @@ paths:
         "204":
           description: Recorded
       summary: Record that dosage labels were printed from a bill
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}/post:
+    post:
+      operationId: post
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDetail"
+          description: OK
       tags:
       - Sales invoices
   /api/v1/sales/invoices/{id}/print:
@@ -51754,8 +51843,9 @@ components:
           items:
             type: integer
             format: int32
+            exclusiveMinimum: 0
           maxItems: 100
-          minItems: 1
+          minItems: 0
       required:
       - lineNos
     LabelSize:
@@ -55082,6 +55172,82 @@ components:
         version:
           type: integer
           format: int64
+    PeriodLock:
+      type: object
+      properties:
+        companyId:
+          type: string
+          format: uuid
+        companyName:
+          type: string
+        fromDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lockedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        status:
+          type: string
+        toDate:
+          type: string
+          format: date
+        unlockReason:
+          type: string
+        unlockedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    PeriodLockCompany:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PeriodLockList:
+      type: object
+      properties:
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/PeriodLockCompany"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PeriodLock"
+        maxDays:
+          type: integer
+          format: int32
+        today:
+          type: string
+          format: date
+    PeriodLockRequest:
+      type: object
+      properties:
+        companyId:
+          type: string
+          format: uuid
+        fromDate:
+          type: string
+          format: date
+        note:
+          type: string
+        toDate:
+          type: string
+          format: date
+    PeriodUnlockRequest:
+      type: object
+      properties:
+        reason:
+          type: string
     PermissionCatalogue:
       type: object
       properties:

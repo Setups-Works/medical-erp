@@ -114,6 +114,7 @@ public enum AuditEntity {
     BANK_ACCOUNT("Bank account"),
     CHEQUE("Cheque"),
     RATE_NOTE("Rate-difference note"),
+    PERIOD_LOCK("Period lock"),
     CHEQUE_BOUNCE("Cheque bounce"),
     LICENSE("License"),
     SUBSCRIPTION("Subscription"),
