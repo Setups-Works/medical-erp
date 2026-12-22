@@ -1,0 +1,27 @@
+import { expect, test } from "@playwright/test";
+import { signUpThroughForm } from "./fixtures";
+
+/** The cash book, bank book and day book as routes of their own (ACC-06) on the MSW mocks. Fake data only. */
+test.describe("cash and day book pages", () => {
+  test("the cash book opens a voucher and switches to the bank book", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/finance/cash-book/");
+    await expect(page.getByRole("heading", { level: 1, name: "Cash book" })).toBeVisible();
+    await expect(page.getByTestId("book-summary")).toContainText("closing");
+    await page.getByTestId("book-open").first().click();
+    await expect(page.getByTestId("voucher-sheet")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("radio", { name: "Bank book" }).click();
+    await expect(page).toHaveURL(/book=BANK/);
+    await expect(page.getByRole("heading", { level: 1, name: "Bank book" })).toBeVisible();
+    await expect(page.getByText("Nothing was received or paid in this period.")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("the day book lists the period's vouchers", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/finance/day-book/");
+    await expect(page.getByRole("heading", { level: 1, name: "Day book" })).toBeVisible();
+    await expect(page.getByTestId("day-summary")).toContainText("2 vouchers");
+  });
+});

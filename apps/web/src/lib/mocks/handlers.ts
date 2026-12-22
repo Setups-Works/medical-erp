@@ -679,7 +679,8 @@ const permissionsOf = (u: MockUser) => {
   const noHeld = mockSwitch("meno.mock.heldbills", "noaccess");
   const heldViewOnly = mockSwitch("meno.mock.heldbills", "viewonly");
   const noLicense = mockSwitch("meno.mock.license", "noaccess"); // e2e: a person who isn't the owner
-  return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHelp && p.startsWith("tenancy.help.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
+  const noHealth = mockSwitch("meno.mock.health", "noaccess"); // e2e: a person with no tenant health permission
+  return all.filter((p) => !(noHealth && p === "tenancy.health.view") && !(noPractice && p.startsWith("tenancy.practice.")) && !(noHelp && p.startsWith("tenancy.help.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
 };
 const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
 // ---- chain indents (PUR-20): an in-memory outlet / head-office flow with the same rules as the API.
@@ -5415,6 +5416,123 @@ const postingHandlers = [
   })),
 ];
 
+// ---- cheque management (ACC-16): in-memory formats, one book of the mock bank account and its leaves.
+type MockLeaf = { id: string; no: number; status: string; payee?: string; amount?: string; chequeDate?: string; memo?: string; reason?: string; version: number };
+type MockChequeBook = { id: string; bankAccountId: string; formatId: string; fromNo: number; toNo: number; status: string; version: number; leaves: MockLeaf[] };
+const chequeState: { formats: { id: string; name: string; active: boolean; version: number; dateFormat: string }[]; books: MockChequeBook[]; keys: Record<string, string> } = {
+  formats: [{ id: "00000000-0000-4000-8000-0000000000f1", name: "Standard leaf, 203 x 89 mm", active: true, version: 0, dateFormat: "DDMMYYYY" }],
+  books: [],
+  keys: {},
+};
+const chequeNo = (n: number) => String(n).padStart(6, "0");
+const chequeFormatView = (f: (typeof chequeState.formats)[number]) => ({ id: f.id, name: f.name, widthMm: "203.00", heightMm: "89.00", dateX: "150.00", dateY: "10.00", payeeX: "30.00", payeeY: "28.00", wordsX: "30.00", wordsY: "40.00", amountX: "150.00", amountY: "38.00", crossingX: "20.00", crossingY: "8.00", dateFormat: f.dateFormat, active: f.active, version: f.version });
+const chequeLeafView = (b: MockChequeBook, l: MockLeaf) => ({ id: l.id, bookId: b.id, number: chequeNo(l.no), status: l.status, payee: l.payee, amount: l.amount, chequeDate: l.chequeDate, memo: l.memo, reason: l.reason, bankName: "HDFC Bank", accountLast4: "9012", version: l.version });
+const chequeBookView = (b: MockChequeBook) => {
+  const c = (s: string) => b.leaves.filter((l) => l.status === s).length;
+  const next = b.leaves.find((l) => l.status === "UNUSED");
+  return { id: b.id, bankAccountId: b.bankAccountId, bankName: "HDFC Bank", accountLast4: "9012", formatId: b.formatId, formatName: chequeState.formats.find((f) => f.id === b.formatId)?.name ?? "", fromNo: chequeNo(b.fromNo), toNo: chequeNo(b.toNo), leaves: b.leaves.length, unused: c("UNUSED"), issued: c("ISSUED"), cleared: c("CLEARED"), cancelled: c("CANCELLED"), voided: c("VOID"), nextLeaf: next ? chequeNo(next.no) : undefined, status: b.status, version: b.version };
+};
+const chequeBookDetail = (b: MockChequeBook) => ({ book: chequeBookView(b), format: chequeFormatView(chequeState.formats.find((f) => f.id === b.formatId) ?? chequeState.formats[0]!), leaves: b.leaves.map((l) => chequeLeafView(b, l)) });
+const findChequeLeaf = (id: string) => { for (const b of chequeState.books) { const l = b.leaves.find((x) => x.id === id); if (l) return { b, l }; } return null; };
+const chequeHandlers = [
+  http.get(`${API}/cheque-options`, withAuth(({ user }) => (permissionsOf(user).includes("payment.cheque.view") ? HttpResponse.json({ maxLeaves: 200, maxPostDatedDays: 365, maxAmount: "999999999.99", dateFormats: ["DDMMYYYY", "DD-MM-YYYY", "DD/MM/YYYY"], payeeMax: 100, reasonMax: 200 }) : denied()))),
+  http.get(`${API}/cheque-formats`, withAuth(({ user }) => (permissionsOf(user).includes("payment.cheque.view") ? HttpResponse.json(chequeState.formats.map(chequeFormatView)) : denied()))),
+  http.post(`${API}/cheque-formats`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const b = (await request.json()) as { name?: string; dateFormat?: string };
+    if (chequeState.formats.some((f) => f.name.toLowerCase() === (b.name ?? "").toLowerCase())) return problem(409, "CHEQUE_FORMAT_NAME_TAKEN", "There is already a format with this name.");
+    const f = { id: newId(), name: b.name ?? "", active: true, version: 0, dateFormat: b.dateFormat ?? "DDMMYYYY" };
+    chequeState.formats.push(f);
+    return HttpResponse.json(chequeFormatView(f), { status: 201 });
+  })),
+  http.put(`${API}/cheque-formats/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const f = chequeState.formats.find((x) => x.id === params.id);
+    if (!f) return problem(404, "CHEQUE_FORMAT_NOT_FOUND", "This format doesn't exist.");
+    const b = (await request.json()) as { name?: string; dateFormat?: string; active?: boolean };
+    f.name = b.name ?? f.name;
+    f.dateFormat = b.dateFormat ?? f.dateFormat;
+    f.active = b.active ?? f.active;
+    f.version += 1;
+    return HttpResponse.json(chequeFormatView(f));
+  })),
+  http.get(`${API}/cheque-books`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    return HttpResponse.json(chequeState.books.filter((b) => !status || status === "ALL" || b.status === status).map(chequeBookView));
+  })),
+  http.post(`${API}/cheque-books`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const b = (await request.json()) as { bankAccountId?: string; formatId?: string; fromNo?: number; toNo?: number };
+    if (!b.fromNo || !b.toNo || b.toNo < b.fromNo || b.toNo - b.fromNo + 1 > 200) return invalid("CHEQUE_BOOK_RANGE_INVALID", "A book has 1 to 200 leaves: the last number can't be below the first.");
+    if (chequeState.books.some((x) => x.bankAccountId === b.bankAccountId && x.fromNo <= (b.toNo ?? 0) && x.toNo >= (b.fromNo ?? 0))) return problem(409, "CHEQUE_BOOK_RANGE_TAKEN", "Some of these numbers are already in another cheque book of this account.");
+    const book: MockChequeBook = { id: newId(), bankAccountId: b.bankAccountId ?? "", formatId: b.formatId ?? "", fromNo: b.fromNo, toNo: b.toNo, status: "ACTIVE", version: 0, leaves: Array.from({ length: b.toNo - b.fromNo + 1 }, (_, i) => ({ id: newId(), no: (b.fromNo ?? 0) + i, status: "UNUSED", version: 0 })) };
+    chequeState.books.unshift(book);
+    return HttpResponse.json(chequeBookDetail(book), { status: 201 });
+  })),
+  http.get(`${API}/cheque-books/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.cheque.view")) return denied();
+    const b = chequeState.books.find((x) => x.id === params.id);
+    return b ? HttpResponse.json(chequeBookDetail(b)) : problem(404, "CHEQUE_BOOK_NOT_FOUND", "This cheque book doesn't exist.");
+  })),
+  http.post(`${API}/cheque-books/:id/close`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const b = chequeState.books.find((x) => x.id === params.id);
+    if (!b) return problem(404, "CHEQUE_BOOK_NOT_FOUND", "This cheque book doesn't exist.");
+    b.status = "CLOSED";
+    b.version += 1;
+    return HttpResponse.json(chequeBookDetail(b));
+  })),
+  http.post(`${API}/cheque-books/:id/issue`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const b = chequeState.books.find((x) => x.id === params.id);
+    if (!b) return problem(404, "CHEQUE_BOOK_NOT_FOUND", "This cheque book doesn't exist.");
+    const key = request.headers.get("Idempotency-Key");
+    const earlier = key ? chequeState.keys[key] : undefined;
+    if (earlier) { const hit = findChequeLeaf(earlier); if (hit) return HttpResponse.json(chequeLeafView(hit.b, hit.l)); }
+    const body = (await request.json()) as { payee?: string; amount?: string; chequeDate?: string; memo?: string };
+    if (!body.payee?.trim()) return invalid("CHEQUE_PAYEE_INVALID", "Enter the payee's name, up to 100 characters.");
+    if (!/^\d{1,13}(\.\d{1,2})?$/.test(body.amount ?? "") || Number(body.amount) <= 0) return invalid("CHEQUE_AMOUNT_INVALID", "Enter an amount above 0 with up to 2 decimals.");
+    const leaf = b.leaves.find((l) => l.status === "UNUSED");
+    if (!leaf) return problem(409, "CHEQUE_BOOK_FULL", "Every leaf of this book is used. Add a new cheque book.");
+    Object.assign(leaf, { status: "ISSUED", payee: body.payee.trim(), amount: Number(body.amount).toFixed(2), chequeDate: body.chequeDate, memo: body.memo, version: leaf.version + 1 });
+    if (key) chequeState.keys[key] = leaf.id;
+    return HttpResponse.json(chequeLeafView(b, leaf), { status: 201 });
+  })),
+  ...(["clear", "cancel", "void"] as const).map((action) =>
+    http.post(`${API}/cheque-leaves/:id/${action}`, withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+      const hit = findChequeLeaf(String(params.id));
+      if (!hit) return problem(404, "CHEQUE_LEAF_NOT_FOUND", "This cheque leaf doesn't exist.");
+      const body = action === "clear" ? {} : ((await request.json()) as { reason?: string });
+      const from = action === "void" ? "UNUSED" : "ISSUED";
+      if (hit.l.status !== from) return problem(409, "CHEQUE_LEAF_STATE", "That can't be done to a leaf in this state.");
+      if (action !== "clear" && !(body as { reason?: string }).reason?.trim()) return invalid("CHEQUE_REASON_INVALID", "Say why, in up to 200 characters.");
+      hit.l.status = action === "clear" ? "CLEARED" : action === "cancel" ? "CANCELLED" : "VOID";
+      hit.l.reason = (body as { reason?: string }).reason?.trim();
+      hit.l.version += 1;
+      return HttpResponse.json(chequeLeafView(hit.b, hit.l));
+    })),
+  ),
+  http.get(`${API}/cheque-leaves/:id/print`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.cheque.view")) return denied();
+    const hit = findChequeLeaf(String(params.id));
+    if (!hit) return problem(404, "CHEQUE_LEAF_NOT_FOUND", "This cheque leaf doesn't exist.");
+    return HttpResponse.json({ leaf: chequeLeafView(hit.b, hit.l), format: chequeFormatView(chequeState.formats.find((f) => f.id === hit.b.formatId) ?? chequeState.formats[0]!), holderName: "Example Holder" });
+  })),
+  http.get(`${API}/cheques`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    if (q && q.length < 2) return invalid("CHEQUE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const all = chequeState.books.flatMap((b) => b.leaves.filter((l) => l.status !== "UNUSED").map((l) => chequeLeafView(b, l)));
+    const rows = all.filter((r) => (!status || status === "ALL" || r.status === status) && (!q || `${r.payee} ${r.number} ${r.memo ?? ""}`.toLowerCase().includes(q)));
+    const issued = all.filter((r) => r.status === "ISSUED");
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), issued: issued.length, cleared: all.filter((r) => r.status === "CLEARED").length, cancelled: all.filter((r) => r.status === "CANCELLED").length, outstandingAmount: issued.reduce((s, r) => s + Number(r.amount), 0).toFixed(2) });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -5933,6 +6051,56 @@ const salesReportHandlers = [
   ),
 ];
 
+// ---- sales registers and trends (RPT-02, ANX-06, ANX-07). Empty unless sessionStorage "meno.mock.salesregister" is "sample" (or "error").
+const salesRegisterHandler = (path: string, sample: (p: URLSearchParams) => object[]) =>
+  http.get(
+    `${API}/reports/sales/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.salesregister.view")) return denied();
+      const mode = sessionStorage.getItem("meno.mock.salesregister");
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      return HttpResponse.json(pageOf(mode === "sample" ? sample(p) : [], p));
+    }),
+  );
+const MOCK_SALE_MONEY = { taxable: "350.0000", tax: "17.5000", total: "367.5000" };
+const salesRegisterHandlers = [
+  salesRegisterHandler("register", (p) => {
+    const by = p.get("by");
+    const label = by === "DAY" ? "2026-12-13" : by === "MONTH" ? "2026-12" : by === "CUSTOMER" ? "Ravi Medicals" : by === "DOCTOR" ? "Dr Anand" : by === "USER" ? "Owner" : "Main shop";
+    return [{ key: label, label, bills: 2, ...MOCK_SALE_MONEY }];
+  }),
+  salesRegisterHandler("bills", () => [{ invoiceId: "00000000-0000-4000-8000-0000000052a1", docNo: "INV-1", docDate: "2026-12-13", branchName: "Main shop", customerName: "Ravi Medicals", paymentMode: "Cash", ...MOCK_SALE_MONEY }]),
+  salesRegisterHandler("shifts", () => [{ shiftId: "00000000-0000-4000-8000-0000000052b1", branchName: "Main shop", cashierName: "Counter Kumar", openedAt: "2026-12-13T03:30:00Z", bills: 4, total: "1200.0000" }]),
+  salesRegisterHandler("returns", () => [{ id: "00000000-0000-4000-8000-0000000052c1", noteNo: "CN-1", noteDate: "2026-12-13", branchName: "Main shop", customerName: "Meena", ...MOCK_SALE_MONEY }]),
+  http.get(
+    `${API}/reports/sales/trends`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("reporting.salesregister.view")) return denied();
+      const sample = sessionStorage.getItem("meno.mock.salesregister") === "sample";
+      const months = sample ? [{ month: "2026-11", sales: "1000.0000", collected: "800.0000", purchases: "600.0000" }, { month: "2026-12", sales: "1500.0000", collected: "1400.0000", purchases: "900.0000" }] : [];
+      return HttpResponse.json({ months });
+    }),
+  ),
+];
+
+// ---- profit report (RPT-06, ANX-01). Empty unless sessionStorage "meno.mock.profit" is "sample".
+const profitHandler = (path: string, row: object) =>
+  http.get(
+    `${API}/reports/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.profit.view")) return denied();
+      return HttpResponse.json(pageOf(sessionStorage.getItem("meno.mock.profit") === "sample" ? [row] : [], new URL(request.url).searchParams));
+    }),
+  );
+const profitHandlers = [
+  profitHandler("profit", { key: "p1", label: "Paracetamol 500", qty: "10.0000", taxable: "350.0000", cost: "200.0000", margin: "150.0000", marginPct: "42.86", uncostedLines: 0 }),
+  profitHandler("profit/rates", { itemId: "00000000-0000-4000-8000-0000000053a1", itemName: "Paracetamol 500", soldQty: "10.0000", sellRate: "35.0000", boughtQty: "20.0000", buyRate: "20.0000", rateDifference: "15.0000", buyRateDrift: "1.0000", qtyDifference: "10.0000" }),
+];
+
 // ---- Report downloads (RPT-16). Each export URL answers a small CSV for the person's permission; the inventory lists
 // answer the same file when asked for text/csv and otherwise fall through (returning nothing) to their JSON handlers.
 const CSV_HEADERS = (name: string) => ({ "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
@@ -5949,6 +6117,12 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reports/discounts/export/items", permission: "reporting.discount.export", name: "discount-items-20261213.csv", header: ["Medicine", "Discount"], row: ["Paracetamol 500", "10.0000"] },
   { path: "/reports/branches/export", permission: "reporting.branch.export", name: "branch-comparison-20261221.csv", header: ["Branch", "Sales"], row: ["Main shop", "168.00"] },
   { path: "/reports/discounts/export/users", permission: "reporting.discount.export", name: "discount-users-20261213.csv", header: ["User", "Discount"], row: ["Asha Kumar", "20.0000"] },
+  { path: "/reports/sales/export/register", permission: "reporting.salesregister.export", name: "sales-register-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/sales/export/bills", permission: "reporting.salesregister.export", name: "sales-bills-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/sales/export/shifts", permission: "reporting.salesregister.export", name: "sales-shifts-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/sales/export/returns", permission: "reporting.salesregister.export", name: "sales-returns-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/sales/export/batches", permission: "reporting.batch.export", name: "sales-batches-20261213.csv", header: ["Medicine", "Batch"], row: ["Paracetamol 500", "PB-01"] },
   { path: "/reports/sales/export/batches/recipients", permission: "reporting.batch.export", name: "batch-recipients-20261213.csv", header: ["Invoice no", "Customer"], row: ["INV-1", "Ravi Medicals"] },
 ];
@@ -8274,6 +8448,16 @@ const booksHandlers = [
     if (params.id !== "00000000-0000-4000-8000-0000000000d1") return problem(404, "ACCOUNTING_VOUCHER_NOT_FOUND", "This voucher doesn't exist.");
     return HttpResponse.json({ id: params.id, date: "2026-12-18", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", sourceId: "00000000-0000-4000-8000-0000000000e1", total: "1008.00",
       lines: [{ lineNo: 1, ledgerId: "00000000-0000-4000-8000-0000000000c1", ledgerCode: "PURCHASE", ledgerName: "Purchase", debit: "900.00" }, { lineNo: 2, ledgerId: "00000000-0000-4000-8000-0000000000c2", ledgerCode: "INPUT_CGST", ledgerName: "Input CGST", debit: "54.00" }, { lineNo: 3, ledgerId: "00000000-0000-4000-8000-0000000000c3", ledgerCode: "SUP-S1", ledgerName: "Sample Distributors", credit: "1008.00" }] });
+  })),
+  http.get(`${API}/accounting/cash-book`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json({ kind: "CASH", from: "2026-12-01", to: "2026-12-23", ledgers: ["Cash"], opening: { amount: "0.00", side: null }, totalReceipts: "1000.00", totalPayments: "300.00", closing: { amount: "700.00", side: "DR" }, truncated: false,
+    entries: [{ date: "2026-12-20", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "INCOME", narration: "Test", sourceType: "CASH_ENTRY", ledgerName: "Cash", receipt: "1000.00", counterName: "Sales", counterCount: 1, running: { amount: "1000.00", side: "DR" } },
+      { date: "2026-12-21", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "EXPENSE", narration: "Rent", sourceType: "CASH_ENTRY", ledgerName: "Cash", payment: "300.00", counterName: "Rent", counterCount: 1, running: { amount: "700.00", side: "DR" } }] }) : denied()))),
+  http.get(`${API}/accounting/bank-book`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json({ kind: "BANK", from: "2026-12-01", to: "2026-12-23", ledgers: ["Bank Account"], opening: { amount: "0.00", side: null }, totalReceipts: "0.00", totalPayments: "0.00", closing: { amount: "0.00", side: null }, truncated: false, entries: [] }) : denied()))),
+  http.get(`${API}/accounting/day-book`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const rows = [{ id: "00000000-0000-4000-8000-0000000000d1", date: "2026-12-20", voucherType: "INCOME", narration: "Test", sourceType: "CASH_ENTRY", total: "1000.00" }, { id: "00000000-0000-4000-8000-0000000000d2", date: "2026-12-21", voucherType: "EXPENSE", narration: "Rent", sourceType: "CASH_ENTRY", total: "300.00" }].filter((r) => !p.get("type") || r.voucherType === p.get("type"));
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), from: "2026-12-01", to: "2026-12-23", types: ["EXPENSE", "INCOME"], totalAmount: rows.reduce((s, r) => s + Number(r.total), 0).toFixed(2) });
   })),
   http.get(`${API}/accounting/trial-balance`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("accounting.books.view")) return denied();
@@ -11302,6 +11486,45 @@ const complianceGateHandlers = [
 ];
 // Outstanding bills and ledger openings are offered only when the business switched them on (R-59).
 const SWITCHED_IMPORT_TYPES = ["opening_bills", "ledger_openings"];
+// ---- tenant health (/admin/health, PLT-40): one check per area, like the API. E2E / dev switches, sessionStorage
+// "meno.mock.health" (comma separated): "problems" (every area has something wrong), "error" (500), "unknown" (one area could not be checked),
+// "noaccess" (no tenancy.health.view), "nofix" (the person may not open the fixing pages).
+const healthHandlers = [
+  http.get(`${API}/admin/health`, withAuth(({ user }) => {
+    const perms = permissionsOf(user);
+    if (!perms.includes("tenancy.health.view")) return denied();
+    if (mockSwitch("meno.mock.health", "error")) return problem(500, "HTTP_500", "Server error.");
+    const bad = mockSwitch("meno.mock.health", "problems");
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const fix = (permission: string, label: string, path: string) => (perms.includes(permission) && !mockSwitch("meno.mock.health", "nofix") ? { label, path } : undefined);
+    const checks = [
+      bad
+        ? { code: "DEVICE_SYNC", title: "Device sync", status: "CRITICAL", count: 2, oldestAt: ago(100), detail: "2 of 3 devices have not synced for over 24 hours.", hint: "Switch the counter computer on and connect it to the internet. Retire a computer you no longer use.", items: [{ label: "Counter 1 · Main shop", since: ago(100) }, { label: "Counter 2 · Main shop", since: ago(30), note: "Never synced since it was registered" }], fix: fix("sync.device.view", "Open Devices", "/admin/devices") }
+        : { code: "DEVICE_SYNC", title: "Device sync", status: "OK", count: 0, detail: "All 3 devices have synced in the last 24 hours.", items: [] },
+      bad
+        ? { code: "FAILED_JOBS", title: "Failed jobs", status: "WARNING", count: 1, oldestAt: ago(48), detail: "1 import failed in the last 7 days and was not run again.", hint: "Open the import, read why it stopped, fix the file and run it again.", items: [{ label: "medicines.csv", since: ago(48), note: "The file could not be read." }], fix: fix("imports.job.view", "Open the Import centre", "/admin/imports") }
+        : { code: "FAILED_JOBS", title: "Failed jobs", status: "OK", count: 0, detail: "No import failed in the last 7 days.", items: [] },
+      bad
+        ? { code: "EINVOICE_QUEUE", title: "E-invoice queue", status: "WARNING", count: 4, oldestAt: ago(30), detail: "4 invoices are waiting for an e-invoice. The oldest was posted 30 hours ago.", hint: "Make the e-invoices, or check the e-invoice settings if they keep being refused.", items: [{ label: "WS/24-25/000012 · Sri Medicals", since: ago(30) }], fix: fix("sales.invoice.view", "Open E-invoices", "/gst/e-invoices") }
+        : { code: "EINVOICE_QUEUE", title: "E-invoice queue", status: "NOT_APPLICABLE", count: 0, detail: "E-invoicing is switched off for this business.", items: [] },
+      bad
+        ? { code: "EWAY_QUEUE", title: "E-way bill queue", status: "CRITICAL", count: 1, oldestAt: ago(80), detail: "1 e-way bill is prepared and not generated yet. The oldest was prepared 3 days ago.", hint: "Export the prepared bills, generate them on the e-way bill portal and enter the numbers.", items: [{ label: "WS/24-25/000009 · Ravi Stores", since: ago(80) }], fix: fix("sales.eway.view", "Open E-way bills", "/gst/eway-bills") }
+        : { code: "EWAY_QUEUE", title: "E-way bill queue", status: "OK", count: 0, detail: "No e-way bill is waiting to be generated.", items: [] },
+      bad
+        ? { code: "LICENCE", title: "Licence", status: "WARNING", count: 1, oldestAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), detail: "Your Growth plan ends on 27-12-2026 (5 days left).", hint: "Open Subscription to renew or choose a plan.", items: [{ label: "Growth", since: new Date(Date.now() + 5 * 86_400_000).toISOString(), note: "Ends on 27-12-2026" }], fix: fix("subscription.plan.view", "Open Subscription", "/admin/subscription") }
+        : { code: "LICENCE", title: "Licence", status: "OK", count: 0, detail: "Your Growth plan runs until 31-03-2027 (99 days left).", items: [] },
+      mockSwitch("meno.mock.health", "unknown")
+        ? { code: "BACKUP", title: "Backups", status: "UNKNOWN", count: 0, detail: "We couldn't check this just now.", hint: "Refresh in a minute. If it keeps failing, tell MENO support.", items: [] }
+        : bad
+          ? { code: "BACKUP", title: "Backups", status: "CRITICAL", count: 1, oldestAt: ago(80), detail: "The newest backup failed. The last good one finished 3 days ago.", hint: "MENO runs the backups. If this stays amber or red, tell MENO support.", items: [{ label: "Backup failed", since: ago(1), note: "The backup stopped with an error." }] }
+          : { code: "BACKUP", title: "Backups", status: "OK", count: 0, detail: "The last backup finished 5 hours ago.", items: [{ label: "Backup finished", since: ago(5), note: "Copied off the server" }] },
+    ];
+    const rank = (st: string) => (st === "CRITICAL" ? 3 : st === "WARNING" ? 2 : st === "UNKNOWN" ? 1 : 0);
+    const overall = checks.reduce((worst, c) => (rank(c.status) > rank(worst) ? c.status : worst), "OK");
+    return HttpResponse.json({ checkedAt: new Date().toISOString(), overall, checks });
+  })),
+];
+
 const importHandlers = [
   http.get(`${API}/accounting/opening-balance-check`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.opening.view") || permissionsOf(user).includes("accounting.opening.manage") ? HttpResponse.json({ ledgerAccounts: { debit: "0.0000", credit: "0.0000" }, parties: { debit: "0.0000", credit: "0.0000" }, total: { debit: "0.0000", credit: "0.0000" }, difference: "0.0000", differenceSide: "NIL", balanced: true, anyRecorded: false }) : denied()))),
   http.get(`${API}/imports/sources`, withAuth(({ tenant, user }) => {
@@ -14599,6 +14822,7 @@ export const builtHandlers = [
   ...branchHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...complianceGateHandlers,
+  ...healthHandlers,
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...bankHandlers,
@@ -14663,6 +14887,7 @@ export const builtHandlers = [
   ...distributorPricingHandlers,
   ...eInvoiceHandlers,
   ...postingHandlers,
+  ...chequeHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,
@@ -14672,6 +14897,8 @@ export const builtHandlers = [
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
   ...salesReportHandlers,
+  ...salesRegisterHandlers,
+  ...profitHandlers,
   ...batchSalesHandlers,
   ...discountHandlers,
   ...reportCentreHandlers,

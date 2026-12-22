@@ -4,6 +4,8 @@ export const keys = {
   session: ["session"] as const,
   signupOptions: ["auth", "signup-options"] as const,
   verification: ["auth", "verification"] as const,
+  // tenant health (/admin/health, PLT-40)
+  health: { report: ["health", "report"] as const },
   // public accessibility statement (/accessibility, PLT-42)
   accessibility: { statement: ["accessibility", "statement"] as const },
   // public responsible-disclosure policy (/security/disclosure, SEC-16)
@@ -361,6 +363,8 @@ export const keys = {
     batchSales: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "batches", filter, page] as const,
     batchRecipients: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "batches", "recipients", filter, page] as const,
     purchaseItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "items", filter, page] as const,
+    profit: (view: string, filter: Record<string, string | undefined>, page: number) => ["reports", "profit", view, filter, page] as const,
+    salesRegister: (view: string, filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "register", view, filter, page] as const,
     salesItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "items", filter, page] as const,
     purchaseSuppliers: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "suppliers", filter, page] as const,
   },
@@ -375,6 +379,17 @@ export const keys = {
     trial: (asOn: string) => ["books", "trial", asOn] as const,
     voucher: (id: string) => ["books", "voucher", id] as const,
     postingRules: ["books", "posting-rules"] as const,
+    moneyBook: (kind: string, from: string, to: string) => ["books", "money-book", kind, from, to] as const,
+    dayBook: (from: string, to: string, type: string, page: number) => ["books", "day-book", from, to, type, page] as const,
+  },
+  cheques: {
+    all: ["cheques"] as const,
+    options: ["cheques", "options"] as const,
+    formats: ["cheques", "formats"] as const,
+    books: (status: string) => ["cheques", "books", status] as const,
+    book: (id: string) => ["cheques", "book", id] as const,
+    register: (filter: Record<string, string | undefined>, page: number) => ["cheques", "register", filter, page] as const,
+    print: (id: string) => ["cheques", "print", id] as const,
   },
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,

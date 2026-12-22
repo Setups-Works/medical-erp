@@ -89,8 +89,9 @@ Rules:
 | Wholesale | Customer Claims | /wholesale/claims | W | WHS-13 |  |  | `returns.customerclaim.view` |
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  | `sales.challan.view` |
 | Wholesale | Dispatch | /wholesale/dispatch | W | WHS-05, WHS-20 |  |  | `sales.challan.view` |
-| Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` |  |
+| Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` | `accounting.books.view` |
 | Finance | Receipts | /finance/receipts | B | ACC-01 |  |  | `payment.customer.view` |
+| Finance | Cheques | /finance/cheques | B | ACC-16 |  |  | `payment.cheque.view` |
 | Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |
 | Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  | `accounting.books.view` |
 | Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  | `accounting.books.view` |
@@ -107,13 +108,13 @@ Rules:
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  |  |
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  | `all` |
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |
-| Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  |  |
+| Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  | `reporting.salesregister.view` |
 | Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  | `reporting.purchase.view` |
 | Reports | Stock Reports | /reports/stock | B | RPT-04, INV-13 |  |  | `inventory.stock.view` |
 | Reports | Stock Aging Report | /reports/stock-aging | B | INV-16 |  |  | `inventory.aging.view` |
 | Reports | Dead Stock Report | /reports/dead-stock | B | INV-13 |  |  | `inventory.nonmoving.view` |
 | Reports | Expiry Reports | /reports/expiry | B | RPT-05 |  |  | `inventory.stock.view` |
-| Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  |  |
+| Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  | `reporting.profit.view` |
 | Reports | GST Reports | /reports/gst | B | GST-03, GST-04, GST-05, RPT-08 |  |  |  |
 | Reports | Financial Reports | /reports/financial | B | ACX-07, RPT-07 |  |  |  |
 | Reports | Branch Comparison | /reports/branches | B | RPT-10 |  |  | `reporting.branch.view` |
@@ -140,6 +141,7 @@ Rules:
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |
 | Administration | Subscriptions | /admin/subscription | B | PLT-14 |  |  | `subscription.plan.view` |
+| Administration | Tenant Health | /admin/health | B | PLT-40 |  |  | `tenancy.health.view` |
 
 Sidebar look: see DESIGN_LANGUAGE §5 (48 px icon rail expanding to a 264 px panel; group headings 11.5 px uppercase `text-ink-4`; items 13.5 px; active item `bg-hover` + 500 weight). One lucide icon per group: Dashboard `LayoutDashboard`, Sales `Receipt`, Purchase `ShoppingCart`, Inventory `Boxes`, Masters `Database`, Wholesale `Truck`, Finance `Landmark`, CRM & Engagement `HeartHandshake`, Reports `BarChart3`, GST & Compliance `ShieldCheck`, Administration `Settings2`. The Dashboard group shows only the dashboards the user's role may see (ROLES_AND_DASHBOARDS.md).
 
