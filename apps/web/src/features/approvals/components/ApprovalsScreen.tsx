@@ -15,6 +15,9 @@ import { applyApiError, problemMessage } from "@/lib/problem";
 import { APPROVAL_PAGE_SIZE, useApprovalOptions, useApproval, useApprovals, useApprove, useCancelApproval, useRejectApproval, useSetApprovalRule } from "../queries";
 
 const ANY = "ANY";
+/** Setting changes (ADM-19) have no value, a discount is a percent, everything else is money. */
+const isSetting = (type: string | undefined) => (type ?? "").startsWith("SETTING_");
+const valueText = (r: { type?: string; amount?: string }) => (isSetting(r.type) ? "" : r.type === "DISCOUNT" ? `${r.amount}%` : `₹${r.amount}`);
 const STATUS: Record<string, { label: string; tint: Tint }> = {
   PENDING: { label: "Waiting for a decision", tint: "amber" },
   APPROVED: { label: "Approved", tint: "green" },
@@ -27,7 +30,7 @@ const STATUS_OPTIONS = [{ value: ANY, label: "Any status" }, ...Object.entries(S
 /**
  * Approval workflows (/admin/approvals, /admin/approvals?type=purchase, PLT-19): documents above a value wait here for a second
  * person. A purchase order above the value set for Purchase can't be issued until someone else approves it. Approvers see the
- * waiting requests first, open one and approve or reject it with a reason; the person who asked can withdraw it. The owner
+ * waiting requests first, open one and approve or reject it with a reason; changes to sensitive settings (ADM-19) wait here too; the person who asked can withdraw it. The owner
  * sets, per approval, whether it is on and the value above which it is needed. Needs approval.request.view; deciding needs
  * approval.request.decide; the rules need approval.rule.manage. The API checks every call.
  */
@@ -60,9 +63,9 @@ export function ApprovalsScreen({ fixedType }: { fixedType?: string } = {}) {
   const current = types.find((t) => (t.code ?? "") === type);
   const counts = list.data?.counts ?? {};
   const columns: TableColumn<ApprovalSummary>[] = [
-    { key: "doc", header: "Document", cell: (r) => <Button variant="link" size="sm" className="h-auto p-0 text-left" onClick={() => setOpened(r.id ?? null)} data-testid="approval-open">{r.summary}</Button> },
+    { key: "doc", header: "Document or change", cell: (r) => <Button variant="link" size="sm" className="h-auto p-0 text-left" onClick={() => setOpened(r.id ?? null)} data-testid="approval-open">{r.summary}</Button> },
     { key: "kind", header: "Kind", cell: (r) => r.typeLabel },
-    { key: "amount", header: "Value", numeric: true, cell: (r) => <span className="tabular-nums">{`₹${r.amount}`}</span> },
+    { key: "amount", header: "Value", numeric: true, cell: (r) => <span className="tabular-nums">{valueText(r)}</span> },
     { key: "by", header: "Asked by", cell: (r) => r.requestedBy ?? "" },
     { key: "on", header: "Asked", cell: (r) => formatDate((r.requestedAt ?? "").slice(0, 10)) },
     { key: "status", header: "Status", cell: (r) => <Badge tint={meta(r.status).tint}>{meta(r.status).label}</Badge> },
@@ -73,7 +76,7 @@ export function ApprovalsScreen({ fixedType }: { fixedType?: string } = {}) {
     <ReportPage
       eyebrow={fixedType ? "Sales" : "Administration"}
       title={current ? `${current.label} approvals` : "Approvals"}
-      description="Documents above a set value wait here for a second person to approve them."
+      description="Documents above a set value, and changes to sensitive settings, wait here for a second person to approve them."
       filters={
         <FilterBar onClear={() => { setStatus(ANY); setSearch(""); router.replace(base); }} canClear={status !== ANY || Boolean(search) || (Boolean(type) && !fixedType)} data-testid="approval-filters">
           <SearchInput value={search} onChange={setSearch} placeholder="Search by document or details" label="Search approvals" data-testid="approval-search" />
@@ -136,9 +139,13 @@ function RuleCard({ rule, canManage }: { rule: ApprovalRuleView; canManage: bool
         </div>
         {formError && <Callout tone="critical">{formError}</Callout>}
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Needed above" hint="A document worth more than this needs a second person." error={errors.threshold?.message}>
-            <Input prefix="₹" inputMode="decimal" disabled={!canManage} data-testid="rule-threshold" {...form.register("threshold")} />
-          </Field>
+          {rule.amountBased ? (
+            <Field label="Needed above" hint="A document worth more than this needs a second person." error={errors.threshold?.message}>
+              <Input prefix="₹" inputMode="decimal" disabled={!canManage} data-testid="rule-threshold" {...form.register("threshold")} />
+            </Field>
+          ) : (
+            <p className="text-[13px] text-ink-3">Every change is sent for approval. Once approved, the person saves the same change again.</p>
+          )}
           <div className="flex flex-col gap-2 pt-6">
             <label className="flex cursor-pointer items-center gap-2 text-[13.5px] text-ink">
               <Controller control={form.control} name="enabled" render={({ field }) => <Checkbox checked={field.value} onChange={(e) => field.onChange(e.target.checked)} disabled={!canManage} data-testid="rule-enabled" />} />
@@ -195,7 +202,7 @@ function ApprovalDetail({ id }: { id: string }) {
       </div>
       <p className="text-[14px] text-ink">{d.summary}</p>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px]">
-        <dt className="text-ink-3">Value</dt><dd className="tabular-nums text-ink">{`₹${d.amount}`}</dd>
+        {!isSetting(d.type) && (<><dt className="text-ink-3">Value</dt><dd className="tabular-nums text-ink">{valueText(d)}</dd></>)}
         <dt className="text-ink-3">Asked by</dt><dd className="text-ink">{d.requestedBy}</dd>
         <dt className="text-ink-3">Asked on</dt><dd className="text-ink">{formatDate((d.requestedAt ?? "").slice(0, 10))}</dd>
         {d.decidedBy && (<><dt className="text-ink-3">Decided by</dt><dd className="text-ink">{d.decidedBy}</dd></>)}

@@ -1,6 +1,7 @@
 package com.setupsworks.meno.modules.approval.service;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -30,8 +31,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Approval workflows (PLT-19). Per approval type a business switches the rule on and sets the value above which a document
@@ -59,7 +63,7 @@ public class ApprovalService implements ApprovalGate {
     }
 
     @Schema(name = "ApprovalRuleView")
-    public record RuleView(String type, String label, boolean enabled, String threshold, boolean allowSelfApproval, long version) {
+    public record RuleView(String type, String label, boolean amountBased, boolean enabled, String threshold, boolean allowSelfApproval, long version) {
     }
 
     @Schema(name = "ApprovalRuleRequest")
@@ -91,9 +95,12 @@ public class ApprovalService implements ApprovalGate {
     private final AuditRecorder audit;
     private final PermissionChecker permissions;
     private final Clock clock;
+    private final TransactionTemplate ownTransaction;
 
     ApprovalService(ApprovalStore store, AuditPeople people, AlertRecipients recipients, InAppNotifier notifier, AuditRecorder audit,
-            PermissionChecker permissions, Clock clock) {
+            PermissionChecker permissions, Clock clock, PlatformTransactionManager transactions) {
+        this.ownTransaction = new TransactionTemplate(transactions);
+        this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.store = store;
         this.people = people;
         this.recipients = recipients;
@@ -142,6 +149,35 @@ public class ApprovalService implements ApprovalGate {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.APPROVAL, id, "Approval asked: " + summary));
         notifyApprovers(tenantId, requestedBy, type, summary);
         return new Result(Outcome.PENDING, id);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireSecondPerson(String type, String change, String summary) {
+        UUID tenantId = TenantContext.requireTenantId();
+        if (!store.rule(tenantId, type).map(Rule::enabled).orElse(false)) {
+            return;
+        }
+        UUID userId = TenantContext.userId().orElseThrow();
+        UUID key = UUID.nameUUIDFromBytes((type + "|" + change).getBytes(StandardCharsets.UTF_8));
+        Request live = store.live(tenantId, type, key).orElse(null);
+        if (live != null && "APPROVED".equals(live.status()) && store.markUsed(tenantId, live.id(), userId, clock.instant())) {
+            return;
+        }
+        if (live == null) {
+            try {
+                // Its own transaction: the request stays although the refused change rolls back.
+                ownTransaction.executeWithoutResult(tx -> {
+                    UUID id = store.insert(tenantId, type, key, null, null, BigDecimal.ZERO, cut(summary, 200), userId, clock.instant());
+                    audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.APPROVAL, id, "Approval asked: " + summary));
+                    notifyApprovers(tenantId, userId, type, summary);
+                });
+            } catch (DuplicateKeyException e) {
+                // the same change was sent at the same moment: that request waits
+            }
+        }
+        throw new MenoException(HttpStatus.CONFLICT, "APPROVAL_SETTING_REQUIRED",
+                "This change needs a second person. It was sent for approval: save the same change again once it is approved.");
     }
 
     @Override
@@ -208,9 +244,9 @@ public class ApprovalService implements ApprovalGate {
         List<ApprovalStore.Type> types = store.types();
         Map<String, Rule> rules = new LinkedHashMap<>();
         store.rules(tenantId).forEach(r -> rules.put(r.type(), r));
-        List<RuleView> views = types.stream().filter(ApprovalStore.Type::amountBased).map(t -> {
+        List<RuleView> views = types.stream().filter(ApprovalStore.Type::ruleBased).map(t -> {
             Rule r = rules.get(t.code());
-            return new RuleView(t.code(), t.label(), r != null && r.enabled(), r == null ? "0" : plain(r.threshold()), r != null && r.allowSelfApproval(), r == null ? 0 : r.version());
+            return new RuleView(t.code(), t.label(), t.amountBased(), r != null && r.enabled(), r == null ? "0" : plain(r.threshold()), r != null && r.allowSelfApproval(), r == null ? 0 : r.version());
         }).toList();
         return new Options(types.stream().map(t -> new TypeView(t.code(), t.label(), t.amountBased())).toList(), views, permissions.has(DECIDE), permissions.has(RULES));
     }
@@ -256,9 +292,9 @@ public class ApprovalService implements ApprovalGate {
         permissions.require(RULES);
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
-        ApprovalStore.Type t = store.types().stream().filter(x -> x.code().equals(type) && x.amountBased()).findFirst().orElseThrow(
+        ApprovalStore.Type t = store.types().stream().filter(x -> x.code().equals(type) && x.ruleBased()).findFirst().orElseThrow(
                 () -> new MenoException(HttpStatus.NOT_FOUND, "APPROVAL_TYPE_NOT_FOUND", "There is no such approval."));
-        BigDecimal threshold = threshold(cmd.threshold());
+        BigDecimal threshold = t.amountBased() ? threshold(cmd.threshold()) : BigDecimal.ZERO;
         Instant now = clock.instant();
         Rule before = store.rule(tenantId, type).orElse(null);
         if (before == null) {
@@ -272,8 +308,8 @@ public class ApprovalService implements ApprovalGate {
         }
         Rule after = store.rule(tenantId, type).orElseThrow();
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.APPROVAL, after.id(), "Approval rule " + t.label() + ": "
-                + (after.enabled() ? "on above " + plain(threshold) : "off")).before(before == null ? null : ruleSnapshot(before)).after(ruleSnapshot(after)));
-        return new RuleView(type, t.label(), after.enabled(), plain(after.threshold()), after.allowSelfApproval(), after.version());
+                + (!after.enabled() ? "off" : t.amountBased() ? "on above " + plain(threshold) : "on")).before(before == null ? null : ruleSnapshot(before)).after(ruleSnapshot(after)));
+        return new RuleView(type, t.label(), t.amountBased(), after.enabled(), plain(after.threshold()), after.allowSelfApproval(), after.version());
     }
 
     // ------------------------------------------------------------------ decisions

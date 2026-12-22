@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -83,6 +84,21 @@ public final class BankAccountCipher {
         } catch (GeneralSecurityException e) {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_VAULT_DECRYPT_FAILED",
                     "Bank accounts are temporarily unavailable. Contact your administrator.");
+        }
+    }
+
+    /** A keyed one-way fingerprint, so the same number can be recognised without keeping it. A key change makes a new one. */
+    public String fingerprint(UUID tenantId, String text) {
+        byte[] key = keys.get(keyId);
+        if (keyId.isEmpty() || key == null) {
+            throw notConfigured();
+        }
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            return Base64.getEncoder().encodeToString(mac.doFinal(("bank_fingerprint:" + tenantId + ":" + text).getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Bank account fingerprint failed", e);
         }
     }
 
