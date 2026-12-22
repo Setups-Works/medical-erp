@@ -91,6 +91,15 @@ class CashShiftController {
         return ResponseEntity.ok().eTag("\"" + r.version() + "\"").body(r);
     }
 
+    @Operation(operationId = "listCashShiftTransactions", summary = "The counter transactions of a shift: bills posted while it was open, newest first",
+            description = "Needs sales.shift.view. For an open shift the window runs to now. cash = the bill total less what was paid by UPI, card, wallet or credit.")
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = CashShiftService.TransactionPage.class)))
+    @ApiResponse(responseCode = "404", description = "SALES_SHIFT_NOT_FOUND")
+    @GetMapping("/{id}/transactions")
+    CashShiftService.TransactionPage transactions(@PathVariable UUID id, @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+        return service.transactions(id, page, size);
+    }
+
     @Operation(operationId = "openCashShift", summary = "Open a shift with a float",
             description = "Needs sales.shift.manage at a branch the person works at. One open shift per branch (409 SALES_SHIFT_ALREADY_OPEN). Idempotency-Key makes a retry return the first shift.")
     @ApiResponse(responseCode = "201", description = "Opened", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = Report.class)))

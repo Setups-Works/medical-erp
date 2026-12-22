@@ -13,7 +13,7 @@ import { SHIFT_PAGE_SIZE, useCloseShift, useCurrentShift, useOpenShift, useShift
 
 const ANY = "ALL";
 const ZONE = "Asia/Kolkata";
-const when = (iso: string | undefined) => formatInstantInZone(iso, ZONE);
+export const when = (iso: string | undefined) => formatInstantInZone(iso, ZONE);
 /** Rupees text ("1348.00") to paise, exactly. */
 const paise = (v: string | undefined) => {
   const [r = "0", p = ""] = (v ?? "0").split(".");
@@ -130,7 +130,7 @@ function OpenForm({ branchId }: { branchId: string }) {
   );
 }
 
-function Figures({ r }: { r: CashShiftReport }) {
+export function Figures({ r }: { r: CashShiftReport }) {
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-[13px] tabular-nums" data-testid="shift-figures">
       <dt className="text-ink-3">Opening float</dt><dd className="text-right">{formatMoney(r.openingFloat)}</dd>

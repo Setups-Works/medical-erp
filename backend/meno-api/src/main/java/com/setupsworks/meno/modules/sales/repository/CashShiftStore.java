@@ -100,6 +100,27 @@ public class CashShiftStore {
         return new Live(((Number) total.get("n")).intValue(), (BigDecimal) total.get("total"), tenders);
     }
 
+    public record Transaction(UUID id, String docNo, Instant postedAt, String customerName, BigDecimal total, BigDecimal cash, String paymentLabel) {
+    }
+
+    private static final String WINDOW = "si.tenant_id = :t and si.branch_id = :b and si.status = 'POSTED' and si.posted_at >= :from and (cast(:to as timestamptz) is null or si.posted_at <= :to)";
+
+    private static MapSqlParameterSource window(UUID tenantId, UUID branchId, Instant from, Instant to) {
+        return new MapSqlParameterSource("t", tenantId).addValue("b", branchId).addValue("from", Timestamp.from(from)).addValue("to", to == null ? null : Timestamp.from(to), Types.TIMESTAMP);
+    }
+
+    public long transactionCount(UUID tenantId, UUID branchId, Instant from, Instant to) {
+        Long n = jdbc.queryForObject("select count(*) from sales_invoice si where " + WINDOW, window(tenantId, branchId, from, to), Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** The bills posted in the window, newest first, with the cash each kept (total less the non-cash payments). */
+    public List<Transaction> transactions(UUID tenantId, UUID branchId, Instant from, Instant to, int offset, int limit) {
+        return jdbc.query("select si.id, si.doc_no, si.posted_at, si.customer_name, si.grand_total, si.grand_total - coalesce((select sum(sp.amount) from sales_payment sp where sp.invoice_id = si.id and sp.tenant_id = si.tenant_id and sp.tender <> 'CASH'), 0) as cash, "
+                + "si.payment_mode_label from sales_invoice si where " + WINDOW + " order by si.posted_at desc, si.id offset :offset limit :limit", window(tenantId, branchId, from, to).addValue("offset", offset).addValue("limit", limit),
+                (rs, n) -> new Transaction(rs.getObject(1, UUID.class), rs.getString(2), rs.getTimestamp(3).toInstant(), rs.getString(4), rs.getBigDecimal(5), rs.getBigDecimal(6), rs.getString(7)));
+    }
+
     public void close(UUID tenantId, UUID id, UUID userId, Instant now, Live live, BigDecimal expected, BigDecimal counted, String note, List<Count> counts) {
         jdbc.update("update cash_shift set status = 'CLOSED', closed_at = :now, closed_by = :u, bills_count = :n, sales_total = :sales, expected_cash = :exp, counted_cash = :cnt, variance = :var, close_note = :note, "
                 + "updated_at = :now, updated_by = :u, version = version + 1 where tenant_id = :t and id = :id",

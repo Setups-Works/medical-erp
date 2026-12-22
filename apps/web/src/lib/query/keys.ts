@@ -395,6 +395,7 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["cash-shifts", "list", filter, page] as const,
     current: (branchId: string) => ["cash-shifts", "current", branchId] as const,
     detail: (id: string) => ["cash-shifts", "detail", id] as const,
+    transactions: (id: string, page: number) => ["cash-shifts", "transactions", id, page] as const,
   },
   quotations: {
     all: ["quotations"] as const,

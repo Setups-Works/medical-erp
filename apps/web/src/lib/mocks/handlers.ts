@@ -4995,6 +4995,12 @@ const shiftHandlers = [
     const open = mockShifts.find((m) => m.status === "OPEN");
     return open ? HttpResponse.json(shiftReport(open), { headers: { ETag: `"${open.version}"` } }) : new HttpResponse(null, { status: 204 });
   })),
+  http.get(`${API}/sales/cash-shifts/:id/transactions`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.shift.view")) return denied();
+    if (!mockShifts.some((x) => x.id === params.id)) return problem(404, "SALES_SHIFT_NOT_FOUND", "This shift doesn't exist.");
+    const items = [{ invoiceId: "00000000-0000-4000-8000-0000000000c2", docNo: "INV/26-27/00002", postedAt: new Date().toISOString(), customerName: "Walk in", total: "224.00", cash: "124.00", paymentLabel: "Cash + UPI" }, { invoiceId: "00000000-0000-4000-8000-0000000000c1", docNo: "INV/26-27/00001", postedAt: new Date().toISOString(), customerName: "Walk in", total: "224.00", cash: "224.00", paymentLabel: "Cash" }];
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: 2, totalPages: 1 });
+  })),
   http.get(`${API}/sales/cash-shifts/:id`, withAuth(({ user, params }) => {
     if (!permissionsOf(user).includes("sales.shift.view")) return denied();
     const m = mockShifts.find((x) => x.id === params.id);

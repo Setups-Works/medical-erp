@@ -540,6 +540,7 @@ export type PendingOrderPage = S["PendingOrderPage"];
 export type PendingOrderRow = S["PendingOrderRow"];
 export type PickList = S["PickList"];
 export type PickLine = S["PickLine"];
+export type CashShiftTransaction = S["CashShiftTransaction"];
 export type CashShiftReport = S["CashShiftReport"];
 export type CashShiftSummary = S["CashShiftSummary"];
 export type CashShiftOptions = S["CashShiftOptions"];
