@@ -95,6 +95,57 @@ public class WholesaleInvoiceStore {
                 }).stream().findFirst();
     }
 
+    public record EInvoiceRow(UUID id, String docNo, LocalDate docDate, String customerName, String buyerGstin, BigDecimal grandTotal, String irn, Instant ackAt, String provider) {
+    }
+
+    private static final String EI_FROM = " from sales_invoice i left join party p on p.id = i.party_id and p.tenant_id = i.tenant_id where i.tenant_id = :t and i.status = 'POSTED' and i.sale_type = 'WHOLESALE'";
+
+    private static String eiWhere(String status, String like, java.time.LocalDate from, java.time.LocalDate to, MapSqlParameterSource p) {
+        StringBuilder w = new StringBuilder();
+        if ("MADE".equals(status)) {
+            w.append(" and i.einvoice_irn is not null");
+        } else if ("PENDING".equals(status)) {
+            w.append(" and i.einvoice_irn is null and coalesce(i.customer_gstin, p.gstin) is not null");
+        } else if ("NOT_REGISTERED".equals(status)) {
+            w.append(" and i.einvoice_irn is null and coalesce(i.customer_gstin, p.gstin) is null");
+        }
+        if (like != null) {
+            w.append(" and (lower(i.doc_no) like :like escape '\\' or lower(coalesce(i.customer_name, p.name, '')) like :like escape '\\')");
+            p.addValue("like", like);
+        }
+        if (from != null) {
+            w.append(" and i.doc_date >= :from");
+            p.addValue("from", Date.valueOf(from));
+        }
+        if (to != null) {
+            w.append(" and i.doc_date <= :to");
+            p.addValue("to", Date.valueOf(to));
+        }
+        return w.toString();
+    }
+
+    public long countEInvoices(UUID tenantId, String status, String like, LocalDate from, LocalDate to) {
+        MapSqlParameterSource p = new MapSqlParameterSource("t", tenantId);
+        Long n = jdbc.queryForObject("select count(*)" + EI_FROM + eiWhere(status, like, from, to, p), p, Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** Posted wholesale invoices, oldest unmade first for the pending view (so the earliest get an IRN first), else newest first. */
+    public List<EInvoiceRow> eInvoices(UUID tenantId, String status, String like, LocalDate from, LocalDate to, int offset, int limit) {
+        MapSqlParameterSource p = new MapSqlParameterSource("t", tenantId).addValue("o", offset).addValue("n", limit);
+        String w = eiWhere(status, like, from, to, p);
+        return jdbc.query("select i.id, i.doc_no, i.doc_date, coalesce(i.customer_name, p.name) as cn, coalesce(i.customer_gstin, p.gstin) as g, i.grand_total, i.einvoice_irn, i.einvoice_ack_at, i.einvoice_provider" + EI_FROM + w
+                + " order by " + ("PENDING".equals(status) ? "i.doc_date, i.doc_no" : "i.doc_date desc, i.doc_no desc") + " offset :o limit :n", p, (rs, n) -> {
+                    Timestamp ack = rs.getTimestamp(8);
+                    return new EInvoiceRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getDate(3).toLocalDate(), rs.getString(4), rs.getString(5), rs.getBigDecimal(6), rs.getString(7), ack == null ? null : ack.toInstant(), rs.getString(9));
+                });
+    }
+
+    public long[] eInvoiceCounts(UUID tenantId) {
+        MapSqlParameterSource p = new MapSqlParameterSource("t", tenantId);
+        return new long[] { countEInvoices(tenantId, "PENDING", null, null, null), countEInvoices(tenantId, "MADE", null, null, null), countEInvoices(tenantId, "NOT_REGISTERED", null, null, null) };
+    }
+
     public List<String> itemHsn(UUID tenantId, UUID invoiceId) {
         return jdbc.queryForList("select coalesce(it.hsn_code, '') from sales_line l join item it on it.id = l.item_id and it.tenant_id = l.tenant_id where l.tenant_id = :t and l.invoice_id = :i order by l.line_no", t(tenantId, invoiceId), String.class);
     }

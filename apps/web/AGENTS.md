@@ -372,3 +372,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Distributor pricing (PRC-02 / PRC-03 / PRC-11)
 `/wholesale/pricing` is `features/distributorPricing/components/DistributorPricingScreen.tsx`: tabs Margin rules (list, add / change sheet, scope all / manufacturer / medicine), Company discounts and Rate check (retailer + medicine -> the rate, why, MRP and cost, the company discount), with a link to the price lists (rate levels). Zod `packages/validation/src/distributorPricing.ts`. The new sales order screen fills a line's discount from the company discount when there is one.
+
+## E-invoice management (WHS-06 / GST-06)
+`/gst/e-invoices` is `features/eInvoices/components/EInvoicesScreen.tsx`: state filter (to make / made / not needed), search, dates, figures, a banner with the Settings state (on / off, applies / not, provider), tick the invoices to make and "Make N e-invoices" (each outcome shown), each invoice linking to its wholesale invoice page.

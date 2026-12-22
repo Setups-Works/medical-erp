@@ -35,6 +35,8 @@ tags:
 - description: "Customers with their credit limit, what they owe and how much credit\
     \ is left."
   name: Credit limit list
+- description: Posted wholesale invoices and their e-invoice (IRN) state.
+  name: E-invoice management
 - description: "A customer's credit limit, credit days and overrides."
   name: Credit limit
 - description: Suggestions to move non-moving or short-expiry stock to branches that
@@ -10175,6 +10177,99 @@ paths:
       summary: Cancel a goods received note
       tags:
       - Goods received notes
+  /api/v1/gst/e-invoices:
+    get:
+      description: "Needs sales.invoice.view. status PENDING (to a registered customer,\
+        \ no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN)\
+        \ or ALL (default). summary counts each state and says whether e-invoicing\
+        \ applies (turnover above the limit), is switched on, and which provider is\
+        \ chosen (Settings)."
+      operationId: listEInvoices
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EInvoicePage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EInvoicePage"
+          description: "EINVOICE_STATUS_INVALID, EINVOICE_SEARCH_TOO_SHORT, EINVOICE_DATE_RANGE_INVALID"
+      summary: Posted wholesale invoices with their e-invoice state
+      tags:
+      - E-invoice management
+  /api/v1/gst/e-invoices/generate:
+    post:
+      description: "Needs sales.invoice.einvoice. 1 to 50 invoice ids; each is made\
+        \ on its own through the same rules as the single call, so a refusal (switched\
+        \ off, no provider, data missing, already made) is reported for that invoice\
+        \ only."
+      operationId: makeEInvoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EInvoiceBulkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EInvoiceBulk"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EInvoiceBulk"
+          description: EINVOICE_BULK_SIZE_INVALID
+      summary: Make the e-invoices of several invoices
+      tags:
+      - E-invoice management
   /api/v1/gst/hsn-summary:
     get:
       description: "Lines of POSTED sales invoices dated from..to (a draft or cancelled\
@@ -40297,6 +40392,116 @@ components:
         unclassifiedItemCount:
           type: integer
           format: int64
+    EInvoiceBulk:
+      type: object
+      properties:
+        failed:
+          type: integer
+          format: int32
+        made:
+          type: integer
+          format: int32
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/EInvoiceBulkResult"
+    EInvoiceBulkRequest:
+      type: object
+      properties:
+        invoiceIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    EInvoiceBulkResult:
+      type: object
+      properties:
+        code:
+          type: string
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        irn:
+          type: string
+        message:
+          type: string
+        ok:
+          type: boolean
+    EInvoicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EInvoiceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/EInvoiceSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    EInvoiceRow:
+      type: object
+      properties:
+        ackAt:
+          type: string
+          format: date-time
+        buyerGstin:
+          type: string
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        irn:
+          type: string
+        provider:
+          type: string
+        status:
+          type: string
+    EInvoiceSummary:
+      type: object
+      properties:
+        applicable:
+          type: boolean
+        canMake:
+          type: boolean
+        enabled:
+          type: boolean
+        made:
+          type: integer
+          format: int64
+        notRegistered:
+          type: integer
+          format: int64
+        pending:
+          type: integer
+          format: int64
+        provider:
+          type: string
+        thresholdCrore:
+          type: integer
+          format: int32
+        turnoverCrore:
+          type: integer
+          format: int32
     EditionChoice:
       type: object
       properties:

@@ -3658,6 +3658,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gst/e-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Posted wholesale invoices with their e-invoice state
+         * @description Needs sales.invoice.view. status PENDING (to a registered customer, no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN) or ALL (default). summary counts each state and says whether e-invoicing applies (turnover above the limit), is switched on, and which provider is chosen (Settings).
+         */
+        get: operations["listEInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/e-invoices/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the e-invoices of several invoices
+         * @description Needs sales.invoice.einvoice. 1 to 50 invoice ids; each is made on its own through the same rules as the single call, so a refusal (switched off, no provider, data missing, already made) is reported for that invoice only.
+         */
+        post: operations["makeEInvoices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gst/hsn-summary": {
         parameters: {
             query?: never;
@@ -16072,6 +16112,68 @@ export interface components {
             items?: components["schemas"]["DrugSchedule"][];
             /** Format: int64 */
             unclassifiedItemCount?: number;
+        };
+        EInvoiceBulk: {
+            /** Format: int32 */
+            failed?: number;
+            /** Format: int32 */
+            made?: number;
+            results?: components["schemas"]["EInvoiceBulkResult"][];
+        };
+        EInvoiceBulkRequest: {
+            invoiceIds?: string[];
+        };
+        EInvoiceBulkResult: {
+            code?: string;
+            docNo?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            irn?: string;
+            message?: string;
+            ok?: boolean;
+        };
+        EInvoicePage: {
+            items?: components["schemas"]["EInvoiceRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["EInvoiceSummary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        EInvoiceRow: {
+            /** Format: date-time */
+            ackAt?: string;
+            buyerGstin?: string;
+            customerName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            irn?: string;
+            provider?: string;
+            status?: string;
+        };
+        EInvoiceSummary: {
+            applicable?: boolean;
+            canMake?: boolean;
+            enabled?: boolean;
+            /** Format: int64 */
+            made?: number;
+            /** Format: int64 */
+            notRegistered?: number;
+            /** Format: int64 */
+            pending?: number;
+            provider?: string;
+            /** Format: int32 */
+            thresholdCrore?: number;
+            /** Format: int32 */
+            turnoverCrore?: number;
         };
         EditionChoice: {
             code?: string;
@@ -34907,6 +35009,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoodsReceiptDetail"];
+                };
+            };
+        };
+    };
+    listEInvoices: {
+        parameters: {
+            query?: {
+                status?: string;
+                q?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoicePage"];
+                };
+            };
+            /** @description EINVOICE_STATUS_INVALID, EINVOICE_SEARCH_TOO_SHORT, EINVOICE_DATE_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoicePage"];
+                };
+            };
+        };
+    };
+    makeEInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EInvoiceBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceBulk"];
+                };
+            };
+            /** @description EINVOICE_BULK_SIZE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceBulk"];
                 };
             };
         };
