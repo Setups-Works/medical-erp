@@ -4264,7 +4264,7 @@ export interface paths {
          * The portal's bulk-upload file (JSON) for prepared bills
          * @description ids = 1 to 50 bill ids. A file for the person to upload on the e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage.
          */
-        get: operations["export_1"];
+        get: operations["export_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10096,6 +10096,40 @@ export interface paths {
          * @description Legal due date = bill date + the supplier's agreed days (at most the tenant's limit) or the tenant's default. Worst first. Off until the tenant turns on party.msme_tracking_enabled.
          */
         get: operations["getMsmePayables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/outstanding/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outstanding by area, route or salesman, with ageing */
+        get: operations["groups_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/outstanding/groups/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the grouped outstanding (CSV) */
+        get: operations["export_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21293,6 +21327,23 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        OutstandingGroupRow: {
+            balance?: string;
+            buckets?: string[];
+            name?: string;
+            overdue?: string;
+            /** Format: int64 */
+            parties?: number;
+        };
+        OutstandingGroups: {
+            /** Format: date */
+            asOf?: string;
+            bucketLabels?: string[];
+            cutShort?: boolean;
+            items?: components["schemas"]["OutstandingGroupRow"][];
+            overdue?: string;
+            total?: string;
         };
         OverrideList: {
             items?: components["schemas"]["PlatformFlagOverride"][];
@@ -39016,7 +39067,7 @@ export interface operations {
             };
         };
     };
-    export_1: {
+    export_2: {
         parameters: {
             query: {
                 ids: string[];
@@ -53974,6 +54025,52 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MsmePayablesReport"];
                 };
+            };
+        };
+    };
+    groups_1: {
+        parameters: {
+            query: {
+                side?: "RECEIVABLE" | "PAYABLE";
+                by: "AREA" | "ROUTE" | "SALESMAN";
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutstandingGroups"];
+                };
+            };
+        };
+    };
+    export_1: {
+        parameters: {
+            query: {
+                side?: "RECEIVABLE" | "PAYABLE";
+                by: "AREA" | "ROUTE" | "SALESMAN";
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

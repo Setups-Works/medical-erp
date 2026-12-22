@@ -2,6 +2,10 @@
 
 **Owner:** Nitheesh · **QA:** Ashok · **Phase:** P3+ · **Features:** RPT-01…12
 
+## Built: Outstanding report `/reports/outstanding` and `/reports/outstanding/by-area` (RPT-07, RPT-17, Hub #1512 to #1515)
+- `/reports/outstanding` shows the same receivables / payables ageing screen as `/finance/outstanding`.
+- `GET /reports/outstanding/groups?side=&by=AREA|ROUTE|SALESMAN&asOf=` and `/groups/export`, grouped from `PartyBalancesService` so figures never differ. Suppliers group by area only. Print / save PDF and a WhatsApp link are done in the browser.
+
 ## Built: Profit report page `/reports/profit` (RPT-06, ANX-01, Hub #1508 / #1509)
 - `GET /reports/profit?by=BILL|ITEM|CATEGORY`, `/profit/rates`, and their CSV exports. Permissions `reporting.profit.view` / `.export` (Owner, Accountant).
 - Cost = (qty + free) x batch landed cost, else purchase rate (`sales::api` `SalesProfit`); uncosted lines are never profit. Buy rates from `purchase::api` `PurchaseRates`.

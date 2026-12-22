@@ -508,6 +508,7 @@ export type BatchSalesRow = S["BatchSalesRow"];
 export type BatchRecipientRow = S["BatchRecipientRow"];
 export type SalesReportItemRow = S["SalesReportItemRow"];
 export type ProfitRow = S["ProfitRow"];
+export type OutstandingGroupRow = S["OutstandingGroupRow"];
 export type RateDifferenceRow = S["RateDifferenceRow"];
 export type SalesRegisterGroupRow = S["SalesRegisterGroupRow"];
 export type SalesRegisterBillRow = S["SalesRegisterBillRow"];

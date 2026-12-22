@@ -496,6 +496,8 @@ tags:
   name: Doctors
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
+- description: "Who owes what, grouped."
+  name: Outstanding report
 - description: "Stock received or given out without a purchase or a sale: samples,\
     \ free goods, own use."
   name: Stock vouchers
@@ -11356,7 +11358,7 @@ paths:
     get:
       description: "ids = 1 to 50 bill ids. A file for the person to upload on the\
         \ e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage."
-      operationId: export_1
+      operationId: export_2
       parameters:
       - in: query
         name: ids
@@ -25281,6 +25283,78 @@ paths:
       summary: Open bills to micro and small suppliers and their legal due date
       tags:
       - MSME payables
+  /api/v1/reports/outstanding/groups:
+    get:
+      operationId: groups_1
+      parameters:
+      - in: query
+        name: side
+        required: false
+        schema:
+          type: string
+          default: RECEIVABLE
+          enum:
+          - RECEIVABLE
+          - PAYABLE
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - AREA
+          - ROUTE
+          - SALESMAN
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutstandingGroups"
+          description: OK
+      summary: "Outstanding by area, route or salesman, with ageing"
+      tags:
+      - Outstanding report
+  /api/v1/reports/outstanding/groups/export:
+    get:
+      operationId: export_1
+      parameters:
+      - in: query
+        name: side
+        required: false
+        schema:
+          type: string
+          default: RECEIVABLE
+          enum:
+          - RECEIVABLE
+          - PAYABLE
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - AREA
+          - ROUTE
+          - SALESMAN
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the grouped outstanding (CSV)
+      tags:
+      - Outstanding report
   /api/v1/reports/profit:
     get:
       operationId: profit
@@ -51334,6 +51408,42 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    OutstandingGroupRow:
+      type: object
+      properties:
+        balance:
+          type: string
+        buckets:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+        overdue:
+          type: string
+        parties:
+          type: integer
+          format: int64
+    OutstandingGroups:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        bucketLabels:
+          type: array
+          items:
+            type: string
+        cutShort:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutstandingGroupRow"
+        overdue:
+          type: string
+        total:
           type: string
     OverrideList:
       type: object
