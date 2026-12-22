@@ -20,7 +20,7 @@ const ALL = "ALL";
 /** The dispatch register speaks in stages; the challan list in statuses. Same API values underneath. */
 const STAGE_LABEL: Record<string, string> = { PACKED: "To dispatch", DISPATCHED: "In transit", DELIVERED: "Delivered", CANCELLED: "Cancelled" };
 
-const ref = (c: DeliveryChallanSummary | DeliveryChallanDetail): ChallanRef => ({ id: c.id ?? "", docNo: c.docNo ?? "", version: c.version ?? 0, docDate: c.docDate ?? "", lrNo: c.lrNo, lrDate: "lrDate" in c ? c.lrDate : undefined });
+const ref = (c: DeliveryChallanSummary | DeliveryChallanDetail): ChallanRef => ({ id: c.id ?? "", docNo: c.docNo ?? "", version: c.version ?? 0, docDate: c.docDate ?? "", lrNo: c.lrNo, lrDate: "lrDate" in c ? c.lrDate : undefined, customerId: "customer" in c ? c.customer?.id : c.customerId });
 
 /**
  * Delivery challans (/sales/challans, DOC-01) and the dispatch register (/wholesale/dispatch, WHS-05, WHS-20): the same

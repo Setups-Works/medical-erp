@@ -82,4 +82,4 @@ export function trimDecimal(value: string): string {
   return value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
 }
 
-export type ChallanRef = { id: string; docNo: string; version: number; docDate: string; lrNo?: string; lrDate?: string };
+export type ChallanRef = { id: string; docNo: string; version: number; docDate: string; lrNo?: string; lrDate?: string; customerId?: string };
