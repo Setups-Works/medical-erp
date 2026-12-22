@@ -2,6 +2,7 @@ package com.setupsworks.meno.modules.purchase.web;
 
 import java.util.UUID;
 
+import com.setupsworks.meno.common.export.ReportDownload;
 import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.purchase.service.ReorderService;
 import com.setupsworks.meno.modules.purchase.service.ReorderService.ReorderSuggestions;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -57,6 +59,12 @@ class ReorderController {
     @GetMapping("/reorder/suggestions")
     ReorderSuggestions getReorderSuggestions(@RequestParam(required = false) UUID branchId) {
         return service.suggestions(branchId);
+    }
+
+    @Operation(summary = "Download the reorder suggestions (CSV)")
+    @GetMapping(path = "/reorder/suggestions/export", produces = "text/csv")
+    void exportReorderSuggestions(@RequestParam(required = false) UUID branchId, HttpServletResponse response) {
+        service.export(branchId, ReportDownload.sink(response));
     }
 
     @Operation(summary = "The short book of a branch")

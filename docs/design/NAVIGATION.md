@@ -121,6 +121,8 @@ Rules:
 | Reports | Financial Reports | /reports/financial | B | ACX-07, RPT-07 |  |  |  |
 | Reports | Exception Report | /reports/exceptions | B | RPT-18 |  |  | `reporting.exceptions.view` |
 | Reports | Group Register | /reports/groups | B | RPT-22 |  |  | `reporting.groups.view` |
+| Reports | Payment Behaviour | /reports/payment-behaviour | B | RPT-19 |  |  | `reporting.paybehaviour.view` |
+| Reports | Reorder Report | /reports/reorder | B | PUR-11 |  |  | `purchase.reorder.view` |
 | Reports | Branch Comparison | /reports/branches | B | RPT-10 |  |  | `reporting.branch.view` |
 | Reports | Audit Report | /reports/audit | B | PLT-12 |  |  | `audit.log.view` |
 | GST & Compliance | GST Summary | /gst | B | ACX-09, RPT-08 |  | `G T` |  |

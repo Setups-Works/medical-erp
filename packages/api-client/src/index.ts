@@ -522,6 +522,7 @@ export type SalesReportItemRow = S["SalesReportItemRow"];
 export type ExceptionRow = S["ExceptionRow"];
 export type ExceptionDayRow = S["ExceptionDayRow"];
 export type GroupRegisterRow = S["GroupRegisterRow"];
+export type PaymentBehaviourRow = S["PaymentBehaviourRow"];
 export type ProfitRow = S["ProfitRow"];
 export type OutstandingGroupRow = S["OutstandingGroupRow"];
 export type RateDifferenceRow = S["RateDifferenceRow"];

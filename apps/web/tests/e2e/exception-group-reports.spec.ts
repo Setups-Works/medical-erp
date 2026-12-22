@@ -6,6 +6,7 @@ test.describe("exception report and group register", () => {
   for (const [route, title, empty, found] of [
     ["exceptions", "Exception report", "No exceptions so far.", "Cancelled bill"],
     ["groups", "Group register", "Nothing was sold in this period.", "Analgesics"],
+    ["payment-behaviour", "Payment behaviour", "No bills were paid in this period.", "Ravi Medicals"],
   ] as const) {
     test(`${title}: owner sees the empty state, then rows`, async ({ page }) => {
       await signUpThroughForm(page);
@@ -18,4 +19,11 @@ test.describe("exception report and group register", () => {
       await expect(page.getByText(found).filter({ visible: true }).first()).toBeVisible();
     });
   }
+
+  test("reorder report: owner sees the purchase requirement", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/reports/reorder/");
+    await expect(page.getByRole("heading", { level: 1, name: "Reorder report" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Order from the suggestions" })).toBeVisible();
+  });
 });
