@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
+import { toast } from "sonner";
+import { sendWaitingBills } from "@/features/pos/offlineQueue";
 import { useLogout } from "@/features/auth/queries";
 import { useThisDevice, useThisDeviceStatus } from "@/features/devices/sessionQueries";
 import { deviceBridge } from "@/lib/desktopDevice";
@@ -18,6 +20,31 @@ export function DeviceGuard() {
   const signOut = useCallback(() => logout(undefined, { onSettled: () => router.replace("/login/") }), [logout, router]);
 
   useEffect(() => deviceBridge()?.onIdleLock(signOut), [signOut]);
+
+  // Bills saved while the server was unreachable (SEC-02) are sent as soon as it answers again.
+  const linked = Boolean(device.data);
+  useEffect(() => {
+    if (!linked) return;
+    let busy = false;
+    const send = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const { sent, heldBack } = await sendWaitingBills();
+        if (sent > 0) toast.success(`${sent} saved bill${sent === 1 ? "" : "s"} sent.`);
+        if (heldBack > 0) toast.error(`${heldBack} saved bill${heldBack === 1 ? " was" : "s were"} held back. See Devices.`);
+      } finally {
+        busy = false;
+      }
+    };
+    void send();
+    const timer = setInterval(() => void send(), 30_000);
+    window.addEventListener("online", send);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", send);
+    };
+  }, [linked]);
 
   const retired = status.data?.active === false;
   useEffect(() => {

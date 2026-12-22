@@ -262,6 +262,12 @@ public class PosBillService {
 
     @Transactional
     public PosBill post(NewBill bill, UUID idempotencyKey) {
+        return post(bill, idempotencyKey, today());
+    }
+
+    /** A bill issued offline earlier is dated that day: its number and financial year follow that date. */
+    @Transactional
+    public PosBill post(NewBill bill, UUID idempotencyKey, LocalDate docDate) {
         permissions.require(CREATE);
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElseThrow(() -> new MenoException(HttpStatus.UNAUTHORIZED,
@@ -286,7 +292,6 @@ public class PosBillService {
                 bill.prescriptionId());
         Money money = money(bill.payments(), t.grandTotal(), customer);
         UUID id = Uuids.v7();
-        LocalDate today = today();
         if (money.credit().signum() > 0) {
             CreditGate.Decision d = credit.enforce(tenantId, customer.id(), dues.of(tenantId, customer.id()).outstanding(),
                     BigDecimal.ZERO, money.credit(), id);
@@ -296,7 +301,7 @@ public class PosBillService {
                         .setProperty("field", "payments");
             }
         }
-        BranchFiscalYear.YearRef year = years.on(branchId, today).orElseThrow(() -> new MenoException(
+        BranchFiscalYear.YearRef year = years.on(branchId, docDate).orElseThrow(() -> new MenoException(
                 HttpStatus.CONFLICT, "SALES_POS_NO_FINANCIAL_YEAR",
                 "There is no financial year for today. Ask the owner to add it."));
         // Allocated last: a refused bill rolls the whole transaction back, so the series has no gap.
@@ -317,7 +322,7 @@ public class PosBillService {
             takes.add(new SaleStock.Take(lineId, l.batch().id(), p.stockPacks()));
         }
         try {
-            store.insert(tenantId, new PosBillStore.Header(id, branchId, companyId, year.id(), docNo, today,
+            store.insert(tenantId, new PosBillStore.Header(id, branchId, companyId, year.id(), docNo, docDate,
                     customer == null ? null : customer.id(), customerName, money.label(), bill.prescriptionId(),
                     t.gross(), t.itemDiscount().add(t.billDiscount()), t.billDiscount(), t.taxable(), t.cgst(),
                     t.sgst(), t.igst(), t.cess(), t.roundOff(), t.grandTotal(), money.tendered(), money.change(),
@@ -333,7 +338,7 @@ public class PosBillService {
         }
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_INVOICE, id, "Billed " + docNo)
                 .after(snapshot(docNo, t, lines, money)));
-        return new PosBill(id, docNo, today, amount(t.grandTotal()), amount(money.tendered()), amount(money.change()),
+        return new PosBill(id, docNo, docDate, amount(t.grandTotal()), amount(money.tendered()), amount(money.change()),
                 money.label(), false);
     }
 

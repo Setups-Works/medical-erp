@@ -6101,6 +6101,18 @@ const profitHandlers = [
   profitHandler("profit/rates", { itemId: "00000000-0000-4000-8000-0000000053a1", itemName: "Paracetamol 500", soldQty: "10.0000", sellRate: "35.0000", boughtQty: "20.0000", buyRate: "20.0000", rateDifference: "15.0000", buyRateDrift: "1.0000", qtyDifference: "10.0000" }),
 ];
 
+// ---- outstanding by area / route / salesman (RPT-17). Empty unless sessionStorage "meno.mock.outstandinggroups" is "sample".
+const outstandingGroupHandlers = [
+  http.get(
+    `${API}/reports/outstanding/groups`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view")) return denied();
+      const sample = sessionStorage.getItem("meno.mock.outstandinggroups") === "sample";
+      return HttpResponse.json({ asOf: "2026-12-13", bucketLabels: ["Not due", "1-30", "31+"], items: sample ? [{ name: "Madurai", parties: 2, balance: "1500.0000", overdue: "500.0000", buckets: ["1000.0000", "500.0000", "0.0000"] }] : [], total: sample ? "1500.0000" : "0.0000", overdue: sample ? "500.0000" : "0.0000", cutShort: false });
+    }),
+  ),
+];
+
 // ---- Report downloads (RPT-16). Each export URL answers a small CSV for the person's permission; the inventory lists
 // answer the same file when asked for text/csv and otherwise fall through (returning nothing) to their JSON handlers.
 const CSV_HEADERS = (name: string) => ({ "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
@@ -6123,6 +6135,7 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reports/sales/export/returns", permission: "reporting.salesregister.export", name: "sales-returns-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
   { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/outstanding/groups/export", permission: "reporting.outstanding.export", name: "outstanding-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/sales/export/batches", permission: "reporting.batch.export", name: "sales-batches-20261213.csv", header: ["Medicine", "Batch"], row: ["Paracetamol 500", "PB-01"] },
   { path: "/reports/sales/export/batches/recipients", permission: "reporting.batch.export", name: "batch-recipients-20261213.csv", header: ["Invoice no", "Customer"], row: ["INV-1", "Ravi Medicals"] },
 ];
@@ -14357,6 +14370,7 @@ export const builtHandlers = [
     const user = db.get().users.find((u) => u.id === db.get().sessionUserId);
     return user ? signIn(user) : problem(401, "AUTH_REFRESH_INVALID", "Session expired. Please sign in again.");
   }),
+  http.get(`${API}/pos/offline-bills`, () => HttpResponse.json({ items: [] })),
   http.get(`${API}/auth/sessions`, () => HttpResponse.json({ items: mockSessions })),
   http.delete(`${API}/auth/sessions/:id`, ({ params }) => {
     const i = mockSessions.findIndex((s) => s.id === params.id);
@@ -14898,6 +14912,7 @@ export const builtHandlers = [
   ...notificationHandlers,
   ...salesReportHandlers,
   ...salesRegisterHandlers,
+  ...outstandingGroupHandlers,
   ...profitHandlers,
   ...batchSalesHandlers,
   ...discountHandlers,

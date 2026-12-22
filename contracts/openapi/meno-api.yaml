@@ -499,6 +499,8 @@ tags:
   name: Doctors
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
+- description: "Who owes what, grouped."
+  name: Outstanding report
 - description: "Stock received or given out without a purchase or a sale: samples,\
     \ free goods, own use."
   name: Stock vouchers
@@ -11359,7 +11361,7 @@ paths:
     get:
       description: "ids = 1 to 50 bill ids. A file for the person to upload on the\
         \ e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage."
-      operationId: export_1
+      operationId: export_2
       parameters:
       - in: query
         name: ids
@@ -22498,6 +22500,100 @@ paths:
       summary: "Medicines with their sellable batches, first expiry first"
       tags:
       - Counter billing
+  /api/v1/pos/offline-bills:
+    get:
+      operationId: listOfflineBills
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: QUARANTINED
+          pattern: POSTED|QUARANTINED|DISMISSED
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBillList"
+          description: "Newest first, at most 200"
+      summary: Offline bills by status
+      tags:
+      - Offline bills
+    post:
+      description: payload is the POS bill request as the exact JSON text the device
+        signed. Replays return the same result.
+      operationId: sendOfflineBill
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfflineBillSend"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBill"
+          description: "POSTED, or QUARANTINED with the reason"
+      summary: Send one bill made offline
+      tags:
+      - Offline bills
+  /api/v1/pos/offline-bills/{id}/dismiss:
+    post:
+      operationId: dismissOfflineBill
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfflineBillDismiss"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBill"
+          description: Dismissed
+      summary: "Set a quarantined bill aside for good, saying why"
+      tags:
+      - Offline bills
+  /api/v1/pos/offline-bills/{id}/retry:
+    post:
+      description: Never for a failed signature.
+      operationId: retryOfflineBill
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBill"
+          description: Posted
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBill"
+          description: SYNC_OFFLINE_BILL_* or the rule the bill still breaks
+      summary: Post a quarantined bill after review
+      tags:
+      - Offline bills
   /api/v1/pos/options:
     get:
       operationId: posOptions
@@ -26233,6 +26329,78 @@ paths:
       summary: Open bills to micro and small suppliers and their legal due date
       tags:
       - MSME payables
+  /api/v1/reports/outstanding/groups:
+    get:
+      operationId: groups_1
+      parameters:
+      - in: query
+        name: side
+        required: false
+        schema:
+          type: string
+          default: RECEIVABLE
+          enum:
+          - RECEIVABLE
+          - PAYABLE
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - AREA
+          - ROUTE
+          - SALESMAN
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutstandingGroups"
+          description: OK
+      summary: "Outstanding by area, route or salesman, with ageing"
+      tags:
+      - Outstanding report
+  /api/v1/reports/outstanding/groups/export:
+    get:
+      operationId: export_1
+      parameters:
+      - in: query
+        name: side
+        required: false
+        schema:
+          type: string
+          default: RECEIVABLE
+          enum:
+          - RECEIVABLE
+          - PAYABLE
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - AREA
+          - ROUTE
+          - SALESMAN
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the grouped outstanding (CSV)
+      tags:
+      - Outstanding report
   /api/v1/reports/profit:
     get:
       operationId: profit
@@ -36409,6 +36577,31 @@ paths:
       summary: "Assign a device to a counter, or take it off"
       tags:
       - Devices
+  /api/v1/sync/devices/{id}/key:
+    put:
+      description: Base64 X.509 Ed25519 public key; replaces the earlier one.
+      operationId: registerDeviceKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceKeyRequest"
+        required: true
+      responses:
+        "204":
+          description: Stored
+        "422":
+          description: SYNC_DEVICE_KEY_INVALID
+      summary: Register the computer's signing key
+      tags:
+      - Devices
   /api/v1/sync/devices/{id}/status:
     get:
       description: Any signed-in person of the business. A retired device's desktop
@@ -45206,6 +45399,15 @@ components:
         counterId:
           type: string
           format: uuid
+    DeviceKeyRequest:
+      type: object
+      properties:
+        publicKey:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - publicKey
     DeviceOptions:
       type: object
       properties:
@@ -52151,6 +52353,75 @@ components:
       - nextValue
       - padding
       - prefix
+    OfflineBill:
+      type: object
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        issuedAt:
+          type: string
+          format: date-time
+        reasonCode:
+          type: string
+        reasonText:
+          type: string
+        receivedAt:
+          type: string
+          format: date-time
+        resolution:
+          type: string
+        retryable:
+          type: boolean
+        status:
+          type: string
+    OfflineBillDismiss:
+      type: object
+      properties:
+        resolution:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - resolution
+    OfflineBillList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineBill"
+    OfflineBillSend:
+      type: object
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        issuedAt:
+          type: string
+          format: date-time
+        key:
+          type: string
+          format: uuid
+        payload:
+          type: string
+          maxLength: 100000
+          minLength: 0
+        signature:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - deviceId
+      - issuedAt
+      - key
+      - payload
+      - signature
     OpeningBalanceCheck:
       type: object
       properties:
@@ -52420,6 +52691,42 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    OutstandingGroupRow:
+      type: object
+      properties:
+        balance:
+          type: string
+        buckets:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+        overdue:
+          type: string
+        parties:
+          type: integer
+          format: int64
+    OutstandingGroups:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        bucketLabels:
+          type: array
+          items:
+            type: string
+        cutShort:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutstandingGroupRow"
+        overdue:
+          type: string
+        total:
           type: string
     OverrideList:
       type: object

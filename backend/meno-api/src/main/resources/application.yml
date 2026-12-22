@@ -145,6 +145,8 @@ meno:
     # Most copies a printer profile may ask for (1-20; the database holds 20 as the hard ceiling). Builder's choice,
     # Prakalya to confirm. The screen reads it from GET /api/v1/sync/devices/options.
     printer-max-copies: ${MENO_SYNC_PRINTER_MAX_COPIES:5}
+    # SEC-02: an offline bill older than this many days is quarantined for review instead of posting.
+    offline-bill-max-age-days: ${MENO_SYNC_OFFLINE_BILL_MAX_AGE_DAYS:7}
   security:
     jwt:
       issuer: ${MENO_JWT_ISSUER:meno}

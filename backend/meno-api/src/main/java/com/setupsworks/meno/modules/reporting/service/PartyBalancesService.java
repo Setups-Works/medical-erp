@@ -70,7 +70,11 @@ public class PartyBalancesService {
 
     @Transactional(readOnly = true)
     public Balances receivables(String q, LocalDate asOf, boolean overdueOnly, int page, int size) {
-        return build(false, "DR", q, asOf, overdueOnly, page, size, (p, day) -> {
+        return receivables(q, asOf, overdueOnly, page, size, true);
+    }
+
+    private Balances receivables(String q, LocalDate asOf, boolean overdueOnly, int page, int size, boolean capped) {
+        return build(capped, false, "DR", q, asOf, overdueOnly, page, size, (p, day) -> {
             var o = customers.compute(p.id(), day, null, 0, 1);
             var t = o.totals();
             return new Figures(t.outstanding(), t.outstandingSide(), t.overdue(), t.notYetDue(),
@@ -80,7 +84,11 @@ public class PartyBalancesService {
 
     @Transactional(readOnly = true)
     public Balances payables(String q, LocalDate asOf, boolean overdueOnly, int page, int size) {
-        return build(true, "CR", q, asOf, overdueOnly, page, size, (p, day) -> {
+        return payables(q, asOf, overdueOnly, page, size, true);
+    }
+
+    private Balances payables(String q, LocalDate asOf, boolean overdueOnly, int page, int size, boolean capped) {
+        return build(capped, true, "CR", q, asOf, overdueOnly, page, size, (p, day) -> {
             var o = suppliers.compute(p.id(), day, null, 0, 1);
             var t = o.totals();
             return new Figures(t.outstanding(), t.outstandingSide(), t.overdue(), t.notYetDue(),
@@ -88,10 +96,17 @@ public class PartyBalancesService {
         });
     }
 
-    private Balances build(boolean supplier, String owedSide, String q, LocalDate asOf, boolean overdueOnly, int page,
+    /** Every party with a balance in one list, for grouped reports. Checks {@link #VIEW} like the paged lists. */
+    Balances everything(boolean supplier, LocalDate asOf) {
+        permissions.require(VIEW);
+        int all = Math.max(properties.scanLimit(), properties.maxPageSize());
+        return supplier ? payables(null, asOf, false, 0, all, false) : receivables(null, asOf, false, 0, all, false);
+    }
+
+    private Balances build(boolean capped, boolean supplier, String owedSide, String q, LocalDate asOf, boolean overdueOnly, int page,
             int size, java.util.function.BiFunction<PartyName, LocalDate, Figures> figures) {
         permissions.require(VIEW);
-        if (page < 0 || size < 1 || size > properties.maxPageSize()) {
+        if (page < 0 || size < 1 || (capped && size > properties.maxPageSize())) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "PARTY_BALANCES_PAGE_INVALID",
                     "Choose a page size from 1 to " + properties.maxPageSize() + ".");
         }
