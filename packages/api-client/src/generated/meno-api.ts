@@ -21087,6 +21087,7 @@ export interface components {
         };
         HelpChatView: {
             available?: boolean;
+            url?: string;
         };
         HelpLanguageView: {
             code?: string;
