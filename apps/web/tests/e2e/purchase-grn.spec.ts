@@ -68,12 +68,12 @@ async function createNote(page: Page, v: Partial<LineValues> = {}) {
 }
 
 test.describe("goods received notes", () => {
-  test("an empty list says so, offers a new note and says stock is not updated", async ({ page }) => {
+  test("an empty list says so, offers a new note and says how goods reach stock", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/grn/");
     await expect(page.getByRole("heading", { level: 1, name: "Goods received" })).toBeVisible();
     await expect(page.getByText("No goods received notes yet.")).toBeVisible();
-    await expect(page.getByTestId("grn-not-built")).toContainText("Stock is not updated yet: posting goods into stock is not built.");
+    await expect(page.getByTestId("grn-stock-note")).toContainText("post the invoice into stock");
     await page.getByTestId("grn-new").click();
     await expect(page).toHaveURL(/\/purchase\/grn\/new\/$/);
     await expect(page.getByRole("heading", { level: 1, name: "New goods received note" })).toBeVisible();
@@ -116,7 +116,7 @@ test.describe("goods received notes", () => {
     await expect(drawer).toContainText("Delivered by van");
     await expect(page.getByTestId("grn-drawer-received")).toHaveText("15.5");
     await expect(page.getByTestId("grn-drawer-damaged")).toHaveText("2");
-    await expect(drawer).toContainText("Stock is not updated yet");
+    await expect(drawer).toContainText("A note doesn't change stock by itself.");
     await expect(page.getByTestId("grn-drawer-expired")).toHaveCount(0);
 
     // Cancel from the drawer: a reason is required, then the note stays as Cancelled with the reason.
@@ -133,6 +133,31 @@ test.describe("goods received notes", () => {
     await expect(page.getByTestId("grn-drawer")).toBeHidden();
     await expect(list(page).getByText("Cancelled", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Cancel HO\// })).toHaveCount(0);
+  });
+
+  test("a note becomes a purchase invoice with its good quantities, which is then posted into stock", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/purchase/grn/");
+    await createNote(page, { received: "10", damaged: "2" });
+    await page.getByTestId("grn-invoice").click();
+    await expect(page).toHaveURL(/\/purchase\/invoices\/new\/\?grn=/);
+    await expect(page.getByTestId("purchase-from-grn")).toContainText("Filled from goods received note HO/");
+    await expect(page.getByTestId("purchase-supplier")).toHaveText("Sample Distributors");
+    await expect(page.getByTestId("line-0-batchNo")).toHaveValue("B101");
+    await expect(page.getByTestId("line-0-qty")).toHaveValue("8");
+    await expect(page.getByTestId("line-0-freeQty")).toHaveValue("0");
+    await expect(page.getByTestId("line-0-mrp")).toHaveValue("125.5");
+    const { d } = shifted(24, 15);
+    await expect(page.getByTestId("line-0-expiry")).toHaveValue(`${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`);
+
+    await page.getByTestId("purchase-number").fill("SI-GRN-1");
+    await page.getByTestId("line-0-rate").fill("100");
+    await page.getByTestId("purchase-save").click();
+    await expect(page.getByTestId("purchase-status")).toHaveText("DRAFT");
+    await expect(page.getByTestId("purchase-draft-note")).toContainText("Not in stock yet.");
+    await page.getByTestId("purchase-post").click();
+    await expect(page.getByTestId("purchase-status")).toHaveText("POSTED");
+    await expect(page.getByTestId("purchase-draft-note")).toHaveCount(0);
   });
 
   test("status, text and date filters narrow the list", async ({ page }) => {

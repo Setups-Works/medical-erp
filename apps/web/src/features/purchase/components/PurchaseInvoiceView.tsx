@@ -44,6 +44,22 @@ export function PurchaseInvoiceView({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4" data-testid="purchase-view">
       <PageHeader eyebrow="Purchase" title={`Purchase invoice ${d.docNo}`} description={`${d.supplierName} · their invoice ${d.supplierInvoiceNo} of ${formatDate(d.supplierInvoiceDate ?? "")} · ${d.branchName}`} className="mb-0" actions={<Badge tint={d.status === "POSTED" ? "green" : d.status === "REVERSED" ? "amber" : "slate"}><span data-testid="purchase-status">{d.status}</span></Badge>} />
+      {d.status === "DRAFT" && (
+        <Callout
+          tone="warning"
+          action={
+            permissions.has("purchase.invoice.post") ? (
+              <Button size="sm" loading={post.isPending} onClick={() => post.mutate(d.version ?? 0)} data-testid="purchase-post">
+                Post into stock
+              </Button>
+            ) : undefined
+          }
+        >
+          <span data-testid="purchase-draft-note">
+            {`Not in stock yet. This is a draft: its quantities are added when it is posted.${permissions.isPending || permissions.has("purchase.invoice.post") ? "" : " Ask someone who can post purchase invoices."}`}
+          </span>
+        </Callout>
+      )}
       {d.supplierGstWarning && <Callout tone="warning"><span data-testid="purchase-gst-warning">{d.supplierGstWarning}</span></Callout>}
       {(d.possibleDuplicates ?? []).length > 0 && (
         <Callout tone="warning"><span data-testid="purchase-lookalike">{`This looks like a bill already entered: ${(d.possibleDuplicates ?? []).join(", ")}. Check it isn't the same one.`}</span></Callout>
@@ -85,11 +101,6 @@ export function PurchaseInvoiceView({ id }: { id: string }) {
           </div>
         ))}
       </Card>
-      {d.status === "DRAFT" && permissions.has("purchase.invoice.post") && (
-        <Button className="self-start" loading={post.isPending} onClick={() => post.mutate(d.version ?? 0)} data-testid="purchase-post">
-          Post into stock
-        </Button>
-      )}
       {d.status === "POSTED" && permissions.has("purchase.invoice.reverse") && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); reverse.mutate({ version: d.version ?? 0, reason }); }}>
           <Field label="Why reverse it?" className="min-w-0 flex-1 basis-56">
