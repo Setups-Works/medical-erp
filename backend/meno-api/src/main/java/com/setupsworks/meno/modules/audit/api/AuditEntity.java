@@ -141,6 +141,8 @@ public enum AuditEntity {
     KEY_ROTATION("Key rotation"),
     TENANT_EXIT("Business exit"),
     CENTRAL_PUSH("Central push"),
+    CUSTOM_FIELD("Custom field"),
+    CUSTOM_FIELD_VALUE("Custom field value"),
     OUTLET_OVERRIDE("Outlet override"),
     OUTLET_POLICY("Outlet override policy"),
     FRAUD_RULE("Fraud rule"),

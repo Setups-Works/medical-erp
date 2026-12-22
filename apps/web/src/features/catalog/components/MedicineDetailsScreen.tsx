@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CustomFieldsCard } from "@/features/customFields/components/CustomFieldsCard";
 import { useEffect } from "react";
 import { isApiError, type ItemDetail } from "@meno/api-client";
 import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatDate } from "@meno/ui";
@@ -113,6 +114,7 @@ export function MedicineDetailsScreen() {
       <Profile item={item.data} />
       <ItemImages id={id} />
       <ItemDefaultsCard id={id} />
+      <CustomFieldsCard target="ITEM" recordId={id} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Section title="Stock by branch" empty="Stock by branch appears here once purchases and stock are in." />
         <Section title="Batches" empty="Batches, expiry and rates appear here once purchases are in." />

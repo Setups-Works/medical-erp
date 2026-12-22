@@ -3303,6 +3303,8 @@ paths:
           - KEY_ROTATION
           - TENANT_EXIT
           - CENTRAL_PUSH
+          - CUSTOM_FIELD
+          - CUSTOM_FIELD_VALUE
           - OUTLET_OVERRIDE
           - OUTLET_POLICY
           - FRAUD_RULE
@@ -3586,6 +3588,8 @@ paths:
           - KEY_ROTATION
           - TENANT_EXIT
           - CENTRAL_PUSH
+          - CUSTOM_FIELD
+          - CUSTOM_FIELD_VALUE
           - OUTLET_OVERRIDE
           - OUTLET_POLICY
           - FRAUD_RULE
@@ -8591,6 +8595,180 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/custom-fields:
+    get:
+      description: Needs customfield.field.view.
+      operationId: listCustomFields
+      parameters:
+      - in: query
+        name: target
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomFieldDef"
+          description: OK
+      summary: The business's custom fields
+      tags:
+      - Custom fields
+    post:
+      description: "Needs customfield.field.manage. The id makes a retry safe. Key,\
+        \ target and type can't change later."
+      operationId: createCustomField
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldDef"
+          description: Created
+      summary: Define a custom field
+      tags:
+      - Custom fields
+  /api/v1/custom-fields/options:
+    get:
+      description: Needs customfield.field.view.
+      operationId: getCustomFieldOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldOptions"
+          description: OK
+      summary: Where a field can go and the types
+      tags:
+      - Custom fields
+  /api/v1/custom-fields/search:
+    get:
+      description: Needs customfield.field.view.
+      operationId: searchCustomFieldValues
+      parameters:
+      - in: query
+        name: fieldId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomFieldHit"
+          description: OK
+      summary: Records whose value of a searchable field matches
+      tags:
+      - Custom fields
+  /api/v1/custom-fields/values:
+    get:
+      description: Needs customfield.field.view. printableOnly = just the printable
+        fields that have a value (for documents).
+      operationId: getCustomFieldValues
+      parameters:
+      - in: query
+        name: target
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: recordId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: printableOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldValues"
+          description: OK
+      summary: The custom fields of a record with the values saved
+      tags:
+      - Custom fields
+    put:
+      description: Needs customfield.value.edit. Blank clears a value; required fields
+        must stay filled; a posted document can't change.
+      operationId: saveCustomFieldValues
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValuesJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldValues"
+          description: OK
+      summary: Save custom field values on a record
+      tags:
+      - Custom fields
+  /api/v1/custom-fields/{id}:
+    put:
+      description: Needs customfield.field.manage; If-Match = version.
+      operationId: changeCustomField
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldDef"
+          description: OK
+      summary: Change a custom field or switch it on or off
+      tags:
+      - Custom fields
   /api/v1/customer-claims:
     get:
       description: "Claims of every branch of the tenant, newest first. Filters (all\
@@ -46530,6 +46708,34 @@ components:
           format: int32
         qty:
           type: string
+    ChangeJson:
+      type: object
+      properties:
+        active:
+          type: boolean
+        label:
+          type: string
+          maxLength: 60
+          minLength: 0
+        options:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+            minLength: 0
+          maxItems: 50
+          minItems: 0
+        printable:
+          type: boolean
+        required:
+          type: boolean
+        searchable:
+          type: boolean
+        sortOrder:
+          type: integer
+          format: int32
+      required:
+      - label
     ChangeList:
       type: object
       properties:
@@ -48242,6 +48448,47 @@ components:
       - pharmacistId
       - printTemplate
       - saleType
+    CreateJson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+          maxLength: 30
+          minLength: 0
+        label:
+          type: string
+          maxLength: 60
+          minLength: 0
+        options:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+            minLength: 0
+          maxItems: 50
+          minItems: 0
+        printable:
+          type: boolean
+        required:
+          type: boolean
+        searchable:
+          type: boolean
+        target:
+          type: string
+          maxLength: 30
+          minLength: 0
+        type:
+          type: string
+          maxLength: 8
+          minLength: 0
+      required:
+      - key
+      - label
+      - target
+      - type
     CreateLineRequest:
       type: object
       properties:
@@ -48697,6 +48944,104 @@ components:
           minLength: 3
       required:
       - reason
+    CustomFieldDef:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        printable:
+          type: boolean
+        required:
+          type: boolean
+        searchable:
+          type: boolean
+        sortOrder:
+          type: integer
+          format: int32
+        target:
+          type: string
+        targetLabel:
+          type: string
+        type:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CustomFieldHit:
+      type: object
+      properties:
+        recordId:
+          type: string
+        value:
+          type: string
+    CustomFieldOptions:
+      type: object
+      properties:
+        maxChoices:
+          type: integer
+          format: int32
+        maxTextLength:
+          type: integer
+          format: int32
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomFieldTarget"
+        types:
+          type: array
+          items:
+            type: string
+    CustomFieldTarget:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    CustomFieldValue:
+      type: object
+      properties:
+        fieldId:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        printable:
+          type: boolean
+        required:
+          type: boolean
+        type:
+          type: string
+        value:
+          type: string
+    CustomFieldValues:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomFieldValue"
+        locked:
+          type: boolean
+        recordId:
+          type: string
+        target:
+          type: string
     CustomerBounces:
       type: object
       properties:
@@ -74651,6 +74996,22 @@ components:
           type: string
         value:
           type: string
+    ValuesJson:
+      type: object
+      properties:
+        recordId:
+          type: string
+          format: uuid
+        target:
+          type: string
+          maxLength: 30
+          minLength: 0
+        values:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - target
     VaultPolicy:
       type: object
       properties:
