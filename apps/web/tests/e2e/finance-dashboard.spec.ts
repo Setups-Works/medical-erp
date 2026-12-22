@@ -15,4 +15,14 @@ test.describe("financial dashboard", () => {
     await expect(page.getByTestId("tile-EXPENSES")).not.toContainText("Not available yet");
     await expect(page.getByText("No sales this month.")).toBeVisible();
   });
+
+  test("a figure opens the page it comes from (ACX-13)", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/dashboard/finance/");
+    await page.getByTestId("tile-link-RECEIVABLES").click();
+    await expect(page).toHaveURL(/\/finance\/ledgers\/customers\/$/);
+    await page.goto("/dashboard/finance/");
+    await page.getByTestId("tile-link-EXPENSES").click();
+    await expect(page).toHaveURL(/\/finance\/expenses\/$/);
+  });
 });

@@ -27,6 +27,22 @@ const TITLES: Record<string, string> = {
   GST_LIABILITY: "GST payable",
 };
 
+/** Where each figure comes from, one click away (ACX-13). Routes only; the pages apply their own permissions. */
+const DRILL_DOWN: Record<string, string> = {
+  SALES_THIS_MONTH: "/sales/invoices/",
+  PURCHASES_THIS_MONTH: "/purchase/invoices/",
+  GST_ON_SALES: "/sales/invoices/",
+  GST_ON_PURCHASES: "/purchase/invoices/",
+  OPENING_DUE_TO_YOU: "/finance/ledgers/customers/",
+  OPENING_YOU_OWE: "/finance/ledgers/suppliers/",
+  CASH: "/finance/ledger/",
+  BANK: "/finance/ledger/",
+  RECEIVABLES: "/finance/ledgers/customers/",
+  PAYABLES: "/finance/ledgers/suppliers/",
+  EXPENSES: "/finance/expenses/",
+  GST_LIABILITY: "/finance/trial-balance/",
+};
+
 /**
  * Financial dashboard (/dashboard/finance, DSH-05). Tiles from GET /api/v1/dashboard/finance; a tile without data says
  * so with the server's reason. Money is formatted from the server's decimal strings and never added up here.
@@ -72,7 +88,7 @@ export function FinanceDashboardScreen() {
       </Callout>
       <KpiGrid>
         {(dashboard.data.tiles ?? []).map((tile) => (
-          <KpiTile key={tile.key} id={tile.key ?? ""} title={TITLES[tile.key ?? ""] ?? tile.key ?? ""} value={tile.status === "READY" && tile.value != null ? formatMoney(tile.value) : null} reason={tile.reason} />
+          <KpiTile key={tile.key} id={tile.key ?? ""} title={TITLES[tile.key ?? ""] ?? tile.key ?? ""} value={tile.status === "READY" && tile.value != null ? formatMoney(tile.value) : null} reason={tile.reason} href={DRILL_DOWN[tile.key ?? ""]} />
         ))}
       </KpiGrid>
       <TopList
