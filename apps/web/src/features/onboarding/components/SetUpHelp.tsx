@@ -17,7 +17,7 @@ const MANAGE = "tenancy.help.manage";
 /**
  * /onboarding/help (AUT-14): the owner's side of assisted set-up. A call request, and consent for MENO support (or the
  * partner named at sign-up) to view or assist for a limited time. Consent is only recorded: no support tool uses it yet,
- * and the page says so. There is no chat. Not a set-up step: no Skip, no Continue.
+ * and the page says so. Chat is a configured link. Not a set-up step: no Skip, no Continue.
  */
 export function SetUpHelp() {
   const permissions = usePermissions();
@@ -61,7 +61,13 @@ export function SetUpHelp() {
           <HelpActivityCard help={data} />
           <Card className="flex flex-col gap-2" data-testid="help-chat">
             <h2 className="text-[15px] font-medium text-ink">Chat</h2>
-            <p className="text-[13.5px] text-ink-2">Chat is not available yet. Ask for a set-up call above instead.</p>
+            {data.chat?.available && data.chat.url ? (
+              <a href={data.chat.url} target="_blank" rel="noopener noreferrer" className="self-start text-[13.5px] underline underline-offset-4" data-testid="help-chat-link">
+                Open support chat
+              </a>
+            ) : (
+              <p className="text-[13.5px] text-ink-2">Chat is not available yet. Ask for a set-up call above instead.</p>
+            )}
           </Card>
           <Callout tone="info" title="Not built yet">
             <ul className="flex list-disc flex-col gap-1 pl-4" data-testid="help-not-built">

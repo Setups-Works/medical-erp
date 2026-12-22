@@ -110,6 +110,7 @@ Rules:
 | Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  |  |
 | CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, SEC-17 |  |  | `compliance.prescription.view` |
 | CRM & Engagement | Customer History | /crm/customers | B | CRM-01 |  |  | `party.customer.view` |
+| CRM & Engagement | Stock Requests | /crm/stock-requests | R | CRM-11 |  |  | `crm.stockrequest.view` |
 | CRM & Engagement | Reminders | /crm/reminders | B | PTY-09, ACC-09 |  |  |  |
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  |  |
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  |  |
@@ -155,6 +156,7 @@ Rules:
 | Administration | Login History | /admin/login-history | B | ADM-05 |  |  | `audit.log.view` |
 | Administration | Data Health | /admin/data-health | B | ADM-14 |  |  | `audit.datahealth.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |
+| Administration | SMS Integration | /admin/integrations/sms | B | NTF-04 |  |  | `notification.sms.view` |
 | Administration | Subscriptions | /admin/subscription | B | PLT-14 |  |  | `subscription.plan.view` |
 | Administration | Tenant Health | /admin/health | B | PLT-40 |  |  | `tenancy.health.view` |
 

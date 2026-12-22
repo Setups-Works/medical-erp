@@ -117,7 +117,7 @@ function exportRequest(view: HistoryView, filter: PurchaseHistoryFilter): Report
  * Purchase history (/reports/purchase, RPT-03): every purchase invoice of every supplier, newest first, with the totals of
  * the whole filtered set (reversed ones listed, not counted), and a "By medicine" view of what was bought. Read-only.
  * Search matches our number, the supplier's invoice number or the supplier name (2+ letters). Needs
- * reporting.purchase.view; the API checks every call. Nothing writes purchase invoices yet, so for now it is empty.
+ * reporting.purchase.view; the API checks every call.
  */
 export function PurchaseHistoryScreen() {
   const permissions = usePermissions();
@@ -201,7 +201,7 @@ export function PurchaseHistoryScreen() {
   const rows = invoices.data?.items ?? [];
   const withBranch = showBranchColumn(rows);
   const failed = active.isError && !rangeBad;
-  const emptyInvoices = filtered ? "No purchase invoices match." : "No purchase invoices have been entered yet. Entering invoices is not built yet.";
+  const emptyInvoices = filtered ? "No purchase invoices match." : "No purchase invoices have been entered yet.";
   const body = failed ? (
     <Callout
       tone="critical"
@@ -230,7 +230,7 @@ export function PurchaseHistoryScreen() {
       getKey={(r) => r.supplierId ?? r.supplierName ?? ""}
       columns={SUPPLIER_COLUMNS}
       loading={!rangeBad && suppliers.isPending}
-      emptyTitle={from || to ? "No purchases match." : "Nothing has been bought yet. Purchase invoices are not built yet."}
+      emptyTitle={from || to ? "No purchases match." : "Nothing has been bought yet."}
       data-testid="purchase-suppliers"
     />
   ) : (
@@ -240,7 +240,7 @@ export function PurchaseHistoryScreen() {
       getKey={(r) => r.itemId ?? r.itemName ?? ""}
       columns={ITEM_COLUMNS}
       loading={!rangeBad && items.isPending}
-      emptyTitle={from || to ? "No purchases match." : "Nothing has been bought yet. Purchase invoices are not built yet."}
+      emptyTitle={from || to ? "No purchases match." : "Nothing has been bought yet."}
       data-testid="purchase-items"
     />
   );

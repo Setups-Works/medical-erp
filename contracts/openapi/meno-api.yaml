@@ -99,6 +99,9 @@ tags:
   name: Counters
 - description: "MENO staff only (ADR-0020): the plan catalogue."
   name: Platform plans
+- description: "The business's DLT sender header and entity id, its registered templates,\
+    \ a test send and recent results."
+  name: SMS integration
 - description: "What a customer or retailer asks for before the bill. An order is\
     \ not a tax document: it has a quantity, free quantity, rate and discount per\
     \ medicine and a subtotal, no GST. Status: DRAFT, CONFIRMED, CANCELLED. Money\
@@ -161,6 +164,9 @@ tags:
   name: Stock
 - description: ABC ranking of medicines and the stock flow.
   name: Fast-moving stock
+- description: Customers waiting for out-of-stock medicines; they are told when stock
+    arrives and the medicine goes to the short book.
+  name: Stock requests
 - description: "Stock claimed for orders, held bills and by hand; available = on hand\
     \ - reserved."
   name: Stock reservation
@@ -2857,6 +2863,7 @@ paths:
           - STOCK_RESERVATION
           - PURCHASE_INVOICE
           - SHORT_BOOK
+          - STOCK_REQUEST
           - SUPPLIER_CLAIM
           - CUSTOMER_CLAIM
           - PURCHASE_RETURN
@@ -2884,6 +2891,8 @@ paths:
           - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
+          - SMS_SETTING
+          - SMS_TEMPLATE
           - SALESMAN
           - TRANSPORTER
           - TERMS_CONDITION
@@ -3121,6 +3130,7 @@ paths:
           - STOCK_RESERVATION
           - PURCHASE_INVOICE
           - SHORT_BOOK
+          - STOCK_REQUEST
           - SUPPLIER_CLAIM
           - CUSTOMER_CLAIM
           - PURCHASE_RETURN
@@ -3148,6 +3158,8 @@ paths:
           - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
+          - SMS_SETTING
+          - SMS_TEMPLATE
           - SALESMAN
           - TRANSPORTER
           - TERMS_CONDITION
@@ -31720,6 +31732,121 @@ paths:
       summary: Mark a short book entry ordered or closed
       tags:
       - Reorder
+  /api/v1/sms:
+    get:
+      description: Needs notification.sms.view.
+      operationId: getSmsIntegration
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsIntegration"
+          description: OK
+      summary: "SMS status: transport, settings, templates and recent results"
+      tags:
+      - SMS integration
+  /api/v1/sms/settings:
+    put:
+      description: Needs notification.sms.manage. If-Match = the settings' version
+        (0 until first saved).
+      operationId: saveSmsSettings
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsSettingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsSettingView"
+          description: OK
+      summary: Save the DLT sender header and entity id and switch SMS on or off
+      tags:
+      - SMS integration
+  /api/v1/sms/templates:
+    post:
+      description: Needs notification.sms.manage. One live template per purpose; 409
+        SMS_TEMPLATE_DUPLICATE.
+      operationId: registerSmsTemplate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTemplateView"
+          description: OK
+      summary: Register a DLT-approved template
+      tags:
+      - SMS integration
+  /api/v1/sms/templates/{id}:
+    put:
+      description: Needs notification.sms.manage. If-Match = the template's version.
+      operationId: changeSmsTemplate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTemplateView"
+          description: OK
+      summary: Change a template or switch it on or off
+      tags:
+      - SMS integration
+  /api/v1/sms/test:
+    post:
+      description: Needs notification.sms.manage. 409 SMS_NO_TRANSPORT while MENO
+        has no provider; 429 SMS_TEST_TOO_SOON.
+      operationId: sendSmsTest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTestResult"
+          description: OK
+      summary: Send a registered template to a mobile with sample values
+      tags:
+      - SMS integration
   /api/v1/stock:
     get:
       description: "One line per medicine that has a batch, summed over its batches,\
@@ -32743,6 +32870,158 @@ paths:
       summary: Where non-moving or short-expiry stock could go
       tags:
       - Stock reallocation
+  /api/v1/stock-requests:
+    get:
+      description: Needs crm.stockrequest.view. Only your own branches.
+      operationId: listStockRequests
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequestPage"
+          description: OK
+      summary: "Customers' stock requests, waiting and notified first"
+      tags:
+      - Stock requests
+    post:
+      description: "Needs crm.stockrequest.manage. The id is made by the client: a\
+        \ retry returns the first answer (200, replayed). Adds the medicine to the\
+        \ branch's short book. 409 STOCK_REQUEST_IN_STOCK while it is in stock, STOCK_REQUEST_DUPLICATE\
+        \ for the same customer, medicine and branch."
+      operationId: createStockRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewStockRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequestCreated"
+          description: OK
+      summary: Record a customer's request for an out-of-stock medicine
+      tags:
+      - Stock requests
+  /api/v1/stock-requests/check:
+    post:
+      description: Needs crm.stockrequest.manage. The same check the 15-minute job
+        runs.
+      operationId: checkStockRequests
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequestCheck"
+          description: OK
+      summary: Look for arrived stock now and tell the waiting customers
+      tags:
+      - Stock requests
+  /api/v1/stock-requests/options:
+    get:
+      description: Needs crm.stockrequest.view.
+      operationId: getStockRequestOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequestOptions"
+          description: OK
+      summary: The branches the viewer works at
+      tags:
+      - Stock requests
+  /api/v1/stock-requests/{id}/cancel:
+    post:
+      description: Needs crm.stockrequest.manage. If-Match = the request's version.
+      operationId: cancelStockRequest
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockRequestCancel"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequest"
+          description: OK
+      summary: Cancel a request with a reason
+      tags:
+      - Stock requests
+  /api/v1/stock-requests/{id}/fulfil:
+    post:
+      description: Needs crm.stockrequest.manage. If-Match = the request's version.
+      operationId: fulfilStockRequest
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockRequest"
+          description: OK
+      summary: Mark a request as collected
+      tags:
+      - Stock requests
   /api/v1/stock-reservations:
     get:
       description: "Needs inventory.reservation.view; limited to the branches the\
@@ -50539,6 +50818,8 @@ components:
       properties:
         available:
           type: boolean
+        url:
+          type: string
     HelpLanguageView:
       type: object
       properties:
@@ -54313,6 +54594,25 @@ components:
       required:
       - batchId
       - qtyChange
+    NewStockRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        note:
+          type: string
+        qty:
+          type: string
     NewTaxRateRequest:
       type: object
       properties:
@@ -64865,6 +65165,145 @@ components:
       - password
       - startWith
       - stateCode
+    SmsIntegration:
+      type: object
+      properties:
+        bodyMax:
+          type: integer
+          format: int32
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsOption"
+        purposes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsOption"
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsLogView"
+        setting:
+          $ref: "#/components/schemas/SmsSettingView"
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsTemplateView"
+        transportAvailable:
+          type: boolean
+        variableMax:
+          type: integer
+          format: int32
+    SmsLogView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        error:
+          type: string
+        id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        sentTo:
+          type: string
+        status:
+          type: string
+    SmsOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SmsSettingRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        entityId:
+          type: string
+        senderId:
+          type: string
+    SmsSettingView:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        entityId:
+          type: string
+        lastError:
+          type: string
+        lastSentAt:
+          type: string
+          format: date-time
+        lastStatus:
+          type: string
+        senderId:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SmsTemplateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        body:
+          type: string
+        category:
+          type: string
+        dltTemplateId:
+          type: string
+        name:
+          type: string
+        purpose:
+          type: string
+    SmsTemplateView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        body:
+          type: string
+        category:
+          type: string
+        categoryLabel:
+          type: string
+        dltTemplateId:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        purpose:
+          type: string
+        purposeLabel:
+          type: string
+        variables:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    SmsTestRequest:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        to:
+          type: string
+    SmsTestResult:
+      type: object
+      properties:
+        error:
+          type: string
+        status:
+          type: string
     StaffUser:
       type: object
       properties:
@@ -65695,6 +66134,117 @@ components:
           format: int32
         totals:
           $ref: "#/components/schemas/StockTotals"
+    StockRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        closeReason:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        note:
+          type: string
+        notifiedAt:
+          type: string
+          format: date-time
+        notifyChannel:
+          type: string
+        notifyStatus:
+          type: string
+        qty:
+          type: string
+        shortBookFed:
+          type: boolean
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    StockRequestBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    StockRequestCancel:
+      type: object
+      properties:
+        reason:
+          type: string
+    StockRequestCheck:
+      type: object
+      properties:
+        notSent:
+          type: integer
+          format: int32
+        notified:
+          type: integer
+          format: int32
+        sent:
+          type: integer
+          format: int32
+    StockRequestCreated:
+      type: object
+      properties:
+        replayed:
+          type: boolean
+        request:
+          $ref: "#/components/schemas/StockRequest"
+    StockRequestOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockRequestBranch"
+    StockRequestPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockRequest"
+        notified:
+          type: integer
+          format: int64
+        open:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     StockReservationBranch:
       type: object
       properties:

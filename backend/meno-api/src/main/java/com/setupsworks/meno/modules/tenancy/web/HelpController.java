@@ -50,7 +50,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RequestMapping(path = "/api/v1/onboarding/help", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Set-up help", description = "Ask for a set-up call and give or stop time-boxed support access. "
-        + "Consent record only: no support tool reads data with it yet. There is no chat.")
+        + "Consent record only: no support tool reads data with it yet. Chat is a configured link.")
 class HelpController {
 
     private final HelpService help;
@@ -79,7 +79,7 @@ class HelpController {
     @Operation(operationId = "getSetUpHelp", summary = "Set-up help: call request, support access, what support did",
             description = "The open call request, the grant in force (derived from the database clock), the grant "
                     + "history, the newest support activity (page one), the sign-up partner code (null when none) "
-                    + "and the limits the form needs. chat.available is false: there is no chat yet.")
+                    + "and the limits the form needs. chat is available only when a chat link is configured.")
     @ApiResponse(responseCode = "200", description = "Whole state")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping

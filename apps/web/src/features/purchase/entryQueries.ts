@@ -21,7 +21,7 @@ export function useCreatePurchaseInvoice() {
 /** Post or reverse under the version the person saw; the lists and stock change with it. */
 function useInvoiceAction(id: string) {
   const qc = useQueryClient();
-  return () => Promise.all([qc.invalidateQueries({ queryKey: keys.purchase.all }), qc.invalidateQueries({ queryKey: keys.purchase.entry(id) })]);
+  return () => Promise.all([keys.purchase.all, keys.purchase.entry(id), keys.inventory.all, keys.pos.all].map((queryKey) => qc.invalidateQueries({ queryKey })));
 }
 
 export function usePostPurchaseInvoice(id: string) {

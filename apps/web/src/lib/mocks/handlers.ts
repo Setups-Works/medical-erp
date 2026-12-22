@@ -5847,6 +5847,98 @@ const licenceHandlers = [
   })),
 ];
 
+// ---- stock requests (CRM-11): requests are kept in memory; "Check now" tells every waiting customer (stock is taken to have arrived).
+type MockStockRequest = { id: string; branchId: string; branchName: string; customerId: string; customerName: string; itemId: string; itemName: string; qty: string; note?: string; status: string; shortBookFed: boolean; notifiedAt?: string; notifyChannel?: string; notifyStatus?: string; closeReason?: string; createdAt: string; version: number };
+const stockRequests: MockStockRequest[] = [];
+const SR_BRANCH = "00000000-0000-4000-8000-0000000000e1";
+const stockRequestHandlers = [
+  http.get(`${API}/stock-requests/options`, withAuth(({ user }) => (permissionsOf(user).includes("crm.stockrequest.view") ? HttpResponse.json({ branches: [{ id: SR_BRANCH, name: "Main shop" }] }) : denied()))),
+  http.get(`${API}/stock-requests`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = stockRequests.filter((r) => (!status || r.status === status) && (!q || r.itemName.toLowerCase().includes(q) || r.customerName.toLowerCase().includes(q))).reverse();
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, open: stockRequests.filter((r) => r.status === "OPEN").length, notified: stockRequests.filter((r) => r.status === "NOTIFIED").length });
+  })),
+  http.post(`${API}/stock-requests/check`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    let n = 0;
+    for (const r of stockRequests.filter((x) => x.status === "OPEN")) { Object.assign(r, { status: "NOTIFIED", notifiedAt: new Date().toISOString(), notifyChannel: "SMS", notifyStatus: "SENT", version: r.version + 1 }); n++; }
+    return HttpResponse.json({ notified: n, sent: n, notSent: 0 });
+  })),
+  http.post(`${API}/stock-requests`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    const b = (await request.json()) as { id: string; customerId: string; itemId: string; qty: string; note?: string };
+    if (stockRequests.some((r) => r.customerId === b.customerId && r.itemId === b.itemId && r.status === "OPEN")) return problem(409, "STOCK_REQUEST_DUPLICATE", "This customer is already waiting for that medicine at this branch.");
+    const r: MockStockRequest = { id: b.id, branchId: SR_BRANCH, branchName: "Main shop", customerId: b.customerId, customerName: "Example Medicals", itemId: b.itemId, itemName: "Amoxycillin 500 Capsule", qty: b.qty, note: b.note, status: "OPEN", shortBookFed: true, createdAt: new Date().toISOString(), version: 0 };
+    stockRequests.push(r);
+    return HttpResponse.json({ request: r, replayed: false }, { status: 201 });
+  })),
+  http.post(`${API}/stock-requests/:id/fulfil`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    const r = stockRequests.find((x) => x.id === params.id);
+    if (!r) return problem(404, "STOCK_REQUEST_NOT_FOUND", "This request doesn't exist.");
+    Object.assign(r, { status: "FULFILLED", version: r.version + 1 });
+    return HttpResponse.json(r);
+  })),
+  http.post(`${API}/stock-requests/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    const r = stockRequests.find((x) => x.id === params.id);
+    if (!r) return problem(404, "STOCK_REQUEST_NOT_FOUND", "This request doesn't exist.");
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? "").trim().length < 3) return invalid("STOCK_REQUEST_REASON_INVALID", "Say why, in 3 to 200 characters.");
+    Object.assign(r, { status: "CANCELLED", closeReason: b.reason?.trim(), version: r.version + 1 });
+    return HttpResponse.json(r);
+  })),
+];
+
+// ---- SMS integration (NTF-04): settings, templates and a log in memory; no provider is connected, so a test says so until a template is live and the "transport" flag is on.
+type MockSmsTemplate = { id: string; purpose: string; purposeLabel: string; name: string; dltTemplateId: string; category: string; categoryLabel: string; body: string; variables: number; active: boolean; version: number };
+const smsState = { setting: { enabled: false, senderId: undefined as string | undefined, entityId: undefined as string | undefined, version: 0, lastStatus: undefined as string | undefined, lastError: undefined as string | undefined, lastSentAt: undefined as string | undefined }, templates: [] as MockSmsTemplate[], recent: [] as { id: string; purpose: string; sentTo: string; status: string; error?: string; createdAt: string }[] };
+const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder" }, { code: "TEST", label: "Test message" }];
+const SMS_CATEGORIES = [{ code: "TRANSACTIONAL", label: "Transactional" }, { code: "SERVICE_IMPLICIT", label: "Service (implicit consent)" }, { code: "SERVICE_EXPLICIT", label: "Service (explicit consent)" }, { code: "PROMOTIONAL", label: "Promotional" }];
+const smsView = () => ({ transportAvailable: true, setting: smsState.setting, templates: smsState.templates, recent: smsState.recent, purposes: SMS_PURPOSES, categories: SMS_CATEGORIES, variableMax: 30, bodyMax: 600 });
+const smsTemplateFrom = (b: { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean }, id: string, version: number): MockSmsTemplate => ({ id, purpose: b.purpose, purposeLabel: SMS_PURPOSES.find((p) => p.code === b.purpose)?.label ?? b.purpose, name: b.name, dltTemplateId: b.dltTemplateId, category: b.category, categoryLabel: SMS_CATEGORIES.find((c) => c.code === b.category)?.label ?? b.category, body: b.body, variables: b.body.split("{#var#}").length - 1, active: b.active !== false, version });
+const smsHandlers = [
+  http.get(`${API}/sms`, withAuth(({ user }) => (permissionsOf(user).includes("notification.sms.view") ? HttpResponse.json(smsView()) : denied()))),
+  http.put(`${API}/sms/settings`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { enabled: boolean; senderId?: string; entityId?: string };
+    if (b.enabled && (!b.senderId || !b.entityId)) return invalid("SMS_SETUP_INCOMPLETE", "Enter the sender header and the entity id before switching SMS on.");
+    if (b.enabled && !smsState.templates.some((t) => t.active)) return problem(409, "SMS_NO_TEMPLATE", "Register at least one template before switching SMS on.");
+    smsState.setting = { ...smsState.setting, enabled: b.enabled, senderId: b.senderId?.toUpperCase(), entityId: b.entityId, version: smsState.setting.version + 1 };
+    return HttpResponse.json(smsState.setting);
+  })),
+  http.post(`${API}/sms/templates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean };
+    if (smsState.templates.some((t) => t.dltTemplateId === b.dltTemplateId || (t.active && b.active !== false && t.purpose === b.purpose))) return problem(409, "SMS_TEMPLATE_DUPLICATE", "That DLT template id is already registered, or this purpose already has a live template.");
+    const t = smsTemplateFrom(b, newId(), 0);
+    smsState.templates.push(t);
+    return HttpResponse.json(t, { status: 201 });
+  })),
+  http.put(`${API}/sms/templates/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const i = smsState.templates.findIndex((t) => t.id === params.id);
+    if (i < 0) return problem(404, "SMS_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const b = (await request.json()) as { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean };
+    smsState.templates[i] = smsTemplateFrom(b, smsState.templates[i]!.id, smsState.templates[i]!.version + 1);
+    return HttpResponse.json(smsState.templates[i]);
+  })),
+  http.post(`${API}/sms/test`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { templateId: string; to: string };
+    const t = smsState.templates.find((x) => x.id === b.templateId);
+    if (!t) return problem(404, "SMS_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const ok = smsState.setting.enabled;
+    const error = ok ? undefined : "SMS is not set up for this purpose.";
+    smsState.recent.unshift({ id: newId(), purpose: t.purpose, sentTo: `******${b.to.slice(-4)}`, status: ok ? "SENT" : "FAILED", error, createdAt: new Date().toISOString() });
+    smsState.setting = { ...smsState.setting, lastStatus: ok ? "SENT" : "FAILED", lastError: error, lastSentAt: new Date().toISOString() };
+    return HttpResponse.json({ status: ok ? "SENT" : "FAILED", error });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -13015,7 +13107,7 @@ const customerClaimHandlers = [
 ];
 
 // ---- suspended / held bills (POS-09): kept in sessionStorage per tenant so a discard survives a reload. Synthetic bills are
-// seeded on first use. A held bill reserves no stock and works out no price or tax; lines are kept as the counter sent them.
+// seeded on first use. A held bill works out no price or tax; lines are kept as the counter sent them.
 // E2E only: sessionStorage "meno.mock.heldbills" (comma separated) = "empty" (no bills), "many" (60 open bills, for paging),
 // "error" (every call answers 500), "noaccess" (the person has no suspended-bills permission), "viewonly" (may look, not discard).
 // "empty" and "many" are read when the tenant's bills are first created (or when they change).
@@ -13133,7 +13225,7 @@ const posBillsByKey = new Map<string, unknown>();
 const canBill = (user: MockUser) => permissionsOf(user).includes("sales.bill.create");
 const posHandlers = [
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
-    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? "c1000000-0000-4000-8000-000000000001", label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "" })
+    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "" })
     : denied()))),
   http.get(`${API}/pos/items`, withAuth(({ user, request }) => {
     if (!canBill(user)) return denied();
@@ -13213,7 +13305,7 @@ const heldBillHandlers = [
       const key = request.headers.get("Idempotency-Key") ?? "";
       const earlier = key ? store.bills.find((x) => x.id === store.keys[`${user.id}:${key}`]) : undefined;
       if (earlier) return HttpResponse.json(heldDetail(earlier), { status: 200, headers: { ETag: `"${earlier.version}"`, "Idempotent-Replayed": "true" } });
-      const b = (await request.json()) as { label?: string; customerName?: string; notes?: string; lines?: { itemId?: string; qty?: string; freeQty?: string; mrp?: string; rate?: string; discountPct?: string }[] };
+      const b = (await request.json()) as { label?: string; partyId?: string; customerName?: string; notes?: string; lines?: { itemId?: string; batchId?: string; qty?: string; freeQty?: string; mrp?: string; rate?: string; discountPct?: string }[] };
       const label = tidyName(b.label ?? "");
       const notes = tidyName(b.notes ?? "");
       if (label.length > 60) return problem(400, "SALES_HELD_LABEL_INVALID", "Keep the label under 61 characters.", { field: "label" });
@@ -13230,8 +13322,8 @@ const heldBillHandlers = [
       const branch = heldBranch(tenant);
       if (store.bills.filter((x) => x.branchId === branch.id && x.status === "HELD").length >= HELD_MAX_OPEN) return problem(409, "SALES_HELD_LIMIT_REACHED", `This branch already has ${HELD_MAX_OPEN} suspended bills. Finish or discard one before holding another.`);
       const bill: MockHeldBill = {
-        id: newId(), branchId: branch.id, branchName: branch.name, label: label || undefined, customerName: tidyName(b.customerName ?? "") || undefined, notes: notes || undefined, status: "HELD", heldAt: new Date().toISOString(), heldById: user.id, heldByName: user.fullName, version: 0,
-        lines: lines.map((l, i) => ({ lineNo: i + 1, itemId: l.itemId ?? "", itemName: HELD_ITEMS.find((x) => x[0] === l.itemId)?.[1] ?? "Medicine", qty: String(l.qty), freeQty: l.freeQty || "0", mrp: l.mrp || undefined, rate: l.rate || undefined, discountPct: l.discountPct || undefined })),
+        id: newId(), branchId: branch.id, branchName: branch.name, label: label || undefined, partyId: b.partyId, customerName: MOCK_CUSTOMERS.find((c) => c.id === b.partyId)?.name ?? (tidyName(b.customerName ?? "") || undefined), notes: notes || undefined, status: "HELD", heldAt: new Date().toISOString(), heldById: user.id, heldByName: user.fullName, version: 0,
+        lines: lines.map((l, i) => ({ lineNo: i + 1, itemId: l.itemId ?? "", itemName: HELD_ITEMS.find((x) => x[0] === l.itemId)?.[1] ?? POS_ITEMS.find((x) => x.id === l.itemId)?.name ?? "Medicine", batchId: l.batchId, batchNo: POS_ITEMS.flatMap((x) => x.batches).find((x) => x.id === l.batchId)?.batchNo, qty: String(l.qty), freeQty: l.freeQty || "0", mrp: l.mrp || undefined, rate: l.rate || undefined, discountPct: l.discountPct || undefined })),
       };
       saveHeldStore(tenant, { ...store, bills: [...store.bills, bill], keys: key ? { ...store.keys, [`${user.id}:${key}`]: bill.id } : store.keys });
       return HttpResponse.json(heldDetail(bill), { status: 201, headers: { ETag: `"${bill.version}"`, Location: `/api/v1/sales/held-bills/${bill.id}` } });
@@ -15287,6 +15379,8 @@ export const builtHandlers = [
   ...yearHandlers,
   ...destructionHandlers,
   ...licenceHandlers,
+  ...stockRequestHandlers,
+  ...smsHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

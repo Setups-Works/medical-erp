@@ -101,6 +101,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Finance","label":"Financial Statements","route":"/finance/statements","edition":"B","features":["ACC-08","ACX-07"],"live":false},
   {"group":"CRM & Engagement","label":"Prescription Records","route":"/compliance/prescriptions","edition":"R","features":["CMP-03","SEC-17"],"permission":"compliance.prescription.view","live":true},
   {"group":"CRM & Engagement","label":"Customer History","route":"/crm/customers","edition":"B","features":["CRM-01"],"permission":"party.customer.view","live":true},
+  {"group":"CRM & Engagement","label":"Stock Requests","route":"/crm/stock-requests","edition":"R","features":["CRM-11"],"permission":"crm.stockrequest.view","live":true},
   {"group":"CRM & Engagement","label":"Reminders","route":"/crm/reminders","edition":"B","features":["PTY-09","ACC-09"],"live":false},
   {"group":"CRM & Engagement","label":"Loyalty","route":"/crm/loyalty","edition":"R","features":["PTY-08"],"live":false},
   {"group":"CRM & Engagement","label":"Complaints","route":"/crm/complaints","edition":"B","features":["CRM-02"],"live":false},
@@ -146,6 +147,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Login History","route":"/admin/login-history","edition":"B","features":["ADM-05"],"permission":"audit.log.view","live":true},
   {"group":"Administration","label":"Data Health","route":"/admin/data-health","edition":"B","features":["ADM-14"],"permission":"audit.datahealth.view","live":true},
   {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"live":false},
+  {"group":"Administration","label":"SMS Integration","route":"/admin/integrations/sms","edition":"B","features":["NTF-04"],"permission":"notification.sms.view","live":true},
   {"group":"Administration","label":"Subscriptions","route":"/admin/subscription","edition":"B","features":["PLT-14"],"permission":"subscription.plan.view","live":true},
   {"group":"Administration","label":"Tenant Health","route":"/admin/health","edition":"B","features":["PLT-40"],"permission":"tenancy.health.view","live":true},
 ];

@@ -20,7 +20,7 @@ class HelpPropertiesTest {
     private static final List<CallWindow> WINDOWS = List.of(new CallWindow("MORNING", "Morning"));
 
     private static HelpProperties props(List<CallWindow> windows, int min, int def, int max) {
-        return new HelpProperties("Asia/Kolkata", windows, 30, min, def, max, 50, 20, 100);
+        return new HelpProperties("Asia/Kolkata", windows, 30, min, def, max, 50, 20, 100, null);
     }
 
     @Test

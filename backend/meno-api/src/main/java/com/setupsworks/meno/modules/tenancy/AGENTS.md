@@ -151,3 +151,5 @@ Location-level stock and moves between warehouses are built in the `inventory` m
 ## Data health (ADM-14, `/admin/data-health`, Hub BE #1536 / FE #1537)
 - `GET /api/v1/data-health` (`audit.datahealth.view`): runs every `tenancy::api` `DataHealthCheck` bean; read only. Rows per check: `meno.data-health.max-rows` (default 50); the total is always the full count.
 - Checks live with their tables: stock vs ledger and negative batches (inventory), unbalanced vouchers (accounting), missing HSN (catalog), duplicate parties by GSTIN, mobile or name (party).
+
+- Set-up help chat (AUT-14): `meno.tenancy.help.chat-url` (env `MENO_SUPPORT_CHAT_URL`, https only, blank by default). The page shows "Open support chat" only when it is set.

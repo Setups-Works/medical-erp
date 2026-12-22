@@ -220,6 +220,7 @@ export const keys = {
 
   // inventory dashboard (inventory /api/v1/dashboard/inventory, DSH-04) — Meyyarivu
   inventory: {
+    all: ["inventory"] as const,
     dashboard: ["inventory", "dashboard"] as const,
     stock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "stock", filter, page] as const,
     batches: (itemId: string) => ["inventory", "stock", "batches", itemId] as const,
@@ -400,6 +401,8 @@ export const keys = {
   },
   patientHistory: { all: ["patient-history"] as const, one: (id: string, purpose: string, page: number) => ["patient-history", id, purpose, page] as const },
   licenceRegister: { all: ["licence-register"] as const, own: (status: string) => ["licence-register", "own", status] as const, parties: (filter: Record<string, string | undefined>, page: number) => ["licence-register", "parties", filter, page] as const },
+  stockRequests: { all: ["stock-requests"] as const, options: ["stock-requests", "options"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["stock-requests", "list", filter, page] as const },
+  sms: { all: ["sms"] as const },
   destruction: { all: ["destruction"] as const, options: ["destruction", "options"] as const, candidates: (q: string) => ["destruction", "candidates", q] as const, list: (filter: Record<string, string | undefined>, page: number) => ["destruction", "list", filter, page] as const, one: (id: string) => ["destruction", "one", id] as const },
   yearClosing: { all: ["year-closing"] as const, years: ["year-closing", "years"] as const, one: (id: string) => ["year-closing", "one", id] as const },
   periodLocks: { all: ["period-locks"] as const, list: (company: string, status: string) => ["period-locks", company, status] as const },

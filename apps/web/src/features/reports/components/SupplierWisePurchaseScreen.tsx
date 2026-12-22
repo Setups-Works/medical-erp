@@ -99,7 +99,7 @@ export function SupplierWisePurchaseScreen() {
       getKey={(r) => r.supplierId ?? r.supplierName ?? ""}
       columns={COLUMNS}
       loading={!rangeBad && query.isPending}
-      emptyTitle={filtered ? "No purchases match." : "Nothing has been bought yet. Purchase invoices are not built yet."}
+      emptyTitle={filtered ? "No purchases match." : "Nothing has been bought yet."}
       data-testid="supplier-purchase-table"
     />
   );

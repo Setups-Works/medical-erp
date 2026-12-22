@@ -1,0 +1,28 @@
+export type Payment = { tender: string; amount: string; reference?: string };
+
+export const AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
+
+/** Money as whole paise, so nothing is ever added up in floating point. */
+export const paise = (value: string) => {
+  const [rupees = "0", fraction = ""] = value.split(".");
+  return BigInt(rupees) * 100n + BigInt((fraction + "00").slice(0, 2));
+};
+export const rupees = (value: bigint) => `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
+
+/** The whole bill in one mode. A bill of ₹0 (all discount) takes no payment: the API refuses an amount of 0. */
+export const wholeBill = (tender: string, total: string, reference?: string): Payment[] =>
+  paise(total) === 0n ? [] : [{ tender, amount: rupees(paise(total)), reference }];
+
+/** One payment mode chosen beside the bill. For cash, an empty box means the exact amount. */
+export type Tender = { code: string; received: string; reference: string };
+
+/** What to post for the chosen mode, or why it can't be posted yet. */
+export function tenderPayments(tender: Tender, total: string, hasCustomer: boolean): { payments: Payment[]; change: string } | { problem: string } {
+  if (tender.code === "CREDIT" && !hasCustomer) return { problem: "Credit needs a customer. Press F3." };
+  if (tender.code !== "CASH") return { payments: wholeBill(tender.code, total, tender.code === "CREDIT" ? undefined : tender.reference.trim() || undefined), change: "0.00" };
+  if (tender.received === "") return { payments: wholeBill("CASH", total), change: "0.00" };
+  if (!AMOUNT.test(tender.received)) return { problem: "Enter an amount with up to 2 decimals." };
+  const change = paise(tender.received) - paise(total);
+  if (change < 0n) return { problem: `Short by ₹${rupees(-change)}.` };
+  return { payments: paise(total) === 0n ? [] : [{ tender: "CASH", amount: tender.received }], change: rupees(paise(total) === 0n ? 0n : change) };
+}

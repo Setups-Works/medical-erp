@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PosBillRequest } from "@meno/api-client";
+import type { HeldBillHoldRequest, PosBillRequest, PosItem } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -65,5 +65,39 @@ export function useSaleCheck(customerId: string) {
     queryFn: () => api.get("/api/v1/customers/{id}/sale-check", { params: { id: customerId } }),
     enabled: Boolean(customerId),
     retry: false,
+  });
+}
+
+/** The open held bills of the counter's branch, newest first: a branch may hold 50, so one page is all of them. */
+export const useBranchHeldBills = (branchId: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: keys.heldBills.list({ status: "HELD", branchId }, 0),
+    queryFn: () => api.get("/api/v1/sales/held-bills", { query: { status: "HELD", branchId, page: 0, size: 100 } }),
+    enabled: enabled && Boolean(branchId),
+    retry: false,
+  });
+
+export function useHoldBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, key }: { body: HeldBillHoldRequest; key: string }) => api.post("/api/v1/sales/held-bills", { body, idempotencyKey: key }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.heldBills.all }),
+  });
+}
+
+/** A held bill with each of its medicines as the counter sells it now (stock, price, batches). Changes nothing. */
+export function useOpenHeldBill() {
+  return useMutation({
+    mutationFn: async ({ id, branchId }: { id: string; branchId: string | undefined }) => {
+      const bill = await api.get("/api/v1/sales/held-bills/{id}", { params: { id } });
+      const names = new Map((bill.lines ?? []).map((l) => [l.itemId ?? "", l.itemName ?? ""]));
+      const items = new Map<string, PosItem>();
+      await Promise.all([...names].map(async ([itemId, name]) => {
+        const found = await api.get("/api/v1/pos/items", { query: { q: name.slice(0, 100), branchId } });
+        const item = found.items?.find((i) => i.id === itemId);
+        if (item) items.set(itemId, item);
+      }));
+      return { bill, items };
+    },
   });
 }
