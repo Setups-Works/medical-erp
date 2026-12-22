@@ -5533,6 +5533,75 @@ const chequeHandlers = [
   })),
 ];
 
+// ---- rate-difference notes (ACC-15): one sales invoice with two GST rates and a supplier one; created notes stay in memory.
+type MockRateNote = { id: string; side: string; docNo: string; docDate: string; partyName: string; invoiceId: string; invoiceNo: string; settleMode?: string; notes: string; status: string; cancelReason?: string; version: number; lines: { gstRate: string; taxable: string; cgst: string; sgst: string; igst: string }[] };
+const RATE_INVOICES = [
+  { id: "00000000-0000-4000-8000-0000000000a1", side: "SALE", docNo: "INV/26-27/00001", docDate: "2026-12-10", partyName: "Asha Medicals", grandTotal: "1600.00", split: "CGST_SGST", buckets: [{ gstRate: "5", taxable: "1000.00" }, { gstRate: "12", taxable: "500.00" }] },
+  { id: "00000000-0000-4000-8000-0000000000a2", side: "PURCHASE", docNo: "PUR/26-27/00001", docDate: "2026-12-11", partyName: "Sample Distributors", grandTotal: "2360.00", split: "IGST", buckets: [{ gstRate: "18", taxable: "2000.00" }] },
+];
+const rateNotes: MockRateNote[] = [];
+const rateMoney = (v: number) => v.toFixed(2);
+const rateInvoiceView = (i: (typeof RATE_INVOICES)[number]) => ({ ...i, buckets: i.buckets.map((b) => { const noted = rateNotes.filter((n) => n.invoiceId === i.id && n.status === "POSTED").flatMap((n) => n.lines).filter((l) => Number(l.gstRate) === Number(b.gstRate)).reduce((s, l) => s + Number(l.taxable), 0); return { ...b, noted: rateMoney(noted), room: rateMoney(Number(b.taxable) - noted) }; }) });
+const rateNoteSummary = (n: MockRateNote) => { const tax = n.lines.reduce((s, l) => s + Number(l.cgst) + Number(l.sgst) + Number(l.igst), 0); const taxable = n.lines.reduce((s, l) => s + Number(l.taxable), 0); return { id: n.id, side: n.side, kind: n.side === "SALE" ? "CREDIT" : "DEBIT", docNo: n.docNo, docDate: n.docDate, partyName: n.partyName, invoiceId: n.invoiceId, invoiceNo: n.invoiceNo, taxable: rateMoney(taxable), tax: rateMoney(tax), grandTotal: rateMoney(taxable + tax), settleMode: n.settleMode, notes: n.notes, status: n.status, cancelReason: n.cancelReason, version: n.version }; };
+const rateNoteDetail = (n: MockRateNote) => ({ note: rateNoteSummary(n), lines: n.lines });
+const rateNoteHandlers = [
+  http.get(`${API}/rate-notes/options`, withAuth(({ user }) => (permissionsOf(user).includes("returns.ratenote.view") ? HttpResponse.json({ settleModes: [{ code: "REFUND", label: "Refund" }, { code: "ADJUST_OUTSTANDING", label: "Adjust against outstanding" }, { code: "CARRY_FORWARD", label: "Use on future bills" }], notesMax: 200, linesMax: 20 }) : denied()))),
+  http.get(`${API}/rate-notes/invoices`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.manage")) return denied();
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").toLowerCase();
+    if (q && q.length < 2) return invalid("RATE_NOTE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    return HttpResponse.json(RATE_INVOICES.filter((i) => i.side === p.get("side") && (!q || `${i.docNo} ${i.partyName}`.toLowerCase().includes(q))).map(rateInvoiceView));
+  })),
+  http.get(`${API}/rate-notes`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").toLowerCase();
+    if (q && q.length < 2) return invalid("RATE_NOTE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = rateNotes.filter((n) => (!p.get("side") || p.get("side") === "ALL" || n.side === p.get("side")) && (!p.get("status") || p.get("status") === "ALL" || n.status === p.get("status")) && (!q || `${n.docNo} ${n.partyName} ${n.invoiceNo}`.toLowerCase().includes(q))).map(rateNoteSummary);
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/rate-notes`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.manage")) return denied();
+    const b = (await request.json()) as { side?: string; invoiceId?: string; notes?: string; settleMode?: string; lines?: { gstRate: string; taxable: string }[] };
+    const inv = RATE_INVOICES.find((i) => i.id === b.invoiceId && i.side === b.side);
+    if (!inv) return problem(404, "RATE_NOTE_INVOICE_NOT_FOUND", "This invoice doesn't exist, isn't posted, or is at a branch you don't work at.");
+    if (!b.notes?.trim()) return invalid("RATE_NOTE_REASON_INVALID", "Say what the difference is for, in up to 200 characters.");
+    if (b.side === "SALE" && !b.settleMode) return invalid("RATE_NOTE_SETTLE_INVALID", "Choose how the customer is settled.");
+    const view = rateInvoiceView(inv);
+    const lines: MockRateNote["lines"] = [];
+    for (const l of b.lines ?? []) {
+      const bucket = view.buckets.find((x) => Number(x.gstRate) === Number(l.gstRate));
+      if (!bucket) return problem(422, "RATE_NOTE_RATE_NOT_ON_INVOICE", "This invoice has no line at that GST rate.");
+      if (!/^\d{1,13}(\.\d{1,2})?$/.test(l.taxable) || Number(l.taxable) <= 0) return invalid("RATE_NOTE_AMOUNT_INVALID", "Enter the price difference above 0, up to 2 decimals.");
+      if (Number(l.taxable) > Number(bucket.room)) return problem(422, "RATE_NOTE_EXCEEDS_INVOICE", `At ${bucket.gstRate}% only ${bucket.room} of the invoice's value is left to adjust.`);
+      const tax = Math.round(Number(l.taxable) * Number(l.gstRate)) / 100;
+      lines.push(inv.split === "IGST" ? { gstRate: l.gstRate, taxable: rateMoney(Number(l.taxable)), cgst: "0.00", sgst: "0.00", igst: rateMoney(tax) } : { gstRate: l.gstRate, taxable: rateMoney(Number(l.taxable)), cgst: rateMoney(tax / 2), sgst: rateMoney(tax / 2), igst: "0.00" });
+    }
+    if (lines.length === 0) return invalid("RATE_NOTE_LINES_REQUIRED", "Add 1 to 20 lines, one per GST rate.");
+    const n: MockRateNote = { id: newId(), side: inv.side, docNo: `${inv.side === "SALE" ? "RCN" : "RDN"}/26-27/${String(rateNotes.length + 1).padStart(5, "0")}`, docDate: "2026-12-23", partyName: inv.partyName, invoiceId: inv.id, invoiceNo: inv.docNo, settleMode: b.settleMode, notes: b.notes.trim(), status: "POSTED", version: 0, lines };
+    rateNotes.unshift(n);
+    return HttpResponse.json(rateNoteDetail(n), { status: 201 });
+  })),
+  http.get(`${API}/rate-notes/:side/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.view")) return denied();
+    const n = rateNotes.find((x) => x.id === params.id);
+    return n ? HttpResponse.json(rateNoteDetail(n)) : problem(404, "RATE_NOTE_NOT_FOUND", "This note doesn't exist.");
+  })),
+  http.post(`${API}/rate-notes/:side/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.manage")) return denied();
+    const n = rateNotes.find((x) => x.id === params.id);
+    if (!n) return problem(404, "RATE_NOTE_NOT_FOUND", "This note doesn't exist.");
+    if (n.status !== "POSTED") return problem(409, "RATE_NOTE_NOT_POSTED", "Only a posted note can be cancelled.");
+    const b = (await request.json()) as { reason?: string };
+    if (!b.reason?.trim()) return invalid("RATE_NOTE_REASON_INVALID", "Say why, in up to 200 characters.");
+    n.status = "CANCELLED";
+    n.cancelReason = b.reason.trim();
+    n.version += 1;
+    return HttpResponse.json(rateNoteDetail(n));
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -14958,6 +15027,7 @@ export const builtHandlers = [
   ...eInvoiceHandlers,
   ...postingHandlers,
   ...chequeHandlers,
+  ...rateNoteHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

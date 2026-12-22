@@ -63,12 +63,16 @@ class ReturnVoucherPoster {
         UUID userId = TenantContext.userId().orElse(null);
         Instant now = clock.instant();
         List<Entry> entries = new ArrayList<>();
-        ledger(entries, e.tenantId(), SALES_RETURN, "SALES_RETURN", e.date(), "DR", e.taxable(), userId, now);
-        ledger(entries, e.tenantId(), SALES_RETURN, "OUTPUT_CGST", e.date(), "DR", e.cgst(), userId, now);
-        ledger(entries, e.tenantId(), SALES_RETURN, "OUTPUT_SGST", e.date(), "DR", e.sgst(), userId, now);
-        ledger(entries, e.tenantId(), SALES_RETURN, "OUTPUT_IGST", e.date(), "DR", e.igst(), userId, now);
-        ledger(entries, e.tenantId(), SALES_RETURN, "OUTPUT_CESS", e.date(), "DR", e.cess(), userId, now);
-        ledger(entries, e.tenantId(), SALES_RETURN, "ROUND_OFF", e.date(), e.roundOff().signum() >= 0 ? "DR" : "CR", e.roundOff().abs(), userId, now);
+        // A rate-difference note is not a return: its taxable value goes to the discount ledger of its own rules (ACC-15).
+        String event = e.rateDifference() ? "SALES_RATE_NOTE" : SALES_RETURN;
+        ledger(entries, e.tenantId(), event, e.rateDifference() ? "DISCOUNT" : "SALES_RETURN", e.date(), "DR", e.taxable(), userId, now);
+        ledger(entries, e.tenantId(), event, "OUTPUT_CGST", e.date(), "DR", e.cgst(), userId, now);
+        ledger(entries, e.tenantId(), event, "OUTPUT_SGST", e.date(), "DR", e.sgst(), userId, now);
+        ledger(entries, e.tenantId(), event, "OUTPUT_IGST", e.date(), "DR", e.igst(), userId, now);
+        if (!e.rateDifference()) {
+            ledger(entries, e.tenantId(), event, "OUTPUT_CESS", e.date(), "DR", e.cess(), userId, now);
+            ledger(entries, e.tenantId(), event, "ROUND_OFF", e.date(), e.roundOff().signum() >= 0 ? "DR" : "CR", e.roundOff().abs(), userId, now);
+        }
         UUID counter;
         if ("REFUND".equals(e.settleMode())) {
             counter = store.systemLedger(e.tenantId(), rules.code(e.tenantId(), "SALE", "CASH", e.date()), userId, now);
@@ -96,11 +100,14 @@ class ReturnVoucherPoster {
         var supplier = suppliers.find(e.tenantId(), e.supplierId()).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
         List<Entry> entries = new ArrayList<>();
         entries.add(new Entry(store.partyLedger(e.tenantId(), supplier.id(), PurchaseVoucherPoster.supplierCode(supplier), supplier.name(), userId, now), "DR", e.grandTotal()));
-        ledger(entries, e.tenantId(), PURCHASE_RETURN, "PURCHASE_RETURN", e.date(), "CR", e.taxable(), userId, now);
-        ledger(entries, e.tenantId(), PURCHASE_RETURN, "INPUT_CGST", e.date(), "CR", e.cgst(), userId, now);
-        ledger(entries, e.tenantId(), PURCHASE_RETURN, "INPUT_SGST", e.date(), "CR", e.sgst(), userId, now);
-        ledger(entries, e.tenantId(), PURCHASE_RETURN, "INPUT_IGST", e.date(), "CR", e.igst(), userId, now);
-        ledger(entries, e.tenantId(), PURCHASE_RETURN, "ROUND_OFF", e.date(), e.roundOff().signum() >= 0 ? "CR" : "DR", e.roundOff().abs(), userId, now);
+        String event = e.rateDifference() ? "PURCHASE_RATE_NOTE" : PURCHASE_RETURN;
+        ledger(entries, e.tenantId(), event, e.rateDifference() ? "DISCOUNT" : "PURCHASE_RETURN", e.date(), "CR", e.taxable(), userId, now);
+        ledger(entries, e.tenantId(), event, "INPUT_CGST", e.date(), "CR", e.cgst(), userId, now);
+        ledger(entries, e.tenantId(), event, "INPUT_SGST", e.date(), "CR", e.sgst(), userId, now);
+        ledger(entries, e.tenantId(), event, "INPUT_IGST", e.date(), "CR", e.igst(), userId, now);
+        if (!e.rateDifference()) {
+            ledger(entries, e.tenantId(), event, "ROUND_OFF", e.date(), e.roundOff().signum() >= 0 ? "CR" : "DR", e.roundOff().abs(), userId, now);
+        }
         post(e.tenantId(), e.branchId(), PURCHASE_RETURN, e.date(), DEBIT, e.noteId(), "Debit note " + e.docNo(), entries, userId, now);
     }
 

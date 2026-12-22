@@ -411,3 +411,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Cheque bounce (ACC-14)
 `/finance/receipts/bounce?id=` (PAGES.md `/finance/receipts/[id]/bounce`) is `features/payment/components/ChequeBounceScreen.tsx`: the receipt, then the form (day, bank's reason, note, bank charge only while the setting is on; Zod `chequeBounceForm` in `packages/validation`) or, once bounced, the result and a flagged-customer callout. Hooks `useChequeBounce` / `useBounceCheque` / `useCustomerBounces` in `receiptQueries.ts`. The receipt drawer's "Cheque bounced" button opens it.
+
+## Rate-difference notes (ACC-15)
+`/finance/notes` is `features/rateNotes/components/RateNotesScreen.tsx` (list, filters, search), `NewRateNoteSheet` (side, invoice search, an amount per GST rate of the invoice with the room left, reason, settlement, a paise-exact tax preview; one Idempotency-Key per form) and `RateNoteSheet` (GST lines, cancel with a reason). Zod in `packages/validation/src/rateNotes.ts`.

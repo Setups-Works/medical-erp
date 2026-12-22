@@ -390,6 +390,13 @@ export const keys = {
     moneyBook: (kind: string, from: string, to: string) => ["books", "money-book", kind, from, to] as const,
     dayBook: (from: string, to: string, type: string, page: number) => ["books", "day-book", from, to, type, page] as const,
   },
+  rateNotes: {
+    all: ["rate-notes"] as const,
+    options: ["rate-notes", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["rate-notes", "list", filter, page] as const,
+    one: (side: string, id: string) => ["rate-notes", "one", side, id] as const,
+    invoices: (side: string, q: string) => ["rate-notes", "invoices", side, q] as const,
+  },
   cheques: {
     all: ["cheques"] as const,
     options: ["cheques", "options"] as const,
