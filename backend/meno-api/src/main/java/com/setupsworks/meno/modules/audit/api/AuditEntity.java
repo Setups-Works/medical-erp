@@ -139,6 +139,7 @@ public enum AuditEntity {
     FRAUD_ALERT("Fraud alert"),
     SECURITY_POLICY_SETTING("Security policies"),
     KEY_ROTATION("Key rotation"),
+    TENANT_EXIT("Business exit"),
     FRAUD_RULE("Fraud rule"),
     SECURITY_POLICY("Security policy"),
     EXPORT_JOB("Export"),

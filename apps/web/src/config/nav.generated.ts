@@ -146,6 +146,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Users & Roles","route":"/admin/users","edition":"B","features":["PLT-06","PLT-07"],"permission":"identity.user.view","also":["/admin/permissions","/admin/roles"],"live":true},
   {"group":"Administration","label":"Devices","route":"/admin/devices","edition":"B","features":["PLT-11","DSK-05"],"permission":"sync.device.view","live":true},
   {"group":"Administration","label":"Import Centre","route":"/admin/imports","edition":"B","features":["PLT-16","ADM-06"],"permission":"imports.job.view","live":true},
+  {"group":"Administration","label":"Data & Residency","route":"/admin/data","edition":"B","features":["PLT-37"],"permission":"data.exit.view","live":true},
   {"group":"Administration","label":"Security Policies","route":"/admin/security","edition":"B","features":["PLT-35","PLT-36"],"permission":"security.policy.view","live":true},
   {"group":"Administration","label":"Security Centre","route":"/admin/security-center","edition":"B","features":["SEC-12","SEC-13"],"permission":"security.centre.view","live":true},
   {"group":"Administration","label":"Owner Digest","route":"/admin/notifications/digest","edition":"B","features":["NTF-07"],"permission":"reporting.digest.view","live":true},
