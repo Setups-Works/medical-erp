@@ -199,7 +199,8 @@ export type ReportExportPath =
   | "/api/v1/stock/non-moving"
   | "/api/v1/stock/fast-moving"
   | "/api/v1/stock/aging"
-  | "/api/v1/stock/valuation";
+  | "/api/v1/stock/valuation"
+  | "/api/v1/stock-statements";
 
 export type ReportExportRequest = {
   path: ReportExportPath;

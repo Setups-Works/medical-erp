@@ -306,6 +306,7 @@ export type SalesOrderOptions = S["SalesOrderOptions"];
 export type SalesOrderRequest = S["SalesOrderCreateRequest"];
 export type DeliveryChallanSummary = S["DeliveryChallanSummary"];
 export type DeliveryChallanPage = S["DeliveryChallanPage"];
+export type StockStatementRow = S["StockStatementRow"];
 export type CollectionSheetDetail = S["CollectionSheetDetail"];
 export type CollectionSheetSummary = S["CollectionSheetSummary"];
 export type DeliveryChallanDetail = S["DeliveryChallanDetail"];

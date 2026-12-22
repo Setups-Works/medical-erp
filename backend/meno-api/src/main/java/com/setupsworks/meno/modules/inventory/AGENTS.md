@@ -166,3 +166,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Reserved stock at the counter (INV-17, 23-12-2026)
 `StockReservations.reservedQty(tenant, branch, item)` is the active claims today (an expired manual hold is left out). With setting `stock.reserved_blocks_sale` ON, `PosBillService` prices a bill or quote against on hand of the sellable batches less that figure and refuses the excess with 409 `SALES_POS_STOCK_RESERVED`; OFF (default) nothing changes. A held bill's own reservation counts too, since resuming a held bill into a bill is not built.
+
+## Stock & sales statement (/wholesale/stock-sales-statement, WHS-17, V202612230700)
+
+- `GET /api/v1/stock-statements` (JSON page, or CSV with `Accept: text/csv` through the shared `ReportExporter`) and `POST /api/v1/stock-statements/email`. `StockStatementStore` replays `inventory_movement` for one month; no table of its own.
+- Sales = SALE movements minus the free units (`sales_line.free_qty` of the lines that left stock that month, each line counted once); the other movement types (adjustments, counts, transfers, vouchers, opening) are one net column so Closing always equals the ledger.
+- Emailing goes only to `manufacturer.email` of the named company, never an address from the request; refused with `INVENTORY_STATEMENT_NO_EMAIL` / `INVENTORY_STATEMENT_EMAIL_OFF`. It needs `inventory.statement.send` and is audited.
