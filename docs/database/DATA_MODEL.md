@@ -436,3 +436,6 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 
 ### Payment behaviour permissions (RPT-19, V202612231700)
 - No tables. Permissions `reporting.paybehaviour.view|export` (OWNER, ACCOUNTANT).
+
+### License console (LIC-02, LIC-08, V202612240900)
+- `license` gains `idempotency_key` (unique) and checks on buyer GSTIN, email and phone. `license_event` (insert-only; type, summary, reason, staff, time; platform only). Permissions `platform.license.view|manage`; privileged actions `LICENSE_CHANGE`, `LICENSE_REVOKE`, `LICENSE_TRANSFER`.

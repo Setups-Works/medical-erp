@@ -149,6 +149,8 @@ tags:
   name: Drug schedules
 - description: "Posted purchase rates by medicine, supplier and time."
   name: Purchase price analysis
+- description: "MENO staff only (ADR-0020): license keys sold."
+  name: Platform licenses
 - description: "Cheque books per bank account, their numbered leaves, print layouts\
     \ and the issued-cheque register."
   name: Cheque management
@@ -20454,6 +20456,333 @@ paths:
       summary: Platform dashboard totals
       tags:
       - Platform customers
+  /api/v1/platform/licenses:
+    get:
+      operationId: listLicenses
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          pattern: ISSUED|ACTIVE|SUSPENDED|REVOKED
+      - in: query
+        name: planId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: expiringBefore
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicensePage"
+          description: OK
+      summary: "License keys sold, newest first"
+      tags:
+      - Platform licenses
+    post:
+      description: The key is in this answer only. A repeat with the same Idempotency-Key
+        answers without it.
+      operationId: issueLicense
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueLicenseRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedLicense"
+          description: Issued
+      summary: Issue a license key
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}:
+    get:
+      operationId: getLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: SUBSCRIPTION_LICENSE_NOT_FOUND
+      summary: One license with its history and activations
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/change-plan:
+    post:
+      description: "If-Match: the license's version."
+      operationId: changeLicensePlan
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicensePlanRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Change the plan
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/extend:
+    post:
+      description: "If-Match: the license's version."
+      operationId: extendLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseExtendRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Move the end date later
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/reissue-key:
+    post:
+      description: "If-Match: the license's version. The new key is shown once."
+      operationId: reissueLicenseKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedLicense"
+          description: OK
+      summary: Replace the key
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/resume:
+    post:
+      description: "If-Match: the license's version."
+      operationId: resumeLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Resume a suspended license
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/revoke:
+    post:
+      description: "If-Match: the license's version."
+      operationId: revokeLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Revoke a license for good
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/suspend:
+    post:
+      description: "If-Match: the license's version."
+      operationId: suspendLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Suspend an active license
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/transfer:
+    post:
+      description: "If-Match: the license's version."
+      operationId: transferLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseTransferRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Move an activated license to another business
+      tags:
+      - Platform licenses
   /api/v1/platform/plans:
     get:
       operationId: listPlans
@@ -52661,6 +52990,66 @@ components:
           format: uuid
       required:
       - invoiceId
+    IssueLicenseRequest:
+      type: object
+      properties:
+        buyerEmail:
+          type: string
+          maxLength: 254
+          minLength: 0
+        buyerGstin:
+          type: string
+          maxLength: 15
+          minLength: 0
+        buyerName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        buyerPhone:
+          type: string
+          maxLength: 10
+          minLength: 0
+        expiresAt:
+          type: string
+          format: date
+        maxBranches:
+          type: integer
+          format: int32
+          maximum: 1000000
+          minimum: 1
+        maxDevices:
+          type: integer
+          format: int32
+          maximum: 1000000
+          minimum: 1
+        maxInvoicesPerMonth:
+          type: integer
+          format: int32
+          maximum: 10000000
+          minimum: 1
+        maxUsers:
+          type: integer
+          format: int32
+          maximum: 1000000
+          minimum: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        planId:
+          type: string
+          format: uuid
+        sendEmail:
+          type: boolean
+        startsAt:
+          type: string
+          format: date
+        trial:
+          type: boolean
+      required:
+      - buyerEmail
+      - buyerName
+      - planId
     IssueView:
       type: object
       properties:
@@ -52673,6 +53062,15 @@ components:
           type: string
         severity:
           type: string
+    IssuedLicense:
+      type: object
+      properties:
+        emailed:
+          type: boolean
+        key:
+          type: string
+        licence:
+          $ref: "#/components/schemas/SoldLicense"
     ItemBarcodes:
       type: object
       properties:
@@ -53694,6 +54092,45 @@ components:
       - pharmacistCouncilState
       - pharmacistName
       - pharmacistRegNo
+    LicenseActivationTry:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+        sourceIp:
+          type: string
+        tenantName:
+          type: string
+    LicenseEvent:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        staffName:
+          type: string
+        summary:
+          type: string
+        type:
+          type: string
+    LicenseExtendRequest:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - expiresAt
+      - reason
     LicenseLimits:
       type: object
       properties:
@@ -53718,6 +54155,28 @@ components:
           type: string
         name:
           type: string
+    LicensePlanRequest:
+      type: object
+      properties:
+        planId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - planId
+      - reason
+    LicenseReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - reason
     LicenseState:
       type: object
       properties:
@@ -53752,6 +54211,19 @@ components:
         version:
           type: integer
           format: int64
+    LicenseTransferRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+        tenantId:
+          type: string
+          format: uuid
+      required:
+      - reason
+      - tenantId
     LineCheck:
       type: object
       properties:
@@ -65564,6 +66036,112 @@ components:
           type: string
         status:
           type: string
+    SoldLicense:
+      type: object
+      properties:
+        activatedAt:
+          type: string
+          format: date-time
+        buyerEmail:
+          type: string
+        buyerGstin:
+          type: string
+        buyerName:
+          type: string
+        buyerPhone:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        edition:
+          type: string
+        expiresAt:
+          type: string
+          format: date
+        features:
+          type: array
+          items:
+            type: string
+        graceDays:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        keyLast4:
+          type: string
+        maxBranches:
+          type: integer
+          format: int32
+        maxDevices:
+          type: integer
+          format: int32
+        maxInvoicesPerMonth:
+          type: integer
+          format: int32
+        maxUsers:
+          type: integer
+          format: int32
+        notes:
+          type: string
+        planCode:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        planName:
+          type: string
+        startsAt:
+          type: string
+          format: date
+        status:
+          type: string
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        trial:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    SoldLicenseDetail:
+      type: object
+      properties:
+        activations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LicenseActivationTry"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/LicenseEvent"
+        licence:
+          $ref: "#/components/schemas/SoldLicense"
+    SoldLicensePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SoldLicense"
+        page:
+          type: integer
+          format: int32
+        planOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanOption"
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     StaffUser:
       type: object
       properties:

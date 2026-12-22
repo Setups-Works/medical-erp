@@ -171,7 +171,7 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 |---|---|---|---|---|
 | Overview | Platform dashboard | /platform | DSH-09, PLT-15 | `platform.customer.view` |
 | Customers | Onboarding pipeline | /platform/onboarding | PLT-28 |  |
-| Customers | License console | /platform/licenses | LIC-08, LIC-02, LIC-11 |  |
+| Customers | License console | /platform/licenses | LIC-08, LIC-02, LIC-11 | `platform.license.view` |
 | Customers | Plan catalogue | /platform/plans | LIC-01 | `platform.plan.manage` |
 | Operations | Reference data | /platform/reference-data | PLT-22 | `platform.reference.view` |
 | Operations | Feature flags & releases | /platform/releases | PLT-39 | `platform.release.view` |
