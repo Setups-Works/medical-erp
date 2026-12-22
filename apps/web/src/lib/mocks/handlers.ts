@@ -5819,6 +5819,34 @@ const destructionHandlers = [
 ];
 
 const PATIENT_DEMO = "00000000-0000-4000-8000-0000000000f1";
+// ---- drug licence register (CMP-05, PTY-04): fixed sample licences; the status buckets mirror the server (30-day window).
+const LIC_OWN = [
+  { id: "00000000-0000-4000-8000-0000000000c1", companyName: "Example Medicals", kind: "DRUG_WHOLESALE", kindLabel: "Drug wholesale licence", number: "DL-W-1", validTo: "2027-07-01", status: "VALID", daysLeft: 190 },
+  { id: "00000000-0000-4000-8000-0000000000c2", companyName: "Example Medicals", branchName: "Main shop", kind: "DRUG_RETAIL", kindLabel: "Drug retail licence", number: "DL-R-MAIN", validTo: "2027-01-02", status: "EXPIRING", daysLeft: 10 },
+  { id: "00000000-0000-4000-8000-0000000000c3", companyName: "Example Medicals", branchName: "Second shop", kind: "DRUG_RETAIL", kindLabel: "Drug retail licence", number: "DL-R-SEC", validTo: "2026-12-20", status: "EXPIRED", daysLeft: -3 },
+];
+const LIC_PARTY = [
+  { id: "00000000-0000-4000-8000-0000000000c4", partyId: "00000000-0000-4000-8000-0000000000c7", partyName: "Gamma Medicals", partyType: "RETAILER", kind: "DRUG", kindLabel: "Drug licence", form: "20", number: "DL-G-1", validTo: "2026-12-03", status: "EXPIRED", daysLeft: -20 },
+  { id: "00000000-0000-4000-8000-0000000000c5", partyId: "00000000-0000-4000-8000-0000000000c7", partyName: "Gamma Medicals", partyType: "RETAILER", kind: "DRUG", kindLabel: "Drug licence", form: "21", number: "DL-G-2", validTo: "2027-01-07", status: "EXPIRING", daysLeft: 15 },
+  { id: "00000000-0000-4000-8000-0000000000c6", partyId: "00000000-0000-4000-8000-0000000000c8", partyName: "Delta Pharma", partyType: "SUPPLIER", kind: "DRUG", kindLabel: "Drug licence", form: "20B", number: "DL-D-1", validTo: "2028-01-26", status: "VALID", daysLeft: 400 },
+];
+const licenceHandlers = [
+  http.get(`${API}/licence-register/own`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.licence.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    const items = LIC_OWN.filter((l) => !status || l.status === status);
+    return HttpResponse.json({ today: "2026-12-23", expiringDays: 30, expired: LIC_OWN.filter((l) => l.status === "EXPIRED").length, expiring: LIC_OWN.filter((l) => l.status === "EXPIRING").length, items });
+  })),
+  http.get(`${API}/licence-register/parties`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.licence.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = LIC_PARTY.filter((l) => (!status || l.status === status) && (!q || l.partyName.toLowerCase().includes(q) || l.number.toLowerCase().includes(q)));
+    return HttpResponse.json({ today: "2026-12-23", expiringDays: 30, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15258,6 +15286,7 @@ export const builtHandlers = [
   ...journalHandlers,
   ...yearHandlers,
   ...destructionHandlers,
+  ...licenceHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

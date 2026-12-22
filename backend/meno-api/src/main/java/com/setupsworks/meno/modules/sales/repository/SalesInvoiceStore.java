@@ -268,14 +268,31 @@ public class SalesInvoiceStore {
                 (rs, n) -> rs.getString("state_code")).stream().findFirst();
     }
 
-    public Optional<String> branchDl(UUID tenantId, UUID branchId) {
+    /**
+     * The seller's drug licence number printed on the bill (Rule 65(3), CMP-05): the branch's own drug licence, else the company's, preferring the kind that matches the sale
+     * ({@code preferredKind}: the retail or the wholesale licence), then the one valid longest. The kinds are the tenancy module's {@code DRUG_*} licences.
+     */
+    public Optional<String> branchDl(UUID tenantId, UUID branchId, String preferredKind) {
         return jdbc.query("""
                 select l.number from licence l
-                 where l.tenant_id = :tenantId and l.branch_id = :id
-                   and l.kind = 'DRUG'
-                 order by l.valid_to desc limit 1""",
-                tenant(tenantId).addValue("id", branchId),
+                  join branch b on b.id = :id and b.tenant_id = l.tenant_id
+                 where l.tenant_id = :tenantId and l.kind like 'DRUG\\_%'
+                   and (l.branch_id = :id or (l.branch_id is null and l.company_id = b.company_id))
+                 order by (l.kind = :kind) desc, (l.branch_id is not null) desc, l.valid_to desc nulls last limit 1""",
+                tenant(tenantId).addValue("id", branchId).addValue("kind", preferredKind),
                 (rs, n) -> rs.getString("number")).stream().findFirst();
+    }
+
+    /** A retailer's (wholesale customer's) drug licence state: whether the party is a retailer and the latest end date of its drug licences (null when it has none). */
+    public record RetailerLicence(boolean retailer, java.time.LocalDate validTo) {}
+
+    public Optional<RetailerLicence> retailerLicence(UUID tenantId, UUID partyId) {
+        return jdbc.query("""
+                select p.party_type = 'RETAILER' as retailer,
+                       (select max(pl.valid_to) from party_licence pl where pl.tenant_id = p.tenant_id and pl.party_id = p.id and pl.kind = 'DRUG') as valid_to
+                  from party p where p.tenant_id = :tenantId and p.id = :id""",
+                tenant(tenantId).addValue("id", partyId),
+                (rs, n) -> new RetailerLicence(rs.getBoolean("retailer"), rs.getDate("valid_to") == null ? null : rs.getDate("valid_to").toLocalDate())).stream().findFirst();
     }
 
     /** One additional charge as stored (DOC-06). */

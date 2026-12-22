@@ -174,6 +174,9 @@ tags:
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
+- description: The business's own licences and its parties' licences with their expiry
+    status.
+  name: Licence register
 - description: Do the opening balances of parties and ledger accounts debit as much
     as they credit?
   name: Opening balances
@@ -16577,6 +16580,67 @@ paths:
       summary: One photo's bytes
       tags:
       - Medicine photos
+  /api/v1/licence-register/own:
+    get:
+      description: "Needs compliance.licence.view. status = EXPIRED, EXPIRING or VALID\
+        \ (400 LICENCE_STATUS_INVALID); the counts cover every own licence shown to\
+        \ the viewer."
+      operationId: getOwnLicenceRegister
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnLicenceRegister"
+          description: OK
+      summary: The business's own licences (company and the viewer's branches) with
+        expiry status and counts
+      tags:
+      - Licence register
+  /api/v1/licence-register/parties:
+    get:
+      description: "Needs compliance.licence.view. status = EXPIRED, EXPIRING or VALID;\
+        \ q searches the party name or licence number."
+      operationId: getPartyLicenceRegister
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyLicenceRegister"
+          description: OK
+      summary: "Suppliers', retailers' and customers' licences, soonest expiry first"
+      tags:
+      - Licence register
   /api/v1/license:
     get:
       description: "activated is true once a license key is bound to the business.\
@@ -54914,6 +54978,52 @@ components:
           type: boolean
       required:
       - enabled
+    OwnLicenceRegister:
+      type: object
+      properties:
+        expired:
+          type: integer
+          format: int64
+        expiring:
+          type: integer
+          format: int64
+        expiringDays:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnLicenceRow"
+        today:
+          type: string
+          format: date
+    OwnLicenceRow:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        companyName:
+          type: string
+        daysLeft:
+          type: integer
+          format: int64
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        kindLabel:
+          type: string
+        number:
+          type: string
+        status:
+          type: string
+        validTo:
+          type: string
+          format: date
     PaperSizeOption:
       type: object
       properties:
@@ -55363,6 +55473,63 @@ components:
       - kind
       - number
       - validTo
+    PartyLicenceRegister:
+      type: object
+      properties:
+        expiringDays:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyLicenceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        today:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PartyLicenceRow:
+      type: object
+      properties:
+        daysLeft:
+          type: integer
+          format: int64
+        form:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        kindLabel:
+          type: string
+        number:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        partyName:
+          type: string
+        partyType:
+          type: string
+        status:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
     PartyLicenceView:
       type: object
       properties:
