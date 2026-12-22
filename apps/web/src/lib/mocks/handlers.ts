@@ -6005,6 +6005,24 @@ const manufacturerReportHandlers = [
   })),
 ];
 
+// ---- staff performance (ANX-08): fixed rows per view; search is the API's.
+const STAFF_ROWS: Record<string, { key?: string; name: string; bills: number; sales: string; averageBill: string; discount: string; discountPct?: string; returns: number; returned: string; cancelled: number; cancelledValue: string }[]> = {
+  USER: [{ key: "u2", name: "Staff Pharmacist", bills: 1, sales: "200.00", averageBill: "200.00", discount: "0.00", discountPct: "0.00", returns: 0, returned: "0.00", cancelled: 0, cancelledValue: "0.00" }, { key: "u1", name: "Owner", bills: 2, sales: "150.00", averageBill: "75.00", discount: "10.00", discountPct: "6.25", returns: 1, returned: "40.00", cancelled: 1, cancelledValue: "300.00" }],
+  SALESMAN: [{ key: "s2", name: "Bala", bills: 1, sales: "200.00", averageBill: "200.00", discount: "0.00", returns: 0, returned: "0.00", cancelled: 0, cancelledValue: "0.00" }, { key: "s1", name: "Arun", bills: 2, sales: "150.00", averageBill: "75.00", discount: "10.00", discountPct: "6.25", returns: 1, returned: "40.00", cancelled: 1, cancelledValue: "300.00" }],
+  BRANCH: [{ key: "b1", name: "Main shop", bills: 3, sales: "350.00", averageBill: "116.67", discount: "10.00", discountPct: "2.78", returns: 1, returned: "40.00", cancelled: 1, cancelledValue: "300.00" }],
+};
+const staffPerformanceHandlers = [
+  http.get(`${API}/reports/staff-performance/counters`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.staff.view") ? HttpResponse.json({ from: "2026-11-24", to: "2026-12-23", items: [{ shiftId: "sh1", branchName: "Main shop", cashierName: "Owner", openedAt: "2026-12-22T04:00:00Z", closedAt: "2026-12-22T12:00:00Z", bills: 3, sales: "350.00", averageBill: "116.67" }], page: 0, size: 25, totalItems: 1, totalPages: 1 }) : denied()))),
+  http.get(`${API}/reports/staff-performance`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.staff.view")) return denied();
+    const u = new URL(request.url);
+    const by = u.searchParams.get("by") ?? "USER";
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = (STAFF_ROWS[by] ?? []).filter((r) => !q || r.name.toLowerCase().includes(q));
+    return HttpResponse.json({ by, from: u.searchParams.get("from") ?? "2026-11-24", to: u.searchParams.get("to") ?? "2026-12-23", totals: { bills: 3, sales: "350.00", averageBill: "116.67", discount: "10.00", returned: "40.00", cancelledValue: "300.00" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -6627,6 +6645,7 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reorder/suggestions/export", permission: "purchase.reorder.view", name: "reorder-20261213.csv", header: ["Medicine"], row: ["x"] },
   { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/staff-performance/export", permission: "reporting.staff.export", name: "staff-performance-user-20261213.csv", header: ["Person", "Sales"], row: ["Owner", "150.00"] },
   { path: "/reports/manufacturers/export", permission: "reporting.manufacturer.export", name: "manufacturer-wise-20261213.csv", header: ["Manufacturer", "Net sales"], row: ["Acme Pharma", "10.00"] },
   { path: "/reports/sales/customers/export", permission: "reporting.salesregister.export", name: "sales-by-customer-performance-20261213.csv", header: ["Customer", "Sales"], row: ["Ravi Medicals", "300.00"] },
   { path: "/finance/ledgers/customers/export", permission: "reporting.outstanding.export", name: "receivables-ageing-20261213.csv", header: ["Customer", "Owes us"], row: ["Example Medicals", "500.00"] },
@@ -15487,6 +15506,7 @@ export const builtHandlers = [
   ...finalAccountsHandlers,
   ...customerSalesHandlers,
   ...manufacturerReportHandlers,
+  ...staffPerformanceHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

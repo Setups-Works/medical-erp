@@ -733,3 +733,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: there is no statutory definition of a growing, declining or dormant customer; this is management reporting. Decided: a customer's sales in the period are compared with the period of the same length just before it; a change of +20% or more is growing, -20% or less declining (configuration `meno.reporting.customer-sales.growth-pct` / `decline-pct`), nothing before is new, nothing now is dormant; walk-in bills belong to no customer and are one figure. Nothing is filed or sent anywhere.
 - Source: none needed (internal analytics); thresholds are the builder's. Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.
+
+## Staff performance figures (ANX-08)
+
+- Answer: staff performance is management reporting, with no statutory rule. Per-employee figures are personal data of staff; MENO shows them only to the owner and branch manager (permission), only counts and amounts of bills (no customer or patient details), and ranks nobody. Bills cancelled are credited to the person who made the bill because the bill does not record who cancelled it; this is stated on the page.
+- Source: none needed (internal analytics; DPDP Act 2023 purpose limitation applies to staff data, general reading). Date 2026-12-24. Confidence C. Nothing waits on sign-off.

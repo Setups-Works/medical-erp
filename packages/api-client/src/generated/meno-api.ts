@@ -12204,6 +12204,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/staff-performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bills, sales, average bill, discounts, returns and cancellations per person, salesman or outlet
+         * @description Needs reporting.staff.view. by = USER, SALESMAN or BRANCH (400 REPORTING_STAFF_BY_INVALID); from / to default to the last 30 days. A salesman is the one on the customer's sales setup. Money is a decimal string.
+         */
+        get: operations["getStaffPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/staff-performance/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The counter shifts of the POS register: cashier, bills, sales and average bill
+         * @description Needs reporting.staff.view.
+         */
+        get: operations["getStaffCounters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/staff-performance/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the staff performance as a CSV file
+         * @description The same filters as the list. Needs reporting.staff.export; audited.
+         */
+        get: operations["exportStaffPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/return-inspections": {
         parameters: {
             query?: never;
@@ -18544,6 +18604,35 @@ export interface components {
             /** Format: uuid */
             printerProfileId?: string;
             visibleLineColumns?: ("MANUFACTURER" | "HSN" | "SCHEDULE" | "MRP" | "DISCOUNT" | "TAXABLE" | "GST")[];
+        };
+        CounterShiftPage: {
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["CounterShiftRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CounterShiftRow: {
+            averageBill?: string;
+            /** Format: int64 */
+            bills?: number;
+            branchName?: string;
+            cashierName?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: date-time */
+            openedAt?: string;
+            sales?: string;
+            /** Format: uuid */
+            shiftId?: string;
         };
         CounterUpdateRequest: {
             active: boolean;
@@ -29473,6 +29562,48 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        StaffPerformance: {
+            by?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["StaffPerformanceRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["StaffPerformanceTotals"];
+        };
+        StaffPerformanceRow: {
+            averageBill?: string;
+            /** Format: int64 */
+            bills?: number;
+            /** Format: int64 */
+            cancelled?: number;
+            cancelledValue?: string;
+            discount?: string;
+            discountPct?: string;
+            key?: string;
+            name?: string;
+            returned?: string;
+            /** Format: int64 */
+            returns?: number;
+            sales?: string;
+        };
+        StaffPerformanceTotals: {
+            averageBill?: string;
+            /** Format: int64 */
+            bills?: number;
+            cancelledValue?: string;
+            discount?: string;
+            returned?: string;
+            sales?: string;
         };
         StaffUser: {
             allBranches?: boolean;
@@ -61580,6 +61711,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesTrend"];
+                };
+            };
+        };
+    };
+    getStaffPerformance: {
+        parameters: {
+            query: {
+                by: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPerformance"];
+                };
+            };
+        };
+    };
+    getStaffCounters: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterShiftPage"];
+                };
+            };
+        };
+    };
+    exportStaffPerformance: {
+        parameters: {
+            query: {
+                by: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };

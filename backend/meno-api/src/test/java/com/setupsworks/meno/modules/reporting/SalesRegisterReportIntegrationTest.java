@@ -223,6 +223,73 @@ class SalesRegisterReportIntegrationTest {
         call(get(url), other).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0)).andExpect(jsonPath("$.totals.stockValue").value("0.00"));
     }
 
+    @Test
+    void staffPerformanceByPersonSalesmanAndOutletWithDiscountsReturnsAndCancellations() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "staffperf", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "staffperf2", "items-terms");
+        Books b = books(owner);
+        UUID ravi = party(owner, "Ravi Medicals");
+        UUID meena = party(owner, "Meena Stores");
+        UUID s1 = salesman(owner, "S1", "Arun");
+        UUID s2 = salesman(owner, "S2", "Bala");
+        setup(owner, ravi, s1);
+        setup(owner, meena, s2);
+        AppUser staff = staffUser(owner, "PHARMACIST");
+        UUID i1 = invoice(owner, b, b.branch(), "SP-1", "2026-06-10", "POSTED", ravi, null);
+        priced(owner, i1, "110", "10", "100", owner.userId());
+        UUID i2 = invoice(owner, b, b.branch(), "SP-2", "2026-06-11", "POSTED", meena, null);
+        priced(owner, i2, "200", "0", "200", staff.getId());
+        UUID i3 = invoice(owner, b, b.branch(), "SP-3", "2026-06-12", "POSTED", ravi, null);
+        priced(owner, i3, "50", "0", "50", owner.userId());
+        UUID i4 = invoice(owner, b, b.branch(), "SP-4", "2026-06-13", "CANCELLED", ravi, null);
+        priced(owner, i4, "300", "0", "300", owner.userId());
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            String reason = jdbc.queryForObject("select code from lookup_option where list_code = 'sales_return_reason' limit 1", String.class);
+            jdbc.update("insert into sales_return (id, tenant_id, branch_id, fy_id, return_no, return_date, party_id, reason_code, status, grand_total, posted_at, created_by, created_at, updated_at) values (?, ?, ?, ?, 'SR-9', '2026-06-20', ?, ?, 'POSTED', 40, now(), ?, now(), now())",
+                    Uuids.v7(), owner.tenantId(), b.branch(), b.fy(), ravi, reason, owner.userId());
+            return null;
+        });
+        String url = "/api/v1/reports/staff-performance?from=2026-06-01&to=2099-01-01&by=";
+
+        call(get(url.replace("2099-01-01", "2026-12-31") + "USER"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totals.bills").value(3)).andExpect(jsonPath("$.totals.sales").value("350.00")).andExpect(jsonPath("$.totals.averageBill").value("116.67"))
+                .andExpect(jsonPath("$.totals.discount").value("10.00")).andExpect(jsonPath("$.totals.returned").value("40.00")).andExpect(jsonPath("$.totals.cancelledValue").value("300.00"))
+                .andExpect(jsonPath("$.items[0].sales").value("200.00")).andExpect(jsonPath("$.items[0].bills").value(1)).andExpect(jsonPath("$.items[0].cancelled").value(0))
+                .andExpect(jsonPath("$.items[1].bills").value(2)).andExpect(jsonPath("$.items[1].sales").value("150.00")).andExpect(jsonPath("$.items[1].averageBill").value("75.00")).andExpect(jsonPath("$.items[1].discount").value("10.00"))
+                .andExpect(jsonPath("$.items[1].discountPct").value("6.25")).andExpect(jsonPath("$.items[1].returns").value(1)).andExpect(jsonPath("$.items[1].returned").value("40.00")).andExpect(jsonPath("$.items[1].cancelled").value(1)).andExpect(jsonPath("$.items[1].cancelledValue").value("300.00"));
+        call(get(url.replace("2099-01-01", "2026-12-31") + "SALESMAN"), owner).andExpect(jsonPath("$.totalItems").value(2)).andExpect(jsonPath("$.items[0].name").value("Bala")).andExpect(jsonPath("$.items[1].name").value("Arun")).andExpect(jsonPath("$.items[1].returns").value(1)).andExpect(jsonPath("$.items[1].cancelled").value(1));
+        call(get(url.replace("2099-01-01", "2026-12-31") + "BRANCH"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].name").value("Main shop")).andExpect(jsonPath("$.items[0].bills").value(3));
+        call(get(url.replace("2099-01-01", "2026-12-31") + "SALESMAN&q=aru"), owner).andExpect(jsonPath("$.totalItems").value(1));
+        call(get(url.replace("2099-01-01", "2026-12-31") + "BRANCH&branchId=" + b.branch2()), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get("/api/v1/reports/staff-performance/counters?from=2026-06-01&to=2026-12-31"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        call(get("/api/v1/reports/staff-performance?by=TEAM"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORTING_STAFF_BY_INVALID"));
+        call(get("/api/v1/reports/staff-performance?by=USER&from=2026-07-01&to=2026-06-01"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORTING_RANGE_INVALID"));
+        call(get("/api/v1/reports/staff-performance?by=USER&from=2020-01-01&to=2026-06-01"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORTING_RANGE_TOO_LARGE"));
+        String csv = call(get("/api/v1/reports/staff-performance/export?by=SALESMAN&from=2026-06-01&to=2026-12-31").header("Accept", "text/csv"), owner).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(csv).contains("Salesman,Bills,Sales,Average bill,Discount,Discount %,Returns,Returned,Cancelled bills,Cancelled value").contains("Arun,2,150.00,75.00,10.00,6.25,1,40.00,1,300.00");
+        mvc.perform(get(url + "USER")).andExpect(status().isUnauthorized());
+        mvc.perform(get(url.replace("2099-01-01", "2026-12-31") + "USER").header("Authorization", staffBearer(owner, "BRANCH_MANAGER"))).andExpect(status().isOk());
+        mvc.perform(get(url.replace("2099-01-01", "2026-12-31") + "USER").header("Authorization", staffBearer(owner, "BILLING_OPERATOR"))).andExpect(status().isForbidden());
+        call(get(url.replace("2099-01-01", "2026-12-31") + "USER"), other).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0)).andExpect(jsonPath("$.totals.sales").value("0.00"));
+    }
+
+    private void priced(SignedUp who, UUID invoice, String gross, String discount, String grand, UUID by) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("update sales_invoice set gross_total = ?::numeric, discount_total = ?::numeric, grand_total = ?::numeric, taxable_total = ?::numeric, created_by = ? where id = ?", gross, discount, grand, grand, by, invoice));
+    }
+
+    private UUID salesman(SignedUp who, String code, String name) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("insert into salesman (id, tenant_id, code, name, is_active, created_at, updated_at) values (?, ?, ?, ?, true, now(), now())", id, who.tenantId(), code, name));
+        return id;
+    }
+
+    private void setup(SignedUp who, UUID party, UUID salesman) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("insert into customer_sales_setup (tenant_id, party_id, salesman_id, created_at, updated_at) values (?, ?, ?, now(), now())", who.tenantId(), party, salesman));
+    }
+
+    private AppUser staffUser(SignedUp owner, String role) {
+        return TenantContext.callAs(owner.tenantId(), owner.userId(), () -> users.save(new AppUser(owner.tenantId(), UUID.randomUUID() + "@staff.test", passwordEncoder.encode("staff-pass-12345"), "Staff " + role, Set.of(role), Instant.now())));
+    }
+
     private UUID manufacturer(SignedUp who, String name) {
         UUID id = Uuids.v7();
         TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("insert into manufacturer (id, tenant_id, name, is_active, created_at, updated_at) values (?, ?, ?, true, now(), now())", id, who.tenantId(), name));

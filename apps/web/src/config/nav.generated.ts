@@ -110,6 +110,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Reports","label":"Sales Reports","route":"/reports/sales","edition":"B","features":["RPT-02","ANX-03","ANX-06"],"permission":"reporting.salesregister.view","also":["/reports/sales-performance"],"live":true},
   {"group":"Reports","label":"Customer-wise Sales","route":"/reports/sales/customers","edition":"B","features":["RPT-02","ANX-03"],"permission":"reporting.salesregister.view","live":true},
   {"group":"Reports","label":"Manufacturer-wise Reports","route":"/reports/manufacturers","edition":"B","features":["RPT-20"],"permission":"reporting.manufacturer.view","live":true},
+  {"group":"Reports","label":"Staff Performance","route":"/reports/staff-performance","edition":"B","features":["ANX-08"],"permission":"reporting.staff.view","live":true},
   {"group":"Reports","label":"Outstanding Report","route":"/reports/outstanding","edition":"B","features":["RPT-07","RPT-17"],"permission":"party.outstanding.view","live":true},
   {"group":"Reports","label":"Purchase Reports","route":"/reports/purchase","edition":"B","features":["RPT-03"],"permission":"reporting.purchase.view","live":true},
   {"group":"Reports","label":"Stock Reports","route":"/reports/stock","edition":"B","features":["RPT-04","INV-13"],"permission":"inventory.stock.view","live":true},
