@@ -105,7 +105,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Reports","label":"Stock Aging Report","route":"/reports/stock-aging","edition":"B","features":["INV-16"],"permission":"inventory.aging.view","live":true},
   {"group":"Reports","label":"Dead Stock Report","route":"/reports/dead-stock","edition":"B","features":["INV-13"],"permission":"inventory.nonmoving.view","live":true},
   {"group":"Reports","label":"Expiry Reports","route":"/reports/expiry","edition":"B","features":["RPT-05"],"permission":"inventory.stock.view","live":true},
-  {"group":"Reports","label":"Profit Reports","route":"/reports/profit","edition":"B","features":["RPT-06","ANX-01"],"live":false},
+  {"group":"Reports","label":"Profit Reports","route":"/reports/profit","edition":"B","features":["RPT-06","ANX-01"],"permission":"reporting.profit.view","live":true},
   {"group":"Reports","label":"GST Reports","route":"/reports/gst","edition":"B","features":["GST-03","GST-04","GST-05","RPT-08"],"live":false},
   {"group":"Reports","label":"Financial Reports","route":"/reports/financial","edition":"B","features":["ACX-07","RPT-07"],"also":["/reports/outstanding"],"live":false},
   {"group":"Reports","label":"Branch Comparison","route":"/reports/branches","edition":"B","features":["RPT-10"],"permission":"reporting.branch.view","live":true},

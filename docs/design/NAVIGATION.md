@@ -114,7 +114,7 @@ Rules:
 | Reports | Stock Aging Report | /reports/stock-aging | B | INV-16 |  |  | `inventory.aging.view` |
 | Reports | Dead Stock Report | /reports/dead-stock | B | INV-13 |  |  | `inventory.nonmoving.view` |
 | Reports | Expiry Reports | /reports/expiry | B | RPT-05 |  |  | `inventory.stock.view` |
-| Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  |  |
+| Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  | `reporting.profit.view` |
 | Reports | GST Reports | /reports/gst | B | GST-03, GST-04, GST-05, RPT-08 |  |  |  |
 | Reports | Financial Reports | /reports/financial | B | ACX-07, RPT-07 |  |  |  |
 | Reports | Branch Comparison | /reports/branches | B | RPT-10 |  |  | `reporting.branch.view` |

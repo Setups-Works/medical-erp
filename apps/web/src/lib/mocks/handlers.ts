@@ -6085,6 +6085,20 @@ const salesRegisterHandlers = [
   ),
 ];
 
+// ---- profit report (RPT-06, ANX-01). Empty unless sessionStorage "meno.mock.profit" is "sample".
+const profitHandler = (path: string, row: object) =>
+  http.get(
+    `${API}/reports/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.profit.view")) return denied();
+      return HttpResponse.json(pageOf(sessionStorage.getItem("meno.mock.profit") === "sample" ? [row] : [], new URL(request.url).searchParams));
+    }),
+  );
+const profitHandlers = [
+  profitHandler("profit", { key: "p1", label: "Paracetamol 500", qty: "10.0000", taxable: "350.0000", cost: "200.0000", margin: "150.0000", marginPct: "42.86", uncostedLines: 0 }),
+  profitHandler("profit/rates", { itemId: "00000000-0000-4000-8000-0000000053a1", itemName: "Paracetamol 500", soldQty: "10.0000", sellRate: "35.0000", boughtQty: "20.0000", buyRate: "20.0000", rateDifference: "15.0000", buyRateDrift: "1.0000", qtyDifference: "10.0000" }),
+];
+
 // ---- Report downloads (RPT-16). Each export URL answers a small CSV for the person's permission; the inventory lists
 // answer the same file when asked for text/csv and otherwise fall through (returning nothing) to their JSON handlers.
 const CSV_HEADERS = (name: string) => ({ "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
@@ -6105,6 +6119,8 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reports/sales/export/bills", permission: "reporting.salesregister.export", name: "sales-bills-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
   { path: "/reports/sales/export/shifts", permission: "reporting.salesregister.export", name: "sales-shifts-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
   { path: "/reports/sales/export/returns", permission: "reporting.salesregister.export", name: "sales-returns-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/sales/export/batches", permission: "reporting.batch.export", name: "sales-batches-20261213.csv", header: ["Medicine", "Batch"], row: ["Paracetamol 500", "PB-01"] },
   { path: "/reports/sales/export/batches/recipients", permission: "reporting.batch.export", name: "batch-recipients-20261213.csv", header: ["Invoice no", "Customer"], row: ["INV-1", "Ravi Medicals"] },
 ];
@@ -14839,6 +14855,7 @@ export const builtHandlers = [
   ...notificationHandlers,
   ...salesReportHandlers,
   ...salesRegisterHandlers,
+  ...profitHandlers,
   ...batchSalesHandlers,
   ...discountHandlers,
   ...reportCentreHandlers,

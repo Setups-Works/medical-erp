@@ -2,6 +2,10 @@
 
 **Owner:** Nitheesh · **QA:** Ashok · **Phase:** P3+ · **Features:** RPT-01…12
 
+## Built: Profit report page `/reports/profit` (RPT-06, ANX-01, Hub #1508 / #1509)
+- `GET /reports/profit?by=BILL|ITEM|CATEGORY`, `/profit/rates`, and their CSV exports. Permissions `reporting.profit.view` / `.export` (Owner, Accountant).
+- Cost = (qty + free) x batch landed cost, else purchase rate (`sales::api` `SalesProfit`); uncosted lines are never profit. Buy rates from `purchase::api` `PurchaseRates`.
+
 ## Built: Sales report page `/reports/sales` (RPT-02, ANX-06, ANX-07, Hub #1500 / #1501)
 - `SalesRegisterController`: `GET /reports/sales/register?by=DAY|MONTH|CUSTOMER|DOCTOR|USER|BRANCH`, `/bills`, `/shifts` (POS register), `/returns` (posted credit notes), `/trends?months=1..13` (sales, money collected, purchases) and `/export/{register,bills,shifts,returns}` (CSV). Posted documents only.
 - Permissions `reporting.salesregister.view` / `.export` (V202612231200: OWNER, BRANCH_MANAGER, ACCOUNTANT, AUDITOR), separate from the item-wise report's `reporting.sales.view`.
