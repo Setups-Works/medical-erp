@@ -9,6 +9,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { INVOICE_PAGE_SIZE, useInvoices } from "../queries";
 import { NEW_INVOICE_HREF, invoiceStatus, orderErrorMessage } from "../utils";
+import { InvoiceFigures } from "./InvoiceFigures";
 import { InvoicesList } from "./InvoicesList";
 
 const ALL = "ALL";
@@ -45,9 +46,8 @@ export function PurchaseInvoicesScreen() {
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow: "Purchase · supplier bills",
     title: "Purchase invoices",
-    description: "The bills your suppliers sent, and where each one stands.",
     actions: canCreate ? (
       <Button onClick={() => router.push(NEW_INVOICE_HREF)} data-testid="pi-new">
         New purchase invoice
@@ -68,9 +68,10 @@ export function PurchaseInvoicesScreen() {
   return (
     <ListPage
       {...header}
+      figures={<InvoiceFigures enabled={canView} />}
       toolbar={
         <>
-          <SearchInput value={search} onChange={setSearch} placeholder="Search invoice number or supplier" label="Search purchase invoices" data-testid="pi-search" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Search number, supplier or supplier bill" label="Search purchase invoices" data-testid="pi-search" />
           <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
         </>
       }

@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { PurchaseInvoiceSummary } from "@meno/api-client";
 import { Badge, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { invoiceStatus } from "../utils";
 
+const href = (r: PurchaseInvoiceSummary) => `/purchase/invoices/new/?id=${r.id}`;
+
 type Props = { rows: PurchaseInvoiceSummary[]; loading: boolean; filtered: boolean; showBranch: boolean };
 
 /** The invoices as a table from 768 px and as two-line cards below that. Our number opens the invoice; amounts are printed from the API's decimal text. */
 export function InvoicesList({ rows, loading, filtered, showBranch }: Props) {
+  const router = useRouter();
   const wide = useMediaQuery("(min-width: 768px)");
   const empty = filtered ? "No purchase invoices match." : "No purchase invoices have been entered yet.";
 
@@ -18,7 +22,7 @@ export function InvoicesList({ rows, loading, filtered, showBranch }: Props) {
     return <Badge tint={s.tint}>{s.label}</Badge>;
   };
   const docNo = (r: PurchaseInvoiceSummary) => (
-    <Link href={`/purchase/invoices/new/?id=${r.id}`} className="font-mono text-[13px] font-medium text-ink underline underline-offset-2">
+    <Link href={href(r)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="font-mono text-[13px] font-medium text-ink underline underline-offset-2">
       {r.docNo}
     </Link>
   );
@@ -50,16 +54,17 @@ export function InvoicesList({ rows, loading, filtered, showBranch }: Props) {
   }
 
   const columns: TableColumn<PurchaseInvoiceSummary>[] = [
-    { key: "docNo", header: "Our no.", cell: docNo },
-    { key: "date", header: "Date", cell: (r) => formatDate(r.docDate) },
+    { key: "docNo", header: "Purchase no.", cell: docNo },
+    { key: "theirNo", header: "Supplier invoice", cell: (r) => (r.supplierInvoiceNo ? <span className="font-mono text-[13px]">{r.supplierInvoiceNo}</span> : <span className="text-ink-4">Not set</span>) },
+    { key: "billDate", header: "Bill date", cell: (r) => (r.supplierInvoiceDate ? formatDate(r.supplierInvoiceDate) : <span className="text-ink-4">Not set</span>) },
     { key: "supplier", header: "Supplier", cell: (r) => r.supplierName },
     ...(showBranch ? [{ key: "branch", header: "Branch", cell: (r: PurchaseInvoiceSummary) => r.branchName }] : []),
-    { key: "theirNo", header: "Supplier invoice", cell: (r) => (theirs(r) ? theirs(r) : <span className="text-ink-4">Not set</span>) },
+    { key: "date", header: "Entered on", cell: (r) => formatDate(r.docDate) },
     { key: "taxable", header: "Taxable", numeric: true, cell: (r) => formatMoney(r.taxableTotal) },
-    { key: "tax", header: "Tax", numeric: true, cell: (r) => formatMoney(r.taxTotal) },
-    { key: "total", header: "Grand total", numeric: true, cell: (r) => formatMoney(r.grandTotal) },
+    { key: "tax", header: "GST", numeric: true, cell: (r) => formatMoney(r.taxTotal) },
+    { key: "total", header: "Bill total", numeric: true, cell: (r) => <span className="font-medium">{formatMoney(r.grandTotal)}</span> },
     { key: "status", header: "Status", cell: badge },
   ];
 
-  return <DataTable label="Purchase invoices" rows={rows} getKey={(r) => r.id ?? ""} columns={columns} loading={loading} emptyTitle={empty} data-testid="pi-table" />;
+  return <DataTable label="Purchase invoices" rows={rows} getKey={(r) => r.id ?? ""} columns={columns} onRowClick={(r) => router.push(href(r))} loading={loading} emptyTitle={empty} data-testid="pi-table" />;
 }

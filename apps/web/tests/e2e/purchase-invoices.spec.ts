@@ -32,6 +32,7 @@ test.describe("purchase invoices", () => {
     await expect(l.getByText("Draft", { exact: true })).toBeVisible();
     await expect(l.getByText("Posted", { exact: true })).toBeVisible();
     await expect(l.getByText("Reversed", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("pi-figures")).toContainText("Drafts");
     await expect(l.getByText("PI/26-27/900002")).toBeVisible();
     await expect(l.getByText("Example Pharma Traders")).toBeVisible();
     await expect(l.getByText("₹13,826.96")).toBeVisible();
