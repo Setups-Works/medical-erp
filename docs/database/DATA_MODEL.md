@@ -403,7 +403,7 @@ Global reference data: `effective_from`, `step`, `credit_head`, `liability_head`
 
 Money received from a customer and the sales invoices it settles. Tenant RLS; never edited or deleted (only clearing and reversal); allocations are immutable, capped by the receipt and by the invoice total.
 
-## cheque_bounce (payment, ACC-14, V202612231400)
+## cheque_bounce (payment, ACC-14, V202612231520)
 
 A customer's cheque returned by the bank: receipt, customer, day, reason (lookup `cheque_bounce_reason`), note and the bank charge billed (0 when none). Tenant RLS, one per receipt, never edited or deleted (trigger). Settings `payment.bounce_charge_enabled` (off) and `payment.bounce_flag_after` (1).
 
