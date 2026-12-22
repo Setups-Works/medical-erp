@@ -562,6 +562,15 @@ export const keys = {
     all: ["grn-checks"] as const,
     byReceipt: (receiptId: string) => ["grn-checks", "by-receipt", receiptId] as const,
   },
+  // collection tagging (payment /api/v1/collection-sheets, WHS-21)
+  collections: {
+    all: ["collection-sheets"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["collection-sheets", "list", filter, page] as const,
+    one: (id: string) => ["collection-sheets", "one", id] as const,
+    options: ["collection-sheets", "options"] as const,
+    openInvoices: (customerId: string) => ["collection-sheets", "open-invoices", customerId] as const,
+    report: (filter: Record<string, string | undefined>) => ["collection-sheets", "report", filter] as const,
+  },
   // delivery challans and dispatch (sales /api/v1/delivery-challans, DOC-01, WHS-05)
   challans: {
     all: ["delivery-challans"] as const,

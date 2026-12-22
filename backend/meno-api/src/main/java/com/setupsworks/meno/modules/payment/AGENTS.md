@@ -62,3 +62,11 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `/api/v1/customer-receipts`: the twin of supplier payments (idempotent create, clear, reverse; `payment.customer.view` / `.manage`; number series type RCT; same `meno.payment.*` settings).
 - Allocations are checked against `payment.api.CustomerOpenInvoices`, implemented in reporting from the Customer outstanding maths, so payment holds no second copy of it.
 - Money paid when a bill is made is not a receipt row: reporting reads it from the books (`accounting.api.SaleOwed`).
+
+## Collection tagging (/wholesale/collections, WHS-21, V202612230600)
+
+- `/api/v1/collection-sheets`: a numbered sheet (document type `COL`) hands open sales invoices to a salesman or collector. Lives in `payment` because `payment.api.CustomerOpenInvoices` (read from the customer-outstanding maths in reporting) gives the open amount; `sales.api.SalesmanLookup` gives the people.
+- A bill is on one OPEN sheet at a time (partial unique index on `collection_sheet_line(tenant_id, invoice_id) where active`); closing or cancelling a sheet frees its lines. The assigned amount is read by the server when tagged, never sent by the client.
+- A `collection_entry` is the collector's report only: amount at most what is left on that bill, dated between the sheet date and today. It never writes the ledger or the invoice balance. Recording the receipt stays on `/finance/receipts`.
+- Cancel only while no entry exists. Every change takes `If-Match`; create takes `Idempotency-Key`. Max bills per sheet = `meno.payment.max-allocations`.
+- Permissions `payment.collection.view` / `.manage`; errors are `PAYMENT_COLLECTION_*`.

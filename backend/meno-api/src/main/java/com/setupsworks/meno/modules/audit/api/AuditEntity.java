@@ -115,6 +115,7 @@ public enum AuditEntity {
     SUBSCRIPTION("Subscription"),
     SUPPLIER_PAYMENT("Supplier payment"),
     CUSTOMER_RECEIPT("Customer receipt"),
+    COLLECTION_SHEET("Collection sheet"),
     PARTY_ADJUSTMENT("Contra voucher or interest note"),
     LEDGER_ACCOUNT("Ledger account"),
     REPORT("Report");

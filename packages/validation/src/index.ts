@@ -31,6 +31,7 @@ export * from "./challanCases";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";
+export * from "./collectionSheet";
 export * from "./deliveryChallan";
 export * from "./subscriptionPlan";
 export * from "./goodsReceipt";
