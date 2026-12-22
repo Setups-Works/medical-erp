@@ -791,3 +791,9 @@ export type StatusPublicNotice = S["StatusPublicNotice"];
 export type StatusNotice = S["StatusNotice"];
 export type StatusUpdate = S["StatusUpdate"];
 export type DispatchCheckScanResult = S["DispatchCheckScanResult"];
+
+export type EwayOptions = S["EwayOptions"];
+export type EwayRow = S["EwayRow"];
+export type EwayPage = S["EwayPage"];
+export type EwayBillDetail = S["EwayBillDetail"];
+export type EwayReadiness = S["EwayReadiness"];

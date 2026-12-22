@@ -5177,6 +5177,108 @@ const eInvoiceHandlers = [
   })),
 ];
 
+// ---- e-way bills (WHS-07): one invoice above the limit to prepare, one prepared bill; the portal's number is recorded by hand.
+type MockEway = { id: string; invoiceId: string; docNo: string; docDate: string; customerName: string; value: string; status: string; transportMode: string; vehicleType?: string; vehicleNo?: string; transporterGstin?: string; transporterName?: string; transDocNo?: string; transDocDate?: string; distanceKm: number; ewbNo?: string; generatedOn?: string; validUntil?: string; cancelReason?: string; version: number };
+const ewayInvoices = [
+  { id: "00000000-0000-4000-8000-0000000000e1", docNo: "INV/26-27/000010", docDate: "2026-12-20", customerName: "Gamma Medicals", buyerGstin: "33ABCDE1234F1Z5", value: "84000.00" },
+  { id: "00000000-0000-4000-8000-0000000000e2", docNo: "INV/26-27/000011", docDate: "2026-12-21", customerName: "Delta Medicals", buyerGstin: "33ABCDE1234F1Z5", value: "120000.00" },
+];
+const ewayBills: MockEway[] = [
+  { id: "00000000-0000-4000-8000-0000000000f2", invoiceId: ewayInvoices[1]!.id, docNo: ewayInvoices[1]!.docNo, docDate: ewayInvoices[1]!.docDate, customerName: "Delta Medicals", value: "120000.00", status: "PREPARED", transportMode: "ROAD", vehicleType: "REGULAR", vehicleNo: "TN09AB1234", transporterName: "Swift Roadways", distanceKm: 250, version: 0 },
+];
+const ewayLive = (invoiceId: string) => ewayBills.find((b) => b.invoiceId === invoiceId && b.status !== "CANCELLED");
+const ewayDetail = (b: MockEway) => ({ ...b, buyerGstin: "33ABCDE1234F1Z5", validityDays: Math.max(1, Math.ceil(b.distanceKm / (b.vehicleType === "ODC" ? 20 : 200))) });
+const ewayPartB = (b: Record<string, unknown>) => {
+  if (!b.transportMode) return invalid("EWAY_MODE_INVALID", "Choose the mode of transport.");
+  const km = Number(b.distanceKm);
+  if (!Number.isInteger(km) || km < 1 || km > 4000) return invalid("EWAY_DISTANCE_INVALID", "Enter the distance in km, from 1 to 4000.");
+  if (b.transportMode === "ROAD" && !b.vehicleNo && !b.transporterGstin) return invalid("EWAY_PART_B_REQUIRED", "By road, give the vehicle number or the transporter's GSTIN.");
+  if (b.transportMode !== "ROAD" && !b.transDocNo) return invalid("EWAY_PART_B_REQUIRED", "By rail, air or ship, give the transport document number and date.");
+  return null;
+};
+const ewayHandlers = [
+  http.get(`${API}/eway-bills/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.eway.view")) return denied();
+    return HttpResponse.json({ modes: [{ code: "ROAD", label: "Road" }, { code: "RAIL", label: "Rail" }, { code: "AIR", label: "Air" }, { code: "SHIP", label: "Ship" }], vehicleTypes: [{ code: "REGULAR", label: "Regular" }, { code: "ODC", label: "Over-dimensional cargo" }], threshold: "50000.00", today: stockDay(0), distanceMin: 1, distanceMax: 4000, reasonMaxLength: 200, bulkMax: 50, statuses: ["ALL", "TO_PREPARE", "PREPARED", "GENERATED", "CANCELLED"] });
+  })),
+  http.get(`${API}/eway-bills/readiness`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.eway.view")) return denied();
+    const inv = ewayInvoices.find((i) => i.id === new URL(request.url).searchParams.get("invoiceId"));
+    if (!inv) return problem(404, "EWAY_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+    return HttpResponse.json({ invoiceId: inv.id, docNo: inv.docNo, value: inv.value, aboveThreshold: true, hasLiveBill: Boolean(ewayLive(inv.id)), missing: [], canPrepare: !ewayLive(inv.id), threshold: "50000.00", vehicleHint: "TN09AB1234", transporterHint: "Swift Roadways" });
+  })),
+  http.get(`${API}/eway-bills/export`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    return new HttpResponse(JSON.stringify({ version: "1.0.0621", billLists: [] }), { headers: { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="eway-bills.json"' } });
+  })),
+  http.get(`${API}/eway-bills`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.eway.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status") || "ALL";
+    if (!["ALL", "TO_PREPARE", "PREPARED", "GENERATED", "CANCELLED"].includes(status)) return invalid("EWAY_STATUS_INVALID", "Choose to prepare, prepared, generated, cancelled or all.");
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("EWAY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const all = [
+      ...ewayInvoices.filter((i) => !ewayLive(i.id)).map((i) => ({ invoiceId: i.id, docNo: i.docNo, docDate: i.docDate, customerName: i.customerName, buyerGstin: i.buyerGstin, value: i.value, status: "TO_PREPARE", version: 0 } as Record<string, unknown>)),
+      ...ewayBills.map((b) => ({ invoiceId: b.invoiceId, docNo: b.docNo, docDate: b.docDate, customerName: b.customerName, buyerGstin: "33ABCDE1234F1Z5", value: b.value, billId: b.id, status: b.status, ewbNo: b.ewbNo, validUntil: b.validUntil, version: b.version })),
+    ];
+    const rows = all.filter((r) => (status === "ALL" ? r.status !== "CANCELLED" : r.status === status) && (!q || `${r.docNo} ${r.customerName}`.toLowerCase().includes(q)));
+    const count = (st: string) => all.filter((r) => r.status === st).length;
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { toPrepare: count("TO_PREPARE"), prepared: count("PREPARED"), generated: count("GENERATED"), cancelled: count("CANCELLED"), threshold: "50000.00" } });
+  })),
+  http.get(`${API}/eway-bills/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.eway.view")) return denied();
+    const b = ewayBills.find((x) => x.id === params.id);
+    return b ? HttpResponse.json(ewayDetail(b), { headers: { ETag: `"${b.version}"` } }) : problem(404, "EWAY_BILL_NOT_FOUND", "This e-way bill doesn't exist.");
+  })),
+  http.post(`${API}/eway-bills`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    const b = (await request.json()) as { invoiceId: string; partB: Record<string, unknown> };
+    const inv = ewayInvoices.find((i) => i.id === b.invoiceId);
+    if (!inv) return problem(404, "EWAY_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+    if (ewayLive(inv.id)) return problem(409, "EWAY_ALREADY_PREPARED", "This invoice already has an e-way bill. Open it, or cancel it first.");
+    const bad = ewayPartB(b.partB);
+    if (bad) return bad;
+    const bill = { id: `00000000-0000-4000-8000-00000000f${String(ewayBills.length + 10).padStart(3, "0")}`, invoiceId: inv.id, docNo: inv.docNo, docDate: inv.docDate, customerName: inv.customerName, value: inv.value, status: "PREPARED", ...b.partB, distanceKm: Number(b.partB.distanceKm), version: 0 } as MockEway;
+    ewayBills.push(bill);
+    return HttpResponse.json(ewayDetail(bill), { status: 201, headers: { ETag: '"0"' } });
+  })),
+  http.put(`${API}/eway-bills/:id`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    const b = ewayBills.find((x) => x.id === params.id);
+    if (!b) return problem(404, "EWAY_BILL_NOT_FOUND", "This e-way bill doesn't exist.");
+    const body = (await request.json()) as Record<string, unknown>;
+    const bad = ewayPartB(body);
+    if (bad) return bad;
+    if (b.status !== "PREPARED") return problem(409, "EWAY_NOT_PREPARED", "Only a prepared bill can be changed.");
+    if (ifMatchOf(request) !== b.version) return conflict();
+    Object.assign(b, body, { distanceKm: Number(body.distanceKm), version: b.version + 1 });
+    return HttpResponse.json(ewayDetail(b), { headers: { ETag: `"${b.version}"` } });
+  })),
+  http.post(`${API}/eway-bills/:id/generated`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    const b = ewayBills.find((x) => x.id === params.id);
+    if (!b) return problem(404, "EWAY_BILL_NOT_FOUND", "This e-way bill doesn't exist.");
+    const body = (await request.json()) as { ewbNo: string; generatedOn: string; validUntil: string };
+    if (!/^\d{12}$/.test(body.ewbNo)) return invalid("EWAY_NUMBER_INVALID", "The e-way bill number has 12 digits.");
+    if (b.status !== "PREPARED") return problem(409, "EWAY_NOT_PREPARED", "Only a prepared bill can be marked as generated.");
+    if (ifMatchOf(request) !== b.version) return conflict();
+    Object.assign(b, { status: "GENERATED", ewbNo: body.ewbNo, generatedOn: body.generatedOn, validUntil: body.validUntil, version: b.version + 1 });
+    return HttpResponse.json(ewayDetail(b), { headers: { ETag: `"${b.version}"` } });
+  })),
+  http.post(`${API}/eway-bills/:id/cancel`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    const b = ewayBills.find((x) => x.id === params.id);
+    if (!b) return problem(404, "EWAY_BILL_NOT_FOUND", "This e-way bill doesn't exist.");
+    const body = (await request.json()) as { reason?: string };
+    if (!body.reason?.trim()) return invalid("EWAY_REASON_INVALID", "Give a reason of up to 200 characters.");
+    if (b.status === "CANCELLED") return problem(409, "EWAY_NOT_PREPARED", "This bill is already cancelled.");
+    if (ifMatchOf(request) !== b.version) return conflict();
+    Object.assign(b, { status: "CANCELLED", cancelReason: body.reason.trim(), version: b.version + 1 });
+    return HttpResponse.json(ewayDetail(b), { headers: { ETag: `"${b.version}"` } });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -14417,6 +14519,7 @@ export const builtHandlers = [
   ...wholesaleInvoiceHandlers,
   ...distributorPricingHandlers,
   ...eInvoiceHandlers,
+  ...ewayHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,

@@ -130,6 +130,11 @@ tags:
   name: Party licences
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
+- description: "Prepare the data of an e-way bill for a posted invoice above the limit,\
+    \ export the portal's bulk-upload file and record the number the portal gave.\
+    \ MENO never generates or cancels a bill on the portal. Every change sends If-Match\
+    \ (the version)."
+  name: E-way bills
 - description: The signed-in person's in-app notifications.
   name: Notifications
 - description: Which features MENO has switched on for this business.
@@ -861,7 +866,7 @@ paths:
   /api/v1/accounting/party-adjustments:
     get:
       description: Up to 200. Needs accounting.adjustment.view.
-      operationId: list_20
+      operationId: list_21
       parameters:
       - in: query
         name: kind
@@ -997,7 +1002,7 @@ paths:
       - Party adjustments
   /api/v1/accounting/party-adjustments/{id}:
     get:
-      operationId: get_24
+      operationId: get_25
       parameters:
       - in: path
         name: id
@@ -2367,6 +2372,7 @@ paths:
           - SUPPLIER_PAYMENT
           - CUSTOMER_RECEIPT
           - COLLECTION_SHEET
+          - EWAY_BILL
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
@@ -2621,6 +2627,7 @@ paths:
           - SUPPLIER_PAYMENT
           - CUSTOMER_RECEIPT
           - COLLECTION_SHEET
+          - EWAY_BILL
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
           - REPORT
@@ -3162,7 +3169,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_18
+      operationId: options_19
       responses:
         "200":
           content:
@@ -4331,7 +4338,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_23
+      operationId: get_24
       parameters:
       - in: path
         name: id
@@ -4563,7 +4570,7 @@ paths:
     get:
       description: "Filters status, salesmanId, from / to (sheet date), q (number\
         \ or salesman, 2+ letters). Needs payment.collection.view."
-      operationId: list_13
+      operationId: list_14
       parameters:
       - in: query
         name: status
@@ -4742,7 +4749,7 @@ paths:
   /api/v1/collection-sheets/options:
     get:
       description: "Branches, active salesmen, statuses and limits. Needs payment.collection.view."
-      operationId: options_17
+      operationId: options_18
       responses:
         "200":
           content:
@@ -4809,7 +4816,7 @@ paths:
     get:
       description: ETag = the version; send it in If-Match with every change. Needs
         payment.collection.view.
-      operationId: get_22
+      operationId: get_23
       parameters:
       - in: path
         name: id
@@ -4969,7 +4976,7 @@ paths:
     post:
       description: "With a reason, and only while no collection is noted on it. If-Match\
         \ = the version. Needs payment.collection.manage."
-      operationId: cancel_9
+      operationId: cancel_10
       parameters:
       - in: path
         name: id
@@ -5328,7 +5335,7 @@ paths:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
         \ PAN, state) and a version for If-Match."
-      operationId: get_3
+      operationId: get_4
       responses:
         "200":
           content:
@@ -5354,7 +5361,7 @@ paths:
     put:
       description: "If-Match: its version. The registration of the main firm can't\
         \ change here. Saving without changes keeps the version."
-      operationId: update_2
+      operationId: update_3
       parameters:
       - in: header
         name: If-Match
@@ -5411,7 +5418,7 @@ paths:
     get:
       description: "Business types, branch counts, catalogue sizes, current software\
         \ and languages, from the platform lists."
-      operationId: options_16
+      operationId: options_17
       responses:
         "200":
           content:
@@ -6927,7 +6934,7 @@ paths:
         \ optional): status, claimType, customerId, branchId, q (claim number, credit\
         \ note number, bill number or customer name, 2+ characters), from / to (claim\
         \ date, inclusive). Needs returns.customerclaim.view."
-      operationId: list_12
+      operationId: list_13
       parameters:
       - in: query
         name: status
@@ -7096,7 +7103,7 @@ paths:
     get:
       description: "The branches the signed-in person may record a claim at, the claim\
         \ types, the limits and the statuses. Needs returns.customerclaim.manage."
-      operationId: options_15
+      operationId: options_16
       responses:
         "200":
           content:
@@ -7117,7 +7124,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to change the claim.
         Needs returns.customerclaim.view.
-      operationId: get_21
+      operationId: get_22
       parameters:
       - in: path
         name: id
@@ -7152,7 +7159,7 @@ paths:
       description: OPEN to CANCELLED with a reason (1 to 200 characters). If-Match
         = the version. The claim stays on record and can't be changed again. Needs
         returns.customerclaim.manage.
-      operationId: cancel_8
+      operationId: cancel_9
       parameters:
       - in: path
         name: id
@@ -8819,7 +8826,7 @@ paths:
         \ dashboard_landing). A widget without permission is left out; one without\
         \ data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and\
         \ stock figures cover only the branches the person may use."
-      operationId: get_20
+      operationId: get_21
       responses:
         "200":
           content:
@@ -8944,7 +8951,7 @@ paths:
         \ (all optional): status, customerId, branchId, orderId, q (challan number,\
         \ order number, customer name or L.R. number, 2+ characters), from / to (challan\
         \ date, inclusive). Needs sales.challan.view."
-      operationId: list_11
+      operationId: list_12
       parameters:
       - in: query
         name: status
@@ -9107,7 +9114,7 @@ paths:
     get:
       description: "The branches the person works at, the limits (lines, parcels,\
         \ notes, reason) and the statuses. Needs sales.challan.manage."
-      operationId: options_14
+      operationId: options_15
       responses:
         "200":
           content:
@@ -9287,7 +9294,7 @@ paths:
     get:
       description: "ETag = the version; send it back in If-Match to dispatch, deliver\
         \ or cancel. Needs sales.challan.view."
-      operationId: get_19
+      operationId: get_20
       parameters:
       - in: path
         name: id
@@ -9322,7 +9329,7 @@ paths:
       description: PACKED to CANCELLED with a reason (1 to 200 characters); its quantities
         go back to the order. A dispatched challan can't be cancelled. If-Match =
         the version. Needs sales.challan.manage.
-      operationId: cancel_7
+      operationId: cancel_8
       parameters:
       - in: path
         name: id
@@ -9671,7 +9678,7 @@ paths:
   /api/v1/dispatch-checks:
     get:
       description: Optional status filter (OPEN or COMPLETED). Needs sales.dispatch-check.view.
-      operationId: list_19
+      operationId: list_20
       parameters:
       - in: query
         name: status
@@ -9779,7 +9786,7 @@ paths:
   /api/v1/dispatch-checks/{id}:
     get:
       description: ETag = the version; send it in If-Match to complete. Needs sales.dispatch-check.view.
-      operationId: get_18
+      operationId: get_19
       parameters:
       - in: path
         name: id
@@ -10550,6 +10557,366 @@ paths:
       summary: Send a test email
       tags:
       - Email notifications
+  /api/v1/eway-bills:
+    get:
+      description: "status TO_PREPARE (posted, above the limit, no live bill), PREPARED,\
+        \ GENERATED, CANCELLED or ALL (default: the first three). Filters q (invoice\
+        \ number or customer, 2+ letters) and from / to (invoice date). summary counts\
+        \ every status. Needs sales.eway.view."
+      operationId: list_11
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayPage"
+          description: A page of rows
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayPage"
+          description: "EWAY_STATUS_INVALID, EWAY_SEARCH_TOO_SHORT, EWAY_DATE_RANGE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Invoices that need a bill, and the bills made for them"
+      tags:
+      - E-way bills
+    post:
+      description: Needs sales.eway.manage. One live bill per invoice; a cancelled
+        one frees it.
+      operationId: prepare
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EwayPrepareRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: Prepared
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: "EWAY_MODE_INVALID, EWAY_VEHICLE_TYPE_INVALID, EWAY_VEHICLE_INVALID,\
+            \ EWAY_TRANSPORTER_GSTIN_INVALID, EWAY_TRANSPORTER_NAME_INVALID, EWAY_TRANS_DOC_INVALID,\
+            \ EWAY_TRANS_DOC_DATE_INVALID, EWAY_PART_B_REQUIRED, EWAY_DISTANCE_INVALID,\
+            \ field errors"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: EWAY_INVOICE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: "EWAY_INVOICE_NOT_POSTED, EWAY_ALREADY_PREPARED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: "EWAY_BELOW_THRESHOLD, EWAY_DATA_MISSING"
+      summary: Prepare the e-way bill data of an invoice
+      tags:
+      - E-way bills
+  /api/v1/eway-bills/export:
+    get:
+      description: "ids = 1 to 50 bill ids. A file for the person to upload on the\
+        \ e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage."
+      operationId: export
+      parameters:
+      - in: query
+        name: ids
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: The JSON file
+        "400":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: EWAY_BULK_SIZE_INVALID
+        "404":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: EWAY_BILL_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: EWAY_NOT_PREPARED (a cancelled bill)
+      summary: The portal's bulk-upload file (JSON) for prepared bills
+      tags:
+      - E-way bills
+  /api/v1/eway-bills/options:
+    get:
+      description: Needs sales.eway.view.
+      operationId: options_14
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayOptions"
+          description: The options
+      summary: "Modes, vehicle types, the limit and the field limits"
+      tags:
+      - E-way bills
+  /api/v1/eway-bills/readiness:
+    get:
+      description: "Whether it is posted and above the limit, what data is missing\
+        \ (in words), and the invoice's dispatch details to prefill the transport\
+        \ form. Needs sales.eway.view."
+      operationId: readiness_1
+      parameters:
+      - in: query
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayReadiness"
+          description: Readiness
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayReadiness"
+          description: EWAY_INVOICE_NOT_FOUND (also another business's)
+      summary: Can this invoice get a bill?
+      tags:
+      - E-way bills
+  /api/v1/eway-bills/{id}:
+    get:
+      description: ETag = the version. Needs sales.eway.view.
+      operationId: get_3
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: The bill
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: EWAY_BILL_NOT_FOUND
+      summary: One bill
+      tags:
+      - E-way bills
+    put:
+      description: If-Match = the version. Needs sales.eway.manage.
+      operationId: update_2
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EwayPartB"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: Changed
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: "COMMON_VERSION_CONFLICT, EWAY_NOT_PREPARED"
+      summary: Change the transport details (Part B) of a prepared bill
+      tags:
+      - E-way bills
+  /api/v1/eway-bills/{id}/cancel:
+    post:
+      description: "Records that the bill was cancelled (on the portal, within 24\
+        \ hours, by the person) or discarded. Frees the invoice. If-Match = the version.\
+        \ Needs sales.eway.manage."
+      operationId: cancel_7
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EwayCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: Cancelled
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: EWAY_REASON_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: "COMMON_VERSION_CONFLICT, EWAY_NOT_PREPARED"
+      summary: Cancel a bill in MENO
+      tags:
+      - E-way bills
+  /api/v1/eway-bills/{id}/generated:
+    post:
+      description: After the person generated the bill on the e-way bill portal. If-Match
+        = the version. Needs sales.eway.manage.
+      operationId: generated
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EwayGeneratedRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: Recorded
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: "EWAY_NUMBER_INVALID, EWAY_GENERATED_DATE_INVALID, EWAY_VALID_UNTIL_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwayBillDetail"
+          description: "COMMON_VERSION_CONFLICT, EWAY_NOT_PREPARED, EWAY_NUMBER_TAKEN"
+      summary: Record the number the portal gave
+      tags:
+      - E-way bills
   /api/v1/feature-flags:
     get:
       operationId: myFeatureFlags
@@ -11313,7 +11680,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_17
+      operationId: get_18
       parameters:
       - in: path
         name: id
@@ -11410,7 +11777,7 @@ paths:
   /api/v1/grn-checks:
     get:
       description: Optional status filter (OPEN or COMPLETED). Needs purchase.grn-check.view.
-      operationId: list_18
+      operationId: list_19
       parameters:
       - in: query
         name: status
@@ -11518,7 +11885,7 @@ paths:
   /api/v1/grn-checks/{id}:
     get:
       description: ETag = the version; send it in If-Match to complete. Needs purchase.grn-check.view.
-      operationId: get_16
+      operationId: get_17
       parameters:
       - in: path
         name: id
@@ -11813,7 +12180,7 @@ paths:
         \ notes and returns are not netted; purchases are not included. Money and\
         \ quantities are decimal strings at 4 dp. This is a summary for review, not\
         \ a return."
-      operationId: get_15
+      operationId: get_16
       parameters:
       - in: query
         name: from
@@ -20712,7 +21079,7 @@ paths:
       - Prescriptions
   /api/v1/prescriptions/{id}:
     get:
-      operationId: get_14
+      operationId: get_15
       parameters:
       - in: path
         name: id
@@ -21518,7 +21885,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_17
+      operationId: list_18
       parameters:
       - in: query
         name: status
@@ -21616,7 +21983,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_13
+      operationId: get_14
       parameters:
       - in: path
         name: id
@@ -22547,7 +22914,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_12
+      operationId: get_13
       parameters:
       - in: path
         name: id
@@ -22890,7 +23257,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_11
+      operationId: get_12
       parameters:
       - in: path
         name: id
@@ -24817,7 +25184,7 @@ paths:
         \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
         \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
         \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
-      operationId: list_16
+      operationId: list_17
       parameters:
       - in: query
         name: status
@@ -24997,7 +25364,7 @@ paths:
         \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
         \ on the page; none is built yet so each says available false with a reason.\
         \ Needs returns.creditnote.view."
-      operationId: list_15
+      operationId: list_16
       parameters:
       - in: query
         name: q
@@ -25116,7 +25483,7 @@ paths:
     get:
       description: ETag = the version. salesReturn and invoice are null when the note
         names none. Needs returns.creditnote.view.
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -25501,7 +25868,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to confirm or cancel.
         Needs sales.order.view.
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -26034,7 +26401,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_8
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -26767,7 +27134,7 @@ paths:
         \ CANCEL; none is built yet so each says available false with a reason). Money\
         \ and quantities are decimal text with 4 decimals. ETag = version. A draft,\
         \ an unknown id and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_7
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -29521,7 +29888,7 @@ paths:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
         \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
-      operationId: get_6
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -29790,7 +30157,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_14
+      operationId: list_15
       parameters:
       - in: query
         name: q
@@ -31330,7 +31697,7 @@ paths:
     get:
       description: Needs subscription.plan.view. ETag = the subscription version (absent
         while the business has no plan).
-      operationId: get_5
+      operationId: get_6
       responses:
         "200":
           content:
@@ -31612,7 +31979,7 @@ paths:
       description: ETag = the version; send it back in If-Match to change the claim.
         Each line says whether its expiry date was already past on the claim date
         (expired). Needs returns.claim.view.
-      operationId: get_4
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -42957,6 +43324,273 @@ components:
           format: uuid
         voucherType:
           type: string
+    EwayBillDetail:
+      type: object
+      properties:
+        buyerGstin:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        customerName:
+          type: string
+        distanceKm:
+          type: integer
+          format: int32
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        ewbNo:
+          type: string
+        generatedOn:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        transDocDate:
+          type: string
+          format: date
+        transDocNo:
+          type: string
+        transportMode:
+          type: string
+        transporterGstin:
+          type: string
+        transporterName:
+          type: string
+        validUntil:
+          type: string
+          format: date
+        validityDays:
+          type: integer
+          format: int32
+        value:
+          type: string
+        vehicleNo:
+          type: string
+        vehicleType:
+          type: string
+        version:
+          type: integer
+          format: int64
+    EwayCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - reason
+    EwayGeneratedRequest:
+      type: object
+      properties:
+        ewbNo:
+          type: string
+          maxLength: 20
+          minLength: 0
+        generatedOn:
+          type: string
+          format: date
+        validUntil:
+          type: string
+          format: date
+      required:
+      - ewbNo
+      - generatedOn
+      - validUntil
+    EwayOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    EwayOptions:
+      type: object
+      properties:
+        bulkMax:
+          type: integer
+          format: int32
+        distanceMax:
+          type: integer
+          format: int32
+        distanceMin:
+          type: integer
+          format: int32
+        modes:
+          type: array
+          items:
+            $ref: "#/components/schemas/EwayOption"
+        reasonMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+        threshold:
+          type: string
+        today:
+          type: string
+          format: date
+        vehicleTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/EwayOption"
+    EwayPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EwayRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/EwaySummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    EwayPartB:
+      type: object
+      properties:
+        distanceKm:
+          type: integer
+          format: int32
+        transDocDate:
+          type: string
+          format: date
+        transDocNo:
+          type: string
+          maxLength: 30
+          minLength: 0
+        transportMode:
+          type: string
+          maxLength: 10
+          minLength: 0
+        transporterGstin:
+          type: string
+          maxLength: 15
+          minLength: 0
+        transporterName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        vehicleNo:
+          type: string
+          maxLength: 20
+          minLength: 0
+        vehicleType:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - distanceKm
+      - transportMode
+    EwayPrepareRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+        partB:
+          $ref: "#/components/schemas/EwayPartB"
+      required:
+      - invoiceId
+      - partB
+    EwayReadiness:
+      type: object
+      properties:
+        aboveThreshold:
+          type: boolean
+        canPrepare:
+          type: boolean
+        docNo:
+          type: string
+        hasLiveBill:
+          type: boolean
+        invoiceId:
+          type: string
+          format: uuid
+        lrNo:
+          type: string
+        missing:
+          type: array
+          items:
+            type: string
+        threshold:
+          type: string
+        transporterHint:
+          type: string
+        value:
+          type: string
+        vehicleHint:
+          type: string
+    EwayRow:
+      type: object
+      properties:
+        billId:
+          type: string
+          format: uuid
+        buyerGstin:
+          type: string
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        ewbNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        validUntil:
+          type: string
+          format: date
+        value:
+          type: string
+        version:
+          type: integer
+          format: int64
+    EwaySummary:
+      type: object
+      properties:
+        cancelled:
+          type: integer
+          format: int64
+        generated:
+          type: integer
+          format: int64
+        prepared:
+          type: integer
+          format: int64
+        threshold:
+          type: string
+        toPrepare:
+          type: integer
+          format: int64
     ExpiryAction:
       type: object
       properties:
