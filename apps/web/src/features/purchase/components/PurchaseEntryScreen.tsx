@@ -239,7 +239,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
         <ReadOnly label="Credit days" value={supplier?.creditDays == null ? "—" : supplier.creditDays} hint="From the supplier master" />
         <ReadOnly label="Due date" value={supplier?.creditDays == null || !invoiceDate ? "—" : formatDate(addDays(invoiceDate, supplier.creditDays))} hint="Bill date + credit days" />
       </Card>
-      <section aria-label="Lines" className="rounded-card bg-raised shadow-[inset_0_0_0_1px_var(--line)]">
+      <section aria-label="Lines" className="rounded-card border border-line bg-raised">
         <div className="flex flex-wrap items-end gap-3 px-4 py-3.5">
           <div className="min-w-0 max-w-xl flex-1 basis-64">
         <SearchPicker
