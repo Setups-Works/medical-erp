@@ -43,6 +43,7 @@ export * from "./exportCentre";
 export * from "./accountantAccess";
 export * from "./printDesign";
 export * from "./whatsappUsage";
+export * from "./ownerDigest";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";
