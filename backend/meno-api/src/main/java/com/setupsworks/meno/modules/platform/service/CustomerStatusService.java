@@ -31,8 +31,11 @@ public class CustomerStatusService {
     private final PlatformAccess access;
     private final PlatformChangeLog changes;
     private final TenantStatusGate gate;
+    private final PrivilegedGate privileged;
 
-    CustomerStatusService(BusinessStore store, PlatformAccess access, PlatformChangeLog changes, TenantStatusGate gate) {
+    CustomerStatusService(BusinessStore store, PlatformAccess access, PlatformChangeLog changes, TenantStatusGate gate,
+            PrivilegedGate privileged) {
+        this.privileged = privileged;
         this.store = store;
         this.access = access;
         this.changes = changes;
@@ -61,6 +64,8 @@ public class CustomerStatusService {
         }
         CustomerRow before = store.find(id).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
                 "PLATFORM_TENANT_NOT_FOUND", "This business doesn't exist."));
+        // SEC-06: elevation and the two-person rule, when switched on. Inside this transaction, so a refusal changes nothing.
+        privileged.require(action, id, before.name());
         if (!store.setStatus(id, status, reason, access.requireUserId())) {
             throw new MenoException(HttpStatus.CONFLICT, conflictCode, conflictMessage);
         }

@@ -97,3 +97,4 @@ export * from "./disclosure";
 export * from "./statusNotice";
 export * from "./ewayBill";
 export * from "./replacement";
+export * from "./privileged";

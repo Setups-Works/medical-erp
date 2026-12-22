@@ -53,10 +53,12 @@ public class SupportSessionService {
     private final JwtTokenService tokens;
     private final Duration sessionTtl;
     private final Clock clock;
+    private final PrivilegedGate privileged;
 
     SupportSessionService(SupportStore store, BusinessStore businesses, PlatformUserRepository staff,
             PlatformAccess access, PlatformChangeLog changes, JwtTokenService tokens,
-            @Value("${meno.support.session-ttl:PT30M}") Duration sessionTtl, Clock clock) {
+            @Value("${meno.support.session-ttl:PT30M}") Duration sessionTtl, Clock clock, PrivilegedGate privileged) {
+        this.privileged = privileged;
         this.store = store;
         this.businesses = businesses;
         this.staff = staff;
@@ -81,6 +83,7 @@ public class SupportSessionService {
         access.require(START);
         String business = requireBusiness(tenantId);
         UUID staffId = access.requireUserId();
+        privileged.require("SUPPORT_SESSION", tenantId, business);
         var me = staff.findById(staffId).orElseThrow(() -> new MenoException(HttpStatus.UNAUTHORIZED,
                 "COMMON_UNAUTHENTICATED", "Please sign in."));
         Grant grant = store.open(tenantId, staffId, me.getFullName()).orElseThrow(() -> new MenoException(
