@@ -728,3 +728,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: the trading account, profit and loss account and balance sheet are the standard final accounts of an Indian trader (Companies Act 2013 s.129 and Schedule III prescribe the formats for companies; a proprietary or partnership pharmacy is not bound to them). Decided: MENO shows the traditional two-sided trading and profit and loss accounts and balance sheet built from the chart's groups (the group's "affects gross profit" flag, already in the chart of accounts, splits trading from profit and loss), with stock valued at landed cost from the stock movements and a clear note that it is not the Schedule III format; a company's statutory accounts remain the accountant's.
 - Source: Companies Act 2013 s.129 / Schedule III and ICAI guidance (general reading, not re-read for this change). Date 2026-12-24. Confidence C; nothing is filed anywhere. Nothing waits on sign-off.
+
+## Customer performance statuses (RPT-02, ANX-03)
+
+- Answer: there is no statutory definition of a growing, declining or dormant customer; this is management reporting. Decided: a customer's sales in the period are compared with the period of the same length just before it; a change of +20% or more is growing, -20% or less declining (configuration `meno.reporting.customer-sales.growth-pct` / `decline-pct`), nothing before is new, nothing now is dormant; walk-in bills belong to no customer and are one figure. Nothing is filed or sent anywhere.
+- Source: none needed (internal analytics); thresholds are the builder's. Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.

@@ -450,3 +450,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Financial reports (ACX-07)
 `/reports/financial` is `features/finalAccounts/components/FinalAccountsScreen.tsx`: a period, then tabs for the trading and profit and loss accounts, the balance sheet (with its "Balanced" flag), the group register and links to the other reports.
+
+## Customer-wise sales (RPT-02)
+`/reports/sales/customers` is `features/customerSales/components/CustomerSalesScreen.tsx`: summary cards, a status filter with counts, the table and a download.

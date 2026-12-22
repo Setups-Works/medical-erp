@@ -5970,6 +5970,25 @@ const finalAccountsHandlers = [
   })),
 ];
 
+// ---- customer-wise sales (RPT-02, ANX-03): fixed customers; the status filter and the paging are the API's.
+const CUSTOMER_SALES = [
+  { customerId: "c1", name: "Ravi Medicals", bills: 3, sales: "300.00", previousSales: "100.00", changePct: "200.00", sharePct: "46.15", averageBill: "100.00", status: "GROWING" },
+  { customerId: "c2", name: "Nila Clinic", bills: 1, sales: "250.00", previousSales: "0.00", sharePct: "38.46", averageBill: "250.00", status: "NEW" },
+  { customerId: "c3", name: "Meena Stores", bills: 1, sales: "100.00", previousSales: "500.00", changePct: "-80.00", sharePct: "15.38", averageBill: "100.00", status: "DECLINING" },
+  { customerId: "c4", name: "Sita Pharma", bills: 0, sales: "0.00", previousSales: "200.00", changePct: "-100.00", sharePct: "0", averageBill: "0.00", status: "DORMANT" },
+];
+const customerSalesHandlers = [
+  http.get(`${API}/reports/sales/customers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.salesregister.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = CUSTOMER_SALES.filter((r) => (!status || r.status === status) && (!q || r.name.toLowerCase().includes(q)));
+    const byStatus: Record<string, number> = { NEW: 1, GROWING: 1, STEADY: 0, DECLINING: 1, DORMANT: 1 };
+    return HttpResponse.json({ from: u.searchParams.get("from") ?? "2026-09-25", to: u.searchParams.get("to") ?? "2026-12-23", previousFrom: "2026-06-27", previousTo: "2026-09-24", summary: { customers: 3, sales: "700.00", walkInSales: "50.00", topShare: "100.00", byStatus }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, cutShort: false, growthPct: 20, declinePct: 20 });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -6592,6 +6611,7 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reorder/suggestions/export", permission: "purchase.reorder.view", name: "reorder-20261213.csv", header: ["Medicine"], row: ["x"] },
   { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/sales/customers/export", permission: "reporting.salesregister.export", name: "sales-by-customer-performance-20261213.csv", header: ["Customer", "Sales"], row: ["Ravi Medicals", "300.00"] },
   { path: "/finance/ledgers/customers/export", permission: "reporting.outstanding.export", name: "receivables-ageing-20261213.csv", header: ["Customer", "Owes us"], row: ["Example Medicals", "500.00"] },
   { path: "/finance/ledgers/suppliers/export", permission: "reporting.outstanding.export", name: "payables-ageing-20261213.csv", header: ["Supplier", "We owe"], row: ["Sample Supplier", "250.00"] },
   { path: "/reports/outstanding/groups/export", permission: "reporting.outstanding.export", name: "outstanding-20261213.csv", header: ["Name"], row: ["x"] },
@@ -15448,6 +15468,7 @@ export const builtHandlers = [
   ...stockRequestHandlers,
   ...smsHandlers,
   ...finalAccountsHandlers,
+  ...customerSalesHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,
