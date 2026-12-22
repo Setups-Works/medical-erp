@@ -5932,6 +5932,42 @@ const salesReportHandlers = [
   ),
 ];
 
+// ---- sales registers and trends (RPT-02, ANX-06, ANX-07). Empty unless sessionStorage "meno.mock.salesregister" is "sample" (or "error").
+const salesRegisterHandler = (path: string, sample: (p: URLSearchParams) => object[]) =>
+  http.get(
+    `${API}/reports/sales/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.salesregister.view")) return denied();
+      const mode = sessionStorage.getItem("meno.mock.salesregister");
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      return HttpResponse.json(pageOf(mode === "sample" ? sample(p) : [], p));
+    }),
+  );
+const MOCK_SALE_MONEY = { taxable: "350.0000", tax: "17.5000", total: "367.5000" };
+const salesRegisterHandlers = [
+  salesRegisterHandler("register", (p) => {
+    const by = p.get("by");
+    const label = by === "DAY" ? "2026-12-13" : by === "MONTH" ? "2026-12" : by === "CUSTOMER" ? "Ravi Medicals" : by === "DOCTOR" ? "Dr Anand" : by === "USER" ? "Owner" : "Main shop";
+    return [{ key: label, label, bills: 2, ...MOCK_SALE_MONEY }];
+  }),
+  salesRegisterHandler("bills", () => [{ invoiceId: "00000000-0000-4000-8000-0000000052a1", docNo: "INV-1", docDate: "2026-12-13", branchName: "Main shop", customerName: "Ravi Medicals", paymentMode: "Cash", ...MOCK_SALE_MONEY }]),
+  salesRegisterHandler("shifts", () => [{ shiftId: "00000000-0000-4000-8000-0000000052b1", branchName: "Main shop", cashierName: "Counter Kumar", openedAt: "2026-12-13T03:30:00Z", bills: 4, total: "1200.0000" }]),
+  salesRegisterHandler("returns", () => [{ id: "00000000-0000-4000-8000-0000000052c1", noteNo: "CN-1", noteDate: "2026-12-13", branchName: "Main shop", customerName: "Meena", ...MOCK_SALE_MONEY }]),
+  http.get(
+    `${API}/reports/sales/trends`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("reporting.salesregister.view")) return denied();
+      const sample = sessionStorage.getItem("meno.mock.salesregister") === "sample";
+      const months = sample ? [{ month: "2026-11", sales: "1000.0000", collected: "800.0000", purchases: "600.0000" }, { month: "2026-12", sales: "1500.0000", collected: "1400.0000", purchases: "900.0000" }] : [];
+      return HttpResponse.json({ months });
+    }),
+  ),
+];
+
 // ---- Report downloads (RPT-16). Each export URL answers a small CSV for the person's permission; the inventory lists
 // answer the same file when asked for text/csv and otherwise fall through (returning nothing) to their JSON handlers.
 const CSV_HEADERS = (name: string) => ({ "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
@@ -5948,6 +5984,10 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reports/discounts/export/items", permission: "reporting.discount.export", name: "discount-items-20261213.csv", header: ["Medicine", "Discount"], row: ["Paracetamol 500", "10.0000"] },
   { path: "/reports/branches/export", permission: "reporting.branch.export", name: "branch-comparison-20261221.csv", header: ["Branch", "Sales"], row: ["Main shop", "168.00"] },
   { path: "/reports/discounts/export/users", permission: "reporting.discount.export", name: "discount-users-20261213.csv", header: ["User", "Discount"], row: ["Asha Kumar", "20.0000"] },
+  { path: "/reports/sales/export/register", permission: "reporting.salesregister.export", name: "sales-register-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/sales/export/bills", permission: "reporting.salesregister.export", name: "sales-bills-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/sales/export/shifts", permission: "reporting.salesregister.export", name: "sales-shifts-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/sales/export/returns", permission: "reporting.salesregister.export", name: "sales-returns-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
   { path: "/reports/sales/export/batches", permission: "reporting.batch.export", name: "sales-batches-20261213.csv", header: ["Medicine", "Batch"], row: ["Paracetamol 500", "PB-01"] },
   { path: "/reports/sales/export/batches/recipients", permission: "reporting.batch.export", name: "batch-recipients-20261213.csv", header: ["Invoice no", "Customer"], row: ["INV-1", "Ravi Medicals"] },
 ];
@@ -14670,6 +14710,7 @@ export const builtHandlers = [
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
   ...salesReportHandlers,
+  ...salesRegisterHandlers,
   ...batchSalesHandlers,
   ...discountHandlers,
   ...reportCentreHandlers,

@@ -361,6 +361,7 @@ export const keys = {
     batchSales: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "batches", filter, page] as const,
     batchRecipients: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "batches", "recipients", filter, page] as const,
     purchaseItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "items", filter, page] as const,
+    salesRegister: (view: string, filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "register", view, filter, page] as const,
     salesItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "items", filter, page] as const,
     purchaseSuppliers: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "suppliers", filter, page] as const,
   },

@@ -25390,6 +25390,60 @@ paths:
       summary: Who received a batch (page envelope)
       tags:
       - Batch-wise sales
+  /api/v1/reports/sales/bills:
+    get:
+      operationId: bills
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesRegisterBillPage"
+          description: OK
+      summary: Bill-wise sales register
+      tags:
+      - Sales reports
   /api/v1/reports/sales/export/batches:
     get:
       description: The same filters as GET /api/v1/reports/sales/batches (no paging).
@@ -25490,6 +25544,39 @@ paths:
       summary: Download who received a batch as a CSV file (recall list)
       tags:
       - Report exports
+  /api/v1/reports/sales/export/bills:
+    get:
+      operationId: exportBills
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      summary: Download the bill-wise register (CSV)
+      tags:
+      - Sales reports
   /api/v1/reports/sales/export/items:
     get:
       description: "The same filters as GET /api/v1/reports/sales/items (no paging):\
@@ -25538,6 +25625,112 @@ paths:
       summary: Download the item-wise sales report as a CSV file
       tags:
       - Report exports
+  /api/v1/reports/sales/export/register:
+    get:
+      operationId: exportGroups
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - DAY
+          - MONTH
+          - CUSTOMER
+          - DOCTOR
+          - USER
+          - BRANCH
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      summary: Download the grouped sales register (CSV)
+      tags:
+      - Sales reports
+  /api/v1/reports/sales/export/returns:
+    get:
+      operationId: exportReturns
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      summary: Download the sales-return register (CSV)
+      tags:
+      - Sales reports
+  /api/v1/reports/sales/export/shifts:
+    get:
+      operationId: exportShifts
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the POS shift register (CSV)
+      tags:
+      - Sales reports
   /api/v1/reports/sales/items:
     get:
       description: "Posted invoices only (drafts and cancelled invoices are excluded),\
@@ -25607,6 +25800,196 @@ paths:
                 $ref: "#/components/schemas/SalesReportItemPage"
           description: COMMON_PERMISSION_DENIED
       summary: "What sold, medicine by medicine (page envelope)"
+      tags:
+      - Sales reports
+  /api/v1/reports/sales/register:
+    get:
+      operationId: groups
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - DAY
+          - MONTH
+          - CUSTOMER
+          - DOCTOR
+          - USER
+          - BRANCH
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesRegisterGroupPage"
+          description: OK
+      summary: "Sales summed by day, month, customer, doctor, user or branch"
+      tags:
+      - Sales reports
+  /api/v1/reports/sales/returns:
+    get:
+      operationId: returns
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnRegisterPage"
+          description: OK
+      summary: Sales-return register (posted credit notes)
+      tags:
+      - Sales reports
+  /api/v1/reports/sales/shifts:
+    get:
+      operationId: shifts
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesRegisterShiftPage"
+          description: OK
+      summary: "POS register, counter shift by counter shift"
+      tags:
+      - Sales reports
+  /api/v1/reports/sales/trends:
+    get:
+      operationId: trends
+      parameters:
+      - in: query
+        name: months
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 12
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTrend"
+          description: OK
+      summary: "Monthly sales, money collected and purchases"
       tags:
       - Sales reports
   /api/v1/return-inspections:
@@ -57245,6 +57628,127 @@ components:
           type: string
         terms:
           type: string
+    SalesRegisterBillPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesRegisterBillRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesRegisterBillRow:
+      type: object
+      properties:
+        branchName:
+          type: string
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        doctorName:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        paymentMode:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+        userName:
+          type: string
+    SalesRegisterGroupPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesRegisterGroupRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesRegisterGroupRow:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        key:
+          type: string
+        label:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    SalesRegisterShiftPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesRegisterShiftRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesRegisterShiftRow:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        branchName:
+          type: string
+        cashierName:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        openedAt:
+          type: string
+          format: date-time
+        shiftId:
+          type: string
+          format: uuid
+        total:
+          type: string
     SalesReportItemPage:
       type: object
       properties:
@@ -57523,6 +58027,46 @@ components:
           type: string
         label:
           type: string
+    SalesReturnRegisterPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesReturnRegisterRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesReturnRegisterRow:
+      type: object
+      properties:
+        branchName:
+          type: string
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        noteDate:
+          type: string
+          format: date
+        noteNo:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
     SalesReturnSummary:
       type: object
       properties:
@@ -57613,6 +58157,24 @@ components:
         salesmanId:
           type: string
           format: uuid
+    SalesTrend:
+      type: object
+      properties:
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTrendRow"
+    SalesTrendRow:
+      type: object
+      properties:
+        collected:
+          type: string
+        month:
+          type: string
+        purchases:
+          type: string
+        sales:
+          type: string
     Salt:
       type: object
       properties:
