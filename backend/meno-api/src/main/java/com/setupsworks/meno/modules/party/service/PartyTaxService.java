@@ -91,7 +91,8 @@ public class PartyTaxService implements PartyTaxFacts {
         if (before.merged()) {
             throw PartyMergeService.merged();
         }
-        String pan = blankToNull(in.pan()) == null ? null : in.pan().trim().toUpperCase(Locale.ROOT);
+        // A masked PAN sent back unchanged (the person may not see it in full, PLT-36) keeps the stored one.
+        String pan = blankToNull(in.pan()) == null ? null : com.setupsworks.meno.common.crypto.Masking.isMaskOf(in.pan().trim().toUpperCase(Locale.ROOT), before.pan()) ? before.pan() : in.pan().trim().toUpperCase(Locale.ROOT);
         if (pan != null && !PAN.matcher(pan).matches()) {
             throw unprocessable("PARTY_PAN_INVALID", "Enter a 10-character PAN like ABCDE1234F.");
         }
@@ -204,7 +205,7 @@ public class PartyTaxService implements PartyTaxFacts {
     }
 
     private TaxView view(UUID partyId, Row r) {
-        return new TaxView(partyId, r.partyType(), r.gstin(), r.pan(), r.relatedParty(), r.tdsApplicable(),
+        return new TaxView(partyId, r.partyType(), r.gstin(), permissions.has(com.setupsworks.meno.common.crypto.Masking.PERMISSION) ? r.pan() : com.setupsworks.meno.common.crypto.Masking.tail(r.pan()), r.relatedParty(), r.tdsApplicable(),
                 r.tdsSection(), r.msmeCategory(), r.udyamNo(), r.agreementDays(), settings.number(MAX_DAYS),
                 store.certificateId(TenantContext.requireTenantId(), partyId).isPresent(), r.version(),
                 lookups.options(SECTIONS), lookups.options(CATEGORIES));

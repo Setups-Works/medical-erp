@@ -927,3 +927,11 @@ export type SignInSession = S["SignInSession"];
 export type DataHealthReport = S["DataHealthReport"];
 export type BankDashboardAccount = S["BankDashboardAccount"];
 export type BankEntry = S["BankEntry"];
+
+// Security policies and data protection (PLT-35, PLT-36)
+export type TenantSecurityPolicySettings = S["SecurityPolicySettings"];
+export type SecurityPolicyRoleOption = S["SecurityPolicyRole"];
+export type DataProtection = S["DataProtection"];
+export type VaultStatus = S["VaultStatus"];
+export type KeyRotationRun = S["KeyRotationRun"];
+export type KeyRotationResult = S["KeyRotationResult"];

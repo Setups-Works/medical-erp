@@ -87,6 +87,34 @@ public final class BankAccountCipher {
         }
     }
 
+    public boolean ready() {
+        return !keyId.isEmpty() && keys.containsKey(keyId);
+    }
+
+    public String activeKeyId() {
+        return ready() ? keyId : "";
+    }
+
+    /** The same data key wrapped under the active key (key rotation, PLT-36); the ciphertext stays as it is. */
+    public byte[] rewrap(UUID tenantId, UUID recordId, byte[] wrappedKey, String oldKeyId) {
+        byte[] old = keys.get(oldKeyId);
+        byte[] wrapping = keys.get(keyId);
+        if (old == null || keyId.isEmpty() || wrapping == null) {
+            throw notConfigured();
+        }
+        try {
+            byte[] aad = aad(tenantId, recordId);
+            byte[] dataKey = crypt(Cipher.DECRYPT_MODE, old, Arrays.copyOfRange(wrappedKey, 0, NONCE_BYTES), aad, Arrays.copyOfRange(wrappedKey, NONCE_BYTES, wrappedKey.length));
+            byte[] keyNonce = random(NONCE_BYTES);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            out.writeBytes(keyNonce);
+            out.writeBytes(crypt(Cipher.ENCRYPT_MODE, wrapping, keyNonce, aad, dataKey));
+            return out.toByteArray();
+        } catch (GeneralSecurityException e) {
+            throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_VAULT_DECRYPT_FAILED", "Bank accounts are temporarily unavailable. Contact your administrator.");
+        }
+    }
+
     /** A keyed one-way fingerprint, so the same number can be recognised without keeping it. A key change makes a new one. */
     public String fingerprint(UUID tenantId, String text) {
         byte[] key = keys.get(keyId);

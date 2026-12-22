@@ -63,8 +63,10 @@ public class PasskeyService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final com.setupsworks.meno.security.TenantPolicyGate gate;
 
-    PasskeyService(TenantSecurityStore store, IdentityWebAuthnProperties props, AppUserRepository users, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    PasskeyService(TenantSecurityStore store, IdentityWebAuthnProperties props, AppUserRepository users, PermissionChecker permissions, AuditRecorder audit, Clock clock, com.setupsworks.meno.security.TenantPolicyGate gate) {
+        this.gate = gate;
         this.store = store;
         this.props = props;
         this.users = users;
@@ -141,6 +143,7 @@ public class PasskeyService {
         store.insertPasskey(tenantId, id, userId, cred.credentialId(), cred.publicKey(), cred.signCount(), label, now);
         store.insertEvent(tenantId, userId, "PASSKEY_ADDED", null, null, label, now);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PASSKEY, id, "Registered a passkey: " + label));
+        gate.evict(tenantId);
         return store.passkeys(tenantId, userId).stream().filter(k -> k.id().equals(id)).map(PasskeyService::view).findFirst().orElseThrow();
     }
 
@@ -152,6 +155,7 @@ public class PasskeyService {
         String label = store.deletePasskey(tenantId, userId, id).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND, "PASSKEY_NOT_FOUND", "We couldn’t find that passkey."));
         store.insertEvent(tenantId, userId, "PASSKEY_REMOVED", null, null, label, clock.instant());
         audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.PASSKEY, id, "Removed the passkey " + label));
+        gate.evict(tenantId);
     }
 
     private java.util.Optional<Challenge> challenge(String id) {

@@ -25,32 +25,40 @@ public class PartyTaxStore {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    PartyTaxStore(NamedParameterJdbcTemplate jdbc) {
+    private final com.setupsworks.meno.common.crypto.SensitiveFieldCipher cipher;
+
+    PartyTaxStore(NamedParameterJdbcTemplate jdbc, com.setupsworks.meno.common.crypto.SensitiveFieldCipher cipher) {
         this.jdbc = jdbc;
+        this.cipher = cipher;
     }
 
     public Optional<Row> find(UUID tenantId, UUID partyId) {
         return jdbc.query("""
                 select party_type, version, gstin, merged_into_id is not null as merged, pan, related_party,
-                       tds_applicable, tds_section, msme_category, udyam_no, msme_agreement_days
+                       tds_applicable, tds_section, msme_category, udyam_no, msme_agreement_days, pan_ciphertext, pan_nonce, pan_wrapped_key, pan_key_id
                   from party where tenant_id = :tenantId and id = :id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId),
                 (rs, n) -> new Row(rs.getString("party_type"), rs.getLong("version"), rs.getString("gstin"),
-                        rs.getBoolean("merged"), rs.getString("pan"), rs.getBoolean("related_party"),
+                        rs.getBoolean("merged"), rs.getBytes("pan_ciphertext") == null ? rs.getString("pan")
+                                : cipher.open(tenantId, partyId, rs.getBytes("pan_ciphertext"), rs.getBytes("pan_nonce"), rs.getBytes("pan_wrapped_key"), rs.getString("pan_key_id")), rs.getBoolean("related_party"),
                         rs.getBoolean("tds_applicable"), rs.getString("tds_section"), rs.getString("msme_category"),
                         rs.getString("udyam_no"), (Integer) rs.getObject("msme_agreement_days"))).stream().findFirst();
     }
 
     /** False when the version moved on. */
     public boolean set(UUID tenantId, UUID partyId, Row to, long version, UUID by, Instant now) {
+        // A PAN is sealed (PLT-36) when a key is set; otherwise it is kept as before and the security page says so.
+        var sealed = to.pan() != null && cipher.ready() ? cipher.seal(tenantId, partyId, to.pan()) : null;
         return jdbc.update("""
-                update party set pan = :pan, related_party = :related, tds_applicable = :tds, tds_section = :section,
+                update party set pan = :pan, pan_ciphertext = :pc, pan_nonce = :pn, pan_wrapped_key = :pw, pan_key_id = :pk, pan_last4 = :pl, related_party = :related, tds_applicable = :tds, tds_section = :section,
                        msme_category = :category, udyam_no = :udyam, msme_agreement_days = :agreement,
                        updated_at = :now, updated_by = :by, version = version + 1
                  where tenant_id = :tenantId and id = :id and version = :version""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId).addValue("version", version)
                         .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now))
-                        .addValue("pan", to.pan(), Types.VARCHAR).addValue("related", to.relatedParty())
+                        .addValue("pan", sealed == null ? to.pan() : null, Types.VARCHAR).addValue("related", to.relatedParty())
+                        .addValue("pc", sealed == null ? null : sealed.ciphertext(), Types.BINARY).addValue("pn", sealed == null ? null : sealed.nonce(), Types.BINARY).addValue("pw", sealed == null ? null : sealed.wrappedKey(), Types.BINARY)
+                        .addValue("pk", sealed == null ? null : sealed.keyId(), Types.VARCHAR).addValue("pl", sealed == null ? null : to.pan().substring(to.pan().length() - 4), Types.CHAR)
                         .addValue("tds", to.tdsApplicable()).addValue("section", to.tdsSection(), Types.VARCHAR)
                         .addValue("category", to.msmeCategory(), Types.VARCHAR).addValue("udyam", to.udyamNo(), Types.VARCHAR)
                         .addValue("agreement", to.agreementDays(), Types.INTEGER)) == 1;

@@ -49,7 +49,16 @@ export function LoginScreen() {
     }
     const next = safeNext(params.get("next"));
     // Staff without onboarding permission get 403 here: they go straight to the dashboard.
-    const checklist = await fetchChecklist().catch(() => null);
+    let mfaSetup = false;
+    const checklist = await fetchChecklist().catch((e) => {
+      // A role the business made passkey-only, with no passkey yet: send them where they can register one (SEC-13, PLT-35).
+      mfaSetup = isApiError(e) && e.code === "AUTH_MFA_SETUP_REQUIRED";
+      return null;
+    });
+    if (mfaSetup) {
+      router.replace("/admin/security-center/");
+      return;
+    }
     router.replace(next ?? (checklist ? landingPath(checklist) : "/dashboard/"));
   });
 

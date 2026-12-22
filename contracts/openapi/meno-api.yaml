@@ -40,6 +40,9 @@ tags:
 - description: "Which system ledger each part of a sale, purchase, return and interest\
     \ note posts to, from a date."
   name: Posting rules
+- description: "Password rules, passkey-only roles, session limits, counter device\
+    \ binding, and how sensitive fields are protected."
+  name: Security policies
 - description: Branch-to-branch comparison and the consolidated total.
   name: Branch dashboard
 - description: "Price level, delivery route and salesman of a wholesale customer."
@@ -3296,6 +3299,8 @@ paths:
           - OWNER_DIGEST
           - PASSKEY
           - FRAUD_ALERT
+          - SECURITY_POLICY_SETTING
+          - KEY_ROTATION
           - FRAUD_RULE
           - SECURITY_POLICY
           - EXPORT_JOB
@@ -3573,6 +3578,8 @@ paths:
           - OWNER_DIGEST
           - PASSKEY
           - FRAUD_ALERT
+          - SECURITY_POLICY_SETTING
+          - KEY_ROTATION
           - FRAUD_RULE
           - SECURITY_POLICY
           - EXPORT_JOB
@@ -33773,6 +33780,78 @@ paths:
       summary: Sign one live session out
       tags:
       - Security centre
+  /api/v1/security-policy:
+    get:
+      description: Needs security.policy.view.
+      operationId: getTenantSecurityPolicy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityPolicySettings"
+          description: OK
+      summary: The business's security policies (the standard when none is saved)
+      tags:
+      - Security policies
+    put:
+      description: "Needs security.policy.manage. First save: no If-Match; later:\
+        \ If-Match = version. A role can be required to use a passkey only if it can\
+        \ register one and passkeys are set up on the server."
+      operationId: saveTenantSecurityPolicy
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveTenantSecurityPolicyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityPolicySettings"
+          description: OK
+      summary: Change the security policies
+      tags:
+      - Security policies
+  /api/v1/security-policy/data-protection:
+    get:
+      description: Needs security.policy.view.
+      operationId: getDataProtection
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataProtection"
+          description: OK
+      summary: "Which sensitive fields are sealed, under which key, how many rows\
+        \ are behind, and the rotation history"
+      tags:
+      - Security policies
+  /api/v1/security-policy/data-protection/rotate:
+    post:
+      description: Needs security.keys.manage. Re-wraps each row's data key; the data
+        is not re-encrypted.
+      operationId: rotateKeys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyRotationResult"
+          description: OK
+      summary: Move the sealed fields under the active keys (and seal PAN kept as
+        plain text)
+      tags:
+      - Security policies
   /api/v1/security/passkeys:
     get:
       description: Needs security.passkey.manage. configured = false when the server
@@ -49682,6 +49761,29 @@ components:
           minLength: 0
       required:
       - path
+    DataProtection:
+      type: object
+      properties:
+        canRotate:
+          type: boolean
+        canUnmask:
+          type: boolean
+        due:
+          type: boolean
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyRotationRun"
+        intervalDays:
+          type: integer
+          format: int32
+        lastRotation:
+          type: string
+          format: date-time
+        vaults:
+          type: array
+          items:
+            $ref: "#/components/schemas/VaultStatus"
     DayBookPage:
       type: object
       properties:
@@ -56754,6 +56856,40 @@ components:
         name:
           type: string
         text:
+          type: string
+    KeyRotationResult:
+      type: object
+      properties:
+        failed:
+          type: integer
+          format: int32
+        rowsMoved:
+          type: integer
+          format: int32
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyRotationRun"
+    KeyRotationRun:
+      type: object
+      properties:
+        activeKeyId:
+          type: string
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        id:
+          type: string
+        message:
+          type: string
+        rowsMoved:
+          type: integer
+          format: int32
+        status:
+          type: string
+        vault:
           type: string
     KindOption:
       type: object
@@ -68476,6 +68612,35 @@ components:
             type: string
       required:
       - values
+    SaveTenantSecurityPolicyRequest:
+      type: object
+      properties:
+        bindCounterDevices:
+          type: boolean
+        idleMinutes:
+          type: integer
+          format: int32
+        mfaGraceDays:
+          type: integer
+          format: int32
+        mfaRoles:
+          type: array
+          items:
+            type: string
+        minPasswordLength:
+          type: integer
+          format: int32
+        requireDigit:
+          type: boolean
+        requireLower:
+          type: boolean
+        requireSymbol:
+          type: boolean
+        requireUpper:
+          type: boolean
+        sessionMaxHours:
+          type: integer
+          format: int32
     SavedFilterRequest:
       type: object
       properties:
@@ -68876,6 +69041,58 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SecuritySetting"
+    SecurityPolicyRole:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SecurityPolicySettings:
+      type: object
+      properties:
+        bindCounterDevices:
+          type: boolean
+        canManage:
+          type: boolean
+        idleMinutes:
+          type: integer
+          format: int32
+        mfaGraceDays:
+          type: integer
+          format: int32
+        mfaRoles:
+          type: array
+          items:
+            type: string
+        minPasswordLength:
+          type: integer
+          format: int32
+        passkeysConfigured:
+          type: boolean
+        requireDigit:
+          type: boolean
+        requireLower:
+          type: boolean
+        requireSymbol:
+          type: boolean
+        requireUpper:
+          type: boolean
+        roleOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityPolicyRole"
+        saved:
+          type: boolean
+        sessionMaxHours:
+          type: integer
+          format: int32
+        standardMinLength:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
     SecurityRetention:
       type: object
       properties:
@@ -73651,6 +73868,20 @@ components:
       properties:
         legalHold:
           type: boolean
+    VaultStatus:
+      type: object
+      properties:
+        activeKeyId:
+          type: string
+        behind:
+          type: integer
+          format: int64
+        label:
+          type: string
+        ready:
+          type: boolean
+        vault:
+          type: string
     VerifyMobileRequest:
       type: object
       properties:

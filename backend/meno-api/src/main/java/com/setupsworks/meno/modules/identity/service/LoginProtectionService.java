@@ -50,8 +50,10 @@ class LoginProtectionService implements LoginProtection {
     private final InAppNotifier notifier;
     private final EmailSender email;
     private final Clock clock;
+    private final TenantSecurityPolicyService policies;
 
-    LoginProtectionService(TenantSecurityStore store, IdentityWebAuthnProperties props, AppUserRepository users, PermissionHolders holders, InAppNotifier notifier, EmailSender email, Clock clock) {
+    LoginProtectionService(TenantSecurityStore store, IdentityWebAuthnProperties props, AppUserRepository users, PermissionHolders holders, InAppNotifier notifier, EmailSender email, Clock clock, TenantSecurityPolicyService policies) {
+        this.policies = policies;
         this.store = store;
         this.props = props;
         this.users = users;
@@ -72,7 +74,9 @@ class LoginProtectionService implements LoginProtection {
         String fp = fingerprint(userAgent);
         boolean newDevice = !store.seen(userId, "DEVICE", fp);
         boolean newNetwork = network != null && !store.seen(userId, "NETWORK", network);
-        if (first || (!newDevice && !newNetwork)) {
+        // A role the business made passkey-only signs in with its passkey every time (PLT-35), not only on a new device.
+        boolean mandatory = props.configured() && policies.passkeyRequired(tenantId, account.roles()) && !store.passkeys(tenantId, userId).isEmpty();
+        if (!mandatory && (first || (!newDevice && !newNetwork))) {
             remember(tenantId, userId, fp, device, network, now);
             return null;
         }
@@ -89,7 +93,7 @@ class LoginProtectionService implements LoginProtection {
                 alert(account, "NEW_NETWORK", "Sign-in from a new network", account.fullName() + " signed in from a network not used before (" + network + ").");
             }
         }
-        var keys = policy.stepUpRisky() && props.configured() ? store.passkeys(tenantId, userId) : java.util.List.<TenantSecurityStore.Passkey>of();
+        var keys = (mandatory || policy.stepUpRisky()) && props.configured() ? store.passkeys(tenantId, userId) : java.util.List.<TenantSecurityStore.Passkey>of();
         if (keys.isEmpty()) {
             remember(tenantId, userId, fp, device, network, now);
             return null;
@@ -137,6 +141,18 @@ class LoginProtectionService implements LoginProtection {
         }
         if (network != null) {
             store.markSeen(tenantId, userId, "NETWORK", network, network, now);
+        }
+    }
+
+    @Override
+    public void enforceSessionLimits(UUID tenantId, Instant startedAt, Instant lastUsedAt) {
+        var limits = policies.limits(tenantId);
+        Instant now = clock.instant();
+        if (limits.idleMinutes() > 0 && lastUsedAt != null && lastUsedAt.plus(Duration.ofMinutes(limits.idleMinutes())).isBefore(now)) {
+            throw new MenoException(HttpStatus.UNAUTHORIZED, "AUTH_SESSION_IDLE", "You were signed out after being away for a while. Please sign in again.");
+        }
+        if (limits.sessionMaxHours() > 0 && startedAt != null && startedAt.plus(Duration.ofHours(limits.sessionMaxHours())).isBefore(now)) {
+            throw new MenoException(HttpStatus.UNAUTHORIZED, "AUTH_SESSION_TOO_LONG", "Your session reached the time limit your business set. Please sign in again.");
         }
     }
 
