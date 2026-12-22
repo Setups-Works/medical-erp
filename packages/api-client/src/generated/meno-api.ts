@@ -945,7 +945,7 @@ export interface paths {
          * Withdraw a request nobody has decided
          * @description The person who asked, or an approver. If-Match = version.
          */
-        post: operations["cancelApproval"];
+        post: operations["cancelApproval_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1330,7 +1330,7 @@ export interface paths {
          * Options for the sign-up screen
          * @description States (GST codes), start options, the current terms version and the password minimum. The screen never hard-codes these lists.
          */
-        get: operations["options_20"];
+        get: operations["options_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2174,7 +2174,7 @@ export interface paths {
          * What the screens need
          * @description Branches, active salesmen, statuses and limits. Needs payment.collection.view.
          */
-        get: operations["options_19"];
+        get: operations["options_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2422,7 +2422,7 @@ export interface paths {
          * Choices for the profile form
          * @description Business types, branch counts, catalogue sizes, current software and languages, from the platform lists.
          */
-        get: operations["options_18"];
+        get: operations["options_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2976,7 +2976,7 @@ export interface paths {
          * What the record-a-claim screen needs
          * @description The branches the signed-in person may record a claim at, the claim types, the limits and the statuses. Needs returns.customerclaim.manage.
          */
-        get: operations["options_17"];
+        get: operations["options_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3720,7 +3720,7 @@ export interface paths {
          * What the pack and dispatch screens need
          * @description The branches the person works at, the limits (lines, parcels, notes, reason) and the statuses. Needs sales.challan.manage.
          */
-        get: operations["options_16"];
+        get: operations["options_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4284,7 +4284,7 @@ export interface paths {
          * Modes, vehicle types, the limit and the field limits
          * @description Needs sales.eway.view.
          */
-        get: operations["options_15"];
+        get: operations["options_16"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4598,7 +4598,7 @@ export interface paths {
          * What the receive screen needs
          * @description The branches the signed-in person may receive goods at, the limits (maximum lines, lengths) and the statuses. Needs purchase.grn.manage.
          */
-        get: operations["options_14"];
+        get: operations["options_15"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4842,7 +4842,7 @@ export interface paths {
          * Companies and branches for the HSN summary filters
          * @description Also the longest period in days one report covers (configuration).
          */
-        get: operations["options_13"];
+        get: operations["options_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6882,7 +6882,7 @@ export interface paths {
             cookie?: never;
         };
         /** Option lists, setting definitions and states for all onboarding screens */
-        get: operations["options_12"];
+        get: operations["options_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7310,7 +7310,7 @@ export interface paths {
          * Option lists of the supplier and customer forms
          * @description Needs one of party.supplier.create / .view, party.customer.create / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED) and inputCredit (null = not confirmed).
          */
-        get: operations["options_11"];
+        get: operations["options_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7556,6 +7556,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/auth/break-glass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Break-glass sign-in (SEC-06)
+         * @description The sealed emergency account. Needs a reason; gives every right for a short time; every use raises a CRITICAL alert and is reviewed afterwards.
+         */
+        post: operations["breakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/auth/login": {
         parameters: {
             query?: never;
@@ -7587,6 +7607,87 @@ export interface paths {
         get: operations["platformMe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/mfa/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My hardware keys */
+        get: operations["myKeys"];
+        put?: never;
+        /**
+         * Finish adding a hardware key
+         * @description Send what navigator.credentials.create returned.
+         */
+        post: operations["addKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/mfa/keys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start adding a hardware key
+         * @description Returns the options for navigator.credentials.create.
+         */
+        post: operations["keyOptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/mfa/keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a hardware key
+         * @description Your own, or anyone's with platform.privileged.manage.
+         */
+        delete: operations["removeKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/mfa/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Second step of a staff sign-in: the hardware key's answer
+         * @description Send what navigator.credentials.get returned for the challenge from /login.
+         */
+        post: operations["verifyKey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7762,6 +7863,362 @@ export interface paths {
          * @description If-Match: its version. The code cannot change.
          */
         put: operations["updatePlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actions that can be gated */
+        get: operations["actions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/actions/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say which gates an action goes through
+         * @description If-Match: the action's version. Only a destructive action can need a second person.
+         */
+        put: operations["updateAction"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two-person requests
+         * @description Waiting ones first. Filter by status PENDING, APPROVED, DENIED, CANCELLED or USED. At most 200.
+         */
+        get: operations["approvals"];
+        put?: never;
+        /**
+         * Ask a second person to approve a destructive action
+         * @description For one business. Once approved, you can do the action once within the approval's validity.
+         */
+        post: operations["requestApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/approvals/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw your own two-person request
+         * @description If-Match: the request's version.
+         */
+        post: operations["cancelApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/approvals/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or refuse a two-person request
+         * @description If-Match: the request's version. Never your own.
+         */
+        post: operations["decideApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/break-glass/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a break-glass account
+         * @description A sealed emergency staff account: every right, no normal sign-in, a long password to keep offline. Using it raises an alert.
+         */
+        post: operations["createAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/break-glass/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch a break-glass account on or off */
+        put: operations["setAccountActive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/break-glass/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Break-glass log
+         * @description Unreviewed uses first, newest first. At most 200.
+         */
+        get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/break-glass/events/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review a break-glass use
+         * @description If-Match: the event's version. Not by the account that used it.
+         */
+        post: operations["review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/elevations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elevation requests
+         * @description Waiting ones first. Filter by status PENDING, APPROVED, DENIED, CANCELLED or REVOKED. At most 200.
+         */
+        get: operations["elevations"];
+        put?: never;
+        /**
+         * Ask for just-in-time elevation
+         * @description For one gated action, a number of minutes, with a reason. Someone else approves it; it ends by itself.
+         */
+        post: operations["requestElevation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/elevations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw your own waiting request
+         * @description If-Match: the request's version.
+         */
+        post: operations["cancelElevation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/elevations/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or refuse an elevation
+         * @description If-Match: the request's version. Never your own request; you may grant fewer minutes than asked. Refusing needs a note.
+         */
+        post: operations["decideElevation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/elevations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a running elevation now
+         * @description If-Match: the request's version. Needs platform.privileged.approve.
+         */
+        post: operations["revokeElevation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everyone's hardware keys
+         * @description No key material, only names and dates.
+         */
+        get: operations["keys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Switches, gated actions and what this session can do */
+        get: operations["options_11"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Numbers at a glance
+         * @description Waiting requests, running elevations, keys, unreviewed break-glass use.
+         */
+        get: operations["overview_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/settings/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a switch or a limit
+         * @description If-Match: the setting's version. Turning on keys, elevation or the two-person rule has safety checks (own key; a second person). With keys required, needs a key session.
+         */
+        put: operations["updateSetting_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/privileged/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff with how many hardware keys each has */
+        get: operations["staff"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8416,7 +8873,7 @@ export interface paths {
             cookie?: never;
         };
         /** One review with its chapter checks */
-        get: operations["review"];
+        get: operations["review_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14319,6 +14776,10 @@ export interface components {
         AlertSwitchRequest: {
             enabled: boolean;
         };
+        ApprovalDecisionRequest: {
+            approve: boolean;
+            note?: string;
+        };
         ApprovalDetail: {
             amount?: string;
             /** Format: uuid */
@@ -14375,6 +14836,12 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        ApprovalRequest: {
+            actionCode: string;
+            reason: string;
+            /** Format: uuid */
+            subjectId: string;
         };
         ApprovalRuleRequest: {
             allowSelfApproval?: boolean;
@@ -15121,6 +15588,39 @@ export interface components {
             /** Format: uuid */
             marketerId?: string;
             name: string;
+        };
+        BreakGlassAccountRequest: {
+            /** Format: email */
+            email: string;
+            fullName: string;
+            password: string;
+        };
+        BreakGlassEvent: {
+            /** Format: date-time */
+            at?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: uuid */
+            id?: string;
+            ip?: string;
+            reason?: string;
+            reviewNote?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            /** Format: uuid */
+            reviewedBy?: string;
+            reviewedByName?: string;
+            staffName?: string;
+            /** Format: uuid */
+            userId?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        BreakGlassEventList: {
+            items?: components["schemas"]["BreakGlassEvent"][];
+        };
+        BreakGlassReviewRequest: {
+            note: string;
         };
         BulkFilter: {
             dosageForm?: string;
@@ -18350,6 +18850,18 @@ export interface components {
         EditionChoice: {
             code?: string;
             label?: string;
+        };
+        ElevationDecisionRequest: {
+            approve: boolean;
+            /** Format: int32 */
+            minutes?: number;
+            note?: string;
+        };
+        ElevationRequest: {
+            actionCode: string;
+            /** Format: int32 */
+            minutes?: number;
+            reason: string;
         };
         EmailSettingRequest: {
             alerts: boolean;
@@ -22353,6 +22865,12 @@ export interface components {
             trials?: number;
             usage?: components["schemas"]["PlatformUsage"];
         };
+        PlatformBreakGlassRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+            reason: string;
+        };
         PlatformChange: {
             action?: string;
             /** Format: date-time */
@@ -22425,10 +22943,56 @@ export interface components {
             /** Format: int64 */
             trialsEnding?: number;
         };
+        PlatformKeyList: {
+            items?: components["schemas"]["PlatformKeyView"][];
+        };
+        PlatformKeyOptions: {
+            /** Format: uuid */
+            challengeId?: string;
+            publicKey?: {
+                [key: string]: unknown;
+            };
+        };
+        PlatformKeyRequest: {
+            attestationObject: string;
+            /** Format: uuid */
+            challengeId: string;
+            clientDataJSON: string;
+            label: string;
+        };
+        PlatformKeyView: {
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            staffName?: string;
+            /** Format: uuid */
+            userId?: string;
+        };
         PlatformLoginRequest: {
             /** Format: email */
             email: string;
             password: string;
+        };
+        PlatformMfaChallenge: {
+            challenge?: string;
+            /** Format: uuid */
+            challengeId?: string;
+            credentialIds?: string[];
+            rpId?: string;
+            /** Format: int64 */
+            timeoutSeconds?: number;
+        };
+        PlatformMfaVerifyRequest: {
+            authenticatorData: string;
+            /** Format: uuid */
+            challengeId: string;
+            clientDataJSON: string;
+            credentialId: string;
+            signature: string;
         };
         PlatformPlanShare: {
             /** Format: int64 */
@@ -22451,10 +23015,13 @@ export interface components {
         };
         PlatformSession: {
             accessToken?: string;
+            enrolmentRequired?: boolean;
             /** Format: date-time */
             expiresAt?: string;
             /** Format: int64 */
             expiresIn?: number;
+            mfa?: components["schemas"]["PlatformMfaChallenge"];
+            mfaRequired?: boolean;
             staff?: components["schemas"]["PlatformStaff"];
             tokenType?: string;
         };
@@ -23026,6 +23593,169 @@ export interface components {
             paperSizeLabel?: string;
             /** Format: int64 */
             version?: number;
+        };
+        PrivilegedAction: {
+            code?: string;
+            destructive?: boolean;
+            elevationRequired?: boolean;
+            label?: string;
+            permissionCode?: string;
+            twoPerson?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        PrivilegedActionList: {
+            items?: components["schemas"]["PrivilegedAction"][];
+        };
+        PrivilegedActionRequest: {
+            elevationRequired: boolean;
+            twoPerson: boolean;
+        };
+        PrivilegedActiveRequest: {
+            active: boolean;
+        };
+        PrivilegedApproval: {
+            actionCode?: string;
+            actionLabel?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: uuid */
+            decidedBy?: string;
+            decidedByName?: string;
+            decisionNote?: string;
+            /** Format: uuid */
+            id?: string;
+            reason?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: uuid */
+            requestedBy?: string;
+            requestedByName?: string;
+            status?: string;
+            /** Format: uuid */
+            subjectId?: string;
+            subjectLabel?: string;
+            /** Format: date-time */
+            usedAt?: string;
+            /** Format: date-time */
+            validUntil?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        PrivilegedApprovalList: {
+            items?: components["schemas"]["PrivilegedApproval"][];
+        };
+        PrivilegedCounts: {
+            /** Format: int64 */
+            activeElevations?: number;
+            /** Format: int64 */
+            breakGlassAccounts?: number;
+            /** Format: int64 */
+            pendingApprovals?: number;
+            /** Format: int64 */
+            pendingElevations?: number;
+            /** Format: int64 */
+            staff?: number;
+            /** Format: int64 */
+            staffWithKey?: number;
+            /** Format: int64 */
+            unreviewedBreakGlass?: number;
+        };
+        PrivilegedElevation: {
+            actionCode?: string;
+            actionLabel?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: uuid */
+            decidedBy?: string;
+            decidedByName?: string;
+            decisionNote?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            minutes?: number;
+            reason?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: uuid */
+            requestedBy?: string;
+            requestedByName?: string;
+            /** Format: date-time */
+            startsAt?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        PrivilegedElevationList: {
+            items?: components["schemas"]["PrivilegedElevation"][];
+        };
+        PrivilegedKeyList: {
+            items?: components["schemas"]["PrivilegedKeyView"][];
+        };
+        PrivilegedKeyView: {
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            staffName?: string;
+            /** Format: uuid */
+            userId?: string;
+        };
+        PrivilegedOptions: {
+            actions?: components["schemas"]["PrivilegedAction"][];
+            breakGlassSession?: boolean;
+            elevationEnforced?: boolean;
+            hardwareKeySession?: boolean;
+            mfaRequired?: boolean;
+            permissions?: string[];
+            settings?: components["schemas"]["PrivilegedSetting"][];
+            twoPersonEnforced?: boolean;
+            webauthnConfigured?: boolean;
+        };
+        PrivilegedOverview: {
+            counts?: components["schemas"]["PrivilegedCounts"];
+            elevationEnforced?: boolean;
+            mfaRequired?: boolean;
+            /** Format: int64 */
+            myKeys?: number;
+            twoPersonEnforced?: boolean;
+            webauthnConfigured?: boolean;
+        };
+        PrivilegedSetting: {
+            code?: string;
+            label?: string;
+            unit?: string;
+            /** Format: int32 */
+            value?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        PrivilegedSettingList: {
+            items?: components["schemas"]["PrivilegedSetting"][];
+        };
+        PrivilegedSettingRequest: {
+            /** Format: int32 */
+            value: number;
+        };
+        PrivilegedStaff: {
+            active?: boolean;
+            breakGlass?: boolean;
+            email?: string;
+            fullName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            keys?: number;
+            /** Format: date-time */
+            lastLoginAt?: string;
+        };
+        PrivilegedStaffList: {
+            items?: components["schemas"]["PrivilegedStaff"][];
         };
         ProblemDetail: {
             detail?: string;
@@ -30288,7 +31018,7 @@ export interface operations {
             };
         };
     };
-    cancelApproval: {
+    cancelApproval_1: {
         parameters: {
             query?: never;
             header: {
@@ -31094,7 +31824,7 @@ export interface operations {
             };
         };
     };
-    options_20: {
+    options_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -33155,7 +33885,7 @@ export interface operations {
             };
         };
     };
-    options_19: {
+    options_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -33906,7 +34636,7 @@ export interface operations {
             };
         };
     };
-    options_18: {
+    options_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -35489,7 +36219,7 @@ export interface operations {
             };
         };
     };
-    options_17: {
+    options_18: {
         parameters: {
             query?: never;
             header?: never;
@@ -37501,7 +38231,7 @@ export interface operations {
             };
         };
     };
-    options_16: {
+    options_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -39229,7 +39959,7 @@ export interface operations {
             };
         };
     };
-    options_15: {
+    options_16: {
         parameters: {
             query?: never;
             header?: never;
@@ -40148,7 +40878,7 @@ export interface operations {
             };
         };
     };
-    options_14: {
+    options_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -40770,7 +41500,7 @@ export interface operations {
             };
         };
     };
-    options_13: {
+    options_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -46002,7 +46732,7 @@ export interface operations {
             };
         };
     };
-    options_12: {
+    options_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -47132,7 +47862,7 @@ export interface operations {
             };
         };
     };
-    options_11: {
+    options_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -47755,6 +48485,48 @@ export interface operations {
             };
         };
     };
+    breakGlass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformBreakGlassRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in (short session) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSession"];
+                };
+            };
+            /** @description PRIVILEGED_REASON_INVALID or field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description PLATFORM_INVALID_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     platformLogin: {
         parameters: {
             query?: never;
@@ -47822,6 +48594,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformStaff"];
+                };
+            };
+        };
+    };
+    myKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformKeyList"];
+                };
+            };
+        };
+    };
+    addKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Registered */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformKeyView"];
+                };
+            };
+            /** @description PRIVILEGED_KEY_REJECTED or field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformKeyView"];
+                };
+            };
+            /** @description PRIVILEGED_KEY_EXISTS, PRIVILEGED_KEY_LIMIT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformKeyView"];
+                };
+            };
+        };
+    };
+    keyOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformKeyOptions"];
+                };
+            };
+            /** @description PRIVILEGED_WEBAUTHN_NOT_CONFIGURED, PRIVILEGED_KEY_LIMIT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformKeyOptions"];
+                };
+            };
+        };
+    };
+    removeKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PRIVILEGED_KEY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PRIVILEGED_LAST_KEY, PRIVILEGED_KEY_REVOKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    verifyKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformMfaVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in with a key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSession"];
+                };
+            };
+            /** @description PLATFORM_MFA_FAILED (expired, wrong key, copied key) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -48211,6 +49141,993 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    actions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The actions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedActionList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedActionList"];
+                };
+            };
+        };
+    };
+    updateAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivilegedActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedAction"];
+                };
+            };
+            /** @description Field errors, PRIVILEGED_ACTION_NOT_DESTRUCTIVE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedAction"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedAction"];
+                };
+            };
+            /** @description PRIVILEGED_ACTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedAction"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedAction"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedAction"];
+                };
+            };
+        };
+    };
+    approvals: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApprovalList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApprovalList"];
+                };
+            };
+        };
+    };
+    requestApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested; ETag = version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description Field errors, PRIVILEGED_ACTION_NOT_FOUND, PRIVILEGED_ACTION_NO_SECOND_PERSON, PRIVILEGED_REASON_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_PERMISSION_MISSING */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_PENDING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+        };
+    };
+    cancelApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_CLOSED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+        };
+    };
+    decideApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Decided; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description Field errors, PRIVILEGED_NOTE_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_SELF_APPROVAL, PRIVILEGED_MFA_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_CLOSED, PRIVILEGED_REQUEST_LAPSED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedApproval"];
+                };
+            };
+        };
+    };
+    createAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakGlassAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedStaff"];
+                };
+            };
+            /** @description Field errors, PRIVILEGED_EMAIL_INVALID, PRIVILEGED_PASSWORD_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedStaff"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedStaff"];
+                };
+            };
+            /** @description PRIVILEGED_EMAIL_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedStaff"];
+                };
+            };
+        };
+    };
+    setAccountActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivilegedActiveRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedStaff"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedStaff"];
+                };
+            };
+            /** @description PRIVILEGED_ACCOUNT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedStaff"];
+                };
+            };
+        };
+    };
+    events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassEventList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassEventList"];
+                };
+            };
+        };
+    };
+    review: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakGlassReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Reviewed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassEvent"];
+                };
+            };
+            /** @description Field errors, PRIVILEGED_NOTE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassEvent"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_SELF_APPROVAL, PRIVILEGED_MFA_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassEvent"];
+                };
+            };
+            /** @description PRIVILEGED_EVENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassEvent"];
+                };
+            };
+            /** @description PRIVILEGED_ALREADY_REVIEWED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassEvent"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassEvent"];
+                };
+            };
+        };
+    };
+    elevations: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevationList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevationList"];
+                };
+            };
+        };
+    };
+    requestElevation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ElevationRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested; ETag = version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description Field errors, PRIVILEGED_ACTION_NOT_FOUND, PRIVILEGED_MINUTES_INVALID, PRIVILEGED_REASON_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_PERMISSION_MISSING */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_PENDING, PRIVILEGED_BREAK_GLASS_NO_REQUEST */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+        };
+    };
+    cancelElevation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_CLOSED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+        };
+    };
+    decideElevation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ElevationDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Decided; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description Field errors, PRIVILEGED_MINUTES_INVALID, PRIVILEGED_NOTE_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_SELF_APPROVAL, PRIVILEGED_MFA_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_CLOSED, PRIVILEGED_REQUEST_LAPSED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+        };
+    };
+    revokeElevation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description PRIVILEGED_REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description PRIVILEGED_NOT_ACTIVE, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedElevation"];
+                };
+            };
+        };
+    };
+    keys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedKeyList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedKeyList"];
+                };
+            };
+        };
+    };
+    options_11: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedOptions"];
+                };
+            };
+        };
+    };
+    overview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedOverview"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedOverview"];
+                };
+            };
+        };
+    };
+    updateSetting_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivilegedSettingRequest"];
+            };
+        };
+        responses: {
+            /** @description All settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedSettingList"];
+                };
+            };
+            /** @description Field errors, PRIVILEGED_SETTING_RANGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedSettingList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedSettingList"];
+                };
+            };
+            /** @description PRIVILEGED_SETTING_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedSettingList"];
+                };
+            };
+            /** @description PRIVILEGED_WEBAUTHN_NOT_CONFIGURED, PRIVILEGED_MFA_NEEDS_OWN_KEY, PRIVILEGED_NEEDS_SECOND_PERSON, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedSettingList"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedSettingList"];
+                };
+            };
+        };
+    };
+    staff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The staff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedStaffList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegedStaffList"];
                 };
             };
         };
@@ -50047,7 +51964,7 @@ export interface operations {
             };
         };
     };
-    review: {
+    review_1: {
         parameters: {
             query?: never;
             header?: never;

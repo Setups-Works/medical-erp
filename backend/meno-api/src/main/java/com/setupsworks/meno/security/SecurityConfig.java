@@ -69,7 +69,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/party-registration/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/party-registration/*").permitAll()
                         // Platform staff (ADR-0020): their own login, and their tokens work only under /platform.
-                        .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login", "/api/v1/platform/auth/mfa/verify",
+                                "/api/v1/platform/auth/break-glass").permitAll()
                         .requestMatchers("/api/v1/platform/**").access(PlatformRealm.PLATFORM_ONLY)
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
                         // Only exist when MENO_API_DOCS_ENABLED=true (off in production).
