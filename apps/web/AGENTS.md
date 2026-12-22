@@ -429,3 +429,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Stock destruction register (CMP-14)
 `/compliance/destruction` is `features/destruction/components/DestructionScreen.tsx` (list, filters, Record a destruction), `NewDestructionSheet` (pick the approved write-off, quantity per batch up to what is left, method, place, witnesses; one Idempotency-Key per form) and `DestructionSheet` (read one, cancel with a reason). Zod in `packages/validation/src/destruction.ts`.
+
+## Patient history (CMP-08)
+`/compliance/patients/detail?id=` (PAGES.md `/compliance/patients/[id]`) is `features/patientHistory/components/PatientHistoryScreen.tsx`: choose a purpose, then the prescriptions with medicines and quantities; closed without consent. Reached from the customer's health card ("Prescription history"). The query keeps nothing once the page closes (`gcTime: 0`).

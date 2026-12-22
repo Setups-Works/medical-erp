@@ -3487,6 +3487,20 @@ const customerHandlers = [
       return type ? new HttpResponse("synthetic scan", { headers: { "Content-Type": type } }) : problem(404, "PARTY_LICENCE_SCAN_NOT_FOUND", "No scan has been uploaded for this licence.");
     }),
   ),
+  // Patient prescription history (CMP-08): open only with consent on record (the demo patient has it); a purpose is required.
+  http.get(
+    `${API}/customers/:id/prescription-history`,
+    withAuth(({ tenant, user, params, request }) => {
+      const p = permissionsOf(user);
+      if (!p.includes("compliance.patient.read") || !p.includes("compliance.prescription.view")) return denied();
+      const purpose = new URL(request.url).searchParams.get("purpose") ?? "";
+      if (!["DISPENSING", "CUSTOMER_REQUEST", "LEGAL_INSPECTION", "PHARMACY_AUDIT", "OTHER"].includes(purpose)) return problem(400, "COMPLIANCE_ACCESS_PURPOSE_INVALID", "Choose a purpose for viewing restricted prescription data.");
+      const consent = String(params.id) === PATIENT_DEMO || Boolean(mockCustomerHealth[`${tenant.id}:${String(params.id)}`]?.consentAt);
+      if (!consent) return HttpResponse.json({ consentRecorded: false, customerName: "Sample patient", items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
+      return HttpResponse.json({ consentRecorded: true, consentAt: "2026-12-01T10:00:00Z", consentVersion: "V1", customerName: "Sample patient", page: 0, size: 20, totalItems: 1, totalPages: 1,
+        items: [{ id: "00000000-0000-4000-8000-0000000000f2", rxDate: "2026-12-10", schedule: "H", rxNumber: "RX-1001", branchId: "00000000-0000-4000-8000-0000000000f3", invoiceNumber: "INV/26-27/000010", doctorName: "Dr Sample", medicines: [{ drugName: "Sample tablet", quantity: 10 }] }] });
+    }),
+  ),
   http.get(
     `${API}/customers/:id/health`,
     withAuth(({ tenant, user, params }) => {
@@ -5804,6 +5818,7 @@ const destructionHandlers = [
   })),
 ];
 
+const PATIENT_DEMO = "00000000-0000-4000-8000-0000000000f1";
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
