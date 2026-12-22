@@ -7551,6 +7551,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/accessibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accessibility statement
+         * @description Contact, review date and response days are null when they are not set.
+         */
+        get: operations["statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/invoice-verification/{token}": {
         parameters: {
             query?: never;
@@ -22588,6 +22608,20 @@ export interface components {
         StateOption: {
             code?: string;
             name?: string;
+        };
+        Statement: {
+            /** @enum {string} */
+            conformance?: "FULL" | "PARTIAL" | "NONE";
+            contactEmail?: string;
+            independentlyAudited?: boolean;
+            level?: string;
+            limitations?: string[];
+            measures?: string[];
+            /** Format: int32 */
+            responseDays?: number;
+            /** Format: date */
+            reviewedOn?: string;
+            standard?: string;
         };
         StatementChannels: {
             email?: boolean;
@@ -44267,6 +44301,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Result"];
+                };
+            };
+        };
+    };
+    statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Statement"];
                 };
             };
         };

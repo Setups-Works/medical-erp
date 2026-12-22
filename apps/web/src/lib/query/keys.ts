@@ -4,6 +4,8 @@ export const keys = {
   session: ["session"] as const,
   signupOptions: ["auth", "signup-options"] as const,
   verification: ["auth", "verification"] as const,
+  // public accessibility statement (/accessibility, PLT-42)
+  accessibility: { statement: ["accessibility", "statement"] as const },
   invitation: (token: string) => ["auth", "invitation", token] as const,
 
   // onboarding — Nitheesh (backend) / Meyyarivu

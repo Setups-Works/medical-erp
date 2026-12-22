@@ -315,6 +315,7 @@ Each proposal follows common practice seen in the five products and MENO's own r
 
 ### R-45 Accessibility — decided
 - WCAG 2.1 **AA** for web and desktop (ENTERPRISE_READINESS §9).
+- **PLT-42 statement (22-12-2026, confidence B):** the public page states the target (WCAG 2.1 AA) and the real position, not a claim: partly conforming, no independent audit yet, with the gaps listed. All of it is configuration (`meno.platform.accessibility.*`), so "fully conforms" or "audited" is never in code. Checked in CI: contrast of the colour tokens (`packages/ui/tests/contrast.test.ts`; some pairs fail 4.5 to 1 and are listed as known gaps) and accessible names on the public pages. No statutory format for a private business is claimed and no legal rule was needed to build this (decided by the AI, from R-45).
 
 ### R-46 Drug reference and medicine data — proposed
 - openFDA stays **reference only** (salt-level, US label disclaimer). The Indian product source (CAT-10 / INT-11) is chosen in P2 after Prakalya's 100-bill hit-rate test; until a written licence exists, MENO ships without a bundled medicine database and relies on purchase imports.
