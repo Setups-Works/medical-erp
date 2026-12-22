@@ -36,13 +36,16 @@ class PurchaseVoucherPoster {
     static final String SOURCE = "PURCHASE_INVOICE";
     static final String POSTED = "PURCHASE";
     static final String REVERSAL = "PURCHASE_REVERSAL";
+    private static final String EVENT = "PURCHASE";
 
     private final VoucherStore store;
     private final SupplierLookup suppliers;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final PostingRuleService rules;
 
-    PurchaseVoucherPoster(VoucherStore store, SupplierLookup suppliers, AuditRecorder audit, Clock clock) {
+    PurchaseVoucherPoster(VoucherStore store, SupplierLookup suppliers, AuditRecorder audit, Clock clock, PostingRuleService rules) {
+        this.rules = rules;
         this.store = store;
         this.suppliers = suppliers;
         this.audit = audit;
@@ -59,12 +62,12 @@ class PurchaseVoucherPoster {
         var supplier = suppliers.find(e.tenantId(), e.supplierId()).orElseThrow(() -> new MenoException(
                 HttpStatus.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
         List<Entry> entries = new ArrayList<>();
-        add(entries, store.systemLedger(e.tenantId(), "PURCHASE", userId, now), "DR", e.taxable());
-        add(entries, store.systemLedger(e.tenantId(), "FREIGHT_INWARD", userId, now), "DR", e.charges());
-        add(entries, store.systemLedger(e.tenantId(), "INPUT_CGST", userId, now), "DR", e.cgst());
-        add(entries, store.systemLedger(e.tenantId(), "INPUT_SGST", userId, now), "DR", e.sgst());
-        add(entries, store.systemLedger(e.tenantId(), "INPUT_IGST", userId, now), "DR", e.igst());
-        UUID roundOff = store.systemLedger(e.tenantId(), "ROUND_OFF", userId, now);
+        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "PURCHASE", e.docDate()), userId, now), "DR", e.taxable());
+        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "FREIGHT_INWARD", e.docDate()), userId, now), "DR", e.charges());
+        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_CGST", e.docDate()), userId, now), "DR", e.cgst());
+        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_SGST", e.docDate()), userId, now), "DR", e.sgst());
+        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_IGST", e.docDate()), userId, now), "DR", e.igst());
+        UUID roundOff = store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "ROUND_OFF", e.docDate()), userId, now);
         add(entries, roundOff, e.roundOff().signum() >= 0 ? "DR" : "CR", e.roundOff().abs());
         UUID party = store.partyLedger(e.tenantId(), supplier.id(), supplierCode(supplier), supplier.name(), userId, now);
         add(entries, party, "CR", e.grandTotal());

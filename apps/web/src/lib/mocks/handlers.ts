@@ -5376,6 +5376,44 @@ const rplHandlers = [
   })),
 ];
 
+// ---- posting rules (ACX-17): one event with two roles; a rule added from today shows as current, a later one as upcoming.
+type MockPostingStep = { id: string; ledgerCode: string; ledgerName: string; effectiveFrom: string; own: boolean };
+const POSTING_TODAY = "2026-12-23";
+const POSTING_LEDGERS = [{ code: "SALES", name: "Sales", kind: "INCOME" }, { code: "SALES_RETURN", name: "Sales Return", kind: "INCOME" }, { code: "OUTPUT_CGST", name: "Output CGST", kind: "LIABILITY" }];
+const postingState: { own: Record<string, MockPostingStep[]> } = { own: {} };
+const postingView = () => ({
+  today: POSTING_TODAY,
+  ledgers: POSTING_LEDGERS,
+  events: [
+    { event: "SALE", label: "Sale", roles: [{ role: "SALES", label: "Sales (taxable value)", allowedKinds: ["INCOME"] }, { role: "OUTPUT_CGST", label: "Output CGST", allowedKinds: ["LIABILITY"] }].map((r) => {
+      const def = { id: undefined, ledgerCode: r.role, ledgerName: POSTING_LEDGERS.find((l) => l.code === r.role)?.name ?? r.role, effectiveFrom: "2000-01-01", own: false };
+      const mine = postingState.own[r.role] ?? [];
+      const now = [...mine.filter((m) => m.effectiveFrom <= POSTING_TODAY)].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).pop() ?? def;
+      return { ...r, current: now, upcoming: mine.filter((m) => m.effectiveFrom > POSTING_TODAY), history: [] };
+    }) },
+    { event: "RECEIPT", label: "Customer receipt", note: "Debits the cash or bank ledger of the payment mode. No ledger is chosen here.", roles: [] },
+  ],
+});
+const postingHandlers = [
+  http.get(`${API}/accounting/posting-rules`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.posting.view") ? HttpResponse.json(postingView()) : denied()))),
+  http.post(`${API}/accounting/posting-rules`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.posting.manage")) return denied();
+    const b = (await request.json()) as { event?: string; role?: string; ledgerCode?: string; effectiveFrom?: string };
+    const ledger = POSTING_LEDGERS.find((l) => l.code === b.ledgerCode);
+    if (!ledger) return invalid("ACCOUNTING_POSTING_LEDGER_INVALID", "Choose a ledger from the chart's list.");
+    if ((b.effectiveFrom ?? "") < POSTING_TODAY) return invalid("ACCOUNTING_POSTING_DATE_PAST", "A rule starts today or later; posted vouchers never change.");
+    const list = postingState.own[b.role ?? ""] ?? [];
+    if (list.some((x) => x.effectiveFrom === b.effectiveFrom)) return problem(409, "ACCOUNTING_POSTING_DATE_TAKEN", "There is already a rule for this part starting on that day.");
+    postingState.own[b.role ?? ""] = [...list, { id: newId(), ledgerCode: ledger.code, ledgerName: ledger.name, effectiveFrom: b.effectiveFrom ?? POSTING_TODAY, own: true }];
+    return HttpResponse.json(postingView());
+  })),
+  http.delete(`${API}/accounting/posting-rules/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.posting.manage")) return denied();
+    for (const role of Object.keys(postingState.own)) postingState.own[role] = (postingState.own[role] ?? []).filter((x) => x.id !== params.id);
+    return HttpResponse.json(postingView());
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -14622,6 +14660,7 @@ export const builtHandlers = [
   ...wholesaleInvoiceHandlers,
   ...distributorPricingHandlers,
   ...eInvoiceHandlers,
+  ...postingHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

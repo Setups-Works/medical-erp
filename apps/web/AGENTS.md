@@ -398,3 +398,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Ledger groups (ACX-14)
 `/finance/account-groups` is `features/finance/components/LedgerGroupsScreen.tsx`: the group tree from `GET /accounting/chart` (depth-first by `parentId`), nature badge, System / Yours, ledger counts, search and nature filter; "Add sub-group" and "Rename" reuse `NameForm` of the onboarding `ChartSection` (`PUT /ledger-groups/{id}`, `POST /ledger-groups`). System groups can be renamed (ACX-11) but never removed (trigger `protect_system_account`); there is no move or delete of a group of your own.
+
+## Posting rules (ACX-17)
+`/finance/posting-rules` is `features/finance/components/PostingRulesScreen.tsx`: per event the parts of the voucher with the ledger in force (Default / Yours), coming rules (removable) and history; "Change" opens a sheet (ledger of an allowed kind, start day today or later; Zod in `packages/validation/src/postingRules.ts`). Needs `accounting.posting.view`; changing needs `accounting.posting.manage`.

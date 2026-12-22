@@ -66,7 +66,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Masters","label":"Salesmen","route":"/masters/salesmen","edition":"W","features":["DOC-04","WHS-09"],"section":"Party masters","permission":"sales.master.view","live":true},
   {"group":"Masters","label":"Ledger Groups","route":"/finance/account-groups","edition":"B","features":["ACX-14"],"section":"Accounts masters","shortcut":"G A","permission":"accounting.books.view","live":true},
   {"group":"Masters","label":"Ledgers","route":"/finance/accounts","edition":"B","features":["ACC-03","ACX-03","ACX-15","ACX-16"],"section":"Accounts masters","shortcut":"G L","permission":"accounting.books.view","live":true},
-  {"group":"Masters","label":"Posting Rules","route":"/finance/posting-rules","edition":"B","features":["ACX-17"],"section":"Accounts masters","live":false},
+  {"group":"Masters","label":"Posting Rules","route":"/finance/posting-rules","edition":"B","features":["ACX-17"],"section":"Accounts masters","permission":"accounting.posting.view","live":true},
   {"group":"Masters","label":"TDS / TCS Sections","route":"/finance/tds-sections","edition":"B","features":["ACX-06"],"section":"Accounts masters","live":false},
   {"group":"Wholesale","label":"Distributor Orders","route":"/wholesale/distributor-orders","edition":"B","features":["MKT-03"],"live":false},
   {"group":"Wholesale","label":"Order Processing","route":"/wholesale/orders/processing","edition":"W","features":["WHS-02"],"permission":"sales.order.view","live":true},

@@ -83,6 +83,9 @@ tags:
     \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
     \ 4."
   name: Supplier claims
+- description: "Which system ledger each part of a sale, purchase, return and interest\
+    \ note posts to, from a date."
+  name: Posting rules
 - description: "Sales invoice list, details and printing."
   name: Sales invoices
 - description: Branch-to-branch comparison and the consolidated total.
@@ -1065,6 +1068,90 @@ paths:
       summary: Reverse a contra voucher or interest note
       tags:
       - Party adjustments
+  /api/v1/accounting/posting-rules:
+    get:
+      description: Needs accounting.posting.view. `ledgers` is the list of system
+        ledgers a rule may name; each role says which kinds it allows.
+      operationId: listPostingRules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostingRules"
+          description: OK
+      summary: "Every document event with the ledger each part posts to today, the\
+        \ coming rules and the history"
+      tags:
+      - Posting rules
+    post:
+      description: Needs accounting.posting.manage. The date is today or later (at
+        most a year ahead); posted vouchers never change. One rule per part and start
+        day.
+      operationId: addPostingRule
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostingRuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostingRules"
+          description: Saved; the new list
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostingRules"
+          description: "ACCOUNTING_POSTING_ROLE_INVALID, ACCOUNTING_POSTING_LEDGER_INVALID,\
+            \ ACCOUNTING_POSTING_LEDGER_KIND, ACCOUNTING_POSTING_DATE_PAST, ACCOUNTING_POSTING_DATE_FAR"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostingRules"
+          description: ACCOUNTING_POSTING_DATE_TAKEN
+      summary: "From a date on, post this part of the document to another ledger"
+      tags:
+      - Posting rules
+  /api/v1/accounting/posting-rules/{id}:
+    delete:
+      description: Needs accounting.posting.manage. Only a rule that has not started;
+        a started one is history.
+      operationId: removePostingRule
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostingRules"
+          description: Removed; the new list
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostingRules"
+          description: ACCOUNTING_POSTING_RULE_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostingRules"
+          description: ACCOUNTING_POSTING_RULE_STARTED
+      summary: Remove a coming rule of your own
+      tags:
+      - Posting rules
   /api/v1/accounting/trial-balance:
     get:
       operationId: trialBalance
@@ -2341,6 +2428,7 @@ paths:
           - RATE_CONTRACT
           - VOUCHER
           - LEDGER
+          - POSTING_RULE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - APPROVAL
@@ -2597,6 +2685,7 @@ paths:
           - RATE_CONTRACT
           - VOUCHER
           - LEDGER
+          - POSTING_RULE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - APPROVAL
@@ -52170,6 +52259,90 @@ components:
           type: string
         taxable:
           type: string
+    PostingRuleEvent:
+      type: object
+      properties:
+        event:
+          type: string
+        label:
+          type: string
+        note:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostingRuleRole"
+    PostingRuleLedger:
+      type: object
+      properties:
+        code:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+    PostingRuleRequest:
+      type: object
+      properties:
+        effectiveFrom:
+          type: string
+          format: date
+        event:
+          type: string
+        ledgerCode:
+          type: string
+        role:
+          type: string
+    PostingRuleRole:
+      type: object
+      properties:
+        allowedKinds:
+          type: array
+          items:
+            type: string
+        current:
+          $ref: "#/components/schemas/PostingRuleStep"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostingRuleStep"
+        label:
+          type: string
+        role:
+          type: string
+        upcoming:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostingRuleStep"
+    PostingRuleStep:
+      type: object
+      properties:
+        effectiveFrom:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        ledgerCode:
+          type: string
+        ledgerName:
+          type: string
+        own:
+          type: boolean
+    PostingRules:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostingRuleEvent"
+        ledgers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostingRuleLedger"
+        today:
+          type: string
+          format: date
     PracticeSessionView:
       type: object
       properties:
