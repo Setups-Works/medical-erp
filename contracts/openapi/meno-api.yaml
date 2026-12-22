@@ -93,6 +93,9 @@ tags:
   name: Prescription gate
 - description: GST field checks of invoices and the masters they depend on.
   name: Invoice validation
+- description: Open and close a counter shift with a denomination count and a day-end
+    report.
+  name: Counter closing
 - description: Search an Indian medicine data source to pre-fill the Add medicine
     form.
   name: Medicine reference
@@ -2312,6 +2315,7 @@ paths:
           - PHARMACIST
           - HELD_BILL
           - QUOTATION
+          - CASH_SHIFT
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -2560,6 +2564,7 @@ paths:
           - PHARMACIST
           - HELD_BILL
           - QUOTATION
+          - CASH_SHIFT
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -23864,6 +23869,225 @@ paths:
       summary: Cancel a draft sales return
       tags:
       - Sales returns
+  /api/v1/sales/cash-shifts:
+    get:
+      description: Needs sales.shift.view; limited to the branches the person works
+        at. status OPEN | CLOSED | ALL (default).
+      operationId: listCashShifts
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftPage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftPage"
+          description: SALES_SHIFT_STATUS_INVALID
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftPage"
+          description: SALES_SHIFT_BRANCH_NOT_FOUND
+      summary: "Shifts, newest first"
+      tags:
+      - Counter closing
+    post:
+      description: Needs sales.shift.manage at a branch the person works at. One open
+        shift per branch (409 SALES_SHIFT_ALREADY_OPEN). Idempotency-Key makes a retry
+        return the first shift.
+      operationId: openCashShift
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashShiftOpenRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: Opened
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: "SALES_SHIFT_FLOAT_INVALID, SALES_SHIFT_BRANCH_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: SALES_SHIFT_ALREADY_OPEN
+      summary: Open a shift with a float
+      tags:
+      - Counter closing
+  /api/v1/sales/cash-shifts/current:
+    get:
+      operationId: currentCashShift
+      parameters:
+      - in: query
+        name: branchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: OK
+        "204":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: No open shift
+      summary: The open shift of a branch with live figures (204 when none is open)
+      tags:
+      - Counter closing
+  /api/v1/sales/cash-shifts/options:
+    get:
+      operationId: cashShiftOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftOptions"
+          description: OK
+      summary: Branches and the denomination list for the counter closing screen
+      tags:
+      - Counter closing
+  /api/v1/sales/cash-shifts/{id}:
+    get:
+      description: "An open shift shows live figures; a closed one shows the snapshot\
+        \ taken at closing: bills, sales, what came in per tender, cash sales, expected\
+        \ and counted cash by denomination, and the difference."
+      operationId: getCashShift
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: SALES_SHIFT_NOT_FOUND (also another business's)
+      summary: One shift as the day-end report
+      tags:
+      - Counter closing
+  /api/v1/sales/cash-shifts/{id}/close:
+    post:
+      description: "Needs sales.shift.manage; If-Match carries the version. counts:\
+        \ denomination (from the configured list) and a whole number of notes or coins.\
+        \ Expected cash = opening float + the cash kept from the bills posted in the\
+        \ shift; a difference needs a note (422 SALES_SHIFT_VARIANCE_NOTE_REQUIRED).\
+        \ Freezes the day-end report."
+      operationId: closeCashShift
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashShiftCloseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: Closed
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: "SALES_SHIFT_DENOMINATION_INVALID, SALES_SHIFT_DENOMINATION_DUPLICATE,\
+            \ SALES_SHIFT_COUNT_INVALID, SALES_SHIFT_NOTE_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: "SALES_SHIFT_NOT_OPEN, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftReport"
+          description: SALES_SHIFT_VARIANCE_NOTE_REQUIRED
+      summary: Close a shift with the cash counted by denomination
+      tags:
+      - Counter closing
   /api/v1/sales/held-bills:
     get:
       description: "Newest first. status = HELD (default), DISCARDED or ALL; branchId;\
@@ -34644,6 +34868,192 @@ components:
       - id
       - moneyId
       - type
+    CashShiftBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CashShiftCloseRequest:
+      type: object
+      properties:
+        counts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashShiftCountRequest"
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+    CashShiftCount:
+      type: object
+      properties:
+        amount:
+          type: string
+        denomination:
+          type: integer
+          format: int32
+        notes:
+          type: integer
+          format: int32
+    CashShiftCountRequest:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        denomination:
+          type: integer
+          format: int32
+    CashShiftDenomination:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: integer
+          format: int32
+    CashShiftOpenRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        openingFloat:
+          type: string
+          maxLength: 14
+          minLength: 0
+    CashShiftOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashShiftBranch"
+        canManage:
+          type: boolean
+        denominations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashShiftDenomination"
+        noteMaxLength:
+          type: integer
+          format: int32
+    CashShiftPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashShiftSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CashShiftReport:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int32
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cashSales:
+          type: string
+        closeNote:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        closedBy:
+          type: string
+          format: uuid
+        countedCash:
+          type: string
+        counts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashShiftCount"
+        expectedCash:
+          type: string
+        id:
+          type: string
+          format: uuid
+        live:
+          type: boolean
+        openedAt:
+          type: string
+          format: date-time
+        openedBy:
+          type: string
+          format: uuid
+        openingFloat:
+          type: string
+        salesTotal:
+          type: string
+        status:
+          type: string
+        tenders:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashShiftTender"
+        variance:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CashShiftSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        countedCash:
+          type: string
+        expectedCash:
+          type: string
+        id:
+          type: string
+          format: uuid
+        openedAt:
+          type: string
+          format: date-time
+        openingFloat:
+          type: string
+        status:
+          type: string
+        variance:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CashShiftTender:
+      type: object
+      properties:
+        amount:
+          type: string
+        label:
+          type: string
+        tender:
+          type: string
     Category:
       type: object
       properties:

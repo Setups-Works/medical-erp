@@ -578,3 +578,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: CGST Act 2017 s.31 (invoice per supply), read at summary level, 2026-12-22.
 - Confidence: B for per-consignment invoicing, C for the pick and carry-over rules. Nothing waits on sign-off.
 - Built as: `OrderFulfilmentService`.
+
+## Counter closing and cash denominations (POS-14)
+
+- Answer: no statute prescribes the shift procedure; it is cash-control practice (open with a float, count by denomination, reconcile to the expected cash, explain a difference). Denominations in circulation in India: notes of Rs 500, 200, 100, 50, 20, 10 (and the Rs 5, 2 and 1 notes and coins; coins of Rs 1, 2, 5, 10); the Rs 2000 note was withdrawn from circulation by the RBI from 19 May 2023 but remains legal tender, so it is listed last. The list is configuration (`cash_denomination`), not code.
+- Source: Reserve Bank of India press release on withdrawal of Rs 2000 banknotes (19 May 2023), read at summary level, 2026-12-22.
+- Confidence: B for the denominations, C for the shift rules (a note is required for any difference). Nothing waits on sign-off.
+- Built as: `CashShiftService`.

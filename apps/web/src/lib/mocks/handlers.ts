@@ -4971,6 +4971,66 @@ const quotationHandlers = [
   })),
 ];
 
+// ---- counter closing (POS-14): in-memory shifts; the mock bills bring 348.00 of cash and 100.00 of UPI into every open shift.
+type MockShift = { id: string; status: string; openedAt: string; closedAt?: string; openingFloat: string; counts: { denomination: number; notes: number; amount: string }[]; countedCash?: string; variance?: string; closeNote?: string; version: number };
+const mockShifts: MockShift[] = [];
+const SHIFT_DENOMS = [2000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
+const SHIFT_CASH = 34800n;
+const shiftPaise = (v: string) => { const [r = "0", p = ""] = v.split("."); return BigInt(r) * 100n + BigInt((p + "00").slice(0, 2)); };
+const shiftMoney = (p: bigint) => `${p < 0n ? "-" : ""}${(p < 0n ? -p : p) / 100n}.${String((p < 0n ? -p : p) % 100n).padStart(2, "0")}`;
+const shiftReport = (m: MockShift) => {
+  const expected = shiftMoney(shiftPaise(m.openingFloat) + SHIFT_CASH);
+  return { id: m.id, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", status: m.status, openedAt: m.openedAt, closedAt: m.closedAt, openingFloat: m.openingFloat, bills: 2, salesTotal: "448.00", tenders: [{ tender: "CASH", label: "Cash", amount: "348.00" }, { tender: "UPI", label: "UPI", amount: "100.00" }],
+    cashSales: "348.00", expectedCash: expected, countedCash: m.countedCash, variance: m.variance, closeNote: m.closeNote, counts: m.counts, live: m.status === "OPEN", version: m.version };
+};
+const shiftHandlers = [
+  http.get(`${API}/sales/cash-shifts/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("sales.shift.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop" }], denominations: SHIFT_DENOMS.map((value) => ({ value, label: `Rs ${value}` })), noteMaxLength: 200, canManage: p.includes("sales.shift.manage") });
+  })),
+  http.get(`${API}/sales/cash-shifts/current`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.shift.view")) return denied();
+    if (mockSwitch("meno.mock.shifts", "error")) return problem(500, "HTTP_500", "Server error.");
+    const open = mockShifts.find((m) => m.status === "OPEN");
+    return open ? HttpResponse.json(shiftReport(open), { headers: { ETag: `"${open.version}"` } }) : new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/sales/cash-shifts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.shift.view")) return denied();
+    const m = mockShifts.find((x) => x.id === params.id);
+    return m ? HttpResponse.json(shiftReport(m), { headers: { ETag: `"${m.version}"` } }) : problem(404, "SALES_SHIFT_NOT_FOUND", "This shift doesn't exist.");
+  })),
+  http.get(`${API}/sales/cash-shifts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.shift.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const rows = mockShifts.filter((m) => !status || m.status === status).slice().reverse().map((m) => ({ ...shiftReport(m), expectedCash: shiftReport(m).expectedCash }));
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/sales/cash-shifts/:id/close`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("sales.shift.manage")) return denied();
+    const m = mockShifts.find((x) => x.id === params.id);
+    if (!m) return problem(404, "SALES_SHIFT_NOT_FOUND", "This shift doesn't exist.");
+    if (m.status !== "OPEN") return problem(409, "SALES_SHIFT_NOT_OPEN", "This shift is already closed.");
+    const b = (await request.json()) as { counts?: { denomination: number; count: number }[]; note?: string };
+    const counts = (b.counts ?? []).map((c) => ({ denomination: c.denomination, notes: c.count, amount: String(c.denomination * c.count) + ".00" }));
+    const counted = counts.reduce((n, c) => n + BigInt(c.denomination) * BigInt(c.notes) * 100n, 0n);
+    const variance = counted - (shiftPaise(m.openingFloat) + SHIFT_CASH);
+    if (variance !== 0n && !(b.note ?? "").trim()) return problem(422, "SALES_SHIFT_VARIANCE_NOTE_REQUIRED", "The cash doesn't match. Write a note to explain it.");
+    Object.assign(m, { status: "CLOSED", closedAt: new Date().toISOString(), counts, countedCash: shiftMoney(counted), variance: shiftMoney(variance), closeNote: b.note, version: m.version + 1 });
+    return HttpResponse.json(shiftReport(m));
+  })),
+  http.post(`${API}/sales/cash-shifts`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.shift.manage")) return denied();
+    const b = (await request.json()) as { openingFloat?: string };
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(b.openingFloat ?? "")) return problem(400, "SALES_SHIFT_FLOAT_INVALID", "Enter the opening cash, 0 or more, with up to 2 decimals.");
+    if (mockShifts.some((m) => m.status === "OPEN")) return problem(409, "SALES_SHIFT_ALREADY_OPEN", "This counter already has an open shift. Close it first.");
+    const m: MockShift = { id: crypto.randomUUID(), status: "OPEN", openedAt: new Date().toISOString(), openingFloat: b.openingFloat ?? "0", counts: [], version: 0 };
+    mockShifts.push(m);
+    return HttpResponse.json(shiftReport(m), { status: 201, headers: { ETag: `"0"` } });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -13608,6 +13668,7 @@ export const builtHandlers = [
   ...agingHandlers,
   ...reservationHandlers,
   ...quotationHandlers,
+  ...shiftHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,
