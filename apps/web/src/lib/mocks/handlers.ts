@@ -6111,6 +6111,7 @@ const auditHandler = (path: string, permission: string, row: object) =>
     }),
   );
 const auditReportHandlers = [
+  auditHandler("payment-behaviour", "reporting.paybehaviour.view", { key: "c1", name: "Ravi Medicals", area: "Madurai", customers: 1, paid: "1500.0000", billsPaid: 3, billsPaidLate: 1, averageDays: 24, averageDelayDays: 3, previousDays: 20, trendDays: 4 }),
   auditHandler("exceptions", "reporting.exceptions.view", { kind: "CANCELLED", at: "2026-12-13T10:00:00Z", userName: "Asha Kumar", branchName: "Main shop", docNo: "INV-1", detail: "Wrong medicine", amount: "168.0000" }),
   auditHandler("exceptions/by-user", "reporting.exceptions.view", { day: "2026-12-13", userName: "Asha Kumar", kind: "CANCELLED", count: 1 }),
   auditHandler("groups", "reporting.groups.view", { key: "g1", name: "Analgesics", qty: "10.0000", amount: "350.0000", margin: "150.0000", previousAmount: "300.0000", growthPct: "16.67" }),
@@ -6150,6 +6151,8 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reports/sales/export/returns", permission: "reporting.salesregister.export", name: "sales-returns-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
   { path: "/reports/exceptions/export", permission: "reporting.exceptions.export", name: "exceptions-20261213.csv", header: ["Exception"], row: ["x"] },
   { path: "/reports/groups/export", permission: "reporting.groups.export", name: "group-register-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/payment-behaviour/export", permission: "reporting.paybehaviour.export", name: "payment-behaviour-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reorder/suggestions/export", permission: "purchase.reorder.view", name: "reorder-20261213.csv", header: ["Medicine"], row: ["x"] },
   { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/outstanding/groups/export", permission: "reporting.outstanding.export", name: "outstanding-20261213.csv", header: ["Name"], row: ["x"] },

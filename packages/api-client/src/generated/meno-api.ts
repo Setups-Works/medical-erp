@@ -4328,7 +4328,7 @@ export interface paths {
          * The portal's bulk-upload file (JSON) for prepared bills
          * @description ids = 1 to 50 bill ids. A file for the person to upload on the e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage.
          */
-        get: operations["export_4"];
+        get: operations["export_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10315,6 +10315,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reorder/suggestions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the reorder suggestions (CSV) */
+        get: operations["exportReorderSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/replacements": {
         parameters: {
             query?: never;
@@ -10705,7 +10722,7 @@ export interface paths {
             cookie?: never;
         };
         /** Download the exception report (CSV) */
-        get: operations["export_3"];
+        get: operations["export_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10722,7 +10739,7 @@ export interface paths {
             cookie?: never;
         };
         /** Net sales, margin and growth by group, category, brand or manufacturer */
-        get: operations["rows"];
+        get: operations["rows_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10739,7 +10756,7 @@ export interface paths {
             cookie?: never;
         };
         /** Download the group register (CSV) */
-        get: operations["export_2"];
+        get: operations["export_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10793,6 +10810,43 @@ export interface paths {
             cookie?: never;
         };
         /** Download the grouped outstanding (CSV) */
+        get: operations["export_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/payment-behaviour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Average payment days, delay and late bills by customer or area
+         * @description Without dates, the last 90 days of receipts.
+         */
+        get: operations["rows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/payment-behaviour/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the payment behaviour report (CSV) */
         get: operations["export_1"];
         put?: never;
         post?: never;
@@ -22774,6 +22828,41 @@ export interface components {
             /** Format: uuid */
             transporterId?: string;
             vehicleType?: string;
+        };
+        PaymentBehaviourPage: {
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["PaymentBehaviourRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PaymentBehaviourRow: {
+            area?: string;
+            /** Format: int32 */
+            averageDays?: number;
+            /** Format: int32 */
+            averageDelayDays?: number;
+            /** Format: int32 */
+            billsPaid?: number;
+            /** Format: int32 */
+            billsPaidLate?: number;
+            /** Format: int32 */
+            customers?: number;
+            key?: string;
+            name?: string;
+            paid?: string;
+            /** Format: int32 */
+            previousDays?: number;
+            /** Format: int32 */
+            trendDays?: number;
         };
         PendingBankChange: {
             accountLast4?: string;
@@ -40322,7 +40411,7 @@ export interface operations {
             };
         };
     };
-    export_4: {
+    export_5: {
         parameters: {
             query: {
                 ids: string[];
@@ -55847,6 +55936,26 @@ export interface operations {
             };
         };
     };
+    exportReorderSuggestions: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_5: {
         parameters: {
             query?: {
@@ -56578,7 +56687,7 @@ export interface operations {
             };
         };
     };
-    export_3: {
+    export_4: {
         parameters: {
             query?: {
                 kind?: "CANCELLED" | "BACK_DATED" | "REPRINTED" | "BELOW_COST" | "DISCOUNT_APPROVED" | "FEFO_OVERRIDE" | "DRAFT_DISCARDED" | "NO_STOCK";
@@ -56601,7 +56710,7 @@ export interface operations {
             };
         };
     };
-    rows: {
+    rows_1: {
         parameters: {
             query: {
                 by: "GROUP" | "CATEGORY" | "BRAND" | "MANUFACTURER";
@@ -56628,7 +56737,7 @@ export interface operations {
             };
         };
     };
-    export_2: {
+    export_3: {
         parameters: {
             query: {
                 by: "GROUP" | "CATEGORY" | "BRAND" | "MANUFACTURER";
@@ -56724,12 +56833,60 @@ export interface operations {
             };
         };
     };
-    export_1: {
+    export_2: {
         parameters: {
             query: {
                 side?: "RECEIVABLE" | "PAYABLE";
                 by: "AREA" | "ROUTE" | "SALESMAN";
                 asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rows: {
+        parameters: {
+            query?: {
+                by?: "CUSTOMER" | "AREA";
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentBehaviourPage"];
+                };
+            };
+        };
+    };
+    export_1: {
+        parameters: {
+            query?: {
+                by?: "CUSTOMER" | "AREA";
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;

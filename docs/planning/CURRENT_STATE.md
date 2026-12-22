@@ -180,3 +180,7 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 ## Exception report and Group register pages (Hub #1516 / #1517, #1518 / #1519)
 
 Built: `/reports/exceptions` (RPT-18) and `/reports/groups` (RPT-22), with CSV download. Counter bills refused for want of stock are now recorded. Integration and Playwright specs are written but were not run before merge (owner asked for no local verification). Offline-billed refusals on the desktop are not recorded.
+
+## Payment behaviour and Reorder report pages (Hub #1526 / #1527, #1528 / #1529)
+
+Built: `/reports/payment-behaviour` (RPT-19) and `/reports/reorder` (PUR-11), with CSV download. The wholesale manager role does not exist yet, so only the owner and accountant hold the payment behaviour permission. Tests are written but were not run before merge (owner asked for no local verification).

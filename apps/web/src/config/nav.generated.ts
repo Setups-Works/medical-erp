@@ -111,6 +111,8 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Reports","label":"Financial Reports","route":"/reports/financial","edition":"B","features":["ACX-07","RPT-07"],"live":false},
   {"group":"Reports","label":"Exception Report","route":"/reports/exceptions","edition":"B","features":["RPT-18"],"permission":"reporting.exceptions.view","live":true},
   {"group":"Reports","label":"Group Register","route":"/reports/groups","edition":"B","features":["RPT-22"],"permission":"reporting.groups.view","live":true},
+  {"group":"Reports","label":"Payment Behaviour","route":"/reports/payment-behaviour","edition":"B","features":["RPT-19"],"permission":"reporting.paybehaviour.view","live":true},
+  {"group":"Reports","label":"Reorder Report","route":"/reports/reorder","edition":"B","features":["PUR-11"],"permission":"purchase.reorder.view","live":true},
   {"group":"Reports","label":"Branch Comparison","route":"/reports/branches","edition":"B","features":["RPT-10"],"permission":"reporting.branch.view","live":true},
   {"group":"Reports","label":"Audit Report","route":"/reports/audit","edition":"B","features":["PLT-12"],"permission":"audit.log.view","live":true},
   {"group":"GST & Compliance","label":"GST Summary","route":"/gst","edition":"B","features":["ACX-09","RPT-08"],"shortcut":"G T","live":false},

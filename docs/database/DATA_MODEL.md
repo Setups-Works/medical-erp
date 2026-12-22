@@ -424,3 +424,6 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 
 ### Refused counter bills (RPT-18, V202612231600)
 - `sales_refused_bill` (tenant, branch, user, time, reason code, message; RLS): a counter bill the server refused for want of stock. Permissions `reporting.exceptions.view|export`, `reporting.groups.view|export`.
+
+### Payment behaviour permissions (RPT-19, V202612231700)
+- No tables. Permissions `reporting.paybehaviour.view|export` (OWNER, ACCOUNTANT).

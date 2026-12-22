@@ -159,3 +159,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Group register (RPT-22, `/reports/groups`)
 - `GET /api/v1/reports/groups?by=GROUP|CATEGORY|BRAND|MANUFACTURER&from&to` and `…/export` (`reporting.groups.view|export`: OWNER, BRANCH_MANAGER), read through `sales.api.SalesGroupRegister`. Posted bills less posted returns; growth against the period of the same length just before; margin from batch cost, not reduced by returns.
+
+## Payment behaviour (RPT-19, `/reports/payment-behaviour`)
+- `GET /api/v1/reports/payment-behaviour?by=CUSTOMER|AREA&from&to` and `…/export` (`reporting.paybehaviour.view|export`: OWNER, ACCOUNTANT; no wholesale manager role exists yet). Built from posted bills and counted receipts' allocations: days and delay are weighted by amount paid, due date = bill date + effective credit days, the change compares with the period of the same length before (default: last 90 days). On-account money and opening balances are left out.
+
+## Reorder report (PUR-11, `/reports/reorder`)
+- A read-only view of the purchase module's `GET /api/v1/reorder/suggestions`, with `…/suggestions/export` for CSV (`purchase.reorder.view`). Ordering stays on `/inventory/reorder`.

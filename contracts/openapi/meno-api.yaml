@@ -271,6 +271,8 @@ tags:
   name: Quotations
 - description: Posted wholesale invoices and their e-invoice (IRN) state.
   name: E-invoice management
+- description: How promptly customers pay.
+  name: Payment behaviour
 - description: "A customer's credit limit, credit days and overrides."
   name: Credit limit
 - description: "Tag outstanding sales invoices to a salesman or collector, note what\
@@ -11505,7 +11507,7 @@ paths:
     get:
       description: "ids = 1 to 50 bill ids. A file for the person to upload on the\
         \ e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage."
-      operationId: export_4
+      operationId: export_5
       parameters:
       - in: query
         name: ids
@@ -25729,6 +25731,22 @@ paths:
       summary: What to order in a branch
       tags:
       - Reorder
+  /api/v1/reorder/suggestions/export:
+    get:
+      operationId: exportReorderSuggestions
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+      summary: Download the reorder suggestions (CSV)
+      tags:
+      - Reorder
   /api/v1/replacements:
     get:
       description: "Filters: status (OPEN, FULFILLED, CANCELLED, ALL), customerId,\
@@ -26560,7 +26578,7 @@ paths:
       - Exception report
   /api/v1/reports/exceptions/export:
     get:
-      operationId: export_3
+      operationId: export_4
       parameters:
       - in: query
         name: kind
@@ -26602,7 +26620,7 @@ paths:
       - Exception report
   /api/v1/reports/groups:
     get:
-      operationId: rows
+      operationId: rows_1
       parameters:
       - in: query
         name: by
@@ -26661,7 +26679,7 @@ paths:
       - Group register
   /api/v1/reports/groups/export:
     get:
-      operationId: export_2
+      operationId: export_3
       parameters:
       - in: query
         name: by
@@ -26778,7 +26796,7 @@ paths:
       - Outstanding report
   /api/v1/reports/outstanding/groups/export:
     get:
-      operationId: export_1
+      operationId: export_2
       parameters:
       - in: query
         name: side
@@ -26810,6 +26828,90 @@ paths:
       summary: Download the grouped outstanding (CSV)
       tags:
       - Outstanding report
+  /api/v1/reports/payment-behaviour:
+    get:
+      description: "Without dates, the last 90 days of receipts."
+      operationId: rows
+      parameters:
+      - in: query
+        name: by
+        required: false
+        schema:
+          type: string
+          default: CUSTOMER
+          enum:
+          - CUSTOMER
+          - AREA
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentBehaviourPage"
+          description: OK
+      summary: "Average payment days, delay and late bills by customer or area"
+      tags:
+      - Payment behaviour
+  /api/v1/reports/payment-behaviour/export:
+    get:
+      operationId: export_1
+      parameters:
+      - in: query
+        name: by
+        required: false
+        schema:
+          type: string
+          default: CUSTOMER
+          enum:
+          - CUSTOMER
+          - AREA
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the payment behaviour report (CSV)
+      tags:
+      - Payment behaviour
   /api/v1/reports/profit:
     get:
       operationId: profit
@@ -54505,6 +54607,63 @@ components:
           maxLength: 50
           minLength: 0
           pattern: "[A-Z0-9_]*"
+    PaymentBehaviourPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentBehaviourRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PaymentBehaviourRow:
+      type: object
+      properties:
+        area:
+          type: string
+        averageDays:
+          type: integer
+          format: int32
+        averageDelayDays:
+          type: integer
+          format: int32
+        billsPaid:
+          type: integer
+          format: int32
+        billsPaidLate:
+          type: integer
+          format: int32
+        customers:
+          type: integer
+          format: int32
+        key:
+          type: string
+        name:
+          type: string
+        paid:
+          type: string
+        previousDays:
+          type: integer
+          format: int32
+        trendDays:
+          type: integer
+          format: int32
     PendingBankChange:
       type: object
       properties:

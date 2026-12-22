@@ -189,6 +189,8 @@ export type ReportExportPath =
   | "/api/v1/reports/outstanding/groups/export"
   | "/api/v1/reports/exceptions/export"
   | "/api/v1/reports/groups/export"
+  | "/api/v1/reports/payment-behaviour/export"
+  | "/api/v1/reorder/suggestions/export"
   | "/api/v1/reports/profit/export"
   | "/api/v1/reports/profit/rates/export"
   | "/api/v1/reports/sales/export/register"

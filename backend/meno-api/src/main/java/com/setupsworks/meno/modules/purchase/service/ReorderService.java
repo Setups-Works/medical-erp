@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.setupsworks.meno.common.export.ReportExporter;
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.persistence.Uuids;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
@@ -63,9 +64,11 @@ public class ReorderService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ReportExporter exporter;
 
     ReorderService(ReorderQueries queries, ReorderFacts stock, UnitsSold sales, PurchaseOrderService orders,
-            SettingsFacade settings, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            SettingsFacade settings, PermissionChecker permissions, AuditRecorder audit, Clock clock,
+            ReportExporter exporter) {
         this.queries = queries;
         this.stock = stock;
         this.sales = sales;
@@ -74,6 +77,7 @@ public class ReorderService {
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
+        this.exporter = exporter;
     }
 
     public record ReorderBranch(UUID id, String name) {
@@ -95,6 +99,25 @@ public class ReorderService {
     }
 
     public record ShortBook(List<ShortBookEntry> items) {
+    }
+
+    /** The suggestions of one branch as a file (the reorder report); the same figures and permission as the screen. */
+    public long export(UUID wantedBranch, ReportExporter.Sink sink) {
+        permissions.require(VIEW);
+        List<ReorderRow> rows = suggestions(wantedBranch).rows();
+        return exporter.export(new ReportExporter.Export(VIEW, "reorder", "the reorder report",
+                List.of("Code", "Medicine", "On hand", "On order", "Reorder point", "Average daily sale",
+                        "Suggested quantity", "Supplier"),
+                () -> rows.size(),
+                (offset, limit) -> rows.stream().skip(offset).limit(limit).map(r -> {
+                    List<String> cells = new ArrayList<>();
+                    for (String v : new String[] { r.itemCode(), r.itemName(), r.onHand(), r.onOrder(),
+                            r.reorderPoint(), r.avgDailySale(), r.suggestedQty(), r.supplierName() }) {
+                        cells.add(v == null ? "" : v);
+                    }
+                    return (List<String>) cells;
+                }).toList(),
+                java.util.Map.of()), sink);
     }
 
     @Transactional(readOnly = true)
