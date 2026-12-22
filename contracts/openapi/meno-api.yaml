@@ -494,6 +494,9 @@ tags:
 - description: "A posted invoice with dispatch details, additional charges, the combined\
     \ distributor bill and the e-invoice."
   name: Wholesale invoice
+- description: "Financial years, starting the next one, closing a year that has ended\
+    \ and the carry-forward record."
+  name: Year closing
 - description: "Outlet requests for stock: raised by an outlet, put on a purchase\
     \ order or sent from a warehouse by head office."
   name: Indents
@@ -2900,6 +2903,7 @@ paths:
           - RATE_NOTE
           - PERIOD_LOCK
           - JOURNAL
+          - FINANCIAL_YEAR
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -3162,6 +3166,7 @@ paths:
           - RATE_NOTE
           - PERIOD_LOCK
           - JOURNAL
+          - FINANCIAL_YEAR
           - CHEQUE_BOUNCE
           - LICENSE
           - SUBSCRIPTION
@@ -39144,6 +39149,133 @@ paths:
       summary: Make the e-invoice (IRN and QR) of a posted invoice
       tags:
       - Wholesale invoice
+  /api/v1/year-closing/years:
+    get:
+      description: Needs accounting.yearclose.view.
+      operationId: listFinancialYears
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancialYears"
+          description: OK
+      summary: The financial years of every company with what blocks closing and the
+        closing record
+      tags:
+      - Year closing
+    post:
+      description: "Needs accounting.yearclose.manage. The day after the latest year\
+        \ ends, a year long; the earlier year's number series continue from 1. 409\
+        \ YEAR_START_TOO_EARLY."
+      operationId: startNextFinancialYear
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/YearStartRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearStarted"
+          description: OK
+      summary: Start the next financial year of a company
+      tags:
+      - Year closing
+  /api/v1/year-closing/years/{id}/close:
+    post:
+      description: "Needs accounting.yearclose.manage. If-Match = the year's version.\
+        \ After its last day, with the next year started and every earlier year closed;\
+        \ records the carry-forward, locks the year's dates (period lock) and marks\
+        \ it CLOSED. 409 YEAR_CLOSE_BLOCKED."
+      operationId: closeFinancialYear
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/YearCloseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearClosingDetail"
+          description: OK
+      summary: Close a financial year that has ended
+      tags:
+      - Year closing
+  /api/v1/year-closing/years/{id}/closing:
+    get:
+      description: Needs accounting.yearclose.view. 404 YEAR_CLOSING_NOT_FOUND when
+        the year was never closed.
+      operationId: getYearClosing
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearClosingDetail"
+          description: OK
+      summary: "What a closed year carried forward: ledger balances, the year's movement,\
+        \ net profit and stock"
+      tags:
+      - Year closing
+  /api/v1/year-closing/years/{id}/reopen:
+    post:
+      description: Needs accounting.yearclose.reopen. If-Match = the year's version.
+        Unlocks the year's dates; refused while the next year is closed (YEAR_NEXT_CLOSED).
+      operationId: reopenFinancialYear
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/YearReopenRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearClosingDetail"
+          description: OK
+      summary: "Reopen a closed financial year, with a reason"
+      tags:
+      - Year closing
 components:
   schemas:
     AcceptInvitationRequest:
@@ -48339,6 +48471,54 @@ components:
           type: string
         value:
           type: string
+    FinancialYear:
+      type: object
+      properties:
+        canClose:
+          type: boolean
+        canReopen:
+          type: boolean
+        closeBlocker:
+          type: string
+        closing:
+          $ref: "#/components/schemas/YearClosingSummary"
+        companyId:
+          type: string
+          format: uuid
+        companyName:
+          type: string
+        endDate:
+          type: string
+          format: date
+        ended:
+          type: boolean
+        hasNext:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        startDate:
+          type: string
+          format: date
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    FinancialYears:
+      type: object
+      properties:
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/YearCompany"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FinancialYear"
+        today:
+          type: string
+          format: date
     FindingList:
       type: object
       properties:
@@ -68035,6 +68215,118 @@ components:
         reason:
           type: string
         status:
+          type: string
+        value:
+          type: string
+    YearCloseRequest:
+      type: object
+      properties:
+        note:
+          type: string
+    YearClosingDetail:
+      type: object
+      properties:
+        ledgers:
+          type: array
+          items:
+            $ref: "#/components/schemas/YearLedgerLine"
+        stock:
+          type: array
+          items:
+            $ref: "#/components/schemas/YearStockLine"
+        stockLines:
+          type: integer
+          format: int64
+        year:
+          $ref: "#/components/schemas/FinancialYear"
+    YearClosingSummary:
+      type: object
+      properties:
+        closedAt:
+          type: string
+          format: date-time
+        expense:
+          type: string
+        id:
+          type: string
+          format: uuid
+        income:
+          type: string
+        ledgers:
+          type: integer
+          format: int32
+        netProfit:
+          type: string
+        note:
+          type: string
+        reopenReason:
+          type: string
+        reopenedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        stockValue:
+          type: string
+    YearCompany:
+      type: object
+      properties:
+        canStartNext:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        startNextBlocker:
+          type: string
+    YearLedgerLine:
+      type: object
+      properties:
+        balance:
+          type: string
+        kind:
+          type: string
+        ledgerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        side:
+          type: string
+        yearMovement:
+          type: string
+    YearReopenRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    YearStartRequest:
+      type: object
+      properties:
+        companyId:
+          type: string
+          format: uuid
+    YearStarted:
+      type: object
+      properties:
+        seriesCopied:
+          type: integer
+          format: int32
+        year:
+          $ref: "#/components/schemas/FinancialYear"
+    YearStockLine:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
           type: string
         value:
           type: string

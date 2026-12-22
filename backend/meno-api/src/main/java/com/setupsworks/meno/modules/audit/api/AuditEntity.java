@@ -116,6 +116,7 @@ public enum AuditEntity {
     RATE_NOTE("Rate-difference note"),
     PERIOD_LOCK("Period lock"),
     JOURNAL("Journal voucher"),
+    FINANCIAL_YEAR("Financial year"),
     CHEQUE_BOUNCE("Cheque bounce"),
     LICENSE("License"),
     SUBSCRIPTION("Subscription"),

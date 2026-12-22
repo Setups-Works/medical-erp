@@ -91,6 +91,18 @@ public class PeriodLockService implements PeriodLocks {
         });
     }
 
+    @Override
+    @Transactional
+    public UUID lockRange(UUID tenantId, UUID companyId, LocalDate from, LocalDate to, String note) {
+        return store.insert(tenantId, companyId, from, to, note, TenantContext.userId().orElse(null), clock.instant());
+    }
+
+    @Override
+    @Transactional
+    public void unlockRange(UUID tenantId, UUID lockId, String reason) {
+        store.find(tenantId, lockId, true).filter(l -> "LOCKED".equals(l.status())).ifPresent(l -> store.unlock(tenantId, lockId, reason, TenantContext.userId().orElse(null), clock.instant()));
+    }
+
     @Transactional(readOnly = true)
     public Locks list(UUID companyId, String status) {
         permissions.require(VIEW);
