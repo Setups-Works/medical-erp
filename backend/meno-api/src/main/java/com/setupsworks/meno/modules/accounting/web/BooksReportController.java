@@ -3,6 +3,7 @@ package com.setupsworks.meno.modules.accounting.web;
 import java.time.LocalDate;
 
 import com.setupsworks.meno.modules.accounting.service.BooksReportService;
+import com.setupsworks.meno.modules.accounting.service.FinalAccountsService;
 import com.setupsworks.meno.modules.accounting.service.BooksReportService.DayBook;
 import com.setupsworks.meno.modules.accounting.service.BooksReportService.MoneyBook;
 
@@ -27,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 class BooksReportController {
 
     private final BooksReportService service;
+    private final FinalAccountsService finalAccounts;
 
-    BooksReportController(BooksReportService service) {
+    BooksReportController(BooksReportService service, FinalAccountsService finalAccounts) {
         this.service = service;
+        this.finalAccounts = finalAccounts;
     }
 
     @Operation(operationId = "getCashBook", summary = "The cash book: every cash ledger's receipts and payments with a running balance",
@@ -58,5 +61,12 @@ class BooksReportController {
     DayBook day(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String type, @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.dayBook(from, to, type, page, size);
+    }
+
+    @Operation(operationId = "getFinalAccounts", summary = "Final accounts: trading account, profit and loss account, balance sheet and the group register for a period",
+            description = "Needs accounting.books.view. from defaults to the start of the Indian financial year of `to`, to to today (400 FINAL_ACCOUNTS_RANGE_INVALID / _TOO_LARGE). Stock comes from the stock movements at landed cost. Money is a decimal string.")
+    @GetMapping("/final-accounts")
+    FinalAccountsService.FinalAccounts finalAccounts(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return finalAccounts.get(from, to);
     }
 }

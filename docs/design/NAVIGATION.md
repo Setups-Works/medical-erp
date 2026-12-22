@@ -125,7 +125,7 @@ Rules:
 | Reports | Expiry Reports | /reports/expiry | B | RPT-05 |  |  | `inventory.stock.view` |
 | Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  | `reporting.profit.view` |
 | Reports | GST Reports | /reports/gst | B | GST-03, GST-04, GST-05, RPT-08 |  |  |  |
-| Reports | Financial Reports | /reports/financial | B | ACX-07, RPT-07 |  |  |  |
+| Reports | Financial Reports | /reports/financial | B | ACX-07, RPT-07 |  |  | `accounting.books.view` |
 | Reports | Exception Report | /reports/exceptions | B | RPT-18 |  |  | `reporting.exceptions.view` |
 | Reports | Group Register | /reports/groups | B | RPT-22 |  |  | `reporting.groups.view` |
 | Reports | Payment Behaviour | /reports/payment-behaviour | B | RPT-19 |  |  | `reporting.paybehaviour.view` |
