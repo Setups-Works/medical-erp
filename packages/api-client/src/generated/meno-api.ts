@@ -10284,6 +10284,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bill-wise sales register */
+        get: operations["bills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/sales/export/batches": {
         parameters: {
             query?: never;
@@ -10324,6 +10341,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales/export/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the bill-wise register (CSV) */
+        get: operations["exportBills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/sales/export/items": {
         parameters: {
             query?: never;
@@ -10344,6 +10378,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales/export/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the grouped sales register (CSV) */
+        get: operations["exportGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/export/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the sales-return register (CSV) */
+        get: operations["exportReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/export/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the POS shift register (CSV) */
+        get: operations["exportShifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/sales/items": {
         parameters: {
             query?: never;
@@ -10356,6 +10441,74 @@ export interface paths {
          * @description Posted invoices only (drafts and cancelled invoices are excluded), biggest taxable value first, then name. from / to are inclusive dates on the invoice date; q (2+ letters) matches the medicine name or code. taxable and total are sums of the lines' values (total includes GST).
          */
         get: operations["items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sales summed by day, month, customer, doctor, user or branch */
+        get: operations["groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sales-return register (posted credit notes) */
+        get: operations["returns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** POS register, counter shift by counter shift */
+        get: operations["shifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly sales, money collected and purchases */
+        get: operations["trends"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24874,6 +25027,76 @@ export interface components {
             headerLines?: string;
             terms?: string;
         };
+        SalesRegisterBillPage: {
+            items?: components["schemas"]["SalesRegisterBillRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesRegisterBillRow: {
+            branchName?: string;
+            customerName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            doctorName?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            paymentMode?: string;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+            userName?: string;
+        };
+        SalesRegisterGroupPage: {
+            items?: components["schemas"]["SalesRegisterGroupRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesRegisterGroupRow: {
+            /** Format: int64 */
+            bills?: number;
+            key?: string;
+            label?: string;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+        };
+        SalesRegisterShiftPage: {
+            items?: components["schemas"]["SalesRegisterShiftRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesRegisterShiftRow: {
+            /** Format: int64 */
+            bills?: number;
+            branchName?: string;
+            cashierName?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: date-time */
+            openedAt?: string;
+            /** Format: uuid */
+            shiftId?: string;
+            total?: string;
+        };
         SalesReportItemPage: {
             items?: components["schemas"]["SalesReportItemRow"][];
             /** Format: int32 */
@@ -25020,6 +25243,29 @@ export interface components {
             code?: string;
             label?: string;
         };
+        SalesReturnRegisterPage: {
+            items?: components["schemas"]["SalesReturnRegisterRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesReturnRegisterRow: {
+            branchName?: string;
+            customerName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            noteDate?: string;
+            noteNo?: string;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+        };
         SalesReturnSummary: {
             /** Format: uuid */
             branchId?: string;
@@ -25069,6 +25315,15 @@ export interface components {
             routeId?: string;
             /** Format: uuid */
             salesmanId?: string;
+        };
+        SalesTrend: {
+            months?: components["schemas"]["SalesTrendRow"][];
+        };
+        SalesTrendRow: {
+            collected?: string;
+            month?: string;
+            purchases?: string;
+            sales?: string;
         };
         Salt: {
             active?: boolean;
@@ -54002,6 +54257,33 @@ export interface operations {
             };
         };
     };
+    bills: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRegisterBillPage"];
+                };
+            };
+        };
+    };
     exportBatchSales: {
         parameters: {
             query?: {
@@ -54095,6 +54377,29 @@ export interface operations {
             };
         };
     };
+    exportBills: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     exportSalesItems: {
         parameters: {
             query?: {
@@ -54134,6 +54439,75 @@ export interface operations {
             };
             /** @description REPORTING_EXPORT_TOO_LARGE (narrow the filters) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportGroups: {
+        parameters: {
+            query: {
+                by: "DAY" | "MONTH" | "CUSTOMER" | "DOCTOR" | "USER" | "BRANCH";
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportReturns: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportShifts: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54182,6 +54556,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesReportItemPage"];
+                };
+            };
+        };
+    };
+    groups: {
+        parameters: {
+            query: {
+                by: "DAY" | "MONTH" | "CUSTOMER" | "DOCTOR" | "USER" | "BRANCH";
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRegisterGroupPage"];
+                };
+            };
+        };
+    };
+    returns: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnRegisterPage"];
+                };
+            };
+        };
+    };
+    shifts: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRegisterShiftPage"];
+                };
+            };
+        };
+    };
+    trends: {
+        parameters: {
+            query?: {
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTrend"];
                 };
             };
         };

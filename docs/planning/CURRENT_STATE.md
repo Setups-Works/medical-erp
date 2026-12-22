@@ -126,6 +126,10 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 
 | Pricing (discount caps, PRC-06) | partial | Existing category, party, customer-group and role settings feed `POST /api/v1/pricing/discount-policy/check` (V202612181400 adds nullable cap columns and `pricing.discount_caps_enabled=false`). The evaluator returns `approvalRequired`, but no POS sale-posting or approval workflow consumes it. Minimum-cap composition and approval behavior remain ⚠ pending Prakalya's sign-off (R-57). |
 
+## Sales report page (Hub #1500 / #1501)
+
+`/reports/sales` is built: day, month, bill, customer, doctor, user and branch registers, POS shift and sales-return registers, 12-month trends and CSV downloads (RPT-02, ANX-06, ANX-07).
+
 ## Known decisions pending
 
 - GSP/IRP provider for e-invoice (P5) — Jeeva compares providers, Nitheesh decides.
