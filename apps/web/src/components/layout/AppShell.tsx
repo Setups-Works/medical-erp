@@ -21,13 +21,14 @@ import { UserMenu } from "./UserMenu";
 export function ShellFrame({ menu, items, home, label, account, children }: { menu: NavGroup[]; items: readonly NavItemSpec[]; home: string; label: string; account: React.ReactNode; children: React.ReactNode }) {
   const active = locate(usePathname(), items);
   return (
-    <div className="flex min-h-dvh bg-paper">
+    // A [data-full-bleed] page (POS billing) gets the whole width and, on a counter PC, exactly the window's height.
+    <div className="flex min-h-dvh bg-paper lg:has-[[data-full-bleed]]:h-dvh">
       <Sidebar menu={menu} active={active} home={home} label={label} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <SupportBanner />
         <StatusBanner />
         <TopBar here={active} account={account} />
-        <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-6 pb-12 sm:px-6">
+        <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-6 pb-12 sm:px-6 has-[[data-full-bleed]]:flex has-[[data-full-bleed]]:min-h-0 has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:flex-col has-[[data-full-bleed]]:p-0!">
           {children}
         </main>
       </div>

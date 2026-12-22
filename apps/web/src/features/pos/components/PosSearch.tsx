@@ -2,148 +2,163 @@
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import type { PosBundle, PosItem } from "@meno/api-client";
-import { BarcodeInput, Badge, Button, Callout, formatDate, formatMoney } from "@meno/ui";
+import { BarcodeInput, Badge, Icon, Kbd, cn, formatMoney } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePosItems } from "../queries";
-import type { PosBatchRef } from "../cart";
+import { totalStock, type PosBatchRef } from "../cart";
+import { scheduleTint } from "../schedule";
 
-type Choice = { item: PosItem; batch: PosBatchRef };
+type Choice = { kind: "kit"; kit: PosBundle } | { kind: "item"; item: PosItem };
 
-/** Barcode-first search (POS-01, POS-02, POS-22): type or scan, arrow to a batch (earliest expiry first), Enter adds it. */
-export const PosSearch = forwardRef<HTMLInputElement, { branchId: string | undefined; onPick: (choice: Choice) => void; onPickBundle?: (bundle: PosBundle) => void }>(function PosSearch({ branchId, onPick, onPickBundle }, ref) {
+const COLUMNS = "grid grid-cols-[minmax(0,1fr)_56px_76px] items-center gap-3 px-3.5 sm:grid-cols-[minmax(0,1fr)_80px_64px_90px]";
+
+type Props = {
+  branchId: string | undefined;
+  onPick: (choice: { item: PosItem; batch: PosBatchRef }) => void;
+  onPickBundle: (bundle: PosBundle) => void;
+  /** An arrow key in the empty box: go to the bill's first (1) or last (-1) line. */
+  onIntoLines: (by: 1 | -1) => void;
+};
+
+/** Barcode-first search (POS-01, POS-02, POS-22): type or scan, arrow to a medicine, Enter adds its first-expiry batch. */
+export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch({ branchId, onPick, onPickBundle, onIntoLines }, ref) {
   // The scanner field is uncontrolled (packages/ui BarcodeInput); `text` only follows it for the search.
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current!, []);
-  const clearInput = () => {
-    if (input.current) input.current.value = "";
-  };
   const [text, setText] = useState("");
   const [index, setIndex] = useState(0);
   const [scanned, setScanned] = useState("");
   const debounced = useDebouncedValue(text, 120);
-  const q = scanned || debounced;
+  const q = scanned || (text.trim() ? debounced : "");
   const results = usePosItems(branchId, q);
-  const items = q.trim().length >= 2 ? (results.data?.items ?? []) : [];
-  const bundles = q.trim().length >= 2 && onPickBundle ? (results.data?.bundles ?? []) : [];
-  const choices: Choice[] = items.flatMap((item) => (item.batches ?? []).map((batch) => ({ item, batch })));
-  const active = Math.min(index, Math.max(0, choices.length - 1));
+  const searching = q.trim().length >= 2;
+  const items = searching ? (results.data?.items ?? []) : [];
+  const kits = searching ? (results.data?.bundles ?? []) : [];
+  const choices: Choice[] = [...kits.map((kit) => ({ kind: "kit" as const, kit })), ...items.map((item) => ({ kind: "item" as const, item }))];
+  // Enter on a typed name adds the first medicine, not a kit that happens to match.
+  const active = Math.min(index < 0 ? (items.length ? kits.length : 0) : index, Math.max(0, choices.length - 1));
 
-  const pick = (choice: Choice) => {
-    onPick(choice);
-    clearInput();
+  const reset = () => {
+    if (input.current) input.current.value = "";
     setText("");
     setScanned("");
-    setIndex(0);
+    setIndex(-1);
+  };
+  const sellable = (c: Choice) => (c.kind === "kit" ? Boolean(c.kit.sellable) : (c.item.batches ?? []).length > 0);
+  const pick = (c: Choice | undefined) => {
+    if (!c || !sellable(c)) return;
+    if (c.kind === "kit") onPickBundle(c.kit);
+    else onPick({ item: c.item, batch: c.item.batches![0]! });
+    reset();
+    input.current?.focus();
   };
 
   // A scan adds the earliest-expiry batch of the one medicine with that barcode as soon as the search answers.
   if (scanned && results.data && !results.isFetching && !results.isPlaceholderData) {
-    const hit = choices.find((c) => c.item.barcodeMatch);
+    const hit = choices.find((c) => c.kind === "item" && c.item.barcodeMatch && sellable(c));
     if (hit) queueMicrotask(() => pick(hit));
   }
 
+  const open = searching && (results.isError || results.data !== undefined);
   return (
-    <div className="flex flex-col gap-2">
-      <BarcodeInput
-        ref={input}
-        autoFocus
-        aria-label="Search medicine or scan barcode (F2)"
-        placeholder="Scan, or type a name, salt or manufacturer (F2)"
-        data-testid="pos-search"
-        onChange={(e) => {
-          setText(e.currentTarget.value);
-          setScanned("");
-          setIndex(0);
-        }}
-        onScan={(code) => {
-          setText("");
-          setScanned(code);
-        }}
-        onSubmitText={() => choices[active] && pick(choices[active])}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            setIndex(Math.min(Math.max(active + (e.key === "ArrowDown" ? 1 : -1), 0), Math.max(0, choices.length - 1)));
-          } else if (e.key === "Escape") {
-            clearInput();
-            setText("");
+    <div className="relative border-b border-line px-4 py-2.5 sm:px-5">
+      <div className="relative">
+        <Icon name="scan" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-3" />
+        <BarcodeInput
+          ref={input}
+          autoFocus
+          className="h-[42px] rounded-tile pr-12 pl-10 text-[15px] pointer-coarse:h-[42px]"
+          aria-label="Search medicine or scan barcode (F2)"
+          placeholder="Scan barcode or type medicine, salt or company"
+          data-testid="pos-search"
+          onChange={(e) => {
+            setText(e.currentTarget.value);
             setScanned("");
-          }
-        }}
-      />
-      {results.isError && <Callout tone="critical">{problemMessage(results.error, "Couldn't search. Try again.")}</Callout>}
-      {q.trim().length >= 2 && results.data && items.length === 0 && bundles.length === 0 && (
-        <p className="text-[13px] text-ink-3" role="status" data-testid="pos-no-results">
-          No medicine matches &ldquo;{q}&rdquo;. <a className="font-medium text-ink underline underline-offset-2" href="/masters/items/new/">Add it</a>.
-        </p>
-      )}
-      {bundles.length > 0 && (
-        <ul className="rounded-panel border border-line bg-raised" aria-label="Matching kits" data-testid="pos-kits">
-          {bundles.map((b) => (
-            <li key={b.id} className="border-b border-line last:border-b-0">
-              <Button
-                variant="ghost"
-                disabled={!b.sellable}
-                data-testid="pos-kit"
-                onClick={() => {
-                  onPickBundle?.(b);
-                  clearInput();
-                  setText("");
-                  setScanned("");
-                  setIndex(0);
-                }}
-                className="h-auto min-h-9 w-full flex-wrap justify-start gap-x-3 rounded-none px-3 py-2 text-left text-[13px] whitespace-normal"
-              >
-                <Badge tint="blue">Kit</Badge>
-                <span className="font-medium text-ink">{b.name}</span>
-                <span className="text-ink-3">{(b.parts ?? []).map((p) => `${p.qty} × ${p.item?.name ?? ""}`).join(", ")}</span>
-                {!b.sellable && <span className="text-[12.5px] text-critical">Not enough stock of every item here.</span>}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {items.length > 0 && (
-        <ul className="max-h-72 overflow-y-auto rounded-panel border border-line bg-raised" aria-label="Matching medicines and batches" data-testid="pos-results">
-          {items.map((item) => (
-            <li key={item.id} className="border-b border-line last:border-b-0">
-              <p className="flex flex-wrap items-center gap-2 px-3 pt-2 text-[13px]">
-                <span className="font-medium text-ink">{item.name}</span>
-                <span className="text-ink-3">{[item.packLabel, item.manufacturerName, item.composition].filter(Boolean).join(" · ")}</span>
-                {item.schedule && <Badge tint="slate">{item.schedule}</Badge>}
-                {item.discontinued && <Badge tint="amber">Discontinued</Badge>}
-                {!item.gstRate && <Badge tint="red">No GST rate</Badge>}
-              </p>
-              {(item.batches ?? []).length === 0 ? (
-                <p className="px-3 pb-2 text-[12.5px] text-ink-3">Out of stock here.</p>
-              ) : (
-                <div className="flex flex-col pb-1">
-                  {(item.batches ?? []).map((batch, batchIndex) => {
-                    const i = choices.findIndex((c) => c.batch.id === batch.id);
-                    return (
-                      <Button
-                        variant="ghost"
-                        key={batch.id}
-                        aria-current={i === active}
-                        data-testid="pos-batch"
-                        onClick={() => pick({ item, batch })}
-                        className={`h-auto min-h-8 w-full flex-wrap justify-start gap-x-4 rounded-none px-3 py-1 text-left text-[12.5px] whitespace-normal ${i === active ? "bg-hover" : ""}`}
-                      >
-                        <span className="font-mono text-ink">{batch.batchNo}</span>
-                        <span className="text-ink-3">Exp {batch.expiryDate ? formatDate(batch.expiryDate) : "—"}</span>
-                        <span className="text-ink-3">Stock <span className="font-mono">{batch.onHandQty}</span></span>
-                        <span className="ml-auto font-mono tabular-nums text-ink">{formatMoney(batch.rate)}</span>
-                        {batchIndex === 0 && <Badge tint="green">First expiry</Badge>}
-                      </Button>
-                    );
-                  })}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+            setIndex(-1);
+          }}
+          onScan={(code) => {
+            setText("");
+            setScanned(code);
+          }}
+          onSubmitText={() => pick(choices[active])}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              if (e.altKey) return;
+              e.preventDefault();
+              const by = e.key === "ArrowDown" ? 1 : -1;
+              if (choices.length > 0) setIndex((active + by + choices.length) % choices.length);
+              else if (!e.currentTarget.value) onIntoLines(by);
+            } else if (e.key === "Escape") reset();
+          }}
+        />
+        <Kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 sm:inline-flex">F2</Kbd>
+      </div>
+      {open && (
+        <div className="absolute inset-x-4 top-[56px] z-20 max-h-[min(420px,60dvh)] overflow-y-auto rounded-tile bg-raised shadow-pop sm:inset-x-5" data-testid="pos-results">
+          {results.isError ? (
+            <p role="alert" className="px-3.5 py-3 text-[13px] text-critical">{problemMessage(results.error, "Couldn't search. Try again.")}</p>
+          ) : choices.length === 0 ? (
+            <p className="px-3.5 py-3 text-[13px] text-ink-3" role="status" data-testid="pos-no-results">
+              No medicine matches &ldquo;{q}&rdquo;. Try the salt name, or <a className="font-medium text-ink underline underline-offset-2" href="/masters/items/new/">add it</a>.
+            </p>
+          ) : (
+            <>
+              <div aria-hidden className={cn(COLUMNS, "border-b border-line py-2 text-[11.5px] text-ink-3")}>
+                <span>Medicine</span><span className="text-right">Stock</span><span className="hidden text-right sm:block">Schedule</span><span className="text-right">MRP</span>
+              </div>
+              <ul aria-label="Matching medicines">
+                {choices.map((c, i) => (
+                  <li key={c.kind === "kit" ? c.kit.id : c.item.id} className="border-b border-line last:border-b-0">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-current={i === active}
+                      disabled={!sellable(c)}
+                      ref={(el) => { if (i === active && index >= 0) el?.scrollIntoView({ block: "nearest" }); }}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pick(c)}
+                      className={cn(COLUMNS, "w-full py-2 text-left text-[13.5px] hover:bg-hover disabled:cursor-default", i === active && "bg-accent-wash hover:bg-accent-wash")}
+                      data-testid={c.kind === "kit" ? "pos-kit" : "pos-result"}
+                    >
+                      {c.kind === "kit" ? <KitRow kit={c.kit} /> : <ItemRow item={c.item} />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       )}
     </div>
   );
 });
+
+function KitRow({ kit }: { kit: PosBundle }) {
+  return (
+    <span className="col-span-full min-w-0">
+      <span className="flex items-center gap-1.5 text-ink"><Badge tint="blue">Kit</Badge>{kit.name}</span>
+      <small className="block truncate text-[12px] text-ink-3">{(kit.parts ?? []).map((p) => `${p.qty} × ${p.item?.name ?? ""}`).join(", ")}</small>
+      {!kit.sellable && <small className="block text-[12px] text-critical">Not enough stock of every item here.</small>}
+    </span>
+  );
+}
+
+function ItemRow({ item }: { item: PosItem }) {
+  const first = item.batches?.[0];
+  return (
+    <>
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-1.5 text-ink">
+          {item.name}
+          {item.discontinued && <Badge tint="amber">Discontinued</Badge>}
+          {!item.gstRate && <Badge tint="red">No GST rate</Badge>}
+        </span>
+        <small className="block truncate text-[12px] text-ink-3">{[item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ")}</small>
+      </span>
+      <span className="text-right tabular-nums text-ink-3">{first ? totalStock(item) : "None"}</span>
+      <span className="hidden text-right sm:block">{item.schedule ? <Badge tint={scheduleTint(item.schedule)}>{item.schedule}</Badge> : "—"}</span>
+      <span className="text-right tabular-nums text-ink">{first ? formatMoney(first.mrp) : "—"}</span>
+    </>
+  );
+}

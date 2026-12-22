@@ -7,11 +7,12 @@ export const HELD_HREF = "/sales/pos/held/";
 export const HELD_PAGE_SIZE = 25;
 export const UNNAMED_BILL = "Unnamed bill";
 export const WALK_IN = "Walk-in customer";
-/** Said under the list and in the drawer: what a held bill is and is not (POS-09; stock reservation is INV-17, P5). */
-export const HELD_NOT_BUILT = "A held bill reserves no stock, and its prices and tax are worked out at the counter when the bill is resumed.";
+/** Said under the list and in the drawer: what a held bill is (POS-09; it keeps its stock aside, INV-17). */
+export const HELD_NOTE = "A held bill keeps its stock aside until it is recalled or discarded, and its prices and tax are worked out at the counter when the bill is recalled.";
 export const HELD_EMPTY = "No suspended bills. A bill held at the counter shows up here.";
-export const RESUME_LABEL = "Resume at the counter";
-export const RESUME_FALLBACK_REASON = "Resuming a held bill needs the POS billing screen, which is not built yet.";
+export const RESUME_LABEL = "Recall at the counter";
+/** Opens the counter with its held bills listed (F7); recalling there takes the bill off this list. */
+export const RESUME_HREF = "/sales/pos/?recall=1";
 
 export type HeldStatusChoice = "HELD" | "DISCARDED" | "ALL";
 export const STATUS_OPTIONS: { value: HeldStatusChoice; label: string }[] = [

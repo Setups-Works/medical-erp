@@ -1,4 +1,4 @@
-import type { PosBillRequest, PosItem } from "@meno/api-client";
+import type { HeldBillDetail, HeldBillHoldRequest, HeldBillLine, PosBillRequest, PosItem } from "@meno/api-client";
 
 export type PosBatchRef = NonNullable<PosItem["batches"]>[number];
 
@@ -48,4 +48,73 @@ export function billBody(branchId: string | undefined, lines: CartLine[], billDi
       fefoReason: needsFefoReason(l) ? l.fefoReason.trim() : undefined,
     })),
   };
+}
+
+/** Quantities have at most 4 decimals: whole ten-thousandths, so nothing is added up in floating point. */
+const SCALE = 10_000n;
+const scaled = (value: string | undefined) => {
+  const [whole = "0", fraction = ""] = (value ?? "0").split(".");
+  return BigInt(whole || "0") * SCALE + BigInt((fraction + "0000").slice(0, 4));
+};
+const unscaled = (value: bigint) => {
+  const fraction = String(value % SCALE).padStart(4, "0").replace(/0+$/, "");
+  return `${value / SCALE}${fraction ? `.${fraction}` : ""}`;
+};
+const divide = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);
+
+/** The stock of all batches of a medicine, as decimal text. */
+export const totalStock = (item: PosItem) => unscaled((item.batches ?? []).reduce((sum, b) => sum + scaled(b.onHandQty), 0n));
+
+/** What the line takes from its batch, in packs: a held bill has no loose quantity, so 5 of a strip of 10 is 0.5. */
+export const packsOf = (line: CartLine) =>
+  line.loose ? unscaled(divide(scaled(line.qty) * SCALE, scaled(line.item.unitsPerPack))) : unscaled(scaled(line.qty));
+
+export const overStock = (line: CartLine) => validQty(line) && scaled(packsOf(line)) > scaled(line.batch.onHandQty);
+
+/** The next (or earlier) batch of the line's medicine, wrapping round. */
+export function nextBatch(line: CartLine, by: 1 | -1): PosBatchRef {
+  const all = line.item.batches ?? [];
+  const at = all.findIndex((b) => b.id === line.batch.id);
+  return all[(at + by + all.length) % all.length] ?? line.batch;
+}
+
+/** What a held bill can't store (bill discount, prescription) goes in its notes, so the counter is told at recall. */
+export function holdRequest(branchId: string | undefined, lines: CartLine[], customer: { id: string; name: string }, notes: string): HeldBillHoldRequest | null {
+  if (lines.length === 0 || lines.some((l) => !validQty(l) || !validPct(l.discountPct))) return null;
+  return {
+    branchId,
+    partyId: customer.id || undefined,
+    customerName: customer.id ? undefined : customer.name.trim() || undefined,
+    notes: notes || undefined,
+    lines: lines.map((l) => ({ itemId: l.item.id!, batchId: l.batch.id!, qty: packsOf(l), mrp: l.batch.mrp, rate: l.batch.rate, discountPct: l.discountPct || undefined })),
+  };
+}
+
+/** A held line on today's stock and price: its own batch if it is still on the shelf, else the first to expire. */
+export function heldToCart(held: HeldBillLine, item: PosItem | undefined, looseSale: boolean): CartLine | null {
+  const batch = item?.batches?.find((b) => b.id === held.batchId) ?? item?.batches?.[0];
+  if (!item || !batch) return null;
+  const packs = scaled(held.qty);
+  const loose = packs % SCALE !== 0n && looseSale && canSellLoose(item);
+  return {
+    key: crypto.randomUUID(),
+    item,
+    batch,
+    qty: loose ? String(divide(packs * scaled(item.unitsPerPack), SCALE * SCALE)) : unscaled(packs),
+    loose,
+    discountPct: held.discountPct && scaled(held.discountPct) > 0n ? held.discountPct : "",
+    fefoReason: "",
+  };
+}
+
+/** What the person must know after a recall: another batch was taken, free quantity is not billed here, and the notes. */
+export function recallNotes(bill: HeldBillDetail, lines: CartLine[]): string[] {
+  const held = bill.lines ?? [];
+  const moved = lines.filter((l) => held.some((h) => h.itemId === l.item.id && h.batchId) && !held.some((h) => h.batchId === l.batch.id)).map((l) => l.item.name ?? "");
+  const free = held.filter((h) => scaled(h.freeQty) > 0n).map((h) => h.itemName ?? "");
+  return [
+    ...(moved.length ? [`Now on another batch: ${moved.join(", ")}.`] : []),
+    ...(free.length ? [`Free quantity was not brought back: ${free.join(", ")}.`] : []),
+    ...(bill.notes ? [bill.notes] : []),
+  ];
 }
