@@ -50696,6 +50696,8 @@ components:
       properties:
         available:
           type: boolean
+        url:
+          type: string
     HelpLanguageView:
       type: object
       properties:
