@@ -110,6 +110,7 @@ Rules:
 | Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  |  |
 | CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, SEC-17 |  |  | `compliance.prescription.view` |
 | CRM & Engagement | Customer History | /crm/customers | B | CRM-01 |  |  | `party.customer.view` |
+| CRM & Engagement | Stock Requests | /crm/stock-requests | R | CRM-11 |  |  | `crm.stockrequest.view` |
 | CRM & Engagement | Reminders | /crm/reminders | B | PTY-09, ACC-09 |  |  |  |
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  |  |
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  |  |

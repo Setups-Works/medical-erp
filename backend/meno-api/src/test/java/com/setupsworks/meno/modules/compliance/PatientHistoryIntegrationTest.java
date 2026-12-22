@@ -50,6 +50,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class PatientHistoryIntegrationTest {
 
     private static final String BASE = "/api/v1/customers/";
+    private static final String PATH = "/api/v1/customers/{customerId}/prescription-history";
     private static final String JSON = MediaType.APPLICATION_JSON_VALUE;
 
     @Autowired
@@ -77,7 +78,7 @@ class PatientHistoryIntegrationTest {
         UUID i2 = invoice(owner, books, second, customer, "INV/2", "2026-12-02", "POSTED", "10", null);
         UUID rx1 = capture(owner, books.branch(), i1, "RX-1", "2026-12-01");
         UUID rx2 = capture(owner, second, i2, "RX-2", "2026-12-02");
-        String url = BASE + customer + "/prescription-history";
+        String url = PATH.replace("{customerId}", customer.toString());
 
         // No consent on record: closed, nothing listed, nothing logged.
         call(get(url + "?purpose=DISPENSING"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.consentRecorded").value(false)).andExpect(jsonPath("$.items.length()").value(0));

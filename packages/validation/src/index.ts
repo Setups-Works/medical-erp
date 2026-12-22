@@ -35,6 +35,7 @@ export * from "./periodLock";
 export * from "./journal";
 export * from "./yearClosing";
 export * from "./destruction";
+export * from "./stockRequest";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";
