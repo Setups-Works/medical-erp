@@ -22,6 +22,7 @@ Rules:
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` | `compliance.prescription.link` |
 | Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` | `sales.order.view` |
+| Sales | Counter Closing | /sales/counter-closing | R | POS-14 |  |  | `sales.shift.view` |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  | `sales.quotation.view` |
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  | `sales.challan.view` |
 | Sales | Discount Approvals | /sales/approvals | B | POS-21, PLT-19 |  |  | `approval.request.view` |

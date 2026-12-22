@@ -389,6 +389,13 @@ export const keys = {
   reallocation: {
     list: (from: string, reason: string) => ["reallocation", from, reason] as const,
   },
+  cashShifts: {
+    all: ["cash-shifts"] as const,
+    options: ["cash-shifts", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["cash-shifts", "list", filter, page] as const,
+    current: (branchId: string) => ["cash-shifts", "current", branchId] as const,
+    detail: (id: string) => ["cash-shifts", "detail", id] as const,
+  },
   quotations: {
     all: ["quotations"] as const,
     options: ["quotations", "options"] as const,
