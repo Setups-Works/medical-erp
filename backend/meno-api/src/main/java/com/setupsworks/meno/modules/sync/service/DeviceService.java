@@ -129,6 +129,19 @@ public class DeviceService {
         return new DeviceStatus(device.getId(), device.getStatus() == Device.Status.ACTIVE);
     }
 
+    /** SEC-02: the public half of the key the computer holds; the private half never leaves it. */
+    @Transactional
+    public void registerKey(UUID id, String publicKey) {
+        permissions.require(MANAGE);
+        Device device = devices.findByIdAndTenantId(id, TenantContext.requireTenantId()).orElseThrow(DeviceService::notFound);
+        if (OfflineSignature.publicKey(publicKey) == null) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SYNC_DEVICE_KEY_INVALID",
+                    "That is not an Ed25519 public key.");
+        }
+        device.registerKey(publicKey, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DEVICE, id, "Signing key registered"));
+    }
+
     @Transactional
     public DeviceView register(NewDevice c) {
         permissions.require(MANAGE);

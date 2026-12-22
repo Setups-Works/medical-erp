@@ -14355,6 +14355,7 @@ export const builtHandlers = [
     const user = db.get().users.find((u) => u.id === db.get().sessionUserId);
     return user ? signIn(user) : problem(401, "AUTH_REFRESH_INVALID", "Session expired. Please sign in again.");
   }),
+  http.get(`${API}/pos/offline-bills`, () => HttpResponse.json({ items: [] })),
   http.get(`${API}/auth/sessions`, () => HttpResponse.json({ items: mockSessions })),
   http.delete(`${API}/auth/sessions/:id`, ({ params }) => {
     const i = mockSessions.findIndex((s) => s.id === params.id);

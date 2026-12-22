@@ -21,6 +21,13 @@ contextBridge.exposeInMainWorld("meno", {
     get: (): Promise<{ id: string; name: string } | null> => ipcRenderer.invoke("meno:device-get"),
     set: (record: { id: string; name: string }): Promise<boolean> => ipcRenderer.invoke("meno:device-set", { id: record.id, name: record.name }),
     wipe: (): Promise<boolean> => ipcRenderer.invoke("meno:device-wipe"),
+    publicKey: (): Promise<string | null> => ipcRenderer.invoke("meno:device-public-key"),
+  },
+  /** Bills that could not reach the server (SEC-02): signed and kept encrypted until the server answers. */
+  offline: {
+    add: (bill: { key: string; payload: string }): Promise<boolean> => ipcRenderer.invoke("meno:offline-add", { key: bill.key, payload: bill.payload }),
+    pending: (): Promise<{ deviceId: string; key: string; issuedAt: string; payload: string; signature: string }[]> => ipcRenderer.invoke("meno:offline-pending"),
+    remove: (key: string): Promise<boolean> => ipcRenderer.invoke("meno:offline-remove", key),
   },
   /** Idle lock (SEC-09): the computer sat idle, or its screen was locked. Returns an unsubscribe function. */
   onIdleLock(handler: () => void): () => void {

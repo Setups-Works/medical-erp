@@ -831,3 +831,6 @@ export type ReplacementPage = S["ReplacementPage"];
 export type ReplacementDetail = S["ReplacementDetail"];
 export type ReplacementReturnLine = S["ReplacementReturnLine"];
 export type ReplacementInvoiceOption = S["ReplacementInvoiceOption"];
+export type OfflineBill = S["OfflineBill"];
+export type OfflineBillList = S["OfflineBillList"];
+export type SignInSession = S["SignInSession"];

@@ -57,6 +57,25 @@ public class Device {
     @Column(name = "updated_by")
     private UUID updatedBy;
 
+    @jakarta.persistence.Column(name = "public_key")
+    private String publicKey;
+
+    @jakarta.persistence.Column(name = "key_registered_at")
+    private Instant keyRegisteredAt;
+
+    public String getPublicKey() {
+        return publicKey;
+    }
+
+    public void registerKey(String key, Instant now) {
+        this.publicKey = key;
+        this.keyRegisteredAt = now;
+    }
+
+    public void synced(Instant now) {
+        this.lastSyncAt = now;
+    }
+
     @Version
     private long version;
 

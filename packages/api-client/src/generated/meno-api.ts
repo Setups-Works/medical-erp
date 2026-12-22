@@ -8566,6 +8566,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/offline-bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Offline bills by status */
+        get: operations["listOfflineBills"];
+        put?: never;
+        /**
+         * Send one bill made offline
+         * @description payload is the POS bill request as the exact JSON text the device signed. Replays return the same result.
+         */
+        post: operations["sendOfflineBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/offline-bills/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a quarantined bill aside for good, saying why */
+        post: operations["dismissOfflineBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/offline-bills/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a quarantined bill after review
+         * @description Never for a failed signature.
+         */
+        post: operations["retryOfflineBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/options": {
         parameters: {
             query?: never;
@@ -13486,6 +13544,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/devices/{id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register the computer's signing key
+         * @description Base64 X.509 Ed25519 public key; replaces the earlier one.
+         */
+        put: operations["registerDeviceKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/devices/{id}/status": {
         parameters: {
             query?: never;
@@ -17768,6 +17846,9 @@ export interface components {
             /** Format: uuid */
             counterId?: string;
         };
+        DeviceKeyRequest: {
+            publicKey: string;
+        };
         DeviceOptions: {
             branches?: components["schemas"]["DeviceBranchOption"][];
             /** Format: int32 */
@@ -21150,6 +21231,38 @@ export interface components {
             /** Format: int32 */
             padding: number;
             prefix: string;
+        };
+        OfflineBill: {
+            /** Format: uuid */
+            deviceId?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            reasonCode?: string;
+            reasonText?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            resolution?: string;
+            retryable?: boolean;
+            status?: string;
+        };
+        OfflineBillDismiss: {
+            resolution: string;
+        };
+        OfflineBillList: {
+            items?: components["schemas"]["OfflineBill"][];
+        };
+        OfflineBillSend: {
+            /** Format: uuid */
+            deviceId: string;
+            /** Format: date-time */
+            issuedAt: string;
+            /** Format: uuid */
+            key: string;
+            payload: string;
+            signature: string;
         };
         OpeningBalanceCheck: {
             anyRecorded?: boolean;
@@ -50334,6 +50447,109 @@ export interface operations {
             };
         };
     };
+    listOfflineBills: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, at most 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBillList"];
+                };
+            };
+        };
+    };
+    sendOfflineBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfflineBillSend"];
+            };
+        };
+        responses: {
+            /** @description POSTED, or QUARANTINED with the reason */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+        };
+    };
+    dismissOfflineBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfflineBillDismiss"];
+            };
+        };
+        responses: {
+            /** @description Dismissed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+        };
+    };
+    retryOfflineBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+            /** @description SYNC_OFFLINE_BILL_* or the rule the bill still breaks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+        };
+    };
     posOptions: {
         parameters: {
             query?: never;
@@ -63053,6 +63269,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeviceView"];
                 };
+            };
+        };
+    };
+    registerDeviceKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SYNC_DEVICE_KEY_INVALID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
