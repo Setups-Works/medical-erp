@@ -1,11 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { isApiError } from "@meno/api-client";
 import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, Textarea } from "@meno/ui";
 import { CHALLAN_DEFAULT_REASON_MAX, cancelChallanFormFor, deliverChallanForm, dispatchChallanFormFor, lrChallanFormFor } from "@meno/validation";
+import { usePartyTransport } from "@/features/party/groupQueries";
 import { useDocumentMasters } from "@/features/sales/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCancelChallan, useDeliverChallan, useDispatchChallan, useUpdateChallanLr } from "../queries";
@@ -53,6 +54,13 @@ function ActionForm({ action, reasonMax, onClose, onDone }: { action: ChallanAct
     resolver: zodResolver(schema as never) as never,
     defaultValues: { transporterId: NONE, vehicleNo: "", lrNo: challan.lrNo ?? "", lrDate: challan.lrDate ?? "", receivedBy: "", reason: "" },
   });
+  // PTY-26: the customer's default transporter is offered when dispatching (only if the business switched the setting on
+  // and the transporter is still active). It is a suggestion: the person can change or clear it.
+  const defaults = usePartyTransport(kind === "dispatch" ? (challan.customerId ?? "") : "");
+  const suggested = defaults.data?.enabled && defaults.data.transporterActive ? defaults.data.transporterId : undefined;
+  useEffect(() => {
+    if (suggested && !form.formState.dirtyFields.transporterId) form.setValue("transporterId", suggested);
+  }, [suggested, form]);
   const [formError, setFormError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const { errors, isSubmitting } = form.formState;
