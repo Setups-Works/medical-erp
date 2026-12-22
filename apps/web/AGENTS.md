@@ -354,3 +354,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Counter closing (POS-14)
 `/sales/counter-closing` is `features/cashshift/components/CounterClosingScreen.tsx`: the counter's open shift (live bills, sales, per tender, expected cash) or an "Open the shift" float form; "Count the cash and close" opens a denomination count with the total, expected and difference live (paise as BigInt, never floats) and a note when it doesn't match; earlier shifts open as the day-end report (Print). Zod `packages/validation/src/cashShift.ts`. Mock switch `meno.mock.shifts` = `error`.
+
+## Cash register (POS-14)
+`/sales/cash-register` is `features/cashshift/components/CashRegisterScreen.tsx`: the open (or a picked earlier) shift's figures (the shared `Figures`) and its transactions from `GET /sales/cash-shifts/{id}/transactions`, with a link to Counter closing for people who can open / close.

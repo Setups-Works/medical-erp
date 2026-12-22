@@ -24088,6 +24088,52 @@ paths:
       summary: Close a shift with the cash counted by denomination
       tags:
       - Counter closing
+  /api/v1/sales/cash-shifts/{id}/transactions:
+    get:
+      description: "Needs sales.shift.view. For an open shift the window runs to now.\
+        \ cash = the bill total less what was paid by UPI, card, wallet or credit."
+      operationId: listCashShiftTransactions
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftTransactionPage"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashShiftTransactionPage"
+          description: SALES_SHIFT_NOT_FOUND
+      summary: "The counter transactions of a shift: bills posted while it was open,\
+        \ newest first"
+      tags:
+      - Counter closing
   /api/v1/sales/held-bills:
     get:
       description: "Newest first. status = HELD (default), DISCARDED or ALL; branchId;\
@@ -35054,6 +35100,44 @@ components:
           type: string
         tender:
           type: string
+    CashShiftTransaction:
+      type: object
+      properties:
+        cash:
+          type: string
+        customerName:
+          type: string
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        paymentLabel:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        total:
+          type: string
+    CashShiftTransactionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashShiftTransaction"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     Category:
       type: object
       properties:

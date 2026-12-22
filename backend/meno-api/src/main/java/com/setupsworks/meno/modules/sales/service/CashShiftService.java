@@ -160,6 +160,28 @@ public class CashShiftService {
         return store.findOpen(tenantId, branchId).map(h -> report(tenantId, h)).orElse(null);
     }
 
+    @Schema(name = "CashShiftTransaction")
+    public record TransactionLine(UUID invoiceId, String docNo, Instant postedAt, String customerName, String total, String cash, String paymentLabel) {
+    }
+
+    @Schema(name = "CashShiftTransactionPage")
+    public record TransactionPage(List<TransactionLine> items, int page, int size, long totalItems, int totalPages) {
+    }
+
+    /** The counter transactions of a shift: the bills posted at the branch while it was open (live for an open shift), newest first. */
+    @Transactional(readOnly = true)
+    public TransactionPage transactions(UUID id, int page, int size) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        Header h = find(tenantId, id, false);
+        Instant to = h.closedAt();
+        long total = store.transactionCount(tenantId, h.branchId(), h.openedAt(), to);
+        long offset = (long) page * size;
+        List<TransactionLine> rows = offset >= total ? List.of() : store.transactions(tenantId, h.branchId(), h.openedAt(), to, (int) offset, size).stream()
+                .map(t -> new TransactionLine(t.id(), t.docNo(), t.postedAt(), t.customerName(), money(t.total()), money(t.cash()), t.paymentLabel())).toList();
+        return new TransactionPage(rows, page, size, total, (int) ((total + size - 1) / size));
+    }
+
     @Transactional
     public Report open(UUID branchId, String floatText, UUID idempotencyKey) {
         permissions.require(MANAGE);

@@ -9374,6 +9374,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/cash-shifts/{id}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The counter transactions of a shift: bills posted while it was open, newest first
+         * @description Needs sales.shift.view. For an open shift the window runs to now. cash = the bill total less what was paid by UPI, card, wallet or credit.
+         */
+        get: operations["listCashShiftTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/held-bills": {
         parameters: {
             query?: never;
@@ -13410,6 +13430,28 @@ export interface components {
             amount?: string;
             label?: string;
             tender?: string;
+        };
+        CashShiftTransaction: {
+            cash?: string;
+            customerName?: string;
+            docNo?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            paymentLabel?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            total?: string;
+        };
+        CashShiftTransactionPage: {
+            items?: components["schemas"]["CashShiftTransaction"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         Category: {
             active?: boolean;
@@ -48731,6 +48773,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashShiftReport"];
+                };
+            };
+        };
+    };
+    listCashShiftTransactions: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashShiftTransactionPage"];
+                };
+            };
+            /** @description SALES_SHIFT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashShiftTransactionPage"];
                 };
             };
         };

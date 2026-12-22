@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
@@ -77,6 +78,7 @@ class CashShiftIntegrationTest {
         return JsonPath.read(send(o.bearer(), "/api/v1/pos/bills", body, UUID.randomUUID()).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
     }
 
+    @SuppressWarnings("unchecked")
     @Test
     void aShiftOpensCountsTheDrawerByDenominationAndFreezesTheDayEndReport() throws Exception {
         SignedUp o = CrossTenantSupport.signUp(mvc, "shiftowna", "pos-terms");
@@ -119,6 +121,10 @@ class CashShiftIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED")).andExpect(jsonPath("$.live").value(false)).andExpect(jsonPath("$.countedCash").value("1350.00")).andExpect(jsonPath("$.expectedCash").value("1348.00"))
                 .andExpect(jsonPath("$.variance").value("2.00")).andExpect(jsonPath("$.counts.length()").value(3)).andExpect(jsonPath("$.counts[0].denomination").value(500)).andReturn().getResponse().getContentAsString();
         assertThat((String) JsonPath.read(closed, "$.closeNote")).startsWith("Two rupees over");
+        // The counter transactions of the shift: the two bills inside it, newest first, with the cash each kept.
+        String tx = get(o.bearer(), SH + "/" + id + "/transactions").andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(2)).andReturn().getResponse().getContentAsString();
+        assertThat((List<String>) JsonPath.read(tx, "$.items[*].cash")).containsExactly("124.00", "224.00");
+        assertThat((List<String>) JsonPath.read(tx, "$.items[*].total")).containsExactly("224.00", "224.00");
         // Closed: final, and a later bill does not change the frozen report.
         bill(o, shop, "[{\"tender\":\"CASH\",\"amount\":\"224\"}]");
         get(o.bearer(), SH + "/" + id).andExpect(jsonPath("$.bills").value(2)).andExpect(jsonPath("$.expectedCash").value("1348.00"));
@@ -144,8 +150,14 @@ class CashShiftIntegrationTest {
         get(other.bearer(), SH + "/" + id).andExpect(status().isNotFound());
         mvc.perform(post(SH + "/" + id + "/close").header("Authorization", other.bearer()).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content("{\"counts\":[]}")).andExpect(status().isNotFound());
         send(other.bearer(), SH, "{\"branchId\":\"%s\",\"openingFloat\":\"1\"}".formatted(shop.branch()), null).andExpect(status().is4xxClientError());
+        get(other.bearer(), SH + "/" + id + "/transactions").andExpect(status().isNotFound());
+        // The accountant may look (the cash register page) but not open or close.
         String viewer = staff(o, "ACCOUNTANT");
-        get(viewer, SH).andExpect(status().isForbidden());
+        get(viewer, SH).andExpect(status().isOk());
+        get(viewer, SH + "/" + id + "/transactions").andExpect(status().isNotFound()); // this accountant works at no branch
+        mvc.perform(post(SH).header("Authorization", viewer).contentType(MediaType.APPLICATION_JSON).content("{\"branchId\":\"%s\",\"openingFloat\":\"1\"}".formatted(shop.branch()))).andExpect(status().isForbidden());
+        String operator = staff(o, "PHARMACIST");
+        get(operator, SH).andExpect(status().isForbidden());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(SH)).andExpect(status().isUnauthorized());
     }
 

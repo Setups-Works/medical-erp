@@ -36,3 +36,7 @@ export function useCloseShift() {
     onSettled: reload,
   });
 }
+
+/** The bills posted while a shift was open, newest first (live for an open shift). */
+export const useShiftTransactions = (id: string, page: number) =>
+  useQuery({ queryKey: keys.cashShifts.transactions(id, page), queryFn: () => api.get("/api/v1/sales/cash-shifts/{id}/transactions", { params: { id }, query: { page, size: SHIFT_PAGE_SIZE } }), enabled: Boolean(id), placeholderData: keepPreviousData, refetchInterval: 60_000 });
