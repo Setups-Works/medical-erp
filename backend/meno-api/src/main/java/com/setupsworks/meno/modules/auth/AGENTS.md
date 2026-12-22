@@ -37,3 +37,7 @@ AUTH_RESET_TOKEN_INVALID (410, expired or used reset link), AUTH_INVALID_CREDENT
 3. Rate limit login and reset endpoints.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Login history (ADM-05, `/admin/login-history`, Hub BE #1530 / FE #1531)
+- No endpoint of its own: history is `GET /api/v1/audit-events?action=SIGN_IN|SIGN_OUT_ALL` (`audit.log.view`), sessions are `GET/DELETE /api/v1/auth/sessions`.
+- Failed sign-ins are not in the audit log (no tenant is known for them); they raise a security signal only.

@@ -16,6 +16,17 @@ export function useEndSession() {
   });
 }
 
+/** Signs every session but this one out. Stops at the first failure; the list then shows what is left. */
+export function useEndOtherSessions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      for (const id of ids) await api.delete("/api/v1/auth/sessions/{id}", { params: { id } });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.signInSessions }),
+  });
+}
+
 /** The registration this desktop app remembers; null in a browser or when not linked. */
 export const useThisDevice = () => useQuery({ queryKey: keys.thisDevice, queryFn: async () => (await deviceBridge()?.device.get()) ?? null });
 
