@@ -35871,6 +35871,8 @@ components:
           format: uuid
         branchName:
           type: string
+        cashRefunds:
+          type: string
         cashSales:
           type: string
         closeNote:

@@ -4982,7 +4982,7 @@ const shiftMoney = (p: bigint) => `${p < 0n ? "-" : ""}${(p < 0n ? -p : p) / 100
 const shiftReport = (m: MockShift) => {
   const expected = shiftMoney(shiftPaise(m.openingFloat) + SHIFT_CASH);
   return { id: m.id, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", status: m.status, openedAt: m.openedAt, closedAt: m.closedAt, openingFloat: m.openingFloat, bills: 2, salesTotal: "448.00", tenders: [{ tender: "CASH", label: "Cash", amount: "348.00" }, { tender: "UPI", label: "UPI", amount: "100.00" }],
-    cashSales: "348.00", expectedCash: expected, countedCash: m.countedCash, variance: m.variance, closeNote: m.closeNote, counts: m.counts, live: m.status === "OPEN", version: m.version };
+    cashSales: "348.00", expectedCash: expected, countedCash: m.countedCash, variance: m.variance, closeNote: m.closeNote, counts: m.counts, cashRefunds: "0.00", live: m.status === "OPEN", version: m.version };
 };
 const shiftHandlers = [
   http.get(`${API}/sales/cash-shifts/options`, withAuth(({ user }) => {

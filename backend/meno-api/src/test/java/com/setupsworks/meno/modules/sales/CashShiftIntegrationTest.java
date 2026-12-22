@@ -101,6 +101,13 @@ class CashShiftIntegrationTest {
         bill(o, shop, "[{\"tender\":\"UPI\",\"amount\":\"100\"},{\"tender\":\"CASH\",\"amount\":\"124\"}]");
         get(o.bearer(), SH + "/" + id).andExpect(jsonPath("$.live").value(true)).andExpect(jsonPath("$.bills").value(2)).andExpect(jsonPath("$.salesTotal").value("448.00")).andExpect(jsonPath("$.cashSales").value("348.00"))
                 .andExpect(jsonPath("$.expectedCash").value("1348.00")).andExpect(jsonPath("$.tenders[?(@.tender=='UPI')].amount").value("100.00"));
+        // A posted credit note settled as REFUND is cash paid out: 48.00 less expected cash (a note adjusted against outstanding is not).
+        for (String[] n : new String[][] { { "REFUND", "48.00", "CN/1" }, { "ADJUST_OUTSTANDING", "30.00", "CN/2" } }) {
+            TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("""
+                    insert into sales_credit_note (id, tenant_id, branch_id, fy_id, credit_note_no, note_date, settle_mode, status, taxable_total, grand_total, posted_at, created_at, updated_at)
+                    values (?, ?, ?, ?, ?, current_date, ?, 'POSTED', ?::numeric, ?::numeric, now(), now(), now())""", UUID.randomUUID(), o.tenantId(), shop.branch(), shop.fy(), n[2], n[0], n[1], n[1]));
+        }
+        get(o.bearer(), SH + "/" + id).andExpect(jsonPath("$.cashRefunds").value("48.00")).andExpect(jsonPath("$.expectedCash").value("1300.00"));
 
         // Closing: validation first.
         String close = SH + "/" + id + "/close";
@@ -113,21 +120,21 @@ class CashShiftIntegrationTest {
                 .andExpect(jsonPath("$.code").value("SALES_SHIFT_COUNT_INVALID"));
         mvc.perform(post(close).header("Authorization", o.bearer()).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content("{\"counts\":[{\"denomination\":500,\"count\":1},{\"denomination\":500,\"count\":1}]}")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("SALES_SHIFT_DENOMINATION_DUPLICATE"));
-        // Counted 1350 against 1348: a difference of 2 needs a note.
+        // Counted 1350 against 1300: a difference of 50 needs a note.
         mvc.perform(post(close).header("Authorization", o.bearer()).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(ok.formatted(""))).andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("SALES_SHIFT_VARIANCE_NOTE_REQUIRED"));
         assertThat(one(o, "select count(*) from cash_shift where status = 'CLOSED'", Long.class)).isEqualTo(0);
-        String closed = mvc.perform(post(close).header("Authorization", o.bearer()).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(ok.formatted(",\"note\":\"Two rupees over, a coin from yesterday\"")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED")).andExpect(jsonPath("$.live").value(false)).andExpect(jsonPath("$.countedCash").value("1350.00")).andExpect(jsonPath("$.expectedCash").value("1348.00"))
-                .andExpect(jsonPath("$.variance").value("2.00")).andExpect(jsonPath("$.counts.length()").value(3)).andExpect(jsonPath("$.counts[0].denomination").value(500)).andReturn().getResponse().getContentAsString();
-        assertThat((String) JsonPath.read(closed, "$.closeNote")).startsWith("Two rupees over");
+        String closed = mvc.perform(post(close).header("Authorization", o.bearer()).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(ok.formatted(",\"note\":\"Fifty rupees over, a float top-up left in the till\"")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED")).andExpect(jsonPath("$.live").value(false)).andExpect(jsonPath("$.countedCash").value("1350.00")).andExpect(jsonPath("$.expectedCash").value("1300.00")).andExpect(jsonPath("$.cashRefunds").value("48.00"))
+                .andExpect(jsonPath("$.variance").value("50.00")).andExpect(jsonPath("$.counts.length()").value(3)).andExpect(jsonPath("$.counts[0].denomination").value(500)).andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(closed, "$.closeNote")).startsWith("Fifty rupees over");
         // The counter transactions of the shift: the two bills inside it, newest first, with the cash each kept.
         String tx = get(o.bearer(), SH + "/" + id + "/transactions").andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(2)).andReturn().getResponse().getContentAsString();
         assertThat((List<String>) JsonPath.read(tx, "$.items[*].cash")).containsExactly("124.00", "224.00");
         assertThat((List<String>) JsonPath.read(tx, "$.items[*].total")).containsExactly("224.00", "224.00");
         // Closed: final, and a later bill does not change the frozen report.
         bill(o, shop, "[{\"tender\":\"CASH\",\"amount\":\"224\"}]");
-        get(o.bearer(), SH + "/" + id).andExpect(jsonPath("$.bills").value(2)).andExpect(jsonPath("$.expectedCash").value("1348.00"));
+        get(o.bearer(), SH + "/" + id).andExpect(jsonPath("$.bills").value(2)).andExpect(jsonPath("$.expectedCash").value("1300.00"));
         mvc.perform(post(close).header("Authorization", o.bearer()).header("If-Match", "\"1\"").contentType(MediaType.APPLICATION_JSON).content(ok.formatted(""))).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_SHIFT_NOT_OPEN"));
         get(o.bearer(), SH + "?status=CLOSED").andExpect(jsonPath("$.totalItems").value(1));
         get(o.bearer(), SH + "?status=OPEN").andExpect(jsonPath("$.totalItems").value(0));
