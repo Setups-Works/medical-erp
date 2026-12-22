@@ -190,3 +190,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - The limit is the table `eway_threshold`, never a constant. Seller GSTIN / address / PIN / state, the buyer's address / PIN / state and an HSN on every line are required before a bill is prepared; an unregistered buyer is exported as `URP`. `EwayRules.validityDays` is indicative only (1 day per 200 km, ODC per 20 km): the portal decides the real validity. MENO never generates or cancels on the portal (R-69).
 
 The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 / GST-06, Hub BE #1492 / FE #1493) is this same screen (same route, feature and API): nothing more to build. Together with the e-invoice page (WHS-06) it covers GST-06; MENO prepares and exports the data and never files on the portal (R-69).
+
+## Tenant health probe (PLT-40, Hub BE #1504)
+- `QueueHealthProbes` (EInvoiceQueue, EwayQueue) / `SalesHealthStore` answer the EINVOICE_QUEUE and EWAY_QUEUE checks of the tenant health page (`platform::api` `TenantHealthProbe`): pending e-invoices (only when `einvoice.enabled`) and PREPARED e-way bills, aged by the oldest. `sales` now also depends on `platform::api`.

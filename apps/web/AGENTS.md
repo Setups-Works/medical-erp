@@ -398,3 +398,13 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Ledger groups (ACX-14)
 `/finance/account-groups` is `features/finance/components/LedgerGroupsScreen.tsx`: the group tree from `GET /accounting/chart` (depth-first by `parentId`), nature badge, System / Yours, ledger counts, search and nature filter; "Add sub-group" and "Rename" reuse `NameForm` of the onboarding `ChartSection` (`PUT /ledger-groups/{id}`, `POST /ledger-groups`). System groups can be renamed (ACX-11) but never removed (trigger `protect_system_account`); there is no move or delete of a group of your own.
+
+## Posting rules (ACX-17)
+`/finance/posting-rules` is `features/finance/components/PostingRulesScreen.tsx`: per event the parts of the voucher with the ledger in force (Default / Yours), coming rules (removable) and history; "Change" opens a sheet (ledger of an allowed kind, start day today or later; Zod in `packages/validation/src/postingRules.ts`). Needs `accounting.posting.view`; changing needs `accounting.posting.manage`.
+
+## Cash book, bank book, day book (ACC-06)
+`/finance/ledger` (`GeneralLedgerScreen`) has four views (`?book=cash|bank|day`): the ledger statement (printable), `MoneyBookView` (cash and bank) and `DayBookView`; each entry or voucher opens `VoucherSheet`.
+
+`/finance/cash-book` (`?book=BANK` for the bank book) and `/finance/day-book` are their own routes (nav entry "Cash & Bank", `G B`) over the same `MoneyBookView` and `DayBookView`.
+## Cheque management (ACC-16)
+`/finance/cheques` is `features/cheques/components/ChequeManagementScreen.tsx` with three tabs: the register (`ChequeRegisterTab`: figures, filters, Print / Cleared / Cancel per row), the cheque books (`ChequeBooksTab`, `ChequeBookSheet`: leaves, "Write a cheque" with one Idempotency-Key per form, void) and the leaf formats (`ChequeFormatsTab`). `ChequePrintSheet` places the date, payee, amount in words and figures and the crossing at the format's mm positions and prints through the browser on a leaf-sized `@page`. Zod in `packages/validation/src/cheques.ts`.

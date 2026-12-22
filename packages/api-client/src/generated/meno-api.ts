@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/api/v1/accounting/bank-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The bank book: every bank ledger's receipts and payments with a running balance
+         * @description Needs accounting.books.view. Ledgers under the Bank accounts group. Same period rules as the cash book.
+         */
+        get: operations["getBankBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/cash-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cash book: every cash ledger's receipts and payments with a running balance
+         * @description Needs accounting.books.view. Ledgers under the Cash-in-hand group. From defaults to the first of the month of To, To to today; at most ten years; up to 2000 entries (truncated says when more were left out).
+         */
+        get: operations["getCashBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/cash-entries": {
         parameters: {
             query?: never;
@@ -54,6 +94,26 @@ export interface paths {
          * @description Creates the default chart first if it is missing.
          */
         get: operations["chart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/day-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The day book: every voucher in a period
+         * @description Needs accounting.books.view. Oldest first; type narrows to one voucher type; `types` lists the types the business has; totalAmount is the sum of the filtered vouchers.
+         */
+        get: operations["getDayBook"];
         put?: never;
         post?: never;
         delete?: never;
@@ -305,6 +365,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/posting-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every document event with the ledger each part posts to today, the coming rules and the history
+         * @description Needs accounting.posting.view. `ledgers` is the list of system ledgers a rule may name; each role says which kinds it allows.
+         */
+        get: operations["listPostingRules"];
+        put?: never;
+        /**
+         * From a date on, post this part of the document to another ledger
+         * @description Needs accounting.posting.manage. The date is today or later (at most a year ahead); posted vouchers never change. One rule per part and start day.
+         */
+        post: operations["addPostingRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/posting-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a coming rule of your own
+         * @description Needs accounting.posting.manage. Only a rule that has not started; a started one is history.
+         */
+        delete: operations["removePostingRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/trial-balance": {
         parameters: {
             query?: never;
@@ -371,6 +475,26 @@ export interface paths {
         };
         /** Filter lists: the tenant's people and the areas of the product */
         get: operations["activityOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The health of the business
+         * @description Needs tenancy.health.view. Read only; nothing here changes data.
+         */
+        get: operations["health"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1721,6 +1845,254 @@ export interface paths {
          * @description Same rules as approve. Nothing is changed. The reason (up to 200 characters) is optional.
          */
         post: operations["reject_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cheque books with the leaves left in each
+         * @description Needs payment.cheque.view. status ACTIVE, CLOSED or ALL (default).
+         */
+        get: operations["listChequeBooks"];
+        put?: never;
+        /**
+         * Add a cheque book (a run of leaf numbers) for a bank account
+         * @description Needs payment.cheque.manage. 1 to meno.payment.cheque.max-leaves (200) leaves; the numbers may not overlap another book of the same account. 400 CHEQUE_BOOK_BANK_REQUIRED / BANK_INVALID / FORMAT_INVALID / RANGE_INVALID; 409 CHEQUE_BOOK_RANGE_TAKEN.
+         */
+        post: operations["addChequeBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-books/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One cheque book with every leaf, its print layout
+         * @description Needs payment.cheque.view. ETag = the version.
+         */
+        get: operations["getChequeBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-books/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a cheque book
+         * @description Needs payment.cheque.manage. If-Match = the version. A closed book issues no more leaves; nothing is deleted.
+         */
+        post: operations["closeChequeBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-books/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write a cheque on the next unused leaf (or the named one)
+         * @description Needs payment.cheque.manage. Idempotency-Key: repeating with the same key returns the same cheque (200). Payee up to 100 characters; amount above 0, 2 decimals; date today up to 365 days ahead; an optional supplier payment it settles (one cheque per payment). 409 CHEQUE_BOOK_FULL / CHEQUE_BOOK_CLOSED / CHEQUE_PAYMENT_LINKED; 422 CHEQUE_LEAF_UNAVAILABLE.
+         */
+        post: operations["issueCheque"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business's cheque print layouts
+         * @description Needs payment.cheque.view. A person with payment.cheque.manage gets the platform's starting layouts as their own on the first call.
+         */
+        get: operations["listChequeFormats"];
+        put?: never;
+        /**
+         * Add a cheque print layout (measures in mm)
+         * @description Needs payment.cheque.manage. 400 CHEQUE_FORMAT_NAME_INVALID, CHEQUE_FORMAT_SIZE_INVALID, CHEQUE_FORMAT_DATE_INVALID; 409 CHEQUE_FORMAT_NAME_TAKEN.
+         */
+        post: operations["addChequeFormat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-formats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a layout or switch it off
+         * @description Needs payment.cheque.manage. If-Match = the version.
+         */
+        put: operations["updateChequeFormat"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-leaves/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an issued cheque, with a reason
+         * @description Needs payment.cheque.manage. If-Match = the version. The leaf keeps its number; it is never reused.
+         */
+        post: operations["cancelCheque"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-leaves/{id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an issued cheque cleared
+         * @description Needs payment.cheque.manage. If-Match = the version. 409 CHEQUE_LEAF_STATE.
+         */
+        post: operations["clearCheque"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-leaves/{id}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a cheque leaf needs to be printed: the cheque, the layout and the account holder
+         * @description Needs payment.cheque.view. Only an issued or cleared cheque.
+         */
+        get: operations["getChequePrint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-leaves/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void an unused leaf (spoiled or lost), with a reason
+         * @description Needs payment.cheque.manage. If-Match = the version.
+         */
+        post: operations["voidChequeLeaf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheque-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Limits and choices for cheque forms
+         * @description Needs payment.cheque.view.
+         */
+        get: operations["getChequeOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cheques": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The issued-cheque register
+         * @description Needs payment.cheque.view. Every leaf that is not unused (issued, cleared, cancelled, void), newest cheque date first; status ISSUED, CLEARED, CANCELLED, VOID or ALL; bookId; q matches payee, number or note (2+ letters); date range on the cheque date. The counts and the outstanding amount (issued, not yet cleared) cover every cheque, not just the page.
+         */
+        get: operations["chequeRegister"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3892,7 +4264,7 @@ export interface paths {
          * The portal's bulk-upload file (JSON) for prepared bills
          * @description ids = 1 to 50 bill ids. A file for the person to upload on the e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage.
          */
-        get: operations["export"];
+        get: operations["export_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9790,6 +10162,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/profit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Margin on landed cost by bill, medicine or category */
+        get: operations["profit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the profit report (CSV) */
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buy and sell rate and quantity differences by medicine */
+        get: operations["rates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit/rates/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the rate and quantity differences (CSV) */
+        get: operations["exportRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/purchase": {
         parameters: {
             query?: never;
@@ -9990,6 +10430,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bill-wise sales register */
+        get: operations["bills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/sales/export/batches": {
         parameters: {
             query?: never;
@@ -10030,6 +10487,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales/export/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the bill-wise register (CSV) */
+        get: operations["exportBills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/sales/export/items": {
         parameters: {
             query?: never;
@@ -10050,6 +10524,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales/export/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the grouped sales register (CSV) */
+        get: operations["exportGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/export/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the sales-return register (CSV) */
+        get: operations["exportReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/export/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the POS shift register (CSV) */
+        get: operations["exportShifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/sales/items": {
         parameters: {
             query?: never;
@@ -10062,6 +10587,74 @@ export interface paths {
          * @description Posted invoices only (drafts and cancelled invoices are excluded), biggest taxable value first, then name. from / to are inclusive dates on the invoice date; q (2+ letters) matches the medicine name or code. taxable and total are sums of the lines' values (total includes GST).
          */
         get: operations["items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sales summed by day, month, customer, doctor, user or branch */
+        get: operations["groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sales-return register (posted credit notes) */
+        get: operations["returns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** POS register, counter shift by counter shift */
+        get: operations["shifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly sales, money collected and purchases */
+        get: operations["trends"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15135,6 +15728,161 @@ export interface components {
             nextStep?: string;
             steps?: components["schemas"]["StepStatus"][];
         };
+        ChequeBook: {
+            accountLast4?: string;
+            /** Format: uuid */
+            bankAccountId?: string;
+            bankName?: string;
+            /** Format: int64 */
+            cancelled?: number;
+            /** Format: int64 */
+            cleared?: number;
+            /** Format: uuid */
+            formatId?: string;
+            formatName?: string;
+            fromNo?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            issued?: number;
+            /** Format: int32 */
+            leaves?: number;
+            nextLeaf?: string;
+            status?: string;
+            toNo?: string;
+            /** Format: int64 */
+            unused?: number;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            voided?: number;
+        };
+        ChequeBookDetail: {
+            book?: components["schemas"]["ChequeBook"];
+            format?: components["schemas"]["ChequeFormat"];
+            leaves?: components["schemas"]["ChequeLeaf"][];
+        };
+        ChequeBookRequest: {
+            /** Format: uuid */
+            bankAccountId?: string;
+            /** Format: uuid */
+            formatId?: string;
+            /** Format: int32 */
+            fromNo?: number;
+            /** Format: int32 */
+            toNo?: number;
+        };
+        ChequeFormat: {
+            active?: boolean;
+            amountX?: string;
+            amountY?: string;
+            crossingX?: string;
+            crossingY?: string;
+            dateFormat?: string;
+            dateX?: string;
+            dateY?: string;
+            heightMm?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            payeeX?: string;
+            payeeY?: string;
+            /** Format: int64 */
+            version?: number;
+            widthMm?: string;
+            wordsX?: string;
+            wordsY?: string;
+        };
+        ChequeFormatRequest: {
+            active?: boolean;
+            amountX?: string;
+            amountY?: string;
+            crossingX?: string;
+            crossingY?: string;
+            dateFormat?: string;
+            dateX?: string;
+            dateY?: string;
+            heightMm?: string;
+            name?: string;
+            payeeX?: string;
+            payeeY?: string;
+            widthMm?: string;
+            wordsX?: string;
+            wordsY?: string;
+        };
+        ChequeIssueRequest: {
+            amount?: string;
+            /** Format: date */
+            chequeDate?: string;
+            /** Format: int32 */
+            leafNo?: number;
+            memo?: string;
+            payee?: string;
+            /** Format: uuid */
+            supplierPaymentId?: string;
+        };
+        ChequeLeaf: {
+            accountLast4?: string;
+            amount?: string;
+            bankName?: string;
+            /** Format: uuid */
+            bookId?: string;
+            /** Format: date */
+            chequeDate?: string;
+            /** Format: date-time */
+            clearedAt?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            memo?: string;
+            number?: string;
+            payee?: string;
+            reason?: string;
+            status?: string;
+            /** Format: uuid */
+            supplierPaymentId?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ChequeOptions: {
+            dateFormats?: string[];
+            maxAmount?: string;
+            /** Format: int32 */
+            maxLeaves?: number;
+            /** Format: int32 */
+            maxPostDatedDays?: number;
+            /** Format: int32 */
+            payeeMax?: number;
+            /** Format: int32 */
+            reasonMax?: number;
+        };
+        ChequePrint: {
+            format?: components["schemas"]["ChequeFormat"];
+            holderName?: string;
+            leaf?: components["schemas"]["ChequeLeaf"];
+        };
+        ChequeReasonRequest: {
+            reason?: string;
+        };
+        ChequeRegister: {
+            /** Format: int64 */
+            cancelled?: number;
+            /** Format: int64 */
+            cleared?: number;
+            /** Format: int64 */
+            issued?: number;
+            items?: components["schemas"]["ChequeLeaf"][];
+            outstandingAmount?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         Choice: {
             active?: boolean;
             /** Format: uuid */
@@ -16745,6 +17493,35 @@ export interface components {
         };
         DataPathRequest: {
             path: string;
+        };
+        DayBookPage: {
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["DayBookRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            totalAmount?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            types?: string[];
+        };
+        DayBookRow: {
+            /** Format: date */
+            date?: string;
+            /** Format: uuid */
+            id?: string;
+            narration?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            sourceType?: string;
+            total?: string;
+            voucherType?: string;
         };
         DebitNoteDetail: {
             /** Format: uuid */
@@ -18404,6 +19181,30 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        HealthCheckView: {
+            code?: string;
+            /** Format: int64 */
+            count?: number;
+            detail?: string;
+            fix?: components["schemas"]["HealthFix"];
+            hint?: string;
+            items?: components["schemas"]["HealthItem"][];
+            /** Format: date-time */
+            oldestAt?: string;
+            /** @enum {string} */
+            status?: "OK" | "WARNING" | "CRITICAL" | "NOT_APPLICABLE" | "UNKNOWN";
+            title?: string;
+        };
+        HealthFix: {
+            label?: string;
+            path?: string;
+        };
+        HealthItem: {
+            label?: string;
+            note?: string;
+            /** Format: date-time */
+            since?: string;
+        };
         HealthRequest: {
             abhaNumber?: string;
             allergies?: string;
@@ -20032,6 +20833,38 @@ export interface components {
             item?: components["schemas"]["ItemDetail"];
             /** Format: uuid */
             mergedId?: string;
+        };
+        MoneyBook: {
+            closing?: components["schemas"]["Balance"];
+            entries?: components["schemas"]["MoneyBookEntry"][];
+            /** Format: date */
+            from?: string;
+            kind?: string;
+            ledgers?: string[];
+            opening?: components["schemas"]["Balance"];
+            /** Format: date */
+            to?: string;
+            totalPayments?: string;
+            totalReceipts?: string;
+            truncated?: boolean;
+        };
+        MoneyBookEntry: {
+            /** Format: int32 */
+            counterCount?: number;
+            counterName?: string;
+            /** Format: date */
+            date?: string;
+            ledgerName?: string;
+            narration?: string;
+            payment?: string;
+            receipt?: string;
+            running?: components["schemas"]["Balance"];
+            /** Format: uuid */
+            sourceId?: string;
+            sourceType?: string;
+            /** Format: uuid */
+            voucherId?: string;
+            voucherType?: string;
         };
         MovementEntry: {
             /** Format: uuid */
@@ -21811,6 +22644,47 @@ export interface components {
             subTotal?: string;
             taxable?: string;
         };
+        PostingRuleEvent: {
+            event?: string;
+            label?: string;
+            note?: string;
+            roles?: components["schemas"]["PostingRuleRole"][];
+        };
+        PostingRuleLedger: {
+            code?: string;
+            kind?: string;
+            name?: string;
+        };
+        PostingRuleRequest: {
+            /** Format: date */
+            effectiveFrom?: string;
+            event?: string;
+            ledgerCode?: string;
+            role?: string;
+        };
+        PostingRuleRole: {
+            allowedKinds?: string[];
+            current?: components["schemas"]["PostingRuleStep"];
+            history?: components["schemas"]["PostingRuleStep"][];
+            label?: string;
+            role?: string;
+            upcoming?: components["schemas"]["PostingRuleStep"][];
+        };
+        PostingRuleStep: {
+            /** Format: date */
+            effectiveFrom?: string;
+            /** Format: uuid */
+            id?: string;
+            ledgerCode?: string;
+            ledgerName?: string;
+            own?: boolean;
+        };
+        PostingRules: {
+            events?: components["schemas"]["PostingRuleEvent"][];
+            ledgers?: components["schemas"]["PostingRuleLedger"][];
+            /** Format: date */
+            today?: string;
+        };
         PracticeSessionView: {
             /** Format: date-time */
             endedAt?: string;
@@ -22118,6 +22992,30 @@ export interface components {
         ProfileChoice: {
             code?: string;
             label?: string;
+        };
+        ProfitPage: {
+            items?: components["schemas"]["ProfitRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ProfitRow: {
+            cost?: string;
+            /** Format: date */
+            date?: string;
+            key?: string;
+            label?: string;
+            margin?: string;
+            marginPct?: string;
+            qty?: string;
+            taxable?: string;
+            /** Format: int64 */
+            uncostedLines?: number;
         };
         PurchaseDashboard: {
             tiles?: components["schemas"]["PurchaseTile"][];
@@ -22752,6 +23650,29 @@ export interface components {
             openOrderCount?: number;
             stockQty?: string;
             stockValue?: string;
+        };
+        RateDifferencePage: {
+            items?: components["schemas"]["RateDifferenceRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        RateDifferenceRow: {
+            boughtQty?: string;
+            buyRate?: string;
+            buyRateDrift?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            qtyDifference?: string;
+            rateDifference?: string;
+            sellRate?: string;
+            soldQty?: string;
         };
         Readiness: {
             checks?: components["schemas"]["Check"][];
@@ -24378,6 +25299,76 @@ export interface components {
             headerLines?: string;
             terms?: string;
         };
+        SalesRegisterBillPage: {
+            items?: components["schemas"]["SalesRegisterBillRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesRegisterBillRow: {
+            branchName?: string;
+            customerName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            doctorName?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            paymentMode?: string;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+            userName?: string;
+        };
+        SalesRegisterGroupPage: {
+            items?: components["schemas"]["SalesRegisterGroupRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesRegisterGroupRow: {
+            /** Format: int64 */
+            bills?: number;
+            key?: string;
+            label?: string;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+        };
+        SalesRegisterShiftPage: {
+            items?: components["schemas"]["SalesRegisterShiftRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesRegisterShiftRow: {
+            /** Format: int64 */
+            bills?: number;
+            branchName?: string;
+            cashierName?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: date-time */
+            openedAt?: string;
+            /** Format: uuid */
+            shiftId?: string;
+            total?: string;
+        };
         SalesReportItemPage: {
             items?: components["schemas"]["SalesReportItemRow"][];
             /** Format: int32 */
@@ -24524,6 +25515,29 @@ export interface components {
             code?: string;
             label?: string;
         };
+        SalesReturnRegisterPage: {
+            items?: components["schemas"]["SalesReturnRegisterRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesReturnRegisterRow: {
+            branchName?: string;
+            customerName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            noteDate?: string;
+            noteNo?: string;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+        };
         SalesReturnSummary: {
             /** Format: uuid */
             branchId?: string;
@@ -24573,6 +25587,15 @@ export interface components {
             routeId?: string;
             /** Format: uuid */
             salesmanId?: string;
+        };
+        SalesTrend: {
+            months?: components["schemas"]["SalesTrendRow"][];
+        };
+        SalesTrendRow: {
+            collected?: string;
+            month?: string;
+            purchases?: string;
+            sales?: string;
         };
         Salt: {
             active?: boolean;
@@ -26712,6 +27735,13 @@ export interface components {
             recentJobs?: components["schemas"]["RecentJobView"][];
             templates?: components["schemas"]["TemplateView"][];
         };
+        TenantHealthReport: {
+            /** Format: date-time */
+            checkedAt?: string;
+            checks?: components["schemas"]["HealthCheckView"][];
+            /** @enum {string} */
+            overall?: "OK" | "WARNING" | "CRITICAL" | "NOT_APPLICABLE" | "UNKNOWN";
+        };
         TenantList: {
             items?: components["schemas"]["PlatformTenant"][];
         };
@@ -27205,6 +28235,70 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getBankBook: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyBook"];
+                };
+            };
+            /** @description ACCOUNTING_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyBook"];
+                };
+            };
+        };
+    };
+    getCashBook: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyBook"];
+                };
+            };
+            /** @description ACCOUNTING_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyBook"];
+                };
+            };
+        };
+    };
     listCashEntries: {
         parameters: {
             query: {
@@ -27311,6 +28405,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Chart"];
+                };
+            };
+        };
+    };
+    getDayBook: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                type?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayBookPage"];
+                };
+            };
+            /** @description ACCOUNTING_RANGE_INVALID, ACCOUNTING_VOUCHER_TYPE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayBookPage"];
                 };
             };
         };
@@ -27800,6 +28929,108 @@ export interface operations {
             };
         };
     };
+    listPostingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRules"];
+                };
+            };
+        };
+    };
+    addPostingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostingRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; the new list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRules"];
+                };
+            };
+            /** @description ACCOUNTING_POSTING_ROLE_INVALID, ACCOUNTING_POSTING_LEDGER_INVALID, ACCOUNTING_POSTING_LEDGER_KIND, ACCOUNTING_POSTING_DATE_PAST, ACCOUNTING_POSTING_DATE_FAR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRules"];
+                };
+            };
+            /** @description ACCOUNTING_POSTING_DATE_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRules"];
+                };
+            };
+        };
+    };
+    removePostingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed; the new list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRules"];
+                };
+            };
+            /** @description ACCOUNTING_POSTING_RULE_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRules"];
+                };
+            };
+            /** @description ACCOUNTING_POSTING_RULE_STARTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRules"];
+                };
+            };
+        };
+    };
     trialBalance: {
         parameters: {
             query?: {
@@ -27923,6 +29154,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityOptions"];
+                };
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One check per area, worst status first in 'overall' */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantHealthReport"];
+                };
+            };
+            /** @description Missing tenancy.health.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantHealthReport"];
                 };
             };
         };
@@ -29074,7 +30334,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -29123,7 +30383,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -31287,6 +32547,348 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+        };
+    };
+    listChequeBooks: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeBook"][];
+                };
+            };
+        };
+    };
+    addChequeBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeBookRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeBookDetail"];
+                };
+            };
+        };
+    };
+    getChequeBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeBookDetail"];
+                };
+            };
+        };
+    };
+    closeChequeBook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeBookDetail"];
+                };
+            };
+        };
+    };
+    issueCheque: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeLeaf"];
+                };
+            };
+        };
+    };
+    listChequeFormats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeFormat"][];
+                };
+            };
+        };
+    };
+    addChequeFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeFormatRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeFormat"];
+                };
+            };
+        };
+    };
+    updateChequeFormat: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeFormatRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeFormat"];
+                };
+            };
+        };
+    };
+    cancelCheque: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeLeaf"];
+                };
+            };
+        };
+    };
+    clearCheque: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeLeaf"];
+                };
+            };
+        };
+    };
+    getChequePrint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequePrint"];
+                };
+            };
+        };
+    };
+    voidChequeLeaf: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeLeaf"];
+                };
+            };
+        };
+    };
+    getChequeOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeOptions"];
+                };
+            };
+        };
+    };
+    chequeRegister: {
+        parameters: {
+            query?: {
+                status?: string;
+                bookId?: string;
+                q?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChequeRegister"];
                 };
             };
         };
@@ -37527,7 +39129,7 @@ export interface operations {
             };
         };
     };
-    export: {
+    export_1: {
         parameters: {
             query: {
                 ids: string[];
@@ -52591,6 +54193,104 @@ export interface operations {
             };
         };
     };
+    profit: {
+        parameters: {
+            query: {
+                by: "BILL" | "ITEM" | "CATEGORY";
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitPage"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query: {
+                by: "BILL" | "ITEM" | "CATEGORY";
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rates: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateDifferencePage"];
+                };
+            };
+        };
+    };
+    exportRates: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     invoices: {
         parameters: {
             query?: {
@@ -53066,6 +54766,33 @@ export interface operations {
             };
         };
     };
+    bills: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRegisterBillPage"];
+                };
+            };
+        };
+    };
     exportBatchSales: {
         parameters: {
             query?: {
@@ -53159,6 +54886,29 @@ export interface operations {
             };
         };
     };
+    exportBills: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     exportSalesItems: {
         parameters: {
             query?: {
@@ -53198,6 +54948,75 @@ export interface operations {
             };
             /** @description REPORTING_EXPORT_TOO_LARGE (narrow the filters) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportGroups: {
+        parameters: {
+            query: {
+                by: "DAY" | "MONTH" | "CUSTOMER" | "DOCTOR" | "USER" | "BRANCH";
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportReturns: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportShifts: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53246,6 +55065,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesReportItemPage"];
+                };
+            };
+        };
+    };
+    groups: {
+        parameters: {
+            query: {
+                by: "DAY" | "MONTH" | "CUSTOMER" | "DOCTOR" | "USER" | "BRANCH";
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRegisterGroupPage"];
+                };
+            };
+        };
+    };
+    returns: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnRegisterPage"];
+                };
+            };
+        };
+    };
+    shifts: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRegisterShiftPage"];
+                };
+            };
+        };
+    };
+    trends: {
+        parameters: {
+            query?: {
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTrend"];
                 };
             };
         };

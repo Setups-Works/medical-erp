@@ -28,6 +28,8 @@ export * from "./cashShift";
 export * from "./wholesaleInvoice";
 export * from "./distributorPricing";
 export * from "./challanCases";
+export * from "./postingRules";
+export * from "./cheques";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";

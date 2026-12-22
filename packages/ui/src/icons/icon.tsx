@@ -54,6 +54,7 @@ import {
   Users,
   Warehouse,
   X,
+  XCircle,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "../cn";
@@ -116,6 +117,7 @@ const ICONS = {
   users: Users,
   warehouse: Warehouse,
   x: X,
+  "x-circle": XCircle,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;
