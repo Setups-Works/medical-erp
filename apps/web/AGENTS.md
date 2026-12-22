@@ -357,3 +357,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Cash register (POS-14)
 `/sales/cash-register` is `features/cashshift/components/CashRegisterScreen.tsx`: the open (or a picked earlier) shift's figures (the shared `Figures`) and its transactions from `GET /sales/cash-shifts/{id}/transactions`, with a link to Counter closing for people who can open / close.
+
+## Sales order processing (WHS-02)
+`/wholesale/orders/processing` renders `PendingOrdersScreen` with `processing`: the same pending list, pick list, partial invoice and cancel-backorder as `/sales/orders?status=pending` (same permissions and API), under the Wholesale heading. No new endpoint.

@@ -21,7 +21,7 @@ import { CancelSalesOrderDialog, type SalesOrderRef } from "./CancelSalesOrderDi
  * what is ready now (partial fulfilment) and the rest stays a backorder; "Cancel backorder" cancels the order with a reason. The API limits
  * rows to the branches the person works at and checks every call (sales.order.view to see, sales.order.fulfil to pick and invoice).
  */
-export function PendingOrdersScreen() {
+export function PendingOrdersScreen({ processing = false }: { processing?: boolean } = {}) {
   const permissions = usePermissions();
   const denied = !permissions.isPending && !permissions.isError && !permissions.has("sales.order.view");
   const canFulfil = permissions.has("sales.order.fulfil");
@@ -33,7 +33,9 @@ export function PendingOrdersScreen() {
   const [cancelling, setCancelling] = useState<SalesOrderRef | null>(null);
   const list = usePendingOrders({ q }, page, !denied);
   const options = useSalesOrderOptions(canManage);
-  const header = { eyebrow: "Sales", title: "Pending orders", description: "Confirmed orders still to be sent: pick, invoice what is ready, keep the rest as a backorder." };
+  const header = processing
+    ? { eyebrow: "Wholesale", title: "Sales order processing", description: "Work the confirmed orders: open the pick list, invoice what is ready, keep the rest as a backorder." }
+    : { eyebrow: "Sales", title: "Pending orders", description: "Confirmed orders still to be sent: pick, invoice what is ready, keep the rest as a backorder." };
   if (denied) {
     return (
       <ReportPage {...header}>

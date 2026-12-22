@@ -13,4 +13,11 @@ test.describe("pending orders", () => {
     await page.getByTestId("pick-invoice").click();
     await expect(page.getByTestId("pick-error")).toContainText("Choose the pharmacist on duty.");
   });
+
+  test("the order processing page is the same worklist under Wholesale", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/wholesale/orders/processing/");
+    await expect(page.getByRole("heading", { level: 1, name: "Sales order processing" })).toBeVisible();
+    await expect(page.getByTestId("pend-list")).toContainText("Gamma Medicals");
+  });
 });
