@@ -291,6 +291,26 @@ meno:
     read-permission-suffix: ${MENO_SUPPORT_READ_SUFFIX:.view}
   # MENO staff realm (ADR-0020) and reference data imports (PLT-22). Starting values.
   platform:
+    # Public accessibility statement (PLT-42). Honest defaults: partly conforming, not audited. Raise these only when true.
+    accessibility:
+      standard: WCAG 2.1
+      level: AA
+      conformance: PARTIAL
+      independently-audited: ${MENO_ACCESSIBILITY_AUDITED:false}
+      reviewed-on: ${MENO_ACCESSIBILITY_REVIEWED_ON:}
+      contact-email: ${MENO_ACCESSIBILITY_CONTACT:}
+      response-days: ${MENO_ACCESSIBILITY_RESPONSE_DAYS:0}
+      measures:
+        - Counter billing and the main screens can be used with the keyboard alone, including function keys and barcode scanning.
+        - Form fields have visible labels, and errors are written next to the field in plain words.
+        - Light and Dark colour schemes, and layouts that fit from a 375 px phone to a 1280 px counter PC.
+        - The text colours are checked for contrast by an automated test on every build.
+        - Animation is reduced when your device asks for it.
+      limitations:
+        - No independent audit with screen readers (NVDA, JAWS, VoiceOver) has been done yet, so how they read each screen is not confirmed.
+        - Some secondary text and the warning colour are below the 4.5 to 1 contrast ratio in places; the automated test lists them.
+        - Printed bills, labels and PDF reports are not tagged for screen readers.
+        - The screens are in English only for now.
     access-token-ttl: ${MENO_PLATFORM_ACCESS_TTL:PT1H}
     max-failed-attempts: ${MENO_PLATFORM_MAX_FAILED_ATTEMPTS:5}
     lock-duration: ${MENO_PLATFORM_LOCK_DURATION:PT30M}
@@ -391,6 +411,7 @@ meno:
       verify-mobile-send: { method: POST, path: /api/v1/auth/verify-mobile/send, capacity: "${MENO_RATE_LIMIT_RESEND:5}", window: PT1H }
       invitation-view: { method: GET, path: "/api/v1/invitations/*", capacity: "${MENO_RATE_LIMIT_INVITATION_VIEW:30}", window: PT10M }
       purchase-inbox-mail: { method: POST, path: /api/v1/public/purchase-inbox/mail, capacity: "${MENO_RATE_LIMIT_INBOUND_MAIL:120}", window: PT1M }
+      accessibility-statement: { method: GET, path: /api/v1/public/accessibility, capacity: "${MENO_RATE_LIMIT_ACCESSIBILITY:120}", window: PT10M }
       invoice-verification: { method: GET, path: "/api/v1/public/invoice-verification/*", capacity: "${MENO_RATE_LIMIT_INVOICE_VERIFICATION:60}", window: PT10M }
       invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }
       # Per IP on top of the per-business limit in the license activation itself (generous: one office shares an IP).

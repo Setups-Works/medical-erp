@@ -8148,6 +8148,19 @@ const salesInvoiceHandlers = [
       return HttpResponse.json({ copy: printCopy(copy), verifyToken: mockToken(id), printCount: copy.copyNo, replayed: false }, { status: 201 });
     }),
   ),
+  http.get(`${API}/public/accessibility`, () =>
+    HttpResponse.json({
+      standard: "WCAG 2.1",
+      level: "AA",
+      conformance: "PARTIAL",
+      independentlyAudited: false,
+      reviewedOn: "2026-12-01",
+      contactEmail: "access@sample.test",
+      responseDays: 5,
+      measures: ["Counter billing can be used with the keyboard alone.", "Form fields have visible labels."],
+      limitations: ["No independent audit with screen readers has been done yet."],
+    }),
+  ),
   http.get(`${API}/public/invoice-verification/:token`, ({ params }) => {
     const token = String(params.token);
     const row = SAMPLE_SALES_INVOICES.find((i) => mockToken(i.id) === token);

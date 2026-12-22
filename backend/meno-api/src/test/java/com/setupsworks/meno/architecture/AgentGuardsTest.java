@@ -87,6 +87,7 @@ class AgentGuardsTest {
             Map.entry("/api/v1/platform/security", "MENO staff realm (ADR-0020)"),
             Map.entry("/api/v1/platform/plans", "MENO staff realm (ADR-0020)"),
             Map.entry("/api/v1/reference", "shared reference lists (PIN codes, IFSC), the same for every tenant"),
+            Map.entry("/api/v1/public/accessibility", "public accessibility statement (configuration text; no tenant data)"),
             Map.entry("/api/v1/public/invoice-verification/{token}", "public invoice QR page (the random token picks the invoice; shows no customer data)"));
 
     @Test

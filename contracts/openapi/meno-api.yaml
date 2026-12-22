@@ -40,6 +40,8 @@ tags:
 - description: Suggestions to move non-moving or short-expiry stock to branches that
     sell it or to the warehouse.
   name: Stock reallocation
+- description: "Public: what MENO aims for, what is in place and what is not yet."
+  name: Accessibility statement
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
 - description: "How sales went: item-wise first."
@@ -19146,6 +19148,22 @@ paths:
       summary: Check a requested sale discount against configured caps
       tags:
       - Discount policy
+  /api/v1/public/accessibility:
+    get:
+      description: "Contact, review date and response days are null when they are\
+        \ not set."
+      operationId: statement
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Statement"
+          description: OK
+      security: []
+      summary: The accessibility statement
+      tags:
+      - Accessibility statement
   /api/v1/public/invoice-verification/{token}:
     get:
       description: "404 SALES_VERIFICATION_NOT_FOUND for an unknown, malformed or\
@@ -53152,6 +53170,37 @@ components:
         code:
           type: string
         name:
+          type: string
+    Statement:
+      type: object
+      properties:
+        conformance:
+          type: string
+          enum:
+          - FULL
+          - PARTIAL
+          - NONE
+        contactEmail:
+          type: string
+        independentlyAudited:
+          type: boolean
+        level:
+          type: string
+        limitations:
+          type: array
+          items:
+            type: string
+        measures:
+          type: array
+          items:
+            type: string
+        responseDays:
+          type: integer
+          format: int32
+        reviewedOn:
+          type: string
+          format: date
+        standard:
           type: string
     StatementChannels:
       type: object

@@ -57,3 +57,8 @@ Automatic halt of a desktop rollout on crash rate (needs crash reports from the 
 - Deliberate change to the earlier contract in tenancy AGENTS.md (point 5, "only under /api/v1/platform/*"): the session reuses the tenant API read-only instead of duplicating every screen; the platform realm stays separate because the token is tenant-realm and cannot reach `/api/v1/platform/**`. PARTNER grants are not for staff and never open a session.
 - Errors: SUPPORT_ACCESS_NOT_GRANTED (409), SUPPORT_READ_ONLY / SUPPORT_ACCESS_ENDED (403).
 - Not built: licence keys and sale invoices (LIC-02 / LIC-08), real revenue from payments, ASSIST sessions, a staff-side list of past support sessions (the owner sees them in Set-up help).
+
+## Accessibility statement (PLT-42, `/accessibility`, Hub BE #1446 / FE #1447)
+- `GET /api/v1/public/accessibility` (no sign-in, rate-limited per IP): `AccessibilityStatementService` returns what `AccessibilityProperties` (`meno.platform.accessibility.*`) holds: standard, level, conformance (`PARTIAL` by default), whether an independent audit happened (`false` by default), review date, contact email, response days, and the lists of what is in place and what is not yet. Empty contact, date and `0` days mean "not set" and the page shows nothing for them.
+- No table: it is configuration, validated at start-up (level A / AA / AAA, email shape, days 0 to 90, lines up to 400 characters, an audited product cannot be NONE). Say FULL or audited only when it is true; update the limitations list when a gap is fixed.
+- Not built: a staff screen to edit the statement (change the configuration), a PDF / VPAT export, translations.
