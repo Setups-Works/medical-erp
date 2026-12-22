@@ -447,3 +447,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Outstanding report download (RPT-07)
 `PartyBalancesScreen` (the receivables / payables lists on `/finance/outstanding`, `/reports/outstanding` and the ledgers) has a "Download CSV" (`ExportButton`, `reporting.outstanding.export`) that sends the screen's filters.
+
+## Financial reports (ACX-07)
+`/reports/financial` is `features/finalAccounts/components/FinalAccountsScreen.tsx`: a period, then tabs for the trading and profit and loss accounts, the balance sheet (with its "Balanced" flag), the group register and links to the other reports.
