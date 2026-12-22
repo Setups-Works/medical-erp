@@ -149,6 +149,7 @@ Rules:
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  | `approval.request.view` |
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |
 | Administration | Login History | /admin/login-history | B | ADM-05 |  |  | `audit.log.view` |
+| Administration | Data Health | /admin/data-health | B | ADM-14 |  |  | `audit.datahealth.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |
 | Administration | Subscriptions | /admin/subscription | B | PLT-14 |  |  | `subscription.plan.view` |
 | Administration | Tenant Health | /admin/health | B | PLT-40 |  |  | `tenancy.health.view` |

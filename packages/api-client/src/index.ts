@@ -862,3 +862,4 @@ export type ReplacementInvoiceOption = S["ReplacementInvoiceOption"];
 export type OfflineBill = S["OfflineBill"];
 export type OfflineBillList = S["OfflineBillList"];
 export type SignInSession = S["SignInSession"];
+export type DataHealthReport = S["DataHealthReport"];

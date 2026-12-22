@@ -3877,6 +3877,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run the data health checks
+         * @description Read only. Needs audit.datahealth.view.
+         */
+        get: operations["runDataHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-challans": {
         parameters: {
             query?: never;
@@ -18589,6 +18609,23 @@ export interface components {
             damagedQty?: string;
             unclaimedQty?: string;
             value?: string;
+        };
+        DataHealthCheckResult: {
+            code?: string;
+            findings?: components["schemas"]["DataHealthFinding"][];
+            title?: string;
+            /** Format: int64 */
+            total?: number;
+        };
+        DataHealthFinding: {
+            detail?: string;
+            href?: string;
+            label?: string;
+        };
+        DataHealthReport: {
+            /** Format: date-time */
+            checkedAt?: string;
+            checks?: components["schemas"]["DataHealthCheckResult"][];
         };
         DataPathRequest: {
             path: string;
@@ -39351,6 +39388,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WholesaleDashboard"];
+                };
+            };
+        };
+    };
+    runDataHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataHealthReport"];
                 };
             };
         };
