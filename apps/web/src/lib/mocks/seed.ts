@@ -255,7 +255,7 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMIS
 for (const role of ["OWNER", "BRANCH_MANAGER", "ACCOUNTANT", "AUDITOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.salesregister.view", "reporting.salesregister.export"];
 // profit report (RPT-06, ANX-01, V202612231300): owner and accountant.
 for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.profit.view", "reporting.profit.export"];
-// grouped outstanding download (RPT-17, V202612231400): the roles that see outstanding balances.
+// grouped outstanding download (RPT-17, V202612231530): the roles that see outstanding balances.
 for (const role of Object.keys(ROLE_PERMISSIONS)) if (ROLE_PERMISSIONS[role]?.includes("party.outstanding.view")) ROLE_PERMISSIONS[role] = [...ROLE_PERMISSIONS[role]!, "reporting.outstanding.export"];
 // report downloads (RPT-16, V202612131000 and V202612131400): the roles that may view the report.
 for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.purchase.export"];
