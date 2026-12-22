@@ -8763,6 +8763,7 @@ const salesInvoiceHandlers = [
       });
     }),
   ),
+  http.post(`${API}/sales/invoices/:id/label-prints`, () => new HttpResponse(null, { status: 204 })),
   http.post(
     `${API}/sales/invoices/:id/prints`,
     withAuth(async ({ user, params, request }) => {

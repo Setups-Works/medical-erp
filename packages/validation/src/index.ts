@@ -98,3 +98,4 @@ export * from "./statusNotice";
 export * from "./ewayBill";
 export * from "./replacement";
 export * from "./privileged";
+export * from "./dosageLabel";

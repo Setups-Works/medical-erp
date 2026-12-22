@@ -230,6 +230,24 @@ class SalesInvoicePrintIntegrationTest {
     }
 
     @Test
+    void labelPrintsAreAuditedForTheOwnTenantOnly() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "slabela", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "slabelb", "items-terms");
+        Books books = books(owner);
+        UUID inv = invoice(owner, books, "INV/LB1", "POSTED");
+        String body = "{\"lineNos\":[1]}";
+        call(post(BASE + inv + "/label-prints").contentType(MediaType.APPLICATION_JSON).content(body), other)
+                .andExpect(status().isNotFound());
+        // The seeded bill has no lines, so line 1 is refused; an empty list never reaches the service.
+        call(post(BASE + inv + "/label-prints").contentType(MediaType.APPLICATION_JSON).content(body), owner)
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("SALES_LABEL_LINE_UNKNOWN"));
+        call(post(BASE + inv + "/label-prints").contentType(MediaType.APPLICATION_JSON).content("{\"lineNos\":[]}"), owner)
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(BASE + inv + "/label-prints").header("Authorization", staffBearer(owner, "ACCOUNTANT"))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+    }
+
+    @Test
     void permissionMatrix() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "sprintperm", "items-terms");
         Books books = books(owner);

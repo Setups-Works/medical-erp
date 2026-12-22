@@ -149,6 +149,11 @@ export function usePrintInvoice(id: string) {
   });
 }
 
+/** Audit only: which bill lines got a label. Patient and dose text stay on this screen. */
+export function useRecordLabelPrint(id: string) {
+  return useMutation({ mutationFn: (lineNos: number[]) => api.post("/api/v1/sales/invoices/{id}/label-prints", { params: { id }, body: { lineNos } }) });
+}
+
 /** The public page behind the invoice QR: no sign-in. Not retried: "not found" is the answer. */
 export const useInvoiceVerification = (token: string | null) =>
   useQuery({ queryKey: keys.sales.verification(token ?? ""), queryFn: () => api.get("/api/v1/public/invoice-verification/{token}", { params: { token: token ?? "" } }), enabled: Boolean(token), retry: false });

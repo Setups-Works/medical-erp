@@ -37,6 +37,20 @@ class SalesInvoicePrintController {
         this.service = service;
     }
 
+    record LabelPrintRequest(
+            @jakarta.validation.constraints.NotEmpty(message = "Choose at least one medicine.")
+            @Size(max = 100) java.util.List<@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Positive Integer> lineNos) {}
+
+    @PostMapping("/{id}/label-prints")
+    @Operation(summary = "Record that dosage labels were printed from a bill",
+            description = "Audit only: which bill and lines. The patient name and dose printed are never sent or stored. "
+                    + "Needs sales.invoice.print. A draft, another tenant's invoice or an unknown id is 404.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Recorded")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void recordLabelPrint(@PathVariable UUID id, @Valid @RequestBody LabelPrintRequest r) {
+        service.labelsPrinted(id, r.lineNos());
+    }
+
     @GetMapping("/{id}/print")
     @Operation(summary = "Everything the print page shows",
             description = "The posted invoice, the letterhead, the tenant's active print layouts, the verification token "
