@@ -46,7 +46,7 @@ public class NumberSeriesService implements NumberSeriesFacade {
     public static final String MANAGE = "tenancy.numbering.manage";
     static final String DOC_TYPE_LIST = "document_type";
     /** "yy-yy" in the middle of the number, with its two slashes: the part of the 16 that isn't prefix or digits. */
-    private static final int FIXED_LENGTH = 1 + 5 + 1;
+    static final int FIXED_LENGTH = 1 + 5 + 1;
     /** The GST Rule 46 limit (R-04); mirrored by the database check ck_number_series_length. */
     static final int MAX_LENGTH = 16;
 

@@ -142,6 +142,7 @@ public enum AuditEntity {
     TENANT_EXIT("Business exit"),
     CENTRAL_PUSH("Central push"),
     CUSTOM_FIELD("Custom field"),
+    BRANCH_CLONE("Branch clone"),
     CUSTOM_FIELD_VALUE("Custom field value"),
     OUTLET_OVERRIDE("Outlet override"),
     OUTLET_POLICY("Outlet override policy"),

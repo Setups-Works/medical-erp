@@ -6522,6 +6522,25 @@ const customFieldHandlers = [
   })),
 ];
 
+// ---- Clone set-up (PLT-31): in memory.
+const cloneBranches = [{ id: "cb-north", name: "North shop", code: "NORTH", company: "First Co", headOffice: true }, { id: "cb-west", name: "West shop", code: "WEST", company: "First Co", headOffice: false }];
+const cloneKinds = [{ code: "RACKS", label: "Racks and shelves", description: "The rack codes, names and shelf notes." }, { code: "SERIES", label: "Number series", description: "The branch's own series with new prefixes." }];
+const cloneRuns: { id: string; sourceId: string; sourceName: string; targetId: string; targetName: string; results: { code: string; label: string; copied: number; skipped: number; note?: string }[]; copied: number; by: string; at: string }[] = [];
+const branchCloneHandlers = [
+  http.get(`${API}/branch-clone/options`, withAuth(({ user }) => (permissionsOf(user).includes("tenancy.clone.view") ? HttpResponse.json({ branches: cloneBranches, kinds: cloneKinds, alreadyShared: ["Settings", "Print templates", "Roles and permissions", "Items, parties, prices and other masters"] }) : denied()))),
+  http.get(`${API}/branch-clone/preview`, withAuth(() => HttpResponse.json({ kinds: cloneKinds.map((k) => ({ code: k.code, label: k.label, inSource: 3, inTarget: cloneRuns.length ? 3 : 0, action: cloneRuns.length ? "SKIP" : "COPY", reason: cloneRuns.length ? "The new branch already has some, so nothing is copied over them." : undefined })) }))),
+  http.post(`${API}/branch-clone`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("tenancy.clone.manage")) return denied();
+    const b = (await request.json()) as { id: string; sourceBranchId: string; targetBranchId: string; kinds: string[] };
+    if (b.sourceBranchId === b.targetBranchId) return HttpResponse.json({ code: "CLONE_INVALID", detail: "Choose a different branch to copy to.", field: "targetBranchId" }, { status: 400 });
+    const results = cloneKinds.filter((k) => b.kinds.includes(k.code)).map((k) => ({ code: k.code, label: k.label, copied: 3, skipped: 0 }));
+    const row = { id: b.id, sourceId: b.sourceBranchId, sourceName: cloneBranches.find((x) => x.id === b.sourceBranchId)?.name ?? "", targetId: b.targetBranchId, targetName: cloneBranches.find((x) => x.id === b.targetBranchId)?.name ?? "", results, copied: results.length * 3, by: "Owner", at: new Date().toISOString() };
+    cloneRuns.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.get(`${API}/branch-clone/history`, withAuth(() => HttpResponse.json({ items: cloneRuns, page: 0, size: 10, totalItems: cloneRuns.length, totalPages: cloneRuns.length ? 1 : 0 }))),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -16019,6 +16038,7 @@ export const builtHandlers = [
   ...dataResidencyHandlers,
   ...centralControlHandlers,
   ...customFieldHandlers,
+  ...branchCloneHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

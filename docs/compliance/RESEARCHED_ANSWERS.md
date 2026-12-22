@@ -788,3 +788,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: no statute prescribes extra fields. Decided: values on a posted document are fixed with it (AGENTS.md rule 6, GST invoices are immutable once issued), so only drafts accept values; a custom field never replaces a mandatory GST invoice field (the GST invoice content is fixed by CGST Rules r.46 and is not configurable here); a printable field prints in addition to them. Fields are switched off, never deleted, so history keeps its meaning.
 - Source: design decision; CGST Rules 2017 r.46 (invoice particulars). Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
+
+## Clone set-up and number series (PLT-31)
+
+- Answer: CGST Rules 2017 r.46 requires a tax invoice to carry a consecutive serial number, unique for a financial year; so a cloned series never reuses the source prefix, always starts at 1 and is left out (and named) when no unused prefix fits, instead of risking a duplicate invoice number. A new branch with its own series is allowed (the rule is unique per financial year per registered person, not per branch).
+- Source: CGST Rules 2017 r.46(b), indiacode.nic.in; general reading. Date 2026-12-25. Confidence B. Nothing waits on sign-off.
