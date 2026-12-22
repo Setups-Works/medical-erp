@@ -177,3 +177,7 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 - Customer groups (PTY-12) finished and price lists (PRC-02, `/wholesale/price-lists`) built: group type and default price list; a sales order line starts at the listed rate.
 - Customer history (CRM-01, `/crm/customers`): find a retail customer and open their purchase history (the existing customer 360 page).
 
+
+## Exception report and Group register pages (Hub #1516 / #1517, #1518 / #1519)
+
+Built: `/reports/exceptions` (RPT-18) and `/reports/groups` (RPT-22), with CSV download. Counter bills refused for want of stock are now recorded. Integration and Playwright specs are written but were not run before merge (owner asked for no local verification). Offline-billed refusals on the desktop are not recorded.

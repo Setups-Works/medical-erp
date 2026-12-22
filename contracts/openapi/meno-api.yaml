@@ -287,6 +287,8 @@ tags:
 - description: Which medicine goes in which case of a challan (packing slip per case)
     and the delivery acknowledgement register.
   name: Challan parcels
+- description: Bills that need a second look.
+  name: Exception report
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
 - description: Interest on overdue and the netted position of a customer who is also
@@ -467,6 +469,8 @@ tags:
   name: Party adjustments
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
+- description: "Net sales, profit and growth by group."
+  name: Group register
 - description: "Record payments to suppliers, allocate them to bills, track cheques\
     \ and reverse a wrong payment."
   name: Supplier payments
@@ -1021,7 +1025,7 @@ paths:
   /api/v1/accounting/party-adjustments:
     get:
       description: Up to 200. Needs accounting.adjustment.view.
-      operationId: list_22
+      operationId: list_23
       parameters:
       - in: query
         name: kind
@@ -10498,7 +10502,7 @@ paths:
   /api/v1/dispatch-checks:
     get:
       description: Optional status filter (OPEN or COMPLETED). Needs sales.dispatch-check.view.
-      operationId: list_21
+      operationId: list_22
       parameters:
       - in: query
         name: status
@@ -11501,7 +11505,7 @@ paths:
     get:
       description: "ids = 1 to 50 bill ids. A file for the person to upload on the\
         \ e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage."
-      operationId: export_2
+      operationId: export_4
       parameters:
       - in: query
         name: ids
@@ -12597,7 +12601,7 @@ paths:
   /api/v1/grn-checks:
     get:
       description: Optional status filter (OPEN or COMPLETED). Needs purchase.grn-check.view.
-      operationId: list_20
+      operationId: list_21
       parameters:
       - in: query
         name: status
@@ -23748,7 +23752,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_19
+      operationId: list_20
       parameters:
       - in: query
         name: status
@@ -26428,6 +26432,271 @@ paths:
       summary: "Discount given, user by user (page envelope)"
       tags:
       - Discount report
+  /api/v1/reports/exceptions:
+    get:
+      operationId: list_19
+      parameters:
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          enum:
+          - CANCELLED
+          - BACK_DATED
+          - REPRINTED
+          - BELOW_COST
+          - DISCOUNT_APPROVED
+          - FEFO_OVERRIDE
+          - DRAFT_DISCARDED
+          - NO_STOCK
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExceptionPage"
+          description: OK
+      summary: "Exceptions, newest first"
+      tags:
+      - Exception report
+  /api/v1/reports/exceptions/by-user:
+    get:
+      operationId: byUser
+      parameters:
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          enum:
+          - CANCELLED
+          - BACK_DATED
+          - REPRINTED
+          - BELOW_COST
+          - DISCOUNT_APPROVED
+          - FEFO_OVERRIDE
+          - DRAFT_DISCARDED
+          - NO_STOCK
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExceptionDayPage"
+          description: OK
+      summary: Exceptions counted by user and day
+      tags:
+      - Exception report
+  /api/v1/reports/exceptions/export:
+    get:
+      operationId: export_3
+      parameters:
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          enum:
+          - CANCELLED
+          - BACK_DATED
+          - REPRINTED
+          - BELOW_COST
+          - DISCOUNT_APPROVED
+          - FEFO_OVERRIDE
+          - DRAFT_DISCARDED
+          - NO_STOCK
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the exception report (CSV)
+      tags:
+      - Exception report
+  /api/v1/reports/groups:
+    get:
+      operationId: rows
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - GROUP
+          - CATEGORY
+          - BRAND
+          - MANUFACTURER
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupRegisterPage"
+          description: OK
+      summary: "Net sales, margin and growth by group, category, brand or manufacturer"
+      tags:
+      - Group register
+  /api/v1/reports/groups/export:
+    get:
+      operationId: export_2
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - GROUP
+          - CATEGORY
+          - BRAND
+          - MANUFACTURER
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the group register (CSV)
+      tags:
+      - Group register
   /api/v1/reports/msme-payables:
     get:
       description: Legal due date = bill date + the supplier's agreed days (at most
@@ -47000,6 +47269,93 @@ components:
         toPrepare:
           type: integer
           format: int64
+    ExceptionDayPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExceptionDayRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ExceptionDayRow:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int64
+        day:
+          type: string
+          format: date
+        kind:
+          type: string
+          enum:
+          - CANCELLED
+          - BACK_DATED
+          - REPRINTED
+          - BELOW_COST
+          - DISCOUNT_APPROVED
+          - FEFO_OVERRIDE
+          - DRAFT_DISCARDED
+          - NO_STOCK
+        userName:
+          type: string
+    ExceptionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExceptionRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ExceptionRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        at:
+          type: string
+          format: date-time
+        branchName:
+          type: string
+        detail:
+          type: string
+        docNo:
+          type: string
+        kind:
+          type: string
+          enum:
+          - CANCELLED
+          - BACK_DATED
+          - REPRINTED
+          - BELOW_COST
+          - DISCOUNT_APPROVED
+          - FEFO_OVERRIDE
+          - DRAFT_DISCARDED
+          - NO_STOCK
+        userName:
+          type: string
     ExpiryAction:
       type: object
       properties:
@@ -48232,6 +48588,42 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GroupType"
+    GroupRegisterPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupRegisterRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    GroupRegisterRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        growthPct:
+          type: string
+        key:
+          type: string
+        margin:
+          type: string
+        name:
+          type: string
+        previousAmount:
+          type: string
+        qty:
+          type: string
     GroupType:
       type: object
       properties:

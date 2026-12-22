@@ -259,7 +259,7 @@ export interface paths {
          * Contra vouchers and interest notes, newest first
          * @description Up to 200. Needs accounting.adjustment.view.
          */
-        get: operations["list_22"];
+        get: operations["list_23"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3988,7 +3988,7 @@ export interface paths {
          * Dispatch checks, newest first
          * @description Optional status filter (OPEN or COMPLETED). Needs sales.dispatch-check.view.
          */
-        get: operations["list_21"];
+        get: operations["list_22"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4328,7 +4328,7 @@ export interface paths {
          * The portal's bulk-upload file (JSON) for prepared bills
          * @description ids = 1 to 50 bill ids. A file for the person to upload on the e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage.
          */
-        get: operations["export_2"];
+        get: operations["export_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4722,7 +4722,7 @@ export interface paths {
          * GRN checks, newest first
          * @description Optional status filter (OPEN or COMPLETED). Needs purchase.grn-check.view.
          */
-        get: operations["list_20"];
+        get: operations["list_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9634,7 +9634,7 @@ export interface paths {
          * Supplier debit notes (page envelope)
          * @description Every branch of the tenant, newest first. Filters (all optional): status, supplierId, q (debit note number or supplier name, 2+ characters), from / to (note date, inclusive). Needs returns.debitnote.view.
          */
-        get: operations["list_19"];
+        get: operations["list_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10655,6 +10655,91 @@ export interface paths {
          * @description Posted invoices with a bill discount, grouped by the user who created the bill; biggest discount first. userName is empty for bills with no recorded user. q (2+ letters) matches the user's name.
          */
         get: operations["users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exceptions, newest first */
+        get: operations["list_19"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/exceptions/by-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exceptions counted by user and day */
+        get: operations["byUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/exceptions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the exception report (CSV) */
+        get: operations["export_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Net sales, margin and growth by group, category, brand or manufacturer */
+        get: operations["rows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/groups/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the group register (CSV) */
+        get: operations["export_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -19184,6 +19269,48 @@ export interface components {
             /** Format: int64 */
             toPrepare?: number;
         };
+        ExceptionDayPage: {
+            items?: components["schemas"]["ExceptionDayRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ExceptionDayRow: {
+            /** Format: int64 */
+            count?: number;
+            /** Format: date */
+            day?: string;
+            /** @enum {string} */
+            kind?: "CANCELLED" | "BACK_DATED" | "REPRINTED" | "BELOW_COST" | "DISCOUNT_APPROVED" | "FEFO_OVERRIDE" | "DRAFT_DISCARDED" | "NO_STOCK";
+            userName?: string;
+        };
+        ExceptionPage: {
+            items?: components["schemas"]["ExceptionRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ExceptionRow: {
+            amount?: string;
+            /** Format: date-time */
+            at?: string;
+            branchName?: string;
+            detail?: string;
+            docNo?: string;
+            /** @enum {string} */
+            kind?: "CANCELLED" | "BACK_DATED" | "REPRINTED" | "BELOW_COST" | "DISCOUNT_APPROVED" | "FEFO_OVERRIDE" | "DRAFT_DISCARDED" | "NO_STOCK";
+            userName?: string;
+        };
         ExpiryAction: {
             available?: boolean;
             key?: string;
@@ -19777,6 +19904,26 @@ export interface components {
         GroupOptions: {
             priceLists?: components["schemas"]["PriceListRef"][];
             types?: components["schemas"]["GroupType"][];
+        };
+        GroupRegisterPage: {
+            items?: components["schemas"]["GroupRegisterRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        GroupRegisterRow: {
+            amount?: string;
+            growthPct?: string;
+            key?: string;
+            margin?: string;
+            name?: string;
+            previousAmount?: string;
+            qty?: string;
         };
         GroupType: {
             code?: string;
@@ -29643,7 +29790,7 @@ export interface operations {
             };
         };
     };
-    list_22: {
+    list_23: {
         parameters: {
             query?: {
                 kind?: string;
@@ -39095,7 +39242,7 @@ export interface operations {
             };
         };
     };
-    list_21: {
+    list_22: {
         parameters: {
             query?: {
                 status?: string;
@@ -40198,7 +40345,7 @@ export interface operations {
             };
         };
     };
-    export_2: {
+    export_4: {
         parameters: {
             query: {
                 ids: string[];
@@ -41308,7 +41455,7 @@ export interface operations {
             };
         };
     };
-    list_20: {
+    list_21: {
         parameters: {
             query?: {
                 status?: string;
@@ -53869,7 +54016,7 @@ export interface operations {
             };
         };
     };
-    list_19: {
+    list_20: {
         parameters: {
             query?: {
                 status?: string;
@@ -56397,6 +56544,133 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DiscountUserPage"];
                 };
+            };
+        };
+    };
+    list_19: {
+        parameters: {
+            query?: {
+                kind?: "CANCELLED" | "BACK_DATED" | "REPRINTED" | "BELOW_COST" | "DISCOUNT_APPROVED" | "FEFO_OVERRIDE" | "DRAFT_DISCARDED" | "NO_STOCK";
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionPage"];
+                };
+            };
+        };
+    };
+    byUser: {
+        parameters: {
+            query?: {
+                kind?: "CANCELLED" | "BACK_DATED" | "REPRINTED" | "BELOW_COST" | "DISCOUNT_APPROVED" | "FEFO_OVERRIDE" | "DRAFT_DISCARDED" | "NO_STOCK";
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionDayPage"];
+                };
+            };
+        };
+    };
+    export_3: {
+        parameters: {
+            query?: {
+                kind?: "CANCELLED" | "BACK_DATED" | "REPRINTED" | "BELOW_COST" | "DISCOUNT_APPROVED" | "FEFO_OVERRIDE" | "DRAFT_DISCARDED" | "NO_STOCK";
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rows: {
+        parameters: {
+            query: {
+                by: "GROUP" | "CATEGORY" | "BRAND" | "MANUFACTURER";
+                branchId?: string;
+                from: string;
+                to: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupRegisterPage"];
+                };
+            };
+        };
+    };
+    export_2: {
+        parameters: {
+            query: {
+                by: "GROUP" | "CATEGORY" | "BRAND" | "MANUFACTURER";
+                branchId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
