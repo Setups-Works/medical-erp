@@ -99,6 +99,8 @@ public enum AuditEntity {
     HELD_BILL("Held bill"),
     QUOTATION("Quotation"),
     CASH_SHIFT("Counter shift"),
+    PRICE_RULE("Price rule"),
+    COMPANY_DISCOUNT("Company discount"),
     BANNED_DRUG("Banned or recalled drug"),
     ITEM_BUNDLE("Bundle or kit"),
     RETURN_INSPECTION("Return inspection"),

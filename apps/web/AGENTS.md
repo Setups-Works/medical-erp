@@ -369,3 +369,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Wholesale invoice (WHS-06 / WHS-15 / WHS-16 / DOC-06)
 `/wholesale/invoices/[id]` is served at `/wholesale/invoices/detail?id=` (`features/wholesaleInvoice/components/WholesaleInvoiceScreen.tsx`): the combined distributor bill, dispatch details (edit sheet, Zod `packages/validation/src/wholesaleInvoice.ts`), additional charges and the e-invoice card ("Make the e-invoice" only when the API says it can). The invoice form (`NewSalesInvoiceScreen`, also `/wholesale/billing`) gained an Additional charges card (kinds from `GET /wholesale/invoices/options`) and a per-line "Replaces returned goods" checkbox, and goes to this page after posting in wholesale mode.
+
+## Distributor pricing (PRC-02 / PRC-03 / PRC-11)
+`/wholesale/pricing` is `features/distributorPricing/components/DistributorPricingScreen.tsx`: tabs Margin rules (list, add / change sheet, scope all / manufacturer / medicine), Company discounts and Rate check (retailer + medicine -> the rate, why, MRP and cost, the company discount), with a link to the price lists (rate levels). Zod `packages/validation/src/distributorPricing.ts`. The new sales order screen fills a line's discount from the company discount when there is one.

@@ -264,6 +264,16 @@ public class ItemStore {
                         rs.getBoolean("is_active"))).stream().findFirst();
     }
 
+    public Optional<UUID> manufacturerOf(UUID tenantId, UUID itemId) {
+        return jdbc.queryForList("select manufacturer_id from item where tenant_id = :tenantId and id = :id and manufacturer_id is not null",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", itemId), UUID.class).stream().findFirst();
+    }
+
+    public Optional<String> manufacturerName(UUID tenantId, UUID id) {
+        return jdbc.queryForList("select name from manufacturer where tenant_id = :tenantId and id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id), String.class).stream().findFirst();
+    }
+
     /** A medicine of this tenant as a replacement candidate; empty for an unknown id or another tenant's. */
     public Optional<Candidate> candidate(UUID tenantId, UUID id) {
         return jdbc.query("""

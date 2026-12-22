@@ -51,6 +51,16 @@ class CatalogFacadeService implements CatalogFacade {
     }
 
     @Override
+    public Optional<UUID> manufacturerOf(UUID itemId) {
+        return store.manufacturerOf(TenantContext.requireTenantId(), itemId);
+    }
+
+    @Override
+    public Optional<String> manufacturerName(UUID manufacturerId) {
+        return store.manufacturerName(TenantContext.requireTenantId(), manufacturerId);
+    }
+
+    @Override
     public List<HsnUse> hsnInUse() {
         return hsn.inUse(TenantContext.requireTenantId());
     }

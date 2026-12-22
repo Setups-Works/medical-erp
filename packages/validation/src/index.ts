@@ -26,6 +26,7 @@ export * from "./quotation";
 export * from "./orderInvoice";
 export * from "./cashShift";
 export * from "./wholesaleInvoice";
+export * from "./distributorPricing";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";

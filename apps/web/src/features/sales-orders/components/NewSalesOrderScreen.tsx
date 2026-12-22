@@ -125,7 +125,9 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
     if (fields.length >= maxLines) return setAddError(`An order can have at most ${maxLines} medicines. Split it into two orders.`);
     // The rate starts from the customer group's price list, when it has one; the discount from the customer's default.
     const listed = terms.data?.priceListName && customer ? await fetchCustomerRate(customer.id, id).catch(() => undefined) : undefined;
-    append({ itemId: id, itemName: name, qty: "", freeQty: "", rate: listed?.rate ?? "", discountPct: terms.data?.discountPct ? trimDecimal(terms.data.discountPct) : "" }, { shouldFocus: false });
+    // PRC-11: the manufacturer's company discount for this customer's rate level replaces the customer's default discount.
+    const discount = listed?.companyDiscountPct ?? (terms.data?.discountPct ? trimDecimal(terms.data.discountPct) : "");
+    append({ itemId: id, itemName: name, qty: "", freeQty: "", rate: listed?.rate ?? "", discountPct: discount }, { shouldFocus: false });
     setAddError(null);
     setMedicineText("");
   };

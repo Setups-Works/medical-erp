@@ -608,3 +608,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Charges (DOC-06): freight, insurance and packing billed with the goods form part of the value of supply (CGST Act s.15(2)(c)); the GST on them follows the supply: the rate of the principal supply, or the highest rate when the goods have several rates (mixed supply, s.8). Decided: `billing.charges_gst` defaults to the highest line rate, with "No GST" as the tenant's choice. Confidence B.
 - Combined distributor bill (WHS-15): a presentation of the tax invoice, its credit notes (CGST Act s.34, issued as separate documents with their own numbers and reported separately) and replacement lines, netted for the payment. The tax documents are not merged. The netting is the builder's rule; ⚠ CA to confirm. Confidence C.
 - Built as: `WholesaleInvoiceService`, `EInvoiceProvider`, `SalesInvoiceService.create` (charges).
+
+## Distributor pricing: margin rules and company discounts (PRC-03, PRC-11)
+
+- Answer: no law prescribes how a distributor works out its selling rate or trade discount. GST is charged on the transaction value (CGST Act s.15), so a rate or discount agreed before or at supply and shown on the invoice reduces the taxable value; a drug's selling price may not exceed its printed MRP (the Drugs (Prices Control) Order and Legal Metrology rules for the maximum retail price). Decided: rates and discounts are defaults that fill a new order line and are shown on the invoice; a rate is never above the MRP; PTR / PTS are expressed as MRP less a percent, or cost plus a percent.
+- Source: CGST Act 2017 s.15 and general trade practice (PTR / PTS), read at summary level, 2026-12-22.
+- Confidence: B for "never above MRP" and the effect on taxable value, C for the rule precedence (item over manufacturer over all, explicit rate over rule). Nothing waits on sign-off.
+- Built as: `PricingRuleService`, `PriceRuleMaths`, `DistributorRateService`.
