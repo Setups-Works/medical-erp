@@ -4,7 +4,8 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Textarea, isoDateInZone } from "@meno/ui";
+import type { GoodsReceiptDetail } from "@meno/api-client";
+import { Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Skeleton, Textarea, isoDateInZone } from "@meno/ui";
 import { purchaseEntryForm, type PurchaseEntryForm } from "@meno/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
@@ -14,6 +15,8 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreatePurchaseInvoice, useMedicineSearch } from "../entryQueries";
+import { useGoodsReceipt } from "../grnQueries";
+import { canInvoiceGrn, grnErrorMessage, invoiceLinesFromGrn } from "../grnUtils";
 import { useOrderOptions, useRateLookup } from "../queries";
 import { PurchaseInvoiceView } from "./PurchaseInvoiceView";
 import { PurchaseLineRow } from "./PurchaseLineRow";
@@ -24,17 +27,19 @@ const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
 const today = () => isoDateInZone("Asia/Kolkata");
 const EMPTY = { batchNo: "", expiry: "", qty: "", freeQty: "", rate: "", mrp: "", ptr: "", pts: "", sellingRate: "", schemePct: "", discountPct: "" };
 
-function EntryForm() {
+/** `note`: the goods received note the bill is for; its supplier, branch, batches and good quantities are filled in. */
+function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
   const router = useRouter();
   const options = useOrderOptions();
   const create = useCreatePurchaseInvoice();
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<PurchaseEntryForm>({ resolver: zodResolver(purchaseEntryForm), defaultValues: { supplierId: "", branchId: "", supplierInvoiceNo: "", supplierInvoiceDate: today(), notes: "", freight: "", otherCharges: "", lines: [] } });
+  const [received] = useState(() => (note ? invoiceLinesFromGrn(note, today()) : { lines: [], leftOut: [] }));
+  const form = useForm<PurchaseEntryForm>({ resolver: zodResolver(purchaseEntryForm), defaultValues: { supplierId: note?.supplier?.id ?? "", branchId: note?.branchId ?? "", supplierInvoiceNo: "", supplierInvoiceDate: today(), notes: note ? `Goods received note ${note.docNo}` : "", freight: "", otherCharges: "", lines: received.lines } });
   const lines = useFieldArray({ control: form.control, name: "lines" });
   const { errors, isSubmitting } = form.formState;
 
-  const [supplierName, setSupplierName] = useState<string | null>(null);
+  const [supplierName, setSupplierName] = useState<string | null>(note?.supplier?.name ?? null);
   const [supplierText, setSupplierText] = useState("");
   const supplierHits = useSuppliers({ q: searchTerm(useDebouncedValue(supplierText)), active: true }, 0);
   const rates = useRateLookup(form.watch("supplierId"));
@@ -105,6 +110,16 @@ function EntryForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="purchase-entry" onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); void onSubmit(); } }}>
       <PageHeader eyebrow="Purchase" title="Create purchase invoice" description="Enter the supplier's bill, check the totals, then post it into stock." className="mb-0" />
+      {note && (
+        <Callout tone="info">
+          <span data-testid="purchase-from-grn">
+            {`Filled from goods received note ${note.docNo}${note.challanNo ? ` (challan ${note.challanNo})` : ""}: received less damaged. Enter the supplier's invoice number and each rate, save, then post it into stock.`}
+          </span>
+        </Callout>
+      )}
+      {received.leftOut.length > 0 && (
+        <Callout tone="warning"><span data-testid="purchase-grn-left-out">{`Left out because the batch has expired or everything was damaged: ${received.leftOut.join(", ")}.`}</span></Callout>
+      )}
       {formError && <Callout tone="critical"><span data-testid="purchase-error">{formError}</span></Callout>}
       <Card className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2">
@@ -191,12 +206,30 @@ function EntryForm() {
   );
 }
 
-/** /purchase/invoices/new: enter a supplier's bill; with `?id=` the saved invoice, to post or reverse. */
+/** Loads the note first, so the form starts with its values. */
+function EntryFromNote({ id }: { id: string }) {
+  const note = useGoodsReceipt(id);
+  if (note.isError) {
+    return (
+      <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void note.refetch()}>Try again</Button>}>
+        {grnErrorMessage(note.error, "Couldn't open this goods received note.")}
+      </Callout>
+    );
+  }
+  if (!note.data) return <Skeleton className="h-64" />;
+  if (!canInvoiceGrn(note.data.status)) return <Callout tone="warning">{`Goods received note ${note.data.docNo} is cancelled, so an invoice can't be created from it.`}</Callout>;
+  return <EntryForm key={note.data.id} note={note.data} />;
+}
+
+/** /purchase/invoices/new: enter a supplier's bill, blank or from a goods received note (`?grn=`); with `?id=` the saved invoice, to post or reverse. */
 export function PurchaseEntryScreen() {
-  const id = useSearchParams().get("id") ?? "";
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
+  const grn = params.get("grn") ?? "";
   const permissions = usePermissions();
   if (!permissions.isPending && !permissions.isError && !permissions.has(id ? "purchase.invoice.view" : "purchase.invoice.create")) {
     return <Callout tone="warning">You don&rsquo;t have permission to {id ? "see" : "enter"} purchase invoices. Ask the business owner if you need it.</Callout>;
   }
-  return id ? <PurchaseInvoiceView id={id} /> : <EntryForm />;
+  if (id) return <PurchaseInvoiceView id={id} />;
+  return grn ? <EntryFromNote id={grn} /> : <EntryForm />;
 }

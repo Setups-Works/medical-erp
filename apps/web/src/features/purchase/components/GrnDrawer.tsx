@@ -1,17 +1,19 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { GoodsReceiptDetail } from "@meno/api-client";
 import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useGoodsReceipt } from "../grnQueries";
-import { GRN_NOT_BUILT, canCancelGrn, grnStatus, showQty } from "../grnUtils";
+import { GRN_STOCK_NOTE, canCancelGrn, canInvoiceGrn, grnStatus, invoiceFromGrnHref, showQty } from "../grnUtils";
 
 /**
  * Read-only look at one goods received note in the side drawer: who and where, the challan, the notes, every line with
  * its batch, dates, MRP and quantities (an Expired badge when the batch was already past expiry), the totals and, for
- * people who can manage notes, Cancel. Fetched only while open.
+ * people who can manage notes, Cancel; people who enter purchase invoices can create one from it. Fetched only while open.
  */
-export function GrnDrawer({ id, onClose, canManage, onCancel }: { id: string | null; onClose: () => void; canManage: boolean; onCancel: (n: GoodsReceiptDetail) => void }) {
+export function GrnDrawer({ id, onClose, canManage, canInvoice, onCancel }: { id: string | null; onClose: () => void; canManage: boolean; canInvoice: boolean; onCancel: (n: GoodsReceiptDetail) => void }) {
+  const router = useRouter();
   const note = useGoodsReceipt(id);
   const n = note.data;
   const status = grnStatus(n?.status);
@@ -34,11 +36,18 @@ export function GrnDrawer({ id, onClose, canManage, onCancel }: { id: string | n
         <div className="flex flex-col gap-5" data-testid="grn-drawer">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tint={status.tint}>{status.label}</Badge>
-            {canManage && canCancelGrn(n.status) && (
-              <Button size="sm" variant="outline" className="ml-auto" onClick={() => onCancel(n)} data-testid="grn-drawer-cancel">
-                Cancel note
-              </Button>
-            )}
+            <span className="ml-auto flex flex-wrap gap-2">
+              {canManage && canCancelGrn(n.status) && (
+                <Button size="sm" variant="outline" onClick={() => onCancel(n)} data-testid="grn-drawer-cancel">
+                  Cancel note
+                </Button>
+              )}
+              {canInvoice && canInvoiceGrn(n.status) && (
+                <Button size="sm" onClick={() => router.push(invoiceFromGrnHref(n.id ?? ""))} data-testid="grn-drawer-invoice">
+                  Create purchase invoice
+                </Button>
+              )}
+            </span>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13.5px]">
             <Row label="Supplier" value={[n.supplier?.name, n.supplier?.code].filter(Boolean).join(" · ")} />
@@ -100,7 +109,7 @@ export function GrnDrawer({ id, onClose, canManage, onCancel }: { id: string | n
               Damaged <span className="ml-2 font-mono tabular-nums" data-testid="grn-drawer-damaged">{showQty(n.damagedQty)}</span>
             </span>
           </p>
-          <p className="text-[12.5px] text-ink-3">{GRN_NOT_BUILT}</p>
+          {canInvoiceGrn(n.status) && <p className="text-[12.5px] text-ink-3">{GRN_STOCK_NOTE}</p>}
         </div>
       )}
     </Sheet>
