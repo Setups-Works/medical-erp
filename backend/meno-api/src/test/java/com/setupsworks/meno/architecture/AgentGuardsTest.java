@@ -68,6 +68,7 @@ class AgentGuardsTest {
             Map.entry("inventory.service.SaleStockService", "ledger writes inside a sale, which is audited as the invoice"),
             Map.entry("inventory.service.StockReceiptService", "ledger writes inside a purchase, which is audited as the document"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.DisclosureCreditService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.SecurityAssuranceService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.SecurityMonitoringService", "MENO staff changes go to platform_change; its event writer is the security log itself"),
             Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"),
@@ -87,6 +88,9 @@ class AgentGuardsTest {
             Map.entry("/api/v1/platform/security", "MENO staff realm (ADR-0020)"),
             Map.entry("/api/v1/platform/plans", "MENO staff realm (ADR-0020)"),
             Map.entry("/api/v1/reference", "shared reference lists (PIN codes, IFSC), the same for every tenant"),
+            Map.entry("/api/v1/platform/security/disclosure-credits", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/public/security-disclosure", "public disclosure policy and hall of fame (configuration and published credits; no tenant data)"),
+            Map.entry("/.well-known/security.txt", "public security.txt (RFC 9116; configuration only)"),
             Map.entry("/api/v1/public/accessibility", "public accessibility statement (configuration text; no tenant data)"),
             Map.entry("/api/v1/public/invoice-verification/{token}", "public invoice QR page (the random token picks the invoice; shows no customer data)"));
 

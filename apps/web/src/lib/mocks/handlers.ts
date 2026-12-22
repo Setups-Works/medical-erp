@@ -3,6 +3,7 @@
  * real API). `proposedHandlers` serve endpoints that only exist in contracts/openapi/proposed/auth.yaml (none right
  * now). Mode "missing" uses only the proposed ones.
  */
+import { fixTargets, publishedCredits } from "./platformSecurity";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@meno/validation";
@@ -8146,6 +8147,21 @@ const salesInvoiceHandlers = [
       mockPrints.set(id, [...done, copy]);
       if (key) mockPrintKeys.set(key, String(copy.copyNo));
       return HttpResponse.json({ copy: printCopy(copy), verifyToken: mockToken(id), printCount: copy.copyNo, replayed: false }, { status: 201 });
+    }),
+  ),
+  http.get(`${API}/public/security-disclosure`, () =>
+    HttpResponse.json({
+      contactEmail: "security@sample.test",
+      securityTxtUrl: "https://app.sample.test/.well-known/security.txt",
+      acknowledgeDays: 3,
+      triageDays: 7,
+      fixTargets: fixTargets(),
+      scope: ["The MENO web app and API, with your own test account."],
+      outOfScope: ["Other people's data.", "Denial of service."],
+      howToReport: ["Say what you found, where, and how to repeat it."],
+      safeHarbour: false,
+      safeHarbourText: [],
+      hallOfFame: publishedCredits(),
     }),
   ),
   http.get(`${API}/public/accessibility`, () =>

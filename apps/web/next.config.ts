@@ -15,7 +15,7 @@ const config: NextConfig = {
   images: { unoptimized: true },
   reactStrictMode: true,
   transpilePackages: ["@meno/ui", "@meno/validation", "@meno/api-client", "@meno/billing-engine"],
-  ...(isBuild ? {} : { rewrites: async () => [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }] }),
+  ...(isBuild ? {} : { rewrites: async () => [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }, { source: "/.well-known/security.txt", destination: `${apiOrigin}/.well-known/security.txt` }] }),
 };
 
 export default config;

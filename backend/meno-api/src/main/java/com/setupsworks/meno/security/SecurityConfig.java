@@ -61,6 +61,7 @@ class SecurityConfig {
                         // Invoice QR (POS-25): whoever scans the printed code has no account; the token is the key.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invoice-verification/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/accessibility").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/security-disclosure", "/.well-known/security.txt").permitAll()
                         // Emailed supplier bills (PUR-21): the mail provider has no account; a shared secret is checked.
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/purchase-inbox/mail").permitAll()
                         // Party self-registration (PTY-33): the party has no account; the link token is the key.

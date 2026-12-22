@@ -291,6 +291,30 @@ meno:
     read-permission-suffix: ${MENO_SUPPORT_READ_SUFFIX:.view}
   # MENO staff realm (ADR-0020) and reference data imports (PLT-22). Starting values.
   platform:
+    # Responsible disclosure (SEC-16): security.txt and /security/disclosure. Contact and base URL empty = no security.txt.
+    disclosure:
+      contact: ${MENO_DISCLOSURE_CONTACT:}
+      base-url: ${MENO_DISCLOSURE_BASE_URL:}
+      validity-days: ${MENO_DISCLOSURE_VALIDITY_DAYS:180}
+      acknowledge-days: ${MENO_DISCLOSURE_ACK_DAYS:3}
+      triage-days: ${MENO_DISCLOSURE_TRIAGE_DAYS:7}
+      languages: en
+      encryption-url: ${MENO_DISCLOSURE_ENCRYPTION_URL:}
+      safe-harbour-enabled: ${MENO_DISCLOSURE_SAFE_HARBOUR:false}
+      scope:
+        - The MENO web app and the MENO API that you reach with your own test account.
+        - The MENO desktop app, on your own computer.
+      out-of-scope:
+        - Other people's businesses, accounts or data. Use only accounts you created for the test.
+        - Denial of service, load or spam testing, and social engineering of our staff or customers.
+        - Physical attacks, and the systems of our suppliers and hosting provider.
+      how-to-report:
+        - Say what you found, where, and the steps to repeat it. A short video or screenshots help.
+        - Do not include real patient, customer or prescription data. Tell us if you saw some by accident.
+        - Give us a reasonable time to fix it before you tell anyone else.
+      safe-harbour:
+        - If you follow this policy in good faith, we will not take legal action against you or ask the police to, for the research you report to us.
+        - If a third party starts action against you for research that followed this policy, we will say that you acted in good faith.
     # Public accessibility statement (PLT-42). Honest defaults: partly conforming, not audited. Raise these only when true.
     accessibility:
       standard: WCAG 2.1
@@ -411,6 +435,8 @@ meno:
       verify-mobile-send: { method: POST, path: /api/v1/auth/verify-mobile/send, capacity: "${MENO_RATE_LIMIT_RESEND:5}", window: PT1H }
       invitation-view: { method: GET, path: "/api/v1/invitations/*", capacity: "${MENO_RATE_LIMIT_INVITATION_VIEW:30}", window: PT10M }
       purchase-inbox-mail: { method: POST, path: /api/v1/public/purchase-inbox/mail, capacity: "${MENO_RATE_LIMIT_INBOUND_MAIL:120}", window: PT1M }
+      security-disclosure: { method: GET, path: "/api/v1/public/security-disclosure", capacity: "${MENO_RATE_LIMIT_DISCLOSURE:120}", window: PT10M }
+      security-txt: { method: GET, path: "/.well-known/security.txt", capacity: "${MENO_RATE_LIMIT_DISCLOSURE:120}", window: PT10M }
       accessibility-statement: { method: GET, path: /api/v1/public/accessibility, capacity: "${MENO_RATE_LIMIT_ACCESSIBILITY:120}", window: PT10M }
       invoice-verification: { method: GET, path: "/api/v1/public/invoice-verification/*", capacity: "${MENO_RATE_LIMIT_INVOICE_VERIFICATION:60}", window: PT10M }
       invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }

@@ -6,12 +6,13 @@ import { usePlatformStaff } from "../session";
 import { ChangesPanel } from "./ChangesPanel";
 import { ControlsPanel } from "./ControlsPanel";
 import { FindingsPanel } from "./FindingsPanel";
+import { HallOfFamePanel } from "./HallOfFamePanel";
 import { IncidentsPanel } from "./IncidentsPanel";
 import { MonitoringPanel } from "./MonitoringPanel";
 import { ReviewsPanel } from "./ReviewsPanel";
 import { SecurityOverviewPanel } from "./SecurityOverviewPanel";
 
-type Tab = "overview" | "findings" | "incidents" | "monitoring" | "reviews" | "controls" | "changes";
+type Tab = "overview" | "findings" | "incidents" | "monitoring" | "reviews" | "controls" | "hall" | "changes";
 
 /**
  * /platform/security (PLT-44, SEC-07; shows the SEC-08, SEC-10 and SEC-14 controls): VAPT and scan findings, the
@@ -40,6 +41,7 @@ export function SecurityScreen() {
           <TabsTrigger value="monitoring">Monitoring</TabsTrigger>
           <TabsTrigger value="reviews">Release reviews</TabsTrigger>
           <TabsTrigger value="controls">Controls</TabsTrigger>
+          <TabsTrigger value="hall">Hall of fame</TabsTrigger>
           <TabsTrigger value="changes">Recent changes</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
@@ -59,6 +61,9 @@ export function SecurityScreen() {
         </TabsContent>
         <TabsContent value="controls">
           <ControlsPanel canManage={canManage} />
+        </TabsContent>
+        <TabsContent value="hall">
+          <HallOfFamePanel canManage={canManage} />
         </TabsContent>
         <TabsContent value="changes">
           <ChangesPanel />
