@@ -574,6 +574,14 @@ export const keys = {
     page: (filter: Record<string, string | undefined>, page: number) => ["stock-statement", "page", filter, page] as const,
   },
   // collection tagging (payment /api/v1/collection-sheets, WHS-21)
+  replacements: {
+    all: ["replacements"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["replacements", "list", filter, page] as const,
+    one: (id: string) => ["replacements", "one", id] as const,
+    options: ["replacements", "options"] as const,
+    returnLines: (customerId: string) => ["replacements", "return-lines", customerId] as const,
+    invoices: (id: string) => ["replacements", "invoices", id] as const,
+  },
   collections: {
     all: ["collection-sheets"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["collection-sheets", "list", filter, page] as const,

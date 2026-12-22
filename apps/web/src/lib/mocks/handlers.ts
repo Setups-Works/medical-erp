@@ -5279,6 +5279,103 @@ const ewayHandlers = [
   })),
 ];
 
+// ---- replacements (RET-07): Demo Regular Customer returned 10 of one medicine; one open promise already exists.
+type MockRpl = { id: string; docNo: string; docDate: string; customerId: string; customerName: string; status: string; notes?: string; cancelReason?: string; lines: { id: string; lineNo: number; returnId: string; returnNo: string; itemId: string; itemName: string; qtyDue: number; qtyReplaced: number }[]; supplies: { id: string; lineId: string; itemName: string; invoiceId: string; invoiceNo: string; qty: string; suppliedOn: string }[]; version: number };
+const RPL_CUSTOMER = "00000000-0000-4000-8000-0000000000c1";
+const rplReturn = { returnLineId: "00000000-0000-4000-8000-0000000000a1", returnId: "00000000-0000-4000-8000-0000000000a2", returnNo: "SR/26-27/000001", returnDate: "2026-12-18", itemId: "00000000-0000-4000-8000-0000000000a3", itemName: "Paracetamol 500", returned: 10 };
+const rplInvoices = [{ invoiceId: "00000000-0000-4000-8000-0000000000b1", invoiceNo: "INV/26-27/000020", invoiceDate: "2026-12-21", free: 4 }];
+const rpls: MockRpl[] = [{ id: "00000000-0000-4000-8000-0000000000b9", docNo: "RPL/26-27/000001", docDate: "2026-12-19", customerId: RPL_CUSTOMER, customerName: "Demo Regular Customer", status: "OPEN", lines: [{ id: "00000000-0000-4000-8000-0000000000ba", lineNo: 1, returnId: rplReturn.returnId, returnNo: rplReturn.returnNo, itemId: rplReturn.itemId, itemName: rplReturn.itemName, qtyDue: 4, qtyReplaced: 0 }], supplies: [], version: 0 }];
+const rplPromised = () => rpls.filter((r) => r.status !== "CANCELLED").reduce((n, r) => n + r.lines.reduce((m, l) => m + l.qtyDue, 0), 0);
+const rplDetail = (r: MockRpl) => {
+  const due = r.lines.reduce((n, l) => n + l.qtyDue, 0);
+  const done = r.lines.reduce((n, l) => n + l.qtyReplaced, 0);
+  return { id: r.id, branchId: "00000000-0000-4000-8000-0000000000d0", branchName: "Main shop", docNo: r.docNo, docDate: r.docDate, customerId: r.customerId, customerName: r.customerName, notes: r.notes, status: r.status, ageDays: 3, qtyDue: String(due), qtyReplaced: String(done), cancelReason: r.cancelReason,
+    lines: r.lines.map((l) => ({ ...l, qtyDue: String(l.qtyDue), qtyReplaced: String(l.qtyReplaced), remaining: String(l.qtyDue - l.qtyReplaced) })), supplies: r.supplies, version: r.version };
+};
+const rplHandlers = [
+  http.get(`${API}/replacements/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: "00000000-0000-4000-8000-0000000000d0", name: "Main shop" }], statuses: ["OPEN", "FULFILLED", "CANCELLED"], maxLines: 50, notesMaxLength: 300, reasonMaxLength: 200, today: stockDay(0) });
+  })),
+  http.get(`${API}/replacements/return-lines`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    const available = rplReturn.returned - rplPromised();
+    return HttpResponse.json(available > 0 ? [{ ...rplReturn, branchId: "00000000-0000-4000-8000-0000000000d0", returned: String(rplReturn.returned), promised: String(rplPromised()), available: String(available) }] : []);
+  })),
+  http.get(`${API}/replacements/:id/invoices`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    const r = rpls.find((x) => x.id === params.id);
+    if (!r) return problem(404, "RETURNS_REPLACEMENT_NOT_FOUND", "This replacement doesn't exist.");
+    return HttpResponse.json(r.status === "OPEN" ? rplInvoices.filter((i) => i.free > 0).map((i) => ({ invoiceId: i.invoiceId, invoiceNo: i.invoiceNo, invoiceDate: i.invoiceDate, items: [{ itemId: rplReturn.itemId, itemName: rplReturn.itemName, free: String(i.free) }] })) : []);
+  })),
+  http.get(`${API}/replacements/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    const r = rpls.find((x) => x.id === params.id);
+    return r ? HttpResponse.json(rplDetail(r), { headers: { ETag: `"${r.version}"` } }) : problem(404, "RETURNS_REPLACEMENT_NOT_FOUND", "This replacement doesn't exist.");
+  })),
+  http.get(`${API}/replacements`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status") || "ALL";
+    if (!["ALL", "OPEN", "FULFILLED", "CANCELLED"].includes(status)) return invalid("RETURNS_REPLACEMENT_STATUS_INVALID", "Choose open, fulfilled, cancelled or all.");
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("RETURNS_REPLACEMENT_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = rpls.filter((r) => (status === "ALL" || r.status === status) && (!q || `${r.docNo} ${r.customerName} ${r.lines.map((l) => l.itemName).join(" ")}`.toLowerCase().includes(q)))
+      .map((r) => { const d = rplDetail(r); return { id: r.id, docNo: r.docNo, docDate: r.docDate, customerName: r.customerName, status: r.status, lines: r.lines.length, qtyDue: d.qtyDue, qtyReplaced: d.qtyReplaced, ageDays: 3, version: r.version }; });
+    const count = (st: string) => rpls.filter((r) => r.status === st).length;
+    const pending = rpls.filter((r) => r.status === "OPEN").reduce((n, r) => n + r.lines.reduce((m, l) => m + l.qtyDue - l.qtyReplaced, 0), 0);
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { open: count("OPEN"), fulfilled: count("FULFILLED"), cancelled: count("CANCELLED"), pendingQty: String(pending) } });
+  })),
+  http.post(`${API}/replacements`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.replacement.manage")) return denied();
+    const b = (await request.json()) as { customerId: string; notes?: string; lines: { returnLineId: string; qty: string }[] };
+    const line = b.lines?.[0];
+    if (!line) return invalid("RETURNS_REPLACEMENT_LINES_REQUIRED", "Choose at least one returned line to replace.");
+    const qty = Number(line.qty);
+    if (!(qty > 0)) return invalid("RETURNS_REPLACEMENT_QTY_INVALID", "Enter a quantity above 0 with up to 4 decimals.");
+    if (qty > rplReturn.returned - rplPromised()) return problem(422, "RETURNS_REPLACEMENT_QTY_EXCEEDS_RETURNED", `Only ${rplReturn.returned - rplPromised()} of ${rplReturn.itemName} on return ${rplReturn.returnNo} is left to replace.`);
+    const r: MockRpl = { id: `00000000-0000-4000-8000-00000000c${String(rpls.length + 10).padStart(3, "0")}`, docNo: `RPL/26-27/${String(rpls.length + 1).padStart(6, "0")}`, docDate: stockDay(0), customerId: b.customerId, customerName: "Demo Regular Customer", status: "OPEN", notes: b.notes,
+      lines: [{ id: `00000000-0000-4000-8000-00000000d${String(rpls.length + 10).padStart(3, "0")}`, lineNo: 1, returnId: rplReturn.returnId, returnNo: rplReturn.returnNo, itemId: rplReturn.itemId, itemName: rplReturn.itemName, qtyDue: qty, qtyReplaced: 0 }], supplies: [], version: 0 };
+    rpls.push(r);
+    return HttpResponse.json(rplDetail(r), { status: 201, headers: { ETag: '"0"' } });
+  })),
+  http.post(`${API}/replacements/:id/supplies`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("returns.replacement.manage")) return denied();
+    const r = rpls.find((x) => x.id === params.id);
+    if (!r) return problem(404, "RETURNS_REPLACEMENT_NOT_FOUND", "This replacement doesn't exist.");
+    if (r.status !== "OPEN") return problem(409, "RETURNS_REPLACEMENT_NOT_OPEN", "Only an open replacement can be changed.");
+    if (ifMatchOf(request) !== r.version) return conflict();
+    const b = (await request.json()) as { invoiceId: string; lines: { lineId: string; qty: string }[] };
+    const inv = rplInvoices.find((i) => i.invoiceId === b.invoiceId);
+    if (!inv) return problem(422, "RETURNS_REPLACEMENT_INVOICE_INVALID", "This must be a posted invoice of the same customer with replacement lines.");
+    for (const s of b.lines) {
+      const l = r.lines.find((x) => x.id === s.lineId);
+      const qty = Number(s.qty);
+      if (!l) return problem(422, "RETURNS_REPLACEMENT_LINE_NOT_FOUND", "This line is not on the replacement.");
+      if (qty > l.qtyDue - l.qtyReplaced) return problem(422, "RETURNS_REPLACEMENT_QTY_EXCEEDS_DUE", `Only ${l.qtyDue - l.qtyReplaced} of ${l.itemName} is still to replace.`);
+      if (qty > inv.free) return problem(422, "RETURNS_REPLACEMENT_QTY_EXCEEDS_INVOICE", `That invoice has only ${inv.free} of ${l.itemName} marked as replacement still free.`);
+      l.qtyReplaced += qty;
+      inv.free -= qty;
+      r.supplies.push({ id: `sup-${r.supplies.length + 1}`, lineId: l.id, itemName: l.itemName, invoiceId: inv.invoiceId, invoiceNo: inv.invoiceNo, qty: s.qty, suppliedOn: stockDay(0) });
+    }
+    if (r.lines.every((l) => l.qtyReplaced >= l.qtyDue)) r.status = "FULFILLED";
+    r.version += 1;
+    return HttpResponse.json(rplDetail(r), { headers: { ETag: `"${r.version}"` } });
+  })),
+  http.post(`${API}/replacements/:id/cancel`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("returns.replacement.manage")) return denied();
+    const r = rpls.find((x) => x.id === params.id);
+    if (!r) return problem(404, "RETURNS_REPLACEMENT_NOT_FOUND", "This replacement doesn't exist.");
+    if (r.status !== "OPEN") return problem(409, "RETURNS_REPLACEMENT_NOT_OPEN", "Only an open replacement can be changed.");
+    if (ifMatchOf(request) !== r.version) return conflict();
+    const b = (await request.json()) as { reason?: string };
+    if (!b.reason?.trim()) return invalid("RETURNS_REPLACEMENT_REASON_INVALID", "Say why, in up to 200 characters.");
+    if (r.supplies.length > 0) return problem(409, "RETURNS_REPLACEMENT_NOT_CANCELLABLE", "Goods have already been supplied against this replacement, so it can't be cancelled.");
+    Object.assign(r, { status: "CANCELLED", cancelReason: b.reason.trim(), version: r.version + 1 });
+    return HttpResponse.json(rplDetail(r), { headers: { ETag: `"${r.version}"` } });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -14520,6 +14617,7 @@ export const builtHandlers = [
   ...distributorPricingHandlers,
   ...eInvoiceHandlers,
   ...ewayHandlers,
+  ...rplHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,

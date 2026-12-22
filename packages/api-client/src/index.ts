@@ -797,3 +797,10 @@ export type EwayRow = S["EwayRow"];
 export type EwayPage = S["EwayPage"];
 export type EwayBillDetail = S["EwayBillDetail"];
 export type EwayReadiness = S["EwayReadiness"];
+
+export type ReplacementOptions = S["ReplacementOptions"];
+export type ReplacementRow = S["ReplacementRow"];
+export type ReplacementPage = S["ReplacementPage"];
+export type ReplacementDetail = S["ReplacementDetail"];
+export type ReplacementReturnLine = S["ReplacementReturnLine"];
+export type ReplacementInvoiceOption = S["ReplacementInvoiceOption"];
