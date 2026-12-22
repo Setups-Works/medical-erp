@@ -66,7 +66,7 @@ export function LicenseIssueForm({ plans, onDone }: { plans: PlanOption[]; onDon
   );
   const check = (name: "trial" | "sendEmail", label: string) => (
     <label className="flex items-center gap-2 text-[13px] text-ink">
-      <Controller control={form.control} name={name} render={({ field }) => <Checkbox checked={field.value} onCheckedChange={(c) => field.onChange(c === true)} />} />
+      <Controller control={form.control} name={name} render={({ field }) => <Checkbox ref={field.ref} checked={field.value} onChange={(e) => field.onChange(e.target.checked)} onBlur={field.onBlur} />} />
       {label}
     </label>
   );

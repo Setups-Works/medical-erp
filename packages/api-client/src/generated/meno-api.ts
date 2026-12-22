@@ -52344,6 +52344,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The license, its history and activations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoldLicenseDetail"];
+                };
+            };
             /** @description SUBSCRIPTION_LICENSE_NOT_FOUND */
             404: {
                 headers: {

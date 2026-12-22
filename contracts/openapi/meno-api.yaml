@@ -20668,6 +20668,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: "The license, its history and activations"
         "404":
           content:
             application/json:
