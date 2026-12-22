@@ -280,6 +280,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 ### R-36 GST on licence sales — confidence B
 - Software licences and SaaS subscriptions are taxed at **18 %** (unchanged by the September 2025 rationalisation). The SAC is disputed between sources (**997331** licensing services, 998434 downloads, 9983xx IT services); the CA picks one for MENO's licence invoices (LIC-11).
 - Sources: India Briefing on GST for SaaS; Busy SAC 997331 / 998434 pages.
+- Built 2026-12-23 (researched, decided by the AI): SAC, rate and MENO's GST details are effective-dated data staff enter, with no default, so nothing is invoiced until they do. Place of supply: GSTIN state, else the buyer's state on the invoice (R-54). A re-check of official pages on that day could not load them; confidence is unchanged.
 
 ### R-37 Advance tax — confidence B
 - Advance-tax instalments (non-presumptive taxpayers): 15 % by 15 June, 45 % by 15 September, 75 % by 15 December, 100 % by 15 March; presumptive (44AD) taxpayers pay 100 % by 15 March. Store as reminder schedule configuration; CA to confirm under the Income Tax Act 2025 numbering.

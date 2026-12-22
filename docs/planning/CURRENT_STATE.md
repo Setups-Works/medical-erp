@@ -192,4 +192,4 @@ Built: `/reports/payment-behaviour` (RPT-19) and `/reports/reorder` (PUR-11), wi
 
 ## License console page (Hub #1558 / #1559)
 
-Built: `/platform/licenses` (LIC-02 issue, LIC-08 list, detail and changes). Staff need `MENO_LICENSE_KEY_PEPPER` set on the server to issue keys. Not built: license sale invoices (LIC-11, P6). Tests are written but were not run before merge.
+Built: `/platform/licenses` (LIC-02 issue, LIC-08 list, detail and changes). Staff need `MENO_LICENSE_KEY_PEPPER` set on the server to issue keys. LIC-11 sale invoices built (billing details must be entered before the first invoice; the CA confirms SAC and rate, R-36). The business-side view is ADM-10, not built. Tests are written but were not run before merge.

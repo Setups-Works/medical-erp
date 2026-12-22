@@ -8090,6 +8090,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/billing-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** MENO's billing details in force today */
+        get: operations["getBillingProfile"];
+        /** Set MENO's billing details from a date */
+        put: operations["saveBillingProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/customers": {
         parameters: {
             query?: never;
@@ -8228,6 +8246,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/license-invoices/{invoiceId}/credit-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse an invoice with a full credit note */
+        post: operations["creditLicenseInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/licenses": {
         parameters: {
             query?: never;
@@ -8300,6 +8335,24 @@ export interface paths {
          * @description If-Match: the license's version.
          */
         post: operations["extendLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/licenses/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invoices and credit notes of a license */
+        get: operations["listLicenseInvoices"];
+        put?: never;
+        /** Raise a GST invoice for a license */
+        post: operations["raiseLicenseInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16704,6 +16757,31 @@ export interface components {
             totalQty?: string;
             totalValue?: string;
         };
+        BillingProfile: {
+            address?: string;
+            creditPrefix?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            gstRate?: string;
+            gstin?: string;
+            invoicePrefix?: string;
+            legalName?: string;
+            sacCode?: string;
+        };
+        BillingProfileRequest: {
+            address: string;
+            creditPrefix: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            gstRate: string;
+            gstin: string;
+            invoicePrefix: string;
+            legalName: string;
+            sacCode: string;
+        };
+        BillingProfileView: {
+            profile?: components["schemas"]["BillingProfile"];
+        };
         Books: {
             /** Format: date */
             booksStartDate?: string;
@@ -18496,6 +18574,9 @@ export interface components {
             overLimitCount?: number;
             /** Format: int64 */
             overdueCount?: number;
+        };
+        CreditNoteRequest: {
+            reason: string;
         };
         CreditOverride: {
             amount?: string;
@@ -22838,6 +22919,49 @@ export interface components {
             /** Format: date */
             expiresAt: string;
             reason: string;
+        };
+        LicenseInvoice: {
+            buyerAddress?: string;
+            buyerGstin?: string;
+            buyerName?: string;
+            buyerStateCode?: string;
+            buyerStateName?: string;
+            cgst?: string;
+            description?: string;
+            fy?: string;
+            gstRate?: string;
+            /** Format: uuid */
+            id?: string;
+            igst?: string;
+            /** Format: date */
+            issuedOn?: string;
+            kind?: string;
+            /** Format: uuid */
+            licenseId?: string;
+            number?: string;
+            /** Format: uuid */
+            originalId?: string;
+            reason?: string;
+            sacCode?: string;
+            sgst?: string;
+            supplierAddress?: string;
+            supplierGstin?: string;
+            supplierName?: string;
+            taxable?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            total?: string;
+        };
+        LicenseInvoiceRequest: {
+            amount: string;
+            buyerAddress: string;
+            buyerGstin?: string;
+            buyerStateCode?: string;
+            sendEmail?: boolean;
+        };
+        LicenseInvoices: {
+            items?: components["schemas"]["LicenseInvoice"][];
+            ready?: boolean;
         };
         LicenseLimits: {
             /** Format: int32 */
@@ -51704,6 +51828,50 @@ export interface operations {
             };
         };
     };
+    getBillingProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingProfileView"];
+                };
+            };
+        };
+    };
+    saveBillingProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingProfileView"];
+                };
+            };
+        };
+    };
     customers: {
         parameters: {
             query?: {
@@ -51994,6 +52162,34 @@ export interface operations {
             };
         };
     };
+    creditLicenseInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Raised */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseInvoice"];
+                };
+            };
+        };
+    };
     listLicenses: {
         parameters: {
             query?: {
@@ -52121,6 +52317,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SoldLicenseDetail"];
+                };
+            };
+        };
+    };
+    listLicenseInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseInvoices"];
+                };
+            };
+        };
+    };
+    raiseLicenseInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseInvoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Raised */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseInvoice"];
+                };
+            };
+            /** @description SUBSCRIPTION_BILLING_NOT_CONFIGURED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseInvoice"];
                 };
             };
         };

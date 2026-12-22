@@ -80,6 +80,26 @@ class LicenseConsoleIntegrationTest {
                 "{\"tenantId\":\"" + b.tenantId() + "\",\"reason\":\"Sold the shop\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.licence.tenantId").value(b.tenantId().toString()));
 
+        // LIC-11: nothing is invoiced until staff type MENO's details; a replay gives the same invoice.
+        String invoicesUrl = URL + "/" + id + "/invoices";
+        String raise = "{\"amount\":\"1000\",\"buyerAddress\":\"12 Market Road\",\"buyerStateCode\":\"29\"}";
+        send(MockMvcRequestBuilders.post(invoicesUrl).header("Idempotency-Key", UUID.randomUUID()), staff, raise)
+                .andExpect(status().isConflict());
+        send(MockMvcRequestBuilders.put("/api/v1/platform/billing-profile"), staff,
+                "{\"legalName\":\"Test Seller\",\"address\":\"1 Test Street\",\"gstin\":\"29ABCDE1234F1ZW\",\"sacCode\":\"997331\",\"gstRate\":\"18\",\"invoicePrefix\":\"MN\",\"creditPrefix\":\"CN\"}")
+                .andExpect(status().isOk());
+        UUID once = UUID.randomUUID();
+        String invoice = send(MockMvcRequestBuilders.post(invoicesUrl).header("Idempotency-Key", once), staff, raise)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.cgst").value("90.0000"))
+                .andReturn().getResponse().getContentAsString();
+        String invoiceId = JsonPath.read(invoice, "$.id");
+        send(MockMvcRequestBuilders.post(invoicesUrl).header("Idempotency-Key", once), staff, raise)
+                .andExpect(jsonPath("$.id").value(invoiceId));
+        send(MockMvcRequestBuilders.post("/api/v1/platform/license-invoices/" + invoiceId + "/credit-note")
+                .header("Idempotency-Key", UUID.randomUUID()), staff, "{\"reason\":\"Raised twice\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("CREDIT_NOTE"));
+        send(MockMvcRequestBuilders.get(invoicesUrl), a.bearer(), null).andExpect(status().is4xxClientError());
+
         // A business's token never reaches the staff endpoints.
         for (String token : new String[] { a.bearer(), b.bearer() }) {
             send(MockMvcRequestBuilders.get(URL), token, null).andExpect(status().is4xxClientError());

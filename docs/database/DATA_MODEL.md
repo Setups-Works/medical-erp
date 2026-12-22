@@ -440,3 +440,6 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 
 ### License console (LIC-02, LIC-08, V202612240900)
 - `license` gains `idempotency_key` (unique) and checks on buyer GSTIN, email and phone. `license_event` (insert-only; type, summary, reason, staff, time; platform only). Permissions `platform.license.view|manage`; privileged actions `LICENSE_CHANGE`, `LICENSE_REVOKE`, `LICENSE_TRANSFER`.
+
+### License invoices (LIC-11, V202612241000)
+- `platform_billing_profile` (effective-dated MENO details, SAC, rate, prefixes), `platform_invoice_series` (fy, kind), `platform_invoice` (insert-only invoice / credit note with supplier and buyer snapshot; tenant may read its own). Permission `platform.billing.manage`.
