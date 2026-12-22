@@ -106,3 +106,13 @@ export const customerReceiptFilter = z
     for (const k of ["from", "to"] as const) if (v[k] !== "" && !ISO_DATE.test(v[k])) ctx.addIssue({ code: "custom", path: [k], message: "Pick a date." });
     if (ISO_DATE.test(v.from) && ISO_DATE.test(v.to) && v.from > v.to) ctx.addIssue({ code: "custom", path: ["from"], message: "The From date must be on or before the To date." });
   });
+
+/** Marking a cheque as bounced (ACC-14): the day it came back, the bank's reason, an optional note and bank charge. */
+export const BOUNCE_NOTE_MAX = 200;
+export const chequeBounceForm = z.object({
+  bouncedOn: z.string().regex(ISO_DATE, "Choose the day the cheque came back."),
+  reasonCode: z.string().trim().min(1, "Choose the reason the bank gave.").max(30),
+  note: z.string().trim().max(BOUNCE_NOTE_MAX, `Keep the note under ${BOUNCE_NOTE_MAX} characters.`),
+  charge: z.string().trim().refine((v) => v === "" || /^[0-9]{1,8}(\.[0-9]{1,2})?$/.test(v), "Use an amount with up to 2 decimals, like 250.00."),
+});
+export type ChequeBounceValues = z.input<typeof chequeBounceForm>;

@@ -7410,6 +7410,15 @@ const receiptView = (r: MockReceipt) => ({
   amount: r.amount, allocated: "0.0000", onAccount: r.amount, modeCode: r.modeCode, modeLabel: PAY_MODES.find((m) => m.code === r.modeCode)?.name ?? r.modeCode,
   reference: r.reference, pdc: false, pendingClearance: false, status: r.status, reversalReason: r.reason, createdAt: r.createdAt, updatedAt: r.createdAt, createdByName: "Sample Owner", allocations: [], version: r.version,
 });
+// ---- cheque bounce (ACC-14): one seeded cheque receipt (id ...c1); bouncing it reverses it and records the bounce.
+const MOCK_CHEQUE_RECEIPT = "00000000-0000-4000-8000-0000000000c1";
+const BOUNCE_REASONS = [["INSUFFICIENT_FUNDS", "Funds insufficient"], ["PAYMENT_STOPPED", "Payment stopped by the drawer"], ["ACCOUNT_CLOSED", "Account closed"], ["SIGNATURE_DIFFERS", "Signature differs"], ["STALE_OR_POST_DATED", "Stale or post-dated"], ["OTHER", "Other reason"]];
+let mockBounce: Record<string, unknown> | null = null;
+const chequeReceipt = () => ({
+  id: MOCK_CHEQUE_RECEIPT, docNo: "RCT000001", branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", customerId: "00000000-0000-4000-8000-0000000000c2", customerName: "Ravi Stores", receiptDate: LEDGER_TODAY,
+  amount: "200.0000", allocated: "200.0000", onAccount: "0.0000", modeCode: "CASH", modeLabel: "Cash", chequeNo: "004512", chequeDate: LEDGER_TODAY, chequeBank: "Sample Bank", pdc: false, pendingClearance: false,
+  status: mockBounce ? "REVERSED" : "RECORDED", reversalReason: mockBounce ? "Cheque bounced" : undefined, createdAt: `${LEDGER_TODAY}T10:00:00Z`, updatedAt: `${LEDGER_TODAY}T10:00:00Z`, createdByName: "Sample Owner", allocations: [], version: mockBounce ? 1 : 0,
+});
 const receiptTotal = (rows: MockReceipt[]) => paise4(rows.reduce((a, r) => a + payToPaise(r.amount), 0));
 // ---- branch dashboard (DSH-06): two fixed branches. sessionStorage "meno.mock.branchdashboard": "error" answers 500.
 const branchRow = (branchId: string | null, name: string, bills: number, sales: string, share: string, margin: string | null, marginPct: string | null, stockValue: string) => ({
@@ -7441,8 +7450,34 @@ const customerReceiptHandlers = [
     const live = scope.filter((r) => r.status !== "REVERSED");
     return HttpResponse.json({ ...pageOf(rows, p), totals: { all: scope.length, recorded: live.length, cleared: 0, reversed: scope.length - live.length, paid: receiptTotal(live), onAccount: receiptTotal(live), pendingClearanceCount: 0, pendingClearanceAmount: "0.0000" } });
   })),
+  http.get(`${API}/cheque-bounces/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    return HttpResponse.json({ reasons: BOUNCE_REASONS.map(([code, label]) => ({ code, label })), chargeEnabled: mockSwitch("meno.mock.bouncecharge", "on"), flagAfter: 1 });
+  })),
+  http.get(`${API}/cheque-bounces`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    const customerId = new URL(request.url).searchParams.get("customerId");
+    return HttpResponse.json({ customerId, customerName: "Ravi Stores", count: mockBounce ? 1 : 0, flagged: Boolean(mockBounce), items: mockBounce ? [mockBounce] : [] });
+  })),
+  http.get(`${API}/customer-receipts/:id/bounce`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    if (params.id !== MOCK_CHEQUE_RECEIPT) return problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
+    return mockBounce ? HttpResponse.json(mockBounce) : problem(404, "BOUNCE_NOT_FOUND", "This cheque has not been marked as bounced.");
+  })),
+  http.post(`${API}/customer-receipts/:id/bounce`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.manage")) return denied();
+    if (params.id !== MOCK_CHEQUE_RECEIPT) return problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
+    if (mockBounce) return problem(409, "BOUNCE_ALREADY_RECORDED", "This cheque has already been marked as bounced.");
+    const b = await body(request);
+    const reason = BOUNCE_REASONS.find(([code]) => code === b.reasonCode);
+    if (!reason) return problem(400, "COMMON_VALIDATION_FAILED", "Some request values are not valid.", { errors: [{ field: "reasonCode", message: "Choose the reason the bank gave." }] });
+    const charge = str(b.charge);
+    mockBounce = { id: newId(), receiptId: MOCK_CHEQUE_RECEIPT, receiptDocNo: "RCT000001", customerId: "00000000-0000-4000-8000-0000000000c2", customerName: "Ravi Stores", chequeNo: "004512", chequeBank: "Sample Bank", chequeDate: LEDGER_TODAY, amount: "200.00", bouncedOn: String(b.bouncedOn), reasonCode: reason[0], reasonLabel: reason[1], note: str(b.note), charge: charge ? paise4(payToPaise(charge)).slice(0, -2) : "0.00", chargeBilled: Boolean(charge), createdAt: new Date().toISOString() };
+    return HttpResponse.json(mockBounce, { status: 201 });
+  })),
   http.get(`${API}/customer-receipts/:id`, withAuth(({ user, params }) => {
     if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    if (params.id === MOCK_CHEQUE_RECEIPT) return HttpResponse.json(chequeReceipt(), { headers: { ETag: `"${mockBounce ? 1 : 0}"` } });
     const r = mockReceipts.find((x) => x.id === params.id);
     return r ? HttpResponse.json(receiptView(r), { headers: { ETag: `"${r.version}"` } }) : problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
   })),

@@ -408,3 +408,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 `/finance/cash-book` (`?book=BANK` for the bank book) and `/finance/day-book` are their own routes (nav entry "Cash & Bank", `G B`) over the same `MoneyBookView` and `DayBookView`.
 ## Cheque management (ACC-16)
 `/finance/cheques` is `features/cheques/components/ChequeManagementScreen.tsx` with three tabs: the register (`ChequeRegisterTab`: figures, filters, Print / Cleared / Cancel per row), the cheque books (`ChequeBooksTab`, `ChequeBookSheet`: leaves, "Write a cheque" with one Idempotency-Key per form, void) and the leaf formats (`ChequeFormatsTab`). `ChequePrintSheet` places the date, payee, amount in words and figures and the crossing at the format's mm positions and prints through the browser on a leaf-sized `@page`. Zod in `packages/validation/src/cheques.ts`.
+
+## Cheque bounce (ACC-14)
+`/finance/receipts/bounce?id=` (PAGES.md `/finance/receipts/[id]/bounce`) is `features/payment/components/ChequeBounceScreen.tsx`: the receipt, then the form (day, bank's reason, note, bank charge only while the setting is on; Zod `chequeBounceForm` in `packages/validation`) or, once bounced, the result and a flagged-customer callout. Hooks `useChequeBounce` / `useBounceCheque` / `useCustomerBounces` in `receiptQueries.ts`. The receipt drawer's "Cheque bounced" button opens it.

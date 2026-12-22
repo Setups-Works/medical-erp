@@ -289,6 +289,9 @@ export const keys = {
     options: ["receipt", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["receipt", "list", filter, page] as const,
     detail: (id: string) => ["receipt", "detail", id] as const,
+    bounce: (id: string) => ["receipt", "bounce", id] as const,
+    bounces: (customerId: string) => ["receipt", "bounces", customerId] as const,
+    bounceOptions: ["receipt", "bounce-options"] as const,
   },
   // customer history, "customer 360" (reporting /api/v1/customers/{id}/history, CRM-01)
   crm: {
