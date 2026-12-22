@@ -9641,6 +9641,22 @@ const challanHandlers = [
     }),
   ),
   http.get(
+    `${API}/delivery-challans/tracking`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("sales.challan.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const stage = p.get("stage");
+      if (stage && !["OPEN", "PACKED", "DISPATCHED", "DELIVERED"].includes(stage)) return invalid("SALES_TRACK_STAGE_INVALID", "Stage must be PACKED, DISPATCHED, DELIVERED or OPEN.");
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_TRACK_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const live = challanStore(tenant).challans.filter((c) => c.status !== "CANCELLED");
+      const rows = live
+        .filter((c) => (!stage || stage === "OPEN" ? c.status === "PACKED" || c.status === "DISPATCHED" : c.status === stage) && (!q || `${c.docNo} ${c.orderNo} ${c.customerName} ${c.lrNo ?? ""}`.toLowerCase().includes(q)))
+        .map((c) => ({ id: c.id, docNo: c.docNo, docDate: c.docDate, orderNo: c.orderNo, customerName: c.customerName, stage: c.status, parcels: c.parcels, lrNo: c.lrNo, transporterName: c.transporterName, vehicleNo: c.vehicleNo, since: c.deliveredAt ?? c.dispatchedAt ?? new Date().toISOString(), days: 0, late: false }));
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { packed: live.filter((c) => c.status === "PACKED").length, inTransit: live.filter((c) => c.status === "DISPATCHED").length, late: 0, deliveredThisWeek: live.filter((c) => c.status === "DELIVERED").length, lateAfterDays: 3 } });
+    }),
+  ),
+  http.get(
     `${API}/delivery-challans/pod-report`,
     withAuth(({ user, tenant, request }) => {
       if (!permissionsOf(user).includes("sales.challan.view")) return denied();

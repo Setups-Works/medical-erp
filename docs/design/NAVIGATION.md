@@ -87,7 +87,7 @@ Rules:
 | Wholesale | Schemes & Offers | /wholesale/schemes | B | PRC-04, PRC-05, PRC-10, WHS-08 |  |  | `pricing.scheme.view` |
 | Wholesale | Credit Limits | /wholesale/credit | W | PTY-07, WHS-04 |  |  | `party.outstanding.view` |
 | Wholesale | Customer Claims | /wholesale/claims | W | WHS-13 |  |  | `returns.customerclaim.view` |
-| Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  |  |
+| Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  | `sales.challan.view` |
 | Wholesale | Dispatch | /wholesale/dispatch | W | WHS-05, WHS-20 |  |  | `sales.challan.view` |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` |  |
 | Finance | Receipts | /finance/receipts | B | ACC-01 |  |  | `payment.customer.view` |

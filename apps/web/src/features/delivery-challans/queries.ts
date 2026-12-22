@@ -75,3 +75,10 @@ export type PodFilter = { state?: string; from?: string; to?: string };
 /** The delivery acknowledgement register: dispatched challans, awaiting or delivered. */
 export const usePodReport = (filter: PodFilter, page: number, enabled = true) =>
   useQuery({ queryKey: keys.challans.pod(filter, page), queryFn: () => api.get("/api/v1/delivery-challans/pod-report", { query: { ...filter, page, size: POD_PAGE_SIZE } }), placeholderData: keepPreviousData, enabled });
+
+export const TRACK_PAGE_SIZE = 25;
+export type TrackFilter = { stage?: string; lateOnly?: boolean; q?: string };
+
+/** Shipment tracking: where each live challan stands and how long it has waited (open stages by default). */
+export const useShipments = (filter: TrackFilter, page: number, enabled = true) =>
+  useQuery({ queryKey: keys.challans.tracking(filter, page), queryFn: () => api.get("/api/v1/delivery-challans/tracking", { query: { ...filter, page, size: TRACK_PAGE_SIZE } }), placeholderData: keepPreviousData, enabled });

@@ -59,6 +59,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class DeliveryChallanIntegrationTest {
 
     private static final String BASE = "/api/v1/delivery-challans";
+    private static final String TRACK = BASE + "/tracking";
     private static final String ORDERS = "/api/v1/sales-orders";
     private static final String JSON = MediaType.APPLICATION_JSON_VALUE;
 
@@ -416,6 +417,37 @@ class DeliveryChallanIntegrationTest {
         call(get(BASE + "/pod-report"), b.owner()).andExpect(jsonPath("$.totalItems").value(0));
         String cashier = staff(owner, "BILLING_OPERATOR", w.books().branch());
         mvc.perform(get(BASE + "/" + id + "/parcels").header("Authorization", cashier)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void trackingShowsEveryStageHowLongItHasWaitedAndWhatIsLate() throws Exception {
+        World w = world("dc-track");
+        SignedUp owner = w.owner();
+        String a = pack(w, cline(w.amoxLineId(), "2", null));
+        String b = pack(w, cline(w.amoxLineId(), "3", null));
+        String c = pack(w, cline(w.cetriLineId(), "1", null));
+        act(owner, b, "dispatch", 0, "{\"lrNo\":\"LR-77\"}").andExpect(status().isOk());
+        act(owner, c, "dispatch", 0, "{}").andExpect(status().isOk());
+        act(owner, c, "deliver", 1, "{\"receivedBy\":\"Gate\"}").andExpect(status().isOk());
+        // Challan a has been packed for 5 days: late (the limit is 3).
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update delivery_challan set packed_at = now() - interval '5 days' where id = ?::uuid", a));
+        String open = TRACK + "";
+        call(get(open), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(2)).andExpect(jsonPath("$.items[0].id").value(a)).andExpect(jsonPath("$.items[0].stage").value("PACKED"))
+                .andExpect(jsonPath("$.items[0].late").value(true)).andExpect(jsonPath("$.items[0].days").value(5)).andExpect(jsonPath("$.items[1].lrNo").value("LR-77")).andExpect(jsonPath("$.items[1].late").value(false))
+                .andExpect(jsonPath("$.summary.packed").value(1)).andExpect(jsonPath("$.summary.inTransit").value(1)).andExpect(jsonPath("$.summary.late").value(1)).andExpect(jsonPath("$.summary.deliveredThisWeek").value(1))
+                .andExpect(jsonPath("$.summary.lateAfterDays").value(3));
+        call(get(TRACK + "?lateOnly=true"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(a));
+        call(get(TRACK + "?stage=DELIVERED"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(c)).andExpect(jsonPath("$.items[0].late").value(false));
+        call(get(TRACK + "?stage=DISPATCHED&q=lr-77"), owner).andExpect(jsonPath("$.totalItems").value(1));
+        call(get(TRACK + "?q=zzzz"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(TRACK + "?stage=NOPE"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_TRACK_STAGE_INVALID"));
+        call(get(TRACK + "?q=a"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_TRACK_SEARCH_TOO_SHORT"));
+        // A cancelled challan is not tracked; another business sees nothing; a user without the permission is refused.
+        act(owner, a, "cancel", 0, "{\"reason\":\"Customer asked\"}").andExpect(status().isOk());
+        call(get(TRACK + "?lateOnly=true"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        World other = world("dc-track-b");
+        call(get(TRACK + "?stage=DELIVERED"), other.owner()).andExpect(jsonPath("$.totalItems").value(0)).andExpect(jsonPath("$.summary.packed").value(0));
+        mvc.perform(get(TRACK).header("Authorization", staff(owner, "BILLING_OPERATOR", w.books().branch()))).andExpect(status().isForbidden());
     }
 
     private ResultActions putCases(SignedUp who, String id, long version, String body) throws Exception {

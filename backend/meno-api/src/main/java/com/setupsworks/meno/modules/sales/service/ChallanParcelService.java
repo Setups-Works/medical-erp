@@ -84,13 +84,28 @@ public class ChallanParcelService {
     public record PodPage(List<PodRow> items, PodSummary summary, int page, int size, long totalItems, int totalPages) {
     }
 
+    @Schema(name = "ShipmentRow")
+    public record ShipmentRow(UUID id, String docNo, LocalDate docDate, String orderNo, String customerName, String stage, int parcels, String lrNo, String transporterName, String vehicleNo, java.time.Instant since, int days,
+            boolean late) {
+    }
+
+    @Schema(name = "ShipmentSummary")
+    public record ShipmentSummary(long packed, long inTransit, long late, long deliveredThisWeek, int lateAfterDays) {
+    }
+
+    @Schema(name = "ShipmentPage")
+    public record ShipmentPage(List<ShipmentRow> items, ShipmentSummary summary, int page, int size, long totalItems, int totalPages) {
+    }
+
+    private final DeliveryChallanProperties properties;
     private final DeliveryChallanStore challans;
     private final ChallanParcelStore store;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ChallanParcelService(DeliveryChallanStore challans, ChallanParcelStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    ChallanParcelService(DeliveryChallanStore challans, ChallanParcelStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock, DeliveryChallanProperties properties) {
+        this.properties = properties;
         this.challans = challans;
         this.store = store;
         this.permissions = permissions;
@@ -185,6 +200,32 @@ public class ChallanParcelService {
                 .toList();
         long[] c = store.podCounts(tenantId);
         return new PodPage(rows, new PodSummary(c[0], c[1]), page, sz, total, (int) ((total + sz - 1) / sz));
+    }
+
+    /** Shipment tracking (/wholesale/delivery): where every live challan stands and for how long. stage PACKED | DISPATCHED | DELIVERED, default the two open ones; late = open for lateAfterDays or more. */
+    @Transactional(readOnly = true)
+    public ShipmentPage track(String stage, boolean lateOnly, String q, int page, int size) {
+        permissions.require(DeliveryChallanService.VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        String st = stage == null || stage.isBlank() || stage.equalsIgnoreCase("OPEN") ? null : stage.trim().toUpperCase(Locale.ROOT);
+        if (st != null && !List.of("PACKED", "DISPATCHED", "DELIVERED").contains(st)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "SALES_TRACK_STAGE_INVALID", "Stage must be PACKED, DISPATCHED, DELIVERED or OPEN.");
+        }
+        String search = q == null ? "" : q.trim().replaceAll("\\s+", " ");
+        if (!search.isEmpty() && search.length() < 2) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "SALES_TRACK_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+        }
+        String like = search.isEmpty() ? null : "%" + search.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        int sz = Math.min(Math.max(size, 1), PAGE_MAX);
+        java.time.Instant now = clock.instant();
+        int late = properties.lateAfterDays();
+        long total = store.trackCount(tenantId, st, lateOnly, like, late, now);
+        long offset = (long) page * sz;
+        List<ShipmentRow> rows = offset >= total ? List.of() : store.track(tenantId, st, lateOnly, like, late, now, (int) offset, sz).stream()
+                .map(r -> new ShipmentRow(r.id(), r.docNo(), r.docDate(), r.orderNo(), r.customerName(), r.status(), r.parcels(), r.lrNo(), r.transporterName(), r.vehicleNo(), r.since(), r.days(), !"DELIVERED".equals(r.status()) && r.days() >= late))
+                .toList();
+        long[] c = store.trackCounts(tenantId, late, now);
+        return new ShipmentPage(rows, new ShipmentSummary(c[0], c[1], c[2], c[3], late), page, sz, total, (int) ((total + sz - 1) / sz));
     }
 
     // ------------------------------------------------------------------ helpers

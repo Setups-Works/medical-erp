@@ -71,6 +71,17 @@ class ChallanParcelController {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(p.version())).body(p);
     }
 
+    @Operation(operationId = "trackShipments", summary = "Shipment tracking: where every challan stands and for how long",
+            description = "Needs sales.challan.view. stage PACKED (waiting to leave), DISPATCHED (in transit), DELIVERED, or OPEN (default: packed and in transit); lateOnly = only those open for lateAfterDays or more "
+                    + "(configuration meno.sales.challan.late-after-days, default 3); q matches challan, order, customer or L.R. (2+ letters). Open ones come longest-waiting first. The summary counts every stage, not just the page.")
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "SALES_TRACK_STAGE_INVALID, SALES_TRACK_SEARCH_TOO_SHORT")
+    @GetMapping("/tracking")
+    ChallanParcelService.ShipmentPage track(@RequestParam(required = false) String stage, @RequestParam(defaultValue = "false") boolean lateOnly, @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+        return service.track(stage, lateOnly, q, page, size);
+    }
+
     @Operation(operationId = "podReport", summary = "Delivery acknowledgement (POD) register",
             description = "Needs sales.challan.view. Dispatched challans: AWAITING (not yet acknowledged, oldest first, days = days since dispatch) or DELIVERED (who received them and when, days = days taken). state AWAITING, DELIVERED or ALL "
                     + "(default); customerId and the challan date range narrow it. The summary counts every challan, not just the page.")
