@@ -6,7 +6,7 @@
 #   AZURE_STORAGE_ACCOUNT AZURE_STORAGE_CONTAINER   set both to upload (uses `az ... --auth-mode login`, i.e. the VM's managed identity)
 #   PG_DUMP                                      pg_dump command (default: pg_dump)
 #   PSQL                                         psql command used to record the run (default: psql); RECORD_RUN=0 skips it
-# Each run is recorded in the table backup_run (V202612231100) so the tenant health page (PLT-40) can show the last good
+# Each run is recorded in the table backup_run (V202612231200) so the tenant health page (PLT-40) can show the last good
 # backup. Recording is best effort: a failure to record never fails the backup itself.
 # Retention is applied by retention.py (7 daily, 4 weekly, 3 monthly) after the upload.
 set -euo pipefail

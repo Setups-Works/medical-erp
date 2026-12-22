@@ -207,7 +207,7 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMIS
 // devices (AUT-11, V202612052100): owner and branch manager, as in the migration (ADMIN has no mock role).
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sync.device.manage", "sync.device.view"];
 
-// tenant health (PLT-40, V202612231100): owner and branch manager (OW BM).
+// tenant health (PLT-40, V202612231200): owner and branch manager (OW BM).
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.health.view"];
 
 // practice mode (AUT-12, V202612061100): everyone on the page can look, owner and branch manager can change.
