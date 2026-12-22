@@ -261,6 +261,7 @@ public class SalesInvoiceService {
         if (in.partyId() != null) {
             party = store.party(tenantId, in.partyId()).orElseThrow(
                     () -> bad("SALES_CUSTOMER_NOT_FOUND", "Choose one of your active customers or retailers.", "partyId"));
+            requireValidRetailerLicence(tenantId, in.partyId(), "partyId");
         }
         BigDecimal tcsPct = percent(in.tcsPct(), "tcsPct");
         BigDecimal tdsPct = percent(in.tdsPct(), "tdsPct");
@@ -397,7 +398,7 @@ public class SalesInvoiceService {
                 party == null ? null : party.gstin(), in.paymentMode(), gross, discount, taxable,
                 cgst, sgst, igst, BigDecimal.ZERO, roundOff, net, printTemplate, in.compositionScheme(),
                 in.compositionScheme(), tcsPct, tcsAmount, tdsPct, tdsAmount,
-                party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id()).orElse(null),
+                party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id(), saleType.equals("WHOLESALE") ? "DRUG_WHOLESALE" : "DRUG_RETAIL").orElse(null),
                 pharmacist.id(), pharmacist.name(), pharmacist.regNo(), pharmacist.councilState());
         store.insert(tenantId, h, rows, idempotencyKey, userId, clock.instant());
         List<Integer> replacementLines = new java.util.ArrayList<>();
@@ -412,6 +413,27 @@ public class SalesInvoiceService {
         return new CreateResult(id, 0, false);
     }
 
+    /**
+     * PTY-04: when the tenant turns on {@code sales.block_expired_retailer_licence} (off by default, confidence C in RESEARCHED_ANSWERS.md), a sale to a retailer needs a drug
+     * licence that has not ended; a retailer with none on file is refused too. Customers (walk-in patients) are not checked.
+     */
+    private void requireValidRetailerLicence(UUID tenantId, UUID partyId, String field) {
+        if (!settings.flag("sales.block_expired_retailer_licence")) {
+            return;
+        }
+        var state = store.retailerLicence(tenantId, partyId).orElse(null);
+        if (state == null || !state.retailer()) {
+            return;
+        }
+        LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
+        if (state.validTo() == null) {
+            throw new MenoException(HttpStatus.CONFLICT, "SALES_RETAILER_LICENCE_MISSING", "This retailer has no drug licence on file. Add it on the retailer's page before selling.").setProperty("field", field);
+        }
+        if (state.validTo().isBefore(today)) {
+            throw new MenoException(HttpStatus.CONFLICT, "SALES_RETAILER_LICENCE_EXPIRED", "This retailer's drug licence ended on " + state.validTo() + ". Renew it on the retailer's page before selling.").setProperty("field", field);
+        }
+    }
+
     /** Posts a draft and consumes exactly the invoice quantity from each batch. */
     @Transactional
     public InvoiceDetail post(UUID id, long version) {
@@ -420,6 +442,10 @@ public class SalesInvoiceService {
         UUID userId = TenantContext.userId().orElse(null);
         var header = store.draftHeader(tenantId, id).orElseThrow(
                 () -> bad("SALES_INVOICE_STATUS_CONFLICT", "Only a draft invoice can be posted.", null));
+        // PTY-04: the retailer's drug licence may have run out since the draft was made.
+        if (header.partyId() != null) {
+            requireValidRetailerLicence(tenantId, header.partyId(), null);
+        }
         // PTY-07 / PTY-34: an invoice left on the customer's account passes the credit rules before anything is written.
         if (tenders.onAccount(tenantId, header.partyId(), header.paymentMode())) {
             CreditGate.Decision decision = credit.enforce(tenantId, header.partyId(),

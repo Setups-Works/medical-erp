@@ -59,7 +59,7 @@ class LicenceExpiryAlertSource implements AlertSource {
                             AlertSource.cut((expired ? "Licence expired: " : "Licence expiring: ") + what, 120),
                             AlertSource.cut("The " + what + " (" + where + ") " + (expired ? "expired on " : "is valid until ")
                                     + DATE.format(l.validTo()) + ".", 500),
-                            "/onboarding/licences"));
+                            "/compliance/licences"));
         }).toList();
     }
 }

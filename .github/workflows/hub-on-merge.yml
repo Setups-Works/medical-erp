@@ -15,9 +15,12 @@ on:
 permissions:
   contents: read
 
+# One tick at a time, but keep every merge waiting: by default a group holds only one pending run and a newer merge
+# cancels it, which left merged PRs unticked. queue: max keeps up to 100 pending.
 concurrency:
   group: hub-on-merge
   cancel-in-progress: false
+  queue: max
 
 jobs:
   tick:
