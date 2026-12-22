@@ -3096,6 +3096,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delivery-challans/pod-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery acknowledgement (POD) register
+         * @description Needs sales.challan.view. Dispatched challans: AWAITING (not yet acknowledged, oldest first, days = days since dispatch) or DELIVERED (who received them and when, days = days taken). state AWAITING, DELIVERED or ALL (default); customerId and the challan date range narrow it. The summary counts every challan, not just the page.
+         */
+        get: operations["podReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-challans/{id}": {
         parameters: {
             query?: never;
@@ -3190,6 +3210,30 @@ export interface paths {
          * @description The L.R. number often arrives after the lorry has left. Only while DISPATCHED. If-Match = the version. Needs sales.challan.manage.
          */
         post: operations["lr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery-challans/{id}/parcels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cases of a challan with what is in each, and what is not yet in a case
+         * @description Needs sales.challan.view. This is the data of the packing slip per case. ETag = the challan version.
+         */
+        get: operations["getChallanParcels"];
+        /**
+         * Set the cases of a packed challan
+         * @description Needs sales.challan.manage. Replaces the earlier cases (1 to 999; each holds at least one line; weight in kg optional; the pieces of a line over all cases may not pass its quantity plus free quantity). Only while PACKED. If-Match = the version; the challan's parcel count follows.
+         */
+        put: operations["setChallanParcels"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14006,6 +14050,56 @@ export interface components {
             /** Format: date */
             targetOn?: string;
         };
+        ChallanCase: {
+            /** Format: int32 */
+            caseNo?: number;
+            lines?: components["schemas"]["ChallanCaseLine"][];
+            note?: string;
+            weightKg?: string;
+        };
+        ChallanCaseInput: {
+            lines?: components["schemas"]["ChallanCaseLineInput"][];
+            note?: string;
+            weightKg?: string;
+        };
+        ChallanCaseLine: {
+            itemCode?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+        };
+        ChallanCaseLineInput: {
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+        };
+        ChallanParcels: {
+            cases?: components["schemas"]["ChallanCase"][];
+            /** Format: uuid */
+            challanId?: string;
+            customerName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            orderNo?: string;
+            /** Format: int32 */
+            parcels?: number;
+            status?: string;
+            unassigned?: components["schemas"]["ChallanUnassigned"][];
+            /** Format: int64 */
+            version?: number;
+        };
+        ChallanParcelsRequest: {
+            cases?: components["schemas"]["ChallanCaseInput"][];
+        };
+        ChallanUnassigned: {
+            itemCode?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+        };
         ChangeList: {
             items?: components["schemas"]["PlatformChange"][];
         };
@@ -20007,6 +20101,42 @@ export interface components {
             /** Format: int64 */
             nearLimit?: number;
             top?: components["schemas"]["PlatformTopBusiness"][];
+        };
+        PodPage: {
+            items?: components["schemas"]["PodRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["PodSummary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PodRow: {
+            customerName?: string;
+            /** Format: int32 */
+            days?: number;
+            /** Format: date-time */
+            deliveredAt?: string;
+            /** Format: date-time */
+            dispatchedAt?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            lrNo?: string;
+            receivedBy?: string;
+            state?: string;
+            transporterName?: string;
+        };
+        PodSummary: {
+            /** Format: int64 */
+            awaiting?: number;
+            /** Format: int64 */
+            delivered?: number;
         };
         Policy: {
             /** Format: int32 */
@@ -33184,6 +33314,42 @@ export interface operations {
             };
         };
     };
+    podReport: {
+        parameters: {
+            query?: {
+                state?: string;
+                customerId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PodPage"];
+                };
+            };
+            /** @description SALES_POD_STATE_INVALID, SALES_POD_DATE_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PodPage"];
+                };
+            };
+        };
+    };
     get_17: {
         parameters: {
             query?: never;
@@ -33521,6 +33687,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeliveryChallanDetail"];
+                };
+            };
+        };
+    };
+    getChallanParcels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanParcels"];
+                };
+            };
+            /** @description SALES_CHALLAN_NOT_FOUND (also another tenant's challan) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanParcels"];
+                };
+            };
+        };
+    };
+    setChallanParcels: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallanParcelsRequest"];
+            };
+        };
+        responses: {
+            /** @description Set; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanParcels"];
+                };
+            };
+            /** @description SALES_PARCEL_COUNT_INVALID, SALES_PARCEL_EMPTY, SALES_PARCEL_LINE_INVALID, SALES_PARCEL_LINE_DUPLICATE, SALES_PARCEL_QTY_INVALID, SALES_PARCEL_WEIGHT_INVALID, SALES_PARCEL_NOTE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanParcels"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_PACKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanParcels"];
+                };
+            };
+            /** @description SALES_PARCEL_QTY_EXCEEDED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanParcels"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanParcels"];
                 };
             };
         };

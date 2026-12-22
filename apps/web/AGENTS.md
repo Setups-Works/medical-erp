@@ -378,3 +378,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Outstanding collection (ACC-01 / ACC-09)
 `/finance/receipts?type=collection` is `features/payment/components/CustomerReceiptsScreen.tsx` plus `CollectionPanel.tsx`: with `customer` chosen, the panel reads `GET /customers/{id}/outstanding` (`party.outstanding.view`) and shows figures, ageing buckets and the oldest open invoices with a link to the full outstanding page; with none chosen it lists the customers with overdue bills from `GET /credit/customers?status=OVERDUE`, each with "Collect". Reminders stay rule-driven (PTY-21), never sent by hand from here.
+
+## Dispatch: cases, packing slips and the POD register (WHS-20)
+In `features/delivery-challans`: `ChallanCasesSection` (in the challan drawer: the cases, what is not in a case, an editor in a FormSheet while the challan is packed, "Print slip" per case and "Print all case slips" via the browser print of a `hidden print:block` block) and `PodReport` (the "Acknowledgements (POD)" view of `/wholesale/dispatch`: awaiting / delivered, dates). Zod in `packages/validation/src/challanCases.ts`.

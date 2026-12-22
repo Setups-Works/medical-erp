@@ -57,3 +57,21 @@ export const useDeliverChallan = () =>
   useChallanAction<{ body: { receivedBy: string } }>(({ id, version, body }) => api.post("/api/v1/delivery-challans/{id}/deliver", { params: { id }, body, ifMatch: version }));
 export const useCancelChallan = () =>
   useChallanAction<{ body: { reason: string } }>(({ id, version, body }) => api.post("/api/v1/delivery-challans/{id}/cancel", { params: { id }, body, ifMatch: version }));
+
+// ---------------------------------------------------------------- cases (parcels) and the POD register (WHS-20)
+
+/** The cases of a challan with what is in each, and what is not in a case yet (the packing slip data). Fetched while the drawer is open. */
+export const useChallanParcels = (id: string | null) =>
+  useQuery({ queryKey: keys.challans.parcels(id ?? ""), queryFn: () => api.get("/api/v1/delivery-challans/{id}/parcels", { params: { id: id ?? "" } }), enabled: Boolean(id) });
+
+export type CaseBody = { weightKg?: string; note?: string; lines: { lineNo: number; qty: string }[] };
+
+/** Replaces the cases of a packed challan under If-Match; the challan version moves, so every challan view reloads. */
+export const useSetChallanParcels = () => useChallanAction<{ cases: CaseBody[] }>(({ id, version, cases }) => api.put("/api/v1/delivery-challans/{id}/parcels", { params: { id }, body: { cases }, ifMatch: version }));
+
+export const POD_PAGE_SIZE = 25;
+export type PodFilter = { state?: string; from?: string; to?: string };
+
+/** The delivery acknowledgement register: dispatched challans, awaiting or delivered. */
+export const usePodReport = (filter: PodFilter, page: number, enabled = true) =>
+  useQuery({ queryKey: keys.challans.pod(filter, page), queryFn: () => api.get("/api/v1/delivery-challans/pod-report", { query: { ...filter, page, size: POD_PAGE_SIZE } }), placeholderData: keepPreviousData, enabled });

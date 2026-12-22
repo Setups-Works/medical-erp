@@ -625,3 +625,8 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 
 - Answer: no statute prescribes the till reconciliation; it is cash-handling practice that cash given back for a return reduces the cash that should be in the drawer. Decided: a posted sales credit note settled as REFUND, at the shift's branch and inside its window, reduces expected cash (the refund is assumed paid in cash); other settlements do not.
 - Source: general retail cash-management practice; no legal source. Date 2026-12-23. Confidence C, a default of the day-end report only (nothing posted changes). Nothing waits on sign-off.
+
+## Challan cases (parcels) and the POD register (WHS-20)
+
+- Answer: no statute prescribes a packing slip per case or a proof-of-delivery register for a pharmacy distributor; they are dispatch practice (the delivery itself is evidenced by the consignee's acknowledgement, and the L.R. / consignment note for goods sent by road). Decided: cases are recorded on the delivery challan while it is packed, each holding challan lines within the packed quantity; acknowledgement = who received the parcels and when, recorded on delivery; the register lists dispatched challans awaiting or acknowledged. No file upload of a signed copy.
+- Source: general distribution practice; no legal source. Date 2026-12-23. Confidence C; defaults of internal documents only (nothing posted or taxed changes). Nothing waits on sign-off.

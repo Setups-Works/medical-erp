@@ -44,6 +44,9 @@ tags:
   name: Stock reallocation
 - description: "Public: what MENO aims for, what is in place and what is not yet."
   name: Accessibility statement
+- description: Which medicine goes in which case of a challan (packing slip per case)
+    and the delivery acknowledgement register.
+  name: Challan parcels
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
 - description: "How sales went: item-wise first."
@@ -8446,6 +8449,71 @@ paths:
       summary: What is left to pack on a sales order
       tags:
       - Delivery challans
+  /api/v1/delivery-challans/pod-report:
+    get:
+      description: "Needs sales.challan.view. Dispatched challans: AWAITING (not yet\
+        \ acknowledged, oldest first, days = days since dispatch) or DELIVERED (who\
+        \ received them and when, days = days taken). state AWAITING, DELIVERED or\
+        \ ALL (default); customerId and the challan date range narrow it. The summary\
+        \ counts every challan, not just the page."
+      operationId: podReport
+      parameters:
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PodPage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PodPage"
+          description: "SALES_POD_STATE_INVALID, SALES_POD_DATE_RANGE_INVALID"
+      summary: Delivery acknowledgement (POD) register
+      tags:
+      - Challan parcels
   /api/v1/delivery-challans/{id}:
     get:
       description: "ETag = the version; send it back in If-Match to dispatch, deliver\
@@ -8742,6 +8810,95 @@ paths:
       summary: Add or correct the L.R. number of a dispatched challan
       tags:
       - Delivery challans
+  /api/v1/delivery-challans/{id}/parcels:
+    get:
+      description: Needs sales.challan.view. This is the data of the packing slip
+        per case. ETag = the challan version.
+      operationId: getChallanParcels
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanParcels"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanParcels"
+          description: SALES_CHALLAN_NOT_FOUND (also another tenant's challan)
+      summary: "The cases of a challan with what is in each, and what is not yet in\
+        \ a case"
+      tags:
+      - Challan parcels
+    put:
+      description: Needs sales.challan.manage. Replaces the earlier cases (1 to 999;
+        each holds at least one line; weight in kg optional; the pieces of a line
+        over all cases may not pass its quantity plus free quantity). Only while PACKED.
+        If-Match = the version; the challan's parcel count follows.
+      operationId: setChallanParcels
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChallanParcelsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanParcels"
+          description: Set; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanParcels"
+          description: "SALES_PARCEL_COUNT_INVALID, SALES_PARCEL_EMPTY, SALES_PARCEL_LINE_INVALID,\
+            \ SALES_PARCEL_LINE_DUPLICATE, SALES_PARCEL_QTY_INVALID, SALES_PARCEL_WEIGHT_INVALID,\
+            \ SALES_PARCEL_NOTE_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanParcels"
+          description: "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_PACKED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanParcels"
+          description: SALES_PARCEL_QTY_EXCEEDED
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanParcels"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set the cases of a packed challan
+      tags:
+      - Challan parcels
   /api/v1/doctors:
     get:
       description: "q (2+ characters) finds names, registration numbers, clinics and\
@@ -36273,6 +36430,101 @@ components:
           format: date
       required:
       - status
+    ChallanCase:
+      type: object
+      properties:
+        caseNo:
+          type: integer
+          format: int32
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanCaseLine"
+        note:
+          type: string
+        weightKg:
+          type: string
+    ChallanCaseInput:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanCaseLineInput"
+        note:
+          type: string
+        weightKg:
+          type: string
+    ChallanCaseLine:
+      type: object
+      properties:
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+    ChallanCaseLineInput:
+      type: object
+      properties:
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+    ChallanParcels:
+      type: object
+      properties:
+        cases:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanCase"
+        challanId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        orderNo:
+          type: string
+        parcels:
+          type: integer
+          format: int32
+        status:
+          type: string
+        unassigned:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanUnassigned"
+        version:
+          type: integer
+          format: int64
+    ChallanParcelsRequest:
+      type: object
+      properties:
+        cases:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanCaseInput"
+    ChallanUnassigned:
+      type: object
+      properties:
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
     ChangeList:
       type: object
       properties:
@@ -48298,6 +48550,66 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlatformTopBusiness"
+    PodPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PodRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/PodSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PodRow:
+      type: object
+      properties:
+        customerName:
+          type: string
+        days:
+          type: integer
+          format: int32
+        deliveredAt:
+          type: string
+          format: date-time
+        dispatchedAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lrNo:
+          type: string
+        receivedBy:
+          type: string
+        state:
+          type: string
+        transporterName:
+          type: string
+    PodSummary:
+      type: object
+      properties:
+        awaiting:
+          type: integer
+          format: int64
+        delivered:
+          type: integer
+          format: int64
     Policy:
       type: object
       properties:
