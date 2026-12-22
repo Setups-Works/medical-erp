@@ -3302,6 +3302,9 @@ paths:
           - SECURITY_POLICY_SETTING
           - KEY_ROTATION
           - TENANT_EXIT
+          - CENTRAL_PUSH
+          - OUTLET_OVERRIDE
+          - OUTLET_POLICY
           - FRAUD_RULE
           - SECURITY_POLICY
           - EXPORT_JOB
@@ -3582,6 +3585,9 @@ paths:
           - SECURITY_POLICY_SETTING
           - KEY_ROTATION
           - TENANT_EXIT
+          - CENTRAL_PUSH
+          - OUTLET_OVERRIDE
+          - OUTLET_POLICY
           - FRAUD_RULE
           - SECURITY_POLICY
           - EXPORT_JOB
@@ -5485,6 +5491,194 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/central-control:
+    get:
+      description: Needs central.control.view.
+      operationId: getCentralControl
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralControl"
+          description: OK
+      summary: "What head office manages, the outlets and which fields an outlet may\
+        \ override"
+      tags:
+      - Head-office control
+  /api/v1/central-control/overrides:
+    get:
+      description: Needs central.control.view.
+      operationId: listOutletOverrides
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: entity
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OutletOverride"
+          description: OK
+      summary: What outlets have changed for themselves
+      tags:
+      - Head-office control
+    post:
+      description: Needs central.override.set. Only for a field head office allowed;
+        the same field of the same record at the same outlet is replaced.
+      operationId: setOutletOverride
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OverrideJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutletOverride"
+          description: OK
+      summary: Change a field for one outlet
+      tags:
+      - Head-office control
+  /api/v1/central-control/overrides/{id}:
+    delete:
+      description: Needs central.control.manage.
+      operationId: clearOutletOverride
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove an outlet's override
+      tags:
+      - Head-office control
+  /api/v1/central-control/policy:
+    put:
+      description: Needs central.control.manage. Turning a field off removes the overrides
+        already set on it.
+      operationId: saveOutletPolicy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CentralPolicyEntity"
+          description: OK
+      summary: Choose which fields an outlet may override
+      tags:
+      - Head-office control
+  /api/v1/central-control/pushes:
+    get:
+      description: Needs central.control.view.
+      operationId: listCentralPushes
+      parameters:
+      - in: query
+        name: entity
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralPushPage"
+          description: OK
+      summary: "The push log: every push and, per outlet, whether it has it"
+      tags:
+      - Head-office control
+    post:
+      description: Needs central.control.manage. The id makes a retry safe. No outlets
+        listed = every outlet except head office.
+      operationId: pushCentralData
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralPush"
+          description: Created
+      summary: Push central data to outlets
+      tags:
+      - Head-office control
+  /api/v1/central-control/records:
+    get:
+      description: Needs central.control.view.
+      operationId: listCentralRecords
+      parameters:
+      - in: query
+        name: entity
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CentralRecord"
+          description: OK
+      summary: Find a central record to override
+      tags:
+      - Head-office control
   /api/v1/cheque-books:
     get:
       description: "Needs payment.cheque.view. status ACTIVE, CLOSED or ALL (default)."
@@ -46057,6 +46251,164 @@ components:
         upcomingCount:
           type: integer
           format: int64
+    CentralControl:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        canOverride:
+          type: boolean
+        entities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralEntity"
+        outlets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralOutlet"
+        policy:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPolicyEntity"
+    CentralEntity:
+      type: object
+      properties:
+        changedSincePush:
+          type: boolean
+        code:
+          type: string
+        description:
+          type: string
+        label:
+          type: string
+        lastPush:
+          $ref: "#/components/schemas/CentralLastPush"
+        records:
+          type: integer
+          format: int64
+    CentralLastPush:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        id:
+          type: string
+        pendingOutlets:
+          type: integer
+          format: int64
+        records:
+          type: integer
+          format: int64
+    CentralOutlet:
+      type: object
+      properties:
+        activeDevices:
+          type: integer
+          format: int64
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+        name:
+          type: string
+        overrides:
+          type: integer
+          format: int64
+    CentralPolicyChange:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        entity:
+          type: string
+        field:
+          type: string
+    CentralPolicyEntity:
+      type: object
+      properties:
+        entity:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPolicyField"
+        label:
+          type: string
+    CentralPolicyField:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        field:
+          type: string
+        label:
+          type: string
+    CentralPush:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        entity:
+          type: string
+        entityLabel:
+          type: string
+        id:
+          type: string
+        note:
+          type: string
+        outlets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPushOutlet"
+        records:
+          type: integer
+          format: int64
+    CentralPushOutlet:
+      type: object
+      properties:
+        branchId:
+          type: string
+        branchName:
+          type: string
+        deliveredAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+    CentralPushPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPush"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CentralRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
     CertificationList:
       type: object
       properties:
@@ -59516,6 +59868,32 @@ components:
           format: uuid
         name:
           type: string
+    OutletOverride:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        branchId:
+          type: string
+        branchName:
+          type: string
+        by:
+          type: string
+        entity:
+          type: string
+        entityId:
+          type: string
+        entityLabel:
+          type: string
+        field:
+          type: string
+        fieldLabel:
+          type: string
+        id:
+          type: string
+        value:
+          type: string
     OutstandingGroupRow:
       type: object
       properties:
@@ -59552,6 +59930,31 @@ components:
           type: string
         total:
           type: string
+    OverrideJson:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        entity:
+          type: string
+          maxLength: 20
+          minLength: 0
+        entityId:
+          type: string
+          maxLength: 100
+          minLength: 0
+        field:
+          type: string
+          maxLength: 40
+          minLength: 0
+        id:
+          type: string
+          format: uuid
+        value:
+          type: string
+          maxLength: 200
+          minLength: 0
     OverrideList:
       type: object
       properties:
@@ -62323,6 +62726,15 @@ components:
           format: int32
         expiryEnabled:
           type: boolean
+    PolicyJson:
+      type: object
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPolicyChange"
+          maxItems: 100
+          minItems: 0
     PosBatch:
       type: object
       properties:
@@ -64434,6 +64846,27 @@ components:
           type: string
         value:
           type: string
+    PushJson:
+      type: object
+      properties:
+        branchIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 0
+        entity:
+          type: string
+          maxLength: 20
+          minLength: 0
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
     QuotationBranch:
       type: object
       properties:

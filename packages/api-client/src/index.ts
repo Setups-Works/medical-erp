@@ -942,3 +942,13 @@ export type DataLocation = S["DataLocation"];
 export type RetentionRule = S["RetentionRule"];
 export type ExitRequest = S["ExitRequest"];
 export type ExitCertificate = S["ExitCertificate"];
+
+// Head-office control (PLT-29)
+export type CentralControl = S["CentralControl"];
+export type CentralEntity = S["CentralEntity"];
+export type CentralOutlet = S["CentralOutlet"];
+export type CentralPush = S["CentralPush"];
+export type CentralPushPage = S["CentralPushPage"];
+export type CentralPolicyEntity = S["CentralPolicyEntity"];
+export type CentralRecord = S["CentralRecord"];
+export type OutletOverride = S["OutletOverride"];
