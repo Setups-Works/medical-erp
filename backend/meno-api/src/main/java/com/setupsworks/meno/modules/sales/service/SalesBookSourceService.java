@@ -28,7 +28,7 @@ class SalesBookSourceService implements SalesBookSource {
                  order by line_no""", p, (rs, n) -> new Paid(rs.getString("tender"), rs.getBigDecimal("amount")));
         return jdbc.query("""
                 select id, branch_id, doc_no, doc_date, party_id, customer_name, payment_mode_label, grand_total,
-                       taxable_total, cgst_total, sgst_total, igst_total, cess_total, tcs_amount, tds_amount
+                       taxable_total, cgst_total, sgst_total, igst_total, cess_total, tcs_amount, tds_amount, charges_total
                   from sales_invoice where tenant_id = :tenantId and id = :id and status = 'POSTED'""", p,
                 (rs, n) -> new Sale(rs.getObject("id", UUID.class), rs.getObject("branch_id", UUID.class),
                         rs.getString("doc_no"), rs.getObject("doc_date", java.time.LocalDate.class),
@@ -37,7 +37,7 @@ class SalesBookSourceService implements SalesBookSource {
                         rs.getBigDecimal("taxable_total"), rs.getBigDecimal("cgst_total"),
                         rs.getBigDecimal("sgst_total"), rs.getBigDecimal("igst_total"),
                         rs.getBigDecimal("cess_total"), rs.getBigDecimal("tcs_amount"),
-                        rs.getBigDecimal("tds_amount"), paid)).stream().findFirst();
+                        rs.getBigDecimal("tds_amount"), paid, rs.getBigDecimal("charges_total"))).stream().findFirst();
     }
 
     @Override

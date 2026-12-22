@@ -15,7 +15,7 @@ public interface SalesBookSource {
     /** {@code payments} is empty for a back-office invoice; a counter bill's add up to {@code grandTotal}. */
     record Sale(UUID invoiceId, UUID branchId, String docNo, LocalDate docDate, UUID partyId, String partyName,
             String paymentMode, BigDecimal grandTotal, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
-            BigDecimal igst, BigDecimal cess, BigDecimal tcs, BigDecimal tds, List<Paid> payments) {
+            BigDecimal igst, BigDecimal cess, BigDecimal tcs, BigDecimal tds, List<Paid> payments, BigDecimal charges) {
     }
 
     Optional<Sale> find(UUID tenantId, UUID invoiceId);

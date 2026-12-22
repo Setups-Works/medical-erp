@@ -278,6 +278,23 @@ public class SalesInvoiceStore {
                 (rs, n) -> rs.getString("number")).stream().findFirst();
     }
 
+    /** One additional charge as stored (DOC-06). */
+    public record ChargeRow(UUID id, String kind, BigDecimal amount, BigDecimal gstRate, BigDecimal gstAmount) {}
+
+    /** The parts of a fresh draft that are not in the header insert: its charges (rows and totals) and which lines are replacements. */
+    public void saveExtras(UUID tenantId, UUID invoiceId, List<ChargeRow> charges, BigDecimal chargesTotal, BigDecimal chargesGstTotal, List<Integer> replacementLineNos) {
+        for (ChargeRow c : charges) {
+            jdbc.update("insert into sales_invoice_charge (id, tenant_id, invoice_id, kind, amount, gst_rate, gst_amount) values (:id, :tenantId, :i, :k, :a, :r, :g)",
+                    tenant(tenantId).addValue("id", c.id()).addValue("i", invoiceId).addValue("k", c.kind()).addValue("a", c.amount()).addValue("r", c.gstRate()).addValue("g", c.gstAmount()));
+        }
+        if (!charges.isEmpty()) {
+            jdbc.update("update sales_invoice set charges_total = :a, charges_gst_total = :g where tenant_id = :tenantId and id = :i", tenant(tenantId).addValue("i", invoiceId).addValue("a", chargesTotal).addValue("g", chargesGstTotal));
+        }
+        for (int no : replacementLineNos) {
+            jdbc.update("update sales_line set replacement = true where tenant_id = :tenantId and invoice_id = :i and line_no = :n", tenant(tenantId).addValue("i", invoiceId).addValue("n", no));
+        }
+    }
+
     public void insert(UUID tenantId, CreateHeader h, List<CreateLine> lines,
             UUID idempotencyKey, UUID userId, Instant now) {
         Timestamp ts = Timestamp.from(now);

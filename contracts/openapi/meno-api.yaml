@@ -373,6 +373,9 @@ tags:
   name: Reorder
 - description: "How medicines are stored: temperature range and cold chain."
   name: Storage conditions
+- description: "A posted invoice with dispatch details, additional charges, the combined\
+    \ distributor bill and the e-invoice."
+  name: Wholesale invoice
 - description: A second person approves a document above a value before it is acted
     on.
   name: Approvals
@@ -32757,6 +32760,142 @@ paths:
       summary: Change a warehouse (whole set of values)
       tags:
       - Warehouses
+  /api/v1/wholesale/invoices/options:
+    get:
+      operationId: wholesaleInvoiceOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleInvoiceOptions"
+          description: OK
+      summary: The kinds of additional charge and the GST treatment on them
+      tags:
+      - Wholesale invoice
+  /api/v1/wholesale/invoices/{id}:
+    get:
+      description: "Needs sales.invoice.view. combined: the invoice's sales lines,\
+        \ the posted credit notes made against it (sales return, breakage / expiry\
+        \ return, by return reason), its replacement lines and the additional charges,\
+        \ with netPayable = the invoice total less the credit notes. einvoice says\
+        \ whether e-invoicing applies (turnover above the limit), is switched on,\
+        \ and why one can't be made now."
+      operationId: getWholesaleInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleInvoice"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleInvoice"
+          description: "SALES_INVOICE_NOT_FOUND (also another business's, or a draft)"
+      summary: "A posted invoice with its dispatch details, charges, combined bill\
+        \ and e-invoice state"
+      tags:
+      - Wholesale invoice
+  /api/v1/wholesale/invoices/{id}/dispatch:
+    put:
+      description: "Needs sales.invoice.dispatch. Order no. and date, L.R. no. and\
+        \ date, transporter (from the masters, or a name), vehicle no., number of\
+        \ cases and weight in kg; every field is optional. The first save needs no\
+        \ If-Match; later ones carry the dispatch version. Printed on the invoice\
+        \ and kept for the e-way bill."
+      operationId: saveWholesaleDispatch
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WholesaleDispatchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleDispatch"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleDispatch"
+          description: "SALES_DISPATCH_*, SALES_CHALLAN_VEHICLE_INVALID, SALES_CHALLAN_LR_INVALID,\
+            \ SALES_CHALLAN_LR_DATE_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleDispatch"
+          description: "SALES_INVOICE_NOT_POSTED, COMMON_VERSION_CONFLICT"
+      summary: Set or correct the dispatch details of a posted invoice
+      tags:
+      - Wholesale invoice
+  /api/v1/wholesale/invoices/{id}/einvoice:
+    post:
+      description: "Needs sales.invoice.einvoice. Refused unless e-invoicing is switched\
+        \ on (einvoice.enabled, off by default) and a provider is chosen (einvoice.provider),\
+        \ the invoice is posted, the customer has a GSTIN and the invoice has everything\
+        \ the e-invoice schema needs (your GSTIN and address, the customer's address,\
+        \ an HSN on every medicine). Sends the invoice to the provider and stores\
+        \ the IRN, acknowledgement and signed QR on the invoice. Only the built-in\
+        \ TEST provider exists: its IRNs are not registered anywhere. MENO prepares\
+        \ e-invoices; it does not claim to file anything."
+      operationId: makeWholesaleEInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleEInvoice"
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleEInvoice"
+          description: "EINVOICE_ALREADY_MADE, SALES_INVOICE_NOT_POSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleEInvoice"
+          description: "EINVOICE_NOT_ENABLED, EINVOICE_PROVIDER_NOT_SET, EINVOICE_BUYER_NOT_REGISTERED,\
+            \ EINVOICE_DATA_MISSING"
+      summary: Make the e-invoice (IRN and QR) of a posted invoice
+      tags:
+      - Wholesale invoice
 components:
   schemas:
     AcceptInvitationRequest:
@@ -35940,6 +36079,55 @@ components:
           type: string
         type:
           type: string
+    CombinedBill:
+      type: object
+      properties:
+        charges:
+          type: string
+        chargesGst:
+          type: string
+        netPayable:
+          type: string
+        other:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/CombinedBillSection"
+    CombinedBillDocument:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        docNo:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    CombinedBillSection:
+      type: object
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/CombinedBillDocument"
+        label:
+          type: string
+        section:
+          type: string
+        sign:
+          type: integer
+          format: int32
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
     CompanyProfileOptions:
       type: object
       properties:
@@ -36568,6 +36756,12 @@ components:
         branchId:
           type: string
           format: uuid
+        charges:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceChargeRequest"
+          maxItems: 10
+          minItems: 0
         compositionScheme:
           type: boolean
         lines:
@@ -36637,6 +36831,8 @@ components:
           type: string
           maxLength: 13
           minLength: 0
+        replacement:
+          type: boolean
         specialDiscountPct:
           type: string
           maxLength: 6
@@ -42877,6 +43073,20 @@ components:
       - invitedByName
       - minPasswordLength
       - roleName
+    InvoiceChargeRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 13
+          minLength: 0
+        kind:
+          type: string
+          maxLength: 20
+          minLength: 0
+      required:
+      - amount
+      - kind
     InvoiceCheck:
       type: object
       properties:
@@ -57118,6 +57328,26 @@ components:
         toDays:
           type: integer
           format: int32
+    WholesaleCharge:
+      type: object
+      properties:
+        amount:
+          type: string
+        gstAmount:
+          type: string
+        gstRate:
+          type: string
+        kind:
+          type: string
+        label:
+          type: string
+    WholesaleChargeKind:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     WholesaleCount:
       type: object
       properties:
@@ -57210,6 +57440,119 @@ components:
         outstanding:
           type: string
         overdue:
+          type: string
+    WholesaleDispatch:
+      type: object
+      properties:
+        cases:
+          type: integer
+          format: int32
+        lrDate:
+          type: string
+          format: date
+        lrNo:
+          type: string
+        orderDate:
+          type: string
+          format: date
+        orderNo:
+          type: string
+        transporterId:
+          type: string
+          format: uuid
+        transporterName:
+          type: string
+        vehicleNo:
+          type: string
+        version:
+          type: integer
+          format: int64
+        weightKg:
+          type: string
+    WholesaleDispatchRequest:
+      type: object
+      properties:
+        cases:
+          type: integer
+          format: int32
+        lrDate:
+          type: string
+          format: date
+        lrNo:
+          type: string
+          maxLength: 30
+          minLength: 0
+        orderDate:
+          type: string
+          format: date
+        orderNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        transporterId:
+          type: string
+          format: uuid
+        transporterName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        vehicleNo:
+          type: string
+          maxLength: 20
+          minLength: 0
+        weightKg:
+          type: string
+          maxLength: 14
+          minLength: 0
+    WholesaleEInvoice:
+      type: object
+      properties:
+        ackAt:
+          type: string
+          format: date-time
+        ackNo:
+          type: string
+        applicable:
+          type: boolean
+        canGenerate:
+          type: boolean
+        enabled:
+          type: boolean
+        irn:
+          type: string
+        issuedBy:
+          type: string
+        provider:
+          type: string
+        reason:
+          type: string
+        signedQr:
+          type: string
+    WholesaleInvoice:
+      type: object
+      properties:
+        canDispatch:
+          type: boolean
+        charges:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleCharge"
+        combined:
+          $ref: "#/components/schemas/CombinedBill"
+        dispatch:
+          $ref: "#/components/schemas/WholesaleDispatch"
+        einvoice:
+          $ref: "#/components/schemas/WholesaleEInvoice"
+        invoice:
+          $ref: "#/components/schemas/SalesInvoiceDetail"
+    WholesaleInvoiceOptions:
+      type: object
+      properties:
+        chargeKinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleChargeKind"
+        chargesGst:
           type: string
     WholesaleReceivables:
       type: object

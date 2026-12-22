@@ -59,7 +59,12 @@ class SalesInvoiceController {
             @NotBlank(message = "Enter quantity.") @Size(max = 13) String qty,
             @Size(max = 6) String discountPct,
             @Size(max = 6) String cashDiscountPct,
-            @Size(max = 6) String specialDiscountPct) {}
+            @Size(max = 6) String specialDiscountPct,
+            Boolean replacement) {}
+
+    @io.swagger.v3.oas.annotations.media.Schema(name = "InvoiceChargeRequest")
+    record ChargeRequest(@NotBlank(message = "Choose the kind of charge.") @Size(max = 20) String kind,
+            @NotBlank(message = "Enter the charge.") @Size(max = 13) String amount) {}
 
     record CreateInvoiceRequest(UUID partyId, @NotNull(message = "Choose a branch.") UUID branchId,
             @NotNull(message = "Choose the pharmacist on duty.") UUID pharmacistId,
@@ -71,7 +76,8 @@ class SalesInvoiceController {
             @Size(max = 12) String tcsAmount,
             @Size(max = 12) String tdsPct,
             @Size(max = 12) String tdsAmount,
-            @NotEmpty(message = "Add at least one line.") @Size(max = 500) List<@Valid CreateLineRequest> lines) {}
+            @NotEmpty(message = "Add at least one line.") @Size(max = 500) List<@Valid CreateLineRequest> lines,
+            @Size(max = 10) List<@Valid ChargeRequest> charges) {}
 
     @GetMapping("/print-options")
     List<SalesInvoiceService.PrintTemplateOption> printOptions() {
@@ -86,7 +92,8 @@ class SalesInvoiceController {
                 r.paymentMode(), r.printTemplate(), r.compositionScheme(), r.tcsPct(), r.tcsAmount(),
                 r.tdsPct(), r.tdsAmount(), r.pharmacistId(), r.lines().stream()
                         .map(l -> new SalesInvoiceService.CreateLine(l.itemId(), l.batchId(), l.qty(),
-                                l.discountPct(), l.cashDiscountPct(), l.specialDiscountPct())).toList()),
+                                l.discountPct(), l.cashDiscountPct(), l.specialDiscountPct(), Boolean.TRUE.equals(l.replacement()))).toList(),
+                r.charges() == null ? null : r.charges().stream().map(ch -> new SalesInvoiceService.ChargeInput(ch.kind(), ch.amount())).toList()),
                 idempotencyKey);
         var builder = saved.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.created(URI.create("/api/v1/sales/invoices/" + saved.id()));

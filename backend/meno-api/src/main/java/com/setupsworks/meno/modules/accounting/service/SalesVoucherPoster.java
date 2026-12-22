@@ -100,6 +100,7 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
             }
         }
         credit(lines, tenantId, "SALES", sale.taxable(), userId);
+        credit(lines, tenantId, "INVOICE_CHARGES", sale.charges(), userId);
         credit(lines, tenantId, "OUTPUT_CGST", sale.cgst(), userId);
         credit(lines, tenantId, "OUTPUT_SGST", sale.sgst(), userId);
         credit(lines, tenantId, "OUTPUT_IGST", sale.igst(), userId);

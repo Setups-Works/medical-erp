@@ -5038,6 +5038,46 @@ const shiftHandlers = [
   })),
 ];
 
+// ---- wholesale invoice (WHS-06 / WHS-15 / WHS-16 / DOC-06): one fixed posted invoice, dispatch and e-invoice kept in memory.
+const WHI_ID = "00000000-0000-4000-8000-0000000000b1";
+let whiDispatch: Record<string, unknown> | null = null;
+let whiIrn: { irn: string; ackNo: string; ackAt: string } | null = null;
+const whiView = (canDispatch: boolean, canEinvoice: boolean) => ({
+  invoice: { id: WHI_ID, docNo: "INV/26-27/000001", docDate: "2026-12-22", branchName: "Main shop", status: "POSTED", saleType: "WHOLESALE", customer: { name: "Gamma Medicals", gstin: "33ABCDE1234F1Z5" }, version: 1, lines: [], totals: { net: "840.00" } },
+  dispatch: whiDispatch ?? undefined,
+  charges: [{ kind: "FREIGHT", label: "Freight", amount: "100.00", gstRate: "12", gstAmount: "12.00" }],
+  einvoice: { applicable: true, enabled: true, provider: "TEST", irn: whiIrn?.irn, ackNo: whiIrn?.ackNo, ackAt: whiIrn?.ackAt, issuedBy: whiIrn ? "TEST" : undefined, canGenerate: !whiIrn && canEinvoice, reason: whiIrn ? "This invoice already has an IRN." : undefined },
+  combined: { sections: [
+    { section: "SALE", label: "Sales", sign: 1, documents: [{ docNo: "INV/26-27/000001", date: "2026-12-22", taxable: "500.00", tax: "60.00", total: "560.00" }], taxable: "500.00", tax: "60.00", total: "560.00" },
+    { section: "SALES_RETURN", label: "Less sales return", sign: -1, documents: [{ docNo: "CN/0001", date: "2026-12-22", taxable: "100.00", tax: "12.00", total: "112.00" }], taxable: "100.00", tax: "12.00", total: "112.00" },
+    { section: "BRK_EXP_RETURN", label: "Less breakage / expiry return", sign: -1, documents: [], taxable: "0.00", tax: "0.00", total: "0.00" },
+    { section: "REPLACEMENT", label: "Add replacement", sign: 1, documents: [], taxable: "100.00", tax: "12.00", total: "112.00" },
+  ], charges: "150.00", chargesGst: "18.00", other: "0.00", netPayable: "728.00" },
+  canDispatch,
+});
+const wholesaleInvoiceHandlers = [
+  http.get(`${API}/wholesale/invoices/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.invoice.view") ? HttpResponse.json({ chargeKinds: [{ code: "FREIGHT", label: "Freight" }, { code: "INSURANCE", label: "Insurance" }, { code: "PACKING", label: "Packing" }, { code: "OTHER", label: "Other charges" }], chargesGst: "HIGHEST_LINE_RATE" }) : denied()))),
+  http.get(`${API}/wholesale/invoices/:id`, withAuth(({ user, params }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("sales.invoice.view")) return denied();
+    if (params.id !== WHI_ID) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+    return HttpResponse.json(whiView(p.includes("sales.invoice.dispatch"), p.includes("sales.invoice.einvoice")));
+  })),
+  http.put(`${API}/wholesale/invoices/:id/dispatch`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.invoice.dispatch")) return denied();
+    const b = (await request.json()) as Record<string, unknown>;
+    if (b.vehicleNo && !/^[A-Z0-9][A-Z0-9 -]{3,14}$/i.test(String(b.vehicleNo))) return problem(400, "SALES_CHALLAN_VEHICLE_INVALID", "Enter the vehicle number with letters and digits only, 4 to 15 characters.");
+    whiDispatch = { ...b, vehicleNo: b.vehicleNo ? String(b.vehicleNo).toUpperCase() : undefined, version: whiDispatch ? Number(whiDispatch.version) + 1 : 0 };
+    return HttpResponse.json(whiDispatch);
+  })),
+  http.post(`${API}/wholesale/invoices/:id/einvoice`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.invoice.einvoice")) return denied();
+    if (whiIrn) return problem(409, "EINVOICE_ALREADY_MADE", "This invoice already has an IRN.");
+    whiIrn = { irn: "a".repeat(64), ackNo: "123456789012", ackAt: new Date().toISOString() };
+    return HttpResponse.json(whiView(true, true).einvoice);
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -13705,6 +13745,7 @@ export const builtHandlers = [
   ...reservationHandlers,
   ...quotationHandlers,
   ...shiftHandlers,
+  ...wholesaleInvoiceHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,

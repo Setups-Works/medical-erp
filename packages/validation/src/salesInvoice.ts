@@ -50,6 +50,7 @@ export const salesInvoiceCreateLine = z.object({
   discountPct: percent,
   cashDiscountPct: percent,
   specialDiscountPct: percent,
+  replacement: z.boolean().optional(),
 });
 
 export const salesInvoiceCreate = z.object({
@@ -65,5 +66,7 @@ export const salesInvoiceCreate = z.object({
   tdsPct: percent,
   tdsAmount: amount,
   lines: z.array(salesInvoiceCreateLine).min(1, "Add at least one line."),
+  /** DOC-06: additional charges by kind code (freight, insurance, packing, other); empty means none. */
+  charges: z.record(z.string(), amount).optional(),
 });
 export type SalesInvoiceCreateValues = z.infer<typeof salesInvoiceCreate>;

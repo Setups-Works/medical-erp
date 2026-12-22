@@ -12,6 +12,7 @@ import { usePickBatches } from "@/features/inventory/queries";
 import { useCustomers } from "@/features/party/queries";
 import { CreditStandingNote } from "@/features/credit/components/CreditStandingNote";
 import { usePharmacists } from "@/features/compliance/queries";
+import { useWholesaleOptions } from "@/features/wholesaleInvoice/queries";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -56,7 +57,8 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
       tcsAmount: "",
       tdsPct: "",
       tdsAmount: "",
-      lines: [{ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "" }],
+      lines: [{ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "", replacement: false }],
+      charges: {},
     },
   });
   const branchId = form.watch("branchId");
@@ -72,6 +74,7 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
   );
   const lines = useFieldArray({ control: form.control, name: "lines" });
   const canCreate = permissions.has("sales.invoice.create");
+  const chargeOptions = useWholesaleOptions();
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
@@ -97,13 +100,15 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
             discountPct: line.discountPct || undefined,
             cashDiscountPct: line.cashDiscountPct || undefined,
             specialDiscountPct: line.specialDiscountPct || undefined,
+            replacement: line.replacement ? true : undefined,
           })),
+          charges: Object.entries(values.charges ?? {}).filter(([, amount]) => amount.trim() !== "").map(([kind, amount]) => ({ kind, amount: amount.trim() })),
         },
       });
       const id = (result as { id: string }).id;
       await post.mutateAsync({ id, version: 0 });
       idempotency.reset();
-      router.push(`/sales/invoices/detail?id=${encodeURIComponent(id)}`);
+      router.push(wholesale ? `/wholesale/invoices/detail?id=${encodeURIComponent(id)}` : `/sales/invoices/detail?id=${encodeURIComponent(id)}`);
     } catch (error) {
       setFormError(problemMessage(error, "Couldn't create or post this invoice."));
     }
@@ -209,7 +214,7 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
       <Card className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[14px] font-medium text-ink">Lines</h2>
-          <Button type="button" variant="outline" size="sm" onClick={() => lines.append({ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "" })}>
+          <Button type="button" variant="outline" size="sm" onClick={() => lines.append({ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "", replacement: false })}>
             Add line
           </Button>
         </div>
@@ -242,11 +247,24 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
             <Field label="Discount %"><Input inputMode="decimal" {...form.register(`lines.${index}.discountPct`)} /></Field>
             <Field label="Cash %"><Input inputMode="decimal" {...form.register(`lines.${index}.cashDiscountPct`)} /></Field>
             <Field label="Special %"><Input inputMode="decimal" {...form.register(`lines.${index}.specialDiscountPct`)} /></Field>
+            <label className="flex items-center gap-2 text-[12.5px] text-ink-2 sm:col-span-4"><Checkbox {...form.register(`lines.${index}.replacement`)} data-testid="line-replacement" />Replaces returned goods (prints under Add replacement)</label>
             <Button type="button" variant="outline" size="sm" className="self-end" disabled={lines.fields.length === 1} onClick={() => lines.remove(index)}>
               Remove
             </Button>
           </div>
         ))}
+      </Card>
+
+      <Card className="flex flex-col gap-3" data-testid="invoice-charges">
+        <h2 className="text-[14px] font-medium text-ink">Additional charges</h2>
+        <p className="text-[12.5px] text-ink-3">{chargeOptions.data?.chargesGst === "NONE" ? "No GST is charged on these." : "GST is charged on these at the highest rate on the invoice."}</p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          {(chargeOptions.data?.chargeKinds ?? []).map((k) => (
+            <Field key={k.code} label={k.label ?? ""} error={form.formState.errors.charges?.[k.code ?? ""]?.message}>
+              <Input inputMode="decimal" {...form.register(`charges.${k.code ?? ""}`)} data-testid={`charge-${k.code}`} />
+            </Field>
+          ))}
+        </div>
       </Card>
 
       <div className="flex flex-wrap justify-end gap-2">

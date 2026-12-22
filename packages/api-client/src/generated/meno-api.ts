@@ -12218,6 +12218,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wholesale/invoices/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The kinds of additional charge and the GST treatment on them */
+        get: operations["wholesaleInvoiceOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A posted invoice with its dispatch details, charges, combined bill and e-invoice state
+         * @description Needs sales.invoice.view. combined: the invoice's sales lines, the posted credit notes made against it (sales return, breakage / expiry return, by return reason), its replacement lines and the additional charges, with netPayable = the invoice total less the credit notes. einvoice says whether e-invoicing applies (turnover above the limit), is switched on, and why one can't be made now.
+         */
+        get: operations["getWholesaleInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale/invoices/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or correct the dispatch details of a posted invoice
+         * @description Needs sales.invoice.dispatch. Order no. and date, L.R. no. and date, transporter (from the masters, or a name), vehicle no., number of cases and weight in kg; every field is optional. The first save needs no If-Match; later ones carry the dispatch version. Printed on the invoice and kept for the e-way bill.
+         */
+        put: operations["saveWholesaleDispatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale/invoices/{id}/einvoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the e-invoice (IRN and QR) of a posted invoice
+         * @description Needs sales.invoice.einvoice. Refused unless e-invoicing is switched on (einvoice.enabled, off by default) and a provider is chosen (einvoice.provider), the invoice is posted, the customer has a GSTIN and the invoice has everything the e-invoice schema needs (your GSTIN and address, the customer's address, an HSN on every medicine). Sends the invoice to the provider and stores the IRN, acknowledgement and signed QR on the invoice. Only the built-in TEST provider exists: its IRNs are not registered anywhere. MENO prepares e-invoices; it does not claim to file anything.
+         */
+        post: operations["makeWholesaleEInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -13873,6 +13950,31 @@ export interface components {
             tooltip?: string;
             type?: string;
         };
+        CombinedBill: {
+            charges?: string;
+            chargesGst?: string;
+            netPayable?: string;
+            other?: string;
+            sections?: components["schemas"]["CombinedBillSection"][];
+        };
+        CombinedBillDocument: {
+            /** Format: date */
+            date?: string;
+            docNo?: string;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+        };
+        CombinedBillSection: {
+            documents?: components["schemas"]["CombinedBillDocument"][];
+            label?: string;
+            section?: string;
+            /** Format: int32 */
+            sign?: number;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+        };
         CompanyProfileOptions: {
             branchCounts?: components["schemas"]["ProfileChoice"][];
             businessTypes?: components["schemas"]["ProfileChoice"][];
@@ -14122,6 +14224,7 @@ export interface components {
         CreateInvoiceRequest: {
             /** Format: uuid */
             branchId: string;
+            charges?: components["schemas"]["InvoiceChargeRequest"][];
             compositionScheme?: boolean;
             lines: components["schemas"]["CreateLineRequest"][];
             /** Format: uuid */
@@ -14144,6 +14247,7 @@ export interface components {
             /** Format: uuid */
             itemId: string;
             qty: string;
+            replacement?: boolean;
             specialDiscountPct?: string;
         };
         CreateReleaseRequest: {
@@ -17378,6 +17482,10 @@ export interface components {
             /** Format: int32 */
             minPasswordLength: number;
             roleName: string;
+        };
+        InvoiceChargeRequest: {
+            amount: string;
+            kind: string;
         };
         InvoiceCheck: {
             branchName?: string;
@@ -24680,6 +24788,17 @@ export interface components {
             /** Format: int32 */
             toDays?: number;
         };
+        WholesaleCharge: {
+            amount?: string;
+            gstAmount?: string;
+            gstRate?: string;
+            kind?: string;
+            label?: string;
+        };
+        WholesaleChargeKind: {
+            code?: string;
+            label?: string;
+        };
         WholesaleCount: {
             code?: string;
             /** Format: int64 */
@@ -24726,6 +24845,63 @@ export interface components {
             name?: string;
             outstanding?: string;
             overdue?: string;
+        };
+        WholesaleDispatch: {
+            /** Format: int32 */
+            cases?: number;
+            /** Format: date */
+            lrDate?: string;
+            lrNo?: string;
+            /** Format: date */
+            orderDate?: string;
+            orderNo?: string;
+            /** Format: uuid */
+            transporterId?: string;
+            transporterName?: string;
+            vehicleNo?: string;
+            /** Format: int64 */
+            version?: number;
+            weightKg?: string;
+        };
+        WholesaleDispatchRequest: {
+            /** Format: int32 */
+            cases?: number;
+            /** Format: date */
+            lrDate?: string;
+            lrNo?: string;
+            /** Format: date */
+            orderDate?: string;
+            orderNo?: string;
+            /** Format: uuid */
+            transporterId?: string;
+            transporterName?: string;
+            vehicleNo?: string;
+            weightKg?: string;
+        };
+        WholesaleEInvoice: {
+            /** Format: date-time */
+            ackAt?: string;
+            ackNo?: string;
+            applicable?: boolean;
+            canGenerate?: boolean;
+            enabled?: boolean;
+            irn?: string;
+            issuedBy?: string;
+            provider?: string;
+            reason?: string;
+            signedQr?: string;
+        };
+        WholesaleInvoice: {
+            canDispatch?: boolean;
+            charges?: components["schemas"]["WholesaleCharge"][];
+            combined?: components["schemas"]["CombinedBill"];
+            dispatch?: components["schemas"]["WholesaleDispatch"];
+            einvoice?: components["schemas"]["WholesaleEInvoice"];
+            invoice?: components["schemas"]["SalesInvoiceDetail"];
+        };
+        WholesaleInvoiceOptions: {
+            chargeKinds?: components["schemas"]["WholesaleChargeKind"][];
+            chargesGst?: string;
         };
         WholesaleReceivables: {
             ageing?: components["schemas"]["WholesaleAgeingBucket"][];
@@ -57420,6 +57596,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Warehouse"];
+                };
+            };
+        };
+    };
+    wholesaleInvoiceOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleInvoiceOptions"];
+                };
+            };
+        };
+    };
+    getWholesaleInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleInvoice"];
+                };
+            };
+            /** @description SALES_INVOICE_NOT_FOUND (also another business's, or a draft) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleInvoice"];
+                };
+            };
+        };
+    };
+    saveWholesaleDispatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WholesaleDispatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleDispatch"];
+                };
+            };
+            /** @description SALES_DISPATCH_*, SALES_CHALLAN_VEHICLE_INVALID, SALES_CHALLAN_LR_INVALID, SALES_CHALLAN_LR_DATE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleDispatch"];
+                };
+            };
+            /** @description SALES_INVOICE_NOT_POSTED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleDispatch"];
+                };
+            };
+        };
+    };
+    makeWholesaleEInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleEInvoice"];
+                };
+            };
+            /** @description EINVOICE_ALREADY_MADE, SALES_INVOICE_NOT_POSTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleEInvoice"];
+                };
+            };
+            /** @description EINVOICE_NOT_ENABLED, EINVOICE_PROVIDER_NOT_SET, EINVOICE_BUYER_NOT_REGISTERED, EINVOICE_DATA_MISSING */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleEInvoice"];
                 };
             };
         };

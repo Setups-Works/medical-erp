@@ -25,6 +25,7 @@ export * from "./stockReservation";
 export * from "./quotation";
 export * from "./orderInvoice";
 export * from "./cashShift";
+export * from "./wholesaleInvoice";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";
