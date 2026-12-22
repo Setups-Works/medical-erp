@@ -483,6 +483,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The health of the business
+         * @description Needs tenancy.health.view. Read only; nothing here changes data.
+         */
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/permissions": {
         parameters: {
             query?: never;
@@ -19012,6 +19032,30 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        HealthCheckView: {
+            code?: string;
+            /** Format: int64 */
+            count?: number;
+            detail?: string;
+            fix?: components["schemas"]["HealthFix"];
+            hint?: string;
+            items?: components["schemas"]["HealthItem"][];
+            /** Format: date-time */
+            oldestAt?: string;
+            /** @enum {string} */
+            status?: "OK" | "WARNING" | "CRITICAL" | "NOT_APPLICABLE" | "UNKNOWN";
+            title?: string;
+        };
+        HealthFix: {
+            label?: string;
+            path?: string;
+        };
+        HealthItem: {
+            label?: string;
+            note?: string;
+            /** Format: date-time */
+            since?: string;
+        };
         HealthRequest: {
             abhaNumber?: string;
             allergies?: string;
@@ -27463,6 +27507,13 @@ export interface components {
             recentJobs?: components["schemas"]["RecentJobView"][];
             templates?: components["schemas"]["TemplateView"][];
         };
+        TenantHealthReport: {
+            /** Format: date-time */
+            checkedAt?: string;
+            checks?: components["schemas"]["HealthCheckView"][];
+            /** @enum {string} */
+            overall?: "OK" | "WARNING" | "CRITICAL" | "NOT_APPLICABLE" | "UNKNOWN";
+        };
         TenantList: {
             items?: components["schemas"]["PlatformTenant"][];
         };
@@ -28875,6 +28926,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityOptions"];
+                };
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One check per area, worst status first in 'overall' */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantHealthReport"];
+                };
+            };
+            /** @description Missing tenancy.health.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantHealthReport"];
                 };
             };
         };

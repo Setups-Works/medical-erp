@@ -49,3 +49,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `GET /api/v1/sync/devices/{id}/status` (any signed-in person of the tenant): `active` false once a device is retired; the desktop app then erases its local data. Registering, renaming and retiring stay on the endpoints above.
 - `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`: a person's own sign-in sessions (one per refresh-token family); another person's is 404 `AUTH_SESSION_NOT_FOUND`.
 - Not built yet: SEC-02 (device-signed offline bills) needs offline billing (DSK-02), which does not exist.
+
+## Tenant health probe (PLT-40, Hub BE #1504)
+- `DeviceSyncHealthProbe` answers the DEVICE_SYNC check of the tenant health page (`platform::api` `TenantHealthProbe`, see the platform AGENTS.md): ACTIVE devices silent past the warn hours via `DeviceAlertStore`. `sync` now also depends on `platform::api`.
