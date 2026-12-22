@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Callout, Card, DataTable, DatePicker, Field, PageHeader, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
+import { Button, Callout, Card, DataTable, DatePicker, Field, PageHeader, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
 import type { LedgerBook } from "@meno/api-client";
 import { problemMessage } from "@/lib/problem";
 import { useLedgerBook, useLedgers } from "../booksQueries";
+import { VoucherSheet } from "./VoucherSheet";
 import { BooksGate, showBalance } from "./BooksGate";
 
 type Entry = NonNullable<LedgerBook["entries"]>[number];
@@ -15,15 +16,19 @@ const firstOfMonth = () => `${isoDateInZone("Asia/Kolkata").slice(0, 8)}01`;
 /** /finance/ledger?id=… (ACC-06): one ledger's entries between two dates with the opening, a running balance and the closing. */
 export function GeneralLedgerScreen() {
   const router = useRouter();
-  const id = useSearchParams().get("id") ?? "";
+  const params = useSearchParams();
+  const code = params.get("code") ?? "";
+  const [voucherId, setVoucherId] = useState<string | null>(null);
   const [from, setFrom] = useState(firstOfMonth);
   const [to, setTo] = useState(() => isoDateInZone("Asia/Kolkata"));
   const ledgers = useLedgers("", "", "");
+  // A dashboard tile names the ledger by its system code (CASH, BANK_DEFAULT); the id comes from the chart.
+  const id = params.get("id") ?? (code ? ((ledgers.data?.items ?? []).find((l) => l.systemCode === code)?.id ?? "") : "");
   const book = useLedgerBook(id, from, to);
   const d = book.data;
   const columns: TableColumn<Entry>[] = [
     { key: "date", header: "Date", cell: (r) => formatDate(r.date ?? "") },
-    { key: "what", header: "Entry", cell: (r) => r.narration ?? r.voucherType },
+    { key: "what", header: "Entry", cell: (r) => <Button variant="ghost" size="sm" className="h-auto px-0 text-left font-normal underline underline-offset-4" onClick={() => setVoucherId(r.voucherId ?? null)} data-testid="entry-open">{r.narration ?? r.voucherType}</Button> },
     { key: "dr", header: "Debit", numeric: true, cell: (r) => (r.debit ? formatMoney(r.debit) : "") },
     { key: "cr", header: "Credit", numeric: true, cell: (r) => (r.credit ? formatMoney(r.credit) : "") },
     { key: "bal", header: "Balance", numeric: true, cell: (r) => showBalance(r.running) },
@@ -51,6 +56,7 @@ export function GeneralLedgerScreen() {
           </>
         )}
       </BooksGate>
+      <VoucherSheet id={voucherId} onClose={() => setVoucherId(null)} />
     </div>
   );
 }

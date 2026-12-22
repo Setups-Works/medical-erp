@@ -8137,7 +8137,7 @@ const mockContracts: Record<string, string | number | undefined>[] = [];
 const paise = (n: number) => n.toFixed(2);
 // ---- the books (/finance/accounts, /finance/ledger, /finance/trial-balance): a made-up purchase of 1,008.00 on one supplier.
 const mockLedgers: Record<string, unknown>[] = [
-  { id: "00000000-0000-4000-8000-0000000000c1", code: "PURCHASE", name: "Purchase", kind: "EXPENSE", system: true, supplier: false, balance: { amount: "900.00", side: "DR" } },
+  { id: "00000000-0000-4000-8000-0000000000c1", code: "PURCHASE", name: "Purchase", kind: "EXPENSE", system: true, supplier: false, balance: { amount: "900.00", side: "DR" }, systemCode: "PURCHASE" },
   { id: "00000000-0000-4000-8000-0000000000c2", code: "INPUT_CGST", name: "Input CGST", kind: "ASSET", system: true, supplier: false, balance: { amount: "54.00", side: "DR" } },
   { id: "00000000-0000-4000-8000-0000000000c3", code: "SUP-S1", name: "Sample Distributors", kind: "LIABILITY", system: false, supplier: true, balance: { amount: "1008.00", side: "CR" } },
 ];
@@ -8229,6 +8229,12 @@ const booksHandlers = [
     const cr = l.name === "Sample Distributors";
     return HttpResponse.json({ id: l.id, code: l.code, name: l.name, kind: l.kind, from: "2026-12-01", to: "2026-12-18", opening: { amount: "0.00", side: null }, truncated: false, closing: l.balance,
       entries: [{ date: "2026-12-18", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", debit: cr ? null : (l.balance as { amount: string }).amount, credit: cr ? "1008.00" : null, running: l.balance }] });
+  })),
+  http.get(`${API}/accounting/vouchers/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    if (params.id !== "00000000-0000-4000-8000-0000000000d1") return problem(404, "ACCOUNTING_VOUCHER_NOT_FOUND", "This voucher doesn't exist.");
+    return HttpResponse.json({ id: params.id, date: "2026-12-18", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", sourceId: "00000000-0000-4000-8000-0000000000e1", total: "1008.00",
+      lines: [{ lineNo: 1, ledgerId: "00000000-0000-4000-8000-0000000000c1", ledgerCode: "PURCHASE", ledgerName: "Purchase", debit: "900.00" }, { lineNo: 2, ledgerId: "00000000-0000-4000-8000-0000000000c2", ledgerCode: "INPUT_CGST", ledgerName: "Input CGST", debit: "54.00" }, { lineNo: 3, ledgerId: "00000000-0000-4000-8000-0000000000c3", ledgerCode: "SUP-S1", ledgerName: "Sample Distributors", credit: "1008.00" }] });
   })),
   http.get(`${API}/accounting/trial-balance`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("accounting.books.view")) return denied();

@@ -35,6 +35,12 @@ public class BooksQueries {
             UUID sourceId, String side, BigDecimal amount) {
     }
 
+    public record VoucherRow(UUID id, LocalDate date, String voucherType, String narration, String sourceType, UUID sourceId, UUID branchId, BigDecimal total) {
+    }
+
+    public record VoucherLineRow(int lineNo, UUID ledgerId, String ledgerCode, String ledgerName, String side, BigDecimal amount) {
+    }
+
     private final NamedParameterJdbcTemplate jdbc;
 
     BooksQueries(NamedParameterJdbcTemplate jdbc) {
@@ -84,6 +90,22 @@ public class BooksQueries {
                 (rs, n) -> new EntryRow(rs.getObject("voucher_date", LocalDate.class), rs.getObject("id", UUID.class),
                         rs.getString("voucher_type"), rs.getString("narration"), rs.getString("source_type"),
                         rs.getObject("source_id", UUID.class), rs.getString("side"), rs.getBigDecimal("amount")));
+    }
+
+    public Optional<VoucherRow> voucher(UUID tenantId, UUID id) {
+        return jdbc.query("select id, voucher_date, voucher_type, narration, source_type, source_id, branch_id, total from voucher where tenant_id = :tenantId and id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id),
+                (rs, n) -> new VoucherRow(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getObject(6, UUID.class), rs.getObject(7, UUID.class), rs.getBigDecimal(8)))
+                .stream().findFirst();
+    }
+
+    public List<VoucherLineRow> voucherLines(UUID tenantId, UUID voucherId) {
+        return jdbc.query("""
+                select e.line_no, e.ledger_id, a.code, a.name, e.side, e.amount
+                  from voucher_entry e join ledger_account a on a.id = e.ledger_id and a.tenant_id = e.tenant_id
+                 where e.tenant_id = :tenantId and e.voucher_id = :id order by e.line_no""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", voucherId),
+                (rs, n) -> new VoucherLineRow(rs.getInt(1), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBigDecimal(6)));
     }
 
     /** The balance of a ledger before a date: opening plus every entry dated earlier. */

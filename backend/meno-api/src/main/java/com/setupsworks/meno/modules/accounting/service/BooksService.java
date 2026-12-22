@@ -60,7 +60,7 @@ public class BooksService {
     }
 
     public record LedgerView(UUID id, String code, String name, String kind, boolean system, boolean supplier,
-            Balance balance) {
+            Balance balance, String systemCode) {
     }
 
     public record LedgerList(LocalDate asOn, List<String> kinds, List<LedgerView> items) {
@@ -72,6 +72,13 @@ public class BooksService {
 
     public record LedgerBook(UUID id, String code, String name, String kind, LocalDate from, LocalDate to,
             Balance opening, List<EntryView> entries, Balance closing, boolean truncated) {
+    }
+
+    public record VoucherLine(int lineNo, UUID ledgerId, String ledgerCode, String ledgerName, String debit, String credit) {
+    }
+
+    /** One voucher with every line, for the drill-down from a ledger entry; sourceType / sourceId name the document that made it. */
+    public record VoucherView(UUID id, LocalDate date, String voucherType, String narration, String sourceType, UUID sourceId, UUID branchId, String total, List<VoucherLine> lines) {
     }
 
     public record TrialRow(UUID id, String code, String name, String kind, String debit, String credit) {
@@ -93,7 +100,7 @@ public class BooksService {
         }
         return new LedgerList(on, kinds, queries.ledgers(tenantId, on, kind == null || kind.isBlank() ? null : kind,
                 search).stream().map(l -> new LedgerView(l.id(), l.code(), l.name(), l.kind(), l.systemCode() != null,
-                        l.partyId() != null, balance(l.balance()))).toList());
+                        l.partyId() != null, balance(l.balance()), l.systemCode())).toList());
     }
 
     @Transactional
@@ -136,7 +143,7 @@ public class BooksService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.LEDGER, id, "Added ledger " + name)
                 .after(Map.of("code", code, "kind", kind)));
         return queries.ledger(tenantId, id, today()).map(l -> new LedgerView(l.id(), l.code(), l.name(), l.kind(),
-                false, false, balance(l.balance()))).orElseThrow();
+                false, false, balance(l.balance()), null)).orElseThrow();
     }
 
     @Transactional(readOnly = true)
@@ -165,6 +172,16 @@ public class BooksService {
         }
         return new LedgerBook(ledger.id(), ledger.code(), ledger.name(), ledger.kind(), start, end, opening, out,
                 balance(running), rows.size() >= 2000);
+    }
+
+    @Transactional(readOnly = true)
+    public VoucherView voucher(UUID id) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        var v = queries.voucher(tenantId, id).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND, "ACCOUNTING_VOUCHER_NOT_FOUND", "This voucher doesn't exist."));
+        List<VoucherLine> lines = queries.voucherLines(tenantId, id).stream()
+                .map(l -> new VoucherLine(l.lineNo(), l.ledgerId(), l.ledgerCode(), l.ledgerName(), "DR".equals(l.side()) ? money(l.amount()) : null, "CR".equals(l.side()) ? money(l.amount()) : null)).toList();
+        return new VoucherView(v.id(), v.date(), v.voucherType(), v.narration(), v.sourceType(), v.sourceId(), v.branchId(), money(v.total()), lines);
     }
 
     @Transactional(readOnly = true)

@@ -31,3 +31,7 @@ export const useLedgerBook = (id: string, from: string, to: string) =>
 
 export const useTrialBalance = (asOn: string) =>
   useQuery({ queryKey: keys.books.trial(asOn), queryFn: () => api.get("/api/v1/accounting/trial-balance", { query: { asOn: asOn || undefined } }) });
+
+/** One voucher with all its lines, for the drill-down from a ledger entry. Fetched only while the sheet is open. */
+export const useVoucher = (id: string | null) =>
+  useQuery({ queryKey: keys.books.voucher(id ?? ""), queryFn: () => api.get("/api/v1/accounting/vouchers/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id) });
