@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/api/v1/accounting/bank-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The bank book: every bank ledger's receipts and payments with a running balance
+         * @description Needs accounting.books.view. Ledgers under the Bank accounts group. Same period rules as the cash book.
+         */
+        get: operations["getBankBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/cash-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cash book: every cash ledger's receipts and payments with a running balance
+         * @description Needs accounting.books.view. Ledgers under the Cash-in-hand group. From defaults to the first of the month of To, To to today; at most ten years; up to 2000 entries (truncated says when more were left out).
+         */
+        get: operations["getCashBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/cash-entries": {
         parameters: {
             query?: never;
@@ -54,6 +94,26 @@ export interface paths {
          * @description Creates the default chart first if it is missing.
          */
         get: operations["chart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/day-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The day book: every voucher in a period
+         * @description Needs accounting.books.view. Oldest first; type narrows to one voucher type; `types` lists the types the business has; totalAmount is the sum of the filtered vouchers.
+         */
+        get: operations["getDayBook"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16712,6 +16772,35 @@ export interface components {
         DataPathRequest: {
             path: string;
         };
+        DayBookPage: {
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["DayBookRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            totalAmount?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            types?: string[];
+        };
+        DayBookRow: {
+            /** Format: date */
+            date?: string;
+            /** Format: uuid */
+            id?: string;
+            narration?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            sourceType?: string;
+            total?: string;
+            voucherType?: string;
+        };
         DebitNoteDetail: {
             /** Format: uuid */
             branchId?: string;
@@ -19995,6 +20084,38 @@ export interface components {
             item?: components["schemas"]["ItemDetail"];
             /** Format: uuid */
             mergedId?: string;
+        };
+        MoneyBook: {
+            closing?: components["schemas"]["Balance"];
+            entries?: components["schemas"]["MoneyBookEntry"][];
+            /** Format: date */
+            from?: string;
+            kind?: string;
+            ledgers?: string[];
+            opening?: components["schemas"]["Balance"];
+            /** Format: date */
+            to?: string;
+            totalPayments?: string;
+            totalReceipts?: string;
+            truncated?: boolean;
+        };
+        MoneyBookEntry: {
+            /** Format: int32 */
+            counterCount?: number;
+            counterName?: string;
+            /** Format: date */
+            date?: string;
+            ledgerName?: string;
+            narration?: string;
+            payment?: string;
+            receipt?: string;
+            running?: components["schemas"]["Balance"];
+            /** Format: uuid */
+            sourceId?: string;
+            sourceType?: string;
+            /** Format: uuid */
+            voucherId?: string;
+            voucherType?: string;
         };
         MovementEntry: {
             /** Format: uuid */
@@ -27177,6 +27298,70 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getBankBook: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyBook"];
+                };
+            };
+            /** @description ACCOUNTING_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyBook"];
+                };
+            };
+        };
+    };
+    getCashBook: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyBook"];
+                };
+            };
+            /** @description ACCOUNTING_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyBook"];
+                };
+            };
+        };
+    };
     listCashEntries: {
         parameters: {
             query: {
@@ -27283,6 +27468,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Chart"];
+                };
+            };
+        };
+    };
+    getDayBook: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                type?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayBookPage"];
+                };
+            };
+            /** @description ACCOUNTING_RANGE_INVALID, ACCOUNTING_VOUCHER_TYPE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayBookPage"];
                 };
             };
         };
