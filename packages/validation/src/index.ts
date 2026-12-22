@@ -39,6 +39,7 @@ export * from "./finalAccounts";
 export * from "./creditAsk";
 export * from "./sms";
 export * from "./stockRequest";
+export * from "./exportCentre";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";

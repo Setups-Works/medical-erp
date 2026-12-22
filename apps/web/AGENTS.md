@@ -462,3 +462,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Salesman report (WHS-09)
 `/reports/salesmen` is `features/salesmanReport/components/SalesmanReportScreen.tsx`: totals, a table per salesman (commission %, customers, bills, sales, returned, net sales, commission), search, dates, an active filter and a download. Salesman names link to the master.
+
+## Export centre (RPT-11, ADM-07, SEC-11)
+`/admin/exports` is `features/exportCentre/components/ExportCentreScreen.tsx`: tabs New export (source, format, filters; restricted data says it waits for approval), Exports (jobs with Download / Run now / Cancel, class and bulk badges, kept-until date), Scheduled emails (list, pause, edit, remove; sheet with Zod `exportScheduleForm`), Data classes. Options, formats, periods, frequencies and classes all come from `GET /api/v1/exports/options`.

@@ -154,6 +154,7 @@ Rules:
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
 | Administration | Devices | /admin/devices | B | PLT-11, DSK-05 |  |  | `sync.device.view` |
 | Administration | Import Centre | /admin/imports | B | PLT-16, ADM-06 |  |  | `imports.job.view` |
+| Administration | Export Centre | /admin/exports | B | RPT-11, ADM-07, SEC-11 |  |  | `reporting.export.view` |
 | Administration | Data Migration | /admin/migration | B | PLT-26 |  |  | `imports.job.view` |
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  | `approval.request.view` |
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |

@@ -557,6 +557,9 @@ tags:
 - description: "Stock received or given out without a purchase or a sale: samples,\
     \ free goods, own use."
   name: Stock vouchers
+- description: "Exports as jobs: reports and masters in CSV, Excel or PDF, watermarked,\
+    \ restricted data by approval, and reports emailed on a schedule."
+  name: Export centre
 - description: "Count what is on the shelf against the system, then post the differences\
     \ into the stock ledger."
   name: Stock counts
@@ -3091,6 +3094,8 @@ paths:
           - EWAY_BILL
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
+          - EXPORT_JOB
+          - EXPORT_SCHEDULE
           - REPORT
       - in: query
         name: module
@@ -3358,6 +3363,8 @@ paths:
           - EWAY_BILL
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
+          - EXPORT_JOB
+          - EXPORT_SCHEDULE
           - REPORT
       - in: query
         name: entityId
@@ -12278,6 +12285,260 @@ paths:
       summary: Record the number the portal gave
       tags:
       - E-way bills
+  /api/v1/exports:
+    get:
+      description: Needs reporting.export.view. Your own; everyone's with reporting.export.manage.
+        A kept file past its days reads EXPIRED.
+      operationId: listExportJobs
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJobPage"
+          description: OK
+      summary: "Exports, newest first"
+      tags:
+      - Export centre
+    post:
+      description: "Needs reporting.export.run and the source's own permission. The\
+        \ id is made by the client: repeating the call returns the same job. Restricted\
+        \ data waits for approval (status PENDING_APPROVAL); otherwise the file is\
+        \ made now (READY) or the job FAILED with a reason."
+      operationId: createExport
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExportRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJob"
+          description: Created
+      summary: Ask for an export
+      tags:
+      - Export centre
+  /api/v1/exports/fields:
+    get:
+      description: Needs reporting.export.view. A field that is not listed is internal.
+      operationId: listExportFieldClasses
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExportFieldClass"
+          description: OK
+      summary: The data class of each classed field (SEC-11)
+      tags:
+      - Export centre
+  /api/v1/exports/options:
+    get:
+      description: "Needs reporting.export.view. Each source says its filters, its\
+        \ data class and whether the signed-in person needs approval for it."
+      operationId: getExportOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportOptions"
+          description: OK
+      summary: "What can be exported, in which formats, and what each needs"
+      tags:
+      - Export centre
+  /api/v1/exports/schedules:
+    get:
+      description: Needs reporting.export.view. Your own; everyone's with reporting.export.manage.
+      operationId: listExportSchedules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExportSchedule"
+          description: OK
+      summary: Reports emailed on a schedule
+      tags:
+      - Export centre
+    post:
+      description: Needs reporting.export.schedule. The id is made by the client.
+        Restricted data can't be scheduled (422 EXPORT_SCHEDULE_RESTRICTED).
+      operationId: createExportSchedule
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportScheduleRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportSchedule"
+          description: Created
+      summary: Email a report on a schedule
+      tags:
+      - Export centre
+  /api/v1/exports/schedules/{id}:
+    delete:
+      operationId: deleteExportSchedule
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove a schedule
+      tags:
+      - Export centre
+    put:
+      description: "Send the version in If-Match. The report itself can't be changed:\
+        \ make a new schedule."
+      operationId: updateExportSchedule
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportScheduleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportSchedule"
+          description: OK
+      summary: Change or pause a schedule
+      tags:
+      - Export centre
+  /api/v1/exports/{id}:
+    get:
+      operationId: getExportJob
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJob"
+          description: OK
+      summary: One export
+      tags:
+      - Export centre
+  /api/v1/exports/{id}/cancel:
+    post:
+      operationId: cancelExportJob
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJob"
+          description: OK
+      summary: Cancel an export that is waiting for approval or to run
+      tags:
+      - Export centre
+  /api/v1/exports/{id}/file:
+    get:
+      description: "The person who asked, or reporting.export.manage. Audited. 410\
+        \ EXPORT_EXPIRED once the kept days have passed."
+      operationId: downloadExportFile
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the file of a finished export
+      tags:
+      - Export centre
+  /api/v1/exports/{id}/run:
+    post:
+      description: "Only the person who asked, once the approver said yes."
+      operationId: runExportJob
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJob"
+          description: OK
+      summary: Make the file of an approved export
+      tags:
+      - Export centre
   /api/v1/feature-flags:
     get:
       operationId: myFeatureFlags
@@ -46118,6 +46379,20 @@ components:
             - DISCOUNT
             - TAXABLE
             - GST
+    CreateExportRequest:
+      type: object
+      properties:
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        format:
+          type: string
+        id:
+          type: string
+          format: uuid
+        sourceCode:
+          type: string
     CreateFlagRequest:
       type: object
       properties:
@@ -50605,6 +50880,246 @@ components:
           items:
             type: integer
             format: int32
+    ExportDataClass:
+      type: object
+      properties:
+        approvalRequired:
+          type: boolean
+        code:
+          type: string
+        label:
+          type: string
+    ExportFieldClass:
+      type: object
+      properties:
+        column:
+          type: string
+        dataClass:
+          type: string
+        dataClassLabel:
+          type: string
+        sourceCode:
+          type: string
+        sourceLabel:
+          type: string
+    ExportJob:
+      type: object
+      properties:
+        approvalId:
+          type: string
+        bulk:
+          type: boolean
+        canCancel:
+          type: boolean
+        canDownload:
+          type: boolean
+        canRun:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        dataClass:
+          type: string
+        dataClassLabel:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        fileName:
+          type: string
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        format:
+          type: string
+        id:
+          type: string
+        kind:
+          type: string
+        message:
+          type: string
+        mine:
+          type: boolean
+        rowCount:
+          type: integer
+          format: int64
+        scheduleId:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        sourceCode:
+          type: string
+        sourceLabel:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ExportJobPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportJob"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ExportOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    ExportOptions:
+      type: object
+      properties:
+        canFull:
+          type: boolean
+        canManage:
+          type: boolean
+        canSchedule:
+          type: boolean
+        classes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportDataClass"
+        emailReady:
+          type: boolean
+        formats:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportOption"
+        frequencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportOption"
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportOption"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportSourceView"
+    ExportSchedule:
+      type: object
+      properties:
+        active:
+          type: boolean
+        createdBy:
+          type: string
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        format:
+          type: string
+        frequency:
+          type: string
+        id:
+          type: string
+        lastMessage:
+          type: string
+        lastRunAt:
+          type: string
+          format: date-time
+        lastStatus:
+          type: string
+        mine:
+          type: boolean
+        name:
+          type: string
+        nextRunAt:
+          type: string
+          format: date-time
+        period:
+          type: string
+        recipients:
+          type: array
+          items:
+            type: string
+        runDay:
+          type: integer
+          format: int32
+        runHour:
+          type: integer
+          format: int32
+        sourceCode:
+          type: string
+        sourceLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ExportScheduleRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        format:
+          type: string
+        frequency:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        period:
+          type: string
+        recipients:
+          type: array
+          items:
+            type: string
+        runDay:
+          type: integer
+          format: int32
+        runHour:
+          type: integer
+          format: int32
+        sourceCode:
+          type: string
+    ExportSourceView:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        approvalNeeded:
+          type: boolean
+        code:
+          type: string
+        dataClass:
+          type: string
+        group:
+          type: string
+        label:
+          type: string
+        master:
+          type: boolean
+        params:
+          type: array
+          items:
+            type: string
     FastMovingClassTotal:
       type: object
       properties:
