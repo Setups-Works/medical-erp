@@ -99,6 +99,9 @@ tags:
   name: Counters
 - description: "MENO staff only (ADR-0020): the plan catalogue."
   name: Platform plans
+- description: "The business's DLT sender header and entity id, its registered templates,\
+    \ a test send and recent results."
+  name: SMS integration
 - description: "What a customer or retailer asks for before the bill. An order is\
     \ not a tax document: it has a quantity, free quantity, rate and discount per\
     \ medicine and a subtotal, no GST. Status: DRAFT, CONFIRMED, CANCELLED. Money\
@@ -2888,6 +2891,8 @@ paths:
           - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
+          - SMS_SETTING
+          - SMS_TEMPLATE
           - SALESMAN
           - TRANSPORTER
           - TERMS_CONDITION
@@ -3153,6 +3158,8 @@ paths:
           - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
+          - SMS_SETTING
+          - SMS_TEMPLATE
           - SALESMAN
           - TRANSPORTER
           - TERMS_CONDITION
@@ -31725,6 +31732,121 @@ paths:
       summary: Mark a short book entry ordered or closed
       tags:
       - Reorder
+  /api/v1/sms:
+    get:
+      description: Needs notification.sms.view.
+      operationId: getSmsIntegration
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsIntegration"
+          description: OK
+      summary: "SMS status: transport, settings, templates and recent results"
+      tags:
+      - SMS integration
+  /api/v1/sms/settings:
+    put:
+      description: Needs notification.sms.manage. If-Match = the settings' version
+        (0 until first saved).
+      operationId: saveSmsSettings
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsSettingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsSettingView"
+          description: OK
+      summary: Save the DLT sender header and entity id and switch SMS on or off
+      tags:
+      - SMS integration
+  /api/v1/sms/templates:
+    post:
+      description: Needs notification.sms.manage. One live template per purpose; 409
+        SMS_TEMPLATE_DUPLICATE.
+      operationId: registerSmsTemplate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTemplateView"
+          description: OK
+      summary: Register a DLT-approved template
+      tags:
+      - SMS integration
+  /api/v1/sms/templates/{id}:
+    put:
+      description: Needs notification.sms.manage. If-Match = the template's version.
+      operationId: changeSmsTemplate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTemplateView"
+          description: OK
+      summary: Change a template or switch it on or off
+      tags:
+      - SMS integration
+  /api/v1/sms/test:
+    post:
+      description: Needs notification.sms.manage. 409 SMS_NO_TRANSPORT while MENO
+        has no provider; 429 SMS_TEST_TOO_SOON.
+      operationId: sendSmsTest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTestResult"
+          description: OK
+      summary: Send a registered template to a mobile with sample values
+      tags:
+      - SMS integration
   /api/v1/stock:
     get:
       description: "One line per medicine that has a batch, summed over its batches,\
@@ -65043,6 +65165,145 @@ components:
       - password
       - startWith
       - stateCode
+    SmsIntegration:
+      type: object
+      properties:
+        bodyMax:
+          type: integer
+          format: int32
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsOption"
+        purposes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsOption"
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsLogView"
+        setting:
+          $ref: "#/components/schemas/SmsSettingView"
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsTemplateView"
+        transportAvailable:
+          type: boolean
+        variableMax:
+          type: integer
+          format: int32
+    SmsLogView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        error:
+          type: string
+        id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        sentTo:
+          type: string
+        status:
+          type: string
+    SmsOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SmsSettingRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        entityId:
+          type: string
+        senderId:
+          type: string
+    SmsSettingView:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        entityId:
+          type: string
+        lastError:
+          type: string
+        lastSentAt:
+          type: string
+          format: date-time
+        lastStatus:
+          type: string
+        senderId:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SmsTemplateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        body:
+          type: string
+        category:
+          type: string
+        dltTemplateId:
+          type: string
+        name:
+          type: string
+        purpose:
+          type: string
+    SmsTemplateView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        body:
+          type: string
+        category:
+          type: string
+        categoryLabel:
+          type: string
+        dltTemplateId:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        purpose:
+          type: string
+        purposeLabel:
+          type: string
+        variables:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    SmsTestRequest:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        to:
+          type: string
+    SmsTestResult:
+      type: object
+      properties:
+        error:
+          type: string
+        status:
+          type: string
     StaffUser:
       type: object
       properties:

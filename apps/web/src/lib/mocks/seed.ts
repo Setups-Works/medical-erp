@@ -440,4 +440,4 @@ ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.invoice.disp
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "pricing.rule.view", "pricing.rule.manage"];
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.eway.view", "sales.eway.manage"];
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "returns.replacement.view", "returns.replacement.manage"];
-ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "compliance.destruction.view", "compliance.destruction.manage", "compliance.licence.view", "crm.stockrequest.view", "crm.stockrequest.manage"];
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "compliance.destruction.view", "compliance.destruction.manage", "compliance.licence.view", "crm.stockrequest.view", "crm.stockrequest.manage", "notification.sms.view", "notification.sms.manage"];

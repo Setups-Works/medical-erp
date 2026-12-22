@@ -5893,6 +5893,52 @@ const stockRequestHandlers = [
   })),
 ];
 
+// ---- SMS integration (NTF-04): settings, templates and a log in memory; no provider is connected, so a test says so until a template is live and the "transport" flag is on.
+type MockSmsTemplate = { id: string; purpose: string; purposeLabel: string; name: string; dltTemplateId: string; category: string; categoryLabel: string; body: string; variables: number; active: boolean; version: number };
+const smsState = { setting: { enabled: false, senderId: undefined as string | undefined, entityId: undefined as string | undefined, version: 0, lastStatus: undefined as string | undefined, lastError: undefined as string | undefined, lastSentAt: undefined as string | undefined }, templates: [] as MockSmsTemplate[], recent: [] as { id: string; purpose: string; sentTo: string; status: string; error?: string; createdAt: string }[] };
+const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder" }, { code: "TEST", label: "Test message" }];
+const SMS_CATEGORIES = [{ code: "TRANSACTIONAL", label: "Transactional" }, { code: "SERVICE_IMPLICIT", label: "Service (implicit consent)" }, { code: "SERVICE_EXPLICIT", label: "Service (explicit consent)" }, { code: "PROMOTIONAL", label: "Promotional" }];
+const smsView = () => ({ transportAvailable: true, setting: smsState.setting, templates: smsState.templates, recent: smsState.recent, purposes: SMS_PURPOSES, categories: SMS_CATEGORIES, variableMax: 30, bodyMax: 600 });
+const smsTemplateFrom = (b: { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean }, id: string, version: number): MockSmsTemplate => ({ id, purpose: b.purpose, purposeLabel: SMS_PURPOSES.find((p) => p.code === b.purpose)?.label ?? b.purpose, name: b.name, dltTemplateId: b.dltTemplateId, category: b.category, categoryLabel: SMS_CATEGORIES.find((c) => c.code === b.category)?.label ?? b.category, body: b.body, variables: b.body.split("{#var#}").length - 1, active: b.active !== false, version });
+const smsHandlers = [
+  http.get(`${API}/sms`, withAuth(({ user }) => (permissionsOf(user).includes("notification.sms.view") ? HttpResponse.json(smsView()) : denied()))),
+  http.put(`${API}/sms/settings`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { enabled: boolean; senderId?: string; entityId?: string };
+    if (b.enabled && (!b.senderId || !b.entityId)) return invalid("SMS_SETUP_INCOMPLETE", "Enter the sender header and the entity id before switching SMS on.");
+    if (b.enabled && !smsState.templates.some((t) => t.active)) return problem(409, "SMS_NO_TEMPLATE", "Register at least one template before switching SMS on.");
+    smsState.setting = { ...smsState.setting, enabled: b.enabled, senderId: b.senderId?.toUpperCase(), entityId: b.entityId, version: smsState.setting.version + 1 };
+    return HttpResponse.json(smsState.setting);
+  })),
+  http.post(`${API}/sms/templates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean };
+    if (smsState.templates.some((t) => t.dltTemplateId === b.dltTemplateId || (t.active && b.active !== false && t.purpose === b.purpose))) return problem(409, "SMS_TEMPLATE_DUPLICATE", "That DLT template id is already registered, or this purpose already has a live template.");
+    const t = smsTemplateFrom(b, newId(), 0);
+    smsState.templates.push(t);
+    return HttpResponse.json(t, { status: 201 });
+  })),
+  http.put(`${API}/sms/templates/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const i = smsState.templates.findIndex((t) => t.id === params.id);
+    if (i < 0) return problem(404, "SMS_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const b = (await request.json()) as { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean };
+    smsState.templates[i] = smsTemplateFrom(b, smsState.templates[i]!.id, smsState.templates[i]!.version + 1);
+    return HttpResponse.json(smsState.templates[i]);
+  })),
+  http.post(`${API}/sms/test`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { templateId: string; to: string };
+    const t = smsState.templates.find((x) => x.id === b.templateId);
+    if (!t) return problem(404, "SMS_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const ok = smsState.setting.enabled;
+    const error = ok ? undefined : "SMS is not set up for this purpose.";
+    smsState.recent.unshift({ id: newId(), purpose: t.purpose, sentTo: `******${b.to.slice(-4)}`, status: ok ? "SENT" : "FAILED", error, createdAt: new Date().toISOString() });
+    smsState.setting = { ...smsState.setting, lastStatus: ok ? "SENT" : "FAILED", lastError: error, lastSentAt: new Date().toISOString() };
+    return HttpResponse.json({ status: ok ? "SENT" : "FAILED", error });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15334,6 +15380,7 @@ export const builtHandlers = [
   ...destructionHandlers,
   ...licenceHandlers,
   ...stockRequestHandlers,
+  ...smsHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,
