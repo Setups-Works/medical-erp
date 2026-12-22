@@ -2,6 +2,7 @@ package com.setupsworks.meno.modules.sales;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -493,6 +494,123 @@ class DeliveryChallanIntegrationTest {
         mvc.perform(post(BASE).contentType(JSON).header("Authorization", manager)
                 .content(cbody(a.orderId(), 1, null, cline(a.amoxLineId(), "1", null)))).andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("SALES_CHALLAN_BRANCH_INVALID"));
+    }
+
+
+    // ---------------------------------------------------------------- dispatch checking (WHS-19)
+
+    private static final String CHECKS = "/api/v1/dispatch-checks";
+
+    private void barcodeAndBatch(World w, UUID item, String code, String batchNo) {
+        TenantContext.callAs(w.owner().tenantId(), w.owner().userId(), () -> {
+            jdbc.update("""
+                    insert into barcode (id, tenant_id, item_id, code, kind, created_at, updated_at)
+                    values (?, ?, ?, ?, 'INTERNAL', now(), now())""", Uuids.v7(), w.owner().tenantId(), item, code);
+            jdbc.update("""
+                    insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, created_at, updated_at)
+                    values (?, ?, ?, ?, ?, current_date + 400, 10, now(), now())""", Uuids.v7(), w.owner().tenantId(),
+                    w.books().branch(), item, batchNo);
+            return null;
+        });
+    }
+
+    private ResultActions scan(SignedUp who, String check, String code, String batch, String qty) throws Exception {
+        return call(post(CHECKS + "/" + check + "/scans").contentType(JSON).content("{\"code\":\"%s\",\"batchNo\":\"%s\"%s}"
+                .formatted(code, batch, qty == null ? "" : ",\"qty\":\"" + qty + "\"")), who);
+    }
+
+    @Test
+    void checkersScanAgainstTheChallanAndOnlyAFullMatchCompletes() throws Exception {
+        World w = world("dc-check");
+        barcodeAndBatch(w, w.amox(), "AMOX-250", "B-AMOX");
+        barcodeAndBatch(w, w.cetri(), "CETRI-10", "B-CET");
+        String challan = pack(w, cline(w.amoxLineId(), "6", "1"), cline(w.cetriLineId(), "5", null));
+        SignedUp owner = w.owner();
+        call(get(CHECKS + "/by-challan/" + challan), owner).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SALES_DISPATCH_CHECK_NOT_FOUND"));
+
+        String started = call(post(CHECKS + "/by-challan/" + challan), owner).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("OPEN")).andExpect(jsonPath("$.allMatch").value(false))
+                .andExpect(jsonPath("$.rows.length()").value(2)).andExpect(jsonPath("$.rows[0].expected").value("7.000"))
+                .andExpect(jsonPath("$.rows[0].outcome").value("SHORT")).andReturn().getResponse().getContentAsString();
+        String check = JsonPath.read(started, "$.id");
+        // A second checker opening it gets the same check.
+        call(post(CHECKS + "/by-challan/" + challan), owner).andExpect(jsonPath("$.id").value(check));
+
+        scan(owner, check, "AMOX-250", "B-AMOX", "5").andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("SHORT"));
+        String over = scan(owner, check, "AMOX-250", "b-amox", "3").andExpect(jsonPath("$.outcome").value("OVER"))
+                .andReturn().getResponse().getContentAsString();
+        String overScan = JsonPath.read(over, "$.scan.id");
+        scan(owner, check, "CETRI-10", "B-CET", "5").andExpect(jsonPath("$.outcome").value("MATCH"));
+        // Over-scanned: completing is refused until the extra scan is removed.
+        long version = ((Number) JsonPath.read(call(get(CHECKS + "/" + check), owner).andReturn().getResponse().getContentAsString(),
+                "$.version")).longValue();
+        call(post(CHECKS + "/" + check + "/complete").header("If-Match", "\"" + version + "\""), owner)
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("SALES_DISPATCH_CHECK_MISMATCH"));
+        call(delete(CHECKS + "/" + check + "/scans/" + overScan), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].scanned").value("5.000"));
+        scan(owner, check, "AMOX-250", "B-AMOX", "2").andExpect(jsonPath("$.outcome").value("MATCH"));
+
+        // Field rules and unknowns.
+        scan(owner, check, "NOPE-1", "B-AMOX", null).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SALES_DISPATCH_CHECK_ITEM_NOT_FOUND"));
+        scan(owner, check, "AMOX-250", "NO-SUCH", null).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SALES_DISPATCH_CHECK_BATCH_UNKNOWN"));
+        scan(owner, check, "AMOX-250", "B-AMOX", "0").andExpect(status().isBadRequest());
+        call(post(CHECKS + "/" + check + "/scans").contentType(JSON).content("{\"code\":\"\",\"batchNo\":\"\"}"), owner)
+                .andExpect(status().isBadRequest());
+
+        version = ((Number) JsonPath.read(call(get(CHECKS + "/" + check), owner).andReturn().getResponse().getContentAsString(),
+                "$.version")).longValue();
+        call(post(CHECKS + "/" + check + "/complete"), owner).andExpect(status().isPreconditionRequired());
+        call(post(CHECKS + "/" + check + "/complete").header("If-Match", "\"" + (version + 5) + "\""), owner)
+                .andExpect(status().isConflict());
+        call(post(CHECKS + "/" + check + "/complete").header("If-Match", "\"" + version + "\""), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED")).andExpect(jsonPath("$.allMatch").value(true))
+                .andExpect(jsonPath("$.checkers.length()").value(1));
+        scan(owner, check, "AMOX-250", "B-AMOX", "1").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SALES_DISPATCH_CHECK_CLOSED"));
+        // The packing slip shows who checked.
+        call(get(BASE + "/" + challan), owner).andExpect(jsonPath("$.checkers.length()").value(1));
+        call(get(CHECKS + "?status=COMPLETED"), owner).andExpect(jsonPath("$.items.length()").value(1));
+        call(get(CHECKS + "?status=OPEN"), owner).andExpect(jsonPath("$.items.length()").value(0));
+        call(get(CHECKS + "?status=LOST"), owner).andExpect(status().isBadRequest());
+        assertThat(auditCount(owner, "DISPATCH_CHECK")).isGreaterThanOrEqualTo(8);
+        // A dispatched challan can't be checked.
+        String packed2 = pack(w, cline(w.amoxLineId(), "1", null));
+        call(post(BASE + "/" + packed2 + "/dispatch").contentType(JSON).header("If-Match", "\"0\"").content("{}"), owner)
+                .andExpect(status().isOk());
+        call(post(CHECKS + "/by-challan/" + packed2), owner).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SALES_DISPATCH_CHECK_NOT_PACKED"));
+    }
+
+    @Test
+    void dispatchChecksArePermissionedAndInvisibleToAnotherBusiness() throws Exception {
+        World a = world("dc-check-a");
+        World b = world("dc-check-b");
+        barcodeAndBatch(a, a.amox(), "AMOX-A", "B-A");
+        String challan = pack(a, cline(a.amoxLineId(), "1", null));
+        String check = JsonPath.read(call(post(CHECKS + "/by-challan/" + challan), a.owner()).andReturn().getResponse()
+                .getContentAsString(), "$.id");
+
+        call(get(CHECKS), b.owner()).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        call(get(CHECKS + "/" + check), b.owner()).andExpect(status().isNotFound());
+        call(get(CHECKS + "/by-challan/" + challan), b.owner()).andExpect(status().isNotFound());
+        call(post(CHECKS + "/by-challan/" + challan), b.owner()).andExpect(status().isNotFound());
+        scan(b.owner(), check, "AMOX-A", "B-A", null).andExpect(status().isNotFound());
+        call(delete(CHECKS + "/" + check + "/scans/" + UUID.randomUUID()), b.owner()).andExpect(status().isNotFound());
+        call(post(CHECKS + "/" + check + "/complete").header("If-Match", "\"0\""), b.owner()).andExpect(status().isNotFound());
+
+        mvc.perform(get(CHECKS)).andExpect(status().isUnauthorized());
+        String cashier = staff(a.owner(), "BILLING_OPERATOR", a.books().branch());
+        mvc.perform(get(CHECKS).header("Authorization", cashier)).andExpect(status().isForbidden());
+        mvc.perform(post(CHECKS + "/by-challan/" + challan).header("Authorization", cashier)).andExpect(status().isForbidden());
+        // A manager who works at no branch can look but not start a check.
+        String manager = staff(a.owner(), "BRANCH_MANAGER");
+        mvc.perform(get(CHECKS).header("Authorization", manager)).andExpect(status().isOk());
+        String packed = pack(a, cline(a.amoxLineId(), "1", null));
+        mvc.perform(post(CHECKS + "/by-challan/" + packed).header("Authorization", manager))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("SALES_DISPATCH_CHECK_BRANCH_INVALID"));
     }
 
     // ---------------------------------------------------------------- helpers

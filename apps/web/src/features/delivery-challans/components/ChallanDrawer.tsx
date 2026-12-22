@@ -69,6 +69,7 @@ export function ChallanDrawer({ id, onClose, canManage, onDispatch, onLr, onDeli
             <Row label="Branch" value={c.branchName} />
             <Row label="Challan date" value={formatDate(c.docDate)} />
             <Row label="Parcels" value={String(c.parcels ?? "")} />
+            {(c.checkers ?? []).length > 0 && <Row label="Checked by" value={(c.checkers ?? []).join(", ")} />}
             {c.notes && <Row label="Notes" value={c.notes} />}
             {c.dispatchedAt && <Row label="Dispatched" value={formatDate(c.dispatchedAt)} />}
             {c.dispatchedAt && <Row label="Transporter" value={c.transporterName ?? "Own delivery"} />}
