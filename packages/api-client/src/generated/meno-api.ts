@@ -483,6 +483,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The health of the business
+         * @description Needs tenancy.health.view. Read only; nothing here changes data.
+         */
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/permissions": {
         parameters: {
             query?: never;
@@ -4308,7 +4328,7 @@ export interface paths {
          * The portal's bulk-upload file (JSON) for prepared bills
          * @description ids = 1 to 50 bill ids. A file for the person to upload on the e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage.
          */
-        get: operations["export"];
+        get: operations["export_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8610,6 +8630,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/offline-bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Offline bills by status */
+        get: operations["listOfflineBills"];
+        put?: never;
+        /**
+         * Send one bill made offline
+         * @description payload is the POS bill request as the exact JSON text the device signed. Replays return the same result.
+         */
+        post: operations["sendOfflineBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/offline-bills/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a quarantined bill aside for good, saying why */
+        post: operations["dismissOfflineBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/offline-bills/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a quarantined bill after review
+         * @description Never for a failed signature.
+         */
+        post: operations["retryOfflineBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/options": {
         parameters: {
             query?: never;
@@ -10140,6 +10218,108 @@ export interface paths {
          * @description Legal due date = bill date + the supplier's agreed days (at most the tenant's limit) or the tenant's default. Worst first. Off until the tenant turns on party.msme_tracking_enabled.
          */
         get: operations["getMsmePayables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/outstanding/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outstanding by area, route or salesman, with ageing */
+        get: operations["groups_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/outstanding/groups/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the grouped outstanding (CSV) */
+        get: operations["export_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Margin on landed cost by bill, medicine or category */
+        get: operations["profit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the profit report (CSV) */
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buy and sell rate and quantity differences by medicine */
+        get: operations["rates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit/rates/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the rate and quantity differences (CSV) */
+        get: operations["exportRates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13455,6 +13635,26 @@ export interface paths {
          * @description If-Match: its version. counterId null takes the device off its counter. The counter must be an active counter of the device's own branch; a retired device can't be assigned.
          */
         put: operations["assignCounter"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/devices/{id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register the computer's signing key
+         * @description Base64 X.509 Ed25519 public key; replaces the earlier one.
+         */
+        put: operations["registerDeviceKey"];
         post?: never;
         delete?: never;
         options?: never;
@@ -17790,6 +17990,9 @@ export interface components {
             /** Format: uuid */
             counterId?: string;
         };
+        DeviceKeyRequest: {
+            publicKey: string;
+        };
         DeviceOptions: {
             branches?: components["schemas"]["DeviceBranchOption"][];
             /** Format: int32 */
@@ -19121,6 +19324,30 @@ export interface components {
             regularDoctor?: string;
             /** Format: int64 */
             version?: number;
+        };
+        HealthCheckView: {
+            code?: string;
+            /** Format: int64 */
+            count?: number;
+            detail?: string;
+            fix?: components["schemas"]["HealthFix"];
+            hint?: string;
+            items?: components["schemas"]["HealthItem"][];
+            /** Format: date-time */
+            oldestAt?: string;
+            /** @enum {string} */
+            status?: "OK" | "WARNING" | "CRITICAL" | "NOT_APPLICABLE" | "UNKNOWN";
+            title?: string;
+        };
+        HealthFix: {
+            label?: string;
+            path?: string;
+        };
+        HealthItem: {
+            label?: string;
+            note?: string;
+            /** Format: date-time */
+            since?: string;
         };
         HealthRequest: {
             abhaNumber?: string;
@@ -21149,6 +21376,38 @@ export interface components {
             padding: number;
             prefix: string;
         };
+        OfflineBill: {
+            /** Format: uuid */
+            deviceId?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            reasonCode?: string;
+            reasonText?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            resolution?: string;
+            retryable?: boolean;
+            status?: string;
+        };
+        OfflineBillDismiss: {
+            resolution: string;
+        };
+        OfflineBillList: {
+            items?: components["schemas"]["OfflineBill"][];
+        };
+        OfflineBillSend: {
+            /** Format: uuid */
+            deviceId: string;
+            /** Format: date-time */
+            issuedAt: string;
+            /** Format: uuid */
+            key: string;
+            payload: string;
+            signature: string;
+        };
         OpeningBalanceCheck: {
             anyRecorded?: boolean;
             balanced?: boolean;
@@ -21291,6 +21550,23 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        OutstandingGroupRow: {
+            balance?: string;
+            buckets?: string[];
+            name?: string;
+            overdue?: string;
+            /** Format: int64 */
+            parties?: number;
+        };
+        OutstandingGroups: {
+            /** Format: date */
+            asOf?: string;
+            bucketLabels?: string[];
+            cutShort?: boolean;
+            items?: components["schemas"]["OutstandingGroupRow"][];
+            overdue?: string;
+            total?: string;
         };
         OverrideList: {
             items?: components["schemas"]["PlatformFlagOverride"][];
@@ -22878,6 +23154,30 @@ export interface components {
             code?: string;
             label?: string;
         };
+        ProfitPage: {
+            items?: components["schemas"]["ProfitRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ProfitRow: {
+            cost?: string;
+            /** Format: date */
+            date?: string;
+            key?: string;
+            label?: string;
+            margin?: string;
+            marginPct?: string;
+            qty?: string;
+            taxable?: string;
+            /** Format: int64 */
+            uncostedLines?: number;
+        };
         PurchaseDashboard: {
             tiles?: components["schemas"]["PurchaseTile"][];
         };
@@ -23511,6 +23811,29 @@ export interface components {
             openOrderCount?: number;
             stockQty?: string;
             stockValue?: string;
+        };
+        RateDifferencePage: {
+            items?: components["schemas"]["RateDifferenceRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        RateDifferenceRow: {
+            boughtQty?: string;
+            buyRate?: string;
+            buyRateDrift?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            qtyDifference?: string;
+            rateDifference?: string;
+            sellRate?: string;
+            soldQty?: string;
         };
         Readiness: {
             checks?: components["schemas"]["Check"][];
@@ -27573,6 +27896,13 @@ export interface components {
             recentJobs?: components["schemas"]["RecentJobView"][];
             templates?: components["schemas"]["TemplateView"][];
         };
+        TenantHealthReport: {
+            /** Format: date-time */
+            checkedAt?: string;
+            checks?: components["schemas"]["HealthCheckView"][];
+            /** @enum {string} */
+            overall?: "OK" | "WARNING" | "CRITICAL" | "NOT_APPLICABLE" | "UNKNOWN";
+        };
         TenantList: {
             items?: components["schemas"]["PlatformTenant"][];
         };
@@ -28985,6 +29315,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityOptions"];
+                };
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One check per area, worst status first in 'overall' */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantHealthReport"];
+                };
+            };
+            /** @description Missing tenancy.health.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantHealthReport"];
                 };
             };
         };
@@ -39086,7 +39445,7 @@ export interface operations {
             };
         };
     };
-    export: {
+    export_2: {
         parameters: {
             query: {
                 ids: string[];
@@ -50404,6 +50763,109 @@ export interface operations {
             };
         };
     };
+    listOfflineBills: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, at most 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBillList"];
+                };
+            };
+        };
+    };
+    sendOfflineBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfflineBillSend"];
+            };
+        };
+        responses: {
+            /** @description POSTED, or QUARANTINED with the reason */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+        };
+    };
+    dismissOfflineBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfflineBillDismiss"];
+            };
+        };
+        responses: {
+            /** @description Dismissed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+        };
+    };
+    retryOfflineBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+            /** @description SYNC_OFFLINE_BILL_* or the rule the bill still breaks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+        };
+    };
     posOptions: {
         parameters: {
             query?: never;
@@ -54044,6 +54506,150 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MsmePayablesReport"];
                 };
+            };
+        };
+    };
+    groups_1: {
+        parameters: {
+            query: {
+                side?: "RECEIVABLE" | "PAYABLE";
+                by: "AREA" | "ROUTE" | "SALESMAN";
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutstandingGroups"];
+                };
+            };
+        };
+    };
+    export_1: {
+        parameters: {
+            query: {
+                side?: "RECEIVABLE" | "PAYABLE";
+                by: "AREA" | "ROUTE" | "SALESMAN";
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    profit: {
+        parameters: {
+            query: {
+                by: "BILL" | "ITEM" | "CATEGORY";
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitPage"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query: {
+                by: "BILL" | "ITEM" | "CATEGORY";
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rates: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateDifferencePage"];
+                };
+            };
+        };
+    };
+    exportRates: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -63025,6 +63631,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeviceView"];
                 };
+            };
+        };
+    };
+    registerDeviceKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SYNC_DEVICE_KEY_INVALID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

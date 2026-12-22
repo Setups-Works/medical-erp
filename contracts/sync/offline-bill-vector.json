@@ -1,0 +1,8 @@
+{
+  "deviceId": "0192f3a4-0000-7000-8000-000000000001",
+  "key": "0192f3a4-0000-7000-8000-000000000002",
+  "issuedAt": "2026-12-22T10:15:30Z",
+  "payload": "{\"lines\":[{\"qty\":\"2\"}],\"customerName\":\"Test ₹\"}",
+  "publicKey": "MCowBQYDK2VwAyEAUwr2SBDDxdC+pCzeaREbqhe+bkeuXmbt7o/7PrNPLxk=",
+  "signature": "A01kN8/e97U5MYpBls8jwK7ZvlIlL9EaFzJ4SmAgjqzPrISbeOrPBhrLzyimYJTIXbmCpxcXx1aC/uWN7dEkDQ=="
+}

@@ -4,6 +4,6 @@
  * (DOC-04): salesmen, transporters, terms and conditions, narrations and payment modes, held bills (POS-09) and the
  * read side of sales invoices (POS-20 list and details; billing, posting, credit notes and printing are not built).
  */
-@org.springframework.modulith.ApplicationModule(id = "sales", allowedDependencies = { "approval::api", "audit::api", "catalog::api", "identity::api", "inventory::api", "party::api", "pricing::api", "taxation::api",
+@org.springframework.modulith.ApplicationModule(id = "sales", allowedDependencies = { "approval::api", "audit::api", "catalog::api", "identity::api", "inventory::api", "party::api", "platform::api", "pricing::api", "sync::api", "taxation::api",
         "tenancy::api" })
 package com.setupsworks.meno.modules.sales;

@@ -22,7 +22,14 @@ export const useThisDevice = () => useQuery({ queryKey: keys.thisDevice, queryFn
 export function useLinkThisDevice() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (record: DeviceRecord) => (await deviceBridge()?.device.set(record)) ?? false,
+    mutationFn: async (record: DeviceRecord) => {
+      const bridge = deviceBridge();
+      if (!bridge || !(await bridge.device.set(record))) return false;
+      // SEC-02: the server keeps the public half of this computer's signing key.
+      const publicKey = await bridge.device.publicKey?.();
+      if (publicKey) await api.put("/api/v1/sync/devices/{id}/key", { params: { id: record.id }, body: { publicKey } });
+      return true;
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.thisDevice }),
   });
 }

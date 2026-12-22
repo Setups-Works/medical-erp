@@ -78,6 +78,18 @@ class DeviceController {
         return devices.status(id);
     }
 
+    record DeviceKeyRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 200) String publicKey) {
+    }
+
+    @Operation(summary = "Register the computer's signing key", description = "Base64 X.509 Ed25519 public key; replaces the earlier one.")
+    @ApiResponse(responseCode = "204", description = "Stored")
+    @ApiResponse(responseCode = "422", description = "SYNC_DEVICE_KEY_INVALID")
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/key")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void registerDeviceKey(@PathVariable UUID id, @jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody DeviceKeyRequest body) {
+        devices.registerKey(id, body.publicKey());
+    }
+
     @Operation(summary = "Register a device", description = "Marks the onboarding Devices step done. The name is "
             + "unique among the branch's active devices, ignoring case.")
     @ApiResponse(responseCode = "201", description = "Registered; ETag = its version")

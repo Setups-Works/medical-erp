@@ -57,3 +57,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Subscription management (PLT-14, `/admin/subscription`)
 
 The catalogue also carries `usage` (users, branches, devices, bills this month from `subscription_usage()`) and `meters`. Users and branches are enforced (409 `SUBSCRIPTION_LIMIT_REACHED`); devices and bills a month only warn, because a counter must never refuse a sale and an offline bill reaches the server later (builder's rule, confidence C). Warning level: `meno.subscription.trial.warn-percent`.
+
+## Tenant health probe (PLT-40, Hub BE #1504)
+- `LicenceHealthProbe` answers the LICENCE check of the tenant health page (`platform::api` `TenantHealthProbe`) from `tenant_subscription`: warn days before the end, grace days after it. Read only; expiry is still not enforced (LIC-06).

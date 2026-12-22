@@ -678,7 +678,8 @@ const permissionsOf = (u: MockUser) => {
   const noHeld = mockSwitch("meno.mock.heldbills", "noaccess");
   const heldViewOnly = mockSwitch("meno.mock.heldbills", "viewonly");
   const noLicense = mockSwitch("meno.mock.license", "noaccess"); // e2e: a person who isn't the owner
-  return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHelp && p.startsWith("tenancy.help.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
+  const noHealth = mockSwitch("meno.mock.health", "noaccess"); // e2e: a person with no tenant health permission
+  return all.filter((p) => !(noHealth && p === "tenancy.health.view") && !(noPractice && p.startsWith("tenancy.practice.")) && !(noHelp && p.startsWith("tenancy.help.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
 };
 const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
 // ---- chain indents (PUR-20): an in-memory outlet / head-office flow with the same rules as the API.
@@ -6085,6 +6086,32 @@ const salesRegisterHandlers = [
   ),
 ];
 
+// ---- profit report (RPT-06, ANX-01). Empty unless sessionStorage "meno.mock.profit" is "sample".
+const profitHandler = (path: string, row: object) =>
+  http.get(
+    `${API}/reports/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.profit.view")) return denied();
+      return HttpResponse.json(pageOf(sessionStorage.getItem("meno.mock.profit") === "sample" ? [row] : [], new URL(request.url).searchParams));
+    }),
+  );
+const profitHandlers = [
+  profitHandler("profit", { key: "p1", label: "Paracetamol 500", qty: "10.0000", taxable: "350.0000", cost: "200.0000", margin: "150.0000", marginPct: "42.86", uncostedLines: 0 }),
+  profitHandler("profit/rates", { itemId: "00000000-0000-4000-8000-0000000053a1", itemName: "Paracetamol 500", soldQty: "10.0000", sellRate: "35.0000", boughtQty: "20.0000", buyRate: "20.0000", rateDifference: "15.0000", buyRateDrift: "1.0000", qtyDifference: "10.0000" }),
+];
+
+// ---- outstanding by area / route / salesman (RPT-17). Empty unless sessionStorage "meno.mock.outstandinggroups" is "sample".
+const outstandingGroupHandlers = [
+  http.get(
+    `${API}/reports/outstanding/groups`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view")) return denied();
+      const sample = sessionStorage.getItem("meno.mock.outstandinggroups") === "sample";
+      return HttpResponse.json({ asOf: "2026-12-13", bucketLabels: ["Not due", "1-30", "31+"], items: sample ? [{ name: "Madurai", parties: 2, balance: "1500.0000", overdue: "500.0000", buckets: ["1000.0000", "500.0000", "0.0000"] }] : [], total: sample ? "1500.0000" : "0.0000", overdue: sample ? "500.0000" : "0.0000", cutShort: false });
+    }),
+  ),
+];
+
 // ---- Report downloads (RPT-16). Each export URL answers a small CSV for the person's permission; the inventory lists
 // answer the same file when asked for text/csv and otherwise fall through (returning nothing) to their JSON handlers.
 const CSV_HEADERS = (name: string) => ({ "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
@@ -6105,6 +6132,9 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reports/sales/export/bills", permission: "reporting.salesregister.export", name: "sales-bills-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
   { path: "/reports/sales/export/shifts", permission: "reporting.salesregister.export", name: "sales-shifts-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
   { path: "/reports/sales/export/returns", permission: "reporting.salesregister.export", name: "sales-returns-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/outstanding/groups/export", permission: "reporting.outstanding.export", name: "outstanding-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/sales/export/batches", permission: "reporting.batch.export", name: "sales-batches-20261213.csv", header: ["Medicine", "Batch"], row: ["Paracetamol 500", "PB-01"] },
   { path: "/reports/sales/export/batches/recipients", permission: "reporting.batch.export", name: "batch-recipients-20261213.csv", header: ["Invoice no", "Customer"], row: ["INV-1", "Ravi Medicals"] },
 ];
@@ -11503,6 +11533,45 @@ const complianceGateHandlers = [
 ];
 // Outstanding bills and ledger openings are offered only when the business switched them on (R-59).
 const SWITCHED_IMPORT_TYPES = ["opening_bills", "ledger_openings"];
+// ---- tenant health (/admin/health, PLT-40): one check per area, like the API. E2E / dev switches, sessionStorage
+// "meno.mock.health" (comma separated): "problems" (every area has something wrong), "error" (500), "unknown" (one area could not be checked),
+// "noaccess" (no tenancy.health.view), "nofix" (the person may not open the fixing pages).
+const healthHandlers = [
+  http.get(`${API}/admin/health`, withAuth(({ user }) => {
+    const perms = permissionsOf(user);
+    if (!perms.includes("tenancy.health.view")) return denied();
+    if (mockSwitch("meno.mock.health", "error")) return problem(500, "HTTP_500", "Server error.");
+    const bad = mockSwitch("meno.mock.health", "problems");
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const fix = (permission: string, label: string, path: string) => (perms.includes(permission) && !mockSwitch("meno.mock.health", "nofix") ? { label, path } : undefined);
+    const checks = [
+      bad
+        ? { code: "DEVICE_SYNC", title: "Device sync", status: "CRITICAL", count: 2, oldestAt: ago(100), detail: "2 of 3 devices have not synced for over 24 hours.", hint: "Switch the counter computer on and connect it to the internet. Retire a computer you no longer use.", items: [{ label: "Counter 1 · Main shop", since: ago(100) }, { label: "Counter 2 · Main shop", since: ago(30), note: "Never synced since it was registered" }], fix: fix("sync.device.view", "Open Devices", "/admin/devices") }
+        : { code: "DEVICE_SYNC", title: "Device sync", status: "OK", count: 0, detail: "All 3 devices have synced in the last 24 hours.", items: [] },
+      bad
+        ? { code: "FAILED_JOBS", title: "Failed jobs", status: "WARNING", count: 1, oldestAt: ago(48), detail: "1 import failed in the last 7 days and was not run again.", hint: "Open the import, read why it stopped, fix the file and run it again.", items: [{ label: "medicines.csv", since: ago(48), note: "The file could not be read." }], fix: fix("imports.job.view", "Open the Import centre", "/admin/imports") }
+        : { code: "FAILED_JOBS", title: "Failed jobs", status: "OK", count: 0, detail: "No import failed in the last 7 days.", items: [] },
+      bad
+        ? { code: "EINVOICE_QUEUE", title: "E-invoice queue", status: "WARNING", count: 4, oldestAt: ago(30), detail: "4 invoices are waiting for an e-invoice. The oldest was posted 30 hours ago.", hint: "Make the e-invoices, or check the e-invoice settings if they keep being refused.", items: [{ label: "WS/24-25/000012 · Sri Medicals", since: ago(30) }], fix: fix("sales.invoice.view", "Open E-invoices", "/gst/e-invoices") }
+        : { code: "EINVOICE_QUEUE", title: "E-invoice queue", status: "NOT_APPLICABLE", count: 0, detail: "E-invoicing is switched off for this business.", items: [] },
+      bad
+        ? { code: "EWAY_QUEUE", title: "E-way bill queue", status: "CRITICAL", count: 1, oldestAt: ago(80), detail: "1 e-way bill is prepared and not generated yet. The oldest was prepared 3 days ago.", hint: "Export the prepared bills, generate them on the e-way bill portal and enter the numbers.", items: [{ label: "WS/24-25/000009 · Ravi Stores", since: ago(80) }], fix: fix("sales.eway.view", "Open E-way bills", "/gst/eway-bills") }
+        : { code: "EWAY_QUEUE", title: "E-way bill queue", status: "OK", count: 0, detail: "No e-way bill is waiting to be generated.", items: [] },
+      bad
+        ? { code: "LICENCE", title: "Licence", status: "WARNING", count: 1, oldestAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), detail: "Your Growth plan ends on 27-12-2026 (5 days left).", hint: "Open Subscription to renew or choose a plan.", items: [{ label: "Growth", since: new Date(Date.now() + 5 * 86_400_000).toISOString(), note: "Ends on 27-12-2026" }], fix: fix("subscription.plan.view", "Open Subscription", "/admin/subscription") }
+        : { code: "LICENCE", title: "Licence", status: "OK", count: 0, detail: "Your Growth plan runs until 31-03-2027 (99 days left).", items: [] },
+      mockSwitch("meno.mock.health", "unknown")
+        ? { code: "BACKUP", title: "Backups", status: "UNKNOWN", count: 0, detail: "We couldn't check this just now.", hint: "Refresh in a minute. If it keeps failing, tell MENO support.", items: [] }
+        : bad
+          ? { code: "BACKUP", title: "Backups", status: "CRITICAL", count: 1, oldestAt: ago(80), detail: "The newest backup failed. The last good one finished 3 days ago.", hint: "MENO runs the backups. If this stays amber or red, tell MENO support.", items: [{ label: "Backup failed", since: ago(1), note: "The backup stopped with an error." }] }
+          : { code: "BACKUP", title: "Backups", status: "OK", count: 0, detail: "The last backup finished 5 hours ago.", items: [{ label: "Backup finished", since: ago(5), note: "Copied off the server" }] },
+    ];
+    const rank = (st: string) => (st === "CRITICAL" ? 3 : st === "WARNING" ? 2 : st === "UNKNOWN" ? 1 : 0);
+    const overall = checks.reduce((worst, c) => (rank(c.status) > rank(worst) ? c.status : worst), "OK");
+    return HttpResponse.json({ checkedAt: new Date().toISOString(), overall, checks });
+  })),
+];
+
 const importHandlers = [
   http.get(`${API}/accounting/opening-balance-check`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.opening.view") || permissionsOf(user).includes("accounting.opening.manage") ? HttpResponse.json({ ledgerAccounts: { debit: "0.0000", credit: "0.0000" }, parties: { debit: "0.0000", credit: "0.0000" }, total: { debit: "0.0000", credit: "0.0000" }, difference: "0.0000", differenceSide: "NIL", balanced: true, anyRecorded: false }) : denied()))),
   http.get(`${API}/imports/sources`, withAuth(({ tenant, user }) => {
@@ -14334,6 +14403,7 @@ export const builtHandlers = [
     const user = db.get().users.find((u) => u.id === db.get().sessionUserId);
     return user ? signIn(user) : problem(401, "AUTH_REFRESH_INVALID", "Session expired. Please sign in again.");
   }),
+  http.get(`${API}/pos/offline-bills`, () => HttpResponse.json({ items: [] })),
   http.get(`${API}/auth/sessions`, () => HttpResponse.json({ items: mockSessions })),
   http.delete(`${API}/auth/sessions/:id`, ({ params }) => {
     const i = mockSessions.findIndex((s) => s.id === params.id);
@@ -14799,6 +14869,7 @@ export const builtHandlers = [
   ...branchHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...complianceGateHandlers,
+  ...healthHandlers,
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...bankHandlers,
@@ -14874,6 +14945,8 @@ export const builtHandlers = [
   ...notificationHandlers,
   ...salesReportHandlers,
   ...salesRegisterHandlers,
+  ...outstandingGroupHandlers,
+  ...profitHandlers,
   ...batchSalesHandlers,
   ...discountHandlers,
   ...reportCentreHandlers,

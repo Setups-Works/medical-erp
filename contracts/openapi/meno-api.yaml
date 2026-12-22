@@ -10,6 +10,8 @@ servers:
 security:
 - bearerAuth: []
 tags:
+- description: Gross margin and price differences.
+  name: Profit report
 - description: "Stock sent from one branch to another: in transit until the receiver\
     \ confirms."
   name: Stock transfers
@@ -115,6 +117,9 @@ tags:
   name: Supplier prices
 - description: "Enter, post and reverse a purchase invoice."
   name: Purchase entry
+- description: "Device sync, failed jobs, e-invoice and e-way queues, licence and\
+    \ backups of the signed-in business."
+  name: Tenant health
 - description: "Shops and warehouses: name, code, address, contact and their own licences."
   name: Branches
 - description: Verify a GSTIN and fetch its registration details.
@@ -494,6 +499,8 @@ tags:
   name: Doctors
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
+- description: "Who owes what, grouped."
+  name: Outstanding report
 - description: "Stock received or given out without a purchase or a sale: samples,\
     \ free goods, own use."
   name: Stock vouchers
@@ -1441,6 +1448,26 @@ paths:
       summary: "Filter lists: the tenant's people and the areas of the product"
       tags:
       - Activity
+  /api/v1/admin/health:
+    get:
+      description: Needs tenancy.health.view. Read only; nothing here changes data.
+      operationId: health
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantHealthReport"
+          description: "One check per area, worst status first in 'overall'"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantHealthReport"
+          description: Missing tenancy.health.view
+      summary: The health of the business
+      tags:
+      - Tenant health
   /api/v1/admin/permissions:
     get:
       operationId: permissionCatalogue
@@ -11471,7 +11498,7 @@ paths:
     get:
       description: "ids = 1 to 50 bill ids. A file for the person to upload on the\
         \ e-way bill portal: MENO files nothing. Audited. Needs sales.eway.manage."
-      operationId: export
+      operationId: export_2
       parameters:
       - in: query
         name: ids
@@ -21661,6 +21688,100 @@ paths:
       summary: "Medicines with their sellable batches, first expiry first"
       tags:
       - Counter billing
+  /api/v1/pos/offline-bills:
+    get:
+      operationId: listOfflineBills
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: QUARANTINED
+          pattern: POSTED|QUARANTINED|DISMISSED
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBillList"
+          description: "Newest first, at most 200"
+      summary: Offline bills by status
+      tags:
+      - Offline bills
+    post:
+      description: payload is the POS bill request as the exact JSON text the device
+        signed. Replays return the same result.
+      operationId: sendOfflineBill
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfflineBillSend"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBill"
+          description: "POSTED, or QUARANTINED with the reason"
+      summary: Send one bill made offline
+      tags:
+      - Offline bills
+  /api/v1/pos/offline-bills/{id}/dismiss:
+    post:
+      operationId: dismissOfflineBill
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfflineBillDismiss"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBill"
+          description: Dismissed
+      summary: "Set a quarantined bill aside for good, saying why"
+      tags:
+      - Offline bills
+  /api/v1/pos/offline-bills/{id}/retry:
+    post:
+      description: Never for a failed signature.
+      operationId: retryOfflineBill
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBill"
+          description: Posted
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineBill"
+          description: SYNC_OFFLINE_BILL_* or the rule the bill still breaks
+      summary: Post a quarantined bill after review
+      tags:
+      - Offline bills
   /api/v1/pos/options:
     get:
       operationId: posOptions
@@ -25396,6 +25517,250 @@ paths:
       summary: Open bills to micro and small suppliers and their legal due date
       tags:
       - MSME payables
+  /api/v1/reports/outstanding/groups:
+    get:
+      operationId: groups_1
+      parameters:
+      - in: query
+        name: side
+        required: false
+        schema:
+          type: string
+          default: RECEIVABLE
+          enum:
+          - RECEIVABLE
+          - PAYABLE
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - AREA
+          - ROUTE
+          - SALESMAN
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutstandingGroups"
+          description: OK
+      summary: "Outstanding by area, route or salesman, with ageing"
+      tags:
+      - Outstanding report
+  /api/v1/reports/outstanding/groups/export:
+    get:
+      operationId: export_1
+      parameters:
+      - in: query
+        name: side
+        required: false
+        schema:
+          type: string
+          default: RECEIVABLE
+          enum:
+          - RECEIVABLE
+          - PAYABLE
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - AREA
+          - ROUTE
+          - SALESMAN
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the grouped outstanding (CSV)
+      tags:
+      - Outstanding report
+  /api/v1/reports/profit:
+    get:
+      operationId: profit
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - BILL
+          - ITEM
+          - CATEGORY
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfitPage"
+          description: OK
+      summary: "Margin on landed cost by bill, medicine or category"
+      tags:
+      - Profit report
+  /api/v1/reports/profit/export:
+    get:
+      operationId: export
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+          enum:
+          - BILL
+          - ITEM
+          - CATEGORY
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the profit report (CSV)
+      tags:
+      - Profit report
+  /api/v1/reports/profit/rates:
+    get:
+      operationId: rates
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateDifferencePage"
+          description: OK
+      summary: Buy and sell rate and quantity differences by medicine
+      tags:
+      - Profit report
+  /api/v1/reports/profit/rates/export:
+    get:
+      operationId: exportRates
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+      summary: Download the rate and quantity differences (CSV)
+      tags:
+      - Profit report
   /api/v1/reports/purchase:
     get:
       description: "Newest invoice date first. from / to are inclusive dates on the\
@@ -35400,6 +35765,31 @@ paths:
       summary: "Assign a device to a counter, or take it off"
       tags:
       - Devices
+  /api/v1/sync/devices/{id}/key:
+    put:
+      description: Base64 X.509 Ed25519 public key; replaces the earlier one.
+      operationId: registerDeviceKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceKeyRequest"
+        required: true
+      responses:
+        "204":
+          description: Stored
+        "422":
+          description: SYNC_DEVICE_KEY_INVALID
+      summary: Register the computer's signing key
+      tags:
+      - Devices
   /api/v1/sync/devices/{id}/status:
     get:
       description: Any signed-in person of the business. A retired device's desktop
@@ -44189,6 +44579,15 @@ components:
         counterId:
           type: string
           format: uuid
+    DeviceKeyRequest:
+      type: object
+      properties:
+        publicKey:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - publicKey
     DeviceOptions:
       type: object
       properties:
@@ -46868,6 +47267,54 @@ components:
         version:
           type: integer
           format: int64
+    HealthCheckView:
+      type: object
+      properties:
+        code:
+          type: string
+        count:
+          type: integer
+          format: int64
+        detail:
+          type: string
+        fix:
+          $ref: "#/components/schemas/HealthFix"
+        hint:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthItem"
+        oldestAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - OK
+          - WARNING
+          - CRITICAL
+          - NOT_APPLICABLE
+          - UNKNOWN
+        title:
+          type: string
+    HealthFix:
+      type: object
+      properties:
+        label:
+          type: string
+        path:
+          type: string
+    HealthItem:
+      type: object
+      properties:
+        label:
+          type: string
+        note:
+          type: string
+        since:
+          type: string
+          format: date-time
     HealthRequest:
       type: object
       properties:
@@ -51051,6 +51498,75 @@ components:
       - nextValue
       - padding
       - prefix
+    OfflineBill:
+      type: object
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        issuedAt:
+          type: string
+          format: date-time
+        reasonCode:
+          type: string
+        reasonText:
+          type: string
+        receivedAt:
+          type: string
+          format: date-time
+        resolution:
+          type: string
+        retryable:
+          type: boolean
+        status:
+          type: string
+    OfflineBillDismiss:
+      type: object
+      properties:
+        resolution:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - resolution
+    OfflineBillList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineBill"
+    OfflineBillSend:
+      type: object
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        issuedAt:
+          type: string
+          format: date-time
+        key:
+          type: string
+          format: uuid
+        payload:
+          type: string
+          maxLength: 100000
+          minLength: 0
+        signature:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - deviceId
+      - issuedAt
+      - key
+      - payload
+      - signature
     OpeningBalanceCheck:
       type: object
       properties:
@@ -51320,6 +51836,42 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    OutstandingGroupRow:
+      type: object
+      properties:
+        balance:
+          type: string
+        buckets:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+        overdue:
+          type: string
+        parties:
+          type: integer
+          format: int64
+    OutstandingGroups:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        bucketLabels:
+          type: array
+          items:
+            type: string
+        cutShort:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutstandingGroupRow"
+        overdue:
+          type: string
+        total:
           type: string
     OverrideList:
       type: object
@@ -54453,6 +55005,48 @@ components:
           type: string
         label:
           type: string
+    ProfitPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfitRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ProfitRow:
+      type: object
+      properties:
+        cost:
+          type: string
+        date:
+          type: string
+          format: date
+        key:
+          type: string
+        label:
+          type: string
+        margin:
+          type: string
+        marginPct:
+          type: string
+        qty:
+          type: string
+        taxable:
+          type: string
+        uncostedLines:
+          type: integer
+          format: int64
     PurchaseDashboard:
       type: object
       properties:
@@ -55683,6 +56277,47 @@ components:
         stockQty:
           type: string
         stockValue:
+          type: string
+    RateDifferencePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateDifferenceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RateDifferenceRow:
+      type: object
+      properties:
+        boughtQty:
+          type: string
+        buyRate:
+          type: string
+        buyRateDrift:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qtyDifference:
+          type: string
+        rateDifference:
+          type: string
+        sellRate:
+          type: string
+        soldQty:
           type: string
     Readiness:
       type: object
@@ -63297,6 +63932,24 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TemplateView"
+    TenantHealthReport:
+      type: object
+      properties:
+        checkedAt:
+          type: string
+          format: date-time
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthCheckView"
+        overall:
+          type: string
+          enum:
+          - OK
+          - WARNING
+          - CRITICAL
+          - NOT_APPLICABLE
+          - UNKNOWN
     TenantList:
       type: object
       properties:

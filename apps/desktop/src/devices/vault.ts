@@ -28,26 +28,33 @@ export class Vault {
     private readonly keystore: Keystore,
   ) {}
 
-  private get file(): string {
-    return join(this.dir, "device.bin");
-  }
-
-  read(): DeviceRecord | null {
-    if (!this.keystore.isEncryptionAvailable() || !existsSync(this.file)) return null;
+  /** One encrypted file per name (names are ours, never from the renderer). */
+  readSecret(name: string): string | null {
+    const file = join(this.dir, `${name}.bin`);
+    if (!this.keystore.isEncryptionAvailable() || !existsSync(file)) return null;
     try {
-      return parseDeviceRecord(JSON.parse(this.keystore.decryptString(readFileSync(this.file))));
+      return this.keystore.decryptString(readFileSync(file));
     } catch {
-      return null; // copied from another computer, or damaged: treat as not registered
+      return null; // copied from another computer, or damaged
     }
   }
 
-  write(record: DeviceRecord): boolean {
+  writeSecret(name: string, value: string): boolean {
     if (!this.keystore.isEncryptionAvailable()) return false;
     mkdirSync(this.dir, { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, this.keystore.encryptString(JSON.stringify(record)), { mode: 0o600 });
-    renameSync(tmp, this.file);
+    const file = join(this.dir, `${name}.bin`);
+    writeFileSync(`${file}.tmp`, this.keystore.encryptString(value), { mode: 0o600 });
+    renameSync(`${file}.tmp`, file);
     return true;
+  }
+
+  read(): DeviceRecord | null {
+    const raw = this.readSecret("device");
+    return raw ? parseDeviceRecord(JSON.parse(raw)) : null;
+  }
+
+  write(record: DeviceRecord): boolean {
+    return this.writeSecret("device", JSON.stringify(record));
   }
 
   wipe(): void {
