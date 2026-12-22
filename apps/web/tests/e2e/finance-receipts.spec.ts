@@ -18,6 +18,17 @@ test.describe("customer receipts", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
+  test("a chosen customer shows what they owe, by age, with the oldest open invoices", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/finance/receipts/?type=collection&customer=00000000-0000-4000-8000-000000000b03");
+    await expect(page.getByTestId("collection-panel")).toBeVisible();
+    await expect(page.getByTestId("collection-figures")).toContainText("Outstanding");
+    await expect(page.getByTestId("collection-ageing")).toBeVisible();
+    await expect(page.getByTestId("collection-invoices")).toBeVisible();
+    await expect(page.getByTestId("collection-full-link")).toHaveAttribute("href", /\/masters\/customers\/outstanding\/\?id=/);
+    await expect(page.getByTestId("record-receipt")).toBeVisible();
+  });
+
   test("records a receipt kept on account and reverses it", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/finance/receipts/?type=collection");

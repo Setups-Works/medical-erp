@@ -14,6 +14,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { RECEIPT_PAGE_SIZE, useCustomerReceipts, type ReceiptStatusFilter } from "../receiptQueries";
 import { NOT_BUILT_NOTE, RECEIPT_MANAGE, RECEIPT_VIEW, isSearchTooShort } from "../receiptUtils";
+import { CollectionPanel } from "./CollectionPanel";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { ReceiptStatusBadge } from "./ReceiptStatusBadge";
 import { RecordReceiptDialog } from "./RecordReceiptDialog";
@@ -167,6 +168,7 @@ export function CustomerReceiptsScreen() {
               </Button>
             )}
           </div>
+          <CollectionPanel customerId={customerId} onPick={chooseCustomer} />
           {totals && (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="receipt-summary">
               <Figure label="Received" value={formatMoney(totals.paid)} hint="Not counting reversed receipts" />

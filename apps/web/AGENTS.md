@@ -375,3 +375,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## E-invoice management (WHS-06 / GST-06)
 `/gst/e-invoices` is `features/eInvoices/components/EInvoicesScreen.tsx`: state filter (to make / made / not needed), search, dates, figures, a banner with the Settings state (on / off, applies / not, provider), tick the invoices to make and "Make N e-invoices" (each outcome shown), each invoice linking to its wholesale invoice page.
+
+## Outstanding collection (ACC-01 / ACC-09)
+`/finance/receipts?type=collection` is `features/payment/components/CustomerReceiptsScreen.tsx` plus `CollectionPanel.tsx`: with `customer` chosen, the panel reads `GET /customers/{id}/outstanding` (`party.outstanding.view`) and shows figures, ageing buckets and the oldest open invoices with a link to the full outstanding page; with none chosen it lists the customers with overdue bills from `GET /credit/customers?status=OVERDUE`, each with "Collect". Reminders stay rule-driven (PTY-21), never sent by hand from here.
