@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/accounting/cash-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cash book or the bank book, day by day
+         * @description Needs accounting.books.view. book is CASH or BANK; ledgerId narrows it to one ledger of that book. Each day shows its opening, receipts, payments and closing, with every entry and who it was with.
+         */
+        get: operations["getCashBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/cash-entries": {
         parameters: {
             query?: never;
@@ -14676,6 +14696,22 @@ export interface components {
             rxNumber?: string;
             schedule: string;
         };
+        CashBook: {
+            book?: string;
+            closing?: components["schemas"]["Balance"];
+            days?: components["schemas"]["MoneyDay"][];
+            /** Format: date */
+            from?: string;
+            /** Format: uuid */
+            ledgerId?: string;
+            ledgers?: components["schemas"]["MoneyLedger"][];
+            opening?: components["schemas"]["Balance"];
+            /** Format: date */
+            to?: string;
+            totalPayments?: string;
+            totalReceipts?: string;
+            truncated?: boolean;
+        };
         CashEntry: {
             account?: string;
             /** Format: uuid */
@@ -19995,6 +20031,36 @@ export interface components {
             item?: components["schemas"]["ItemDetail"];
             /** Format: uuid */
             mergedId?: string;
+        };
+        MoneyDay: {
+            closing?: components["schemas"]["Balance"];
+            /** Format: date */
+            date?: string;
+            entries?: components["schemas"]["MoneyEntry"][];
+            opening?: components["schemas"]["Balance"];
+            payments?: string;
+            receipts?: string;
+        };
+        MoneyEntry: {
+            /** Format: uuid */
+            ledgerId?: string;
+            ledgerName?: string;
+            narration?: string;
+            particulars?: string;
+            payment?: string;
+            receipt?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            sourceType?: string;
+            /** Format: uuid */
+            voucherId?: string;
+            voucherType?: string;
+        };
+        MoneyLedger: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         MovementEntry: {
             /** Format: uuid */
@@ -27177,6 +27243,49 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getCashBook: {
+        parameters: {
+            query?: {
+                book?: string;
+                ledgerId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Days that have entries, oldest first, up to 2000 entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashBook"];
+                };
+            };
+            /** @description ACCOUNTING_BOOK_INVALID, ACCOUNTING_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashBook"];
+                };
+            };
+            /** @description ACCOUNTING_LEDGER_NOT_FOUND (a ledger that is not part of this book, or another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashBook"];
+                };
+            };
+        };
+    };
     listCashEntries: {
         parameters: {
             query: {

@@ -71,6 +71,18 @@ class BooksController {
         return service.book(id, from, to);
     }
 
+    @Operation(operationId = "getCashBook", summary = "The cash book or the bank book, day by day",
+            description = "Needs accounting.books.view. book is CASH or BANK; ledgerId narrows it to one ledger of that book. Each day shows its opening, receipts, payments and closing, with every entry and who it was with.")
+    @ApiResponse(responseCode = "200", description = "Days that have entries, oldest first, up to 2000 entries")
+    @ApiResponse(responseCode = "400", description = "ACCOUNTING_BOOK_INVALID, ACCOUNTING_RANGE_INVALID")
+    @ApiResponse(responseCode = "404", description = "ACCOUNTING_LEDGER_NOT_FOUND (a ledger that is not part of this book, or another business's)")
+    @GetMapping("/cash-book")
+    BooksService.CashBook cashBook(@RequestParam(defaultValue = "CASH") String book, @RequestParam(required = false) UUID ledgerId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return service.cashBook(book, ledgerId, from, to);
+    }
+
     @Operation(operationId = "getVoucher", summary = "One voucher with all its lines (drill-down from a ledger entry)",
             description = "Needs accounting.books.view. sourceType / sourceId name the document that made the voucher (SALES_INVOICE, PURCHASE_INVOICE, SUPPLIER_PAYMENT, CUSTOMER_RECEIPT, PARTY_ADJUSTMENT, ...).")
     @ApiResponse(responseCode = "200", description = "The voucher")

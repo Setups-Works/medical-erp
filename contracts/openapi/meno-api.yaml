@@ -512,6 +512,60 @@ tags:
 - description: "Distributor bills received by email, drafts to review."
   name: Purchase inbox
 paths:
+  /api/v1/accounting/cash-book:
+    get:
+      description: "Needs accounting.books.view. book is CASH or BANK; ledgerId narrows\
+        \ it to one ledger of that book. Each day shows its opening, receipts, payments\
+        \ and closing, with every entry and who it was with."
+      operationId: getCashBook
+      parameters:
+      - in: query
+        name: book
+        required: false
+        schema:
+          type: string
+          default: CASH
+      - in: query
+        name: ledgerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashBook"
+          description: "Days that have entries, oldest first, up to 2000 entries"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashBook"
+          description: "ACCOUNTING_BOOK_INVALID, ACCOUNTING_RANGE_INVALID"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashBook"
+          description: "ACCOUNTING_LEDGER_NOT_FOUND (a ledger that is not part of\
+            \ this book, or another business's)"
+      summary: "The cash book or the bank book, day by day"
+      tags:
+      - Books
   /api/v1/accounting/cash-entries:
     get:
       operationId: listCashEntries
@@ -38212,6 +38266,38 @@ components:
       - branchId
       - patientName
       - schedule
+    CashBook:
+      type: object
+      properties:
+        book:
+          type: string
+        closing:
+          $ref: "#/components/schemas/Balance"
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/MoneyDay"
+        from:
+          type: string
+          format: date
+        ledgerId:
+          type: string
+          format: uuid
+        ledgers:
+          type: array
+          items:
+            $ref: "#/components/schemas/MoneyLedger"
+        opening:
+          $ref: "#/components/schemas/Balance"
+        to:
+          type: string
+          format: date
+        totalPayments:
+          type: string
+        totalReceipts:
+          type: string
+        truncated:
+          type: boolean
     CashEntry:
       type: object
       properties:
@@ -48711,6 +48797,60 @@ components:
         mergedId:
           type: string
           format: uuid
+    MoneyDay:
+      type: object
+      properties:
+        closing:
+          $ref: "#/components/schemas/Balance"
+        date:
+          type: string
+          format: date
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/MoneyEntry"
+        opening:
+          $ref: "#/components/schemas/Balance"
+        payments:
+          type: string
+        receipts:
+          type: string
+    MoneyEntry:
+      type: object
+      properties:
+        ledgerId:
+          type: string
+          format: uuid
+        ledgerName:
+          type: string
+        narration:
+          type: string
+        particulars:
+          type: string
+        payment:
+          type: string
+        receipt:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+        voucherId:
+          type: string
+          format: uuid
+        voucherType:
+          type: string
+    MoneyLedger:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     MovementEntry:
       type: object
       properties:
