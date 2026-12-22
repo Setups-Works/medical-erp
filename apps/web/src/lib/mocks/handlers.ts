@@ -37,6 +37,7 @@ import { platformHandlers } from "./platform";
 import { platformPrivilegedHandlers } from "./platformPrivileged";
 import { platformCustomerHandlers } from "./platformCustomers";
 import { platformPlanHandlers } from "./platformPlans";
+import { platformLicenseHandlers } from "./platformLicenses";
 import { platformReleaseHandlers } from "./platformReleases";
 import { platformSecurityHandlers } from "./platformSecurity";
 
@@ -901,20 +902,25 @@ const registrationHandlers = [
 // ---- approval workflows (PLT-19): one purchase request waiting, a rule, and the decisions with the API's own rules.
 type MockApproval = { id: string; type: string; typeLabel: string; entityNo: string; summary: string; amount: string; status: string; requestedBy: string; requestedAt: string; decidedBy?: string; decisionNote?: string; version: number };
 const mockApprovals: MockApproval[] = [{ id: "00000000-0000-4000-8000-0000000000e1", type: "PURCHASE", typeLabel: "Purchase above a value", entityNo: "PO/0001", summary: "Purchase order PO/0001 to Test Wholesaler, ₹2000.00", amount: "2000.00", status: "PENDING", requestedBy: "Asha (purchaser)", requestedAt: "2026-12-21T10:00:00Z", version: 0 }];
-const mockApprovalRule = { type: "PURCHASE", label: "Purchase above a value", enabled: true, threshold: "1000.00", allowSelfApproval: false, version: 0 };
+const mockApprovalRules = [
+  { type: "PURCHASE", label: "Purchase above a value", amountBased: true, enabled: true, threshold: "1000.00", allowSelfApproval: false, version: 0 },
+  { type: "SETTING_PRICE", label: "Price lists", amountBased: false, enabled: false, threshold: "0.00", allowSelfApproval: false, version: 0 },
+];
 const approvalBody = (a: MockApproval) => ({ ...a, canDecide: a.status === "PENDING" });
 const approvalHandlers = [
   http.get(`${API}/approvals/options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
     if (!p.includes("approval.request.view")) return denied();
-    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }, { code: "DISCOUNT", label: "Discount above the limit", amountBased: false }, { code: "RETURN", label: "Return above a value", amountBased: true }], rules: [mockApprovalRule], canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
+    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }, { code: "DISCOUNT", label: "Discount above the limit", amountBased: false }, { code: "RETURN", label: "Return above a value", amountBased: true }, { code: "SETTING_PRICE", label: "Price lists", amountBased: false }], rules: mockApprovalRules, canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
   })),
-  http.put(`${API}/approvals/rules/:type`, withAuth(async ({ user, request }) => {
+  http.put(`${API}/approvals/rules/:type`, withAuth(async ({ user, params, request }) => {
     if (!permissionsOf(user).includes("approval.rule.manage")) return denied();
+    const rule = mockApprovalRules.find((r) => r.type === params.type);
+    if (!rule) return problem(404, "APPROVAL_TYPE_NOT_FOUND", "There is no such approval.");
     const b = (await request.json()) as { enabled?: boolean; threshold?: string; allowSelfApproval?: boolean };
     if (!/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/.test(b.threshold ?? "")) return problem(400, "APPROVAL_THRESHOLD_INVALID", "Enter an amount of 0 or more, with up to 2 decimals.");
-    Object.assign(mockApprovalRule, { enabled: Boolean(b.enabled), threshold: b.threshold, allowSelfApproval: Boolean(b.allowSelfApproval), version: mockApprovalRule.version + 1 });
-    return HttpResponse.json(mockApprovalRule);
+    Object.assign(rule, { enabled: Boolean(b.enabled), threshold: b.threshold, allowSelfApproval: Boolean(b.allowSelfApproval), version: rule.version + 1 });
+    return HttpResponse.json(rule);
   })),
   http.get(`${API}/approvals`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("approval.request.view")) return denied();
@@ -5893,6 +5899,52 @@ const stockRequestHandlers = [
   })),
 ];
 
+// ---- SMS integration (NTF-04): settings, templates and a log in memory; no provider is connected, so a test says so until a template is live and the "transport" flag is on.
+type MockSmsTemplate = { id: string; purpose: string; purposeLabel: string; name: string; dltTemplateId: string; category: string; categoryLabel: string; body: string; variables: number; active: boolean; version: number };
+const smsState = { setting: { enabled: false, senderId: undefined as string | undefined, entityId: undefined as string | undefined, version: 0, lastStatus: undefined as string | undefined, lastError: undefined as string | undefined, lastSentAt: undefined as string | undefined }, templates: [] as MockSmsTemplate[], recent: [] as { id: string; purpose: string; sentTo: string; status: string; error?: string; createdAt: string }[] };
+const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder" }, { code: "TEST", label: "Test message" }];
+const SMS_CATEGORIES = [{ code: "TRANSACTIONAL", label: "Transactional" }, { code: "SERVICE_IMPLICIT", label: "Service (implicit consent)" }, { code: "SERVICE_EXPLICIT", label: "Service (explicit consent)" }, { code: "PROMOTIONAL", label: "Promotional" }];
+const smsView = () => ({ transportAvailable: true, setting: smsState.setting, templates: smsState.templates, recent: smsState.recent, purposes: SMS_PURPOSES, categories: SMS_CATEGORIES, variableMax: 30, bodyMax: 600 });
+const smsTemplateFrom = (b: { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean }, id: string, version: number): MockSmsTemplate => ({ id, purpose: b.purpose, purposeLabel: SMS_PURPOSES.find((p) => p.code === b.purpose)?.label ?? b.purpose, name: b.name, dltTemplateId: b.dltTemplateId, category: b.category, categoryLabel: SMS_CATEGORIES.find((c) => c.code === b.category)?.label ?? b.category, body: b.body, variables: b.body.split("{#var#}").length - 1, active: b.active !== false, version });
+const smsHandlers = [
+  http.get(`${API}/sms`, withAuth(({ user }) => (permissionsOf(user).includes("notification.sms.view") ? HttpResponse.json(smsView()) : denied()))),
+  http.put(`${API}/sms/settings`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { enabled: boolean; senderId?: string; entityId?: string };
+    if (b.enabled && (!b.senderId || !b.entityId)) return invalid("SMS_SETUP_INCOMPLETE", "Enter the sender header and the entity id before switching SMS on.");
+    if (b.enabled && !smsState.templates.some((t) => t.active)) return problem(409, "SMS_NO_TEMPLATE", "Register at least one template before switching SMS on.");
+    smsState.setting = { ...smsState.setting, enabled: b.enabled, senderId: b.senderId?.toUpperCase(), entityId: b.entityId, version: smsState.setting.version + 1 };
+    return HttpResponse.json(smsState.setting);
+  })),
+  http.post(`${API}/sms/templates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean };
+    if (smsState.templates.some((t) => t.dltTemplateId === b.dltTemplateId || (t.active && b.active !== false && t.purpose === b.purpose))) return problem(409, "SMS_TEMPLATE_DUPLICATE", "That DLT template id is already registered, or this purpose already has a live template.");
+    const t = smsTemplateFrom(b, newId(), 0);
+    smsState.templates.push(t);
+    return HttpResponse.json(t, { status: 201 });
+  })),
+  http.put(`${API}/sms/templates/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const i = smsState.templates.findIndex((t) => t.id === params.id);
+    if (i < 0) return problem(404, "SMS_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const b = (await request.json()) as { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean };
+    smsState.templates[i] = smsTemplateFrom(b, smsState.templates[i]!.id, smsState.templates[i]!.version + 1);
+    return HttpResponse.json(smsState.templates[i]);
+  })),
+  http.post(`${API}/sms/test`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { templateId: string; to: string };
+    const t = smsState.templates.find((x) => x.id === b.templateId);
+    if (!t) return problem(404, "SMS_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const ok = smsState.setting.enabled;
+    const error = ok ? undefined : "SMS is not set up for this purpose.";
+    smsState.recent.unshift({ id: newId(), purpose: t.purpose, sentTo: `******${b.to.slice(-4)}`, status: ok ? "SENT" : "FAILED", error, createdAt: new Date().toISOString() });
+    smsState.setting = { ...smsState.setting, lastStatus: ok ? "SENT" : "FAILED", lastError: error, lastSentAt: new Date().toISOString() };
+    return HttpResponse.json({ status: ok ? "SENT" : "FAILED", error });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -8777,6 +8829,13 @@ const mockAttachments: Record<string, unknown>[] & { ownerId?: string }[] = [];
 const mockContracts: Record<string, string | number | undefined>[] = [];
 const paise = (n: number) => n.toFixed(2);
 // ---- the books (/finance/accounts, /finance/ledger, /finance/trial-balance): a made-up purchase of 1,008.00 on one supplier.
+const MOCK_BANK = "00000000-0000-4000-8000-0000000000b1";
+/** Two bank entries the bank hasn't cleared (ACX-08). */
+const mockBankEntries: { id: string; voucherId: string; date: string; voucherType: string; narration: string; ledgerId: string; ledgerName: string; receipt?: string; payment?: string; clearedOn?: string }[] = [
+  { id: "00000000-0000-4000-8000-0000000000b2", voucherId: "00000000-0000-4000-8000-0000000000d1", date: "2026-12-18", voucherType: "RECEIPT", narration: "Cheque from Ravi Medicals", ledgerId: MOCK_BANK, ledgerName: "Bank Account", receipt: "1000.00" },
+  { id: "00000000-0000-4000-8000-0000000000b3", voucherId: "00000000-0000-4000-8000-0000000000d1", date: "2026-12-20", voucherType: "PAYMENT", narration: "Rent", ledgerId: MOCK_BANK, ledgerName: "Bank Account", payment: "300.00" },
+];
+
 const mockLedgers: Record<string, unknown>[] = [
   { id: "00000000-0000-4000-8000-0000000000c1", code: "PURCHASE", name: "Purchase", kind: "EXPENSE", system: true, supplier: false, balance: { amount: "900.00", side: "DR" }, systemCode: "PURCHASE" },
   { id: "00000000-0000-4000-8000-0000000000c2", code: "INPUT_CGST", name: "Input CGST", kind: "ASSET", system: true, supplier: false, balance: { amount: "54.00", side: "DR" } },
@@ -8881,6 +8940,31 @@ const booksHandlers = [
     entries: [{ date: "2026-12-20", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "INCOME", narration: "Test", sourceType: "CASH_ENTRY", ledgerName: "Cash", receipt: "1000.00", counterName: "Sales", counterCount: 1, running: { amount: "1000.00", side: "DR" } },
       { date: "2026-12-21", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "EXPENSE", narration: "Rent", sourceType: "CASH_ENTRY", ledgerName: "Cash", payment: "300.00", counterName: "Rent", counterCount: 1, running: { amount: "700.00", side: "DR" } }] }) : denied()))),
   http.get(`${API}/accounting/bank-book`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json({ kind: "BANK", from: "2026-12-01", to: "2026-12-23", ledgers: ["Bank Account"], opening: { amount: "0.00", side: null }, totalReceipts: "0.00", totalPayments: "0.00", closing: { amount: "0.00", side: null }, truncated: false, entries: [] }) : denied()))),
+  http.get(`${API}/accounting/bank-dashboard`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const open = mockBankEntries.filter((e) => !e.clearedOn);
+    const sum = (rows: typeof mockBankEntries, k: "receipt" | "payment") => rows.reduce((t, e) => t + Number(e[k] ?? 0), 0);
+    const side = (n: number) => ({ amount: Math.abs(n).toFixed(2), side: n === 0 ? null : n > 0 ? "DR" : "CR" });
+    const book = side(sum(mockBankEntries, "receipt") - sum(mockBankEntries, "payment"));
+    const done = mockBankEntries.filter((e) => e.clearedOn);
+    const cleared = side(sum(done, "receipt") - sum(done, "payment"));
+    return HttpResponse.json({ asOn: "2026-12-23", totalBookBalance: book, totalClearedBalance: cleared, unreconciledCount: open.length, markMax: 200,
+      accounts: [{ ledgerId: MOCK_BANK, name: "Bank Account", bookBalance: book, clearedBalance: cleared, unreconciledCount: open.length, unreconciledReceipts: sum(open, "receipt").toFixed(2), unreconciledPayments: sum(open, "payment").toFixed(2), oldestUnreconciled: open[0]?.date }],
+      cheques: { issued: 2, issuedAmount: "4500.00", issuedCleared: 5, issuedCancelled: 1, received: 3, receivedAmount: "7200.00", postDated: 1, postDatedAmount: "2000.00", receivedCleared: 4 } });
+  })),
+  http.get(`${API}/accounting/bank-entries`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    return HttpResponse.json(pageOf(mockBankEntries.filter((e) => Boolean(e.clearedOn) === (p.get("cleared") === "true")), new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/accounting/bank-entries/:action`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.bankclear.manage")) return denied();
+    const b = (await request.json()) as { entryIds: string[]; clearedOn?: string };
+    const rows = mockBankEntries.filter((e) => b.entryIds.includes(e.id));
+    if (params.action === "clear" && rows.some((e) => e.date > (b.clearedOn ?? ""))) return problem(400, "ACCOUNTING_CLEARED_ON_BEFORE_ENTRY", "The bank can't clear an entry before its own date.");
+    rows.forEach((e) => (e.clearedOn = params.action === "clear" ? b.clearedOn : undefined));
+    return HttpResponse.json(rows);
+  })),
   http.get(`${API}/accounting/day-book`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("accounting.books.view")) return denied();
     const p = new URL(request.url).searchParams;
@@ -14768,6 +14852,7 @@ export const builtHandlers = [
   ...booksHandlers,
   ...reorderHandlers,
   ...platformPrivilegedHandlers,
+  ...platformLicenseHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,
@@ -15334,6 +15419,7 @@ export const builtHandlers = [
   ...destructionHandlers,
   ...licenceHandlers,
   ...stockRequestHandlers,
+  ...smsHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

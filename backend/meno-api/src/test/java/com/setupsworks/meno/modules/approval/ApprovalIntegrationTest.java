@@ -110,6 +110,35 @@ class ApprovalIntegrationTest {
         return n == null ? 0 : n.longValue();
     }
 
+    /** ADM-19: a sensitive setting is saved only once someone else approved that exact change, and an approval works once. */
+    @Test
+    void aSettingChangeNeedsASecondPersonOnceTheRuleIsOn() throws Exception {
+        World w = world("apsetting");
+        addPriceList(w, "Free list").andExpect(status().is2xxSuccessful());          // the rule is off
+        mvc.perform(put(BASE + "/rules/SETTING_PRICE").header("Authorization", w.owner().bearer()).header("If-Match", "\"0\"").contentType(JSON)
+                .content("{\"enabled\":true,\"allowSelfApproval\":false}")).andExpect(status().isOk()).andExpect(jsonPath("$.amountBased").value(false));
+
+        addPriceList(w, "Hospital list").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("APPROVAL_SETTING_REQUIRED"));
+        addPriceList(w, "Hospital list").andExpect(status().isConflict());            // asking again makes no second request
+        assertThat(count(w.owner(), "select count(*) from price_list where name = 'Hospital list'")).isZero();
+        String list = get1(w.owner().bearer(), BASE + "?type=SETTING_PRICE").andExpect(jsonPath("$.totalItems").value(1)).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(list, "$.items[0].id");
+        decide(w.owner().bearer(), id, "approve", 0, "ok").andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("APPROVAL_SELF_DECISION"));
+        decide(w.approver(), id, "approve", 0, "Agreed").andExpect(status().isOk());
+
+        addPriceList(w, "Another list").andExpect(status().isConflict());             // approved for the other change only
+        addPriceList(w, "Hospital list").andExpect(status().is2xxSuccessful());
+        assertThat(count(w.owner(), "select count(*) from approval_request where used_at is not null")).isEqualTo(1);
+
+        SignedUp other = CrossTenantSupport.signUp(mvc, "apsettingother", "items-terms");
+        get1(other.bearer(), BASE + "/" + id).andExpect(status().isNotFound());
+        assertThat(count(other, "select count(*) from approval_rule")).isZero();
+    }
+
+    private ResultActions addPriceList(World w, String name) throws Exception {
+        return mvc.perform(post("/api/v1/price-lists").header("Authorization", w.owner().bearer()).contentType(JSON).content("{\"name\":\"%s\"}".formatted(name)));
+    }
+
     @Test
     void anOrderAboveTheValueWaitsForSomeoneElseAndIsIssuedOnceApproved() throws Exception {
         World w = world("apmain");

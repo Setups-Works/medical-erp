@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -44,8 +45,10 @@ public class PriceListService implements PriceLists, PriceListRates {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApprovalGate approvals;
 
-    PriceListService(PriceListStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    PriceListService(PriceListStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.store = store;
         this.permissions = permissions;
         this.audit = audit;
@@ -80,6 +83,7 @@ public class PriceListService implements PriceLists, PriceListRates {
         if (!store.insert(tenantId, id, name, TenantContext.userId().orElse(null), clock.instant())) {
             throw nameTaken();
         }
+        approvals.requireSecondPerson("SETTING_PRICE", "ADD|" + name, "Add price list " + name);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PRICE_LIST, id, "Added price list " + name)
                 .after(values(name, true)));
         return view(require(tenantId, id));
@@ -91,6 +95,10 @@ public class PriceListService implements PriceLists, PriceListRates {
         UUID tenantId = TenantContext.requireTenantId();
         PriceListStore.PriceList before = require(tenantId, id);
         String name = name(rawName);
+        if (before.version() == version && (!name.equals(before.name()) || active != before.active())) {
+            approvals.requireSecondPerson("SETTING_PRICE", "EDIT|" + id + "|" + version + "|" + active + "|" + name,
+                    "Change price list " + before.name() + " to " + name + (active ? ", in use" : ", not in use"));
+        }
         try {
             if (!store.update(tenantId, id, name, active, version, TenantContext.userId().orElse(null),
                     clock.instant())) {
@@ -137,9 +145,15 @@ public class PriceListService implements PriceLists, PriceListRates {
         if (old != null && old.compareTo(rate) == 0) {
             return;
         }
+        approvals.requireSecondPerson("SETTING_PRICE", "RATE|" + id + "|" + itemId + "|" + show(old) + "|" + show(rate),
+                list.name() + ": rate of " + store.itemName(tenantId, itemId) + " from " + show(old) + " to " + show(rate));
         store.setRate(tenantId, id, itemId, rate, TenantContext.userId().orElse(null), clock.instant());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PRICE_LIST, id, "Set a rate on " + list.name())
                 .before(rateValues(itemId, old)).after(rateValues(itemId, rate)));
+    }
+
+    private static String show(BigDecimal rate) {
+        return rate == null ? "none" : rate.stripTrailingZeros().toPlainString();
     }
 
     @Transactional
@@ -151,6 +165,8 @@ public class PriceListService implements PriceLists, PriceListRates {
         if (old == null) {
             return;
         }
+        approvals.requireSecondPerson("SETTING_PRICE", "RATE|" + id + "|" + itemId + "|" + show(old) + "|none",
+                list.name() + ": remove the rate of " + store.itemName(tenantId, itemId) + " (" + show(old) + ")");
         store.removeRate(tenantId, id, itemId);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PRICE_LIST, id, "Removed a rate from " + list.name())
                 .before(rateValues(itemId, old)).after(rateValues(itemId, null)));

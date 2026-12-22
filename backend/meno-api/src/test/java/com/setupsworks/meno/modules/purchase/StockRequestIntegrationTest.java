@@ -2,7 +2,6 @@ package com.setupsworks.meno.modules.purchase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -18,7 +17,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.meno.common.persistence.Uuids;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
-import com.setupsworks.meno.modules.notification.api.SmsSender;
+import com.setupsworks.meno.modules.notification.api.TenantSms;
 import com.setupsworks.meno.modules.notification.api.WhatsAppSender;
 import com.setupsworks.meno.security.TenantContext;
 import com.setupsworks.meno.support.CrossTenantSupport;
@@ -56,7 +55,7 @@ class StockRequestIntegrationTest {
     @Autowired
     PasswordEncoder passwordEncoder;
     @MockitoBean
-    SmsSender sms;
+    TenantSms sms;
     @MockitoBean
     WhatsAppSender whatsapp;
 
@@ -105,7 +104,7 @@ class StockRequestIntegrationTest {
 
         // No stock yet: nothing to tell. Stock arrives (2, then 10): the first request needs 3, the second needs 1.
         call(post(BASE + "/check"), a).andExpect(status().isOk()).andExpect(jsonPath("$.notified").value(0));
-        verify(sms, never()).send(any());
+        verify(sms, never()).send(any(), any(), any());
         UUID rareBatch = Uuids.v7();
         TenantContext.callAs(a.tenantId(), a.userId(), () -> {
             jdbc.update("insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, landed_cost, status, created_at, updated_at) values (?, ?, ?, ?, 'R1', current_date + 400, 20, 8, 'ACTIVE', now(), now())", rareBatch, a.tenantId(), branch, item);
@@ -113,19 +112,20 @@ class StockRequestIntegrationTest {
             return null;
         });
         // SMS is switched on, WhatsApp is not: the customer who needs 1 is told by SMS, the one who needs 3 keeps waiting.
-        when(sms.enabled()).thenReturn(true);
+        when(sms.ready("STOCK_AVAILABLE")).thenReturn(true);
+        when(sms.send(any(), any(), any())).thenReturn(new TenantSms.Result("SENT", null));
         when(whatsapp.enabled()).thenReturn(false);
         call(post(BASE + "/check"), a).andExpect(jsonPath("$.notified").value(1)).andExpect(jsonPath("$.sent").value(1));
-        verify(sms, times(1)).send(any());
+        verify(sms, times(1)).send(any(), any(), any());
         read(a, "").andExpect(jsonPath("$.items[0].status").value("NOTIFIED")).andExpect(jsonPath("$.items[0].customerName").value("Ravi Customer")).andExpect(jsonPath("$.items[0].notifyChannel").value("SMS")).andExpect(jsonPath("$.items[0].notifyStatus").value("SENT"))
                 .andExpect(jsonPath("$.open").value(1)).andExpect(jsonPath("$.notified").value(1));
         // A second check does not message again.
         call(post(BASE + "/check"), a).andExpect(jsonPath("$.notified").value(0));
-        verify(sms, times(1)).send(any());
+        verify(sms, times(1)).send(any(), any(), any());
 
         // More stock: the other request is claimed, but the SMS provider fails: recorded as FAILED, never retried.
         TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.update("update stock_balance set qty = 10 where batch_id = ?", rareBatch));
-        doThrow(new RuntimeException("provider down")).when(sms).send(any());
+        when(sms.send(any(), any(), any())).thenReturn(new TenantSms.Result("FAILED", "provider down"));
         call(post(BASE + "/check"), a).andExpect(jsonPath("$.notified").value(1)).andExpect(jsonPath("$.notSent").value(1));
         read(a, "?status=NOTIFIED&q=asha").andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].notifyStatus").value("FAILED"));
         read(a, "?status=BOGUS").andExpect(status().isBadRequest());

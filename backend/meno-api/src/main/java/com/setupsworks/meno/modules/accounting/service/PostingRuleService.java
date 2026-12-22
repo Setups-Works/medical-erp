@@ -14,6 +14,7 @@ import java.util.UUID;
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.accounting.repository.PostingRuleStore;
 import com.setupsworks.meno.modules.accounting.repository.PostingRuleStore.RuleRow;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -66,8 +67,10 @@ public class PostingRuleService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApprovalGate approvals;
 
-    PostingRuleService(PostingRuleStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    PostingRuleService(PostingRuleStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.store = store;
         this.permissions = permissions;
         this.audit = audit;
@@ -143,6 +146,8 @@ public class PostingRuleService {
         if (store.ownExists(tenantId, event, role, from)) {
             throw new MenoException(HttpStatus.CONFLICT, "ACCOUNTING_POSTING_DATE_TAKEN", "There is already a rule for this part starting on that day. Remove it first or pick another day.").setProperty("field", "effectiveFrom");
         }
+        approvals.requireSecondPerson("SETTING_POSTING", "ADD|" + event + "|" + role + "|" + ledger.code() + "|" + from,
+                r.label() + " of " + event.toLowerCase(Locale.ROOT).replace('_', ' ') + " posts to " + ledger.name() + " from " + from);
         UUID id = store.insert(tenantId, event, role, ledger.code(), from, TenantContext.userId().orElse(null), clock.instant());
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.POSTING_RULE, id, r.label() + " of " + event.toLowerCase(Locale.ROOT).replace('_', ' ') + " posts to " + ledger.name() + " from " + from)
                 .after(Map.of("event", event, "role", role, "ledger", ledger.code(), "from", from.toString())));
@@ -159,6 +164,7 @@ public class PostingRuleService {
         if (!r.from().isAfter(today)) {
             throw new MenoException(HttpStatus.CONFLICT, "ACCOUNTING_POSTING_RULE_STARTED", "This rule has already started, so it stays as history. Add a new rule instead.");
         }
+        approvals.requireSecondPerson("SETTING_POSTING", "REMOVE|" + id, "Remove the posting rule for " + r.role().toLowerCase(Locale.ROOT).replace('_', ' ') + " from " + r.from());
         store.delete(tenantId, id);
         audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.POSTING_RULE, id, "Removed a coming posting rule for " + r.role().toLowerCase(Locale.ROOT).replace('_', ' '))
                 .before(Map.of("event", r.event(), "role", r.role(), "ledger", r.ledgerCode(), "from", r.from().toString())));

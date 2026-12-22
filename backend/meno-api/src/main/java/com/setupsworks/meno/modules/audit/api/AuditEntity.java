@@ -89,6 +89,8 @@ public enum AuditEntity {
     SUPPORT_ACCESS_GRANT("Support access"),
     ALERT_RULE("Alert rule"),
     EMAIL_SETTING("Email notification settings"),
+    SMS_SETTING("SMS settings"),
+    SMS_TEMPLATE("SMS template"),
     SALESMAN("Salesman or agent"),
     TRANSPORTER("Transporter"),
     TERMS_CONDITION("Terms and conditions"),

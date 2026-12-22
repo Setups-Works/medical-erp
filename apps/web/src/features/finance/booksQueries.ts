@@ -67,3 +67,25 @@ export const useDayBook = (from: string, to: string, type: string, page: number,
     placeholderData: keepPreviousData,
     enabled,
   });
+
+// ---------------------------------------------------------------- bank dashboard (ACX-08)
+
+export const useBankDashboard = () => useQuery({ queryKey: keys.books.bankDashboard, queryFn: () => api.get("/api/v1/accounting/bank-dashboard") });
+
+export const BANK_ENTRY_PAGE_SIZE = 25;
+export const useBankEntries = (ledgerId: string, cleared: boolean, page: number) =>
+  useQuery({
+    queryKey: keys.books.bankEntries(ledgerId, cleared, page),
+    queryFn: () => api.get("/api/v1/accounting/bank-entries", { query: { ledgerId: ledgerId || undefined, cleared, page, size: BANK_ENTRY_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Marks entries as cleared on a day, or takes the mark back when there is no day. */
+export function useMarkBankEntries() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ entryIds, clearedOn }: { entryIds: string[]; clearedOn?: string }) =>
+      clearedOn ? api.post("/api/v1/accounting/bank-entries/clear", { body: { entryIds, clearedOn } }) : api.post("/api/v1/accounting/bank-entries/unclear", { body: { entryIds } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.books.all }),
+  });
+}

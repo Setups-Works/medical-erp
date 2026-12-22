@@ -23,7 +23,7 @@ public class BooksReportQueries {
     public record VoucherRow(UUID id, LocalDate date, String voucherType, String narration, String sourceType, UUID sourceId, BigDecimal total) {
     }
 
-    private static final String UNDER = """
+    static final String UNDER = """
             with recursive under as (
                 select id from ledger_group where tenant_id = :tenantId and system_code = :code
                 union all

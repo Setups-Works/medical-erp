@@ -226,6 +226,7 @@ public class LicenseActivationService {
         audit.record(AuditEvent.of(AuditAction.ACTIVATE, AuditEntity.LICENSE, l.id(),
                 "Activated the license key ending " + l.keyLast4() + " (plan " + plan.code() + ")").after(auditValues(l, plan)));
         record(tenantId, userId, now, "SUCCESS", fingerprint, l.id());
+        licenses.event(l.id(), "ACTIVATED", "Activated by the business", null, null, now);
         return Result.SUCCESS;
     }
 

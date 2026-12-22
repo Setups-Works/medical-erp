@@ -391,6 +391,8 @@ export const keys = {
     postingRules: ["books", "posting-rules"] as const,
     moneyBook: (kind: string, from: string, to: string) => ["books", "money-book", kind, from, to] as const,
     dayBook: (from: string, to: string, type: string, page: number) => ["books", "day-book", from, to, type, page] as const,
+    bankDashboard: ["books", "bank-dashboard"] as const,
+    bankEntries: (ledgerId: string, cleared: boolean, page: number) => ["books", "bank-entries", ledgerId, cleared, page] as const,
   },
   journal: {
     all: ["journal"] as const,
@@ -402,6 +404,7 @@ export const keys = {
   patientHistory: { all: ["patient-history"] as const, one: (id: string, purpose: string, page: number) => ["patient-history", id, purpose, page] as const },
   licenceRegister: { all: ["licence-register"] as const, own: (status: string) => ["licence-register", "own", status] as const, parties: (filter: Record<string, string | undefined>, page: number) => ["licence-register", "parties", filter, page] as const },
   stockRequests: { all: ["stock-requests"] as const, options: ["stock-requests", "options"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["stock-requests", "list", filter, page] as const },
+  sms: { all: ["sms"] as const },
   destruction: { all: ["destruction"] as const, options: ["destruction", "options"] as const, candidates: (q: string) => ["destruction", "candidates", q] as const, list: (filter: Record<string, string | undefined>, page: number) => ["destruction", "list", filter, page] as const, one: (id: string) => ["destruction", "one", id] as const },
   yearClosing: { all: ["year-closing"] as const, years: ["year-closing", "years"] as const, one: (id: string) => ["year-closing", "one", id] as const },
   periodLocks: { all: ["period-locks"] as const, list: (company: string, status: string) => ["period-locks", company, status] as const },
@@ -680,6 +683,10 @@ export const keys = {
   // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh
   platform: {
     plans: ["platform", "plans"] as const,
+    licensesAll: ["platform", "licenses"] as const,
+    licenses: (filter: Record<string, string | undefined>, page: number) => ["platform", "licenses", filter, page] as const,
+    licenseAll: ["platform", "license"] as const,
+    license: (id: string) => ["platform", "license", id] as const,
     dashboard: ["platform", "dashboard"] as const,
     analytics: ["platform", "analytics"] as const,
     support: (tenantId: string) => ["platform", "support", tenantId] as const,

@@ -3,5 +3,5 @@
  * e-invoice and GSTR exports come later. Depends on tenancy (registrations list), audit (every write is recorded) and,
  * read-only for the invoice checks, purchase (invoice facts), catalog (medicine HSN) and party (GSTINs).
  */
-@org.springframework.modulith.ApplicationModule(id = "taxation", allowedDependencies = { "audit::api", "catalog::api", "party::api", "purchase::api", "tenancy::api" })
+@org.springframework.modulith.ApplicationModule(id = "taxation", allowedDependencies = { "approval::api", "audit::api", "catalog::api", "party::api", "purchase::api", "tenancy::api" })
 package com.setupsworks.meno.modules.taxation;

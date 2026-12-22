@@ -97,6 +97,8 @@ meno:
       history-size: 50
       events-page-size: 20
       events-max-page-size: 100
+      # The support chat desk (https link). Blank = no chat is offered.
+      chat-url: ${MENO_SUPPORT_CHAT_URL:}
       call-windows:
         - code: MORNING
           label: Morning (9 am to 12 noon)

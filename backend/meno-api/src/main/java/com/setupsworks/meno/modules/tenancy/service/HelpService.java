@@ -120,7 +120,7 @@ public class HelpService {
     }
 
     @Schema(name = "HelpChatView")
-    public record ChatView(boolean available) {
+    public record ChatView(boolean available, String url) {
     }
 
     @Schema(name = "HelpView")
@@ -291,7 +291,7 @@ public class HelpService {
                 props.callWindows().stream().map(w -> new CallWindowView(w.code(), w.label())).toList(),
                 lookups.options(LANGUAGE_LIST).stream().map(l -> new LanguageView(l.code(), l.label())).toList());
         return new HelpView(store.databaseNow(), call.map(this::call).orElse(null), active, grants, events,
-                store.countEvents(tenantId), partner, limits, new ChatView(false));
+                store.countEvents(tenantId), partner, limits, new ChatView(props.chatUrl() != null, props.chatUrl()));
     }
 
     private CallRequestView call(CallRow c) {

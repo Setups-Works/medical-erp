@@ -104,6 +104,11 @@ public class PriceListStore {
                 tenant(tenantId).addValue("itemId", itemId), Boolean.class));
     }
 
+    public String itemName(UUID tenantId, UUID itemId) {
+        return jdbc.queryForObject("select name from item where tenant_id = :tenantId and id = :itemId",
+                tenant(tenantId).addValue("itemId", itemId), String.class);
+    }
+
     public void setRate(UUID tenantId, UUID listId, UUID itemId, BigDecimal rate, UUID by, Instant now) {
         jdbc.update("""
                 insert into price_list_item (price_list_id, tenant_id, item_id, rate, created_at, created_by,

@@ -99,6 +99,9 @@ tags:
   name: Counters
 - description: "MENO staff only (ADR-0020): the plan catalogue."
   name: Platform plans
+- description: "The business's DLT sender header and entity id, its registered templates,\
+    \ a test send and recent results."
+  name: SMS integration
 - description: "What a customer or retailer asks for before the bill. An order is\
     \ not a tax document: it has a quantity, free quantity, rate and discount per\
     \ medicine and a subtotal, no GST. Status: DRAFT, CONFIRMED, CANCELLED. Money\
@@ -146,6 +149,8 @@ tags:
   name: Drug schedules
 - description: "Posted purchase rates by medicine, supplier and time."
   name: Purchase price analysis
+- description: "MENO staff only (ADR-0020): license keys sold."
+  name: Platform licenses
 - description: "Cheque books per bank account, their numbered leaves, print layouts\
     \ and the issued-cheque register."
   name: Cheque management
@@ -240,6 +245,10 @@ tags:
   name: Party options
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
+- description: "Ask for a set-up call and give or stop time-boxed support access.\
+    \ Consent record only: no support tool reads data with it yet. Chat is a configured\
+    \ link."
+  name: Set-up help
 - description: "Minimum, maximum and reorder quantity per medicine and branch."
   name: Reorder levels
 - description: "Which of the business's tax rates applies to an HSN code, and from\
@@ -337,6 +346,8 @@ tags:
     \ REJECTED, CANCELLED. Quantities are decimal text with 3 decimals, money decimal\
     \ text with 4."
   name: Customer claims
+- description: "Bank balances, entries the bank has not cleared yet and cheque status."
+  name: Bank dashboard
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
 - description: The signed-in person's in-app notifications.
@@ -514,9 +525,6 @@ tags:
 - description: Send a link; the retailer or customer fills their details; staff approve
     before the party exists.
   name: Party registration links
-- description: "Ask for a set-up call and give or stop time-boxed support access.\
-    \ Consent record only: no support tool reads data with it yet. There is no chat."
-  name: Set-up help
 - description: Download a report as a CSV file.
   name: Report exports
 - description: "Records of expired or damaged stock destroyed, linked to the write-off\
@@ -596,6 +604,117 @@ paths:
         \ balance"
       tags:
       - Books of account
+  /api/v1/accounting/bank-dashboard:
+    get:
+      description: "Needs accounting.books.view. Per bank ledger: the balance in the\
+        \ books, the balance of the opening and cleared entries only, and the entries\
+        \ not cleared yet, as on today. Cheques: issued and received ones not cleared,\
+        \ post-dated ones among the received."
+      operationId: getBankDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankDashboard"
+          description: OK
+      summary: "Bank balances, unreconciled entries and cheque status"
+      tags:
+      - Bank dashboard
+  /api/v1/accounting/bank-entries:
+    get:
+      description: "Needs accounting.books.view. cleared=false (default) lists the\
+        \ unreconciled entries, oldest first; true the cleared ones, latest first.\
+        \ ledgerId narrows to one bank ledger."
+      operationId: listBankEntries
+      parameters:
+      - in: query
+        name: ledgerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: cleared
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankEntryPage"
+          description: OK
+      summary: Bank entries by cleared state
+      tags:
+      - Bank dashboard
+  /api/v1/accounting/bank-entries/clear:
+    post:
+      description: Needs accounting.bankclear.manage. 1 to 200 entries; the day is
+        not in the future (400 ACCOUNTING_CLEARED_ON_FUTURE) and not before an entry's
+        date (400 ACCOUNTING_CLEARED_ON_BEFORE_ENTRY); an entry already cleared is
+        409 ACCOUNTING_ENTRY_ALREADY_CLEARED. All or none. Changes no voucher or balance.
+      operationId: clearBankEntries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankEntryClearRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BankEntry"
+          description: OK
+      summary: Mark bank entries as cleared by the bank
+      tags:
+      - Bank dashboard
+  /api/v1/accounting/bank-entries/unclear:
+    post:
+      description: Needs accounting.bankclear.manage. All or none; an entry that is
+        not cleared is 409 ACCOUNTING_ENTRY_NOT_CLEARED.
+      operationId: unclearBankEntries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankEntryUnclearRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BankEntry"
+          description: OK
+      summary: Take the cleared mark back
+      tags:
+      - Bank dashboard
   /api/v1/accounting/cash-book:
     get:
       description: "Needs accounting.books.view. Ledgers under the Cash-in-hand group.\
@@ -2888,6 +3007,8 @@ paths:
           - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
+          - SMS_SETTING
+          - SMS_TEMPLATE
           - SALESMAN
           - TRANSPORTER
           - TERMS_CONDITION
@@ -3153,6 +3274,8 @@ paths:
           - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
+          - SMS_SETTING
+          - SMS_TEMPLATE
           - SALESMAN
           - TRANSPORTER
           - TERMS_CONDITION
@@ -17887,8 +18010,8 @@ paths:
     get:
       description: "The open call request, the grant in force (derived from the database\
         \ clock), the grant history, the newest support activity (page one), the sign-up\
-        \ partner code (null when none) and the limits the form needs. chat.available\
-        \ is false: there is no chat yet."
+        \ partner code (null when none) and the limits the form needs. chat is available\
+        \ only when a chat link is configured."
       operationId: getSetUpHelp
       responses:
         "200":
@@ -20333,6 +20456,333 @@ paths:
       summary: Platform dashboard totals
       tags:
       - Platform customers
+  /api/v1/platform/licenses:
+    get:
+      operationId: listLicenses
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          pattern: ISSUED|ACTIVE|SUSPENDED|REVOKED
+      - in: query
+        name: planId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: expiringBefore
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicensePage"
+          description: OK
+      summary: "License keys sold, newest first"
+      tags:
+      - Platform licenses
+    post:
+      description: The key is in this answer only. A repeat with the same Idempotency-Key
+        answers without it.
+      operationId: issueLicense
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueLicenseRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedLicense"
+          description: Issued
+      summary: Issue a license key
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}:
+    get:
+      operationId: getLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: SUBSCRIPTION_LICENSE_NOT_FOUND
+      summary: One license with its history and activations
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/change-plan:
+    post:
+      description: "If-Match: the license's version."
+      operationId: changeLicensePlan
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicensePlanRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Change the plan
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/extend:
+    post:
+      description: "If-Match: the license's version."
+      operationId: extendLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseExtendRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Move the end date later
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/reissue-key:
+    post:
+      description: "If-Match: the license's version. The new key is shown once."
+      operationId: reissueLicenseKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedLicense"
+          description: OK
+      summary: Replace the key
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/resume:
+    post:
+      description: "If-Match: the license's version."
+      operationId: resumeLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Resume a suspended license
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/revoke:
+    post:
+      description: "If-Match: the license's version."
+      operationId: revokeLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Revoke a license for good
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/suspend:
+    post:
+      description: "If-Match: the license's version."
+      operationId: suspendLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Suspend an active license
+      tags:
+      - Platform licenses
+  /api/v1/platform/licenses/{id}/transfer:
+    post:
+      description: "If-Match: the license's version."
+      operationId: transferLicense
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseTransferRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoldLicenseDetail"
+          description: OK
+      summary: Move an activated license to another business
+      tags:
+      - Platform licenses
   /api/v1/platform/plans:
     get:
       operationId: listPlans
@@ -31725,6 +32175,121 @@ paths:
       summary: Mark a short book entry ordered or closed
       tags:
       - Reorder
+  /api/v1/sms:
+    get:
+      description: Needs notification.sms.view.
+      operationId: getSmsIntegration
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsIntegration"
+          description: OK
+      summary: "SMS status: transport, settings, templates and recent results"
+      tags:
+      - SMS integration
+  /api/v1/sms/settings:
+    put:
+      description: Needs notification.sms.manage. If-Match = the settings' version
+        (0 until first saved).
+      operationId: saveSmsSettings
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsSettingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsSettingView"
+          description: OK
+      summary: Save the DLT sender header and entity id and switch SMS on or off
+      tags:
+      - SMS integration
+  /api/v1/sms/templates:
+    post:
+      description: Needs notification.sms.manage. One live template per purpose; 409
+        SMS_TEMPLATE_DUPLICATE.
+      operationId: registerSmsTemplate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTemplateView"
+          description: OK
+      summary: Register a DLT-approved template
+      tags:
+      - SMS integration
+  /api/v1/sms/templates/{id}:
+    put:
+      description: Needs notification.sms.manage. If-Match = the template's version.
+      operationId: changeSmsTemplate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTemplateView"
+          description: OK
+      summary: Change a template or switch it on or off
+      tags:
+      - SMS integration
+  /api/v1/sms/test:
+    post:
+      description: Needs notification.sms.manage. 409 SMS_NO_TRANSPORT while MENO
+        has no provider; 429 SMS_TEST_TOO_SOON.
+      operationId: sendSmsTest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTestResult"
+          description: OK
+      summary: Send a registered template to a mobile with sample values
+      tags:
+      - SMS integration
   /api/v1/stock:
     get:
       description: "One line per medicine that has a batch, summed over its batches,\
@@ -40318,6 +40883,8 @@ components:
       properties:
         allowSelfApproval:
           type: boolean
+        amountBased:
+          type: boolean
         enabled:
           type: boolean
         label:
@@ -40662,6 +41229,152 @@ components:
           type: string
           maxLength: 200
           minLength: 0
+    BankDashboard:
+      type: object
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankDashboardAccount"
+        asOn:
+          type: string
+          format: date
+        cheques:
+          $ref: "#/components/schemas/BankDashboardCheques"
+        markMax:
+          type: integer
+          format: int32
+        totalBookBalance:
+          $ref: "#/components/schemas/Balance"
+        totalClearedBalance:
+          $ref: "#/components/schemas/Balance"
+        unreconciledCount:
+          type: integer
+          format: int64
+    BankDashboardAccount:
+      type: object
+      properties:
+        bookBalance:
+          $ref: "#/components/schemas/Balance"
+        clearedBalance:
+          $ref: "#/components/schemas/Balance"
+        ledgerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        oldestUnreconciled:
+          type: string
+          format: date
+        unreconciledCount:
+          type: integer
+          format: int64
+        unreconciledPayments:
+          type: string
+        unreconciledReceipts:
+          type: string
+    BankDashboardCheques:
+      type: object
+      properties:
+        issued:
+          type: integer
+          format: int64
+        issuedAmount:
+          type: string
+        issuedCancelled:
+          type: integer
+          format: int64
+        issuedCleared:
+          type: integer
+          format: int64
+        postDated:
+          type: integer
+          format: int64
+        postDatedAmount:
+          type: string
+        received:
+          type: integer
+          format: int64
+        receivedAmount:
+          type: string
+        receivedCleared:
+          type: integer
+          format: int64
+    BankEntry:
+      type: object
+      properties:
+        clearedOn:
+          type: string
+          format: date
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        ledgerId:
+          type: string
+          format: uuid
+        ledgerName:
+          type: string
+        narration:
+          type: string
+        payment:
+          type: string
+        receipt:
+          type: string
+        voucherId:
+          type: string
+          format: uuid
+        voucherType:
+          type: string
+    BankEntryClearRequest:
+      type: object
+      properties:
+        clearedOn:
+          type: string
+          format: date
+        entryIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 0
+      required:
+      - clearedOn
+      - entryIds
+    BankEntryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankEntry"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BankEntryUnclearRequest:
+      type: object
+      properties:
+        entryIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 0
+      required:
+      - entryIds
     BannedDrug:
       type: object
       properties:
@@ -50696,6 +51409,8 @@ components:
       properties:
         available:
           type: boolean
+        url:
+          type: string
     HelpLanguageView:
       type: object
       properties:
@@ -52277,6 +52992,66 @@ components:
           format: uuid
       required:
       - invoiceId
+    IssueLicenseRequest:
+      type: object
+      properties:
+        buyerEmail:
+          type: string
+          maxLength: 254
+          minLength: 0
+        buyerGstin:
+          type: string
+          maxLength: 15
+          minLength: 0
+        buyerName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        buyerPhone:
+          type: string
+          maxLength: 10
+          minLength: 0
+        expiresAt:
+          type: string
+          format: date
+        maxBranches:
+          type: integer
+          format: int32
+          maximum: 1000000
+          minimum: 1
+        maxDevices:
+          type: integer
+          format: int32
+          maximum: 1000000
+          minimum: 1
+        maxInvoicesPerMonth:
+          type: integer
+          format: int32
+          maximum: 10000000
+          minimum: 1
+        maxUsers:
+          type: integer
+          format: int32
+          maximum: 1000000
+          minimum: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        planId:
+          type: string
+          format: uuid
+        sendEmail:
+          type: boolean
+        startsAt:
+          type: string
+          format: date
+        trial:
+          type: boolean
+      required:
+      - buyerEmail
+      - buyerName
+      - planId
     IssueView:
       type: object
       properties:
@@ -52289,6 +53064,15 @@ components:
           type: string
         severity:
           type: string
+    IssuedLicense:
+      type: object
+      properties:
+        emailed:
+          type: boolean
+        key:
+          type: string
+        licence:
+          $ref: "#/components/schemas/SoldLicense"
     ItemBarcodes:
       type: object
       properties:
@@ -53310,6 +54094,45 @@ components:
       - pharmacistCouncilState
       - pharmacistName
       - pharmacistRegNo
+    LicenseActivationTry:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+        sourceIp:
+          type: string
+        tenantName:
+          type: string
+    LicenseEvent:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        staffName:
+          type: string
+        summary:
+          type: string
+        type:
+          type: string
+    LicenseExtendRequest:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - expiresAt
+      - reason
     LicenseLimits:
       type: object
       properties:
@@ -53334,6 +54157,28 @@ components:
           type: string
         name:
           type: string
+    LicensePlanRequest:
+      type: object
+      properties:
+        planId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - planId
+      - reason
+    LicenseReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - reason
     LicenseState:
       type: object
       properties:
@@ -53368,6 +54213,19 @@ components:
         version:
           type: integer
           format: int64
+    LicenseTransferRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+        tenantId:
+          type: string
+          format: uuid
+      required:
+      - reason
+      - tenantId
     LineCheck:
       type: object
       properties:
@@ -65041,6 +65899,251 @@ components:
       - password
       - startWith
       - stateCode
+    SmsIntegration:
+      type: object
+      properties:
+        bodyMax:
+          type: integer
+          format: int32
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsOption"
+        purposes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsOption"
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsLogView"
+        setting:
+          $ref: "#/components/schemas/SmsSettingView"
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmsTemplateView"
+        transportAvailable:
+          type: boolean
+        variableMax:
+          type: integer
+          format: int32
+    SmsLogView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        error:
+          type: string
+        id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        sentTo:
+          type: string
+        status:
+          type: string
+    SmsOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SmsSettingRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        entityId:
+          type: string
+        senderId:
+          type: string
+    SmsSettingView:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        entityId:
+          type: string
+        lastError:
+          type: string
+        lastSentAt:
+          type: string
+          format: date-time
+        lastStatus:
+          type: string
+        senderId:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SmsTemplateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        body:
+          type: string
+        category:
+          type: string
+        dltTemplateId:
+          type: string
+        name:
+          type: string
+        purpose:
+          type: string
+    SmsTemplateView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        body:
+          type: string
+        category:
+          type: string
+        categoryLabel:
+          type: string
+        dltTemplateId:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        purpose:
+          type: string
+        purposeLabel:
+          type: string
+        variables:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    SmsTestRequest:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        to:
+          type: string
+    SmsTestResult:
+      type: object
+      properties:
+        error:
+          type: string
+        status:
+          type: string
+    SoldLicense:
+      type: object
+      properties:
+        activatedAt:
+          type: string
+          format: date-time
+        buyerEmail:
+          type: string
+        buyerGstin:
+          type: string
+        buyerName:
+          type: string
+        buyerPhone:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        edition:
+          type: string
+        expiresAt:
+          type: string
+          format: date
+        features:
+          type: array
+          items:
+            type: string
+        graceDays:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        keyLast4:
+          type: string
+        maxBranches:
+          type: integer
+          format: int32
+        maxDevices:
+          type: integer
+          format: int32
+        maxInvoicesPerMonth:
+          type: integer
+          format: int32
+        maxUsers:
+          type: integer
+          format: int32
+        notes:
+          type: string
+        planCode:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        planName:
+          type: string
+        startsAt:
+          type: string
+          format: date
+        status:
+          type: string
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        trial:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    SoldLicenseDetail:
+      type: object
+      properties:
+        activations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LicenseActivationTry"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/LicenseEvent"
+        licence:
+          $ref: "#/components/schemas/SoldLicense"
+    SoldLicensePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SoldLicense"
+        page:
+          type: integer
+          format: int32
+        planOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanOption"
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     StaffUser:
       type: object
       properties:

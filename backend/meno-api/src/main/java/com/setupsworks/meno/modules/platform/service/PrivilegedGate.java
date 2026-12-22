@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.setupsworks.meno.modules.platform.api.PrivilegedActions;
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.platform.repository.PrivilegedStore;
 import com.setupsworks.meno.modules.platform.repository.PrivilegedStore.Action;
@@ -22,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  * both and every pass is written down. Call it inside the action's own transaction so a refused action changes nothing.
  */
 @Service
-public class PrivilegedGate {
+public class PrivilegedGate implements PrivilegedActions {
 
     private final PrivilegedStore store;
     private final ReleaseStore changes;
