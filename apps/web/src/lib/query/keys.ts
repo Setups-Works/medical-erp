@@ -560,6 +560,9 @@ export const keys = {
     one: (id: string) => ["delivery-challans", "one", id] as const,
     options: ["delivery-challans", "options"] as const,
     pending: (orderId: string) => ["delivery-challans", "pending", orderId] as const,
+    tracking: (filter: Record<string, string | boolean | undefined>, page: number) => ["delivery-challans", "tracking", filter, page] as const,
+    parcels: (id: string) => ["delivery-challans", "parcels", id] as const,
+    pod: (filter: Record<string, string | undefined>, page: number) => ["delivery-challans", "pod", filter, page] as const,
   },
 
   // activity timeline (audit /api/v1/activity, DSH-07) — Nitheesh

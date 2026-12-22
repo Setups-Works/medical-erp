@@ -14,6 +14,7 @@ import { NEW_CHALLAN_HREF, STATUSES, challanErrorMessage, challanStatus, statusF
 import { ChallanActionDialog, type ChallanAction } from "./ChallanActionDialog";
 import { ChallanDrawer } from "./ChallanDrawer";
 import { ChallansList, type ChallanRowAction } from "./ChallansList";
+import { PodReport } from "./PodReport";
 
 const ALL = "ALL";
 /** The dispatch register speaks in stages; the challan list in statuses. Same API values underneath. */
@@ -35,6 +36,7 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
   const permissions = usePermissions();
   const canView = permissions.has("sales.challan.view");
   const canManage = permissions.has("sales.challan.manage");
+  const [view, setView] = useState("register");
   const [status, setStatus] = useState(fromQuery ?? (register ? "PACKED" : ALL));
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
@@ -66,6 +68,14 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
     </Button>
   ) : undefined;
 
+  const viewToggle = register ? <Segmented aria-label="View" value={view} onValueChange={setView} options={[{ value: "register", label: "Dispatch register" }, { value: "pod", label: "Acknowledgements (POD)" }]} /> : null;
+  if (!denied && register && view === "pod") {
+    return (
+      <ListPage {...header} actions={actions} toolbar={viewToggle}>
+        <PodReport />
+      </ListPage>
+    );
+  }
   if (denied) {
     return (
       <ListPage {...header}>
@@ -83,6 +93,7 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
         actions={actions}
         toolbar={
           <>
+            {viewToggle}
             <SearchInput value={search} onChange={setSearch} placeholder="Search challan, order, customer or L.R." label="Search delivery challans" data-testid="dc-search" />
             <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
           </>
@@ -113,7 +124,7 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
           <ChallansList rows={rows} loading={challans.isPending} filtered={filtered} showBranch={showBranch} canManage={canManage} register={register} onOpen={(r) => setOpenId(r.id ?? null)} onAction={act} />
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="dc-not-built">
-          Not built yet: which medicine goes in which parcel, scanning items before dispatch, and raising the invoice from a challan.
+          Not built yet: scanning items before dispatch, and raising the invoice from a challan.
         </p>
       </ListPage>
 

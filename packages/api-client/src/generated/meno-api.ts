@@ -199,7 +199,7 @@ export interface paths {
          * Contra vouchers and interest notes, newest first
          * @description Up to 200. Needs accounting.adjustment.view.
          */
-        get: operations["list_18"];
+        get: operations["list_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -276,7 +276,7 @@ export interface paths {
             cookie?: never;
         };
         /** One contra voucher or interest note */
-        get: operations["get_22"];
+        get: operations["get_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1621,7 +1621,7 @@ export interface paths {
          * One bulk update
          * @description ETag = the job's version; send it back in If-Match.
          */
-        get: operations["get_21"];
+        get: operations["get_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2343,7 +2343,7 @@ export interface paths {
          * One customer claim with its lines
          * @description ETag = the version; send it back in If-Match to change the claim. Needs returns.customerclaim.view.
          */
-        get: operations["get_20"];
+        get: operations["get_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2943,7 +2943,7 @@ export interface paths {
          * Home dashboard: the widgets this person may see, where they land and plain-language highlights
          * @description Widgets and landing rules are configuration (dashboard_widget, dashboard_landing). A widget without permission is left out; one without data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and stock figures cover only the branches the person may use.
          */
-        get: operations["get_19"];
+        get: operations["get_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3096,6 +3096,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delivery-challans/pod-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery acknowledgement (POD) register
+         * @description Needs sales.challan.view. Dispatched challans: AWAITING (not yet acknowledged, oldest first, days = days since dispatch) or DELIVERED (who received them and when, days = days taken). state AWAITING, DELIVERED or ALL (default); customerId and the challan date range narrow it. The summary counts every challan, not just the page.
+         */
+        get: operations["podReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery-challans/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shipment tracking: where every challan stands and for how long
+         * @description Needs sales.challan.view. stage PACKED (waiting to leave), DISPATCHED (in transit), DELIVERED, or OPEN (default: packed and in transit); lateOnly = only those open for lateAfterDays or more (configuration meno.sales.challan.late-after-days, default 3); q matches challan, order, customer or L.R. (2+ letters). Open ones come longest-waiting first. The summary counts every stage, not just the page.
+         */
+        get: operations["trackShipments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-challans/{id}": {
         parameters: {
             query?: never;
@@ -3107,7 +3147,7 @@ export interface paths {
          * One delivery challan with its lines
          * @description ETag = the version; send it back in If-Match to dispatch, deliver or cancel. Needs sales.challan.view.
          */
-        get: operations["get_18"];
+        get: operations["get_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3196,7 +3236,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/dispatch-checks": {
+    "/api/v1/delivery-challans/{id}/parcels": {
         parameters: {
             query?: never;
             header?: never;
@@ -3204,117 +3244,17 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Dispatch checks, newest first
-         * @description Optional status filter (OPEN or COMPLETED). Needs sales.dispatch-check.view.
+         * The cases of a challan with what is in each, and what is not yet in a case
+         * @description Needs sales.challan.view. This is the data of the packing slip per case. ETag = the challan version.
          */
-        get: operations["list_17"];
-        put?: never;
+        get: operations["getChallanParcels"];
+        /**
+         * Set the cases of a packed challan
+         * @description Needs sales.challan.manage. Replaces the earlier cases (1 to 999; each holds at least one line; weight in kg optional; the pieces of a line over all cases may not pass its quantity plus free quantity). Only while PACKED. If-Match = the version; the challan's parcel count follows.
+         */
+        put: operations["setChallanParcels"];
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dispatch-checks/by-challan/{challanId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The check of a delivery challan
-         * @description 404 SALES_DISPATCH_CHECK_NOT_FOUND when nobody has started one. Needs sales.dispatch-check.view.
-         */
-        get: operations["byChallan"];
-        put?: never;
-        /**
-         * Start checking a packed challan
-         * @description Opens the check; if one is already open it is returned, so several checkers share it. The challan must be PACKED and at a branch the person works at. Needs sales.dispatch-check.manage.
-         */
-        post: operations["start"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dispatch-checks/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One check with its rows (expected vs scanned) and scans
-         * @description ETag = the version; send it in If-Match to complete. Needs sales.dispatch-check.view.
-         */
-        get: operations["get_17"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dispatch-checks/{id}/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Complete the check
-         * @description Only when every medicine matches the challan exactly. If-Match = the version. Needs sales.dispatch-check.manage.
-         */
-        post: operations["complete"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dispatch-checks/{id}/scans": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Scan one medicine and batch
-         * @description The code is a barcode or the item code; the batch must be one the branch holds for that medicine; quantity defaults to 1. The reply says whether that medicine now MATCHes, is SHORT, OVER or UNEXPECTED. Needs sales.dispatch-check.manage.
-         */
-        post: operations["scan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dispatch-checks/{id}/scans/{scanId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove a scan
-         * @description Only while the check is open, by whoever scanned it or by a manager. Needs sales.dispatch-check.manage.
-         */
-        delete: operations["removeScan"];
         options?: never;
         head?: never;
         patch?: never;
@@ -14130,6 +14070,56 @@ export interface components {
             /** Format: date */
             targetOn?: string;
         };
+        ChallanCase: {
+            /** Format: int32 */
+            caseNo?: number;
+            lines?: components["schemas"]["ChallanCaseLine"][];
+            note?: string;
+            weightKg?: string;
+        };
+        ChallanCaseInput: {
+            lines?: components["schemas"]["ChallanCaseLineInput"][];
+            note?: string;
+            weightKg?: string;
+        };
+        ChallanCaseLine: {
+            itemCode?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+        };
+        ChallanCaseLineInput: {
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+        };
+        ChallanParcels: {
+            cases?: components["schemas"]["ChallanCase"][];
+            /** Format: uuid */
+            challanId?: string;
+            customerName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            orderNo?: string;
+            /** Format: int32 */
+            parcels?: number;
+            status?: string;
+            unassigned?: components["schemas"]["ChallanUnassigned"][];
+            /** Format: int64 */
+            version?: number;
+        };
+        ChallanParcelsRequest: {
+            cases?: components["schemas"]["ChallanCaseInput"][];
+        };
+        ChallanUnassigned: {
+            itemCode?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+        };
         ChangeList: {
             items?: components["schemas"]["PlatformChange"][];
         };
@@ -15712,7 +15702,6 @@ export interface components {
             cancelReason?: string;
             /** Format: date-time */
             cancelledAt?: string;
-            checkers?: string[];
             customer?: components["schemas"]["DeliveryChallanCustomer"];
             /** Format: date-time */
             deliveredAt?: string;
@@ -16097,82 +16086,6 @@ export interface components {
             /** Format: uuid */
             userId?: string;
             userName?: string;
-        };
-        DispatchCheckDetail: {
-            allMatch?: boolean;
-            /** Format: uuid */
-            challanId?: string;
-            challanNo?: string;
-            challanStatus?: string;
-            checkers?: string[];
-            /** Format: date-time */
-            completedAt?: string;
-            completedByName?: string;
-            customerName?: string;
-            /** Format: uuid */
-            id?: string;
-            rows?: components["schemas"]["DispatchCheckRow"][];
-            scans?: components["schemas"]["DispatchCheckScan"][];
-            /** Format: date-time */
-            startedAt?: string;
-            status?: string;
-            /** Format: int64 */
-            version?: number;
-        };
-        DispatchCheckPage: {
-            items?: components["schemas"]["DispatchCheckSummary"][];
-        };
-        DispatchCheckRow: {
-            expected?: string;
-            itemCode?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemName?: string;
-            outcome?: string;
-            scanned?: string;
-        };
-        DispatchCheckScan: {
-            batchNo?: string;
-            /** Format: uuid */
-            id?: string;
-            itemCode?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemName?: string;
-            qty?: string;
-            /** Format: date-time */
-            scannedAt?: string;
-            /** Format: uuid */
-            scannedBy?: string;
-            scannedByName?: string;
-        };
-        DispatchCheckScanRequest: {
-            batchNo: string;
-            /** @description Barcode or item code, as the scanner reads it */
-            code: string;
-            /** @description Decimal text; leave out for 1 */
-            qty?: string;
-        };
-        DispatchCheckScanResult: {
-            check?: components["schemas"]["DispatchCheckDetail"];
-            message?: string;
-            outcome?: string;
-            scan?: components["schemas"]["DispatchCheckScan"];
-        };
-        DispatchCheckSummary: {
-            /** Format: uuid */
-            challanId?: string;
-            challanNo?: string;
-            /** Format: date-time */
-            completedAt?: string;
-            customerName?: string;
-            /** Format: uuid */
-            id?: string;
-            /** Format: date-time */
-            startedAt?: string;
-            status?: string;
-            /** Format: int64 */
-            version?: number;
         };
         DistributorRate: {
             companyDiscountPct?: string;
@@ -20209,6 +20122,42 @@ export interface components {
             nearLimit?: number;
             top?: components["schemas"]["PlatformTopBusiness"][];
         };
+        PodPage: {
+            items?: components["schemas"]["PodRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["PodSummary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PodRow: {
+            customerName?: string;
+            /** Format: int32 */
+            days?: number;
+            /** Format: date-time */
+            deliveredAt?: string;
+            /** Format: date-time */
+            dispatchedAt?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            lrNo?: string;
+            receivedBy?: string;
+            state?: string;
+            transporterName?: string;
+        };
+        PodSummary: {
+            /** Format: int64 */
+            awaiting?: number;
+            /** Format: int64 */
+            delivered?: number;
+        };
         Policy: {
             /** Format: int32 */
             breakageDays?: number;
@@ -23345,6 +23294,50 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        ShipmentPage: {
+            items?: components["schemas"]["ShipmentRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["ShipmentSummary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ShipmentRow: {
+            customerName?: string;
+            /** Format: int32 */
+            days?: number;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            late?: boolean;
+            lrNo?: string;
+            orderNo?: string;
+            /** Format: int32 */
+            parcels?: number;
+            /** Format: date-time */
+            since?: string;
+            stage?: string;
+            transporterName?: string;
+            vehicleNo?: string;
+        };
+        ShipmentSummary: {
+            /** Format: int64 */
+            deliveredThisWeek?: number;
+            /** Format: int64 */
+            inTransit?: number;
+            /** Format: int64 */
+            late?: number;
+            /** Format: int32 */
+            lateAfterDays?: number;
+            /** Format: int64 */
+            packed?: number;
+        };
         ShortBook: {
             items?: components["schemas"]["ShortBookEntry"][];
         };
@@ -25845,7 +25838,7 @@ export interface operations {
             };
         };
     };
-    list_18: {
+    list_17: {
         parameters: {
             query?: {
                 kind?: string;
@@ -25979,7 +25972,7 @@ export interface operations {
             };
         };
     };
-    get_22: {
+    get_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -27288,7 +27281,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "BANK_ACCOUNT" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "BANK_ACCOUNT" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -27337,7 +27330,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "BANK_ACCOUNT" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "BANK_ACCOUNT" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -29256,7 +29249,7 @@ export interface operations {
             };
         };
     };
-    get_21: {
+    get_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -31333,7 +31326,7 @@ export interface operations {
             };
         };
     };
-    get_20: {
+    get_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -33042,7 +33035,7 @@ export interface operations {
             };
         };
     };
-    get_19: {
+    get_18: {
         parameters: {
             query?: never;
             header?: never;
@@ -33385,7 +33378,78 @@ export interface operations {
             };
         };
     };
-    get_18: {
+    podReport: {
+        parameters: {
+            query?: {
+                state?: string;
+                customerId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PodPage"];
+                };
+            };
+            /** @description SALES_POD_STATE_INVALID, SALES_POD_DATE_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PodPage"];
+                };
+            };
+        };
+    };
+    trackShipments: {
+        parameters: {
+            query?: {
+                stage?: string;
+                lateOnly?: boolean;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentPage"];
+                };
+            };
+            /** @description SALES_TRACK_STAGE_INVALID, SALES_TRACK_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentPage"];
+                };
+            };
+        };
+    };
+    get_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -33726,136 +33790,7 @@ export interface operations {
             };
         };
     };
-    list_17: {
-        parameters: {
-            query?: {
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The checks */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckPage"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_STATUS_INVALID */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckPage"];
-                };
-            };
-            /** @description COMMON_PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckPage"];
-                };
-            };
-        };
-    };
-    byChallan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                challanId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The check */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description COMMON_PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-        };
-    };
-    start: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                challanId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Started; Location and ETag set */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description COMMON_PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description SALES_CHALLAN_NOT_FOUND (also another tenant's challan) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_NOT_PACKED, SALES_DISPATCH_CHECK_BRANCH_INVALID */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-        };
-    };
-    get_17: {
+    getChallanParcels: {
         parameters: {
             query?: never;
             header?: never;
@@ -33866,36 +33801,27 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The check */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
+                    "application/json": components["schemas"]["ChallanParcels"];
                 };
             };
-            /** @description COMMON_PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_NOT_FOUND (also another tenant's check) */
+            /** @description SALES_CHALLAN_NOT_FOUND (also another tenant's challan) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
+                    "application/json": components["schemas"]["ChallanParcels"];
                 };
             };
         };
     };
-    complete: {
+    setChallanParcels: {
         parameters: {
             query?: never;
             header?: {
@@ -33906,51 +33832,46 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallanParcelsRequest"];
+            };
+        };
         responses: {
-            /** @description Completed; ETag = the new version */
+            /** @description Set; ETag = the new version */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
+                    "application/json": components["schemas"]["ChallanParcels"];
                 };
             };
-            /** @description COMMON_PERMISSION_DENIED */
-            403: {
+            /** @description SALES_PARCEL_COUNT_INVALID, SALES_PARCEL_EMPTY, SALES_PARCEL_LINE_INVALID, SALES_PARCEL_LINE_DUPLICATE, SALES_PARCEL_QTY_INVALID, SALES_PARCEL_WEIGHT_INVALID, SALES_PARCEL_NOTE_INVALID */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
+                    "application/json": components["schemas"]["ChallanParcels"];
                 };
             };
-            /** @description SALES_DISPATCH_CHECK_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description COMMON_VERSION_CONFLICT, SALES_DISPATCH_CHECK_CLOSED */
+            /** @description COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_PACKED */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
+                    "application/json": components["schemas"]["ChallanParcels"];
                 };
             };
-            /** @description SALES_DISPATCH_CHECK_MISMATCH */
+            /** @description SALES_PARCEL_QTY_EXCEEDED */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
+                    "application/json": components["schemas"]["ChallanParcels"];
                 };
             };
             /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
@@ -33959,128 +33880,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-        };
-    };
-    scan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DispatchCheckScanRequest"];
-            };
-        };
-        responses: {
-            /** @description Saved; the check and the outcome */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckScanResult"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_CODE_INVALID, SALES_DISPATCH_CHECK_BATCH_INVALID, SALES_ORDER_QTY_INVALID, field errors */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckScanResult"];
-                };
-            };
-            /** @description COMMON_PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckScanResult"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_NOT_FOUND, SALES_DISPATCH_CHECK_ITEM_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckScanResult"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_CLOSED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckScanResult"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_BATCH_UNKNOWN */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckScanResult"];
-                };
-            };
-        };
-    };
-    removeScan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                scanId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed; the check */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description COMMON_PERMISSION_DENIED, SALES_DISPATCH_CHECK_SCAN_NOT_YOURS */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_NOT_FOUND, SALES_DISPATCH_CHECK_SCAN_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
-                };
-            };
-            /** @description SALES_DISPATCH_CHECK_CLOSED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchCheckDetail"];
+                    "application/json": components["schemas"]["ChallanParcels"];
                 };
             };
         };

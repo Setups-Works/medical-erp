@@ -4,6 +4,7 @@ import type { DeliveryChallanDetail } from "@meno/api-client";
 import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useChallan } from "../queries";
+import { ChallanCasesSection } from "./ChallanCasesSection";
 import { canCancelChallan, canDeliver, canDispatch, canUpdateLr, challanStatus } from "../utils";
 
 type Props = { id: string | null; onClose: () => void; canManage: boolean; onDispatch: (c: DeliveryChallanDetail) => void; onLr: (c: DeliveryChallanDetail) => void; onDeliver: (c: DeliveryChallanDetail) => void; onCancel: (c: DeliveryChallanDetail) => void };
@@ -100,7 +101,8 @@ export function ChallanDrawer({ id, onClose, canManage, onDispatch, onLr, onDeli
               ))}
             </TBody>
           </Table>
-          <p className="text-[12.5px] text-ink-3">A challan is not a tax document and moves no stock; the invoice raised for these goods does. Which medicine goes in which parcel is not recorded yet.</p>
+          <ChallanCasesSection challan={c} canManage={canManage} />
+          <p className="text-[12.5px] text-ink-3 print:hidden">A challan is not a tax document and moves no stock; the invoice raised for these goods does.</p>
         </div>
       )}
     </Sheet>

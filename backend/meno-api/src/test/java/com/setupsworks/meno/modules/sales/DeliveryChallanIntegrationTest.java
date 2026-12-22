@@ -60,6 +60,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class DeliveryChallanIntegrationTest {
 
     private static final String BASE = "/api/v1/delivery-challans";
+    private static final String TRACK = BASE + "/tracking";
     private static final String ORDERS = "/api/v1/sales-orders";
     private static final String JSON = MediaType.APPLICATION_JSON_VALUE;
 
@@ -367,6 +368,91 @@ class DeliveryChallanIntegrationTest {
 
     private List<DashboardCount> dispatchFor(SignedUp who, LocalDate day) {
         return TenantContext.callAs(who.tenantId(), who.userId(), () -> dispatchCounts.byStage(who.tenantId(), day));
+    }
+
+    @Test
+    void casesHoldTheLinesWithinTheirQuantityAndThePodRegisterFollowsDelivery() throws Exception {
+        World w = world("dc-cases");
+        SignedUp owner = w.owner();
+        // Amoxicillin 6 + 1 free, cetirizine 3: two lines.
+        String id = pack(w, cline(w.amoxLineId(), "6", "1"), cline(w.cetriLineId(), "3", null));
+        String ok = "{\"cases\":[{\"weightKg\":\"4.250\",\"note\":\"Cold chain\",\"lines\":[{\"lineNo\":1,\"qty\":\"5\"}]},{\"lines\":[{\"lineNo\":1,\"qty\":\"2\"},{\"lineNo\":2,\"qty\":\"2\"}]}]}";
+        // Rules first.
+        call(put(BASE + "/" + id + "/parcels").contentType(JSON).content(ok), owner).andExpect(status().isPreconditionRequired());
+        putCases(owner, id, 5, ok).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        putCases(owner, id, 0, "{\"cases\":[]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_COUNT_INVALID"));
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_EMPTY"));
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[{\"lineNo\":9,\"qty\":\"1\"}]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_LINE_INVALID"));
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[{\"lineNo\":1,\"qty\":\"1\"},{\"lineNo\":1,\"qty\":\"1\"}]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_LINE_DUPLICATE"));
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[{\"lineNo\":1,\"qty\":\"0\"}]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_QTY_INVALID"));
+        putCases(owner, id, 0, "{\"cases\":[{\"weightKg\":\"-1\",\"lines\":[{\"lineNo\":1,\"qty\":\"1\"}]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_WEIGHT_INVALID"));
+        // 5 + 3 of line 1 passes its 7 (6 + 1 free).
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[{\"lineNo\":1,\"qty\":\"5\"}]},{\"lines\":[{\"lineNo\":1,\"qty\":\"3\"}]}]}").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SALES_PARCEL_QTY_EXCEEDED"));
+        // Set: two cases, the challan's parcel count follows, ETag moves, 1 piece of cetirizine is not in a case.
+        putCases(owner, id, 0, ok).andExpect(status().isOk()).andExpect(header().string("ETag", "\"1\"")).andExpect(jsonPath("$.parcels").value(2)).andExpect(jsonPath("$.cases.length()").value(2))
+                .andExpect(jsonPath("$.cases[0].caseNo").value(1)).andExpect(jsonPath("$.cases[0].weightKg").value("4.250")).andExpect(jsonPath("$.cases[0].lines[0].qty").value("5.000"))
+                .andExpect(jsonPath("$.cases[1].lines.length()").value(2)).andExpect(jsonPath("$.unassigned.length()").value(1)).andExpect(jsonPath("$.unassigned[0].lineNo").value(2)).andExpect(jsonPath("$.unassigned[0].qty").value("1.000"));
+        call(get(BASE + "/" + id + "/parcels"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.cases[0].note").value("Cold chain")).andExpect(jsonPath("$.orderNo").exists());
+        call(get(BASE + "/" + id), owner).andExpect(jsonPath("$.parcels").value(2));
+        assertThat(auditCount(owner, "DELIVERY_CHALLAN")).isGreaterThan(1);
+        // Replacing, not adding.
+        putCases(owner, id, 1, "{\"cases\":[{\"lines\":[{\"lineNo\":1,\"qty\":\"7\"}]}]}").andExpect(status().isOk()).andExpect(jsonPath("$.cases.length()").value(1)).andExpect(jsonPath("$.parcels").value(1));
+
+        // POD register: dispatched = awaiting, then delivered with who received it.
+        act(owner, id, "dispatch", 2, "{}").andExpect(status().isOk());
+        putCases(owner, id, 3, ok).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_CHALLAN_NOT_PACKED"));
+        call(get(BASE + "/pod-report?state=AWAITING"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].state").value("AWAITING")).andExpect(jsonPath("$.summary.awaiting").value(1))
+                .andExpect(jsonPath("$.items[0].days").value(0));
+        act(owner, id, "deliver", 3, "{\"receivedBy\":\"Store keeper\"}").andExpect(status().isOk());
+        call(get(BASE + "/pod-report"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].state").value("DELIVERED")).andExpect(jsonPath("$.items[0].receivedBy").value("Store keeper"))
+                .andExpect(jsonPath("$.summary.delivered").value(1)).andExpect(jsonPath("$.summary.awaiting").value(0));
+        call(get(BASE + "/pod-report?state=AWAITING"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(BASE + "/pod-report?state=NOPE"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_POD_STATE_INVALID"));
+        call(get(BASE + "/pod-report?from=2026-12-31&to=2026-01-01"), owner).andExpect(status().isBadRequest());
+
+        // Another business sees and changes nothing; a user without the permission is refused.
+        World b = world("dc-cases-b");
+        call(get(BASE + "/" + id + "/parcels"), b.owner()).andExpect(status().isNotFound());
+        putCases(b.owner(), id, 3, ok).andExpect(status().isNotFound());
+        call(get(BASE + "/pod-report"), b.owner()).andExpect(jsonPath("$.totalItems").value(0));
+        String cashier = staff(owner, "BILLING_OPERATOR", w.books().branch());
+        mvc.perform(get(BASE + "/" + id + "/parcels").header("Authorization", cashier)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void trackingShowsEveryStageHowLongItHasWaitedAndWhatIsLate() throws Exception {
+        World w = world("dc-track");
+        SignedUp owner = w.owner();
+        String a = pack(w, cline(w.amoxLineId(), "2", null));
+        String b = pack(w, cline(w.amoxLineId(), "3", null));
+        String c = pack(w, cline(w.cetriLineId(), "1", null));
+        act(owner, b, "dispatch", 0, "{\"lrNo\":\"LR-77\"}").andExpect(status().isOk());
+        act(owner, c, "dispatch", 0, "{}").andExpect(status().isOk());
+        act(owner, c, "deliver", 1, "{\"receivedBy\":\"Gate\"}").andExpect(status().isOk());
+        // Challan a has been packed for 5 days: late (the limit is 3).
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update delivery_challan set packed_at = now() - interval '5 days' where id = ?::uuid", a));
+        String open = TRACK + "";
+        call(get(open), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(2)).andExpect(jsonPath("$.items[0].id").value(a)).andExpect(jsonPath("$.items[0].stage").value("PACKED"))
+                .andExpect(jsonPath("$.items[0].late").value(true)).andExpect(jsonPath("$.items[0].days").value(5)).andExpect(jsonPath("$.items[1].lrNo").value("LR-77")).andExpect(jsonPath("$.items[1].late").value(false))
+                .andExpect(jsonPath("$.summary.packed").value(1)).andExpect(jsonPath("$.summary.inTransit").value(1)).andExpect(jsonPath("$.summary.late").value(1)).andExpect(jsonPath("$.summary.deliveredThisWeek").value(1))
+                .andExpect(jsonPath("$.summary.lateAfterDays").value(3));
+        call(get(TRACK + "?lateOnly=true"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(a));
+        call(get(TRACK + "?stage=DELIVERED"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(c)).andExpect(jsonPath("$.items[0].late").value(false));
+        call(get(TRACK + "?stage=DISPATCHED&q=lr-77"), owner).andExpect(jsonPath("$.totalItems").value(1));
+        call(get(TRACK + "?q=zzzz"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(TRACK + "?stage=NOPE"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_TRACK_STAGE_INVALID"));
+        call(get(TRACK + "?q=a"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_TRACK_SEARCH_TOO_SHORT"));
+        // A cancelled challan is not tracked; another business sees nothing; a user without the permission is refused.
+        act(owner, a, "cancel", 0, "{\"reason\":\"Customer asked\"}").andExpect(status().isOk());
+        call(get(TRACK + "?lateOnly=true"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        World other = world("dc-track-b");
+        call(get(TRACK + "?stage=DELIVERED"), other.owner()).andExpect(jsonPath("$.totalItems").value(0)).andExpect(jsonPath("$.summary.packed").value(0));
+        mvc.perform(get(TRACK).header("Authorization", staff(owner, "BILLING_OPERATOR", w.books().branch()))).andExpect(status().isForbidden());
+    }
+
+    private ResultActions putCases(SignedUp who, String id, long version, String body) throws Exception {
+        return call(put(BASE + "/" + id + "/parcels").contentType(JSON).header("If-Match", "\"" + version + "\"").content(body), who);
     }
 
     @Test

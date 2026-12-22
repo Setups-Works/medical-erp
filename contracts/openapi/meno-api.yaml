@@ -15,10 +15,6 @@ tags:
 - description: "Stock sent from one branch to another: in transit until the receiver\
     \ confirms."
   name: Stock transfers
-- description: "Scan every medicine and batch of a packed delivery challan against\
-    \ the challan before it leaves. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT,\
-    \ OVER, UNEXPECTED. Quantities are decimal text with 3 decimals."
-  name: Dispatch checks
 - description: "The warnings and steps counter billing will show for restricted medicines,\
     \ from the pharmacy's own drug classification."
   name: Restricted medicine alerts
@@ -48,6 +44,9 @@ tags:
   name: Stock reallocation
 - description: "Public: what MENO aims for, what is in place and what is not yet."
   name: Accessibility statement
+- description: Which medicine goes in which case of a challan (packing slip per case)
+    and the delivery acknowledgement register.
+  name: Challan parcels
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
 - description: "How sales went: item-wise first."
@@ -844,7 +843,7 @@ paths:
   /api/v1/accounting/party-adjustments:
     get:
       description: Up to 200. Needs accounting.adjustment.view.
-      operationId: list_18
+      operationId: list_17
       parameters:
       - in: query
         name: kind
@@ -980,7 +979,7 @@ paths:
       - Party adjustments
   /api/v1/accounting/party-adjustments/{id}:
     get:
-      operationId: get_22
+      operationId: get_21
       parameters:
       - in: path
         name: id
@@ -2342,7 +2341,6 @@ paths:
           - SALES_INVOICE
           - SALES_ORDER
           - DELIVERY_CHALLAN
-          - DISPATCH_CHECK
           - BANK_ACCOUNT
           - LICENSE
           - SUBSCRIPTION
@@ -2594,7 +2592,6 @@ paths:
           - SALES_INVOICE
           - SALES_ORDER
           - DELIVERY_CHALLAN
-          - DISPATCH_CHECK
           - BANK_ACCOUNT
           - LICENSE
           - SUBSCRIPTION
@@ -4272,7 +4269,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_21
+      operationId: get_20
       parameters:
       - in: path
         name: id
@@ -6410,7 +6407,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to change the claim.
         Needs returns.customerclaim.view.
-      operationId: get_20
+      operationId: get_19
       parameters:
       - in: path
         name: id
@@ -8112,7 +8109,7 @@ paths:
         \ dashboard_landing). A widget without permission is left out; one without\
         \ data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and\
         \ stock figures cover only the branches the person may use."
-      operationId: get_19
+      operationId: get_18
       responses:
         "200":
           content:
@@ -8452,11 +8449,135 @@ paths:
       summary: What is left to pack on a sales order
       tags:
       - Delivery challans
+  /api/v1/delivery-challans/pod-report:
+    get:
+      description: "Needs sales.challan.view. Dispatched challans: AWAITING (not yet\
+        \ acknowledged, oldest first, days = days since dispatch) or DELIVERED (who\
+        \ received them and when, days = days taken). state AWAITING, DELIVERED or\
+        \ ALL (default); customerId and the challan date range narrow it. The summary\
+        \ counts every challan, not just the page."
+      operationId: podReport
+      parameters:
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PodPage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PodPage"
+          description: "SALES_POD_STATE_INVALID, SALES_POD_DATE_RANGE_INVALID"
+      summary: Delivery acknowledgement (POD) register
+      tags:
+      - Challan parcels
+  /api/v1/delivery-challans/tracking:
+    get:
+      description: "Needs sales.challan.view. stage PACKED (waiting to leave), DISPATCHED\
+        \ (in transit), DELIVERED, or OPEN (default: packed and in transit); lateOnly\
+        \ = only those open for lateAfterDays or more (configuration meno.sales.challan.late-after-days,\
+        \ default 3); q matches challan, order, customer or L.R. (2+ letters). Open\
+        \ ones come longest-waiting first. The summary counts every stage, not just\
+        \ the page."
+      operationId: trackShipments
+      parameters:
+      - in: query
+        name: stage
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: lateOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShipmentPage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShipmentPage"
+          description: "SALES_TRACK_STAGE_INVALID, SALES_TRACK_SEARCH_TOO_SHORT"
+      summary: "Shipment tracking: where every challan stands and for how long"
+      tags:
+      - Challan parcels
   /api/v1/delivery-challans/{id}:
     get:
       description: "ETag = the version; send it back in If-Match to dispatch, deliver\
         \ or cancel. Needs sales.challan.view."
-      operationId: get_18
+      operationId: get_17
       parameters:
       - in: path
         name: id
@@ -8748,118 +8869,11 @@ paths:
       summary: Add or correct the L.R. number of a dispatched challan
       tags:
       - Delivery challans
-  /api/v1/dispatch-checks:
+  /api/v1/delivery-challans/{id}/parcels:
     get:
-      description: Optional status filter (OPEN or COMPLETED). Needs sales.dispatch-check.view.
-      operationId: list_17
-      parameters:
-      - in: query
-        name: status
-        required: false
-        schema:
-          type: string
-          maxLength: 20
-          minLength: 0
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckPage"
-          description: The checks
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckPage"
-          description: SALES_DISPATCH_CHECK_STATUS_INVALID
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckPage"
-          description: COMMON_PERMISSION_DENIED
-      summary: "Dispatch checks, newest first"
-      tags:
-      - Dispatch checks
-  /api/v1/dispatch-checks/by-challan/{challanId}:
-    get:
-      description: 404 SALES_DISPATCH_CHECK_NOT_FOUND when nobody has started one.
-        Needs sales.dispatch-check.view.
-      operationId: byChallan
-      parameters:
-      - in: path
-        name: challanId
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: The check
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: SALES_DISPATCH_CHECK_NOT_FOUND
-      summary: The check of a delivery challan
-      tags:
-      - Dispatch checks
-    post:
-      description: "Opens the check; if one is already open it is returned, so several\
-        \ checkers share it. The challan must be PACKED and at a branch the person\
-        \ works at. Needs sales.dispatch-check.manage."
-      operationId: start
-      parameters:
-      - in: path
-        name: challanId
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: Started; Location and ETag set
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: SALES_CHALLAN_NOT_FOUND (also another tenant's challan)
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: "SALES_DISPATCH_CHECK_NOT_PACKED, SALES_DISPATCH_CHECK_BRANCH_INVALID"
-      summary: Start checking a packed challan
-      tags:
-      - Dispatch checks
-  /api/v1/dispatch-checks/{id}:
-    get:
-      description: ETag = the version; send it in If-Match to complete. Needs sales.dispatch-check.view.
-      operationId: get_17
+      description: Needs sales.challan.view. This is the data of the packing slip
+        per case. ETag = the challan version.
+      operationId: getChallanParcels
       parameters:
       - in: path
         name: id
@@ -8872,28 +8886,24 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: The check
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: COMMON_PERMISSION_DENIED
+                $ref: "#/components/schemas/ChallanParcels"
+          description: OK
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: SALES_DISPATCH_CHECK_NOT_FOUND (also another tenant's check)
-      summary: One check with its rows (expected vs scanned) and scans
+                $ref: "#/components/schemas/ChallanParcels"
+          description: SALES_CHALLAN_NOT_FOUND (also another tenant's challan)
+      summary: "The cases of a challan with what is in each, and what is not yet in\
+        \ a case"
       tags:
-      - Dispatch checks
-  /api/v1/dispatch-checks/{id}/complete:
-    post:
-      description: Only when every medicine matches the challan exactly. If-Match
-        = the version. Needs sales.dispatch-check.manage.
-      operationId: complete
+      - Challan parcels
+    put:
+      description: Needs sales.challan.manage. Replaces the earlier cases (1 to 999;
+        each holds at least one line; weight in kg optional; the pieces of a line
+        over all cases may not pass its quantity plus free quantity). Only while PACKED.
+        If-Match = the version; the challan's parcel count follows.
+      operationId: setChallanParcels
       parameters:
       - in: path
         name: id
@@ -8906,152 +8916,48 @@ paths:
         required: false
         schema:
           type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: Completed; ETag = the new version
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: SALES_DISPATCH_CHECK_NOT_FOUND
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: "COMMON_VERSION_CONFLICT, SALES_DISPATCH_CHECK_CLOSED"
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: SALES_DISPATCH_CHECK_MISMATCH
-        "428":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
-      summary: Complete the check
-      tags:
-      - Dispatch checks
-  /api/v1/dispatch-checks/{id}/scans:
-    post:
-      description: "The code is a barcode or the item code; the batch must be one\
-        \ the branch holds for that medicine; quantity defaults to 1. The reply says\
-        \ whether that medicine now MATCHes, is SHORT, OVER or UNEXPECTED. Needs sales.dispatch-check.manage."
-      operationId: scan
-      parameters:
-      - in: path
-        name: id
-        required: true
-        schema:
-          type: string
-          format: uuid
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DispatchCheckScanRequest"
+              $ref: "#/components/schemas/ChallanParcelsRequest"
         required: true
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DispatchCheckScanResult"
-          description: Saved; the check and the outcome
+                $ref: "#/components/schemas/ChallanParcels"
+          description: Set; ETag = the new version
         "400":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DispatchCheckScanResult"
-          description: "SALES_DISPATCH_CHECK_CODE_INVALID, SALES_DISPATCH_CHECK_BATCH_INVALID,\
-            \ SALES_ORDER_QTY_INVALID, field errors"
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckScanResult"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckScanResult"
-          description: "SALES_DISPATCH_CHECK_NOT_FOUND, SALES_DISPATCH_CHECK_ITEM_NOT_FOUND"
+                $ref: "#/components/schemas/ChallanParcels"
+          description: "SALES_PARCEL_COUNT_INVALID, SALES_PARCEL_EMPTY, SALES_PARCEL_LINE_INVALID,\
+            \ SALES_PARCEL_LINE_DUPLICATE, SALES_PARCEL_QTY_INVALID, SALES_PARCEL_WEIGHT_INVALID,\
+            \ SALES_PARCEL_NOTE_INVALID"
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DispatchCheckScanResult"
-          description: SALES_DISPATCH_CHECK_CLOSED
+                $ref: "#/components/schemas/ChallanParcels"
+          description: "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_PACKED"
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DispatchCheckScanResult"
-          description: SALES_DISPATCH_CHECK_BATCH_UNKNOWN
-      summary: Scan one medicine and batch
+                $ref: "#/components/schemas/ChallanParcels"
+          description: SALES_PARCEL_QTY_EXCEEDED
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanParcels"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set the cases of a packed challan
       tags:
-      - Dispatch checks
-  /api/v1/dispatch-checks/{id}/scans/{scanId}:
-    delete:
-      description: "Only while the check is open, by whoever scanned it or by a manager.\
-        \ Needs sales.dispatch-check.manage."
-      operationId: removeScan
-      parameters:
-      - in: path
-        name: id
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - in: path
-        name: scanId
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: Removed; the check
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: "COMMON_PERMISSION_DENIED, SALES_DISPATCH_CHECK_SCAN_NOT_YOURS"
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: "SALES_DISPATCH_CHECK_NOT_FOUND, SALES_DISPATCH_CHECK_SCAN_NOT_FOUND"
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DispatchCheckDetail"
-          description: SALES_DISPATCH_CHECK_CLOSED
-      summary: Remove a scan
-      tags:
-      - Dispatch checks
+      - Challan parcels
   /api/v1/doctors:
     get:
       description: "q (2+ characters) finds names, registration numbers, clinics and\
@@ -36583,6 +36489,101 @@ components:
           format: date
       required:
       - status
+    ChallanCase:
+      type: object
+      properties:
+        caseNo:
+          type: integer
+          format: int32
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanCaseLine"
+        note:
+          type: string
+        weightKg:
+          type: string
+    ChallanCaseInput:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanCaseLineInput"
+        note:
+          type: string
+        weightKg:
+          type: string
+    ChallanCaseLine:
+      type: object
+      properties:
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+    ChallanCaseLineInput:
+      type: object
+      properties:
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+    ChallanParcels:
+      type: object
+      properties:
+        cases:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanCase"
+        challanId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        orderNo:
+          type: string
+        parcels:
+          type: integer
+          format: int32
+        status:
+          type: string
+        unassigned:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanUnassigned"
+        version:
+          type: integer
+          format: int64
+    ChallanParcelsRequest:
+      type: object
+      properties:
+        cases:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanCaseInput"
+    ChallanUnassigned:
+      type: object
+      properties:
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
     ChangeList:
       type: object
       properties:
@@ -39697,10 +39698,6 @@ components:
         cancelledAt:
           type: string
           format: date-time
-        checkers:
-          type: array
-          items:
-            type: string
         customer:
           $ref: "#/components/schemas/DeliveryChallanCustomer"
         deliveredAt:
@@ -40397,150 +40394,6 @@ components:
           format: uuid
         userName:
           type: string
-    DispatchCheckDetail:
-      type: object
-      properties:
-        allMatch:
-          type: boolean
-        challanId:
-          type: string
-          format: uuid
-        challanNo:
-          type: string
-        challanStatus:
-          type: string
-        checkers:
-          type: array
-          items:
-            type: string
-        completedAt:
-          type: string
-          format: date-time
-        completedByName:
-          type: string
-        customerName:
-          type: string
-        id:
-          type: string
-          format: uuid
-        rows:
-          type: array
-          items:
-            $ref: "#/components/schemas/DispatchCheckRow"
-        scans:
-          type: array
-          items:
-            $ref: "#/components/schemas/DispatchCheckScan"
-        startedAt:
-          type: string
-          format: date-time
-        status:
-          type: string
-        version:
-          type: integer
-          format: int64
-    DispatchCheckPage:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/DispatchCheckSummary"
-    DispatchCheckRow:
-      type: object
-      properties:
-        expected:
-          type: string
-        itemCode:
-          type: string
-        itemId:
-          type: string
-          format: uuid
-        itemName:
-          type: string
-        outcome:
-          type: string
-        scanned:
-          type: string
-    DispatchCheckScan:
-      type: object
-      properties:
-        batchNo:
-          type: string
-        id:
-          type: string
-          format: uuid
-        itemCode:
-          type: string
-        itemId:
-          type: string
-          format: uuid
-        itemName:
-          type: string
-        qty:
-          type: string
-        scannedAt:
-          type: string
-          format: date-time
-        scannedBy:
-          type: string
-          format: uuid
-        scannedByName:
-          type: string
-    DispatchCheckScanRequest:
-      type: object
-      properties:
-        batchNo:
-          type: string
-          maxLength: 40
-          minLength: 0
-        code:
-          type: string
-          description: "Barcode or item code, as the scanner reads it"
-          maxLength: 48
-          minLength: 0
-        qty:
-          type: string
-          description: Decimal text; leave out for 1
-          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
-      required:
-      - batchNo
-      - code
-    DispatchCheckScanResult:
-      type: object
-      properties:
-        check:
-          $ref: "#/components/schemas/DispatchCheckDetail"
-        message:
-          type: string
-        outcome:
-          type: string
-        scan:
-          $ref: "#/components/schemas/DispatchCheckScan"
-    DispatchCheckSummary:
-      type: object
-      properties:
-        challanId:
-          type: string
-          format: uuid
-        challanNo:
-          type: string
-        completedAt:
-          type: string
-          format: date-time
-        customerName:
-          type: string
-        id:
-          type: string
-          format: uuid
-        startedAt:
-          type: string
-          format: date-time
-        status:
-          type: string
-        version:
-          type: integer
-          format: int64
     DistributorRate:
       type: object
       properties:
@@ -48756,6 +48609,66 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlatformTopBusiness"
+    PodPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PodRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/PodSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PodRow:
+      type: object
+      properties:
+        customerName:
+          type: string
+        days:
+          type: integer
+          format: int32
+        deliveredAt:
+          type: string
+          format: date-time
+        dispatchedAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lrNo:
+          type: string
+        receivedBy:
+          type: string
+        state:
+          type: string
+        transporterName:
+          type: string
+    PodSummary:
+      type: object
+      properties:
+        awaiting:
+          type: integer
+          format: int64
+        delivered:
+          type: integer
+          format: int64
     Policy:
       type: object
       properties:
@@ -54752,6 +54665,79 @@ components:
           items:
             $ref: "#/components/schemas/SettingGroup"
         version:
+          type: integer
+          format: int64
+    ShipmentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShipmentRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/ShipmentSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ShipmentRow:
+      type: object
+      properties:
+        customerName:
+          type: string
+        days:
+          type: integer
+          format: int32
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        late:
+          type: boolean
+        lrNo:
+          type: string
+        orderNo:
+          type: string
+        parcels:
+          type: integer
+          format: int32
+        since:
+          type: string
+          format: date-time
+        stage:
+          type: string
+        transporterName:
+          type: string
+        vehicleNo:
+          type: string
+    ShipmentSummary:
+      type: object
+      properties:
+        deliveredThisWeek:
+          type: integer
+          format: int64
+        inTransit:
+          type: integer
+          format: int64
+        late:
+          type: integer
+          format: int64
+        lateAfterDays:
+          type: integer
+          format: int32
+        packed:
           type: integer
           format: int64
     ShortBook:

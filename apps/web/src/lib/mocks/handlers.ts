@@ -9548,7 +9548,7 @@ const salesOrderHandlers = [
 // sessionStorage "meno.mock.challans" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409),
 // "conflict" (the next dispatch / lr / deliver / cancel answers 409, stale).
 type MockChallanLine = { lineNo: number; orderLineId: string; itemId: string; itemName: string; itemCode?: string; qty: string; freeQty: string };
-type MockChallan = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; orderId: string; orderNo: string; customerId: string; customerName: string; status: "PACKED" | "DISPATCHED" | "DELIVERED" | "CANCELLED"; parcels: number; notes?: string; transporterId?: string; transporterName?: string; vehicleNo?: string; lrNo?: string; lrDate?: string; packedAt: string; dispatchedAt?: string; deliveredAt?: string; receivedBy?: string; cancelledAt?: string; cancelReason?: string; lines: MockChallanLine[]; version: number };
+type MockChallan = { cases?: { weightKg?: string; note?: string; lines: { lineNo: number; qty: string }[] }[]; id: string; branchId: string; branchName: string; docNo: string; docDate: string; orderId: string; orderNo: string; customerId: string; customerName: string; status: "PACKED" | "DISPATCHED" | "DELIVERED" | "CANCELLED"; parcels: number; notes?: string; transporterId?: string; transporterName?: string; vehicleNo?: string; lrNo?: string; lrDate?: string; packedAt: string; dispatchedAt?: string; deliveredAt?: string; receivedBy?: string; cancelledAt?: string; cancelReason?: string; lines: MockChallanLine[]; version: number };
 type ChallanStore = { challans: MockChallan[]; counter: number; keys: Record<string, string> };
 const CHALLAN_KEY = "meno.mock-challans.v1";
 const CHALLAN_STATUSES = ["PACKED", "DISPATCHED", "DELIVERED", "CANCELLED"];
@@ -9693,6 +9693,21 @@ const dispatchCheckHandlers = [
   ),
 ];
 
+const parcelsReply = (c: MockChallan) => {
+  const room = new Map(c.lines.map((l) => [l.lineNo, d(l.qty).plus(l.freeQty)]));
+  const cases = (c.cases ?? []).map((cs, i) => ({
+    caseNo: i + 1,
+    weightKg: cs.weightKg ? fixed(d(cs.weightKg), 3) : undefined,
+    note: cs.note,
+    lines: cs.lines.map((l) => {
+      room.set(l.lineNo, (room.get(l.lineNo) ?? d(0)).minus(d(l.qty)));
+      const line = c.lines.find((x) => x.lineNo === l.lineNo);
+      return { lineNo: l.lineNo, itemCode: line?.itemCode, itemName: line?.itemName, qty: fixed(d(l.qty), 3) };
+    }),
+  }));
+  const unassigned = c.lines.filter((l) => (room.get(l.lineNo) ?? d(0)).gt(0)).map((l) => ({ lineNo: l.lineNo, itemCode: l.itemCode, itemName: l.itemName, qty: fixed(room.get(l.lineNo) ?? d(0), 3) }));
+  return HttpResponse.json({ challanId: c.id, docNo: c.docNo, docDate: c.docDate, status: c.status, customerName: c.customerName, orderNo: c.orderNo, parcels: c.parcels, version: c.version, cases, unassigned }, { headers: { ETag: `"${c.version}"` } });
+};
 const challanHandlers = [
   http.get(
     `${API}/delivery-challans/options`,
@@ -9730,6 +9745,73 @@ const challanHandlers = [
         .sort((a, b) => b.docNo.localeCompare(a.docNo))
         .map(challanSummary);
       return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans/tracking`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("sales.challan.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const stage = p.get("stage");
+      if (stage && !["OPEN", "PACKED", "DISPATCHED", "DELIVERED"].includes(stage)) return invalid("SALES_TRACK_STAGE_INVALID", "Stage must be PACKED, DISPATCHED, DELIVERED or OPEN.");
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_TRACK_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const live = challanStore(tenant).challans.filter((c) => c.status !== "CANCELLED");
+      const rows = live
+        .filter((c) => (!stage || stage === "OPEN" ? c.status === "PACKED" || c.status === "DISPATCHED" : c.status === stage) && (!q || `${c.docNo} ${c.orderNo} ${c.customerName} ${c.lrNo ?? ""}`.toLowerCase().includes(q)))
+        .map((c) => ({ id: c.id, docNo: c.docNo, docDate: c.docDate, orderNo: c.orderNo, customerName: c.customerName, stage: c.status, parcels: c.parcels, lrNo: c.lrNo, transporterName: c.transporterName, vehicleNo: c.vehicleNo, since: c.deliveredAt ?? c.dispatchedAt ?? new Date().toISOString(), days: 0, late: false }));
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { packed: live.filter((c) => c.status === "PACKED").length, inTransit: live.filter((c) => c.status === "DISPATCHED").length, late: 0, deliveredThisWeek: live.filter((c) => c.status === "DELIVERED").length, lateAfterDays: 3 } });
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans/pod-report`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("sales.challan.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const state = p.get("state");
+      if (state && !["AWAITING", "DELIVERED", "ALL"].includes(state)) return invalid("SALES_POD_STATE_INVALID", "State must be AWAITING, DELIVERED or ALL.");
+      const all = challanStore(tenant).challans.filter((c) => c.status === "DISPATCHED" || c.status === "DELIVERED");
+      const rows = all
+        .filter((c) => !state || state === "ALL" || (state === "AWAITING" ? c.status === "DISPATCHED" : c.status === "DELIVERED"))
+        .map((c) => ({ id: c.id, docNo: c.docNo, docDate: c.docDate, customerName: c.customerName, state: c.status === "DELIVERED" ? "DELIVERED" : "AWAITING", lrNo: c.lrNo, transporterName: c.transporterName, dispatchedAt: c.dispatchedAt, deliveredAt: c.deliveredAt, receivedBy: c.receivedBy, days: 0 }));
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { awaiting: all.filter((c) => c.status === "DISPATCHED").length, delivered: all.filter((c) => c.status === "DELIVERED").length } });
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans/:id/parcels`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.challan.view")) return denied();
+      const c = challanStore(tenant).challans.find((x) => x.id === params.id);
+      return c ? parcelsReply(c) : problem(404, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist.");
+    }),
+  ),
+  http.put(
+    `${API}/delivery-challans/:id/parcels`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (!permissionsOf(user).includes("sales.challan.manage")) return denied();
+      const store = challanStore(tenant);
+      const c = store.challans.find((x) => x.id === params.id);
+      if (!c) return problem(404, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist.");
+      const h = request.headers.get("If-Match");
+      if (h === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (Number(h.replace(/"/g, "")) !== c.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (c.status !== "PACKED") return problem(409, "SALES_CHALLAN_NOT_PACKED", "Cases can be set only while the challan is packed.");
+      const b = (await request.json()) as { cases?: NonNullable<MockChallan["cases"]> };
+      if (!b.cases?.length) return problem(400, "SALES_PARCEL_COUNT_INVALID", "Add 1 to 999 cases.", { field: "cases" });
+      const room = new Map(c.lines.map((l) => [l.lineNo, d(l.qty).plus(l.freeQty)]));
+      for (const [i, cs] of b.cases.entries()) {
+        if (!cs.lines?.length) return problem(400, "SALES_PARCEL_EMPTY", `Case ${i + 1} is empty. Put at least one medicine in it.`, { field: `cases[${i}].lines` });
+        for (const [j, l] of cs.lines.entries()) {
+          const left = room.get(l.lineNo);
+          if (left === undefined) return problem(400, "SALES_PARCEL_LINE_INVALID", "Choose a line of this challan.", { field: `cases[${i}].lines[${j}].lineNo` });
+          if (!SO_PATTERN_QTY.test(l.qty) || d(l.qty).lte(0)) return problem(400, "SALES_PARCEL_QTY_INVALID", "Enter a quantity above 0, up to 3 decimals.", { field: `cases[${i}].lines[${j}].qty` });
+          if (d(l.qty).gt(left)) return problem(422, "SALES_PARCEL_QTY_EXCEEDED", `Line ${l.lineNo} has only ${fixed(left, 3)} left to put in cases.`, { field: `cases[${i}].lines[${j}].qty` });
+          room.set(l.lineNo, left.minus(d(l.qty)));
+        }
+      }
+      const next: MockChallan = { ...c, cases: b.cases, parcels: b.cases.length, version: c.version + 1 };
+      saveChallanStore(tenant, { ...store, challans: store.challans.map((x) => (x.id === c.id ? next : x)) });
+      return parcelsReply(next);
     }),
   ),
   http.get(
