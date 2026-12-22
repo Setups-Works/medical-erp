@@ -80,7 +80,7 @@ Rules:
 | Wholesale | Distributor Orders | /wholesale/distributor-orders | B | MKT-03 |  |  |  |
 | Wholesale | Order Processing | /wholesale/orders/processing | W | WHS-02 |  |  | `sales.order.view` |
 | Wholesale | Retailer Orders | /wholesale/retailer-orders | W | WHS-01, WHS-10 |  |  | `sales.order.view` |
-| Wholesale | Bulk Billing | /wholesale/billing | W | WHS-03, WHS-06, WHS-07 |  | `G W` |  |
+| Wholesale | Bulk Billing | /wholesale/billing | W | WHS-03, WHS-06, WHS-07 |  | `G W` | `sales.invoice.create` |
 | Wholesale | Price Lists | /wholesale/price-lists | W | PRC-02, PRC-03 |  |  | `pricing.pricelist.view` |
 | Wholesale | Schemes & Offers | /wholesale/schemes | B | PRC-04, PRC-05, PRC-10, WHS-08 |  |  | `pricing.scheme.view` |
 | Wholesale | Credit Limits | /wholesale/credit | W | PTY-07, WHS-04 |  |  | `party.outstanding.view` |

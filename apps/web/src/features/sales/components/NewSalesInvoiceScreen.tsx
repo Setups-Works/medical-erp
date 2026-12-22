@@ -29,7 +29,8 @@ const SALE_TYPES = [
   { value: "WHOLESALE", label: "Wholesale" },
 ];
 
-export function NewSalesInvoiceScreen() {
+/** `wholesale` (WHS-03, /wholesale/billing): the same invoice form opened as a wholesale (B2B, A4) invoice. The buyer's and the seller's drug licence numbers are taken from the party and the branch and printed on the invoice. */
+export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boolean } = {}) {
   const router = useRouter();
   const permissions = usePermissions();
   const branches = useBranches(undefined, 0);
@@ -47,7 +48,7 @@ export function NewSalesInvoiceScreen() {
       partyId: "",
       branchId: "",
       pharmacistId: "",
-      saleType: "RETAIL",
+      saleType: wholesale ? "WHOLESALE" : "RETAIL",
       paymentMode: "",
       printTemplate: "A4",
       compositionScheme: false,
@@ -111,7 +112,7 @@ export function NewSalesInvoiceScreen() {
   if (!permissions.isPending && !canCreate) {
     return (
       <div className="flex flex-col gap-4" data-testid="new-invoice-denied">
-        <PageHeader eyebrow="Sales" title="New sales invoice" description="Create and post a sales invoice." />
+        <PageHeader eyebrow={wholesale ? "Wholesale" : "Sales"} title={wholesale ? "Bulk billing" : "New sales invoice"} description="Create and post a sales invoice." />
         <Callout tone="warning">You don&rsquo;t have permission to create sales invoices.</Callout>
       </div>
     );
@@ -147,7 +148,7 @@ export function NewSalesInvoiceScreen() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5" data-testid="new-invoice">
-      <PageHeader eyebrow="Sales" title="New sales invoice" description="Create a retail or wholesale invoice, post it and print in the selected format." />
+      <PageHeader eyebrow={wholesale ? "Wholesale" : "Sales"} title={wholesale ? "Bulk billing" : "New sales invoice"} description={wholesale ? "Make a wholesale GST tax invoice for a retailer, post it and print it on A4 with both drug licence numbers." : "Create a retail or wholesale invoice, post it and print in the selected format."} />
       {formError && <Callout tone="critical">{formError}</Callout>}
 
       <Card className="grid gap-4 sm:grid-cols-2">
