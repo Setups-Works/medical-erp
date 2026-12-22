@@ -24,6 +24,24 @@ test.describe("the books", () => {
     await expect(page.getByTestId("entries-table")).toContainText("Purchase PI/26-27/00001");
   });
 
+  test("the cash book, bank book and day book show the period's entries and open their vouchers", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/finance/ledger/");
+    await page.getByRole("radio", { name: "Cash book" }).click();
+    await expect(page.getByTestId("book-summary")).toContainText("closing");
+    await expect(page.getByTestId("book-entries")).toContainText("1,000.00");
+    await page.getByTestId("book-open").first().click();
+    await expect(page.getByTestId("voucher-sheet")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("radio", { name: "Bank book" }).click();
+    await expect(page.getByText("Nothing was received or paid in this period.")).toBeVisible();
+    await page.getByRole("radio", { name: "Day book" }).click();
+    await expect(page.getByTestId("day-summary")).toContainText("2 vouchers");
+    await expect(page.getByTestId("day-entries")).toContainText("Rent");
+    await page.getByRole("radio", { name: "Ledger statement" }).click();
+    await expect(page.getByTestId("general-ledger")).toBeVisible();
+  });
+
   test("a ledger entry opens its voucher with every line and the document that made it", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/finance/ledger/?code=PURCHASE");

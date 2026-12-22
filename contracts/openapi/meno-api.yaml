@@ -115,9 +115,6 @@ tags:
   name: Supplier prices
 - description: "Enter, post and reverse a purchase invoice."
   name: Purchase entry
-- description: "Device sync, failed jobs, e-invoice and e-way queues, licence and\
-    \ backups of the signed-in business."
-  name: Tenant health
 - description: "Shops and warehouses: name, code, address, contact and their own licences."
   name: Branches
 - description: Verify a GSTIN and fetch its registration details.
@@ -144,6 +141,9 @@ tags:
   name: Drug schedules
 - description: "Posted purchase rates by medicine, supplier and time."
   name: Purchase price analysis
+- description: "Cheque books per bank account, their numbered leaves, print layouts\
+    \ and the issued-cheque register."
+  name: Cheque management
 - description: "Value of the stock as on a date, by branch or by medicine."
   name: Stock valuation
 - description: Money headline numbers for the owner and the accountant.
@@ -499,6 +499,8 @@ tags:
   name: Stock counts
 - description: Link a supplier and a customer that are the same business.
   name: Party role links
+- description: "Cash book, bank book and day book."
+  name: Books of account
 - description: "Bills the counter sets aside while a customer fetches something. A\
     \ held bill reserves no stock and works out no price or tax: its lines are kept\
     \ exactly as the POS sent them. It is read-only; discarding is soft. Status: HELD,\
@@ -515,6 +517,77 @@ tags:
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
 paths:
+  /api/v1/accounting/bank-book:
+    get:
+      description: Needs accounting.books.view. Ledgers under the Bank accounts group.
+        Same period rules as the cash book.
+      operationId: getBankBook
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoneyBook"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoneyBook"
+          description: ACCOUNTING_RANGE_INVALID
+      summary: "The bank book: every bank ledger's receipts and payments with a running\
+        \ balance"
+      tags:
+      - Books of account
+  /api/v1/accounting/cash-book:
+    get:
+      description: "Needs accounting.books.view. Ledgers under the Cash-in-hand group.\
+        \ From defaults to the first of the month of To, To to today; at most ten\
+        \ years; up to 2000 entries (truncated says when more were left out)."
+      operationId: getCashBook
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoneyBook"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoneyBook"
+          description: ACCOUNTING_RANGE_INVALID
+      summary: "The cash book: every cash ledger's receipts and payments with a running\
+        \ balance"
+      tags:
+      - Books of account
   /api/v1/accounting/cash-entries:
     get:
       operationId: listCashEntries
@@ -617,6 +690,63 @@ paths:
       summary: The ledger groups and ledgers
       tags:
       - Books
+  /api/v1/accounting/day-book:
+    get:
+      description: Needs accounting.books.view. Oldest first; type narrows to one
+        voucher type; `types` lists the types the business has; totalAmount is the
+        sum of the filtered vouchers.
+      operationId: getDayBook
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayBookPage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayBookPage"
+          description: "ACCOUNTING_RANGE_INVALID, ACCOUNTING_VOUCHER_TYPE_INVALID"
+      summary: "The day book: every voucher in a period"
+      tags:
+      - Books of account
   /api/v1/accounting/ledger-groups:
     post:
       operationId: addGroup
@@ -1308,26 +1438,6 @@ paths:
       summary: "Filter lists: the tenant's people and the areas of the product"
       tags:
       - Activity
-  /api/v1/admin/health:
-    get:
-      description: Needs tenancy.health.view. Read only; nothing here changes data.
-      operationId: health
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TenantHealthReport"
-          description: "One check per area, worst status first in 'overall'"
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TenantHealthReport"
-          description: Missing tenancy.health.view
-      summary: The health of the business
-      tags:
-      - Tenant health
   /api/v1/admin/permissions:
     get:
       operationId: permissionCatalogue
@@ -2513,6 +2623,7 @@ paths:
           - DISPATCH_CHECK
           - GRN_CHECK
           - BANK_ACCOUNT
+          - CHEQUE
           - LICENSE
           - SUBSCRIPTION
           - SUPPLIER_PAYMENT
@@ -2770,6 +2881,7 @@ paths:
           - DISPATCH_CHECK
           - GRN_CHECK
           - BANK_ACCOUNT
+          - CHEQUE
           - LICENSE
           - SUBSCRIPTION
           - SUPPLIER_PAYMENT
@@ -4650,6 +4762,395 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/cheque-books:
+    get:
+      description: "Needs payment.cheque.view. status ACTIVE, CLOSED or ALL (default)."
+      operationId: listChequeBooks
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChequeBook"
+          description: OK
+      summary: Cheque books with the leaves left in each
+      tags:
+      - Cheque management
+    post:
+      description: Needs payment.cheque.manage. 1 to meno.payment.cheque.max-leaves
+        (200) leaves; the numbers may not overlap another book of the same account.
+        400 CHEQUE_BOOK_BANK_REQUIRED / BANK_INVALID / FORMAT_INVALID / RANGE_INVALID;
+        409 CHEQUE_BOOK_RANGE_TAKEN.
+      operationId: addChequeBook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChequeBookRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeBookDetail"
+          description: OK
+      summary: Add a cheque book (a run of leaf numbers) for a bank account
+      tags:
+      - Cheque management
+  /api/v1/cheque-books/{id}:
+    get:
+      description: Needs payment.cheque.view. ETag = the version.
+      operationId: getChequeBook
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeBookDetail"
+          description: OK
+      summary: "One cheque book with every leaf, its print layout"
+      tags:
+      - Cheque management
+  /api/v1/cheque-books/{id}/close:
+    post:
+      description: Needs payment.cheque.manage. If-Match = the version. A closed book
+        issues no more leaves; nothing is deleted.
+      operationId: closeChequeBook
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeBookDetail"
+          description: OK
+      summary: Close a cheque book
+      tags:
+      - Cheque management
+  /api/v1/cheque-books/{id}/issue:
+    post:
+      description: "Needs payment.cheque.manage. Idempotency-Key: repeating with the\
+        \ same key returns the same cheque (200). Payee up to 100 characters; amount\
+        \ above 0, 2 decimals; date today up to 365 days ahead; an optional supplier\
+        \ payment it settles (one cheque per payment). 409 CHEQUE_BOOK_FULL / CHEQUE_BOOK_CLOSED\
+        \ / CHEQUE_PAYMENT_LINKED; 422 CHEQUE_LEAF_UNAVAILABLE."
+      operationId: issueCheque
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChequeIssueRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeLeaf"
+          description: OK
+      summary: Write a cheque on the next unused leaf (or the named one)
+      tags:
+      - Cheque management
+  /api/v1/cheque-formats:
+    get:
+      description: Needs payment.cheque.view. A person with payment.cheque.manage
+        gets the platform's starting layouts as their own on the first call.
+      operationId: listChequeFormats
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChequeFormat"
+          description: OK
+      summary: The business's cheque print layouts
+      tags:
+      - Cheque management
+    post:
+      description: "Needs payment.cheque.manage. 400 CHEQUE_FORMAT_NAME_INVALID, CHEQUE_FORMAT_SIZE_INVALID,\
+        \ CHEQUE_FORMAT_DATE_INVALID; 409 CHEQUE_FORMAT_NAME_TAKEN."
+      operationId: addChequeFormat
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChequeFormatRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeFormat"
+          description: OK
+      summary: Add a cheque print layout (measures in mm)
+      tags:
+      - Cheque management
+  /api/v1/cheque-formats/{id}:
+    put:
+      description: Needs payment.cheque.manage. If-Match = the version.
+      operationId: updateChequeFormat
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChequeFormatRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeFormat"
+          description: OK
+      summary: Change a layout or switch it off
+      tags:
+      - Cheque management
+  /api/v1/cheque-leaves/{id}/cancel:
+    post:
+      description: Needs payment.cheque.manage. If-Match = the version. The leaf keeps
+        its number; it is never reused.
+      operationId: cancelCheque
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChequeReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeLeaf"
+          description: OK
+      summary: "Cancel an issued cheque, with a reason"
+      tags:
+      - Cheque management
+  /api/v1/cheque-leaves/{id}/clear:
+    post:
+      description: Needs payment.cheque.manage. If-Match = the version. 409 CHEQUE_LEAF_STATE.
+      operationId: clearCheque
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeLeaf"
+          description: OK
+      summary: Mark an issued cheque cleared
+      tags:
+      - Cheque management
+  /api/v1/cheque-leaves/{id}/print:
+    get:
+      description: Needs payment.cheque.view. Only an issued or cleared cheque.
+      operationId: getChequePrint
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequePrint"
+          description: OK
+      summary: "What a cheque leaf needs to be printed: the cheque, the layout and\
+        \ the account holder"
+      tags:
+      - Cheque management
+  /api/v1/cheque-leaves/{id}/void:
+    post:
+      description: Needs payment.cheque.manage. If-Match = the version.
+      operationId: voidChequeLeaf
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChequeReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeLeaf"
+          description: OK
+      summary: "Void an unused leaf (spoiled or lost), with a reason"
+      tags:
+      - Cheque management
+  /api/v1/cheque-options:
+    get:
+      description: Needs payment.cheque.view.
+      operationId: getChequeOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeOptions"
+          description: OK
+      summary: Limits and choices for cheque forms
+      tags:
+      - Cheque management
+  /api/v1/cheques:
+    get:
+      description: "Needs payment.cheque.view. Every leaf that is not unused (issued,\
+        \ cleared, cancelled, void), newest cheque date first; status ISSUED, CLEARED,\
+        \ CANCELLED, VOID or ALL; bookId; q matches payee, number or note (2+ letters);\
+        \ date range on the cheque date. The counts and the outstanding amount (issued,\
+        \ not yet cleared) cover every cheque, not just the page."
+      operationId: chequeRegister
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: bookId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeRegister"
+          description: OK
+      summary: The issued-cheque register
+      tags:
+      - Cheque management
   /api/v1/cold-chain-items:
     get:
       description: By storage condition then name. q searches name and code; storageConditionId
@@ -39029,6 +39530,274 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StepStatus"
+    ChequeBook:
+      type: object
+      properties:
+        accountLast4:
+          type: string
+        bankAccountId:
+          type: string
+          format: uuid
+        bankName:
+          type: string
+        cancelled:
+          type: integer
+          format: int64
+        cleared:
+          type: integer
+          format: int64
+        formatId:
+          type: string
+          format: uuid
+        formatName:
+          type: string
+        fromNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        issued:
+          type: integer
+          format: int64
+        leaves:
+          type: integer
+          format: int32
+        nextLeaf:
+          type: string
+        status:
+          type: string
+        toNo:
+          type: string
+        unused:
+          type: integer
+          format: int64
+        version:
+          type: integer
+          format: int64
+        voided:
+          type: integer
+          format: int64
+    ChequeBookDetail:
+      type: object
+      properties:
+        book:
+          $ref: "#/components/schemas/ChequeBook"
+        format:
+          $ref: "#/components/schemas/ChequeFormat"
+        leaves:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChequeLeaf"
+    ChequeBookRequest:
+      type: object
+      properties:
+        bankAccountId:
+          type: string
+          format: uuid
+        formatId:
+          type: string
+          format: uuid
+        fromNo:
+          type: integer
+          format: int32
+        toNo:
+          type: integer
+          format: int32
+    ChequeFormat:
+      type: object
+      properties:
+        active:
+          type: boolean
+        amountX:
+          type: string
+        amountY:
+          type: string
+        crossingX:
+          type: string
+        crossingY:
+          type: string
+        dateFormat:
+          type: string
+        dateX:
+          type: string
+        dateY:
+          type: string
+        heightMm:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        payeeX:
+          type: string
+        payeeY:
+          type: string
+        version:
+          type: integer
+          format: int64
+        widthMm:
+          type: string
+        wordsX:
+          type: string
+        wordsY:
+          type: string
+    ChequeFormatRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        amountX:
+          type: string
+        amountY:
+          type: string
+        crossingX:
+          type: string
+        crossingY:
+          type: string
+        dateFormat:
+          type: string
+        dateX:
+          type: string
+        dateY:
+          type: string
+        heightMm:
+          type: string
+        name:
+          type: string
+        payeeX:
+          type: string
+        payeeY:
+          type: string
+        widthMm:
+          type: string
+        wordsX:
+          type: string
+        wordsY:
+          type: string
+    ChequeIssueRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        leafNo:
+          type: integer
+          format: int32
+        memo:
+          type: string
+        payee:
+          type: string
+        supplierPaymentId:
+          type: string
+          format: uuid
+    ChequeLeaf:
+      type: object
+      properties:
+        accountLast4:
+          type: string
+        amount:
+          type: string
+        bankName:
+          type: string
+        bookId:
+          type: string
+          format: uuid
+        chequeDate:
+          type: string
+          format: date
+        clearedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        issuedAt:
+          type: string
+          format: date-time
+        memo:
+          type: string
+        number:
+          type: string
+        payee:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        supplierPaymentId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+    ChequeOptions:
+      type: object
+      properties:
+        dateFormats:
+          type: array
+          items:
+            type: string
+        maxAmount:
+          type: string
+        maxLeaves:
+          type: integer
+          format: int32
+        maxPostDatedDays:
+          type: integer
+          format: int32
+        payeeMax:
+          type: integer
+          format: int32
+        reasonMax:
+          type: integer
+          format: int32
+    ChequePrint:
+      type: object
+      properties:
+        format:
+          $ref: "#/components/schemas/ChequeFormat"
+        holderName:
+          type: string
+        leaf:
+          $ref: "#/components/schemas/ChequeLeaf"
+    ChequeReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    ChequeRegister:
+      type: object
+      properties:
+        cancelled:
+          type: integer
+          format: int64
+        cleared:
+          type: integer
+          format: int64
+        issued:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChequeLeaf"
+        outstandingAmount:
+          type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     Choice:
       type: object
       properties:
@@ -42179,6 +42948,57 @@ components:
           minLength: 0
       required:
       - path
+    DayBookPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayBookRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalAmount:
+          type: string
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        types:
+          type: array
+          items:
+            type: string
+    DayBookRow:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        narration:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+        total:
+          type: string
+        voucherType:
+          type: string
     DebitNoteDetail:
       type: object
       properties:
@@ -45434,54 +46254,6 @@ components:
         version:
           type: integer
           format: int64
-    HealthCheckView:
-      type: object
-      properties:
-        code:
-          type: string
-        count:
-          type: integer
-          format: int64
-        detail:
-          type: string
-        fix:
-          $ref: "#/components/schemas/HealthFix"
-        hint:
-          type: string
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/HealthItem"
-        oldestAt:
-          type: string
-          format: date-time
-        status:
-          type: string
-          enum:
-          - OK
-          - WARNING
-          - CRITICAL
-          - NOT_APPLICABLE
-          - UNKNOWN
-        title:
-          type: string
-    HealthFix:
-      type: object
-      properties:
-        label:
-          type: string
-        path:
-          type: string
-    HealthItem:
-      type: object
-      properties:
-        label:
-          type: string
-        note:
-          type: string
-        since:
-          type: string
-          format: date-time
     HealthRequest:
       type: object
       properties:
@@ -48782,6 +49554,66 @@ components:
         mergedId:
           type: string
           format: uuid
+    MoneyBook:
+      type: object
+      properties:
+        closing:
+          $ref: "#/components/schemas/Balance"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/MoneyBookEntry"
+        from:
+          type: string
+          format: date
+        kind:
+          type: string
+        ledgers:
+          type: array
+          items:
+            type: string
+        opening:
+          $ref: "#/components/schemas/Balance"
+        to:
+          type: string
+          format: date
+        totalPayments:
+          type: string
+        totalReceipts:
+          type: string
+        truncated:
+          type: boolean
+    MoneyBookEntry:
+      type: object
+      properties:
+        counterCount:
+          type: integer
+          format: int32
+        counterName:
+          type: string
+        date:
+          type: string
+          format: date
+        ledgerName:
+          type: string
+        narration:
+          type: string
+        payment:
+          type: string
+        receipt:
+          type: string
+        running:
+          $ref: "#/components/schemas/Balance"
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+        voucherId:
+          type: string
+          format: uuid
+        voucherType:
+          type: string
     MovementEntry:
       type: object
       properties:
@@ -61672,24 +62504,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TemplateView"
-    TenantHealthReport:
-      type: object
-      properties:
-        checkedAt:
-          type: string
-          format: date-time
-        checks:
-          type: array
-          items:
-            $ref: "#/components/schemas/HealthCheckView"
-        overall:
-          type: string
-          enum:
-          - OK
-          - WARNING
-          - CRITICAL
-          - NOT_APPLICABLE
-          - UNKNOWN
     TenantList:
       type: object
       properties:

@@ -112,6 +112,7 @@ public enum AuditEntity {
     DISPATCH_CHECK("Dispatch check"),
     GRN_CHECK("GRN check-in"),
     BANK_ACCOUNT("Bank account"),
+    CHEQUE("Cheque"),
     LICENSE("License"),
     SUBSCRIPTION("Subscription"),
     SUPPLIER_PAYMENT("Supplier payment"),
