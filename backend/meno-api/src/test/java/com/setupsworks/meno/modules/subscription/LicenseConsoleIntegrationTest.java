@@ -1,0 +1,100 @@
+package com.setupsworks.meno.modules.subscription;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.UUID;
+
+import com.jayway.jsonpath.JsonPath;
+import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
+import com.setupsworks.meno.support.TestcontainersConfiguration;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/** License console (LIC-02, LIC-08): issue once, activate, change with a reason, and keep tenants and staff apart. */
+@Testcontainers(disabledWithoutDocker = true)
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "meno.security.jwt.allow-ephemeral-key=true",
+        "meno.auth.refresh-cookie-secure=false",
+        "meno.signup.terms-version=console-terms",
+        "meno.rate-limit.enabled=false",
+        // 32 bytes of 0x2a, base64: a test pepper, not a real one.
+        "meno.subscription.license.key-pepper=KioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKio=",
+        "meno.platform.bootstrap.email=console@platform.test",
+        "meno.platform.bootstrap.full-name=Test Admin",
+        "meno.platform.bootstrap.password=platform-pass-123"
+})
+@AutoConfigureMockMvc
+class LicenseConsoleIntegrationTest {
+
+    private static final String URL = "/api/v1/platform/licenses";
+    private static final String PLAN = """
+            {"code":"SUB_TEST_PLAN","name":"Test plan","edition":"RETAIL","maxUsers":2,"maxBranches":1,
+             "features":[],"durationMonths":12,"graceDays":15,"listPrice":"1000","active":true,"validFrom":"2020-01-01"}""";
+
+    @Autowired
+    MockMvc mvc;
+
+    @Test
+    void staffIssueAKeyOnceAndManageTheLicenceItActivates() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "consola", "console-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "consolb", "console-terms");
+        String staff = "Bearer " + JsonPath.read(send(MockMvcRequestBuilders.post("/api/v1/platform/auth/login"), null,
+                "{\"email\":\"console@platform.test\",\"password\":\"platform-pass-123\"}")
+                .andReturn().getResponse().getContentAsString(), "$.accessToken");
+        String planId = JsonPath.read(send(MockMvcRequestBuilders.post("/api/v1/platform/plans"), staff, PLAN)
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        String body = "{\"buyerName\":\"Ravi Medicals\",\"buyerEmail\":\"ravi@buyer.test\",\"planId\":\"" + planId + "\"}";
+        UUID replay = UUID.randomUUID();
+        String issued = send(MockMvcRequestBuilders.post(URL).header("Idempotency-Key", replay), staff, body)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String key = JsonPath.read(issued, "$.key");
+        String id = JsonPath.read(issued, "$.licence.id");
+        send(MockMvcRequestBuilders.post(URL).header("Idempotency-Key", replay), staff, body)
+                .andExpect(jsonPath("$.licence.id").value(id)).andExpect(jsonPath("$.key").doesNotExist());
+
+        send(MockMvcRequestBuilders.post("/api/v1/license/activate"), a.bearer(), "{\"licenseKey\":\"" + key + "\"}")
+                .andExpect(status().isOk());
+        send(MockMvcRequestBuilders.get(URL + "/" + id), staff, null).andExpect(jsonPath("$.licence.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.events.length()").value(2));
+
+        String reason = "{\"reason\":\"Payment dispute\"}";
+        send(MockMvcRequestBuilders.post(URL + "/" + id + "/suspend").header("If-Match", "\"0\""), staff, reason)
+                .andExpect(status().isConflict());
+        send(MockMvcRequestBuilders.post(URL + "/" + id + "/suspend").header("If-Match", "\"1\""), staff, reason)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.licence.status").value("SUSPENDED"));
+        send(MockMvcRequestBuilders.post(URL + "/" + id + "/transfer").header("If-Match", "\"2\""), staff,
+                "{\"tenantId\":\"" + b.tenantId() + "\",\"reason\":\"Sold the shop\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.licence.tenantId").value(b.tenantId().toString()));
+
+        // A business's token never reaches the staff endpoints.
+        for (String token : new String[] { a.bearer(), b.bearer() }) {
+            send(MockMvcRequestBuilders.get(URL), token, null).andExpect(status().is4xxClientError());
+            send(MockMvcRequestBuilders.get(URL + "/" + id), token, null).andExpect(status().is4xxClientError());
+        }
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String authorization, String json)
+            throws Exception {
+        if (authorization != null) {
+            request.header("Authorization", authorization);
+        }
+        if (json != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(json);
+        }
+        return mvc.perform(request);
+    }
+}

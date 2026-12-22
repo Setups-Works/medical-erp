@@ -187,3 +187,7 @@ Built: `/reports/exceptions` (RPT-18) and `/reports/groups` (RPT-22), with CSV d
 ## Payment behaviour and Reorder report pages (Hub #1526 / #1527, #1528 / #1529)
 
 Built: `/reports/payment-behaviour` (RPT-19) and `/reports/reorder` (PUR-11), with CSV download. The wholesale manager role does not exist yet, so only the owner and accountant hold the payment behaviour permission. Tests are written but were not run before merge (owner asked for no local verification).
+
+## License console page (Hub #1558 / #1559)
+
+Built: `/platform/licenses` (LIC-02 issue, LIC-08 list, detail and changes). Staff need `MENO_LICENSE_KEY_PEPPER` set on the server to issue keys. Not built: license sale invoices (LIC-11, P6). Tests are written but were not run before merge.

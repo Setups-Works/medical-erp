@@ -60,3 +60,8 @@ The catalogue also carries `usage` (users, branches, devices, bills this month f
 
 ## Tenant health probe (PLT-40, Hub BE #1504)
 - `LicenceHealthProbe` answers the LICENCE check of the tenant health page (`platform::api` `TenantHealthProbe`) from `tenant_subscription`: warn days before the end, grace days after it. Read only; expiry is still not enforced (LIC-06).
+
+## Built: license console (LIC-02, LIC-08, `/platform/licenses`)
+- `GET|POST /api/v1/platform/licenses`, `GET …/{id}`, `POST …/{id}/extend|change-plan|suspend|resume|revoke|reissue-key|transfer` (`platform.license.view|manage`). Issue needs `Idempotency-Key`; the full key is in that answer (and the optional email) only. Every change needs a reason and If-Match, writes `license_event` (insert-only) and `platform_change`, and passes the SEC-06 gate (`LICENSE_CHANGE|REVOKE|TRANSFER`). 2FA follows the platform's hardware-key switches.
+- An activated licence's `tenant_subscription` follows it; a transfer ends the old business's plan today. Suspending or revoking does not yet restrict the business (restricted mode, LIC-06, not built).
+- Not built: license sale invoices (LIC-11, P6: needs platform billing ADM-10 and confirmed GST rules), a PDF of the key, the signed certificate (LIC-04).

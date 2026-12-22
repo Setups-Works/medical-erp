@@ -37,6 +37,7 @@ import { platformHandlers } from "./platform";
 import { platformPrivilegedHandlers } from "./platformPrivileged";
 import { platformCustomerHandlers } from "./platformCustomers";
 import { platformPlanHandlers } from "./platformPlans";
+import { platformLicenseHandlers } from "./platformLicenses";
 import { platformReleaseHandlers } from "./platformReleases";
 import { platformSecurityHandlers } from "./platformSecurity";
 
@@ -14814,6 +14815,7 @@ export const builtHandlers = [
   ...booksHandlers,
   ...reorderHandlers,
   ...platformPrivilegedHandlers,
+  ...platformLicenseHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,
