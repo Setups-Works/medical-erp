@@ -26,7 +26,7 @@ export const SHORTCUTS: readonly ShortcutSpec[] = [
   {"id":"nav.goto.c","group":"goto","keys":"G C","action":"Customers","route":"/masters/customers","live":true},
   {"id":"nav.goto.v","group":"goto","keys":"G V","action":"Suppliers (vendors)","route":"/masters/suppliers","live":true},
   {"id":"nav.goto.d","group":"goto","keys":"G D","action":"Doctors","route":"/masters/doctors","live":true},
-  {"id":"nav.goto.a","group":"goto","keys":"G A","action":"Ledger groups","route":"/finance/account-groups","live":false},
+  {"id":"nav.goto.a","group":"goto","keys":"G A","action":"Ledger groups","route":"/finance/account-groups","live":true},
   {"id":"nav.goto.l","group":"goto","keys":"G L","action":"Ledgers (chart of accounts)","route":"/finance/accounts","live":true},
   {"id":"nav.goto.b","group":"goto","keys":"G B","action":"Cash & bank","route":"/finance/cash-book","live":false},
   {"id":"nav.goto.j","group":"goto","keys":"G J","action":"Journal entries","route":"/finance/journal","live":false},

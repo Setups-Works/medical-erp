@@ -400,6 +400,7 @@ export type LedgerRequest = S["LedgerRequest"];
 export type LedgerView = S["LedgerView"];
 export type LedgerBook = S["LedgerBook"];
 export type VoucherView = S["VoucherView"];
+export type LedgerGroup = S["GroupView"];
 export type TrialRow = S["TrialRow"];
 export type RateContractRequest = S["ContractRequest"];
 export type RateContractView = S["ContractView"];

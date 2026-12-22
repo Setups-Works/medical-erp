@@ -73,7 +73,7 @@ Rules:
 | Masters | Customer Groups | /masters/customer-groups | B | PTY-12 | Party masters |  | `party.group.view` |
 | Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` | `compliance.doctor.view` |
 | Masters | Salesmen | /masters/salesmen | W | DOC-04, WHS-09 | Party masters |  | `sales.master.view` |
-| Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` |  |
+| Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` | `accounting.books.view` |
 | Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` | `accounting.books.view` |
 | Masters | Posting Rules | /finance/posting-rules | B | ACX-17 | Accounts masters |  |  |
 | Masters | TDS / TCS Sections | /finance/tds-sections | B | ACX-06 | Accounts masters |  |  |

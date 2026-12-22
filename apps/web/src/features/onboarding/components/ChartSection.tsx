@@ -10,7 +10,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useAddGroup, useAddGroupLedger, useChart, useRenameAccount, useSetOpening } from "../booksQueries";
 
-type Target =
+export type Target =
   | { do: "rename"; kind: "ledger" | "group"; id: string; name: string }
   | { do: "add-group" | "add-ledger"; id: string; name: string; nature: string }
   | { do: "opening"; id: string; name: string; amount: string; side: "DR" | "CR" | "" };
@@ -109,7 +109,7 @@ export function ChartSection({ title = "Chart of accounts" }: { title?: string }
   );
 }
 
-function NameForm({ target, onDone }: { target: Exclude<Target, { do: "opening" }>; onDone: () => void }) {
+export function NameForm({ target, onDone }: { target: Exclude<Target, { do: "opening" }>; onDone: () => void }) {
   const rename = useRenameAccount();
   const addGroup = useAddGroup();
   const addLedger = useAddGroupLedger();
