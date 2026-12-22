@@ -2,28 +2,28 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Callout, Field, Input, ListPage, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@meno/ui";
+import { Badge, Button, Callout, Field, Input, ListPage, Skeleton, Table, TBody, Td, Th, THead, Tabs, TabsContent, TabsList, TabsTrigger, Tr, formatDate } from "@meno/ui";
 import { useChallans } from "@/features/delivery-challans/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useChallanCheck, useCompleteCheck, useRemoveScan, useScan, useStartCheck } from "../queries";
 import { checkErrorMessage, outcomeView } from "../utils";
+import { GrnCheckPanel } from "./GrnCheckPanel";
 
 /**
  * Dispatch checking (/wholesale/dispatch/check, WHS-19): pick a packed delivery challan, scan every medicine and batch
  * (a barcode scanner types the code and presses Enter), and see at once what matches, what is short and what is extra.
  * Several checkers can work in the same check on their own phones or PCs; the screen reloads every few seconds. The check
  * can be completed only when everything matches, and the checkers' names go on the packing slip. Needs
- * sales.dispatch-check.view; scanning needs sales.dispatch-check.manage.
+ * sales.dispatch-check.view; scanning needs sales.dispatch-check.manage. The "Goods received" tab is the same scan for
+ * goods coming in, with a rack per scan (purchase.grn-check.view / .manage).
  */
 export function DispatchCheckScreen() {
   const permissions = usePermissions();
-  const canView = permissions.has("sales.dispatch-check.view") && permissions.has("sales.challan.view");
-  const canManage = permissions.has("sales.dispatch-check.manage");
-  const packed = useChallans({ status: "PACKED" }, 0, canView || permissions.isPending);
-  const [challanId, setChallanId] = useState<string | null>(null);
-  const header = { eyebrow: "Wholesale", title: "Dispatch checking", description: "Scan every medicine and batch of a packed parcel against its challan before it leaves." };
+  const canDispatch = permissions.has("sales.dispatch-check.view") && permissions.has("sales.challan.view");
+  const canGoods = permissions.has("purchase.grn-check.view") && permissions.has("purchase.grn.view");
+  const header = { eyebrow: "Wholesale", title: "Dispatch checking", description: "Scan every medicine and batch of a packed parcel against its challan before it leaves, and goods coming in against their note." };
 
-  if (!permissions.isPending && !permissions.isError && !canView) {
+  if (!permissions.isPending && !permissions.isError && !canDispatch && !canGoods) {
     return (
       <ListPage {...header}>
         <div data-testid="dchk-denied">
@@ -32,44 +32,69 @@ export function DispatchCheckScreen() {
       </ListPage>
     );
   }
-
-  const rows = packed.data?.items ?? [];
+  // While permissions load (or fail to load) both tabs are offered; the API refuses what the person may not do.
+  const showDispatch = canDispatch || permissions.isPending || permissions.isError;
+  const showGoods = canGoods || permissions.isPending || permissions.isError;
   return (
     <ListPage {...header}>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,320px)_1fr]">
-        <section aria-label="Packed challans" className="flex flex-col gap-2" data-testid="dchk-challans">
-          <h2 className="text-[13px] font-medium text-ink-2">Waiting to be checked</h2>
-          {packed.isPending ? (
-            <Skeleton className="h-32" />
-          ) : packed.isError ? (
-            <Callout tone="critical">{checkErrorMessage(packed.error, "Couldn't load the packed challans.")}</Callout>
-          ) : rows.length === 0 ? (
-            <p className="text-[13.5px] text-ink-3" data-testid="dchk-empty">No packed challans. Pack an order first.</p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {rows.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => setChallanId(c.id ?? null)}
-                    aria-pressed={challanId === c.id}
-                    data-testid="dchk-pick"
-                    className={`w-full rounded-tile border px-3 py-2 text-left text-[13.5px] ${challanId === c.id ? "border-ink bg-surface-2" : "border-hairline hover:bg-surface-2"}`}
-                  >
-                    <span className="font-medium text-ink">{c.docNo}</span>
-                    <span className="ml-2 text-ink-3">{c.customerName}</span>
-                    <span className="block text-[12px] text-ink-3">
-                      {c.parcels} parcel{c.parcels === 1 ? "" : "s"} · {c.lineCount} medicine{c.lineCount === 1 ? "" : "s"} · {formatDate(c.docDate)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-        {challanId ? <CheckPanel key={challanId} challanId={challanId} canManage={canManage} onDone={() => void packed.refetch()} /> : <p className="text-[13.5px] text-ink-3" data-testid="dchk-pick-first">Choose a challan to start checking.</p>}
-      </div>
+      <Tabs defaultValue={showDispatch ? "dispatch" : "goods"}>
+        <TabsList aria-label="What to check">
+          {showDispatch && <TabsTrigger value="dispatch" data-testid="dchk-tab-dispatch">Dispatch</TabsTrigger>}
+          {showGoods && <TabsTrigger value="goods" data-testid="dchk-tab-goods">Goods received</TabsTrigger>}
+        </TabsList>
+        {showDispatch && (
+          <TabsContent value="dispatch">
+            <DispatchTab canManage={permissions.has("sales.dispatch-check.manage")} />
+          </TabsContent>
+        )}
+        {showGoods && (
+          <TabsContent value="goods">
+            <GrnCheckPanel canManage={permissions.has("purchase.grn-check.manage")} />
+          </TabsContent>
+        )}
+      </Tabs>
     </ListPage>
+  );
+}
+
+function DispatchTab({ canManage }: { canManage: boolean }) {
+  const packed = useChallans({ status: "PACKED" }, 0);
+  const [challanId, setChallanId] = useState<string | null>(null);
+  const rows = packed.data?.items ?? [];
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,320px)_1fr]">
+      <section aria-label="Packed challans" className="flex flex-col gap-2" data-testid="dchk-challans">
+        <h2 className="text-[13px] font-medium text-ink-2">Waiting to be checked</h2>
+        {packed.isPending ? (
+          <Skeleton className="h-32" />
+        ) : packed.isError ? (
+          <Callout tone="critical">{checkErrorMessage(packed.error, "Couldn't load the packed challans.")}</Callout>
+        ) : rows.length === 0 ? (
+          <p className="text-[13.5px] text-ink-3" data-testid="dchk-empty">No packed challans. Pack an order first.</p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {rows.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => setChallanId(c.id ?? null)}
+                  aria-pressed={challanId === c.id}
+                  data-testid="dchk-pick"
+                  className={`w-full rounded-tile border px-3 py-2 text-left text-[13.5px] ${challanId === c.id ? "border-ink bg-surface-2" : "border-hairline hover:bg-surface-2"}`}
+                >
+                  <span className="font-medium text-ink">{c.docNo}</span>
+                  <span className="ml-2 text-ink-3">{c.customerName}</span>
+                  <span className="block text-[12px] text-ink-3">
+                    {c.parcels} parcel{c.parcels === 1 ? "" : "s"} · {c.lineCount} medicine{c.lineCount === 1 ? "" : "s"} · {formatDate(c.docDate)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {challanId ? <CheckPanel key={challanId} challanId={challanId} canManage={canManage} onDone={() => void packed.refetch()} /> : <p className="text-[13.5px] text-ink-3" data-testid="dchk-pick-first">Choose a challan to start checking.</p>}
+    </div>
   );
 }
 

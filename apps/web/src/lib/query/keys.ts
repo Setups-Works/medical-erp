@@ -553,6 +553,11 @@ export const keys = {
     all: ["dispatch-checks"] as const,
     byChallan: (challanId: string) => ["dispatch-checks", "by-challan", challanId] as const,
   },
+  // GRN check-in (purchase /api/v1/grn-checks, WHS-19)
+  grnChecks: {
+    all: ["grn-checks"] as const,
+    byReceipt: (receiptId: string) => ["grn-checks", "by-receipt", receiptId] as const,
+  },
   // delivery challans and dispatch (sales /api/v1/delivery-challans, DOC-01, WHS-05)
   challans: {
     all: ["delivery-challans"] as const,

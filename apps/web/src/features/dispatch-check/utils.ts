@@ -2,7 +2,7 @@ import type { Tint } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 
 /** Row outcome as the API sends it → label and badge tint. */
-export function outcomeView(outcome: string | undefined): { label: string; tint: Tint } {
+export function outcomeView(outcome: string | undefined, document = "challan"): { label: string; tint: Tint } {
   switch (outcome) {
     case "MATCH":
       return { label: "Matches", tint: "green" };
@@ -11,7 +11,7 @@ export function outcomeView(outcome: string | undefined): { label: string; tint:
     case "OVER":
       return { label: "Too many", tint: "red" };
     case "UNEXPECTED":
-      return { label: "Not on challan", tint: "red" };
+      return { label: `Not on ${document}`, tint: "red" };
     default:
       return { label: outcome ?? "Unknown", tint: "slate" };
   }

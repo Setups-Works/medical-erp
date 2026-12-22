@@ -505,7 +505,7 @@ class DeliveryChallanIntegrationTest {
         TenantContext.callAs(w.owner().tenantId(), w.owner().userId(), () -> {
             jdbc.update("""
                     insert into barcode (id, tenant_id, item_id, code, kind, created_at, updated_at)
-                    values (?, ?, ?, ?, 'INTERNAL', now(), now())""", Uuids.v7(), w.owner().tenantId(), item, code);
+                    values (?, ?, ?, ?, 'OTHER', now(), now())""", Uuids.v7(), w.owner().tenantId(), item, code);
             jdbc.update("""
                     insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, created_at, updated_at)
                     values (?, ?, ?, ?, ?, current_date + 400, 10, now(), now())""", Uuids.v7(), w.owner().tenantId(),

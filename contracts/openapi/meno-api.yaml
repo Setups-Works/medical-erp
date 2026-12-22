@@ -198,6 +198,10 @@ tags:
     \ medicine and a subtotal, no GST. Status: DRAFT, CONFIRMED, CANCELLED. Money\
     \ is decimal text with 4 decimals, quantities decimal text with 3."
   name: Sales orders
+- description: "Scan every medicine and batch of a goods received note and say which\
+    \ rack it goes on. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT, OVER, UNEXPECTED.\
+    \ Quantities are decimal text with 3 decimals."
+  name: GRN checks
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
 - description: Open a staff invitation link and join the business.
@@ -847,7 +851,7 @@ paths:
   /api/v1/accounting/party-adjustments:
     get:
       description: Up to 200. Needs accounting.adjustment.view.
-      operationId: list_18
+      operationId: list_19
       parameters:
       - in: query
         name: kind
@@ -983,7 +987,7 @@ paths:
       - Party adjustments
   /api/v1/accounting/party-adjustments/{id}:
     get:
-      operationId: get_22
+      operationId: get_23
       parameters:
       - in: path
         name: id
@@ -2346,6 +2350,7 @@ paths:
           - SALES_ORDER
           - DELIVERY_CHALLAN
           - DISPATCH_CHECK
+          - GRN_CHECK
           - BANK_ACCOUNT
           - LICENSE
           - SUBSCRIPTION
@@ -2598,6 +2603,7 @@ paths:
           - SALES_ORDER
           - DELIVERY_CHALLAN
           - DISPATCH_CHECK
+          - GRN_CHECK
           - BANK_ACCOUNT
           - LICENSE
           - SUBSCRIPTION
@@ -4275,7 +4281,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_21
+      operationId: get_22
       parameters:
       - in: path
         name: id
@@ -6413,7 +6419,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to change the claim.
         Needs returns.customerclaim.view.
-      operationId: get_20
+      operationId: get_21
       parameters:
       - in: path
         name: id
@@ -8115,7 +8121,7 @@ paths:
         \ dashboard_landing). A widget without permission is left out; one without\
         \ data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and\
         \ stock figures cover only the branches the person may use."
-      operationId: get_19
+      operationId: get_20
       responses:
         "200":
           content:
@@ -8583,7 +8589,7 @@ paths:
     get:
       description: "ETag = the version; send it back in If-Match to dispatch, deliver\
         \ or cancel. Needs sales.challan.view."
-      operationId: get_18
+      operationId: get_19
       parameters:
       - in: path
         name: id
@@ -8967,7 +8973,7 @@ paths:
   /api/v1/dispatch-checks:
     get:
       description: Optional status filter (OPEN or COMPLETED). Needs sales.dispatch-check.view.
-      operationId: list_17
+      operationId: list_18
       parameters:
       - in: query
         name: status
@@ -9036,7 +9042,7 @@ paths:
       description: "Opens the check; if one is already open it is returned, so several\
         \ checkers share it. The challan must be PACKED and at a branch the person\
         \ works at. Needs sales.dispatch-check.manage."
-      operationId: start
+      operationId: start_1
       parameters:
       - in: path
         name: challanId
@@ -9075,7 +9081,7 @@ paths:
   /api/v1/dispatch-checks/{id}:
     get:
       description: ETag = the version; send it in If-Match to complete. Needs sales.dispatch-check.view.
-      operationId: get_17
+      operationId: get_18
       parameters:
       - in: path
         name: id
@@ -9109,7 +9115,7 @@ paths:
     post:
       description: Only when every medicine matches the challan exactly. If-Match
         = the version. Needs sales.dispatch-check.manage.
-      operationId: complete
+      operationId: complete_1
       parameters:
       - in: path
         name: id
@@ -9167,7 +9173,7 @@ paths:
       description: "The code is a barcode or the item code; the batch must be one\
         \ the branch holds for that medicine; quantity defaults to 1. The reply says\
         \ whether that medicine now MATCHes, is SHORT, OVER or UNEXPECTED. Needs sales.dispatch-check.manage."
-      operationId: scan
+      operationId: scan_1
       parameters:
       - in: path
         name: id
@@ -9226,7 +9232,7 @@ paths:
     delete:
       description: "Only while the check is open, by whoever scanned it or by a manager.\
         \ Needs sales.dispatch-check.manage."
-      operationId: removeScan
+      operationId: removeScan_1
       parameters:
       - in: path
         name: id
@@ -10609,7 +10615,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_16
+      operationId: get_17
       parameters:
       - in: path
         name: id
@@ -10703,6 +10709,310 @@ paths:
       summary: Cancel a goods received note
       tags:
       - Goods received notes
+  /api/v1/grn-checks:
+    get:
+      description: Optional status filter (OPEN or COMPLETED). Needs purchase.grn-check.view.
+      operationId: list_17
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckPage"
+          description: The checks
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckPage"
+          description: PURCHASE_GRN_CHECK_STATUS_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "GRN checks, newest first"
+      tags:
+      - GRN checks
+  /api/v1/grn-checks/by-receipt/{receiptId}:
+    get:
+      description: 404 PURCHASE_GRN_CHECK_NOT_FOUND when nobody has started one. Needs
+        purchase.grn-check.view.
+      operationId: byReceipt
+      parameters:
+      - in: path
+        name: receiptId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: The check
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: PURCHASE_GRN_CHECK_NOT_FOUND
+      summary: The check of a goods received note
+      tags:
+      - GRN checks
+    post:
+      description: "Opens the check; if one is already open it is returned, so several\
+        \ checkers share it. The GRN must not be cancelled and at a branch the person\
+        \ works at. Needs purchase.grn-check.manage."
+      operationId: start
+      parameters:
+      - in: path
+        name: receiptId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: Started; Location and ETag set
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: PURCHASE_GRN_NOT_FOUND (also another tenant's GRN)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: "PURCHASE_GRN_CHECK_NOT_OPEN, PURCHASE_GRN_CHECK_BRANCH_INVALID"
+      summary: Start checking a goods received note
+      tags:
+      - GRN checks
+  /api/v1/grn-checks/{id}:
+    get:
+      description: ETag = the version; send it in If-Match to complete. Needs purchase.grn-check.view.
+      operationId: get_16
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: The check
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: PURCHASE_GRN_CHECK_NOT_FOUND (also another tenant's check)
+      summary: One check with its rows (expected vs scanned) and scans
+      tags:
+      - GRN checks
+  /api/v1/grn-checks/{id}/complete:
+    post:
+      description: Only when every medicine and batch matches the note exactly. If-Match
+        = the version. Needs purchase.grn-check.manage.
+      operationId: complete
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: Completed; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: PURCHASE_GRN_CHECK_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_GRN_CHECK_CLOSED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: PURCHASE_GRN_CHECK_MISMATCH
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Complete the check
+      tags:
+      - GRN checks
+  /api/v1/grn-checks/{id}/scans:
+    post:
+      description: "The code is a barcode or the item code; the rack is the code of\
+        \ an active rack of the GRN branch; quantity defaults to 1. The reply says\
+        \ whether that medicine now MATCHes, is SHORT, OVER or UNEXPECTED. Needs purchase.grn-check.manage."
+      operationId: scan
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrnCheckScanRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckScanResult"
+          description: Saved; the check and the outcome
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckScanResult"
+          description: "PURCHASE_GRN_CHECK_CODE_INVALID, PURCHASE_GRN_CHECK_BATCH_INVALID,\
+            \ PURCHASE_GRN_QTY_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckScanResult"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckScanResult"
+          description: "PURCHASE_GRN_CHECK_NOT_FOUND, PURCHASE_GRN_CHECK_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckScanResult"
+          description: PURCHASE_GRN_CHECK_CLOSED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckScanResult"
+          description: PURCHASE_GRN_CHECK_RACK_UNKNOWN
+      summary: Scan one medicine and batch
+      tags:
+      - GRN checks
+  /api/v1/grn-checks/{id}/scans/{scanId}:
+    delete:
+      description: "Only while the check is open, by whoever scanned it or by a manager.\
+        \ Needs purchase.grn-check.manage."
+      operationId: removeScan
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: scanId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: Removed; the check
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: "COMMON_PERMISSION_DENIED, PURCHASE_GRN_CHECK_SCAN_NOT_YOURS"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: "PURCHASE_GRN_CHECK_NOT_FOUND, PURCHASE_GRN_CHECK_SCAN_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrnCheckDetail"
+          description: PURCHASE_GRN_CHECK_CLOSED
+      summary: Remove a scan
+      tags:
+      - GRN checks
   /api/v1/gst/e-invoices:
     get:
       description: "Needs sales.invoice.view. status PENDING (to a registered customer,\
@@ -42434,6 +42744,181 @@ components:
           format: uuid
         name:
           type: string
+    GrnCheckDetail:
+      type: object
+      properties:
+        allMatch:
+          type: boolean
+        checkers:
+          type: array
+          items:
+            type: string
+        completedAt:
+          type: string
+          format: date-time
+        completedByName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        racks:
+          type: array
+          items:
+            $ref: "#/components/schemas/GrnCheckRack"
+        receiptId:
+          type: string
+          format: uuid
+        receiptNo:
+          type: string
+        receiptStatus:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/GrnCheckRow"
+        scans:
+          type: array
+          items:
+            $ref: "#/components/schemas/GrnCheckScan"
+        startedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    GrnCheckPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GrnCheckSummary"
+    GrnCheckRack:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    GrnCheckRow:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        expected:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        outcome:
+          type: string
+        racks:
+          type: array
+          items:
+            type: string
+        scanned:
+          type: string
+    GrnCheckScan:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+        rackCode:
+          type: string
+        rackId:
+          type: string
+          format: uuid
+        scannedAt:
+          type: string
+          format: date-time
+        scannedBy:
+          type: string
+          format: uuid
+        scannedByName:
+          type: string
+    GrnCheckScanRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 30
+          minLength: 0
+        code:
+          type: string
+          description: "Barcode or item code, as the scanner reads it"
+          maxLength: 48
+          minLength: 0
+        qty:
+          type: string
+          description: Decimal text; leave out for 1
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        rackCode:
+          type: string
+          description: Code of an active rack of the GRN's branch
+          maxLength: 20
+          minLength: 0
+      required:
+      - batchNo
+      - code
+      - rackCode
+    GrnCheckScanResult:
+      type: object
+      properties:
+        check:
+          $ref: "#/components/schemas/GrnCheckDetail"
+        message:
+          type: string
+        outcome:
+          type: string
+        scan:
+          $ref: "#/components/schemas/GrnCheckScan"
+    GrnCheckSummary:
+      type: object
+      properties:
+        completedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        receiptId:
+          type: string
+          format: uuid
+        receiptNo:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
     GroupOptions:
       type: object
       properties:
