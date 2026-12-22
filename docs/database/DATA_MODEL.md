@@ -403,6 +403,10 @@ Global reference data: `effective_from`, `step`, `credit_head`, `liability_head`
 
 Money received from a customer and the sales invoices it settles. Tenant RLS; never edited or deleted (only clearing and reversal); allocations are immutable, capped by the receipt and by the invoice total.
 
+## cheque_bounce (payment, ACC-14, V202612231520)
+
+A customer's cheque returned by the bank: receipt, customer, day, reason (lookup `cheque_bounce_reason`), note and the bank charge billed (0 when none). Tenant RLS, one per receipt, never edited or deleted (trigger). Settings `payment.bounce_charge_enabled` (off) and `payment.bounce_flag_after` (1).
+
 ## report_type route (V202612211000)
 
 The route may now be under `/reports` or `/dashboard`. New permissions `reporting.branch.view` / `.export` (OWNER). No business table changes.
@@ -413,6 +417,7 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 
 `price_list(id, tenant_id, name unique per tenant ignoring case, is_active)`; `price_list_item(price_list_id, item_id, rate numeric(18,4) > 0)` with composite FKs to the list and the item; RLS on both. `party_group_type(code, label, sort_order)` reference rows; `party_group.group_type` and `party_group.price_list_id` (composite FK with tenant), both nullable.
 
+- Privileged access (SEC-06, `/platform/privileged-access`, V202612231500): MENO-wide, platform realm only (RLS `app_platform() or app_rls_bypass()`, no `tenant_id`). `privileged_setting(code PK, label, int_value, unit, version)` (three on/off switches default 0, minutes and seconds limits); `privileged_action(code PK, label, permission_code, destructive, elevation_required, two_person (only when destructive), version)`; `platform_security_key(id, user_id, credential_id unique, public_key, sign_count, label, last_used_at, audit cols)`; `platform_mfa_challenge(id, user_id, challenge, purpose, expires_at, used_at)`; `privileged_elevation(id, requested_by, action_code, reason 10..300, minutes, status PENDING|APPROVED|DENIED|CANCELLED|REVOKED|EXPIRED, decided_by <> requested_by, starts_at, expires_at, version)`; `privileged_approval(id, requested_by, action_code, subject_id, reason, status, decided_by <> requested_by, valid_until, used_at, version)`; `break_glass_event(id, user_id, at, ip, reason 10..300, expires_at, reviewed_by <> user_id, reviewed_at, review_note, version)`; `platform_user.break_glass boolean`. Four permissions `platform.privileged.view|request|approve|manage`; detection rule `BREAK_GLASS` (CRITICAL).
 ### Offline bills (SEC-02, V202612231400)
 - `device.public_key`, `device.key_registered_at`: the computer's Ed25519 public key.
 - `offline_bill(id = idempotency key, tenant_id, device_id, branch_id, issued_at, payload, signature, signature_ok, status POSTED|QUARANTINED|DISMISSED, reason_code, reason_text, invoice_id, doc_no, resolution, audit columns)`, RLS `tenant_isolation`. Checks: POSTED has an invoice; anything else has a reason.

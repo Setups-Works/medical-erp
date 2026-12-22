@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { isApiError, type CustomerReceiptDetail } from "@meno/api-client";
@@ -24,6 +25,7 @@ export function ReceiptSheet({ id, onClose }: { id: string | null; onClose: () =
 function Body({ id }: { id: string }) {
   const detail = useCustomerReceipt(id);
   const permissions = usePermissions();
+  const router = useRouter();
   const clear = useClearReceipt();
   const [clearing, setClearing] = useState(false);
   const [reversing, setReversing] = useState(false);
@@ -121,6 +123,7 @@ function Body({ id }: { id: string }) {
       {(canClear || canReverse) && (
         <div className="flex flex-wrap justify-end gap-2" data-testid="receipt-actions">
           {canClear && <Button variant="outline" onClick={() => setClearing(true)} data-testid="receipt-clear">Mark cleared</Button>}
+          {canReverse && p.chequeNo && <Button variant="outline" onClick={() => router.push(`/finance/receipts/bounce/?id=${id}`)} data-testid="receipt-bounce">Cheque bounced</Button>}
           {canReverse && <Button variant="outline" onClick={() => setReversing(true)} data-testid="receipt-reverse">Reverse</Button>}
         </div>
       )}

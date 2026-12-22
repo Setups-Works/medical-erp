@@ -289,6 +289,9 @@ export const keys = {
     options: ["receipt", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["receipt", "list", filter, page] as const,
     detail: (id: string) => ["receipt", "detail", id] as const,
+    bounce: (id: string) => ["receipt", "bounce", id] as const,
+    bounces: (customerId: string) => ["receipt", "bounces", customerId] as const,
+    bounceOptions: ["receipt", "bounce-options"] as const,
   },
   // customer history, "customer 360" (reporting /api/v1/customers/{id}/history, CRM-01)
   crm: {
@@ -680,6 +683,16 @@ export const keys = {
     controls: ["platform", "security", "controls"] as const,
     detectionRules: ["platform", "security", "rules"] as const,
     securityAlerts: (status: string) => ["platform", "security", "alerts", status] as const,
+    // privileged access SEC-06
+    privileged: ["platform", "privileged"] as const,
+    privilegedOptions: ["platform", "privileged", "options"] as const,
+    privilegedOverview: ["platform", "privileged", "overview"] as const,
+    privilegedStaff: ["platform", "privileged", "staff"] as const,
+    privilegedElevations: (status: string) => ["platform", "privileged", "elevations", status] as const,
+    privilegedApprovals: (status: string) => ["platform", "privileged", "approvals", status] as const,
+    privilegedKeys: ["platform", "privileged", "keys"] as const,
+    myKeys: ["platform", "privileged", "my-keys"] as const,
+    breakGlassEvents: ["platform", "privileged", "break-glass-events"] as const,
   },
 
   // goods received notes (purchase /api/v1/goods-receipts, PUR-03) — Meyyarivu

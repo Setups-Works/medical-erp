@@ -113,6 +113,7 @@ public enum AuditEntity {
     GRN_CHECK("GRN check-in"),
     BANK_ACCOUNT("Bank account"),
     CHEQUE("Cheque"),
+    CHEQUE_BOUNCE("Cheque bounce"),
     LICENSE("License"),
     SUBSCRIPTION("Subscription"),
     SUPPLIER_PAYMENT("Supplier payment"),

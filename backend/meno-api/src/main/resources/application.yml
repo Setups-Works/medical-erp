@@ -293,6 +293,12 @@ meno:
     read-permission-suffix: ${MENO_SUPPORT_READ_SUFFIX:.view}
   # MENO staff realm (ADR-0020) and reference data imports (PLT-22). Starting values.
   platform:
+    # Hardware keys for staff (SEC-06): the web site's host name and every address the staff console is served from.
+    # Empty = keys are not set up (they can't be added and "keys required" can't be switched on).
+    webauthn:
+      rp-id: ${MENO_WEBAUTHN_RP_ID:}
+      rp-name: ${MENO_WEBAUTHN_RP_NAME:MENO staff}
+      origins: ${MENO_WEBAUTHN_ORIGINS:}
     # Responsible disclosure (SEC-16): security.txt and /security/disclosure. Contact and base URL empty = no security.txt.
     # Public status page (ADM-16): the notice period for planned maintenance, the in-app banner window and the history shown.
     status:

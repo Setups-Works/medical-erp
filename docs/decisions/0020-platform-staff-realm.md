@@ -26,3 +26,6 @@ Option 1 (V202611272000, module `platform`):
 + Reference lists (not tenant-owned) get a clear owner: the platform realm writes them, tenants only read.
 − Staff sign in again after an hour or a page reload. Acceptable for a privileged, low-traffic area.
 − No MFA, staff management screen or general audit log yet: staff are added by the bootstrap or SQL, sign-ins are logged, and reference loads are recorded in `reference_dataset_load`. Hardware-key MFA and JIT elevation come with SEC-06 (`/platform/privileged-access`, P5).
+
+## Update 2026-12-22: privileged access (SEC-06)
+Staff sign-in can require a FIDO2 hardware key, privileged actions can require a time-boxed elevation and a second person (all OFF until switched on), and a sealed break-glass account exists for emergencies (alerted, short, reviewed). See `modules/platform/AGENTS.md` and R-70.

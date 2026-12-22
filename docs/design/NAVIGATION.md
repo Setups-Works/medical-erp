@@ -90,7 +90,7 @@ Rules:
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  | `sales.challan.view` |
 | Wholesale | Dispatch | /wholesale/dispatch | W | WHS-05, WHS-20 |  |  | `sales.challan.view` |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` | `accounting.books.view` |
-| Finance | Receipts | /finance/receipts | B | ACC-01 |  |  | `payment.customer.view` |
+| Finance | Receipts | /finance/receipts | B | ACC-01, ACC-14 |  |  | `payment.customer.view` |
 | Finance | Cheques | /finance/cheques | B | ACC-16 |  |  | `payment.cheque.view` |
 | Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |
 | Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  | `accounting.books.view` |
@@ -161,7 +161,7 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 | Operations | Feature flags & releases | /platform/releases | PLT-39 | `platform.release.view` |
 | Operations | Reliability | /platform/reliability | PLT-41, PLT-43, SEC-15 |  |
 | Security | Security assurance | /platform/security | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 | `platform.security.view` |
-| Security | Privileged access | /platform/privileged-access | SEC-06 |  |
+| Security | Privileged access | /platform/privileged-access | SEC-06 | `platform.privileged.view` |
 | Security | Keys & secrets | /platform/keys | SEC-03, SEC-04 |  |
 
 Platform group icons: Overview `LayoutDashboard`, Customers `Building2`, Operations `Database`, Security `ShieldCheck`.

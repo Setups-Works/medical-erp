@@ -75,3 +75,24 @@ export function useReverseReceipt() {
     onSuccess: reload,
   });
 }
+
+// ---------------------------------------------------------------- cheque bounce (ACC-14)
+
+export const useBounceOptions = () => useQuery({ queryKey: keys.receipt.bounceOptions, queryFn: () => api.get("/api/v1/cheque-bounces/options"), staleTime: 5 * 60_000 });
+
+/** The bounce of one receipt; a 404 BOUNCE_NOT_FOUND (it has not bounced) is the question's answer, so it is not retried. */
+export const useChequeBounce = (receiptId: string) =>
+  useQuery({ queryKey: keys.receipt.bounce(receiptId), queryFn: () => api.get("/api/v1/customer-receipts/{id}/bounce", { params: { id: receiptId } }), enabled: Boolean(receiptId), retry: false });
+
+/** A customer's bounced cheques, newest first, and whether they are flagged. */
+export const useCustomerBounces = (customerId: string) =>
+  useQuery({ queryKey: keys.receipt.bounces(customerId), queryFn: () => api.get("/api/v1/cheque-bounces", { query: { customerId } }), enabled: Boolean(customerId) });
+
+export function useBounceCheque() {
+  const reload = useReload();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: { bouncedOn: string; reasonCode: string; note?: string; charge?: string } }) =>
+      api.post("/api/v1/customer-receipts/{id}/bounce", { params: { id }, body, ifMatch: version }),
+    onSuccess: reload,
+  });
+}

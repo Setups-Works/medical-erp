@@ -81,7 +81,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Wholesale","label":"Delivery Management","route":"/wholesale/delivery","edition":"W","features":["WHS-05"],"permission":"sales.challan.view","live":true},
   {"group":"Wholesale","label":"Dispatch","route":"/wholesale/dispatch","edition":"W","features":["WHS-05","WHS-20"],"permission":"sales.challan.view","live":true},
   {"group":"Finance","label":"Cash & Bank","route":"/finance/cash-book","edition":"B","features":["ACC-06","ACX-08"],"shortcut":"G B","permission":"accounting.books.view","also":["/finance/bank-book","/finance/day-book"],"live":true},
-  {"group":"Finance","label":"Receipts","route":"/finance/receipts","edition":"B","features":["ACC-01"],"permission":"payment.customer.view","live":true},
+  {"group":"Finance","label":"Receipts","route":"/finance/receipts","edition":"B","features":["ACC-01","ACC-14"],"permission":"payment.customer.view","live":true},
   {"group":"Finance","label":"Cheques","route":"/finance/cheques","edition":"B","features":["ACC-16"],"permission":"payment.cheque.view","live":true},
   {"group":"Finance","label":"Payments","route":"/finance/payments","edition":"B","features":["ACC-02"],"permission":"payment.supplier.view","live":true},
   {"group":"Finance","label":"Expenses","route":"/finance/expenses","edition":"B","features":["ACC-05","ACX-02"],"permission":"accounting.books.view","also":["/finance/income"],"live":true},
@@ -146,6 +146,6 @@ export const PLATFORM_ITEMS: readonly NavItemSpec[] = [
   {"group":"Operations","label":"Feature flags & releases","route":"/platform/releases","edition":"B","features":["PLT-39"],"permission":"platform.release.view","live":true},
   {"group":"Operations","label":"Reliability","route":"/platform/reliability","edition":"B","features":["PLT-41","PLT-43","SEC-15"],"live":false},
   {"group":"Security","label":"Security assurance","route":"/platform/security","edition":"B","features":["PLT-44","SEC-07","SEC-08","SEC-10","SEC-14"],"permission":"platform.security.view","live":true},
-  {"group":"Security","label":"Privileged access","route":"/platform/privileged-access","edition":"B","features":["SEC-06"],"live":false},
+  {"group":"Security","label":"Privileged access","route":"/platform/privileged-access","edition":"B","features":["SEC-06"],"permission":"platform.privileged.view","live":true},
   {"group":"Security","label":"Keys & secrets","route":"/platform/keys","edition":"B","features":["SEC-03","SEC-04"],"live":false},
 ];
