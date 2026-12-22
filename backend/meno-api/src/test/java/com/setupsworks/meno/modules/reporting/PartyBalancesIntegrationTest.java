@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.reporting;
 
+import org.springframework.test.web.servlet.MvcResult;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -144,6 +147,54 @@ class PartyBalancesIntegrationTest {
         call(get(BASE + "customers"), other).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
         call(get(BASE + "customers"), owner).andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].name").value("Not A Supplier"));
+    }
+
+    @Test
+    void theAgeingReportDownloadsAsCsvWithTheScreensFiltersAndATotalsRow() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "balcsv", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "balcsv2", "items-terms");
+        Books books = books(owner);
+        UUID alpha = party(owner, "RETAILER", "Alpha Medicals");
+        UUID beta = party(owner, "CUSTOMER", "Beta Customer");
+        UUID gamma = party(owner, "CUSTOMER", "Gamma Fresh");
+        UUID supplier = party(owner, "SUPPLIER", "Sigma Pharma");
+        creditDays(owner, alpha, 30);
+        invoice(owner, books, books.branch(), alpha, "INV/1", "2026-07-01", "POSTED", "400");
+        invoice(owner, books, books.branch(), alpha, "INV/2", "2026-12-10", "POSTED", "100");
+        invoice(owner, books, books.branch(), beta, "INV/3", "2026-06-03", "POSTED", "9000");
+        invoice(owner, books, books.branch(), gamma, "INV/4", "2026-12-14", "POSTED", "50");
+        opening(owner, supplier, "250", "CR");
+        String url = "/api/v1/finance/ledgers/customers/export";
+
+        MvcResult res = call(get(url + "?asOf=2026-12-15").header("Accept", "text/csv"), owner).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.startsWith("text/csv"))).andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("receivables-ageing"))).andReturn();
+        String csv = res.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8).replace("\uFEFF", "");
+        String[] lines = csv.strip().split("\\R");
+        assertThat(lines[0]).startsWith("Customer,Code,Owes us,Overdue,Not yet due,");
+        assertThat(csv).contains("Beta Customer").contains("Alpha Medicals").contains("Gamma Fresh").doesNotContain("Sigma Pharma");
+        assertThat(csv).contains("Alpha Medicals,,500.00,400.00,100.00").contains("Total,,9550.00,9450.00,100.00");
+
+        // The screen's filters apply: search, overdue only.
+        String searched = call(get(url + "?asOf=2026-12-15&q=alp"), owner).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(searched).contains("Alpha Medicals").doesNotContain("Beta Customer").contains("Total,,500.00,400.00,100.00");
+        String overdue = call(get(url + "?asOf=2026-12-15&overdueOnly=true"), owner).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(overdue).contains("Gamma Fresh").contains("Total,,9550.00,9450.00,100.00");
+        // A party with nothing overdue drops out: the retailer paid up by the as-of date.
+        String none = call(get(url + "?asOf=2026-12-10&overdueOnly=true&q=gamma"), owner).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(none).doesNotContain("Gamma Fresh").contains("Total,,0.00,0.00,0.00");
+        // Payables, audited, permission, another business.
+        String payables = call(get("/api/v1/finance/ledgers/suppliers/export?asOf=2026-12-15"), owner).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(payables).contains("Supplier,Code,We owe,Overdue,Not yet due").contains("Sigma Pharma").contains("250.00");
+        assertThat(count(owner, "select count(*) from audit_log where action = 'EXPORT' and summary like '%ageing%'")).isGreaterThanOrEqualTo(3);
+        mvc.perform(get(url).header("Authorization", staffBearer(owner, "ACCOUNTANT"))).andExpect(status().isOk());
+        mvc.perform(get(url).header("Authorization", staffBearer(owner, "BILLING_OPERATOR"))).andExpect(status().isForbidden());
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        String empty = call(get(url + "?asOf=2026-12-15"), other).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(empty).doesNotContain("Alpha Medicals").contains("Total,,0.00,0.00,0.00");
+    }
+
+    private long count(SignedUp who, String sql) {
+        return TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForObject(sql, Long.class));
     }
 
     @Test
