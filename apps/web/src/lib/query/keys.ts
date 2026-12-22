@@ -6,6 +6,8 @@ export const keys = {
   verification: ["auth", "verification"] as const,
   // public accessibility statement (/accessibility, PLT-42)
   accessibility: { statement: ["accessibility", "statement"] as const },
+  // public responsible-disclosure policy (/security/disclosure, SEC-16)
+  disclosure: { policy: ["disclosure", "policy"] as const },
   invitation: (token: string) => ["auth", "invitation", token] as const,
 
   // onboarding — Nitheesh (backend) / Meyyarivu
@@ -586,6 +588,7 @@ export const keys = {
     // security assurance PLT-44, SEC-07
     security: ["platform", "security"] as const,
     securityOptions: ["platform", "security", "options"] as const,
+    disclosureCredits: ["platform", "security", "disclosure-credits"] as const,
     securityOverview: ["platform", "security", "overview"] as const,
     findings: (f: Record<string, string>) => ["platform", "security", "findings", f] as const,
     incidents: (status: string) => ["platform", "security", "incidents", status] as const,

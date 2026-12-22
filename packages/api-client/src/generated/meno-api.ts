@@ -6995,6 +6995,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/security/disclosure-credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hall-of-fame entries, published or not
+         * @description MENO staff, platform.security.view. At most 200.
+         */
+        get: operations["listDisclosureCredits"];
+        put?: never;
+        /**
+         * Record a reporter
+         * @description platform.security.manage. Publishing needs the day it was fixed.
+         */
+        post: operations["createDisclosureCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/disclosure-credits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or publish a credit
+         * @description If-Match: the entry's version. Unpublish instead of deleting.
+         */
+        put: operations["updateDisclosureCredit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/security/findings": {
         parameters: {
             query?: never;
@@ -7629,6 +7673,26 @@ export interface paths {
          * @description multipart: email = the raw MIME message; recipient (optional). Header X-Meno-Inbound-Secret. 404 for a wrong secret or an unknown address, so neither can be probed.
          */
         post: operations["receivePurchaseMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/security-disclosure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The disclosure policy and the hall of fame
+         * @description Public. Contact is null until it is configured; the safe-harbour text is empty unless enabled.
+         */
+        get: operations["disclosurePolicy"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14152,6 +14216,17 @@ export interface components {
             /** Format: date-time */
             validUntil: string;
         };
+        CreditRequest: {
+            /** Format: date */
+            fixedOn?: string;
+            published?: boolean;
+            /** Format: date */
+            reportedOn: string;
+            reporterLink?: string;
+            reporterName: string;
+            severity: string;
+            title: string;
+        };
         CreditStanding: {
             /** Format: int32 */
             averagePaymentDays?: number;
@@ -15374,6 +15449,53 @@ export interface components {
             registeredAt?: string;
             /** Format: int64 */
             version?: number;
+        };
+        DisclosureCredit: {
+            /** Format: date */
+            fixedOn?: string;
+            /** Format: uuid */
+            id?: string;
+            published?: boolean;
+            /** Format: date */
+            reportedOn?: string;
+            reporterLink?: string;
+            reporterName?: string;
+            severity?: string;
+            title?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        DisclosureCreditList: {
+            items?: components["schemas"]["DisclosureCredit"][];
+        };
+        DisclosureFixTarget: {
+            /** Format: int32 */
+            days?: number;
+            label?: string;
+            severity?: string;
+        };
+        DisclosureHallOfFameEntry: {
+            /** Format: date */
+            fixedOn?: string;
+            reporterLink?: string;
+            reporterName?: string;
+            severity?: string;
+            title?: string;
+        };
+        DisclosurePolicy: {
+            /** Format: int32 */
+            acknowledgeDays?: number;
+            contactEmail?: string;
+            fixTargets?: components["schemas"]["DisclosureFixTarget"][];
+            hallOfFame?: components["schemas"]["DisclosureHallOfFameEntry"][];
+            howToReport?: string[];
+            outOfScope?: string[];
+            safeHarbour?: boolean;
+            safeHarbourText?: string[];
+            scope?: string[];
+            securityTxtUrl?: string;
+            /** Format: int32 */
+            triageDays?: number;
         };
         DiscontinueRequest: {
             /** Format: date */
@@ -42820,6 +42942,141 @@ export interface operations {
             };
         };
     };
+    listDisclosureCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCreditList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCreditList"];
+                };
+            };
+        };
+    };
+    createDisclosureCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; ETag = version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCredit"];
+                };
+            };
+            /** @description Field errors, SECURITY_SEVERITY_UNKNOWN, SECURITY_DATE_FUTURE, DISCLOSURE_FIXED_BEFORE_REPORTED, DISCLOSURE_FIX_REQUIRED, DISCLOSURE_LINK_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCredit"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCredit"];
+                };
+            };
+        };
+    };
+    updateDisclosureCredit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCredit"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCredit"];
+                };
+            };
+            /** @description DISCLOSURE_CREDIT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCredit"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCredit"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosureCredit"];
+                };
+            };
+        };
+    };
     findings: {
         parameters: {
             query?: {
@@ -44443,6 +44700,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InboxReceived"];
+                };
+            };
+        };
+    };
+    disclosurePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisclosurePolicy"];
                 };
             };
         };

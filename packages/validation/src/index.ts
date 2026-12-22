@@ -86,3 +86,4 @@ export * from "./customerReceipt";
 export * from "./branchDashboard";
 export * from "./priceList";
 export * from "./purchaseInbox";
+export * from "./disclosure";

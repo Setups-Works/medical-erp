@@ -96,7 +96,49 @@ const certView = (c: (typeof state.certifications)[number]) => {
 };
 const FINDING_STATUS = ["OPEN", "IN_PROGRESS", "FIXED", "ACCEPTED_RISK"];
 
+type Credit = { id: string; reporterName: string; reporterLink?: string; title: string; severity: string; reportedOn: string; fixedOn?: string; published: boolean; version: number };
+const credits: Credit[] = [{ id: "0192f3a4-3000-7000-8000-000000000001", reporterName: "Sample Reporter", reporterLink: "https://reporter.example.test", title: "Missing rate limit on a public page", severity: "MEDIUM", reportedOn: "2026-10-01", fixedOn: "2026-10-20", published: true, version: 1 }];
+/** What the public /security/disclosure page shows: published credits only, newest fix first. */
+export const publishedCredits = () =>
+  credits.filter((c) => c.published).sort((a, b) => (b.fixedOn ?? "").localeCompare(a.fixedOn ?? "")).map((c) => ({ reporterName: c.reporterName, reporterLink: c.reporterLink, title: c.title, severity: c.severity, fixedOn: c.fixedOn }));
+export const fixTargets = () => SEVERITIES.map((s) => ({ severity: s.code, label: s.label, days: s.patchDays }));
+const creditRules = (b: { reporterLink?: string; severity: string; reportedOn: string; fixedOn?: string; published: boolean }) => {
+  if (!SEVERITIES.some((s) => s.code === b.severity)) return problem(400, "SECURITY_SEVERITY_UNKNOWN", "Choose a severity.");
+  if (b.reportedOn > today() || (b.fixedOn ?? "") > today()) return problem(400, "SECURITY_DATE_FUTURE", "The date can't be in the future.");
+  if (b.fixedOn && b.fixedOn < b.reportedOn) return problem(400, "DISCLOSURE_FIXED_BEFORE_REPORTED", "It can't be fixed before it was reported.");
+  if (b.published && !b.fixedOn) return problem(400, "DISCLOSURE_FIX_REQUIRED", "Only a fixed issue can be credited. Enter the day it was fixed.");
+  if (b.reporterLink && !/^https:\/\/\S{3,190}$/.test(b.reporterLink)) return problem(400, "DISCLOSURE_LINK_INVALID", "Use a link that starts with https://.");
+  return null;
+};
+
 export const platformSecurityHandlers = [
+  http.get(`${API}/disclosure-credits`, ({ request }) => gate(request, VIEW) ?? HttpResponse.json({ items: credits })),
+  http.post(`${API}/disclosure-credits`, async ({ request }) => {
+    const denied = gate(request, MANAGE);
+    if (denied) return denied;
+    const b = (await request.json()) as Omit<Credit, "id" | "version">;
+    const bad = creditRules(b);
+    if (bad) return bad;
+    const c: Credit = { ...b, id: crypto.randomUUID(), reporterName: b.reporterName.trim(), title: b.title.trim(), version: 1 };
+    credits.push(c);
+    log("DISCLOSURE_CREDIT_ADD", c.id, `Recorded a reporter credit: ${c.title}${c.published ? " (published)" : ""}`);
+    return HttpResponse.json(c, { status: 201, headers: etag(1) });
+  }),
+  http.put(`${API}/disclosure-credits/:id`, async ({ request, params }) => {
+    const denied = gate(request, MANAGE);
+    if (denied) return denied;
+    const c = credits.find((x) => x.id === params.id);
+    if (!c) return problem(404, "DISCLOSURE_CREDIT_NOT_FOUND", "That credit doesn't exist.");
+    const v = ifMatch(request);
+    if (v === null) return missingIfMatch();
+    if (v !== c.version) return stale();
+    const b = (await request.json()) as Omit<Credit, "id" | "version">;
+    const bad = creditRules(b);
+    if (bad) return bad;
+    Object.assign(c, { ...b, reporterName: b.reporterName.trim(), title: b.title.trim(), version: c.version + 1 });
+    log("DISCLOSURE_CREDIT_UPDATE", c.id, `${b.published ? "Published" : "Changed"} the reporter credit: ${c.title}`);
+    return HttpResponse.json(c, { headers: etag(c.version) });
+  }),
   http.get(`${API}/options`, ({ request }) =>
     gate(request, VIEW) ?? HttpResponse.json({ severities: SEVERITIES, sources: SOURCES, chapters: CHAPTERS, findingStatuses: FINDING_STATUS, incidentStatuses: ["OPEN", "CONTAINED", "RESOLVED"], certificationStatuses: [], controlStatuses: [], checkResults: [] }),
   ),

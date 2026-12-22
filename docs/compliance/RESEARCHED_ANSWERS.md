@@ -64,6 +64,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-51 | Default chart of accounts | chart of accounts, CHART_OF_ACCOUNTS | CA |
 | R-52 | AI assistant and an external LLM provider | AI assistant, LLM, Groq, AIA-03, AIA-08, R-52 | Lawyer |
 | R-54 | Place of supply of goods (intra / inter-state) | GST-01, place of supply, IGST, CGST SGST | CA |
+| R-67 | Responsible disclosure (security.txt, safe harbour) | SEC-16, security.txt, responsible disclosure, safe harbour, hall of fame | Lawyer |
 | R-64 | UPI ID shape and WhatsApp reminders | PTY-20, PTY-21, UPI ID, VPA, WhatsApp, opt-in, template | Lawyer |
 | R-63 | MSME payment limits and TDS on purchases | PTY-22, PTY-23, MSME, Udyam, TDS, 194Q, 43B(h) | CA |
 | R-55 | Compensation cess on a line | GST-01, cess, compensation cess | CA |
@@ -586,3 +587,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: Reserve Bank of India press release on withdrawal of Rs 2000 banknotes (19 May 2023), read at summary level, 2026-12-22.
 - Confidence: B for the denominations, C for the shift rules (a note is required for any difference). Nothing waits on sign-off.
 - Built as: `CashShiftService`.
+
+### R-67 Responsible disclosure: security.txt, response times, safe harbour (SEC-16) — confidence B for the file, C for the safe-harbour promise
+- **security.txt (22-12-2026, confidence B):** RFC 9116 (IETF, April 2022, <https://www.rfc-editor.org/rfc/rfc9116>; IANA field registry <https://www.iana.org/assignments/security-txt-fields/security-txt-fields.xhtml>). The file is plain text served at `/.well-known/security.txt` over https; `Contact` and `Expires` are the fields every file needs, `Expires` should be less than a year ahead, and `Canonical`, `Policy`, `Acknowledgments`, `Encryption` and `Preferred-Languages` are optional. The search results confirmed the field list and the Canonical rule; the "Contact and Expires required, under a year" wording is from the RFC text as known to the builder and was not re-read in full. Built so the API generates the file on each request, with `Expires` = today + `validity-days` (180, allowed 30 to 365), so it never goes stale; with no contact or no public address it answers 404 instead of serving a half file.
+- **Response times (confidence C, builder's numbers):** acknowledge in 3 days, confirm or reject in 7 days: configuration (`meno.platform.disclosure.acknowledge-days` / `triage-days`). Fix targets are not new numbers: the page shows the patch days of `security_severity` (critical 7, high 30, medium 90, low 180; SECURITY.md control 21), so the promise outside equals what the findings register tracks inside.
+- **Safe harbour (confidence C, ships OFF):** a promise not to take legal action is a legal commitment of the business. The paragraph is written (modelled on common disclosure policies) but shown only when `MENO_DISCLOSURE_SAFE_HARBOUR=true`. A lawyer should read it first (R-30 list); nothing waits for that, the page works without it.
+- **Hall of fame:** credits are staff-entered, shown only when published, and only for a fixed issue; the name and link are shown only because the reporter agreed. A bug bounty is not built (the feature says "later").
+- Decided by the AI; FYI comment on the Hub card.

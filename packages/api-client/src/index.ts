@@ -764,3 +764,5 @@ export type ReallocationSuggestion = S["ReallocationSuggestion"];
 export type StockCountSummary = S["StockCountSummary"];
 export type StockCountOptions = S["StockCountOptions"];
 export type StockCountLine = S["StockCountLine"];
+export type DisclosurePolicy = S["DisclosurePolicy"];
+export type DisclosureCredit = S["DisclosureCredit"];
