@@ -207,6 +207,9 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMIS
 // devices (AUT-11, V202612052100): owner and branch manager, as in the migration (ADMIN has no mock role).
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sync.device.manage", "sync.device.view"];
 
+// tenant health (PLT-40, V202612231100): owner and branch manager (OW BM).
+for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.health.view"];
+
 // practice mode (AUT-12, V202612061100): everyone on the page can look, owner and branch manager can change.
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.practice.manage", "tenancy.practice.view"];
 // set-up help (AUT-14, V202612171700): the owner only, like the onboarding permissions.
@@ -321,7 +324,7 @@ for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(RO
 
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
 export const PERMISSION_MODULES = [
-  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.branch.manage", "Add and change branches, their address, contact and licences"], ["tenancy.branch.view", "See the branches and their settings"], ["tenancy.company.manage", "Change the company profile (business name, address, contact)"], ["tenancy.company.view", "See the company profile (business details)"], ["tenancy.firm.manage", "Add, change and switch off firms"], ["tenancy.firm.view", "See the firms (companies) of the business"], ["tenancy.help.manage", "Request a set-up call and give or stop support access"], ["tenancy.help.view", "See set-up help: call request, support access and what support did"], ["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"], ["tenancy.practice.manage", "Start and end practice mode and mark tour steps done"], ["tenancy.practice.view", "See practice mode and the guided tour"], ["tenancy.settings.manage", "Change the business settings (stock, pricing, printing)"], ["tenancy.settings.view", "See the business settings (stock, pricing, printing)"]] },
+  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.health.view", "See the health of the business: device sync, failed jobs, queues, licence and backups"], ["tenancy.branch.manage", "Add and change branches, their address, contact and licences"], ["tenancy.branch.view", "See the branches and their settings"], ["tenancy.company.manage", "Change the company profile (business name, address, contact)"], ["tenancy.company.view", "See the company profile (business details)"], ["tenancy.firm.manage", "Add, change and switch off firms"], ["tenancy.firm.view", "See the firms (companies) of the business"], ["tenancy.help.manage", "Request a set-up call and give or stop support access"], ["tenancy.help.view", "See set-up help: call request, support access and what support did"], ["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"], ["tenancy.practice.manage", "Start and end practice mode and mark tour steps done"], ["tenancy.practice.view", "See practice mode and the guided tour"], ["tenancy.settings.manage", "Change the business settings (stock, pricing, printing)"], ["tenancy.settings.view", "See the business settings (stock, pricing, printing)"]] },
   {
     code: "identity",
     label: "Users and roles",
