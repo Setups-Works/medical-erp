@@ -196,6 +196,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
 
 // Batch categories (IJX-03, V202612141200): OW IM see and manage them.
 for (const role of ["OWNER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "inventory.batchcategory.manage", "inventory.batchcategory.view"];
+for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "audit.datahealth.view"];
 
 // goods received notes (PUR-03): view and manage for the roles that receive stock. Appended here, not in the lists above,
 // so this block stays apart from the other purchase permissions.
@@ -365,7 +366,7 @@ export const PERMISSION_MODULES = [
   { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "pricing", label: "Pricing & schemes", permissions: [["pricing.pricelist.manage", "Add and change price lists and their rates"], ["pricing.pricelist.view", "See price lists"], ["pricing.scheme.manage", "Add, change and switch off free-quantity schemes"], ["pricing.scheme.view", "See free-quantity schemes"]] },
   { code: "sync", label: "Devices and sync", permissions: [["sync.device.manage", "Register, rename and retire devices"], ["sync.device.view", "See the registered devices"]] },
-  { code: "audit", label: "Audit", permissions: [["audit.activity.view", "See the activity timeline"], ["audit.log.export", "Download the audit log as CSV or JSON"], ["audit.log.view", "See the audit report: who changed what, and when"], ["audit.stream.manage", "Set up and stop streaming the audit log to a security tool"]] },
+  { code: "audit", label: "Audit", permissions: [["audit.activity.view", "See the activity timeline"], ["audit.datahealth.view", "Run the data health checks"], ["audit.log.export", "Download the audit log as CSV or JSON"], ["audit.log.view", "See the audit report: who changed what, and when"], ["audit.stream.manage", "Set up and stop streaming the audit log to a security tool"]] },
   {
     code: "catalog",
     label: "Medicines",

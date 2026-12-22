@@ -9782,6 +9782,20 @@ paths:
         \ and top customers"
       tags:
       - Wholesale dashboard
+  /api/v1/data-health:
+    get:
+      description: Read only. Needs audit.datahealth.view.
+      operationId: runDataHealth
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataHealthReport"
+          description: OK
+      summary: Run the data health checks
+      tags:
+      - Data health
   /api/v1/delivery-challans:
     get:
       description: "Challans of every branch of the tenant, newest first. Filters\
@@ -45711,6 +45725,39 @@ components:
           type: string
         value:
           type: string
+    DataHealthCheckResult:
+      type: object
+      properties:
+        code:
+          type: string
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataHealthFinding"
+        title:
+          type: string
+        total:
+          type: integer
+          format: int64
+    DataHealthFinding:
+      type: object
+      properties:
+        detail:
+          type: string
+        href:
+          type: string
+        label:
+          type: string
+    DataHealthReport:
+      type: object
+      properties:
+        checkedAt:
+          type: string
+          format: date-time
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataHealthCheckResult"
     DataPathRequest:
       type: object
       properties:

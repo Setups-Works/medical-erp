@@ -14531,6 +14531,15 @@ export const builtHandlers = [
     return user ? signIn(user) : problem(401, "AUTH_REFRESH_INVALID", "Session expired. Please sign in again.");
   }),
   http.get(`${API}/pos/offline-bills`, () => HttpResponse.json({ items: [] })),
+  http.get(`${API}/data-health`, () =>
+    HttpResponse.json({
+      checkedAt: "2026-12-23T09:00:00Z",
+      checks: [
+        { code: "STOCK_LEDGER", title: "Stock differs from the ledger", total: 0, findings: [] },
+        { code: "ITEM_WITHOUT_HSN", title: "Medicines without an HSN code", total: 1, findings: [{ label: "Sample Tablet", detail: "No HSN code", href: "/masters/items/" }] },
+      ],
+    }),
+  ),
   http.get(`${API}/auth/sessions`, () => HttpResponse.json({ items: mockSessions })),
   http.delete(`${API}/auth/sessions/:id`, ({ params }) => {
     const i = mockSessions.findIndex((s) => s.id === params.id);
