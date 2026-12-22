@@ -132,6 +132,7 @@ public enum AuditEntity {
     PARTY_ADJUSTMENT("Contra voucher or interest note"),
     LEDGER_ACCOUNT("Ledger account"),
     ACCOUNTANT_ACCESS("Accountant access"),
+    PRINT_DESIGN("Print design"),
     EXPORT_JOB("Export"),
     EXPORT_SCHEDULE("Export schedule"),
     REPORT("Report");

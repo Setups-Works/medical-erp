@@ -75,7 +75,7 @@ public class SalesInvoicePrintService {
 
     @Schema(name = "SalesPrintView")
     public record PrintView(InvoiceDetail invoice, PrintLetterhead letterhead, PrintWording wording, String upiUri,
-            PrintEInvoice einvoice, List<PrintTemplateOption> templates, String suggestedTemplate, String verifyToken,
+            PrintEInvoice einvoice, PrintDesignService.View design, List<PrintTemplateOption> templates, String suggestedTemplate, String verifyToken,
             int printCount, int nextCopyNo, List<TaxRow> taxSummary, List<PrintCopy> history) {}
 
     @Schema(name = "SalesPrintResult")
@@ -92,9 +92,11 @@ public class SalesInvoicePrintService {
     private final AuditRecorder audit;
     private final Clock clock;
     private final SettingsFacade settings;
+    private final PrintDesignService designs;
 
     SalesInvoicePrintService(SalesInvoiceService invoices, SalesInvoiceStore invoiceStore, SalesPrintStore store,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock, SettingsFacade settings) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock, SettingsFacade settings, PrintDesignService designs) {
+        this.designs = designs;
         this.invoices = invoices;
         this.invoiceStore = invoiceStore;
         this.store = store;
@@ -122,7 +124,7 @@ public class SalesInvoicePrintService {
         PrintEInvoice einv = store.einvoice(tenantId, id)
                 .map(e -> new PrintEInvoice(e.irn(), e.ackNo(), e.ackAt(), e.signedQr())).orElse(null);
         return new PrintView(inv, letterhead(l), wording, upiUri(settings.text("invoice.upi_id"), l.companyName(), inv),
-                einv, templates(tenantId), inv.printTemplate(), token, last, last + 1, taxSummary(inv), history);
+                einv, designs.effective("SALES_INVOICE"), templates(tenantId), inv.printTemplate(), token, last, last + 1, taxSummary(inv), history);
     }
 
     /** Dosage labels (INV-21): an audit entry only, so no health information about a patient is kept. */
