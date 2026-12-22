@@ -387,3 +387,6 @@ In `features/delivery-challans`: `ChallanCasesSection` (in the challan drawer: t
 
 ## Delivery tracking (WHS-05)
 `/wholesale/delivery` is `features/delivery-challans/components/DeliveryTrackingScreen.tsx`: stage filter, late-only, search, figures; a row opens the read-only challan drawer. Dispatching and acknowledging stay on `/wholesale/dispatch`.
+
+## E-way bills (WHS-07)
+`/gst/eway-bills` is `features/ewayBills/components/EwayBillsScreen.tsx`: tabs To prepare / Prepared / Generated / Cancelled / All with counts, search and date filters; one `EwayDialog` for prepare (Part B prefilled from the invoice's dispatch details), change transport, record the portal's number and cancel (all send the version seen); a ticked selection downloads the portal's bulk-upload JSON. Rules mirror the API in `packages/validation/src/ewayBill.ts`. Needs `sales.eway.view`; changes and the download need `sales.eway.manage`. The screen says plainly that the person generates the bill on the portal.
