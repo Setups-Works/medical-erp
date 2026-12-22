@@ -1,12 +1,16 @@
-import { isApiError } from "@meno/api-client";
+import { isApiError, type GoodsReceiptDetail } from "@meno/api-client";
 import { d, fixed } from "@meno/billing-engine";
 import type { Tint } from "@meno/ui";
+import type { PurchaseLineForm } from "@meno/validation";
 import { problemMessage } from "@/lib/problem";
 
 export const GRN_HREF = "/purchase/grn/";
 export const NEW_GRN_HREF = "/purchase/grn/new/";
 export const GRN_NUMBER_SERIES_HREF = "/admin/number-series/";
-export const GRN_NOT_BUILT = "Stock is not updated yet: posting goods into stock is not built.";
+/** A note never moves stock itself: the supplier's bill does, so the same goods are not counted twice. */
+export const GRN_STOCK_NOTE = "A note doesn't change stock by itself. Create the purchase invoice from it, then post the invoice into stock.";
+/** The purchase invoice entry page, filled from this note. */
+export const invoiceFromGrnHref = (id: string) => `/purchase/invoices/new/?grn=${encodeURIComponent(id)}`;
 
 /** Status as the API sends it, to label and badge tint. Unknown statuses are shown as sent, in sentence case. */
 export function grnStatus(status: string | undefined): { label: string; tint: Tint } {
@@ -23,6 +27,8 @@ export function grnStatus(status: string | undefined): { label: string; tint: Ti
 }
 
 export const canCancelGrn = (status: string | undefined) => status === "DRAFT";
+/** A cancelled note can't be billed. */
+export const canInvoiceGrn = (status: string | undefined) => status === "DRAFT";
 
 /** Friendly messages for the codes this feature knows; the screens never show raw server text for any other code. */
 const MESSAGES: Record<string, string> = {
@@ -95,6 +101,31 @@ export function sumQty(values: readonly (string | undefined)[]): string {
 export function showQty(value: string | undefined): string {
   if (!value) return "0";
   return value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
+}
+
+/**
+ * The purchase invoice lines of a note: good packs only (received less damaged), with the batch, expiry month and MRP as
+ * received. Free is sent as counted, "0" included, so a scheme never adds packs that did not arrive. Prices are left for
+ * the person to enter. An expired or fully damaged line can't go into stock; its medicine is returned in `leftOut`.
+ */
+export function invoiceLinesFromGrn(note: GoodsReceiptDetail, today: string): { lines: PurchaseLineForm[]; leftOut: string[] } {
+  const lines: PurchaseLineForm[] = [];
+  const leftOut: string[] = [];
+  for (const l of note.lines ?? []) {
+    const good = dec(l.receivedQty).minus(dec(l.damagedQty));
+    const free = showQty(l.freeQty);
+    if (l.expired || isExpiredOn(l.expiryDate, today) || (good.lte(0) && free === "0")) {
+      leftOut.push(l.itemName ?? "");
+      continue;
+    }
+    const [year, month] = (l.expiryDate ?? "").split("-");
+    lines.push({
+      itemId: l.itemId ?? "", itemName: l.itemName ?? "", batchNo: l.batchNo ?? "", expiry: year && month ? `${month}/${year}` : "",
+      qty: showQty(fixed(good, 3)), freeQty: free, mrp: showQty(l.mrp),
+      rate: "", ptr: "", pts: "", sellingRate: "", schemePct: "", discountPct: "",
+    });
+  }
+  return { lines, leftOut };
 }
 
 export const todayIso = () => {

@@ -13122,6 +13122,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customers' stock requests, waiting and notified first
+         * @description Needs crm.stockrequest.view. Only your own branches.
+         */
+        get: operations["listStockRequests"];
+        put?: never;
+        /**
+         * Record a customer's request for an out-of-stock medicine
+         * @description Needs crm.stockrequest.manage. The id is made by the client: a retry returns the first answer (200, replayed). Adds the medicine to the branch's short book. 409 STOCK_REQUEST_IN_STOCK while it is in stock, STOCK_REQUEST_DUPLICATE for the same customer, medicine and branch.
+         */
+        post: operations["createStockRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for arrived stock now and tell the waiting customers
+         * @description Needs crm.stockrequest.manage. The same check the 15-minute job runs.
+         */
+        post: operations["checkStockRequests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The branches the viewer works at
+         * @description Needs crm.stockrequest.view.
+         */
+        get: operations["getStockRequestOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a request with a reason
+         * @description Needs crm.stockrequest.manage. If-Match = the request's version.
+         */
+        post: operations["cancelStockRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}/fulfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a request as collected
+         * @description Needs crm.stockrequest.manage. If-Match = the request's version.
+         */
+        post: operations["fulfilStockRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-reservations": {
         parameters: {
             query?: never;
@@ -22800,6 +22904,18 @@ export interface components {
             batchId: string;
             qtyChange: string;
         };
+        NewStockRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            customerId?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            note?: string;
+            qty?: string;
+        };
         NewTaxRateRequest: {
             cess?: string;
             rate: string;
@@ -28738,6 +28854,72 @@ export interface components {
             totalPages?: number;
             totals?: components["schemas"]["StockTotals"];
         };
+        StockRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            closeReason?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            note?: string;
+            /** Format: date-time */
+            notifiedAt?: string;
+            notifyChannel?: string;
+            notifyStatus?: string;
+            qty?: string;
+            shortBookFed?: boolean;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        StockRequestBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        StockRequestCancel: {
+            reason?: string;
+        };
+        StockRequestCheck: {
+            /** Format: int32 */
+            notSent?: number;
+            /** Format: int32 */
+            notified?: number;
+            /** Format: int32 */
+            sent?: number;
+        };
+        StockRequestCreated: {
+            replayed?: boolean;
+            request?: components["schemas"]["StockRequest"];
+        };
+        StockRequestOptions: {
+            branches?: components["schemas"]["StockRequestBranch"][];
+        };
+        StockRequestPage: {
+            items?: components["schemas"]["StockRequest"][];
+            /** Format: int64 */
+            notified?: number;
+            /** Format: int64 */
+            open?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         StockReservationBranch: {
             /** Format: uuid */
             id?: string;
@@ -32833,7 +33015,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -32882,7 +33064,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -63097,6 +63279,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReallocationResult"];
+                };
+            };
+        };
+    };
+    listStockRequests: {
+        parameters: {
+            query?: {
+                status?: string;
+                branchId?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequestPage"];
+                };
+            };
+        };
+    };
+    createStockRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewStockRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequestCreated"];
+                };
+            };
+        };
+    };
+    checkStockRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequestCheck"];
+                };
+            };
+        };
+    };
+    getStockRequestOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequestOptions"];
+                };
+            };
+        };
+    };
+    cancelStockRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockRequestCancel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+        };
+    };
+    fulfilStockRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
                 };
             };
         };

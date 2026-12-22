@@ -11,7 +11,7 @@ import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { GRN_PAGE_SIZE, useGoodsReceipts, useGrnOptions } from "../grnQueries";
-import { GRN_NOT_BUILT, NEW_GRN_HREF, grnErrorMessage, grnStatus } from "../grnUtils";
+import { GRN_STOCK_NOTE, NEW_GRN_HREF, grnErrorMessage, grnStatus, invoiceFromGrnHref } from "../grnUtils";
 import { CancelGrnDialog, type GrnRef } from "./CancelGrnDialog";
 import { GrnDrawer } from "./GrnDrawer";
 import { GrnList } from "./GrnList";
@@ -24,13 +24,16 @@ const FALLBACK_STATUSES = ["DRAFT", "CANCELLED"];
  * Goods received (/purchase/grn, PUR-03): notes of every branch newest first, filtered by status, text (note number,
  * challan number or supplier name, 2+ letters) and date, with server paging. A row opens a read-only drawer. People with
  * purchase.grn.manage can record a note (its own page) and cancel a draft (reason). Needs purchase.grn.view; the API
- * checks every call. "/" focuses search. A note is a record only: no stock is updated, and editing a saved note is not built.
+ * checks every call. "/" focuses search. A note moves no stock itself:
+ * "Create invoice" (purchase.invoice.create) opens the purchase invoice filled from it, and posting that invoice does.
+ * Editing a saved note is not built.
  */
 export function GoodsReceivedScreen() {
   const router = useRouter();
   const permissions = usePermissions();
   const canView = permissions.has("purchase.grn.view");
   const canManage = permissions.has("purchase.grn.manage");
+  const canInvoice = permissions.has("purchase.invoice.create");
   const [status, setStatus] = useState(ALL);
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
@@ -108,14 +111,14 @@ export function GoodsReceivedScreen() {
             {grnErrorMessage(notes.error, "Couldn't load the goods received notes.")}
           </Callout>
         ) : (
-          <GrnList rows={rows} loading={notes.isPending} filtered={filtered} showBranch={showBranch} canManage={canManage} onOpen={(r) => setOpenId(r.id ?? null)} onCancel={(r) => setCancelling(ref(r))} />
+          <GrnList rows={rows} loading={notes.isPending} filtered={filtered} showBranch={showBranch} canManage={canManage} canInvoice={canInvoice} onInvoice={(r) => router.push(invoiceFromGrnHref(r.id ?? ""))} onOpen={(r) => setOpenId(r.id ?? null)} onCancel={(r) => setCancelling(ref(r))} />
         )}
-        <p className="text-[12.5px] text-ink-3" data-testid="grn-not-built">
-          {GRN_NOT_BUILT} Editing a saved note is not built either.
+        <p className="text-[12.5px] text-ink-3" data-testid="grn-stock-note">
+          {GRN_STOCK_NOTE} A saved note can&rsquo;t be edited yet.
         </p>
       </ListPage>
 
-      <GrnDrawer id={openId} onClose={() => setOpenId(null)} canManage={canManage} onCancel={(n) => setCancelling(ref(n))} />
+      <GrnDrawer id={openId} onClose={() => setOpenId(null)} canManage={canManage} canInvoice={canInvoice} onCancel={(n) => setCancelling(ref(n))} />
       <CancelGrnDialog
         note={cancelling}
         reasonMax={options.data?.reasonMaxLength ?? GRN_DEFAULT_REASON_MAX}

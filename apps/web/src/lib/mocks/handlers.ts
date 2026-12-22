@@ -5847,6 +5847,52 @@ const licenceHandlers = [
   })),
 ];
 
+// ---- stock requests (CRM-11): requests are kept in memory; "Check now" tells every waiting customer (stock is taken to have arrived).
+type MockStockRequest = { id: string; branchId: string; branchName: string; customerId: string; customerName: string; itemId: string; itemName: string; qty: string; note?: string; status: string; shortBookFed: boolean; notifiedAt?: string; notifyChannel?: string; notifyStatus?: string; closeReason?: string; createdAt: string; version: number };
+const stockRequests: MockStockRequest[] = [];
+const SR_BRANCH = "00000000-0000-4000-8000-0000000000e1";
+const stockRequestHandlers = [
+  http.get(`${API}/stock-requests/options`, withAuth(({ user }) => (permissionsOf(user).includes("crm.stockrequest.view") ? HttpResponse.json({ branches: [{ id: SR_BRANCH, name: "Main shop" }] }) : denied()))),
+  http.get(`${API}/stock-requests`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = stockRequests.filter((r) => (!status || r.status === status) && (!q || r.itemName.toLowerCase().includes(q) || r.customerName.toLowerCase().includes(q))).reverse();
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, open: stockRequests.filter((r) => r.status === "OPEN").length, notified: stockRequests.filter((r) => r.status === "NOTIFIED").length });
+  })),
+  http.post(`${API}/stock-requests/check`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    let n = 0;
+    for (const r of stockRequests.filter((x) => x.status === "OPEN")) { Object.assign(r, { status: "NOTIFIED", notifiedAt: new Date().toISOString(), notifyChannel: "SMS", notifyStatus: "SENT", version: r.version + 1 }); n++; }
+    return HttpResponse.json({ notified: n, sent: n, notSent: 0 });
+  })),
+  http.post(`${API}/stock-requests`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    const b = (await request.json()) as { id: string; customerId: string; itemId: string; qty: string; note?: string };
+    if (stockRequests.some((r) => r.customerId === b.customerId && r.itemId === b.itemId && r.status === "OPEN")) return problem(409, "STOCK_REQUEST_DUPLICATE", "This customer is already waiting for that medicine at this branch.");
+    const r: MockStockRequest = { id: b.id, branchId: SR_BRANCH, branchName: "Main shop", customerId: b.customerId, customerName: "Example Medicals", itemId: b.itemId, itemName: "Amoxycillin 500 Capsule", qty: b.qty, note: b.note, status: "OPEN", shortBookFed: true, createdAt: new Date().toISOString(), version: 0 };
+    stockRequests.push(r);
+    return HttpResponse.json({ request: r, replayed: false }, { status: 201 });
+  })),
+  http.post(`${API}/stock-requests/:id/fulfil`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    const r = stockRequests.find((x) => x.id === params.id);
+    if (!r) return problem(404, "STOCK_REQUEST_NOT_FOUND", "This request doesn't exist.");
+    Object.assign(r, { status: "FULFILLED", version: r.version + 1 });
+    return HttpResponse.json(r);
+  })),
+  http.post(`${API}/stock-requests/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    const r = stockRequests.find((x) => x.id === params.id);
+    if (!r) return problem(404, "STOCK_REQUEST_NOT_FOUND", "This request doesn't exist.");
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? "").trim().length < 3) return invalid("STOCK_REQUEST_REASON_INVALID", "Say why, in 3 to 200 characters.");
+    Object.assign(r, { status: "CANCELLED", closeReason: b.reason?.trim(), version: r.version + 1 });
+    return HttpResponse.json(r);
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15287,6 +15333,7 @@ export const builtHandlers = [
   ...yearHandlers,
   ...destructionHandlers,
   ...licenceHandlers,
+  ...stockRequestHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

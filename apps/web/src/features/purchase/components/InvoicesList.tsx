@@ -8,10 +8,10 @@ import { invoiceStatus } from "../utils";
 
 type Props = { rows: PurchaseInvoiceSummary[]; loading: boolean; filtered: boolean; showBranch: boolean };
 
-/** The invoices as a table from 768 px and as two-line cards below that. Read only: amounts are printed from the API's decimal text. */
+/** The invoices as a table from 768 px and as two-line cards below that. Our number opens the invoice; amounts are printed from the API's decimal text. */
 export function InvoicesList({ rows, loading, filtered, showBranch }: Props) {
   const wide = useMediaQuery("(min-width: 768px)");
-  const empty = filtered ? "No purchase invoices match." : "No purchase invoices have been entered yet. Entering invoices is not built yet.";
+  const empty = filtered ? "No purchase invoices match." : "No purchase invoices have been entered yet.";
 
   const badge = (r: PurchaseInvoiceSummary) => {
     const s = invoiceStatus(r.status);

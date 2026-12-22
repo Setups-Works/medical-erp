@@ -18,7 +18,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreateGoodsReceipt, useGrnOptions } from "../grnQueries";
-import { GRN_HREF, GRN_NOT_BUILT, GRN_NUMBER_SERIES_HREF, grnErrorMessage, isGrnNumberSeriesMissing, qtyOrUndefined, showQty, sumQty, todayIso } from "../grnUtils";
+import { GRN_HREF, GRN_NUMBER_SERIES_HREF, GRN_STOCK_NOTE, grnErrorMessage, isGrnNumberSeriesMissing, qtyOrUndefined, showQty, sumQty, todayIso } from "../grnUtils";
 import { PENDING_SUPPLIER_SIZE, usePendingOrderLines } from "../mergeQueries";
 import { MERGE_HREF, orderIdsFrom, pendingByMedicine } from "../mergeUtils";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
@@ -50,7 +50,7 @@ const header = (
 /**
  * New goods received note (/purchase/grn/new, PUR-03, DOC-02): pick the supplier, say which bill or challan came with the
  * goods, add each medicine with its batch, dates, printed MRP and quantities (received, free, short, excess, damaged),
- * see the running totals, and save. It is a record only: no stock or batch is created (posting into stock is not built).
+ * see the running totals, and save. It moves no stock: the purchase invoice created from it does, when posted.
  * The number comes from the branch's Goods received note series. Needs purchase.grn.manage; the API checks everything
  * again. Ctrl+Enter saves, Esc leaves (asks first when something was entered). With `?orders=id,id` (from Merge purchase
  * orders, PUR-19) the supplier, branch and medicines come from those orders and the note is linked to them.
@@ -363,8 +363,8 @@ function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from
             </span>
           </div>
         </Card>
-        <p className="text-[12.5px] text-ink-3" data-testid="grn-not-built">
-          {GRN_NOT_BUILT} A saved note can&rsquo;t be edited yet; cancel it and enter it again.
+        <p className="text-[12.5px] text-ink-3" data-testid="grn-stock-note">
+          {GRN_STOCK_NOTE} A saved note can&rsquo;t be edited yet; cancel it and enter it again.
         </p>
       </FormPage>
       <ConfirmDialog
