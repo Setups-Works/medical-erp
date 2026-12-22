@@ -407,6 +407,7 @@ export const keys = {
   sms: { all: ["sms"] as const },
   finalAccounts: { all: ["final-accounts"] as const, one: (from: string, to: string) => ["final-accounts", from, to] as const },
   customerSales: { all: ["customer-sales"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["customer-sales", filter, page] as const },
+  manufacturerReport: { all: ["manufacturer-report"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["manufacturer-report", filter, page] as const },
   destruction: { all: ["destruction"] as const, options: ["destruction", "options"] as const, candidates: (q: string) => ["destruction", "candidates", q] as const, list: (filter: Record<string, string | undefined>, page: number) => ["destruction", "list", filter, page] as const, one: (id: string) => ["destruction", "one", id] as const },
   yearClosing: { all: ["year-closing"] as const, years: ["year-closing", "years"] as const, one: (id: string) => ["year-closing", "one", id] as const },
   periodLocks: { all: ["period-locks"] as const, list: (company: string, status: string) => ["period-locks", company, status] as const },
