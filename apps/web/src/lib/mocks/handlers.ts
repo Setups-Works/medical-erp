@@ -6273,6 +6273,47 @@ const ownerDigestHandlers = [
   })),
 ];
 
+// ---- Security centre (SEC-12, SEC-13): in memory.
+let secPolicy = { alertNewDevice: true, alertNewNetwork: true, stepUpRisky: false, saved: false, version: undefined as number | undefined, passkeysAvailable: true, canManage: true };
+let secSessions = [{ id: "s1", userId: "u1", userName: "Owner", device: "Mozilla/5.0 (test)", ip: "10.0.0.1", startedAt: new Date().toISOString(), lastUsedAt: new Date().toISOString(), canEnd: true }];
+const secEvents = [{ id: "e1", userName: "Owner", kind: "NEW_DEVICE", network: "10.0.0.0/24", device: "Mozilla/5.0 (test)", at: new Date().toISOString() }];
+const SEC_CHECKS = [["ADMIN_PASSKEYS", "Every owner and administrator has a passkey", 30, "Register a passkey for each owner and administrator (Security centre, Passkeys)."], ["STEP_UP", "A risky sign-in needs a passkey", 20, "Switch on the passkey check for sign-ins from a new device or network."], ["NEW_DEVICE_ALERTS", "You are told about a new device or network", 10, "Switch on the alerts for a new device and a new network."]] as const;
+const secCentre = (user: Parameters<typeof permissionsOf>[0]) => {
+  const checks = SEC_CHECKS.map(([code, label, weight, recommendation]) => ({ code, label, weight, recommendation, passed: code === "STEP_UP" ? secPolicy.stepUpRisky : code === "NEW_DEVICE_ALERTS" ? secPolicy.alertNewDevice && secPolicy.alertNewNetwork : secPasskeys.length > 0, detail: "" }));
+  const total = checks.reduce((n, c) => n + c.weight, 0);
+  const score = Math.round((checks.filter((c) => c.passed).reduce((n, c) => n + c.weight, 0) * 100) / total);
+  return { score, level: score >= 80 ? "GOOD" : score >= 50 ? "FAIR" : "POOR", checks, recommendations: checks.filter((c) => !c.passed).map((c) => c.recommendation),
+    coverage: { admins: 1, adminsWithPasskey: secPasskeys.length > 0 ? 1 : 0, users: 1, usersWithPasskey: secPasskeys.length > 0 ? 1 : 0, adminPercent: secPasskeys.length > 0 ? 100 : 0, userPercent: secPasskeys.length > 0 ? 100 : 0 },
+    admins: [{ id: "u1", name: "Owner", email: "owner@example.test", passkeys: secPasskeys.length }], sessions: secSessions, devices: [{ userName: "Owner", device: "Mozilla/5.0 (test)", firstSeen: new Date().toISOString(), lastSeen: new Date().toISOString() }], events: secEvents,
+    policy: { ...secPolicy, canManage: permissionsOf(user).includes("security.centre.manage") } };
+};
+const secPasskeys: { id: string; label: string; createdAt: string }[] = [];
+const securityCentreHandlers = [
+  http.get(`${API}/security-centre/events`, withAuth(({ user }) => (permissionsOf(user).includes("security.centre.view") ? HttpResponse.json({ items: secEvents, page: 0, size: 25, totalItems: secEvents.length, totalPages: 1 }) : denied()))),
+  http.get(`${API}/security-centre/policy`, withAuth(({ user }) => (permissionsOf(user).includes("security.centre.view") ? HttpResponse.json(secPolicy) : denied()))),
+  http.put(`${API}/security-centre/policy`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("security.centre.manage")) return denied();
+    const b = (await request.json()) as { alertNewDevice: boolean; alertNewNetwork: boolean; stepUpRisky: boolean };
+    secPolicy = { ...secPolicy, ...b, saved: true, version: (secPolicy.version ?? -1) + 1 };
+    return HttpResponse.json(secPolicy);
+  })),
+  http.delete(`${API}/security-centre/sessions/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("security.centre.manage")) return denied();
+    if (!secSessions.some((s) => s.id === params.id)) return problem(404, "SECURITY_SESSION_NOT_FOUND", "That session is already signed out or isn't yours to end.");
+    secSessions = secSessions.filter((s) => s.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/security-centre`, withAuth(({ user }) => (permissionsOf(user).includes("security.centre.view") ? HttpResponse.json(secCentre(user)) : denied()))),
+  http.get(`${API}/security/passkeys`, withAuth(({ user }) => (permissionsOf(user).includes("security.passkey.manage") ? HttpResponse.json({ configured: false, max: 5, items: secPasskeys }) : denied()))),
+  http.delete(`${API}/security/passkeys/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("security.passkey.manage")) return denied();
+    const i = secPasskeys.findIndex((k) => k.id === params.id);
+    if (i < 0) return problem(404, "PASSKEY_NOT_FOUND", "We couldn’t find that passkey.");
+    secPasskeys.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15764,6 +15805,7 @@ export const builtHandlers = [
   ...printDesignHandlers,
   ...whatsappUsageHandlers,
   ...ownerDigestHandlers,
+  ...securityCentreHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

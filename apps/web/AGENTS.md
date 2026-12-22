@@ -477,3 +477,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Owner digest (NTF-07)
 `/admin/notifications/digest` is `features/ownerDigest/components/OwnerDigestScreen.tsx`: the settings card (switch, hour, sections, email and WhatsApp recipients; Zod `ownerDigestForm`), today's preview with Send now, and the send log.
+
+## Security centre (SEC-12, SEC-13)
+`/admin/security-center` is `features/securityCentre/components/SecurityCentreScreen.tsx`: score and recommendations, passkey coverage and administrators, your passkeys (browser WebAuthn through `features/platform/webauthn.ts`), the login-protection policy, live sessions and devices, and the risky-event log. The sign-in screen answers `AUTH_STEP_UP_REQUIRED` by asking the browser's passkey and posting `/api/v1/auth/step-up` (`useStepUpLogin`).

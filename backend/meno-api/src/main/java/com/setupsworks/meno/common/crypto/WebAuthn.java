@@ -1,4 +1,4 @@
-package com.setupsworks.meno.modules.platform.domain;
+package com.setupsworks.meno.common.crypto;
 
 import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;

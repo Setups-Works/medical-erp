@@ -154,6 +154,7 @@ Rules:
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
 | Administration | Devices | /admin/devices | B | PLT-11, DSK-05 |  |  | `sync.device.view` |
 | Administration | Import Centre | /admin/imports | B | PLT-16, ADM-06 |  |  | `imports.job.view` |
+| Administration | Security Centre | /admin/security-center | B | SEC-12, SEC-13 |  |  | `security.centre.view` |
 | Administration | Owner Digest | /admin/notifications/digest | B | NTF-07 |  |  | `reporting.digest.view` |
 | Administration | WhatsApp Usage | /admin/integrations/whatsapp/usage | B | NTF-08 |  |  | `notification.whatsapp.view` |
 | Administration | Print Designer | /admin/printing/designer | B | DOC-05 |  |  | `sales.printdesign.view` |

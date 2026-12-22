@@ -13,7 +13,7 @@ import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.persistence.Uuids;
-import com.setupsworks.meno.modules.platform.domain.WebAuthn;
+import com.setupsworks.meno.common.crypto.WebAuthn;
 import com.setupsworks.meno.modules.platform.repository.PrivilegedStore;
 import com.setupsworks.meno.modules.platform.repository.PrivilegedStore.Challenge;
 import com.setupsworks.meno.modules.platform.repository.PrivilegedStore.KeyMaterial;

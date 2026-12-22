@@ -1,4 +1,4 @@
-package com.setupsworks.meno.modules.platform.domain;
+package com.setupsworks.meno.common.crypto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
