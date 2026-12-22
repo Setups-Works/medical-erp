@@ -3619,6 +3619,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{customerId}/prescription-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The customer's prescriptions (minimum data) while consent is on record
+         * @description Needs compliance.patient.read and compliance.prescription.view. purpose is one of DISPENSING, CUSTOMER_REQUEST, LEGAL_INSPECTION, PHARMACY_AUDIT, OTHER (400 COMPLIANCE_ACCESS_PURPOSE_INVALID). Without consent on record the answer is consentRecorded=false and no items, and nothing is logged. Each prescription shown gets an access event and an audit entry. 404 COMPLIANCE_CUSTOMER_NOT_FOUND.
+         */
+        get: operations["getPatientPrescriptionHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers/{customerId}/sales-setup": {
         parameters: {
             query?: never;
@@ -23623,6 +23643,39 @@ export interface components {
             transporterId?: string;
             vehicleType?: string;
         };
+        PatientHistory: {
+            /** Format: date-time */
+            consentAt?: string;
+            consentRecorded?: boolean;
+            consentVersion?: string;
+            customerName?: string;
+            items?: components["schemas"]["PatientHistoryItem"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PatientHistoryItem: {
+            /** Format: uuid */
+            branchId?: string;
+            doctorName?: string;
+            /** Format: uuid */
+            id?: string;
+            invoiceNumber?: string;
+            medicines?: components["schemas"]["PatientHistoryMedicine"][];
+            /** Format: date */
+            rxDate?: string;
+            rxNumber?: string;
+            schedule?: string;
+        };
+        PatientHistoryMedicine: {
+            drugName?: string;
+            quantity?: number;
+        };
         PaymentBehaviourPage: {
             /** Format: date */
             from?: string;
@@ -39291,6 +39344,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerOutstandingPage"];
+                };
+            };
+        };
+    };
+    getPatientPrescriptionHistory: {
+        parameters: {
+            query: {
+                purpose: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientHistory"];
                 };
             };
         };

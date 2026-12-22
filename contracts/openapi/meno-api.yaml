@@ -469,6 +469,9 @@ tags:
     (side PURCHASE) for a price difference on a posted invoice; no stock moves; GST
     at the invoice's own rates.
   name: Rate-difference notes
+- description: "A retail customer's prescription history, only while their consent\
+    \ is on record, for a recorded purpose."
+  name: Patient history
 - description: Groups of customers with default discount and credit terms.
   name: Customer groups
 - description: The number is stored encrypted and only its last four digits come back.
@@ -9556,6 +9559,48 @@ paths:
       summary: "A customer's open invoices with their age, totals and ageing"
       tags:
       - Customer outstanding
+  /api/v1/customers/{customerId}/prescription-history:
+    get:
+      description: "Needs compliance.patient.read and compliance.prescription.view.\
+        \ purpose is one of DISPENSING, CUSTOMER_REQUEST, LEGAL_INSPECTION, PHARMACY_AUDIT,\
+        \ OTHER (400 COMPLIANCE_ACCESS_PURPOSE_INVALID). Without consent on record\
+        \ the answer is consentRecorded=false and no items, and nothing is logged.\
+        \ Each prescription shown gets an access event and an audit entry. 404 COMPLIANCE_CUSTOMER_NOT_FOUND."
+      operationId: getPatientPrescriptionHistory
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientHistory"
+          description: OK
+      summary: The customer's prescriptions (minimum data) while consent is on record
+      tags:
+      - Patient history
   /api/v1/customers/{customerId}/sales-setup:
     get:
       operationId: customerSalesSetup
@@ -56009,6 +56054,65 @@ components:
           maxLength: 50
           minLength: 0
           pattern: "[A-Z0-9_]*"
+    PatientHistory:
+      type: object
+      properties:
+        consentAt:
+          type: string
+          format: date-time
+        consentRecorded:
+          type: boolean
+        consentVersion:
+          type: string
+        customerName:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatientHistoryItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PatientHistoryItem:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        medicines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatientHistoryMedicine"
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+    PatientHistoryMedicine:
+      type: object
+      properties:
+        drugName:
+          type: string
+        quantity:
+          type: number
     PaymentBehaviourPage:
       type: object
       properties:
