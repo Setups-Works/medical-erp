@@ -109,6 +109,29 @@ class QuotationIntegrationTest {
         assertThat(one(owner, "select count(*) from audit_log where entity_type = 'QUOTATION'", Long.class)).isEqualTo(2);
     }
 
+    /** INV-17: with the setting on, the counter can't sell stock that is reserved; off (the default), it can. */
+    @Test
+    void theCounterCanBeStoppedFromSellingReservedStock() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "qtresv", "pos-terms");
+        Shop shop = shop(o);
+        // Two batches hold 20 packs of the medicine; 15 are reserved by hand.
+        send(o.bearer(), "/api/v1/stock-reservations", "{\"branchId\":\"%s\",\"itemId\":\"%s\",\"qty\":\"15\",\"reference\":\"Phone order\"}".formatted(shop.branch(), shop.item()), null).andExpect(status().isCreated());
+        String three = "{\"customerName\":\"Walk in\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"3\"") + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"400\"}]}";
+        String two = three.replace("\"qty\":\"3\"", "\"qty\":\"2\"");
+        // Off by default: the bill goes through.
+        send(o.bearer(), "/api/v1/pos/bills", three, UUID.randomUUID()).andExpect(status().isCreated());
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'stock.reserved_blocks_sale', 'true', now()) on conflict (tenant_id, key) do update set value = 'true'", o.tenantId()));
+        // 17 left on hand, 15 reserved: 2 are available, so 3 are refused and 2 are fine.
+        send(o.bearer(), "/api/v1/pos/bills", three, UUID.randomUUID()).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_POS_STOCK_RESERVED"));
+        send(o.bearer(), "/api/v1/pos/quote", "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"3\"") + "]}", null).andExpect(status().isConflict());
+        send(o.bearer(), "/api/v1/pos/bills", two, UUID.randomUUID()).andExpect(status().isCreated());
+        // Nothing is available now (15 reserved of 15 on hand); releasing the hold frees the stock again.
+        send(o.bearer(), "/api/v1/pos/bills", two.replace("\"qty\":\"2\"", "\"qty\":\"1\""), UUID.randomUUID()).andExpect(status().isConflict());
+        String hold = JsonPath.read(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/stock-reservations?status=ACTIVE").header("Authorization", o.bearer())).andReturn().getResponse().getContentAsString(), "$.items[0].id");
+        mvc.perform(post("/api/v1/stock-reservations/" + hold + "/release").header("Authorization", o.bearer()).header("If-Match", "\"0\"").contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{\"reason\":\"Customer cancelled\"}")).andExpect(status().isOk());
+        send(o.bearer(), "/api/v1/pos/bills", two, UUID.randomUUID()).andExpect(status().isCreated());
+    }
+
     @Test
     void cancelExpiryRefusalsAndValidation() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "qtownb", "pos-terms");

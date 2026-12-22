@@ -41,6 +41,12 @@ class StockReservationFacade implements StockReservations {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public BigDecimal reservedQty(UUID tenantId, UUID branchId, UUID itemId) {
+        return store.reserved(tenantId, java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Kolkata"))), branchId, itemId);
+    }
+
+    @Override
     @Transactional
     public void release(UUID tenantId, String sourceType, UUID sourceId, String reason, UUID userId) {
         store.releaseSource(tenantId, sourceType, sourceId, reason, userId, clock.instant());

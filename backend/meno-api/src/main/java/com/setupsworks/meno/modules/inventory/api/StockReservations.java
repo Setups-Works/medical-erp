@@ -19,6 +19,9 @@ public interface StockReservations {
     /** Replaces whatever the source reserved before with these claims (recorded even beyond what is available). */
     void reserve(UUID tenantId, UUID branchId, String sourceType, UUID sourceId, String reference, List<Claim> claims, UUID userId);
 
+    /** What is claimed today for the medicine at the branch (active claims, an expired manual hold left out); 0 when none. */
+    BigDecimal reservedQty(UUID tenantId, UUID branchId, UUID itemId);
+
     /** Releases every claim of the source; a source with none is left alone. */
     void release(UUID tenantId, String sourceType, UUID sourceId, String reason, UUID userId);
 }
