@@ -20772,12 +20772,12 @@ paths:
           type: string
           format: uuid
       responses:
-        "404":
+        "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SoldLicenseDetail"
-          description: SUBSCRIPTION_LICENSE_NOT_FOUND
+          description: OK
       summary: One license with its history and activations
       tags:
       - Platform licenses

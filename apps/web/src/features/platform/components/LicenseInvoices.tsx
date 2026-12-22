@@ -44,7 +44,7 @@ function RaiseForm({ licence, onDone }: { licence: SoldLicense; onDone: () => vo
         <Controller control={form.control} name="buyerStateCode" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={states} />} />
       </Field>
       <label className="flex items-center gap-2 text-[13px] text-ink">
-        <Controller control={form.control} name="sendEmail" render={({ field }) => <Checkbox checked={field.value} onCheckedChange={(c) => field.onChange(c === true)} />} />
+        <Checkbox {...form.register("sendEmail")} />
         Email it to the buyer
       </label>
       <div className="flex justify-end gap-2">
