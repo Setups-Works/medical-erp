@@ -5,6 +5,7 @@ import { problemMessage } from "@/lib/problem";
 
 export const ORDERS_HREF = "/purchase/orders/";
 export const NEW_ORDER_HREF = "/purchase/orders/new/";
+export const NEW_INVOICE_HREF = "/purchase/invoices/new/";
 export const NUMBER_SERIES_HREF = "/admin/number-series/";
 /** Full order page: /purchase/orders/[id] in PAGES.md, served with the id in the query because the static export can't pre-render ids (ADR-0003). */
 export const orderHref = (id: string) => `/purchase/orders/detail/?id=${encodeURIComponent(id)}`;
