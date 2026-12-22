@@ -411,6 +411,9 @@ tags:
   name: Sales credit notes
 - description: Named lists of selling rates before GST.
   name: Price lists
+- description: "Rules that spot unusual activity by one person, the alerts they raise\
+    \ and the cases worked on them."
+  name: Fraud alerts
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "What is owed to one supplier: posted purchase invoices and debit notes."
@@ -3292,6 +3295,8 @@ paths:
           - WHATSAPP_USAGE
           - OWNER_DIGEST
           - PASSKEY
+          - FRAUD_ALERT
+          - FRAUD_RULE
           - SECURITY_POLICY
           - EXPORT_JOB
           - EXPORT_SCHEDULE
@@ -3567,6 +3572,8 @@ paths:
           - WHATSAPP_USAGE
           - OWNER_DIGEST
           - PASSKEY
+          - FRAUD_ALERT
+          - FRAUD_RULE
           - SECURITY_POLICY
           - EXPORT_JOB
           - EXPORT_SCHEDULE
@@ -13183,6 +13190,189 @@ paths:
       summary: Switch a firm on or off
       tags:
       - Firms
+  /api/v1/fraud-alerts:
+    get:
+      description: "Needs reporting.fraud.view. Status OPEN, REVIEWING, DISMISSED\
+        \ or CONFIRMED; rule = a rule code. openCount = alerts still being worked."
+      operationId: listFraudAlerts
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: rule
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudAlertPage"
+          description: OK
+      summary: "Alerts, newest first"
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/rules:
+    get:
+      description: Needs reporting.fraud.view. A rule not changed shows its starting
+        threshold (saved = false).
+      operationId: listFraudRules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FraudRule"
+          description: OK
+      summary: The rules with this business's thresholds
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/rules/{code}:
+    put:
+      description: "Needs reporting.fraud.manage. First save of a rule: no If-Match;\
+        \ later: If-Match = version."
+      operationId: saveFraudRule
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FraudRuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudRule"
+          description: OK
+      summary: "Switch a rule on or off and set its threshold, window and hours"
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/run:
+    post:
+      description: Needs reporting.fraud.manage. Raises an alert for each rule and
+        person at or over the threshold that has none yet for today.
+      operationId: runFraudCheck
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudRunResult"
+          description: OK
+      summary: Check today's activity now
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/{id}:
+    get:
+      description: Needs reporting.fraud.view.
+      operationId: getFraudAlert
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudAlertDetail"
+          description: OK
+      summary: One alert with its case notes
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/{id}/notes:
+    post:
+      description: Needs reporting.fraud.manage. Notes are never changed or removed.
+      operationId: addFraudCaseNote
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FraudNoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudAlertDetail"
+          description: OK
+      summary: Add a note to a case
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/{id}/status:
+    post:
+      description: Needs reporting.fraud.manage. A note is required; dismissed and
+        confirmed are final. If-Match = version.
+      operationId: setFraudCaseStatus
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FraudStatusRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudAlertDetail"
+          description: OK
+      summary: "Move a case: reviewing, dismissed or confirmed"
+      tags:
+      - Fraud alerts
   /api/v1/free-qty-schemes:
     get:
       description: "By medicine name, newest start first. q searches medicine name\
@@ -52677,6 +52867,170 @@ components:
           minLength: 0
       required:
       - email
+    FraudAlert:
+      type: object
+      properties:
+        canWork:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        day:
+          type: string
+          format: date
+        decidedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+        detail:
+          type: string
+        id:
+          type: string
+        notes:
+          type: integer
+          format: int64
+        rule:
+          type: string
+        ruleLabel:
+          type: string
+        status:
+          type: string
+        threshold:
+          type: string
+        unit:
+          type: string
+        userName:
+          type: string
+        value:
+          type: string
+        version:
+          type: integer
+          format: int64
+        windowDays:
+          type: integer
+          format: int32
+    FraudAlertDetail:
+      type: object
+      properties:
+        alert:
+          $ref: "#/components/schemas/FraudAlert"
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FraudCaseNote"
+    FraudAlertPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FraudAlert"
+        openCount:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    FraudCaseNote:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        id:
+          type: string
+        kind:
+          type: string
+        note:
+          type: string
+    FraudNoteRequest:
+      type: object
+      properties:
+        note:
+          type: string
+    FraudRule:
+      type: object
+      properties:
+        closeHour:
+          type: integer
+          format: int32
+        code:
+          type: string
+        defaultThreshold:
+          type: string
+        defaultWindowDays:
+          type: integer
+          format: int32
+        description:
+          type: string
+        enabled:
+          type: boolean
+        label:
+          type: string
+        openHour:
+          type: integer
+          format: int32
+        saved:
+          type: boolean
+        threshold:
+          type: string
+        unit:
+          type: string
+        usesHours:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        windowDays:
+          type: integer
+          format: int32
+    FraudRuleRequest:
+      type: object
+      properties:
+        closeHour:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
+        openHour:
+          type: integer
+          format: int32
+        threshold:
+          type: string
+        windowDays:
+          type: integer
+          format: int32
+    FraudRunResult:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        raised:
+          type: integer
+          format: int32
+        rulesChecked:
+          type: integer
+          format: int32
+    FraudStatusRequest:
+      type: object
+      properties:
+        note:
+          type: string
+        status:
+          type: string
     FreeQtyScheme:
       type: object
       properties:

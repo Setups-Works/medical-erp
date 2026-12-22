@@ -5237,6 +5237,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fraud-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alerts, newest first
+         * @description Needs reporting.fraud.view. Status OPEN, REVIEWING, DISMISSED or CONFIRMED; rule = a rule code. openCount = alerts still being worked.
+         */
+        get: operations["listFraudAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rules with this business's thresholds
+         * @description Needs reporting.fraud.view. A rule not changed shows its starting threshold (saved = false).
+         */
+        get: operations["listFraudRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/rules/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a rule on or off and set its threshold, window and hours
+         * @description Needs reporting.fraud.manage. First save of a rule: no If-Match; later: If-Match = version.
+         */
+        put: operations["saveFraudRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check today's activity now
+         * @description Needs reporting.fraud.manage. Raises an alert for each rule and person at or over the threshold that has none yet for today.
+         */
+        post: operations["runFraudCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One alert with its case notes
+         * @description Needs reporting.fraud.view.
+         */
+        get: operations["getFraudAlert"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a note to a case
+         * @description Needs reporting.fraud.manage. Notes are never changed or removed.
+         */
+        post: operations["addFraudCaseNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a case: reviewing, dismissed or confirmed
+         * @description Needs reporting.fraud.manage. A note is required; dismissed and confirmed are final. If-Match = version.
+         */
+        post: operations["setFraudCaseStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/free-qty-schemes": {
         parameters: {
             query?: never;
@@ -22309,6 +22449,102 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        FraudAlert: {
+            canWork?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date */
+            day?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decidedBy?: string;
+            detail?: string;
+            id?: string;
+            /** Format: int64 */
+            notes?: number;
+            rule?: string;
+            ruleLabel?: string;
+            status?: string;
+            threshold?: string;
+            unit?: string;
+            userName?: string;
+            value?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int32 */
+            windowDays?: number;
+        };
+        FraudAlertDetail: {
+            alert?: components["schemas"]["FraudAlert"];
+            notes?: components["schemas"]["FraudCaseNote"][];
+        };
+        FraudAlertPage: {
+            items?: components["schemas"]["FraudAlert"][];
+            /** Format: int64 */
+            openCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        FraudCaseNote: {
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            id?: string;
+            kind?: string;
+            note?: string;
+        };
+        FraudNoteRequest: {
+            note?: string;
+        };
+        FraudRule: {
+            /** Format: int32 */
+            closeHour?: number;
+            code?: string;
+            defaultThreshold?: string;
+            /** Format: int32 */
+            defaultWindowDays?: number;
+            description?: string;
+            enabled?: boolean;
+            label?: string;
+            /** Format: int32 */
+            openHour?: number;
+            saved?: boolean;
+            threshold?: string;
+            unit?: string;
+            usesHours?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int32 */
+            windowDays?: number;
+        };
+        FraudRuleRequest: {
+            /** Format: int32 */
+            closeHour?: number;
+            enabled?: boolean;
+            /** Format: int32 */
+            openHour?: number;
+            threshold?: string;
+            /** Format: int32 */
+            windowDays?: number;
+        };
+        FraudRunResult: {
+            /** Format: date */
+            day?: string;
+            /** Format: int32 */
+            raised?: number;
+            /** Format: int32 */
+            rulesChecked?: number;
+        };
+        FraudStatusRequest: {
+            note?: string;
+            status?: string;
+        };
         FreeQtyScheme: {
             active?: boolean;
             /** @enum {string} */
@@ -35924,7 +36160,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -35973,7 +36209,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -45955,6 +46191,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FirmView"];
+                };
+            };
+        };
+    };
+    listFraudAlerts: {
+        parameters: {
+            query?: {
+                status?: string;
+                rule?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudAlertPage"];
+                };
+            };
+        };
+    };
+    listFraudRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudRule"][];
+                };
+            };
+        };
+    };
+    saveFraudRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FraudRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudRule"];
+                };
+            };
+        };
+    };
+    runFraudCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudRunResult"];
+                };
+            };
+        };
+    };
+    getFraudAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudAlertDetail"];
+                };
+            };
+        };
+    };
+    addFraudCaseNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FraudNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudAlertDetail"];
+                };
+            };
+        };
+    };
+    setFraudCaseStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FraudStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudAlertDetail"];
                 };
             };
         };

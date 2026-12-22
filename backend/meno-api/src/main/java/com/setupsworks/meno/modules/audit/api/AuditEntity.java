@@ -136,6 +136,8 @@ public enum AuditEntity {
     WHATSAPP_USAGE("WhatsApp usage"),
     OWNER_DIGEST("Owner digest"),
     PASSKEY("Passkey"),
+    FRAUD_ALERT("Fraud alert"),
+    FRAUD_RULE("Fraud rule"),
     SECURITY_POLICY("Security policy"),
     EXPORT_JOB("Export"),
     EXPORT_SCHEDULE("Export schedule"),

@@ -120,6 +120,7 @@ Rules:
 | Reports | Customer-wise Sales | /reports/sales/customers | B | RPT-02, ANX-03 |  |  | `reporting.salesregister.view` |
 | Reports | Manufacturer-wise Reports | /reports/manufacturers | B | RPT-20 |  |  | `reporting.manufacturer.view` |
 | Reports | Staff Performance | /reports/staff-performance | B | ANX-08 |  |  | `reporting.staff.view` |
+| Reports | Fraud Alerts | /reports/fraud-alerts | B | SEC-05 |  |  | `reporting.fraud.view` |
 | Reports | Salesman Report | /reports/salesmen | W | WHS-09 |  |  | `reporting.salesman.view` |
 | Reports | Outstanding Report | /reports/outstanding | B | RPT-07, RPT-17 |  |  | `party.outstanding.view` |
 | Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  | `reporting.purchase.view` |

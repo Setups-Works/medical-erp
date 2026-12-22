@@ -6314,6 +6314,57 @@ const securityCentreHandlers = [
   })),
 ];
 
+// ---- Fraud alerts (SEC-05): in memory; one alert to start with.
+const FRAUD_RULES_MOCK = [["VOID", "Cancelled bills", "One person cancelled many posted bills.", "COUNT", "5", false], ["AFTER_HOURS", "Bills after hours", "One person posted many bills outside the business hours (India time).", "COUNT", "3", true], ["CASH_SHORTFALL", "Cash shortfalls", "Counted cash was short of the expected cash at shift close, in total.", "AMOUNT", "500", false]] as const;
+const fraudRuleState: Record<string, { enabled: boolean; threshold: string; windowDays: number; openHour?: number; closeHour?: number; saved: boolean; version?: number }> = {};
+type MockFraudAlert = { id: string; rule: string; ruleLabel: string; userName: string; day: string; value: string; threshold: string; unit: string; windowDays: number; detail: string; status: string; createdAt: string; notes: number; version: number; canWork: boolean; decidedBy?: string };
+const fraudAlerts: MockFraudAlert[] = [{ id: "f1", rule: "VOID", ruleLabel: "Cancelled bills", userName: "Asha", day: "2026-12-24", value: "5", threshold: "5", unit: "COUNT", windowDays: 7, detail: "Cancelled bills: 5 times in 7 days (alert at 5).", status: "OPEN", createdAt: new Date().toISOString(), notes: 0, version: 0, canWork: true }];
+const fraudNotes: Record<string, { id: string; note: string; kind: string; at: string; by: string }[]> = { f1: [] };
+const fraudHandlers = [
+  http.get(`${API}/fraud-alerts/rules`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.fraud.view") ? HttpResponse.json(FRAUD_RULES_MOCK.map(([code, label, description, unit, threshold, usesHours]) => ({ code, label, description, unit, usesHours, enabled: true, threshold, windowDays: 7, openHour: usesHours ? 8 : undefined, closeHour: usesHours ? 22 : undefined, saved: false, ...fraudRuleState[code] }))) : denied()))),
+  http.put(`${API}/fraud-alerts/rules/:code`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.manage")) return denied();
+    const b = (await request.json()) as { enabled: boolean; threshold: string; windowDays: number; openHour?: number; closeHour?: number };
+    const code = String(params.code);
+    const rule = FRAUD_RULES_MOCK.find((r) => r[0] === code);
+    if (!rule) return problem(404, "FRAUD_RULE_NOT_FOUND", "We couldn’t find that rule.");
+    fraudRuleState[code] = { ...b, saved: true, version: (fraudRuleState[code]?.version ?? -1) + 1 };
+    return HttpResponse.json({ code, label: rule[1], description: rule[2], unit: rule[3], usesHours: rule[5], ...fraudRuleState[code] });
+  })),
+  http.post(`${API}/fraud-alerts/run`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.fraud.manage") ? HttpResponse.json({ day: "2026-12-24", rulesChecked: 3, raised: 0 }) : denied()))),
+  http.post(`${API}/fraud-alerts/:id/notes`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.manage")) return denied();
+    const a = fraudAlerts.find((x) => x.id === params.id);
+    if (!a) return problem(404, "FRAUD_ALERT_NOT_FOUND", "We couldn’t find that alert.");
+    const b = (await request.json()) as { note: string };
+    fraudNotes[a.id]?.push({ id: `n${Date.now()}`, note: b.note, kind: "NOTE", at: new Date().toISOString(), by: "Owner" });
+    a.notes += 1;
+    return HttpResponse.json({ alert: a, notes: fraudNotes[a.id] });
+  })),
+  http.post(`${API}/fraud-alerts/:id/status`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.manage")) return denied();
+    const a = fraudAlerts.find((x) => x.id === params.id);
+    if (!a) return problem(404, "FRAUD_ALERT_NOT_FOUND", "We couldn’t find that alert.");
+    const b = (await request.json()) as { status: string; note: string };
+    fraudNotes[a.id]?.push({ id: `n${Date.now()}`, note: `${b.status}: ${b.note}`, kind: "STATUS", at: new Date().toISOString(), by: "Owner" });
+    Object.assign(a, { status: b.status, notes: a.notes + 1, version: a.version + 1, canWork: b.status === "REVIEWING", decidedBy: b.status === "REVIEWING" ? undefined : "Owner" });
+    return HttpResponse.json({ alert: a, notes: fraudNotes[a.id] });
+  })),
+  http.get(`${API}/fraud-alerts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.view")) return denied();
+    const a = fraudAlerts.find((x) => x.id === params.id);
+    return a ? HttpResponse.json({ alert: a, notes: fraudNotes[a.id] }) : problem(404, "FRAUD_ALERT_NOT_FOUND", "We couldn’t find that alert.");
+  })),
+  http.get(`${API}/fraud-alerts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const rule = u.searchParams.get("rule");
+    const items = fraudAlerts.filter((a) => (!status || a.status === status) && (!rule || a.rule === rule));
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, openCount: fraudAlerts.filter((a) => a.status === "OPEN" || a.status === "REVIEWING").length });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15806,6 +15857,7 @@ export const builtHandlers = [
   ...whatsappUsageHandlers,
   ...ownerDigestHandlers,
   ...securityCentreHandlers,
+  ...fraudHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,
