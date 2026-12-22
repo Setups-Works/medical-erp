@@ -12,6 +12,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Dashboard","label":"Activity timeline","route":"/activity","edition":"B","features":["DSH-07"],"permission":"audit.activity.view","live":true},
   {"group":"Sales","label":"POS Billing","route":"/sales/pos","edition":"R","features":["POS-01","POS-02","POS-03","POS-07","POS-09","POS-10","POS-15"],"shortcut":"G P","permission":"compliance.prescription.link","live":true},
   {"group":"Sales","label":"Sales Invoices","route":"/sales/invoices","edition":"B","features":["WHS-03","POS-10","GST-02"],"shortcut":"G I","permission":"sales.invoice.view","live":true},
+  {"group":"Sales","label":"Dosage Labels","route":"/sales/labels","edition":"B","features":["INV-21"],"permission":"sales.invoice.print","live":true},
   {"group":"Sales","label":"Sales Orders","route":"/sales/orders","edition":"W","features":["WHS-01","WHS-02","DOC-01"],"shortcut":"G O","permission":"sales.order.view","live":true},
   {"group":"Sales","label":"Cash Register","route":"/sales/cash-register","edition":"R","features":["POS-14"],"permission":"sales.shift.view","live":true},
   {"group":"Sales","label":"Counter Closing","route":"/sales/counter-closing","edition":"R","features":["POS-14"],"permission":"sales.shift.view","live":true},

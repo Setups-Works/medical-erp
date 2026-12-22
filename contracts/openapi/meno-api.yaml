@@ -30261,6 +30261,31 @@ paths:
           description: OK
       tags:
       - Sales invoices
+  /api/v1/sales/invoices/{id}/label-prints:
+    post:
+      description: "Audit only: which bill and lines. The patient name and dose printed\
+        \ are never sent or stored. Needs sales.invoice.print. A draft, another tenant's\
+        \ invoice or an unknown id is 404."
+      operationId: recordLabelPrint
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabelPrintRequest"
+        required: true
+      responses:
+        "204":
+          description: Recorded
+      summary: Record that dosage labels were printed from a bill
+      tags:
+      - Sales invoices
   /api/v1/sales/invoices/{id}/print:
     get:
       description: "The posted invoice, the letterhead, the tenant's active print\
@@ -51387,6 +51412,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LabelSize"
+    LabelPrintRequest:
+      type: object
+      properties:
+        lineNos:
+          type: array
+          items:
+            type: integer
+            format: int32
+          maxItems: 100
+          minItems: 1
+      required:
+      - lineNos
     LabelSize:
       type: object
       properties:
