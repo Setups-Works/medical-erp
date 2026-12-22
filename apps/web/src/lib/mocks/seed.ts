@@ -248,7 +248,7 @@ for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(RO
 for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.batch.view"];
 // item-wise sales report (RPT-02, V202612091600): owner, branch manager, inventory manager.
 for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.sales.view"];
-// sales registers (RPT-02, ANX-06, ANX-07, V202612231045): owner, branch manager, accountant, auditor.
+// sales registers (RPT-02, ANX-06, ANX-07, V202612231200): owner, branch manager, accountant, auditor.
 for (const role of ["OWNER", "BRANCH_MANAGER", "ACCOUNTANT", "AUDITOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.salesregister.view", "reporting.salesregister.export"];
 // report downloads (RPT-16, V202612131000 and V202612131400): the roles that may view the report.
 for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.purchase.export"];

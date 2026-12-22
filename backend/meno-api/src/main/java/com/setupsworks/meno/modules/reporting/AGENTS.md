@@ -4,7 +4,7 @@
 
 ## Built: Sales report page `/reports/sales` (RPT-02, ANX-06, ANX-07, Hub #1500 / #1501)
 - `SalesRegisterController`: `GET /reports/sales/register?by=DAY|MONTH|CUSTOMER|DOCTOR|USER|BRANCH`, `/bills`, `/shifts` (POS register), `/returns` (posted credit notes), `/trends?months=1..13` (sales, money collected, purchases) and `/export/{register,bills,shifts,returns}` (CSV). Posted documents only.
-- Permissions `reporting.salesregister.view` / `.export` (V202612231045: OWNER, BRANCH_MANAGER, ACCOUNTANT, AUDITOR), separate from the item-wise report's `reporting.sales.view`.
+- Permissions `reporting.salesregister.view` / `.export` (V202612231200: OWNER, BRANCH_MANAGER, ACCOUNTANT, AUDITOR), separate from the item-wise report's `reporting.sales.view`.
 - Reads through `sales::api` (`SalesRegister`), `returns::api` (`CreditNoteRegister`), and the purchase / payment totals APIs. The compliance register of ANX-06 is the existing `/compliance/registers` page (linked).
 
 ## Built so far (13-12-2026, Report export framework, RPT-16 partly, RPT-03, Hub BE #465)
