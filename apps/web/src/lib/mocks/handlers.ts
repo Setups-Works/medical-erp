@@ -9747,6 +9747,188 @@ const grnCheckOf = (t: MockTenant, id: string) => {
   const n = c && grnStore(t).notes.find((x) => x.id === c.receiptId);
   return c && n ? { c, n } : null;
 };
+// ---------------------------------------------------------------- collection tagging (payment /api/v1/collection-sheets, WHS-21)
+// Local dev only: sheets live in sessionStorage per tenant, amounts in whole paise. Every customer has three synthetic open bills.
+type MockColLine = { id: string; lineNo: number; customerId: string; customerName: string; invoiceId: string; invoiceNo: string; invoiceDate: string; dueDate: string; assigned: number };
+type MockColEntry = { id: string; lineId: string; amount: number; collectedOn: string; reference?: string; note?: string; recordedByName: string };
+type MockColSheet = { id: string; docNo: string; sheetDate: string; salesmanId: string; notes?: string; status: "OPEN" | "CLOSED" | "CANCELLED"; closedAt?: string; cancelledAt?: string; cancelReason?: string; version: number; lines: MockColLine[]; entries: MockColEntry[]; key?: string; fingerprint?: string };
+const COL_KEY = "meno.mock-collection-sheets.v1";
+const COL_SALESMEN = [{ id: "00000000-0000-4000-8000-0000000c0a01", code: "RAVI", name: "Ravi Kumar" }, { id: "00000000-0000-4000-8000-0000000c0a02", code: "MEENA", name: "Meena Devi" }];
+const COL_BILLS = [50000, 30000, 10000];
+const COL_TODAY = () => new Date().toISOString().slice(0, 10);
+const colStores = (): Record<string, MockColSheet[]> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(COL_KEY) ?? "{}") as Record<string, MockColSheet[]>;
+  } catch {
+    return {};
+  }
+};
+const colList = (t: MockTenant) => colStores()[t.id] ?? [];
+const saveCol = (t: MockTenant, list: MockColSheet[]) => sessionStorage.setItem(COL_KEY, JSON.stringify({ ...colStores(), [t.id]: list }));
+const colMoney = (n: number) => `${Math.floor(n / 100)}.${String(n % 100).padStart(2, "0")}`;
+const colToPaise = (v: string) => { const [w = "0", f = ""] = v.split("."); return Number(w) * 100 + Number((f + "00").slice(0, 2)); };
+const colOpenBills = (customerId: string, name: string) => COL_BILLS.map((open, i) => ({ invoiceId: `${customerId.slice(0, 31)}${i + 1}`, customerId, customerName: name, docNo: `INV/${customerId.slice(-4).toUpperCase()}/${i + 1}`, docDate: "2026-12-01", dueDate: "2026-12-31", open }));
+const colView = (s: MockColSheet) => {
+  const collectedOf = (lineId: string) => s.entries.filter((e) => e.lineId === lineId).reduce((a, e) => a + e.amount, 0);
+  const assigned = s.lines.reduce((a, l) => a + l.assigned, 0);
+  const collected = s.entries.reduce((a, e) => a + e.amount, 0);
+  const sm = COL_SALESMEN.find((x) => x.id === s.salesmanId);
+  return {
+    id: s.id, branchId: "00000000-0000-4000-8000-0000000c0b01", branchName: "Main shop", docNo: s.docNo, sheetDate: s.sheetDate, salesmanId: s.salesmanId, salesmanName: sm?.name ?? "",
+    notes: s.notes, status: s.status, closedAt: s.closedAt, cancelledAt: s.cancelledAt, cancelReason: s.cancelReason, assigned: colMoney(assigned), collected: colMoney(collected), remaining: colMoney(assigned - collected), version: s.version, lineCount: s.lines.length,
+    lines: s.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, customerId: l.customerId, customerName: l.customerName, invoiceId: l.invoiceId, invoiceNo: l.invoiceNo, invoiceDate: l.invoiceDate, dueDate: l.dueDate, assigned: colMoney(l.assigned), collected: colMoney(collectedOf(l.id)), remaining: colMoney(l.assigned - collectedOf(l.id)) })),
+    entries: s.entries.map((e) => { const l = s.lines.find((x) => x.id === e.lineId); return { id: e.id, lineId: e.lineId, invoiceNo: l?.invoiceNo ?? "", customerName: l?.customerName ?? "", amount: colMoney(e.amount), collectedOn: e.collectedOn, reference: e.reference, note: e.note, recordedByName: e.recordedByName }; }),
+  };
+};
+const colReply = (s: MockColSheet, status = 200) => HttpResponse.json(colView(s), { status, headers: { ETag: `"${s.version}"` } });
+const colGate = (user: MockUser, manage: boolean) => (permissionsOf(user).includes(manage ? "payment.collection.manage" : "payment.collection.view") ? null : denied());
+/** The open sheet a bill is on, if any (a bill is on one open sheet at a time). */
+const colSheetOfBill = (t: MockTenant, invoiceId: string) => colList(t).find((s) => s.status === "OPEN" && s.lines.some((l) => l.invoiceId === invoiceId));
+const collectionHandlers = [
+  http.get(`${API}/collection-sheets/options`, withAuth(({ user }) => colGate(user, false) ?? HttpResponse.json({ branches: [{ id: "00000000-0000-4000-8000-0000000c0b01", name: "Main shop", headOffice: true }], salesmen: COL_SALESMEN, statuses: ["OPEN", "CLOSED", "CANCELLED"], maxLines: 50, notesMaxLength: 300, referenceMaxLength: 40, entryNoteMaxLength: 200, reasonMaxLength: 200, today: COL_TODAY() }))),
+  http.get(`${API}/collection-sheets/open-invoices`, withAuth(({ user, tenant, request }) => {
+    const denial = colGate(user, false);
+    if (denial) return denial;
+    const customer = customersFor(user).find((c) => c.id === new URL(request.url).searchParams.get("customerId"));
+    if (!customer) return problem(404, "PAYMENT_COLLECTION_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+    return HttpResponse.json({ customerId: customer.id, customerName: customer.name, items: colOpenBills(customer.id, customer.name).map((b) => ({ invoiceId: b.invoiceId, docNo: b.docNo, docDate: b.docDate, dueDate: b.dueDate, open: colMoney(b.open), onSheet: colSheetOfBill(tenant, b.invoiceId)?.docNo })) });
+  })),
+  http.get(`${API}/collection-sheets/report`, withAuth(({ user, tenant, request }) => {
+    const denial = colGate(user, false);
+    if (denial) return denial;
+    const p = new URL(request.url).searchParams;
+    const from = p.get("from") ?? `${COL_TODAY().slice(0, 8)}01`;
+    const to = p.get("to") ?? COL_TODAY();
+    if (from > to) return invalid("PAYMENT_COLLECTION_DATE_RANGE_INVALID", "The start date can't be after the end date.");
+    const rows = COL_SALESMEN.filter((m) => !p.get("salesmanId") || m.id === p.get("salesmanId")).map((m) => {
+      const mine = colList(tenant).filter((s) => s.salesmanId === m.id && s.status !== "CANCELLED" && s.sheetDate >= from && s.sheetDate <= to);
+      const assigned = mine.reduce((a, s) => a + s.lines.reduce((x, l) => x + l.assigned, 0), 0);
+      const collected = mine.reduce((a, s) => a + s.entries.reduce((x, e) => x + e.amount, 0), 0);
+      return { salesmanId: m.id, salesmanName: m.name, sheets: mine.length, bills: mine.reduce((a, s) => a + s.lines.length, 0), assigned, collected, remaining: assigned - collected, percent: assigned > 0 ? Math.floor((collected * 100) / assigned) : 0 };
+    }).filter((r) => r.sheets > 0);
+    const assigned = rows.reduce((a, r) => a + r.assigned, 0);
+    const collected = rows.reduce((a, r) => a + r.collected, 0);
+    return HttpResponse.json({ from, to, rows: rows.map((r) => ({ ...r, assigned: colMoney(r.assigned), collected: colMoney(r.collected), remaining: colMoney(r.remaining) })), assigned: colMoney(assigned), collected: colMoney(collected), remaining: colMoney(assigned - collected), percent: assigned > 0 ? Math.floor((collected * 100) / assigned) : 0 });
+  })),
+  http.get(`${API}/collection-sheets`, withAuth(({ user, tenant, request }) => {
+    const denial = colGate(user, false);
+    if (denial) return denial;
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("PAYMENT_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const status = p.get("status")?.toUpperCase();
+    if (status && !["OPEN", "CLOSED", "CANCELLED"].includes(status)) return invalid("PAYMENT_COLLECTION_STATUS_INVALID", "Choose open, closed or cancelled.");
+    const all = colList(tenant).map(colView).filter((s) => (!status || s.status === status) && (!p.get("salesmanId") || s.salesmanId === p.get("salesmanId")) && (!p.get("from") || s.sheetDate >= p.get("from")!) && (!p.get("to") || s.sheetDate <= p.get("to")!) && (!q || `${s.docNo} ${s.salesmanName}`.toLowerCase().includes(q))).reverse();
+    return HttpResponse.json(pageOf(all.map(({ lines: _l, entries: _e, ...row }) => row), p));
+  })),
+  http.get(`${API}/collection-sheets/:id`, withAuth(({ user, tenant, params }) => {
+    const denial = colGate(user, false);
+    if (denial) return denial;
+    const s = colList(tenant).find((x) => x.id === params.id);
+    return s ? colReply(s) : problem(404, "PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist.");
+  })),
+  http.post(`${API}/collection-sheets`, withAuth(async ({ user, tenant, request }) => {
+    const denial = colGate(user, true);
+    if (denial) return denial;
+    const body = (await request.json()) as { salesmanId?: string; notes?: string; invoices?: { customerId: string; invoiceId: string }[] };
+    const key = request.headers.get("Idempotency-Key") ?? undefined;
+    const fingerprint = JSON.stringify(body);
+    const prior = key ? colList(tenant).find((s) => s.key === key) : undefined;
+    if (prior) return prior.fingerprint === fingerprint ? colReply(prior, 200) : problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This request key was already used for a different request.");
+    if (!COL_SALESMEN.some((m) => m.id === body.salesmanId)) return problem(404, "PAYMENT_COLLECTION_SALESMAN_NOT_FOUND", "This salesman doesn't exist.");
+    if ((body.notes ?? "").length > 300) return invalid("PAYMENT_COLLECTION_NOTES_INVALID", "Use at most 300 characters for the notes.");
+    if (!body.invoices?.length) return invalid("PAYMENT_COLLECTION_BILLS_REQUIRED", "Tag at least one bill.");
+    const lines: MockColLine[] = [];
+    for (const [i, ref] of body.invoices.entries()) {
+      const customer = customersFor(user).find((c) => c.id === ref.customerId);
+      if (!customer) return problem(404, "PAYMENT_COLLECTION_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const bill = colOpenBills(customer.id, customer.name).find((b) => b.invoiceId === ref.invoiceId);
+      if (!bill) return problem(422, "PAYMENT_COLLECTION_BILL_NOT_OPEN", "A bill you tagged has nothing left to collect.");
+      if (colSheetOfBill(tenant, bill.invoiceId)) return problem(422, "PAYMENT_COLLECTION_BILL_TAKEN", `${bill.docNo} is already on an open collection sheet.`);
+      lines.push({ id: `col-line-${Date.now()}-${i}`, lineNo: i + 1, customerId: customer.id, customerName: customer.name, invoiceId: bill.invoiceId, invoiceNo: bill.docNo, invoiceDate: bill.docDate, dueDate: bill.dueDate, assigned: bill.open });
+    }
+    const list = colList(tenant);
+    const sheet: MockColSheet = { id: `col-${Date.now()}-${list.length}`, docNo: `COL/26-27/${String(list.length + 1).padStart(6, "0")}`, sheetDate: COL_TODAY(), salesmanId: body.salesmanId!, notes: body.notes?.trim() || undefined, status: "OPEN", version: 0, lines, entries: [], key, fingerprint };
+    saveCol(tenant, [...list, sheet]);
+    return colReply(sheet, 201);
+  })),
+  ...(["bills", "entries", "close", "cancel"] as const).map((action) =>
+    http.post(`${API}/collection-sheets/:id/${action}`, withAuth(async ({ user, tenant, params, request }) => {
+      const denial = colGate(user, true);
+      if (denial) return denial;
+      const s = colList(tenant).find((x) => x.id === params.id);
+      if (!s) return problem(404, "PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist.");
+      const ifMatch = request.headers.get("If-Match");
+      if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the sheet and try again.");
+      if (Number(ifMatch.replace(/\D/g, "")) !== s.version) return problem(409, "COMMON_VERSION_CONFLICT", "Somebody changed this sheet. Reload it and try again.");
+      if (s.status !== "OPEN") return problem(409, "PAYMENT_COLLECTION_NOT_OPEN", "This sheet is no longer open.");
+      const body = action === "close" ? {} : ((await request.json()) as Record<string, unknown>);
+      const next: MockColSheet = { ...s, version: s.version + 1 };
+      if (action === "close") {
+        next.status = "CLOSED";
+        next.closedAt = new Date().toISOString();
+      } else if (action === "cancel") {
+        const reason = String(body.reason ?? "").trim();
+        if (!reason || reason.length > 200) return invalid("PAYMENT_COLLECTION_REASON_INVALID", "Give a reason of up to 200 characters.");
+        if (s.entries.length > 0) return problem(409, "PAYMENT_COLLECTION_HAS_ENTRIES", "Collections are noted on this sheet, so it can't be cancelled. Close it instead.");
+        next.status = "CANCELLED";
+        next.cancelledAt = new Date().toISOString();
+        next.cancelReason = reason;
+      } else if (action === "entries") {
+        const line = s.lines.find((l) => l.id === body.lineId);
+        if (!line) return problem(404, "PAYMENT_COLLECTION_LINE_NOT_FOUND", "This bill isn't on the sheet.");
+        const amount = /^[0-9]{1,14}(\.[0-9]{1,4})?$/.test(String(body.amount ?? "")) ? colToPaise(String(body.amount)) : 0;
+        if (amount <= 0) return invalid("PAYMENT_COLLECTION_AMOUNT_INVALID", "Enter an amount above 0, with up to 4 decimals.");
+        const on = String(body.collectedOn ?? "");
+        if (on < s.sheetDate || on > COL_TODAY()) return problem(422, "PAYMENT_COLLECTION_DATE_INVALID", "The date must be between the sheet date and today.");
+        const left = line.assigned - s.entries.filter((e) => e.lineId === line.id).reduce((a, e) => a + e.amount, 0);
+        if (amount > left) return problem(422, "PAYMENT_COLLECTION_AMOUNT_EXCEEDS", `At most ${colMoney(left)} is left on this bill.`);
+        next.entries = [...s.entries, { id: `col-entry-${Date.now()}`, lineId: line.id, amount, collectedOn: on, reference: String(body.reference ?? "").trim() || undefined, note: String(body.note ?? "").trim() || undefined, recordedByName: user.fullName ?? "Owner" }];
+      } else {
+        const refs = (body.invoices ?? []) as { customerId: string; invoiceId: string }[];
+        const added: MockColLine[] = [];
+        for (const ref of refs) {
+          const customer = customersFor(user).find((c) => c.id === ref.customerId);
+          const bill = customer && colOpenBills(customer.id, customer.name).find((b) => b.invoiceId === ref.invoiceId);
+          if (!customer || !bill) return problem(422, "PAYMENT_COLLECTION_BILL_NOT_OPEN", "A bill you tagged has nothing left to collect.");
+          if (s.lines.some((l) => l.invoiceId === bill.invoiceId) || added.some((l) => l.invoiceId === bill.invoiceId)) return problem(422, "PAYMENT_COLLECTION_DUPLICATE_BILL", "A bill is tagged twice.");
+          if (colSheetOfBill(tenant, bill.invoiceId)) return problem(422, "PAYMENT_COLLECTION_BILL_TAKEN", `${bill.docNo} is already on an open collection sheet.`);
+          added.push({ id: `col-line-${Date.now()}-${added.length}`, lineNo: s.lines.length + added.length + 1, customerId: customer.id, customerName: customer.name, invoiceId: bill.invoiceId, invoiceNo: bill.docNo, invoiceDate: bill.docDate, dueDate: bill.dueDate, assigned: bill.open });
+        }
+        next.lines = [...s.lines, ...added];
+      }
+      saveCol(tenant, colList(tenant).map((x) => (x.id === s.id ? next : x)));
+      return colReply(next);
+    })),
+  ),
+  http.delete(`${API}/collection-sheets/:id/bills/:lineId`, withAuth(({ user, tenant, params, request }) => {
+    const denial = colGate(user, true);
+    if (denial) return denial;
+    const s = colList(tenant).find((x) => x.id === params.id);
+    if (!s) return problem(404, "PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist.");
+    if (Number((request.headers.get("If-Match") ?? "").replace(/\D/g, "")) !== s.version) return problem(409, "COMMON_VERSION_CONFLICT", "Somebody changed this sheet. Reload it and try again.");
+    if (s.status !== "OPEN") return problem(409, "PAYMENT_COLLECTION_NOT_OPEN", "This sheet is no longer open.");
+    if (!s.lines.some((l) => l.id === params.lineId)) return problem(404, "PAYMENT_COLLECTION_LINE_NOT_FOUND", "This bill isn't on the sheet.");
+    if (s.entries.some((e) => e.lineId === params.lineId)) return problem(409, "PAYMENT_COLLECTION_LINE_HAS_ENTRIES", "Collections are noted against this bill. Remove them first.");
+    if (s.lines.length === 1) return problem(422, "PAYMENT_COLLECTION_LAST_LINE", "A sheet needs at least one bill. Cancel the sheet instead.");
+    const next = { ...s, version: s.version + 1, lines: s.lines.filter((l) => l.id !== params.lineId).map((l, i) => ({ ...l, lineNo: i + 1 })) };
+    saveCol(tenant, colList(tenant).map((x) => (x.id === s.id ? next : x)));
+    return colReply(next);
+  })),
+  http.delete(`${API}/collection-sheets/:id/entries/:entryId`, withAuth(({ user, tenant, params, request }) => {
+    const denial = colGate(user, true);
+    if (denial) return denial;
+    const s = colList(tenant).find((x) => x.id === params.id);
+    if (!s) return problem(404, "PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist.");
+    if (Number((request.headers.get("If-Match") ?? "").replace(/\D/g, "")) !== s.version) return problem(409, "COMMON_VERSION_CONFLICT", "Somebody changed this sheet. Reload it and try again.");
+    if (s.status !== "OPEN") return problem(409, "PAYMENT_COLLECTION_NOT_OPEN", "This sheet is no longer open.");
+    if (!s.entries.some((e) => e.id === params.entryId)) return problem(404, "PAYMENT_COLLECTION_ENTRY_NOT_FOUND", "This collection isn't on the sheet.");
+    const next = { ...s, version: s.version + 1, entries: s.entries.filter((e) => e.id !== params.entryId) };
+    saveCol(tenant, colList(tenant).map((x) => (x.id === s.id ? next : x)));
+    return colReply(next);
+  })),
+];
+
 const grnCheckHandlers = [
   http.get(
     `${API}/grn-checks/by-receipt/:receiptId`,
@@ -14142,6 +14324,7 @@ export const builtHandlers = [
   ...challanHandlers,
   ...dispatchCheckHandlers,
   ...grnCheckHandlers,
+  ...collectionHandlers,
   ...purchaseInvoiceHandlers,
   ...salesInvoiceHandlers,
   ...salesReturnHandlers,
