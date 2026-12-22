@@ -369,6 +369,60 @@ class DeliveryChallanIntegrationTest {
     }
 
     @Test
+    void casesHoldTheLinesWithinTheirQuantityAndThePodRegisterFollowsDelivery() throws Exception {
+        World w = world("dc-cases");
+        SignedUp owner = w.owner();
+        // Amoxicillin 6 + 1 free, cetirizine 3: two lines.
+        String id = pack(w, cline(w.amoxLineId(), "6", "1"), cline(w.cetriLineId(), "3", null));
+        String ok = "{\"cases\":[{\"weightKg\":\"4.250\",\"note\":\"Cold chain\",\"lines\":[{\"lineNo\":1,\"qty\":\"5\"}]},{\"lines\":[{\"lineNo\":1,\"qty\":\"2\"},{\"lineNo\":2,\"qty\":\"2\"}]}]}";
+        // Rules first.
+        call(put(BASE + "/" + id + "/parcels").contentType(JSON).content(ok), owner).andExpect(status().isPreconditionRequired());
+        putCases(owner, id, 5, ok).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        putCases(owner, id, 0, "{\"cases\":[]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_COUNT_INVALID"));
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_EMPTY"));
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[{\"lineNo\":9,\"qty\":\"1\"}]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_LINE_INVALID"));
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[{\"lineNo\":1,\"qty\":\"1\"},{\"lineNo\":1,\"qty\":\"1\"}]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_LINE_DUPLICATE"));
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[{\"lineNo\":1,\"qty\":\"0\"}]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_QTY_INVALID"));
+        putCases(owner, id, 0, "{\"cases\":[{\"weightKg\":\"-1\",\"lines\":[{\"lineNo\":1,\"qty\":\"1\"}]}]}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_PARCEL_WEIGHT_INVALID"));
+        // 5 + 3 of line 1 passes its 7 (6 + 1 free).
+        putCases(owner, id, 0, "{\"cases\":[{\"lines\":[{\"lineNo\":1,\"qty\":\"5\"}]},{\"lines\":[{\"lineNo\":1,\"qty\":\"3\"}]}]}").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SALES_PARCEL_QTY_EXCEEDED"));
+        // Set: two cases, the challan's parcel count follows, ETag moves, 1 piece of cetirizine is not in a case.
+        putCases(owner, id, 0, ok).andExpect(status().isOk()).andExpect(header().string("ETag", "\"1\"")).andExpect(jsonPath("$.parcels").value(2)).andExpect(jsonPath("$.cases.length()").value(2))
+                .andExpect(jsonPath("$.cases[0].caseNo").value(1)).andExpect(jsonPath("$.cases[0].weightKg").value("4.250")).andExpect(jsonPath("$.cases[0].lines[0].qty").value("5.000"))
+                .andExpect(jsonPath("$.cases[1].lines.length()").value(2)).andExpect(jsonPath("$.unassigned.length()").value(1)).andExpect(jsonPath("$.unassigned[0].lineNo").value(2)).andExpect(jsonPath("$.unassigned[0].qty").value("1.000"));
+        call(get(BASE + "/" + id + "/parcels"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.cases[0].note").value("Cold chain")).andExpect(jsonPath("$.orderNo").exists());
+        call(get(BASE + "/" + id), owner).andExpect(jsonPath("$.parcels").value(2));
+        assertThat(auditCount(owner, "DELIVERY_CHALLAN")).isGreaterThan(1);
+        // Replacing, not adding.
+        putCases(owner, id, 1, "{\"cases\":[{\"lines\":[{\"lineNo\":1,\"qty\":\"7\"}]}]}").andExpect(status().isOk()).andExpect(jsonPath("$.cases.length()").value(1)).andExpect(jsonPath("$.parcels").value(1));
+
+        // POD register: dispatched = awaiting, then delivered with who received it.
+        act(owner, id, "dispatch", 2, "{}").andExpect(status().isOk());
+        putCases(owner, id, 3, ok).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_CHALLAN_NOT_PACKED"));
+        call(get(BASE + "/pod-report?state=AWAITING"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].state").value("AWAITING")).andExpect(jsonPath("$.summary.awaiting").value(1))
+                .andExpect(jsonPath("$.items[0].days").value(0));
+        act(owner, id, "deliver", 3, "{\"receivedBy\":\"Store keeper\"}").andExpect(status().isOk());
+        call(get(BASE + "/pod-report"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].state").value("DELIVERED")).andExpect(jsonPath("$.items[0].receivedBy").value("Store keeper"))
+                .andExpect(jsonPath("$.summary.delivered").value(1)).andExpect(jsonPath("$.summary.awaiting").value(0));
+        call(get(BASE + "/pod-report?state=AWAITING"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(BASE + "/pod-report?state=NOPE"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_POD_STATE_INVALID"));
+        call(get(BASE + "/pod-report?from=2026-12-31&to=2026-01-01"), owner).andExpect(status().isBadRequest());
+
+        // Another business sees and changes nothing; a user without the permission is refused.
+        World b = world("dc-cases-b");
+        call(get(BASE + "/" + id + "/parcels"), b.owner()).andExpect(status().isNotFound());
+        putCases(b.owner(), id, 3, ok).andExpect(status().isNotFound());
+        call(get(BASE + "/pod-report"), b.owner()).andExpect(jsonPath("$.totalItems").value(0));
+        String cashier = staff(owner, "BILLING_OPERATOR", w.books().branch());
+        mvc.perform(get(BASE + "/" + id + "/parcels").header("Authorization", cashier)).andExpect(status().isForbidden());
+    }
+
+    private ResultActions putCases(SignedUp who, String id, long version, String body) throws Exception {
+        return call(put(BASE + "/" + id + "/parcels").contentType(JSON).header("If-Match", "\"" + version + "\"").content(body), who);
+    }
+
+    @Test
     void permissionsBranchAndAnotherBusinessSeesNothing() throws Exception {
         World a = world("dc-tenant-a");
         World b = world("dc-tenant-b");

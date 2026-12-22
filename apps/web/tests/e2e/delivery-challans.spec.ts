@@ -93,6 +93,31 @@ test.describe("delivery challans and dispatch", () => {
     await expect(page.getByTestId("dc-print")).toBeVisible();
   });
 
+  test("sets the cases of a packed challan, prints a slip per case and reads the POD register", async ({ page }) => {
+    await signUpThroughForm(page);
+    await confirmedOrder(page);
+    await pack(page, "6");
+    await page.goto("/wholesale/dispatch/");
+    await page.getByTestId("dc-open").first().click();
+    await expect(page.getByTestId("dc-cases-empty")).toBeVisible();
+    await page.getByTestId("dc-edit-cases").click();
+    await page.getByTestId("case-weight").fill("4.5");
+    await page.getByTestId("case-line").first().click();
+    await page.getByRole("option").first().click();
+    await page.getByTestId("case-qty").first().fill("9");
+    await page.getByTestId("cases-save").click();
+    await expect(page.getByTestId("cases-error").or(page.getByText(/only 6\.000 left/))).toBeVisible();
+    await page.getByTestId("case-qty").first().fill("4");
+    await page.getByTestId("cases-save").click();
+    await expect(page.getByTestId("dc-case").first()).toContainText("Case 1");
+    await expect(page.getByTestId("dc-unassigned")).toContainText("2.000");
+    await expect(page.getByTestId("dc-print-slips")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Acknowledgements (POD)" }).or(page.getByRole("radio", { name: "Acknowledgements (POD)" })).click();
+    await expect(page.getByTestId("pod-report")).toBeVisible();
+    await expect(page.getByText("Every dispatched challan is acknowledged.")).toBeVisible();
+  });
+
   test("cancelling a packed challan needs a reason and gives the quantity back", async ({ page }) => {
     await signUpThroughForm(page);
     await confirmedOrder(page);
