@@ -2,7 +2,7 @@
 
 import { Badge, Button, Callout, Card, Skeleton, formatInstantInZone } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
-import { useEndSession, useSignInSessions } from "../sessionQueries";
+import { useEndOtherSessions, useEndSession, useSignInSessions } from "../sessionQueries";
 
 const ZONE = "Asia/Kolkata";
 
@@ -10,9 +10,18 @@ const ZONE = "Asia/Kolkata";
 export function SessionsCard() {
   const sessions = useSignInSessions();
   const end = useEndSession();
+  const endOthers = useEndOtherSessions();
+  const others = (sessions.data?.items ?? []).filter((s) => !s.current).map((s) => s.id ?? "");
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="sessions">
-      <h2 className="text-[14px] font-medium text-ink">Where you are signed in</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[14px] font-medium text-ink">Where you are signed in</h2>
+        {others.length > 0 && (
+          <Button variant="outline" size="sm" loading={endOthers.isPending} onClick={() => endOthers.mutate(others)}>
+            Sign out all other sessions
+          </Button>
+        )}
+      </div>
       {sessions.isPending ? (
         <Skeleton className="h-20" aria-busy="true" />
       ) : sessions.isError ? (
@@ -40,6 +49,7 @@ export function SessionsCard() {
           ))}
         </ul>
       )}
+      {endOthers.isError && <Callout tone="critical">{problemMessage(endOthers.error, "Couldn't sign the other sessions out.")}</Callout>}
       {end.isError && <Callout tone="critical">{problemMessage(end.error, "Couldn't sign that session out.")}</Callout>}
     </Card>
   );
