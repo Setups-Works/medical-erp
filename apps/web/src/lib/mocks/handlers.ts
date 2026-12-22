@@ -34,6 +34,7 @@ import {
   TERMS_VERSION,
 } from "./seed";
 import { platformHandlers } from "./platform";
+import { platformPrivilegedHandlers } from "./platformPrivileged";
 import { platformCustomerHandlers } from "./platformCustomers";
 import { platformPlanHandlers } from "./platformPlans";
 import { platformReleaseHandlers } from "./platformReleases";
@@ -14114,6 +14115,7 @@ export const builtHandlers = [
   ...purchaseEntryHandlers,
   ...booksHandlers,
   ...reorderHandlers,
+  ...platformPrivilegedHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,

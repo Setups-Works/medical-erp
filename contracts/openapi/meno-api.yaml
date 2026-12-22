@@ -10,8 +10,6 @@ servers:
 security:
 - bearerAuth: []
 tags:
-- description: "Tenant-scoped, encrypted prescription records and attachments."
-  name: Prescriptions
 - description: "Stock sent from one branch to another: in transit until the receiver\
     \ confirms."
   name: Stock transfers
@@ -19,11 +17,6 @@ tags:
     \ the challan before it leaves. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT,\
     \ OVER, UNEXPECTED. Quantities are decimal text with 3 decimals."
   name: Dispatch checks
-- description: "The warnings and steps counter billing will show for restricted medicines,\
-    \ from the pharmacy's own drug classification."
-  name: Restricted medicine alerts
-- description: Kits sold as one line and made of component medicines (master only).
-  name: Bundles
 - description: "Which column and which item code means what, per supplier."
   name: Purchase import mapping
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
@@ -34,11 +27,240 @@ tags:
 - description: "Upload a CSV or Excel file, check it without writing anything, review\
     \ the errors, approve, and see every import as a job."
   name: Data import
-- description: Priced offers convertible to a POS bill.
-  name: Quotations
 - description: "Customers with their credit limit, what they owe and how much credit\
     \ is left."
   name: Credit limit list
+- description: Suggestions to move non-moving or short-expiry stock to branches that
+    sell it or to the warehouse.
+  name: Stock reallocation
+- description: "How sales went: item-wise first."
+  name: Sales reports
+- description: "Which system ledger each part of a sale, purchase, return and interest\
+    \ note posts to, from a date."
+  name: Posting rules
+- description: Branch-to-branch comparison and the consolidated total.
+  name: Branch dashboard
+- description: "Price level, delivery route and salesman of a wholesale customer."
+  name: Customer sales setup
+- description: "Scheme % per medicine, spend-based schemes (percentage or free goods)\
+    \ and retailer-wise / item-wise overrides."
+  name: Trade schemes
+- description: "The generic / salt master: active ingredients by name."
+  name: Salts
+- description: JPEG or PNG photos of a medicine.
+  name: Medicine photos
+- description: When to remind about a party's bills.
+  name: Payment reminders
+- description: Headline numbers for a distributor.
+  name: Wholesale dashboard
+- description: Public policy and security.txt; staff manage the hall of fame.
+  name: Security disclosure
+- description: Godowns and cold rooms of a branch.
+  name: Warehouses
+- description: Open and close a counter shift with a denomination count and a day-end
+    report.
+  name: Counter closing
+- description: Search an Indian medicine data source to pre-fill the Add medicine
+    form.
+  name: Medicine reference
+- description: "Rack, shelf and bin locations of a branch."
+  name: Racks
+- description: Scans of a supplier's or customer's licences.
+  name: Party licences
+- description: "Prepare the data of an e-way bill for a posted invoice above the limit,\
+    \ export the portal's bulk-upload file and record the number the portal gave.\
+    \ MENO never generates or cancels a bill on the portal. Every change sends If-Match\
+    \ (the version)."
+  name: E-way bills
+- description: Which features MENO has switched on for this business.
+  name: Feature flags
+- description: "Medicines that must be stored cold, with their temperature range."
+  name: Cold-chain medicines
+- description: Configured schedule register view from captured prescriptions; every
+    read is purpose-logged.
+  name: Schedule registers
+- description: "Who owes the business, and whom the business owes, with ageing."
+  name: Party balances
+- description: "MENO staff only (ADR-0020): the plan each business is on."
+  name: Platform subscriptions
+- description: Open bills to micro and small suppliers against the legal payment limit.
+  name: MSME payables
+- description: "The business's GST registrations (its companies), read-only. They\
+    \ are changed in company set-up, not here."
+  name: GST registrations
+- description: "Outward supplies by HSN, for review. Prepares data; files nothing."
+  name: HSN summary
+- description: Headline purchase numbers for the purchase dashboard.
+  name: Purchase dashboard
+- description: "Billing points of a branch, each with an optional default printer\
+    \ profile."
+  name: Counters
+- description: "MENO staff only (ADR-0020): the plan catalogue."
+  name: Platform plans
+- description: "What a customer or retailer asks for before the bill. An order is\
+    \ not a tax document: it has a quantity, free quantity, rate and discount per\
+    \ medicine and a subtotal, no GST. Status: DRAFT, CONFIRMED, CANCELLED. Money\
+    \ is decimal text with 4 decimals, quantities decimal text with 3."
+  name: Sales orders
+- description: "Scan every medicine and batch of a goods received note and say which\
+    \ rack it goes on. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT, OVER, UNEXPECTED.\
+    \ Quantities are decimal text with 3 decimals."
+  name: GRN checks
+- description: "The medicine master: list, search, filters, read and change one."
+  name: Medicines
+- description: Open a staff invitation link and join the business.
+  name: Invitations
+- description: "The rate agreed with a supplier for each medicine, next to the last\
+    \ rate actually bought at."
+  name: Supplier prices
+- description: "Enter, post and reverse a purchase invoice."
+  name: Purchase entry
+- description: "Shops and warehouses: name, code, address, contact and their own licences."
+  name: Branches
+- description: Verify a GSTIN and fetch its registration details.
+  name: GSTIN
+- description: "How a branch prints a bill: paper size, copies, auto cut."
+  name: Printer profiles
+- description: What sold from each batch and who received a batch (recalls).
+  name: Batch-wise sales
+- description: Stock grouped by the batch categories a pharmacy made.
+  name: Batch categories
+- description: "The movement ledger of a period, newest first."
+  name: Stock movements
+- description: "Barcodes of the medicines: search, scan lookup and the kinds."
+  name: Barcodes
+- description: "The supplier master: list and search."
+  name: Suppliers
+- description: "Stock written off as damaged, per batch, against supplier breakage\
+    \ claims."
+  name: Damaged stock
+- description: "The business's own plan: plans on sale, usage against the limits and\
+    \ the free trial."
+  name: Subscription
+- description: The drug schedules and the rules the pharmacy has recorded for each.
+  name: Drug schedules
+- description: "Posted purchase rates by medicine, supplier and time."
+  name: Purchase price analysis
+- description: "Value of the stock as on a date, by branch or by medicine."
+  name: Stock valuation
+- description: Money headline numbers for the owner and the accountant.
+  name: Financial dashboard
+- description: "The widget library (permission-aware), the landing route and the highlights."
+  name: Home dashboard
+- description: Headline counter numbers for the retail dashboard.
+  name: Retail dashboard
+- description: "Current stock per medicine, its batches and its movement history."
+  name: Stock
+- description: ABC ranking of medicines and the stock flow.
+  name: Fast-moving stock
+- description: "Stock claimed for orders, held bills and by hand; available = on hand\
+    \ - reserved."
+  name: Stock reservation
+- description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
+  name: Unit conversions
+- description: "Salesmen and agents, transporters, terms and conditions, narrations\
+    \ and payment modes: what sales and purchase documents pick from."
+  name: Document masters
+- description: Evaluate configured discount caps. Does not post or change a sale.
+  name: Discount policy
+- description: "Change the GST rate of several HSN codes from one date, with an impact\
+    \ report."
+  name: GST rate changes
+- description: Do the opening balances of parties and ledger accounts debit as much
+    as they credit?
+  name: Opening balances
+- description: "Recent activity of the people in the business, one line each."
+  name: Activity
+- description: Confirm the owner's email (one-time link) and mobile (SMS code).
+  name: Verification
+- description: "A pharmacist decides, for each line of a returned sale, whether it\
+    \ is saleable, damaged or expired, before stock goes back. Only the decision is\
+    \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
+    \ the ledger entry are not built. Quantities are decimal text with 4 decimals."
+  name: Return inspection
+- description: "Restricted: encrypted, every read needs a purpose."
+  name: Customer health notes
+- description: The registered pharmacists a pharmacy authorises (CMP-04).
+  name: Pharmacists
+- description: "The companies (GST registrations) of one business: add, change, switch\
+    \ off."
+  name: Firms
+- description: "The business's stock, pricing and printing settings, grouped for the\
+    \ Settings page. Labels, help, limits and options come from data."
+  name: Settings
+- description: "Default transporter, transport mode and vehicle type of one supplier\
+    \ or customer."
+  name: Party transport defaults
+- description: "Find medicines and batches, price a bill and post it."
+  name: Counter billing
+- description: "Staff accounts: roles, branch access, deactivate and reactivate."
+  name: Users
+- description: "How medicines are stored: temperature range and cold chain."
+  name: Storage conditions
+- description: "Per company and medicine for a month: opening, purchase, purchase\
+    \ return, sales, sales return, free, other movements and closing stock, replayed\
+    \ from the stock ledger. Quantities are 4-decimal text."
+  name: Stock and sales statement
+- description: A second person approves a document above a value before it is acted
+    on.
+  name: Approvals
+- description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
+  name: Platform
+- description: "The business's own details, changed after set-up."
+  name: Company profile
+- description: "Pending orders, pick lists and invoices raised from an order (partial\
+    \ fulfilment)."
+  name: Order fulfilment
+- description: "Orders placed with a supplier before the goods arrive. An order is\
+    \ not a tax document: it has a quantity and an expected rate per medicine and\
+    \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
+    \ with 4 decimals, quantities decimal text with 3."
+  name: Purchase orders
+- description: Opening balance and customer group of one supplier or customer.
+  name: Party terms
+- description: "MENO staff only (ADR-0020): findings, incidents and the CERT-In clock,\
+    \ certifications, ASVS reviews per release, controls, detection rules and alerts."
+  name: Platform security
+- description: "Types, GST registration types, contact / address / licence kinds and\
+    \ states."
+  name: Party options
+- description: "Salt + strength + unit sets, each stored once."
+  name: Compositions
+- description: "Minimum, maximum and reorder quantity per medicine and branch."
+  name: Reorder levels
+- description: "Which of the business's tax rates applies to an HSN code, and from\
+    \ when."
+  name: HSN rates
+- description: "Purchases from one supplier, by invoice and by item."
+  name: Purchase register
+- description: "Change a few fields of many medicines at once, with preview and approval."
+  name: Bulk update
+- description: The supplier's bill scan and other papers on a purchase invoice.
+  name: Purchase attachments
+- description: In-app alerts switched off per role or by a person for themselves.
+  name: Notification choices
+- description: "Groups a pharmacy makes for its batches, such as cold chain or high\
+    \ value."
+  name: Batch categories
+- description: "Fast search by name, composition, code or barcode."
+  name: Medicine search
+- description: Default receiving and issuing warehouse of each branch.
+  name: Warehouse settings
+- description: Interest rate and basis on overdue payments.
+  name: Party interest
+- description: "MENO staff only (ADR-0020): the businesses and the dashboard."
+  name: Platform customers
+- description: "Distributor bills received by email, drafts to review."
+  name: Purchase inbox
+- description: "Tenant-scoped, encrypted prescription records and attachments."
+  name: Prescriptions
+- description: "The warnings and steps counter billing will show for restricted medicines,\
+    \ from the pharmacy's own drug classification."
+  name: Restricted medicine alerts
+- description: Kits sold as one line and made of component medicines (master only).
+  name: Bundles
+- description: Priced offers convertible to a POS bill.
+  name: Quotations
 - description: Posted wholesale invoices and their e-invoice (IRN) state.
   name: E-invoice management
 - description: "A customer's credit limit, credit days and overrides."
@@ -49,9 +271,9 @@ tags:
     \ or the ledger (record the receipt on Receipts). Status: OPEN, CLOSED, CANCELLED.\
     \ Amounts are decimal text, 2 decimals. Every change sends If-Match (the version)."
   name: Collection sheets
-- description: Suggestions to move non-moving or short-expiry stock to branches that
-    sell it or to the warehouse.
-  name: Stock reallocation
+- description: "MENO staff only (ADR-0020): hardware keys, just-in-time elevation,\
+    \ two-person approval of destructive actions and break-glass accounts."
+  name: Privileged access
 - description: "Public: what MENO aims for, what is in place and what is not yet."
   name: Accessibility statement
 - description: Which medicine goes in which case of a challan (packing slip per case)
@@ -59,8 +281,6 @@ tags:
   name: Challan parcels
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
-- description: "How sales went: item-wise first."
-  name: Sales reports
 - description: Interest on overdue and the netted position of a customer who is also
     a supplier.
   name: Party interest and net position
@@ -83,77 +303,31 @@ tags:
     \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
     \ 4."
   name: Supplier claims
-- description: "Which system ledger each part of a sale, purchase, return and interest\
-    \ note posts to, from a date."
-  name: Posting rules
 - description: "Sales invoice list, details and printing."
   name: Sales invoices
-- description: Branch-to-branch comparison and the consolidated total.
-  name: Branch dashboard
-- description: "Price level, delivery route and salesman of a wholesale customer."
-  name: Customer sales setup
 - description: Headline stock numbers for the inventory dashboard.
   name: Inventory dashboard
-- description: "Scheme % per medicine, spend-based schemes (percentage or free goods)\
-    \ and retailer-wise / item-wise overrides."
-  name: Trade schemes
-- description: "The generic / salt master: active ingredients by name."
-  name: Salts
-- description: JPEG or PNG photos of a medicine.
-  name: Medicine photos
-- description: When to remind about a party's bills.
-  name: Payment reminders
-- description: Headline numbers for a distributor.
-  name: Wholesale dashboard
-- description: Public policy and security.txt; staff manage the hall of fame.
-  name: Security disclosure
 - description: What a distributor agreed for a medicine between two dates.
   name: Rate contracts
-- description: Godowns and cold rooms of a branch.
-  name: Warehouses
 - description: "No prescription, no sale: what a bill needs before it can be posted."
   name: Prescription gate
 - description: GST field checks of invoices and the masters they depend on.
   name: Invoice validation
-- description: Open and close a counter shift with a denomination count and a day-end
-    report.
-  name: Counter closing
-- description: Search an Indian medicine data source to pre-fill the Add medicine
-    form.
-  name: Medicine reference
-- description: "Rack, shelf and bin locations of a branch."
-  name: Racks
 - description: "Claims a customer or retailer makes for short supply, damaged goods\
     \ or a rate difference, tracked until they are resolved by a credit note. A claim\
     \ is a record: it moves no stock and posts no credit note. Status: OPEN, RESOLVED,\
     \ REJECTED, CANCELLED. Quantities are decimal text with 3 decimals, money decimal\
     \ text with 4."
   name: Customer claims
-- description: Scans of a supplier's or customer's licences.
-  name: Party licences
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
-- description: "Prepare the data of an e-way bill for a posted invoice above the limit,\
-    \ export the portal's bulk-upload file and record the number the portal gave.\
-    \ MENO never generates or cancels a bill on the portal. Every change sends If-Match\
-    \ (the version)."
-  name: E-way bills
 - description: The signed-in person's in-app notifications.
   name: Notifications
-- description: Which features MENO has switched on for this business.
-  name: Feature flags
-- description: "Medicines that must be stored cold, with their temperature range."
-  name: Cold-chain medicines
-- description: Configured schedule register view from captured prescriptions; every
-    read is purpose-logged.
-  name: Schedule registers
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
 - description: "Record receipts to customers, allocate them to invoices, track cheques\
     \ and reverse a wrong payment."
   name: Customer receipts
-- description: "Who owes the business, and whom the business owes, with ageing."
-  name: Party balances
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
 - description: "MENO staff only (ADR-0020): feature flags, release channels and the\
@@ -161,8 +335,6 @@ tags:
   name: Platform releases
 - description: Practice session and the guided tour. No sample data is created yet.
   name: Practice mode
-- description: "MENO staff only (ADR-0020): the plan each business is on."
-  name: Platform subscriptions
 - description: Medicines at or below their reorder level.
   name: Low stock
 - description: "Prefix, digits and next number of each document type, per branch and\
@@ -172,8 +344,6 @@ tags:
   name: Medicine categories
 - description: "Chart of accounts, general ledger and trial balance."
   name: Books
-- description: Open bills to micro and small suppliers against the legal payment limit.
-  name: MSME payables
 - description: "Which invoices of one customer are still open, and how old they are."
   name: Customer outstanding
 - description: "What each role may do, permission by permission."
@@ -184,64 +354,24 @@ tags:
 - description: "A customer's or supplier's ledger of a period as a PDF, sent by email\
     \ or WhatsApp."
   name: Account statements
-- description: "The business's GST registrations (its companies), read-only. They\
-    \ are changed in company set-up, not here."
-  name: GST registrations
-- description: "Outward supplies by HSN, for review. Prepares data; files nothing."
-  name: HSN summary
 - description: "The customer and retailer master: list and search."
   name: Customers
-- description: Headline purchase numbers for the purchase dashboard.
-  name: Purchase dashboard
 - description: "Credit notes given to customers. Status: DRAFT, POSTED, CANCELLED.\
     \ Settlement: refund, adjust against outstanding or use on future bills. Money\
     \ is decimal text with 4 decimals. Reading only: raising, settling and printing\
     \ a credit note are not built yet."
   name: Sales credit notes
-- description: "Billing points of a branch, each with an optional default printer\
-    \ profile."
-  name: Counters
 - description: Named lists of selling rates before GST.
   name: Price lists
-- description: "MENO staff only (ADR-0020): the plan catalogue."
-  name: Platform plans
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
-- description: "What a customer or retailer asks for before the bill. An order is\
-    \ not a tax document: it has a quantity, free quantity, rate and discount per\
-    \ medicine and a subtotal, no GST. Status: DRAFT, CONFIRMED, CANCELLED. Money\
-    \ is decimal text with 4 decimals, quantities decimal text with 3."
-  name: Sales orders
-- description: "Scan every medicine and batch of a goods received note and say which\
-    \ rack it goes on. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT, OVER, UNEXPECTED.\
-    \ Quantities are decimal text with 3 decimals."
-  name: GRN checks
-- description: "The medicine master: list, search, filters, read and change one."
-  name: Medicines
-- description: Open a staff invitation link and join the business.
-  name: Invitations
 - description: "What is owed to one supplier: posted purchase invoices and debit notes."
   name: Supplier ledger
-- description: "The rate agreed with a supplier for each medicine, next to the last\
-    \ rate actually bought at."
-  name: Supplier prices
-- description: "Enter, post and reverse a purchase invoice."
-  name: Purchase entry
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
 - description: The business's own bank accounts. The number is stored encrypted and
     only its last four digits come back.
   name: Bank accounts
-- description: "Shops and warehouses: name, code, address, contact and their own licences."
-  name: Branches
-- description: Verify a GSTIN and fetch its registration details.
-  name: GSTIN
-- description: "How a branch prints a bill: paper size, copies, auto cut."
-  name: Printer profiles
-- description: What sold from each batch and who received a batch (recalls).
-  name: Batch-wise sales
-- description: Stock grouped by the batch categories a pharmacy made.
-  name: Batch categories
 - description: "Which bills of one supplier are still open, and how old they are."
   name: Supplier outstanding
 - description: "Purchases across all suppliers, by invoice and by item."
@@ -253,10 +383,6 @@ tags:
     \ PACKED, DISPATCHED, DELIVERED, CANCELLED. Quantities are decimal text with 3\
     \ decimals."
   name: Delivery challans
-- description: "The movement ledger of a period, newest first."
-  name: Stock movements
-- description: "Barcodes of the medicines: search, scan lookup and the kinds."
-  name: Barcodes
 - description: "Goods returned to a supplier. A return is batch-wise. Status: DRAFT,\
     \ POSTED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal\
     \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
@@ -266,53 +392,21 @@ tags:
   name: Stock locations
 - description: "Merge a duplicate supplier, customer or retailer into another (final)."
   name: Party merge
-- description: "The supplier master: list and search."
-  name: Suppliers
-- description: "Stock written off as damaged, per batch, against supplier breakage\
-    \ claims."
-  name: Damaged stock
-- description: "The business's own plan: plans on sale, usage against the limits and\
-    \ the free trial."
-  name: Subscription
 - description: Public service status; staff post incidents and maintenance.
   name: Status page
-- description: The drug schedules and the rules the pharmacy has recorded for each.
-  name: Drug schedules
-- description: "Posted purchase rates by medicine, supplier and time."
-  name: Purchase price analysis
 - description: "How much discount was given, by medicine and by user."
   name: Discount report
-- description: "Value of the stock as on a date, by branch or by medicine."
-  name: Stock valuation
-- description: Money headline numbers for the owner and the accountant.
-  name: Financial dashboard
-- description: "The widget library (permission-aware), the landing route and the highlights."
-  name: Home dashboard
-- description: Headline counter numbers for the retail dashboard.
-  name: Retail dashboard
 - description: "PAN, TDS, related party and MSME details."
   name: Party tax details
-- description: "Current stock per medicine, its batches and its movement history."
-  name: Stock
-- description: ABC ranking of medicines and the stock flow.
-  name: Fast-moving stock
 - description: "What is owed by one customer: posted sales invoices and credit notes."
   name: Customer ledger
-- description: "Stock claimed for orders, held bills and by hand; available = on hand\
-    \ - reserved."
-  name: Stock reservation
 - description: Keys the signed-in person changed from the defaults.
   name: My shortcuts
-- description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
-  name: Unit conversions
 - description: "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts\
     \ are never listed). Only the list and the details exist so far: billing, posting,\
     \ credit notes and printing are not built, so no invoice can be created yet. Money\
     \ is decimal text with 4 decimals."
   name: Sales invoices
-- description: "Salesmen and agents, transporters, terms and conditions, narrations\
-    \ and payment modes: what sales and purchase documents pick from."
-  name: Document masters
 - description: "Replace goods a customer returned in kind instead of raising a credit\
     \ note: promise quantities of returned lines, record the invoice the replacement\
     \ goods went out on, cancel a promise nothing was supplied against. Moves no stock\
@@ -336,23 +430,11 @@ tags:
 - description: "One retail customer on one page: bills, returns, prescriptions, outstanding\
     \ and refill pattern."
   name: Customer history
-- description: Evaluate configured discount caps. Does not post or change a sale.
-  name: Discount policy
-- description: "Change the GST rate of several HSN codes from one date, with an impact\
-    \ report."
-  name: GST rate changes
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
 - description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
     \ MRP check."
   name: Ceiling prices
-- description: Do the opening balances of parties and ledger accounts debit as much
-    as they credit?
-  name: Opening balances
-- description: "Recent activity of the people in the business, one line each."
-  name: Activity
-- description: Confirm the owner's email (one-time link) and mobile (SMS code).
-  name: Verification
 - description: "The business's license: activate the key MENO sold you, and see the\
     \ plan it gives."
   name: License
@@ -362,25 +444,10 @@ tags:
     \ only if saleable, credit note, GST) and exchange are not built. Money and quantities\
     \ are decimal text with 4 decimals."
   name: Sales returns
-- description: "A pharmacist decides, for each line of a returned sale, whether it\
-    \ is saleable, damaged or expired, before stock goes back. Only the decision is\
-    \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
-    \ the ledger entry are not built. Quantities are decimal text with 4 decimals."
-  name: Return inspection
 - description: Groups of customers with default discount and credit terms.
   name: Customer groups
-- description: "Restricted: encrypted, every read needs a purpose."
-  name: Customer health notes
 - description: The number is stored encrypted and only its last four digits come back.
   name: Supplier bank account
-- description: The registered pharmacists a pharmacy authorises (CMP-04).
-  name: Pharmacists
-- description: "The companies (GST registrations) of one business: add, change, switch\
-    \ off."
-  name: Firms
-- description: "The business's stock, pricing and printing settings, grouped for the\
-    \ Settings page. Labels, help, limits and options come from data."
-  name: Settings
 - description: "Record, approve, reject and cancel manual stock changes."
   name: Stock adjustments
 - description: "Contra vouchers for a business that is both customer and supplier,\
@@ -389,33 +456,17 @@ tags:
   name: Party adjustments
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
-- description: "Default transporter, transport mode and vehicle type of one supplier\
-    \ or customer."
-  name: Party transport defaults
 - description: "Record payments to suppliers, allocate them to bills, track cheques\
     \ and reverse a wrong payment."
   name: Supplier payments
-- description: "Find medicines and batches, price a bill and post it."
-  name: Counter billing
 - description: "Email, SMS and WhatsApp as extra channels for alerts, per role or\
     \ per person."
   name: Notification channels
-- description: "Staff accounts: roles, branch access, deactivate and reactivate."
-  name: Users
 - description: "What to order in a branch, and the short book."
   name: Reorder
-- description: "How medicines are stored: temperature range and cold chain."
-  name: Storage conditions
 - description: "A posted invoice with dispatch details, additional charges, the combined\
     \ distributor bill and the e-invoice."
   name: Wholesale invoice
-- description: "Per company and medicine for a month: opening, purchase, purchase\
-    \ return, sales, sales return, free, other movements and closing stock, replayed\
-    \ from the stock ledger. Quantities are 4-decimal text."
-  name: Stock and sales statement
-- description: A second person approves a document above a value before it is acted
-    on.
-  name: Approvals
 - description: "Outlet requests for stock: raised by an outlet, put on a purchase\
     \ order or sent from a warehouse by head office."
   name: Indents
@@ -424,25 +475,11 @@ tags:
 - description: Send a link; the retailer or customer fills their details; staff approve
     before the party exists.
   name: Party registration links
-- description: "The business's own details, changed after set-up."
-  name: Company profile
-- description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
-  name: Platform
-- description: "Pending orders, pick lists and invoices raised from an order (partial\
-    \ fulfilment)."
-  name: Order fulfilment
 - description: "Ask for a set-up call and give or stop time-boxed support access.\
     \ Consent record only: no support tool reads data with it yet. There is no chat."
   name: Set-up help
-- description: "Orders placed with a supplier before the goods arrive. An order is\
-    \ not a tax document: it has a quantity and an expected rate per medicine and\
-    \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
-    \ with 4 decimals, quantities decimal text with 3."
-  name: Purchase orders
 - description: Download a report as a CSV file.
   name: Report exports
-- description: Opening balance and customer group of one supplier or customer.
-  name: Party terms
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
   name: Reference data
 - description: The most discount each role may give. A role without a limit has no
@@ -454,29 +491,12 @@ tags:
   name: Doctors
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
-- description: "MENO staff only (ADR-0020): findings, incidents and the CERT-In clock,\
-    \ certifications, ASVS reviews per release, controls, detection rules and alerts."
-  name: Platform security
-- description: "Types, GST registration types, contact / address / licence kinds and\
-    \ states."
-  name: Party options
 - description: "Stock received or given out without a purchase or a sale: samples,\
     \ free goods, own use."
   name: Stock vouchers
-- description: "Salt + strength + unit sets, each stored once."
-  name: Compositions
-- description: "Minimum, maximum and reorder quantity per medicine and branch."
-  name: Reorder levels
-- description: "Which of the business's tax rates applies to an HSN code, and from\
-    \ when."
-  name: HSN rates
-- description: "Purchases from one supplier, by invoice and by item."
-  name: Purchase register
 - description: "Count what is on the shelf against the system, then post the differences\
     \ into the stock ledger."
   name: Stock counts
-- description: "Change a few fields of many medicines at once, with preview and approval."
-  name: Bulk update
 - description: Link a supplier and a customer that are the same business.
   name: Party role links
 - description: "Bills the counter sets aside while a customer fetches something. A\
@@ -488,29 +508,12 @@ tags:
 - description: "Which alerts a business wants (low stock, near expiry, credit overdue,\
     \ licence expiry, device not synced) and how early."
   name: Alert rules
-- description: The supplier's bill scan and other papers on a purchase invoice.
-  name: Purchase attachments
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
-- description: In-app alerts switched off per role or by a person for themselves.
-  name: Notification choices
-- description: "Groups a pharmacy makes for its batches, such as cold chain or high\
-    \ value."
-  name: Batch categories
 - description: "Whether the business emails, the sender name and reply-to address,\
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
-- description: "Fast search by name, composition, code or barcode."
-  name: Medicine search
-- description: Default receiving and issuing warehouse of each branch.
-  name: Warehouse settings
-- description: Interest rate and basis on overdue payments.
-  name: Party interest
-- description: "MENO staff only (ADR-0020): the businesses and the dashboard."
-  name: Platform customers
-- description: "Distributor bills received by email, drafts to review."
-  name: Purchase inbox
 paths:
   /api/v1/accounting/cash-entries:
     get:
@@ -2245,7 +2248,7 @@ paths:
   /api/v1/approvals/{id}/cancel:
     post:
       description: "The person who asked, or an approver. If-Match = version."
-      operationId: cancelApproval
+      operationId: cancelApproval_1
       parameters:
       - in: path
         name: id
@@ -3295,7 +3298,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_20
+      operationId: options_21
       responses:
         "200":
           content:
@@ -4875,7 +4878,7 @@ paths:
   /api/v1/collection-sheets/options:
     get:
       description: "Branches, active salesmen, statuses and limits. Needs payment.collection.view."
-      operationId: options_19
+      operationId: options_20
       responses:
         "200":
           content:
@@ -5544,7 +5547,7 @@ paths:
     get:
       description: "Business types, branch counts, catalogue sizes, current software\
         \ and languages, from the platform lists."
-      operationId: options_18
+      operationId: options_19
       responses:
         "200":
           content:
@@ -7229,7 +7232,7 @@ paths:
     get:
       description: "The branches the signed-in person may record a claim at, the claim\
         \ types, the limits and the statuses. Needs returns.customerclaim.manage."
-      operationId: options_17
+      operationId: options_18
       responses:
         "200":
           content:
@@ -9240,7 +9243,7 @@ paths:
     get:
       description: "The branches the person works at, the limits (lines, parcels,\
         \ notes, reason) and the statuses. Needs sales.challan.manage."
-      operationId: options_16
+      operationId: options_17
       responses:
         "200":
           content:
@@ -10848,7 +10851,7 @@ paths:
   /api/v1/eway-bills/options:
     get:
       description: Needs sales.eway.view.
-      operationId: options_15
+      operationId: options_16
       responses:
         "200":
           content:
@@ -11784,7 +11787,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_14
+      operationId: options_15
       responses:
         "200":
           content:
@@ -12365,7 +12368,7 @@ paths:
   /api/v1/gst/hsn-summary/options:
     get:
       description: Also the longest period in days one report covers (configuration).
-      operationId: options_13
+      operationId: options_14
       responses:
         "200":
           content:
@@ -17111,7 +17114,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_12
+      operationId: options_13
       responses:
         "200":
           content:
@@ -18128,7 +18131,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_11
+      operationId: options_12
       responses:
         "200":
           content:
@@ -18694,6 +18697,40 @@ paths:
       summary: Platform analytics
       tags:
       - Platform customers
+  /api/v1/platform/auth/break-glass:
+    post:
+      description: The sealed emergency account. Needs a reason; gives every right
+        for a short time; every use raises a CRITICAL alert and is reviewed afterwards.
+      operationId: breakGlass
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformBreakGlassRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSession"
+          description: Signed in (short session)
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: PRIVILEGED_REASON_INVALID or field errors
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: PLATFORM_INVALID_CREDENTIALS
+      security: []
+      summary: Break-glass sign-in (SEC-06)
+      tags:
+      - Platform
   /api/v1/platform/auth/login:
     post:
       description: "Returns a platform access token (no refresh token: sign in again\
@@ -18745,6 +18782,119 @@ paths:
                 $ref: "#/components/schemas/PlatformStaff"
           description: OK
       summary: The signed-in staff member and their permissions
+      tags:
+      - Platform
+  /api/v1/platform/auth/mfa/keys:
+    get:
+      operationId: myKeys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformKeyList"
+          description: OK
+      summary: My hardware keys
+      tags:
+      - Platform
+    post:
+      description: Send what navigator.credentials.create returned.
+      operationId: addKey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformKeyRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformKeyView"
+          description: Registered
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformKeyView"
+          description: PRIVILEGED_KEY_REJECTED or field errors
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformKeyView"
+          description: "PRIVILEGED_KEY_EXISTS, PRIVILEGED_KEY_LIMIT"
+      summary: Finish adding a hardware key
+      tags:
+      - Platform
+  /api/v1/platform/auth/mfa/keys/options:
+    post:
+      description: Returns the options for navigator.credentials.create.
+      operationId: keyOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformKeyOptions"
+          description: The options
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformKeyOptions"
+          description: "PRIVILEGED_WEBAUTHN_NOT_CONFIGURED, PRIVILEGED_KEY_LIMIT"
+      summary: Start adding a hardware key
+      tags:
+      - Platform
+  /api/v1/platform/auth/mfa/keys/{id}:
+    delete:
+      description: "Your own, or anyone's with platform.privileged.manage."
+      operationId: removeKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: PRIVILEGED_KEY_NOT_FOUND
+        "409":
+          description: "PRIVILEGED_LAST_KEY, PRIVILEGED_KEY_REVOKED"
+      summary: Remove a hardware key
+      tags:
+      - Platform
+  /api/v1/platform/auth/mfa/verify:
+    post:
+      description: Send what navigator.credentials.get returned for the challenge
+        from /login.
+      operationId: verifyKey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformMfaVerifyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSession"
+          description: Signed in with a key
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "PLATFORM_MFA_FAILED (expired, wrong key, copied key)"
+      security: []
+      summary: "Second step of a staff sign-in: the hardware key's answer"
       tags:
       - Platform
   /api/v1/platform/customers:
@@ -19105,6 +19255,808 @@ paths:
       summary: Change a plan
       tags:
       - Platform plans
+  /api/v1/platform/privileged/actions:
+    get:
+      operationId: actions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedActionList"
+          description: The actions
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedActionList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Actions that can be gated
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/actions/{code}:
+    put:
+      description: "If-Match: the action's version. Only a destructive action can\
+        \ need a second person."
+      operationId: updateAction
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Z][A-Z_]{1,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrivilegedActionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedAction"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedAction"
+          description: "Field errors, PRIVILEGED_ACTION_NOT_DESTRUCTIVE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedAction"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedAction"
+          description: PRIVILEGED_ACTION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedAction"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedAction"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Say which gates an action goes through
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/approvals:
+    get:
+      description: "Waiting ones first. Filter by status PENDING, APPROVED, DENIED,\
+        \ CANCELLED or USED. At most 200."
+      operationId: approvals
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApprovalList"
+          description: The requests
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApprovalList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Two-person requests
+      tags:
+      - Privileged access
+    post:
+      description: "For one business. Once approved, you can do the action once within\
+        \ the approval's validity."
+      operationId: requestApproval
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: Requested; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: "Field errors, PRIVILEGED_ACTION_NOT_FOUND, PRIVILEGED_ACTION_NO_SECOND_PERSON,\
+            \ PRIVILEGED_REASON_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_PERMISSION_MISSING"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: PLATFORM_TENANT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: PRIVILEGED_REQUEST_PENDING
+      summary: Ask a second person to approve a destructive action
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/approvals/{id}/cancel:
+    post:
+      description: "If-Match: the request's version."
+      operationId: cancelApproval
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: Withdrawn
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: PRIVILEGED_REQUEST_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: "PRIVILEGED_REQUEST_CLOSED, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Withdraw your own two-person request
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/approvals/{id}/decision:
+    post:
+      description: "If-Match: the request's version. Never your own."
+      operationId: decideApproval
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalDecisionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: Decided; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: "Field errors, PRIVILEGED_NOTE_REQUIRED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_SELF_APPROVAL, PRIVILEGED_MFA_REQUIRED"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: PRIVILEGED_REQUEST_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: "PRIVILEGED_REQUEST_CLOSED, PRIVILEGED_REQUEST_LAPSED, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedApproval"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Approve or refuse a two-person request
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/break-glass/accounts:
+    post:
+      description: "A sealed emergency staff account: every right, no normal sign-in,\
+        \ a long password to keep offline. Using it raises an alert."
+      operationId: createAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BreakGlassAccountRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedStaff"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedStaff"
+          description: "Field errors, PRIVILEGED_EMAIL_INVALID, PRIVILEGED_PASSWORD_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedStaff"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedStaff"
+          description: PRIVILEGED_EMAIL_TAKEN
+      summary: Create a break-glass account
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/break-glass/accounts/{id}:
+    put:
+      operationId: setAccountActive
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrivilegedActiveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedStaff"
+          description: Saved
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedStaff"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedStaff"
+          description: PRIVILEGED_ACCOUNT_NOT_FOUND
+      summary: Switch a break-glass account on or off
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/break-glass/events:
+    get:
+      description: "Unreviewed uses first, newest first. At most 200."
+      operationId: events
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakGlassEventList"
+          description: The log
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakGlassEventList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Break-glass log
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/break-glass/events/{id}/review:
+    post:
+      description: "If-Match: the event's version. Not by the account that used it."
+      operationId: review
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BreakGlassReviewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakGlassEvent"
+          description: Reviewed
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakGlassEvent"
+          description: "Field errors, PRIVILEGED_NOTE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakGlassEvent"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_SELF_APPROVAL, PRIVILEGED_MFA_REQUIRED"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakGlassEvent"
+          description: PRIVILEGED_EVENT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakGlassEvent"
+          description: "PRIVILEGED_ALREADY_REVIEWED, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakGlassEvent"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Review a break-glass use
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/elevations:
+    get:
+      description: "Waiting ones first. Filter by status PENDING, APPROVED, DENIED,\
+        \ CANCELLED or REVOKED. At most 200."
+      operationId: elevations
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevationList"
+          description: The requests
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevationList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Elevation requests
+      tags:
+      - Privileged access
+    post:
+      description: "For one gated action, a number of minutes, with a reason. Someone\
+        \ else approves it; it ends by itself."
+      operationId: requestElevation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElevationRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: Requested; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: "Field errors, PRIVILEGED_ACTION_NOT_FOUND, PRIVILEGED_MINUTES_INVALID,\
+            \ PRIVILEGED_REASON_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_PERMISSION_MISSING"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: "PRIVILEGED_REQUEST_PENDING, PRIVILEGED_BREAK_GLASS_NO_REQUEST"
+      summary: Ask for just-in-time elevation
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/elevations/{id}/cancel:
+    post:
+      description: "If-Match: the request's version."
+      operationId: cancelElevation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: Withdrawn
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: PRIVILEGED_REQUEST_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: "PRIVILEGED_REQUEST_CLOSED, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Withdraw your own waiting request
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/elevations/{id}/decision:
+    post:
+      description: "If-Match: the request's version. Never your own request; you may\
+        \ grant fewer minutes than asked. Refusing needs a note."
+      operationId: decideElevation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElevationDecisionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: Decided; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: "Field errors, PRIVILEGED_MINUTES_INVALID, PRIVILEGED_NOTE_REQUIRED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_SELF_APPROVAL, PRIVILEGED_MFA_REQUIRED"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: PRIVILEGED_REQUEST_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: "PRIVILEGED_REQUEST_CLOSED, PRIVILEGED_REQUEST_LAPSED, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Approve or refuse an elevation
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/elevations/{id}/revoke:
+    post:
+      description: "If-Match: the request's version. Needs platform.privileged.approve."
+      operationId: revokeElevation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: Ended
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: PRIVILEGED_REQUEST_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: "PRIVILEGED_NOT_ACTIVE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedElevation"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: End a running elevation now
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/keys:
+    get:
+      description: "No key material, only names and dates."
+      operationId: keys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedKeyList"
+          description: The keys
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedKeyList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Everyone's hardware keys
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/options:
+    get:
+      operationId: options_11
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedOptions"
+          description: The options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Switches, gated actions and what this session can do"
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/overview:
+    get:
+      description: "Waiting requests, running elevations, keys, unreviewed break-glass\
+        \ use."
+      operationId: overview_1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedOverview"
+          description: The overview
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedOverview"
+          description: COMMON_PERMISSION_DENIED
+      summary: Numbers at a glance
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/settings/{code}:
+    put:
+      description: "If-Match: the setting's version. Turning on keys, elevation or\
+        \ the two-person rule has safety checks (own key; a second person). With keys\
+        \ required, needs a key session."
+      operationId: updateSetting_1
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{2,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrivilegedSettingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedSettingList"
+          description: All settings
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedSettingList"
+          description: "Field errors, PRIVILEGED_SETTING_RANGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedSettingList"
+          description: "COMMON_PERMISSION_DENIED, PRIVILEGED_MFA_REQUIRED"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedSettingList"
+          description: PRIVILEGED_SETTING_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedSettingList"
+          description: "PRIVILEGED_WEBAUTHN_NOT_CONFIGURED, PRIVILEGED_MFA_NEEDS_OWN_KEY,\
+            \ PRIVILEGED_NEEDS_SECOND_PERSON, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedSettingList"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a switch or a limit
+      tags:
+      - Privileged access
+  /api/v1/platform/privileged/staff:
+    get:
+      operationId: staff
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedStaffList"
+          description: The staff
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivilegedStaffList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Staff with how many hardware keys each has
+      tags:
+      - Privileged access
   /api/v1/platform/reference-data:
     get:
       operationId: referenceDatasets
@@ -20609,7 +21561,7 @@ paths:
       - Platform security
   /api/v1/platform/security/release-reviews/{id}:
     get:
-      operationId: review
+      operationId: review_1
       parameters:
       - in: path
         name: id
@@ -36241,6 +37193,17 @@ components:
           type: boolean
       required:
       - enabled
+    ApprovalDecisionRequest:
+      type: object
+      properties:
+        approve:
+          type: boolean
+        note:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - approve
     ApprovalDetail:
       type: object
       properties:
@@ -36342,6 +37305,24 @@ components:
         totalPages:
           type: integer
           format: int32
+    ApprovalRequest:
+      type: object
+      properties:
+        actionCode:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z][A-Z_]{1,39}$"
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 10
+        subjectId:
+          type: string
+          format: uuid
+      required:
+      - actionCode
+      - reason
+      - subjectId
     ApprovalRuleRequest:
       type: object
       properties:
@@ -37790,6 +38771,76 @@ components:
       required:
       - active
       - name
+    BreakGlassAccountRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        fullName:
+          type: string
+          maxLength: 120
+          minLength: 2
+        password:
+          type: string
+          maxLength: 200
+          minLength: 20
+      required:
+      - email
+      - fullName
+      - password
+    BreakGlassEvent:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        ip:
+          type: string
+        reason:
+          type: string
+        reviewNote:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
+        reviewedBy:
+          type: string
+          format: uuid
+        reviewedByName:
+          type: string
+        staffName:
+          type: string
+        userId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+    BreakGlassEventList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BreakGlassEvent"
+    BreakGlassReviewRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 300
+          minLength: 10
+      required:
+      - note
     BulkFilter:
       type: object
       properties:
@@ -43658,6 +44709,41 @@ components:
           type: string
         label:
           type: string
+    ElevationDecisionRequest:
+      type: object
+      properties:
+        approve:
+          type: boolean
+        minutes:
+          type: integer
+          format: int32
+          maximum: 10080
+          minimum: 5
+        note:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - approve
+    ElevationRequest:
+      type: object
+      properties:
+        actionCode:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z][A-Z_]{1,39}$"
+        minutes:
+          type: integer
+          format: int32
+          maximum: 10080
+          minimum: 5
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 10
+      required:
+      - actionCode
+      - reason
     EmailSettingRequest:
       type: object
       properties:
@@ -51614,6 +52700,26 @@ components:
           format: int64
         usage:
           $ref: "#/components/schemas/PlatformUsage"
+    PlatformBreakGlassRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        password:
+          type: string
+          maxLength: 200
+          minLength: 0
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 10
+      required:
+      - email
+      - password
+      - reason
     PlatformChange:
       type: object
       properties:
@@ -51729,6 +52835,64 @@ components:
         trialsEnding:
           type: integer
           format: int64
+    PlatformKeyList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformKeyView"
+    PlatformKeyOptions:
+      type: object
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        publicKey:
+          type: object
+          additionalProperties: {}
+    PlatformKeyRequest:
+      type: object
+      properties:
+        attestationObject:
+          type: string
+          maxLength: 16384
+          minLength: 0
+        challengeId:
+          type: string
+          format: uuid
+        clientDataJSON:
+          type: string
+          maxLength: 8192
+          minLength: 0
+        label:
+          type: string
+          maxLength: 60
+          minLength: 0
+      required:
+      - attestationObject
+      - challengeId
+      - clientDataJSON
+      - label
+    PlatformKeyView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        lastUsedAt:
+          type: string
+          format: date-time
+        staffName:
+          type: string
+        userId:
+          type: string
+          format: uuid
     PlatformLoginRequest:
       type: object
       properties:
@@ -51744,6 +52908,51 @@ components:
       required:
       - email
       - password
+    PlatformMfaChallenge:
+      type: object
+      properties:
+        challenge:
+          type: string
+        challengeId:
+          type: string
+          format: uuid
+        credentialIds:
+          type: array
+          items:
+            type: string
+        rpId:
+          type: string
+        timeoutSeconds:
+          type: integer
+          format: int64
+    PlatformMfaVerifyRequest:
+      type: object
+      properties:
+        authenticatorData:
+          type: string
+          maxLength: 8192
+          minLength: 0
+        challengeId:
+          type: string
+          format: uuid
+        clientDataJSON:
+          type: string
+          maxLength: 8192
+          minLength: 0
+        credentialId:
+          type: string
+          maxLength: 2048
+          minLength: 0
+        signature:
+          type: string
+          maxLength: 8192
+          minLength: 0
+      required:
+      - authenticatorData
+      - challengeId
+      - clientDataJSON
+      - credentialId
+      - signature
     PlatformPlanShare:
       type: object
       properties:
@@ -51786,12 +52995,18 @@ components:
       properties:
         accessToken:
           type: string
+        enrolmentRequired:
+          type: boolean
         expiresAt:
           type: string
           format: date-time
         expiresIn:
           type: integer
           format: int64
+        mfa:
+          $ref: "#/components/schemas/PlatformMfaChallenge"
+        mfaRequired:
+          type: boolean
         staff:
           $ref: "#/components/schemas/PlatformStaff"
         tokenType:
@@ -52910,6 +54125,304 @@ components:
         version:
           type: integer
           format: int64
+    PrivilegedAction:
+      type: object
+      properties:
+        code:
+          type: string
+        destructive:
+          type: boolean
+        elevationRequired:
+          type: boolean
+        label:
+          type: string
+        permissionCode:
+          type: string
+        twoPerson:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    PrivilegedActionList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegedAction"
+    PrivilegedActionRequest:
+      type: object
+      properties:
+        elevationRequired:
+          type: boolean
+        twoPerson:
+          type: boolean
+      required:
+      - elevationRequired
+      - twoPerson
+    PrivilegedActiveRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+      required:
+      - active
+    PrivilegedApproval:
+      type: object
+      properties:
+        actionCode:
+          type: string
+        actionLabel:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+          format: uuid
+        decidedByName:
+          type: string
+        decisionNote:
+          type: string
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        requestedBy:
+          type: string
+          format: uuid
+        requestedByName:
+          type: string
+        status:
+          type: string
+        subjectId:
+          type: string
+          format: uuid
+        subjectLabel:
+          type: string
+        usedAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    PrivilegedApprovalList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegedApproval"
+    PrivilegedCounts:
+      type: object
+      properties:
+        activeElevations:
+          type: integer
+          format: int64
+        breakGlassAccounts:
+          type: integer
+          format: int64
+        pendingApprovals:
+          type: integer
+          format: int64
+        pendingElevations:
+          type: integer
+          format: int64
+        staff:
+          type: integer
+          format: int64
+        staffWithKey:
+          type: integer
+          format: int64
+        unreviewedBreakGlass:
+          type: integer
+          format: int64
+    PrivilegedElevation:
+      type: object
+      properties:
+        actionCode:
+          type: string
+        actionLabel:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+          format: uuid
+        decidedByName:
+          type: string
+        decisionNote:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        minutes:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        requestedBy:
+          type: string
+          format: uuid
+        requestedByName:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PrivilegedElevationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegedElevation"
+    PrivilegedKeyList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegedKeyView"
+    PrivilegedKeyView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        lastUsedAt:
+          type: string
+          format: date-time
+        staffName:
+          type: string
+        userId:
+          type: string
+          format: uuid
+    PrivilegedOptions:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegedAction"
+        breakGlassSession:
+          type: boolean
+        elevationEnforced:
+          type: boolean
+        hardwareKeySession:
+          type: boolean
+        mfaRequired:
+          type: boolean
+        permissions:
+          type: array
+          items:
+            type: string
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegedSetting"
+        twoPersonEnforced:
+          type: boolean
+        webauthnConfigured:
+          type: boolean
+    PrivilegedOverview:
+      type: object
+      properties:
+        counts:
+          $ref: "#/components/schemas/PrivilegedCounts"
+        elevationEnforced:
+          type: boolean
+        mfaRequired:
+          type: boolean
+        myKeys:
+          type: integer
+          format: int64
+        twoPersonEnforced:
+          type: boolean
+        webauthnConfigured:
+          type: boolean
+    PrivilegedSetting:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        unit:
+          type: string
+        value:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    PrivilegedSettingList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegedSetting"
+    PrivilegedSettingRequest:
+      type: object
+      properties:
+        value:
+          type: integer
+          format: int32
+          maximum: 100000
+          minimum: 0
+      required:
+      - value
+    PrivilegedStaff:
+      type: object
+      properties:
+        active:
+          type: boolean
+        breakGlass:
+          type: boolean
+        email:
+          type: string
+        fullName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        keys:
+          type: integer
+          format: int64
+        lastLoginAt:
+          type: string
+          format: date-time
+    PrivilegedStaffList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegedStaff"
     ProblemDetail:
       type: object
       properties:

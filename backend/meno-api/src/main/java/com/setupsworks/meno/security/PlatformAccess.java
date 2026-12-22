@@ -47,4 +47,21 @@ public class PlatformAccess {
         }
         return List.of();
     }
+
+    /** True when this session is a break-glass session (SEC-06). */
+    public boolean isBreakGlass() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth instanceof JwtAuthenticationToken jwt && JwtTokenService.isPlatform(jwt.getToken())
+                && Boolean.TRUE.equals(jwt.getToken().getClaimAsBoolean(JwtTokenService.CLAIM_BREAK_GLASS));
+    }
+
+    /** True when a hardware key was touched to start this session (SEC-06). */
+    public boolean hasHardwareKey() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth instanceof JwtAuthenticationToken jwt && JwtTokenService.isPlatform(jwt.getToken())) {
+            List<String> amr = jwt.getToken().getClaimAsStringList(JwtTokenService.CLAIM_AMR);
+            return amr != null && amr.contains("hwk");
+        }
+        return false;
+    }
 }

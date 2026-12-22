@@ -30,6 +30,10 @@ public class JwtTokenService {
     public static final String REALM_PLATFORM = "platform";
     /** Platform tokens carry their permissions (short-lived, few staff); tenant tokens carry roles instead. */
     public static final String CLAIM_PERMISSIONS = "perms";
+    /** How a platform token was proved (SEC-06): "pwd" for the password, "hwk" once a hardware key was touched. */
+    public static final String CLAIM_AMR = "amr";
+    /** True on a break-glass session (SEC-06): the emergency account, short-lived, every use alerted. */
+    public static final String CLAIM_BREAK_GLASS = "bg";
 
     /** Present only on a support session token (PLT-15): the id of the owner's support access grant it rests on. */
     public static final String CLAIM_SUPPORT_GRANT = "support_grant";
@@ -70,6 +74,12 @@ public class JwtTokenService {
      */
     public AccessToken issuePlatform(UUID platformUserId, String email, Collection<String> permissions,
             java.time.Duration ttl) {
+        return issuePlatform(platformUserId, email, permissions, ttl, List.of("pwd"), false);
+    }
+
+    /** As above, saying how the person proved who they are ({@code amr}) and whether this is a break-glass session. */
+    public AccessToken issuePlatform(UUID platformUserId, String email, Collection<String> permissions,
+            java.time.Duration ttl, List<String> amr, boolean breakGlass) {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(ttl);
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -81,6 +91,8 @@ public class JwtTokenService {
                 .claim(CLAIM_REALM, REALM_PLATFORM)
                 .claim(CLAIM_EMAIL, email)
                 .claim(CLAIM_PERMISSIONS, List.copyOf(permissions))
+                .claim(CLAIM_AMR, List.copyOf(amr))
+                .claim(CLAIM_BREAK_GLASS, breakGlass)
                 .build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.ES256).keyId(properties.keyId()).build();
         String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
