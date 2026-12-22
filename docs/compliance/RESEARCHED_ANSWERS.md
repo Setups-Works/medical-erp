@@ -738,3 +738,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: staff performance is management reporting, with no statutory rule. Per-employee figures are personal data of staff; MENO shows them only to the owner and branch manager (permission), only counts and amounts of bills (no customer or patient details), and ranks nobody. Bills cancelled are credited to the person who made the bill because the bill does not record who cancelled it; this is stated on the page.
 - Source: none needed (internal analytics; DPDP Act 2023 purpose limitation applies to staff data, general reading). Date 2026-12-24. Confidence C. Nothing waits on sign-off.
+
+## Salesman commission basis (WHS-09)
+
+- Answer: sales commission is a contract matter between the business and its salesman, not a statutory rate; the base (sales before GST, after returns) is the common practice because GST collected is not the business's income. Decided: commission = the salesman's own percent (master data, DOC-04) on net sales (bills less returns of the period) before GST; the base can be switched to the value with GST by configuration; commission is on bills and returns, not collections; no percent means none. Commission paid to a salesman is the business's expense and may attract TDS (Income-tax Act s.194H applies to commission to agents, general reading); MENO does not deduct or file anything here.
+- Source: Income-tax Act s.194H (general reading, not re-read for this change). Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.

@@ -12204,6 +12204,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/salesmen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each salesman's customers, bills, sales, returns, net sales and commission for a period
+         * @description Needs reporting.salesman.view. from / to default to the last 30 days. Commission = the salesman's commission percent on net sales, before GST by default (configuration). A salesman is the one on the customer's sales setup. Money is a decimal string.
+         */
+        get: operations["getSalesmanReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/salesmen/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the salesman report as a CSV file
+         * @description The same filters as the list. Needs reporting.salesman.export; audited.
+         */
+        get: operations["exportSalesmanReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/staff-performance": {
         parameters: {
             query?: never;
@@ -28937,6 +28977,46 @@ export interface components {
             collected?: string;
             month?: string;
             purchases?: string;
+            sales?: string;
+        };
+        SalesmanReport: {
+            commissionOn?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["SalesmanReportRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["SalesmanReportTotals"];
+        };
+        SalesmanReportRow: {
+            active?: boolean;
+            /** Format: int64 */
+            bills?: number;
+            code?: string;
+            commission?: string;
+            commissionPercent?: string;
+            /** Format: int64 */
+            customers?: number;
+            name?: string;
+            netSales?: string;
+            returned?: string;
+            sales?: string;
+            salesmanId?: string;
+        };
+        SalesmanReportTotals: {
+            /** Format: int64 */
+            bills?: number;
+            commission?: string;
+            netSales?: string;
+            returned?: string;
             sales?: string;
         };
         Salt: {
@@ -61711,6 +61791,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesTrend"];
+                };
+            };
+        };
+    };
+    getSalesmanReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                activeOnly?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesmanReport"];
+                };
+            };
+        };
+    };
+    exportSalesmanReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                activeOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };

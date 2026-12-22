@@ -6023,6 +6023,24 @@ const staffPerformanceHandlers = [
   })),
 ];
 
+// ---- salesman report (WHS-09): fixed rows; search and the active filter are the API's.
+const SALESMAN_ROWS = [
+  { salesmanId: "s2", code: "S2", name: "Bala", active: true, customers: 1, bills: 1, sales: "200.00", returned: "0.00", netSales: "200.00", commission: "0.00" },
+  { salesmanId: "s1", code: "S1", name: "Arun", active: true, commissionPercent: "5.00", customers: 1, bills: 2, sales: "150.00", returned: "40.00", netSales: "110.00", commission: "5.50" },
+  { name: "No salesman", active: true, customers: 0, bills: 1, sales: "30.00", returned: "0.00", netSales: "30.00", commission: "0.00" },
+  { salesmanId: "s3", code: "S3", name: "Chitra", active: false, commissionPercent: "10.00", customers: 0, bills: 0, sales: "0.00", returned: "0.00", netSales: "0.00", commission: "0.00" },
+];
+const salesmanReportHandlers = [
+  http.get(`${API}/reports/salesmen`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.salesman.view")) return denied();
+    const u = new URL(request.url);
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const activeOnly = u.searchParams.get("activeOnly") === "true";
+    const items = SALESMAN_ROWS.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!activeOnly || (r.active && r.salesmanId)));
+    return HttpResponse.json({ from: u.searchParams.get("from") ?? "2026-11-24", to: u.searchParams.get("to") ?? "2026-12-23", commissionOn: "TAXABLE", totals: { bills: 4, sales: "380.00", returned: "40.00", netSales: "340.00", commission: "5.50" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -6645,6 +6663,7 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reorder/suggestions/export", permission: "purchase.reorder.view", name: "reorder-20261213.csv", header: ["Medicine"], row: ["x"] },
   { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/salesmen/export", permission: "reporting.salesman.export", name: "salesman-commission-20261213.csv", header: ["Salesman", "Commission"], row: ["Arun", "5.50"] },
   { path: "/reports/staff-performance/export", permission: "reporting.staff.export", name: "staff-performance-user-20261213.csv", header: ["Person", "Sales"], row: ["Owner", "150.00"] },
   { path: "/reports/manufacturers/export", permission: "reporting.manufacturer.export", name: "manufacturer-wise-20261213.csv", header: ["Manufacturer", "Net sales"], row: ["Acme Pharma", "10.00"] },
   { path: "/reports/sales/customers/export", permission: "reporting.salesregister.export", name: "sales-by-customer-performance-20261213.csv", header: ["Customer", "Sales"], row: ["Ravi Medicals", "300.00"] },
@@ -15507,6 +15526,7 @@ export const builtHandlers = [
   ...customerSalesHandlers,
   ...manufacturerReportHandlers,
   ...staffPerformanceHandlers,
+  ...salesmanReportHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,
