@@ -115,6 +115,26 @@ class AuthController {
                 .build();
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(name = "SignInSessionList")
+    record SessionList(List<AuthService.Session> items) {
+    }
+
+    @Operation(summary = "Where I am signed in", description = "The signed-in person's own live sessions; current marks this one.")
+    @ApiResponse(responseCode = "200", description = "Sessions, most recently used first")
+    @GetMapping("/sessions")
+    SessionList listSessions(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        return new SessionList(authService.sessions(TenantContext.userId().orElseThrow(), refreshToken));
+    }
+
+    @Operation(summary = "Sign one of my sessions out")
+    @ApiResponse(responseCode = "204", description = "Signed out")
+    @ApiResponse(responseCode = "404", description = "AUTH_SESSION_NOT_FOUND (also another person's session)")
+    @org.springframework.web.bind.annotation.DeleteMapping("/sessions/{id}")
+    ResponseEntity<Void> endSession(@org.springframework.web.bind.annotation.PathVariable UUID id) {
+        authService.endSession(TenantContext.userId().orElseThrow(), id);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Who am I", description = "User, tenant and roles from the access token, and the "
             + "permissions those roles carry (the UI shows only what the person may do; the API still checks).")
     @ApiResponse(responseCode = "200", description = "Current user")

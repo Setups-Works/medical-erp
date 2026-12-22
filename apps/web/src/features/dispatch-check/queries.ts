@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError } from "@meno/api-client";
+import { isApiError, type DispatchCheckScanResult } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -35,10 +35,10 @@ function useCheckAction<V, R = unknown>(send: (vars: V) => Promise<R>, challanId
 export const useStartCheck = (challanId: string) => useCheckAction<void>(() => api.post("/api/v1/dispatch-checks/by-challan/{challanId}", { params: { challanId } }), challanId);
 
 export const useScan = (challanId: string, checkId: string) =>
-  useCheckAction((body: { code: string; batchNo: string; qty?: string }) => api.post("/api/v1/dispatch-checks/{id}/scans", { params: { id: checkId }, body }), challanId);
+  useCheckAction<{ code: string; batchNo: string; qty?: string }, DispatchCheckScanResult>((body) => api.post("/api/v1/dispatch-checks/{id}/scans", { params: { id: checkId }, body }), challanId);
 
 export const useRemoveScan = (challanId: string, checkId: string) =>
-  useCheckAction((scanId: string) => api.delete("/api/v1/dispatch-checks/{id}/scans/{scanId}", { params: { id: checkId, scanId } }), challanId);
+  useCheckAction<string>((scanId) => api.delete("/api/v1/dispatch-checks/{id}/scans/{scanId}", { params: { id: checkId, scanId } }), challanId);
 
 export const useCompleteCheck = (challanId: string, checkId: string) =>
-  useCheckAction((version: number) => api.post("/api/v1/dispatch-checks/{id}/complete", { params: { id: checkId }, ifMatch: version }), challanId);
+  useCheckAction<number>((version) => api.post("/api/v1/dispatch-checks/{id}/complete", { params: { id: checkId }, ifMatch: version }), challanId);

@@ -10,6 +10,7 @@ import { ShortcutSheet } from "@/features/shortcuts/components/ShortcutSheet";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useGoToShortcuts } from "@/hooks/useGoToShortcuts";
 import { usePermissions } from "@/hooks/usePermissions";
+import { DeviceGuard } from "./DeviceGuard";
 import { StatusBanner } from "./StatusBanner";
 import { SupportBanner } from "./SupportBanner";
 import { Sidebar } from "./Sidebar";
@@ -45,6 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ShellFrame menu={menu} items={NAV_ITEMS} home="/dashboard/" label="Main" account={<UserMenu />}>
       {children}
+      <DeviceGuard />
       <ShortcutSheet />
       <CommandPalette />
     </ShellFrame>
