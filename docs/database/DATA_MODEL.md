@@ -409,3 +409,7 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 ## price_list, price_list_item, party_group type (V202612211300, V202612211400)
 
 `price_list(id, tenant_id, name unique per tenant ignoring case, is_active)`; `price_list_item(price_list_id, item_id, rate numeric(18,4) > 0)` with composite FKs to the list and the item; RLS on both. `party_group_type(code, label, sort_order)` reference rows; `party_group.group_type` and `party_group.price_list_id` (composite FK with tenant), both nullable.
+
+### Offline bills (SEC-02, V202612231000)
+- `device.public_key`, `device.key_registered_at`: the computer's Ed25519 public key.
+- `offline_bill(id = idempotency key, tenant_id, device_id, branch_id, issued_at, payload, signature, signature_ok, status POSTED|QUARANTINED|DISMISSED, reason_code, reason_text, invoice_id, doc_no, resolution, audit columns)`, RLS `tenant_isolation`. Checks: POSTED has an invoice; anything else has a reason.

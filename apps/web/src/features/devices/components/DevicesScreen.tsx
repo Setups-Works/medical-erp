@@ -7,6 +7,7 @@ import { problemMessage } from "@/lib/problem";
 import { useCounters, useDeviceOptions, useDevices } from "../queries";
 import { DeviceRegisterForm } from "./DeviceRegisterForm";
 import { DeviceRow } from "./DeviceRow";
+import { QuarantineCard } from "./QuarantineCard";
 import { SessionsCard } from "./SessionsCard";
 import { ThisComputerCard } from "./ThisComputerCard";
 
@@ -46,6 +47,7 @@ export function DevicesScreen() {
             </ul>
           )}
           <ThisComputerCard devices={items} />
+          <QuarantineCard canView={canView} canManage={canManage} />
         </>
       )}
       <SessionsCard />

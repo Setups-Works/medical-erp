@@ -13,6 +13,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { problemMessage } from "@/lib/problem";
 import { billBody, canSellLoose, validPct, type CartLine } from "../cart";
 import { useAskDiscountApproval, usePosQuote, usePostBill } from "../queries";
+import { keepBillForLater } from "../offlineQueue";
 import { PaymentDialog, type Payment } from "./PaymentDialog";
 import { PosCustomerPicker } from "./PosCustomerPicker";
 import { PosLineGrid } from "./PosLineGrid";
@@ -76,14 +77,20 @@ export function BillingCounter({ branchId, options, columns }: { branchId: strin
 
   const save = async (payments: Payment[]) => {
     if (!body) return;
+    const request = { ...body, payments, branchId: body.branchId ?? branchId };
+    const billKey = key.get();
     try {
-      const bill = await post.mutateAsync({ body: { ...body, payments }, key: key.get() });
+      const bill = await post.mutateAsync({ body: request, key: billKey });
       clear();
       setPaying(false);
       setDone(bill);
       search.current?.focus();
-    } catch {
-      /* shown from post.error */
+    } catch (error) {
+      if (!(await keepBillForLater(error, request, billKey))) return; // shown from post.error
+      clear();
+      setPaying(false);
+      toast.success("Saved on this computer. It will be sent and numbered when the connection returns.");
+      search.current?.focus();
     }
   };
 

@@ -1,7 +1,9 @@
 /** The desktop app's device bridge (`window.meno`, apps/desktop preload). In a browser there is none. */
 export type DeviceRecord = { id: string; name: string };
+export type SignedBill = { deviceId: string; key: string; issuedAt: string; payload: string; signature: string };
 export type DeviceBridge = {
-  device: { get(): Promise<DeviceRecord | null>; set(record: DeviceRecord): Promise<boolean>; wipe(): Promise<boolean> };
+  device: { get(): Promise<DeviceRecord | null>; set(record: DeviceRecord): Promise<boolean>; wipe(): Promise<boolean>; publicKey?(): Promise<string | null> };
+  offline?: { add(bill: { key: string; payload: string }): Promise<boolean>; pending(): Promise<SignedBill[]>; remove(key: string): Promise<boolean> };
   onIdleLock(handler: () => void): () => void;
 };
 

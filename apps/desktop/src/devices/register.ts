@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, powerMonitor, safeStorage, session } from "electron";
 import { join } from "node:path";
 import { idleLockTracker } from "./idle";
+import { Outbox } from "./outbox";
 import { parseDeviceRecord, Vault } from "./vault";
 
 const POLL_MS = 15_000;
@@ -8,7 +9,12 @@ const POLL_MS = 15_000;
 /** The device channels (window.meno.device) and the idle lock. Every input is checked before use. */
 export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, idleLockMinutes: number): void {
   const vault = new Vault(join(app.getPath("userData"), "vault"), safeStorage);
+  const outbox = new Outbox(vault);
   ipcMain.handle("meno:device-get", () => vault.read());
+  ipcMain.handle("meno:device-public-key", () => outbox.publicKey());
+  ipcMain.handle("meno:offline-add", (_e, value: unknown) => outbox.add(value));
+  ipcMain.handle("meno:offline-pending", () => outbox.pending());
+  ipcMain.handle("meno:offline-remove", (_e, key: unknown) => outbox.remove(key));
   ipcMain.handle("meno:device-set", (_e, value: unknown) => {
     const record = parseDeviceRecord(value);
     return record ? vault.write(record) : false;
