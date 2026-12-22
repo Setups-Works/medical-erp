@@ -99,6 +99,7 @@ public class SalesInvoiceService {
     private final FinancialYearLookup years;
     private final NumberSeriesFacade numbers;
     private final SettingsFacade settings;
+    private final com.setupsworks.meno.modules.tenancy.api.LookupLists lookups;
     private final AuditRecorder audit;
     private final Clock clock;
     private final ApplicationEventPublisher events;
@@ -108,9 +109,10 @@ public class SalesInvoiceService {
 
     SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
             PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
-            NumberSeriesFacade numbers, SettingsFacade settings,
+            NumberSeriesFacade numbers, SettingsFacade settings, com.setupsworks.meno.modules.tenancy.api.LookupLists lookups,
             AuditRecorder audit, Clock clock,
             ApplicationEventPublisher events, CreditGate credit, CustomerDues dues, TenderAccounts tenders) {
+        this.lookups = lookups;
         this.credit = credit;
         this.dues = dues;
         this.tenders = tenders;
@@ -180,12 +182,26 @@ public class SalesInvoiceService {
     public record Filters(String q, String status, UUID partyId, UUID branchId, LocalDate from, LocalDate to) {
     }
 
+    /** {@code replacement}: the line replaces returned goods (RET-07); the combined distributor bill shows it in its own section. */
     public record CreateLine(UUID itemId, UUID batchId, String qty, String discountPct,
-            String cashDiscountPct, String specialDiscountPct) {}
+            String cashDiscountPct, String specialDiscountPct, boolean replacement) {
+        public CreateLine(UUID itemId, UUID batchId, String qty, String discountPct, String cashDiscountPct, String specialDiscountPct) {
+            this(itemId, batchId, qty, discountPct, cashDiscountPct, specialDiscountPct, false);
+        }
+    }
+
+    /** One additional charge (DOC-06): the kind (invoice_charge_kind list) and the amount before GST. */
+    public record ChargeInput(String kind, String amount) {}
 
     public record CreateInvoice(UUID partyId, UUID branchId, String saleType, String paymentMode,
             String printTemplate, boolean compositionScheme, String tcsPct, String tcsAmount,
-            String tdsPct, String tdsAmount, UUID pharmacistId, List<CreateLine> lines) {}
+            String tdsPct, String tdsAmount, UUID pharmacistId, List<CreateLine> lines, List<ChargeInput> charges) {
+        public CreateInvoice(UUID partyId, UUID branchId, String saleType, String paymentMode,
+                String printTemplate, boolean compositionScheme, String tcsPct, String tcsAmount,
+                String tdsPct, String tdsAmount, UUID pharmacistId, List<CreateLine> lines) {
+            this(partyId, branchId, saleType, paymentMode, printTemplate, compositionScheme, tcsPct, tcsAmount, tdsPct, tdsAmount, pharmacistId, lines, null);
+        }
+    }
 
     public record PrintTemplateOption(String code, String name, String paperSize) {}
 
@@ -196,6 +212,7 @@ public class SalesInvoiceService {
     private static final java.util.regex.Pattern PERCENT = java.util.regex.Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
     private static final java.util.regex.Pattern QTY = java.util.regex.Pattern.compile("^\\d{1,9}(\\.\\d{1,3})?$");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
+    private static final java.util.regex.Pattern PERCENT_AMOUNT = java.util.regex.Pattern.compile("^\\d{1,10}(\\.\\d{1,2})?$");
 
     @Transactional(readOnly = true)
     public List<PrintTemplateOption> printTemplates() {
@@ -333,11 +350,45 @@ public class SalesInvoiceService {
                     batch.mrp(), lineDiscountPct, cashPct, specialPct, lineDiscount, item.gstRate(),
                     lineTaxable, lineCgst, lineSgst, lineIgst, lineTotal));
         }
+        // DOC-06: additional charges, taxed as the setting says, part of the posted totals and posted to their own ledger.
+        List<SalesInvoiceStore.ChargeRow> chargeRows = new java.util.ArrayList<>();
+        BigDecimal chargesTotal = BigDecimal.ZERO;
+        BigDecimal chargesGstTotal = BigDecimal.ZERO;
+        if (in.charges() != null && !in.charges().isEmpty()) {
+            java.util.Set<String> kinds = lookups.options("invoice_charge_kind").stream().map(com.setupsworks.meno.modules.tenancy.api.LookupLists.LookupItem::code).collect(java.util.stream.Collectors.toSet());
+            BigDecimal gstRate = BigDecimal.ZERO;
+            if (!in.compositionScheme() && "HIGHEST_LINE_RATE".equals(settings.option("billing.charges_gst"))) {
+                gstRate = rows.stream().map(SalesInvoiceStore.CreateLine::gstRate).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
+            }
+            java.util.Set<String> seenKinds = new java.util.HashSet<>();
+            for (int i = 0; i < in.charges().size(); i++) {
+                ChargeInput c = in.charges().get(i);
+                String kind = c.kind() == null ? "" : c.kind().trim().toUpperCase(java.util.Locale.ROOT);
+                if (!kinds.contains(kind) || !seenKinds.add(kind)) {
+                    throw bad("SALES_CHARGE_KIND_INVALID", "Choose each kind of charge once, from the list.", "charges[" + i + "].kind");
+                }
+                BigDecimal amount = decimal(c.amount(), PERCENT_AMOUNT, "Enter the charge with up to 2 decimals.", "charges[" + i + "].amount").setScale(4, RoundingMode.HALF_UP);
+                if (amount.signum() <= 0 || amount.compareTo(new BigDecimal("9999999999")) > 0) {
+                    throw bad("SALES_CHARGE_AMOUNT_INVALID", "A charge must be above 0.", "charges[" + i + "].amount");
+                }
+                BigDecimal gst = amount.multiply(gstRate).divide(HUNDRED, 2, RoundingMode.HALF_UP).setScale(4, RoundingMode.HALF_UP);
+                chargeRows.add(new SalesInvoiceStore.ChargeRow(Uuids.v7(), kind, amount, gstRate, gst));
+                chargesTotal = chargesTotal.add(amount);
+                chargesGstTotal = chargesGstTotal.add(gst);
+            }
+            if (intra) {
+                BigDecimal half = chargesGstTotal.divide(new BigDecimal("2"), 4, RoundingMode.HALF_UP);
+                cgst = cgst.add(half);
+                sgst = sgst.add(chargesGstTotal.subtract(half));
+            } else {
+                igst = igst.add(chargesGstTotal);
+            }
+        }
         cgst = cgst.setScale(4, RoundingMode.HALF_UP);
         sgst = sgst.setScale(4, RoundingMode.HALF_UP);
         igst = igst.setScale(4, RoundingMode.HALF_UP);
         taxable = taxable.setScale(4, RoundingMode.HALF_UP);
-        BigDecimal netBeforeAdjustments = taxable.add(cgst).add(sgst).add(igst).add(tcsAmount).add(tdsAmount).setScale(4, RoundingMode.HALF_UP);
+        BigDecimal netBeforeAdjustments = taxable.add(chargesTotal).add(cgst).add(sgst).add(igst).add(tcsAmount).add(tdsAmount).setScale(4, RoundingMode.HALF_UP);
         BigDecimal net = netBeforeAdjustments.setScale(2, RoundingMode.HALF_UP).setScale(4, RoundingMode.HALF_UP);
         BigDecimal roundOff = net.subtract(netBeforeAdjustments).setScale(4, RoundingMode.HALF_UP);
 
@@ -349,6 +400,13 @@ public class SalesInvoiceService {
                 party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id()).orElse(null),
                 pharmacist.id(), pharmacist.name(), pharmacist.regNo(), pharmacist.councilState());
         store.insert(tenantId, h, rows, idempotencyKey, userId, clock.instant());
+        List<Integer> replacementLines = new java.util.ArrayList<>();
+        for (int i = 0; i < in.lines().size(); i++) {
+            if (in.lines().get(i).replacement()) {
+                replacementLines.add(i + 1);
+            }
+        }
+        store.saveExtras(tenantId, id, chargeRows, chargesTotal, chargesGstTotal, replacementLines);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_INVOICE, id,
                 "Created draft sales invoice " + docNo));
         return new CreateResult(id, 0, false);

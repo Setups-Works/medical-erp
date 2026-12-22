@@ -93,6 +93,7 @@ export type CreateSalesInvoiceLine = {
   discountPct?: string;
   cashDiscountPct?: string;
   specialDiscountPct?: string;
+  replacement?: boolean;
 };
 
 export type CreateSalesInvoiceBody = {
@@ -108,6 +109,7 @@ export type CreateSalesInvoiceBody = {
   tdsPct?: string;
   tdsAmount?: string;
   lines: CreateSalesInvoiceLine[];
+  charges?: { kind: string; amount: string }[];
 };
 
 export function useCreateSalesInvoice() {

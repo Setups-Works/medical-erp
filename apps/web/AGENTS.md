@@ -366,3 +366,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Bulk billing (WHS-03)
 `/wholesale/billing` renders `NewSalesInvoiceScreen` with `wholesale`: the same form and API (`POST /api/v1/sales/invoices`, `saleType` WHOLESALE, A4 by default), a wholesale heading and default. The buyer's and the seller's drug licence numbers are taken from the party licence and the branch and printed by the invoice sheet / print view (`buyerDl`, `sellerDl`). Not built: a bulk run that makes many invoices at once from orders (use Pending orders -> Invoice what is ready), e-invoice and dispatch fields on the invoice.
+
+## Wholesale invoice (WHS-06 / WHS-15 / WHS-16 / DOC-06)
+`/wholesale/invoices/[id]` is served at `/wholesale/invoices/detail?id=` (`features/wholesaleInvoice/components/WholesaleInvoiceScreen.tsx`): the combined distributor bill, dispatch details (edit sheet, Zod `packages/validation/src/wholesaleInvoice.ts`), additional charges and the e-invoice card ("Make the e-invoice" only when the API says it can). The invoice form (`NewSalesInvoiceScreen`, also `/wholesale/billing`) gained an Additional charges card (kinds from `GET /wholesale/invoices/options`) and a per-line "Replaces returned goods" checkbox, and goes to this page after posting in wholesale mode.
