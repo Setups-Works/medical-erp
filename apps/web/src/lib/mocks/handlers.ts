@@ -6365,6 +6365,28 @@ const fraudHandlers = [
   })),
 ];
 
+// ---- Security policies (PLT-35) and data protection (PLT-36): in memory.
+let tsPolicy = { minPasswordLength: 10, requireUpper: false, requireLower: false, requireDigit: false, requireSymbol: false, idleMinutes: 0, sessionMaxHours: 0, mfaRoles: [] as string[], mfaGraceDays: 7, bindCounterDevices: false, saved: false, version: undefined as number | undefined, standardMinLength: 10, roleOptions: [{ code: "OWNER", label: "Business owner" }, { code: "ADMIN", label: "Administrator" }], passkeysConfigured: true };
+const tsHistory: { id: string; vault: string; activeKeyId: string; rowsMoved: number; status: string; at: string; by: string }[] = [];
+let tsBehind = 2;
+const securityPolicyHandlers = [
+  http.get(`${API}/security-policy/data-protection`, withAuth(({ user }) => (permissionsOf(user).includes("security.policy.view") ? HttpResponse.json({ vaults: [{ vault: "PARTY_PAN", label: "PAN of customers and suppliers", ready: true, activeKeyId: "k2", behind: tsBehind }, { vault: "PAYMENT", label: "Bank account numbers", ready: true, activeKeyId: "p1", behind: 0 }], lastRotation: tsHistory[0]?.at, due: tsBehind > 0, intervalDays: 365, canUnmask: true, canRotate: permissionsOf(user).includes("security.keys.manage"), history: tsHistory }) : denied()))),
+  http.post(`${API}/security-policy/data-protection/rotate`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("security.keys.manage")) return denied();
+    const moved = tsBehind;
+    tsBehind = 0;
+    tsHistory.unshift({ id: `r${tsHistory.length}`, vault: "PARTY_PAN", activeKeyId: "k2", rowsMoved: moved, status: "DONE", at: new Date().toISOString(), by: "Owner" });
+    return HttpResponse.json({ rowsMoved: moved, failed: 0, runs: tsHistory.slice(0, 1) });
+  })),
+  http.get(`${API}/security-policy`, withAuth(({ user }) => (permissionsOf(user).includes("security.policy.view") ? HttpResponse.json({ ...tsPolicy, canManage: permissionsOf(user).includes("security.policy.manage") }) : denied()))),
+  http.put(`${API}/security-policy`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("security.policy.manage")) return denied();
+    const b = (await request.json()) as Partial<typeof tsPolicy>;
+    tsPolicy = { ...tsPolicy, ...b, saved: true, version: (tsPolicy.version ?? -1) + 1 };
+    return HttpResponse.json({ ...tsPolicy, canManage: true });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -15858,6 +15880,7 @@ export const builtHandlers = [
   ...ownerDigestHandlers,
   ...securityCentreHandlers,
   ...fraudHandlers,
+  ...securityPolicyHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

@@ -136,6 +136,13 @@ public class AuthService {
             refreshTokens.revokeFamily(current.getFamilyId(), now);
             throw invalidRefresh();
         }
+        try {
+            // The business's idle and total session limits (PLT-35).
+            protection.enforceSessionLimits(account.tenantId(), refreshTokens.startedAt(current.getFamilyId()), current.getCreatedAt());
+        } catch (MenoException e) {
+            refreshTokens.revokeFamily(current.getFamilyId(), now);
+            throw e;
+        }
         AuthResult result = issueTokens(account, current.getFamilyId(), client, now);
         current.rotateTo(result.refreshTokenId(), now);
         return result;

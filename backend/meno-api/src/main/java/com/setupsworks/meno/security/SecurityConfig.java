@@ -35,7 +35,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, AccountantAccessGate accountantGate,
+            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, AccountantAccessGate accountantGate, TenantPolicyGate policyGate,
             org.springframework.core.env.Environment env,
             org.springframework.context.ApplicationEventPublisher events) throws Exception {
         // Metrics (Hub #137) are open only when they live on a separate management port, which is never published
@@ -85,8 +85,10 @@ class SecurityConfig {
                 .addFilterAfter(new SupportSessionFilter(supportGate), TenantStatusFilter.class)
                 // An external accountant may only read, only while the access is open, and every read is recorded (PLT-27).
                 .addFilterAfter(new AccountantAccessFilter(accountantGate), SupportSessionFilter.class)
+                // The business's own policies: a passkey-only role must register one, bills only from a registered counter device (PLT-35).
+                .addFilterAfter(new PolicyFilter(policyGate, clock), AccountantAccessFilter.class)
                 // Per user / per tenant ceilings need the verified token, so they sit after TenantContextFilter.
-                .addFilterAfter(new AuthenticatedRateLimitFilter(rateLimits, clock), AccountantAccessFilter.class)
+                .addFilterAfter(new AuthenticatedRateLimitFilter(rateLimits, clock), PolicyFilter.class)
                 // Before authentication, so floods and oversized bodies are cut off cheaply.
                 .addFilterBefore(new RateLimitFilter(rateLimits, clock), BearerTokenAuthenticationFilter.class)
                 .addFilterBefore(new RequestSizeFilter(rateLimits), RateLimitFilter.class);

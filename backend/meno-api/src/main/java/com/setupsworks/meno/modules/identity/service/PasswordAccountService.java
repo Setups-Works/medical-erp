@@ -26,9 +26,11 @@ class PasswordAccountService implements PasswordAccounts {
     private final IdentityProperties properties;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final TenantSecurityPolicyService policies;
 
     PasswordAccountService(AppUserRepository users, PasswordEncoder passwordEncoder, IdentityProperties properties,
-            AuditRecorder audit, Clock clock) {
+            AuditRecorder audit, Clock clock, TenantSecurityPolicyService policies) {
+        this.policies = policies;
         this.audit = audit;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -47,12 +49,10 @@ class PasswordAccountService implements PasswordAccounts {
     @Override
     @Transactional
     public void changePassword(UUID userId, String rawPassword) {
-        if (rawPassword == null || rawPassword.length() < properties.minPasswordLength()) {
-            throw new MenoException(HttpStatus.BAD_REQUEST, "IDENTITY_PASSWORD_TOO_SHORT",
-                    "Use at least " + properties.minPasswordLength() + " characters for the password.");
-        }
         AppUser user = users.findById(userId).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
                 "IDENTITY_USER_NOT_FOUND", "User not found."));
+        // The business's own password rules (PLT-35); the standard minimum length when it has none.
+        policies.checkPassword(user.getTenantId(), rawPassword);
         user.changePassword(passwordEncoder.encode(rawPassword), clock.instant());
         // Only the reset link calls this today; it runs before a tenant is in the request.
         audit.record(AuditEvent.of(AuditAction.PASSWORD_RESET, AuditEntity.USER, user.getId(),

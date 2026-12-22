@@ -95,6 +95,11 @@ public class Company extends TenantAudited {
     public record Details(String registrationType, String gstin, String legalName, String tradeName, String pan,
             String addressLine1, String addressLine2, String pin, String city, String district, String stateCode,
             String phone, String email) {
+
+        /** The same details with another PAN (a masked PAN sent back unchanged keeps the stored one). */
+        public Details withPan(String other) {
+            return new Details(registrationType, gstin, legalName, tradeName, other, addressLine1, addressLine2, pin, city, district, stateCode, phone, email);
+        }
     }
 
     public void update(Details d) {

@@ -483,3 +483,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Fraud alerts (SEC-05)
 `/reports/fraud-alerts` is `features/fraudAlerts/components/FraudAlertsScreen.tsx`: tabs Alerts (status and rule filters, Check now, a case sheet with notes and Start review / Dismiss / Confirm, each needing a note) and Rules (on or off, threshold, look-back days, business hours).
+
+## Security policies (PLT-35, PLT-36)
+`/admin/security` is `features/securityPolicy/components/SecurityPolicyScreen.tsx`: tabs Policies (password rules, idle and session limits, passkey-only roles with grace days, counter device binding; Zod `securityPolicyForm`) and Data protection (sealed fields by vault with how many rows are behind, Rotate keys now, history). The api client sends `X-Meno-Device` from the desktop bridge; the sign-in screen sends a passkey-only role with no passkey to the security centre.

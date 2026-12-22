@@ -137,6 +137,8 @@ public enum AuditEntity {
     OWNER_DIGEST("Owner digest"),
     PASSKEY("Passkey"),
     FRAUD_ALERT("Fraud alert"),
+    SECURITY_POLICY_SETTING("Security policies"),
+    KEY_ROTATION("Key rotation"),
     FRAUD_RULE("Fraud rule"),
     SECURITY_POLICY("Security policy"),
     EXPORT_JOB("Export"),
