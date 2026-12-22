@@ -615,3 +615,8 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Source: CGST Act 2017 s.15 and general trade practice (PTR / PTS), read at summary level, 2026-12-22.
 - Confidence: B for "never above MRP" and the effect on taxable value, C for the rule precedence (item over manufacturer over all, explicit rate over rule). Nothing waits on sign-off.
 - Built as: `PricingRuleService`, `PriceRuleMaths`, `DistributorRateService`.
+
+## Reserved stock at the counter (INV-17)
+
+- Answer: no statute or drug rule governs internal stock reservation; it is an inventory-control practice (available = on hand - reserved). Decided: whether a counter bill may sell reserved stock is a tenant setting `stock.reserved_blocks_sale`, OFF by default, so billing behaviour does not change until the pharmacy chooses.
+- Source: general inventory-control practice (available-to-promise); no legal source. Date 2026-12-23. Confidence: C, ships OFF as configuration. Nothing waits on sign-off.

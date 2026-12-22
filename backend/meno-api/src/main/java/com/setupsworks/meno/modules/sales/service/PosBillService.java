@@ -91,13 +91,14 @@ public class PosBillService {
     private final AuditRecorder audit;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final com.setupsworks.meno.modules.inventory.api.StockReservations reservations;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
             BranchDirectory branches, BranchAccess branchAccess, BranchFiscalYear years, NumberSeriesFacade numbers,
             SettingsFacade settings, LookupLists lookups, PermissionChecker permissions, AuditRecorder audit,
             Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, com.setupsworks.meno.modules.inventory.api.StockReservations reservations) {
         this.store = store;
         this.items = items;
         this.stock = stock;
@@ -118,6 +119,7 @@ public class PosBillService {
         this.audit = audit;
         this.clock = clock;
         this.events = events;
+        this.reservations = reservations;
     }
 
     // ------------------------------------------------------------------ shapes (amounts and quantities as text)
@@ -361,6 +363,8 @@ public class PosBillService {
         boolean looseAllowed = settings.flag("pricing.loose_sale");
         LocalDate today = today();
         Map<UUID, BigDecimal> taken = new HashMap<>();
+        Map<UUID, BigDecimal> soldOfItem = new HashMap<>();
+        boolean reservedBlocksSale = settings.flag("stock.reserved_blocks_sale");
         List<PricedLine> out = new ArrayList<>();
         for (int i = 0; i < bill.lines().size(); i++) {
             NewLine l = bill.lines().get(i);
@@ -415,6 +419,16 @@ public class PosBillService {
             if (p.aboveMrp()) {
                 throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_ABOVE_MRP",
                         item.name() + " would be billed above its MRP.").setProperty("field", at + "batchId");
+            }
+            if (reservedBlocksSale) {
+                // INV-17: only what is not reserved can be sold (on hand of the sellable batches less the claims on the medicine at this branch).
+                BigDecimal sold = soldOfItem.merge(item.id(), p.stockPacks(), BigDecimal::add);
+                BigDecimal onHand = batches.stream().map(Batch::onHandQty).reduce(BigDecimal.ZERO, BigDecimal::add);
+                BigDecimal available = onHand.subtract(reservations.reservedQty(tenantId, branchId, item.id()));
+                if (sold.subtract(available).compareTo(ROUNDING_SLACK) > 0) {
+                    throw new MenoException(HttpStatus.CONFLICT, "SALES_POS_STOCK_RESERVED", item.name() + ": only " + plain(available.max(BigDecimal.ZERO)) + " is available, the rest is reserved for an order or a held bill.")
+                            .setProperty("field", at + "qty");
+                }
             }
             BigDecimal soFar = taken.merge(batch.id(), p.stockPacks(), BigDecimal::add);
             if (soFar.subtract(batch.onHandQty()).compareTo(ROUNDING_SLACK) > 0) {
