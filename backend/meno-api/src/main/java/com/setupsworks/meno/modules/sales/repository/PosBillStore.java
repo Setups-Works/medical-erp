@@ -140,4 +140,40 @@ public class PosBillStore {
                             .addValue("by", userId, Types.OTHER));
         }
     }
+
+    /** A line of an earlier bill: what was sold and at what price. {@code looseQty} is set when it was sold loose. */
+    public record Sold(UUID itemId, String itemName, BigDecimal qty, BigDecimal looseQty, BigDecimal rate,
+            BigDecimal discountPct, String docNo, LocalDate docDate) {
+    }
+
+    private static final String SOLD = """
+            l.item_id, l.item_name, l.qty, l.loose_qty, l.rate, l.discount_pct, s.doc_no, s.doc_date
+              from sales_invoice s
+              join sales_line l on l.tenant_id = s.tenant_id and l.invoice_id = s.id
+             where s.tenant_id = :tenantId and s.party_id = :party and s.status = 'POSTED'
+            """;
+
+    /** The customer's most recent posted bill, line by line; empty when they have none. */
+    public List<Sold> lastBill(UUID tenantId, UUID partyId) {
+        return jdbc.query("select " + SOLD + """
+                   and s.id = (select id from sales_invoice where tenant_id = :tenantId and party_id = :party
+                                and status = 'POSTED' order by posted_at desc, id desc limit 1)
+                 order by l.line_no""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("party", partyId), PosBillStore::sold);
+    }
+
+    /** MKT-05: for each of the medicines, the price and discount this customer last paid. */
+    public List<Sold> lastRates(UUID tenantId, UUID partyId, List<UUID> itemIds) {
+        return jdbc.query("select distinct on (l.item_id) " + SOLD + """
+                   and l.item_id in (:items)
+                 order by l.item_id, s.posted_at desc, s.id desc""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("party", partyId).addValue("items", itemIds),
+                PosBillStore::sold);
+    }
+
+    private static Sold sold(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new Sold(rs.getObject("item_id", UUID.class), rs.getString("item_name"), rs.getBigDecimal("qty"),
+                rs.getBigDecimal("loose_qty"), rs.getBigDecimal("rate"), rs.getBigDecimal("discount_pct"),
+                rs.getString("doc_no"), rs.getObject("doc_date", LocalDate.class));
+    }
 }

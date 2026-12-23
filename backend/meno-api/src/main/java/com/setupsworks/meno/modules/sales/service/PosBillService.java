@@ -220,6 +220,74 @@ public class PosBillService {
         return new PosItems(found.stream().map(i -> posItem(i, batches, today)).toList(), bundles);
     }
 
+    // ------------------------------------------------------------------ counter lookups
+
+    public record PosLastLine(UUID itemId, String itemName, String qty, String looseQty, String discountPct, PosItem item) {
+    }
+
+    public record PosLastBill(String docNo, LocalDate docDate, List<PosLastLine> lines) {
+    }
+
+    public record PosLastRate(UUID itemId, String rate, String discountPct, String docNo, LocalDate docDate) {
+    }
+
+    public record PosLastRates(List<PosLastRate> items) {
+    }
+
+    /** POS-16: medicines with the same salts, strength and form, those with stock at this branch first. */
+    @Transactional(readOnly = true)
+    public PosItems substitutes(UUID branchId, UUID itemId) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        if (items.find(tenantId, List.of(itemId)).isEmpty()) {
+            throw new MenoException(HttpStatus.NOT_FOUND, "SALES_POS_ITEM_NOT_FOUND",
+                    "This medicine doesn't exist or is not active.");
+        }
+        List<PosItem> out = priced(tenantId, branch(tenantId, branchId), items.substitutes(tenantId, itemId, 20));
+        return new PosItems(out.stream().sorted(java.util.Comparator.comparing((PosItem i) -> i.batches().isEmpty())).toList(), List.of());
+    }
+
+    /** POS-17: the customer's last bill with today's stock of each line, so it can be billed again. */
+    @Transactional(readOnly = true)
+    public PosLastBill lastBill(UUID branchId, UUID partyId) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        customer(tenantId, partyId);
+        List<PosBillStore.Sold> lines = store.lastBill(tenantId, partyId);
+        if (lines.isEmpty()) {
+            return new PosLastBill(null, null, List.of());
+        }
+        Map<UUID, PosItem> now = priced(tenantId, branch(tenantId, branchId),
+                items.find(tenantId, lines.stream().map(PosBillStore.Sold::itemId).distinct().toList()))
+                .stream().collect(Collectors.toMap(PosItem::id, Function.identity()));
+        return new PosLastBill(lines.get(0).docNo(), lines.get(0).docDate(), lines.stream()
+                .map(l -> new PosLastLine(l.itemId(), l.itemName(), plain(l.qty()), plain(l.looseQty()), plain(l.discountPct()), now.get(l.itemId())))
+                .toList());
+    }
+
+    /** MKT-05: what this customer last paid for each of the medicines on the bill. */
+    @Transactional(readOnly = true)
+    public PosLastRates lastRates(UUID partyId, List<UUID> itemIds) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        customer(tenantId, partyId);
+        if (itemIds.isEmpty() || itemIds.size() > MAX_LINES) {
+            throw bad("SALES_POS_TOO_MANY_LINES", "itemId", "Ask about 1 to " + MAX_LINES + " medicines.");
+        }
+        return new PosLastRates(store.lastRates(tenantId, partyId, itemIds).stream()
+                .map(l -> new PosLastRate(l.itemId(), amount(l.rate()), plain(l.discountPct()), l.docNo(), l.docDate())).toList());
+    }
+
+    private List<PosItem> priced(UUID tenantId, UUID branchId, List<Item> found) {
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, List<Batch>> batches = stock.sellable(tenantId, branchId, found.stream().map(Item::id).toList(), lastBlockedDate())
+                .stream().collect(Collectors.groupingBy(Batch::itemId));
+        LocalDate today = today();
+        return found.stream().map(i -> posItem(i, batches, today)).toList();
+    }
+
     private PosItem posItem(Item i, Map<UUID, List<Batch>> batches, LocalDate today) {
         return new PosItem(i.id(), i.code(), i.name(), i.genericName(), i.composition(), i.manufacturerName(), i.packLabel(), plain(i.unitsPerPack()),
                 i.hsnCode(), i.schedule(),

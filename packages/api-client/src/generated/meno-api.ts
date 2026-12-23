@@ -11354,6 +11354,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/customers/{partyId}/last-bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A customer's last bill with today's stock, to bill it again */
+        get: operations["posLastBill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/customers/{partyId}/last-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a customer last paid for each medicine */
+        get: operations["posLastRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/items": {
         parameters: {
             query?: never;
@@ -11366,6 +11400,23 @@ export interface paths {
          * @description By name, brand, generic name, salt, manufacturer, code or barcode.
          */
         get: operations["posItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/items/{itemId}/substitutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Medicines with the same salts, strength and form, in stock first */
+        get: operations["posSubstitutes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29698,6 +29749,33 @@ export interface components {
         PosItems: {
             bundles?: components["schemas"]["PosBundle"][];
             items?: components["schemas"]["PosItem"][];
+        };
+        PosLastBill: {
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            lines?: components["schemas"]["PosLastLine"][];
+        };
+        PosLastLine: {
+            discountPct?: string;
+            item?: components["schemas"]["PosItem"];
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            looseQty?: string;
+            qty?: string;
+        };
+        PosLastRate: {
+            discountPct?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            itemId?: string;
+            rate?: string;
+        };
+        PosLastRates: {
+            items?: components["schemas"]["PosLastRate"][];
         };
         PosLineRequest: {
             /** Format: uuid */
@@ -63746,6 +63824,63 @@ export interface operations {
             };
         };
     };
+    posLastBill: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path: {
+                partyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines; empty when the customer has no bill */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosLastBill"];
+                };
+            };
+            /** @description SALES_POS_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosLastBill"];
+                };
+            };
+        };
+    };
+    posLastRates: {
+        parameters: {
+            query: {
+                itemId: string[];
+            };
+            header?: never;
+            path: {
+                partyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per medicine the customer has bought */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosLastRates"];
+                };
+            };
+        };
+    };
     posItems: {
         parameters: {
             query: {
@@ -63769,6 +63904,39 @@ export interface operations {
             };
             /** @description SALES_POS_SEARCH_TOO_SHORT */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosItems"];
+                };
+            };
+        };
+    };
+    posSubstitutes: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 20 medicines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosItems"];
+                };
+            };
+            /** @description SALES_POS_ITEM_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

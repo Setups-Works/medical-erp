@@ -17,12 +17,14 @@ type Props = {
   branchId: string | undefined;
   onPick: (choice: { item: PosItem; batch: PosBatchRef }) => void;
   onPickBundle: (bundle: PosBundle) => void;
+  /** A medicine with no stock was chosen (POS-16). */
+  onNoStock: (item: PosItem) => void;
   /** An arrow key in the empty box: go to the bill's first (1) or last (-1) line. */
   onIntoLines: (by: 1 | -1) => void;
 };
 
 /** Barcode-first search (POS-01, POS-02, POS-22): type or scan, arrow to a medicine, Enter adds its first-expiry batch. */
-export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch({ branchId, onPick, onPickBundle, onIntoLines }, ref) {
+export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch({ branchId, onPick, onPickBundle, onNoStock, onIntoLines }, ref) {
   // The scanner field is uncontrolled (packages/ui BarcodeInput); `text` only follows it for the search.
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current!, []);
@@ -47,7 +49,14 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
   };
   const sellable = (c: Choice) => (c.kind === "kit" ? Boolean(c.kit.sellable) : (c.item.batches ?? []).length > 0);
   const pick = (c: Choice | undefined) => {
-    if (!c || !sellable(c)) return;
+    if (!c) return;
+    if (!sellable(c)) {
+      if (c.kind === "item") {
+        reset();
+        onNoStock(c.item);
+      }
+      return;
+    }
     if (c.kind === "kit") onPickBundle(c.kit);
     else onPick({ item: c.item, batch: c.item.batches![0]! });
     reset();
@@ -114,7 +123,7 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
                       type="button"
                       tabIndex={-1}
                       aria-current={i === active}
-                      disabled={!sellable(c)}
+                      disabled={c.kind === "kit" && !sellable(c)}
                       ref={(el) => { if (i === active && index >= 0) el?.scrollIntoView({ block: "nearest" }); }}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => pick(c)}
@@ -156,7 +165,7 @@ function ItemRow({ item }: { item: PosItem }) {
         </span>
         <small className="block truncate text-[12px] text-ink-3">{[item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ")}</small>
       </span>
-      <span className="text-right tabular-nums text-ink-3">{first ? totalStock(item) : "None"}</span>
+      <span className="text-right tabular-nums text-ink-3">{first ? totalStock(item) : <><span className="block">None</span><small className="block text-[11px] text-ink-2 underline underline-offset-2">Substitutes</small></>}</span>
       <span className="hidden text-right sm:block">{item.schedule ? <Badge tint={scheduleTint(item.schedule)}>{item.schedule}</Badge> : "—"}</span>
       <span className="text-right tabular-nums text-ink">{first ? formatMoney(first.mrp) : "—"}</span>
     </>

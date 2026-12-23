@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.sales.web;
 
+import com.setupsworks.meno.modules.sales.service.PosBillService.PosLastRates;
+import com.setupsworks.meno.modules.sales.service.PosBillService.PosLastBill;
+import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
 import java.util.UUID;
 
@@ -85,6 +88,29 @@ class PosController {
     @GetMapping("/items")
     PosItems posItems(@RequestParam @Size(max = 100) String q, @RequestParam(required = false) UUID branchId) {
         return service.search(branchId, q);
+    }
+
+    @Operation(summary = "Medicines with the same salts, strength and form, in stock first")
+    @ApiResponse(responseCode = "200", description = "Up to 20 medicines")
+    @ApiResponse(responseCode = "404", description = "SALES_POS_ITEM_NOT_FOUND")
+    @GetMapping("/items/{itemId}/substitutes")
+    PosItems posSubstitutes(@PathVariable UUID itemId, @RequestParam(required = false) UUID branchId) {
+        return service.substitutes(branchId, itemId);
+    }
+
+    @Operation(summary = "A customer's last bill with today's stock, to bill it again")
+    @ApiResponse(responseCode = "200", description = "The lines; empty when the customer has no bill")
+    @ApiResponse(responseCode = "404", description = "SALES_POS_CUSTOMER_NOT_FOUND")
+    @GetMapping("/customers/{partyId}/last-bill")
+    PosLastBill posLastBill(@PathVariable UUID partyId, @RequestParam(required = false) UUID branchId) {
+        return service.lastBill(branchId, partyId);
+    }
+
+    @Operation(summary = "What a customer last paid for each medicine")
+    @ApiResponse(responseCode = "200", description = "One entry per medicine the customer has bought")
+    @GetMapping("/customers/{partyId}/last-rates")
+    PosLastRates posLastRates(@PathVariable UUID partyId, @RequestParam List<UUID> itemId) {
+        return service.lastRates(partyId, itemId);
     }
 
     @Operation(summary = "Price a bill without saving it")
