@@ -39,8 +39,30 @@ class SmtpEmailSender implements EmailSender {
         return host != null && !host.isBlank() && mailSender.getIfAvailable() != null;
     }
 
+    private java.util.List<com.setupsworks.meno.modules.notification.api.OutboundPolicy> policies = java.util.List.of();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setPolicies(java.util.List<com.setupsworks.meno.modules.notification.api.OutboundPolicy> policies) {
+        this.policies = policies;
+    }
+
+    private String withFooter(String text) {
+        String footer = com.setupsworks.meno.security.TenantContext.tenantId().map(t -> policies.stream()
+                .map(p -> p.emailFooter(t)).filter(f -> !f.isBlank()).findFirst().orElse("")).orElse("");
+        return footer.isEmpty() ? text : text + "\n\n" + footer;
+    }
+
+    /** PLT-38: a practice copy sends nothing. */
+    private boolean blocked() {
+        return com.setupsworks.meno.security.TenantContext.tenantId()
+                .map(t -> policies.stream().anyMatch(p -> p.blocked(t))).orElse(false);
+    }
+
     @Override
     public void send(OutgoingEmail email) {
+        if (blocked()) {
+            return;
+        }
         JavaMailSender sender = mailSender.getIfAvailable();
         if (host == null || host.isBlank() || sender == null) {
             log.warn("Email '{}' to *@{} not sent: set MENO_MAIL_HOST to enable SMTP", email.subject(),
@@ -56,7 +78,7 @@ class SmtpEmailSender implements EmailSender {
                 }
                 message.setTo(email.to());
                 message.setSubject(email.subject());
-                message.setText(email.text());
+                message.setText(withFooter(email.text()));
                 sender.send(message);
             } else {
                 jakarta.mail.internet.MimeMessage mime = sender.createMimeMessage();
@@ -68,7 +90,7 @@ class SmtpEmailSender implements EmailSender {
                 }
                 helper.setTo(email.to());
                 helper.setSubject(email.subject());
-                helper.setText(email.text());
+                helper.setText(withFooter(email.text()));
                 for (Attachment a : email.attachments()) {
                     helper.addAttachment(a.fileName(), new org.springframework.core.io.ByteArrayResource(a.data()),
                             a.contentType());

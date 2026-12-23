@@ -172,3 +172,7 @@ Location-level stock and moves between warehouses are built in the `inventory` m
 ## Help and support (ADM-11, ADM-17, `/help`; staff queue on `/platform`)
 - Business: `/api/v1/support/**` (`tenancy.support.use`, every role). Staff (queue on the platform home): `/api/v1/platform/support/tickets/**` (`platform.support.manage`).
 - Targets come from `support_sla` (per plan code, `*` = any other plan) and are fixed on the ticket when it opens; they are clock hours. An overdue ticket can be escalated once and sorts first in the queue. Attachments and email notices are not built.
+
+## Branding (ADM-20, `/admin/branding`)
+- `GET /api/v1/branding` (any signed-in user), `PUT` (`tenancy.branding.manage`). Logo and accent show in the app; the email footer is added to every email through `notification::api OutboundPolicy`.
+- The WhatsApp footer is kept for the templates MENO registers with the provider (approved templates cannot be altered at send time). A custom domain is recorded and unique; DNS and certificate are set up outside the repo.

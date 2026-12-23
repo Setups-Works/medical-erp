@@ -5098,6 +5098,37 @@ paths:
       summary: Set the branch's own licences (whole set)
       tags:
       - Branches
+  /api/v1/branding:
+    get:
+      operationId: getBranding
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+          description: Success
+      summary: Logo, colour, domain and footers
+      tags:
+      - Branding
+    put:
+      operationId: saveBranding
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+          description: Success
+      summary: Change the branding
+      tags:
+      - Branding
   /api/v1/brands:
     get:
       description: q finds names containing it (names starting with it first); companyId
@@ -46070,6 +46101,32 @@ components:
       required:
       - active
       - name
+    Branding:
+      type: object
+      properties:
+        logo:
+          type: string
+        accent:
+          type: string
+        customDomain:
+          type: string
+        emailFooter:
+          type: string
+        whatsappFooter:
+          type: string
+    BrandingRequest:
+      type: object
+      properties:
+        logo:
+          type: string
+        accent:
+          type: string
+        customDomain:
+          type: string
+        emailFooter:
+          type: string
+        whatsappFooter:
+          type: string
     BreakGlassAccountRequest:
       type: object
       properties:

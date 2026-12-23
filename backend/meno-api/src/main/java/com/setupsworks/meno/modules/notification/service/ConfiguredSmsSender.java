@@ -49,8 +49,24 @@ class ConfiguredSmsSender implements SmsSender {
         return !provider.equals("none");
     }
 
+    private java.util.List<com.setupsworks.meno.modules.notification.api.OutboundPolicy> policies = java.util.List.of();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setPolicies(java.util.List<com.setupsworks.meno.modules.notification.api.OutboundPolicy> policies) {
+        this.policies = policies;
+    }
+
+    /** PLT-38: a practice copy sends nothing. */
+    private boolean blocked() {
+        return com.setupsworks.meno.security.TenantContext.tenantId()
+                .map(t -> policies.stream().anyMatch(p -> p.blocked(t))).orElse(false);
+    }
+
     @Override
     public void send(OutgoingSms sms) {
+        if (blocked()) {
+            return;
+        }
         if (!enabled()) {
             log.warn("SMS to {} not sent: meno.sms.provider is none", masked(sms.to()));
             return;

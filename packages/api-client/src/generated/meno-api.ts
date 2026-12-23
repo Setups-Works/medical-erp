@@ -2141,6 +2141,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logo, colour, domain and footers */
+        get: operations["getBranding"];
+        /** Change the branding */
+        put: operations["saveBranding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brands": {
         parameters: {
             query?: never;
@@ -19321,6 +19339,20 @@ export interface components {
             /** Format: uuid */
             marketerId?: string;
             name: string;
+        };
+        Branding: {
+            logo?: string;
+            accent?: string;
+            customDomain?: string;
+            emailFooter?: string;
+            whatsappFooter?: string;
+        };
+        BrandingRequest: {
+            logo?: string;
+            accent?: string;
+            customDomain?: string;
+            emailFooter?: string;
+            whatsappFooter?: string;
         };
         BreakGlassAccountRequest: {
             /** Format: email */
@@ -39866,6 +39898,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+        };
+    };
+    getBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+        };
+    };
+    saveBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
                 };
             };
         };
