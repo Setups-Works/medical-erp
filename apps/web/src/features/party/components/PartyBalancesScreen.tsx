@@ -1,5 +1,6 @@
 "use client";
 
+import { ExportButton } from "@/features/reports/components/ExportButton";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { PartyBalanceRow } from "@meno/api-client";
@@ -86,6 +87,7 @@ export function PartyBalancesScreen({ kind }: { kind: "customers" | "suppliers" 
       title={copy.title}
       description={copy.description}
       filters={filters}
+      actions={<ExportButton permission="reporting.outstanding.export" request={{ path: `/api/v1/finance/ledgers/${kind}/export`, query: { q: q || undefined, asOf: dateError || !asOf ? undefined : asOf, overdueOnly: overdueOnly ? "true" : undefined }, fallbackName: kind === "customers" ? "receivables-ageing.csv" : "payables-ageing.csv" }} disabled={Boolean(dateError)} data-testid="balances-export" />}
       footer={<Pagination page={page} size={BALANCES_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={list.isFetching} noun={copy.noun} />}
     >
       {list.isError && <Callout tone="critical">{problemMessage(list.error, "Couldn’t load the list.")}</Callout>}

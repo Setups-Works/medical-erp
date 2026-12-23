@@ -444,3 +444,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Approval inbox kinds (PLT-19)
 `features/approvals/components/ApprovalsScreen.tsx` shows a request's value by kind (rupees, percent for a discount, units for a stock adjustment). Credit page: `CreditOverrideAskSheet` ("Ask a manager" for people who hold `approval.credit.request` but not `credit.override.grant`).
+
+## Outstanding report download (RPT-07)
+`PartyBalancesScreen` (the receivables / payables lists on `/finance/outstanding`, `/reports/outstanding` and the ledgers) has a "Download CSV" (`ExportButton`, `reporting.outstanding.export`) that sends the screen's filters.

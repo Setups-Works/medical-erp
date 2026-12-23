@@ -4746,6 +4746,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/ledgers/customers/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the receivables ageing as a CSV file
+         * @description The same filters as GET /api/v1/finance/ledgers/customers (q, asOf, overdueOnly), every party and every ageing bucket, with a totals row. Needs reporting.outstanding.export and party.outstanding.view; audited.
+         */
+        get: operations["exportReceivablesAgeing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/ledgers/suppliers": {
         parameters: {
             query?: never;
@@ -4758,6 +4778,26 @@ export interface paths {
          * @description Needs party.outstanding.view. Each row equals the supplier's own Outstanding page as of the same date.
          */
         get: operations["getPayables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/ledgers/suppliers/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the payables ageing as a CSV file
+         * @description The same filters as GET /api/v1/finance/ledgers/suppliers. Needs reporting.outstanding.export and party.outstanding.view; audited.
+         */
+        get: operations["exportPayablesAgeing"];
         put?: never;
         post?: never;
         delete?: never;
@@ -43274,6 +43314,37 @@ export interface operations {
             };
         };
     };
+    exportReceivablesAgeing: {
+        parameters: {
+            query?: {
+                q?: string;
+                asOf?: string;
+                overdueOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, filename receivables-ageing-yyyyMMdd.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getPayables: {
         parameters: {
             query?: {
@@ -43315,6 +43386,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PartyBalances"];
                 };
+            };
+        };
+    };
+    exportPayablesAgeing: {
+        parameters: {
+            query?: {
+                q?: string;
+                asOf?: string;
+                overdueOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, filename payables-ageing-yyyyMMdd.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
