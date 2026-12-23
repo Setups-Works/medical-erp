@@ -23,6 +23,21 @@ test.describe("payment settings", () => {
     await expect(page.getByTestId("master-row")).toContainText("CASH");
   });
 
+  test("an IFSC shows its bank, branch and address; an unknown one asks for them", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/payment-modes/");
+    await page.getByTestId("add-bank").click();
+    await page.getByTestId("bank-ifsc").fill("kkbk0000469");
+    await expect(page.getByTestId("ifsc-lookup")).toContainText("Kotak Mahindra Bank, ANNA NAGAR");
+    await expect(page.getByTestId("ifsc-lookup")).toContainText("CHENNAI 600040");
+    await expect(page.getByTestId("bank-name")).toHaveCount(0);
+
+    await page.getByTestId("bank-ifsc").fill("ZZZZ0000000");
+    await expect(page.getByText("know this IFSC")).toBeVisible();
+    await expect(page.getByTestId("bank-name")).toBeVisible();
+    await expect(page.getByTestId("bank-branch")).toBeVisible();
+  });
+
   test("owner adds a bank account; only the last four digits show", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/admin/payment-modes/");

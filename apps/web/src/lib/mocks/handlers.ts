@@ -3044,6 +3044,13 @@ type MockFirm = { id: string; primary: boolean; active: boolean; registrationTyp
 const mockFirms: MockFirm[] = [
   { id: "00000000-0000-4000-8000-000000000e01", primary: true, active: true, registrationType: "REGULAR", gstin: "33AAJCN0778N1ZZ", legalName: "Demo Medicals Private Limited", tradeName: "Demo Medicals", pan: "AAJCN0778N", stateCode: "33", addressLine1: "1 Sample Street", pin: "600001", city: "Chennai", edition: "BOTH", financialYear: "2026-27", booksStartDate: "2026-04-01", updatedAt: new Date().toISOString(), version: 0 },
 ];
+/** EditionService: the business type picked in set-up (hospital and chain need a retail licence), else the firms. */
+const mockEdition = (t: MockTenant) => {
+  const type = t.business?.businessType;
+  const active = new Set(mockFirms.filter((f) => f.active).map((f) => f.edition));
+  const firms = active.size === 1 ? [...active][0]! : "BOTH";
+  return firms !== "BOTH" || !type ? firms : type === "WHOLESALE" || type === "BOTH" ? type : "RETAIL";
+};
 const firmName = (f: MockFirm) => f.tradeName || f.legalName;
 const stateName = (code: string) => STATES.find((s) => s.code === code)?.name ?? code;
 const firmBranchCount = (id: string) => mockBranches.filter((b) => b.companyId === id).length;
@@ -7941,7 +7948,11 @@ const emailSettingHandlers = [
 // ---- the business's bank accounts and IFSC lookup (ADM-02). Kept per business in memory; only the last four digits are stored.
 type MockBankAccount = { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; active: boolean; version: number; fingerprint: string };
 const mockBankAccounts: Record<string, MockBankAccount[]> = {};
-const MOCK_IFSC: Record<string, { bank: string; branch: string }> = { HDFC0001234: { bank: "HDFC Bank", branch: "Anna Nagar" } };
+const MOCK_IFSC: Record<string, { bank: string; branch: string; address?: string; city?: string; district?: string; state?: string }> = {
+  HDFC0001234: { bank: "HDFC Bank", branch: "Anna Nagar" },
+  // Not in MENO's own list: the shape the online directory gives (ADR-0027).
+  KKBK0000469: { bank: "Kotak Mahindra Bank", branch: "ANNA NAGAR", address: "BLOCK Q-100, 3RD AVENUE, ANNA NAGAR, CHENNAI 600040, TAMILNADU", city: "CHENNAI", district: "CHENNAI", state: "TAMIL NADU" },
+};
 const publicAccount = (a: MockBankAccount) => ({ id: a.id, holderName: a.holderName, ifsc: a.ifsc, bankName: a.bankName, branchName: a.branchName, accountLast4: a.accountLast4, active: a.active, version: a.version });
 const bankHandlers = [
   http.get(
@@ -8089,14 +8100,15 @@ const HOME_WIDGETS: { code: string; group: string; label: string; kind: "MONEY" 
   { code: "SLOW_MOVING", group: "Stock", label: "Slow-moving", kind: "COUNT", permission: "inventory.dashboard.view", route: "/inventory/stock", value: "12" },
   { code: "BRANCH_PERFORMANCE", group: "Branches", label: "Branch performance", kind: "LIST", permission: "reporting.branch.view", route: "/dashboard/branches" },
 ];
-const HOME_LANDING: { permission: string | null; route: string }[] = [
+const HOME_LANDING: { permission: string | null; route: string; edition?: string }[] = [
   { permission: "reporting.dashboard.view", route: "/dashboard" },
-  { permission: "sales.wholesale.view", route: "/dashboard/wholesale" },
+  { permission: "sales.wholesale.view", route: "/dashboard/wholesale", edition: "WHOLESALE" },
   { permission: "finance.reports.view", route: "/dashboard/finance" },
   { permission: "inventory.dashboard.view", route: "/dashboard/inventory" },
-  { permission: "sales.invoice.create", route: "/sales/pos" },
+  { permission: "sales.invoice.create", route: "/sales/pos", edition: "RETAIL" },
   { permission: "audit.log.view", route: "/reports/audit" },
-  { permission: "fieldsales.visit.manage", route: "/wholesale/salesman-orders" },
+  { permission: "sales.invoice.create", route: "/wholesale/billing", edition: "WHOLESALE" },
+  { permission: "fieldsales.visit.manage", route: "/wholesale/salesman-orders", edition: "WHOLESALE" },
   { permission: null, route: "/dashboard" },
 ];
 const homeHandlers = [
@@ -8123,7 +8135,7 @@ const homeHandlers = [
   ),
   http.get(
     `${API}/dashboard/home`,
-    withAuth(({ user }) => {
+    withAuth(({ user, tenant }) => {
       if (mockSwitch("meno.mock.home", "error")) return problem(500, "HTTP_500", "Server error.");
       const has = permissionsOf(user);
       const empty = mockSwitch("meno.mock.home", "empty");
@@ -8143,7 +8155,7 @@ const homeHandlers = [
             ...(has.includes("reporting.sales.view") ? [{ code: "SALES_TREND", tone: "WARN", route: "/sales/invoices", params: { changePct: "-32.5", now: "54000.00", before: "80000.00" } }, { code: "ITEM_TREND", tone: "WARN", route: "/sales/invoices", params: { item: "Paracetamol 500", changePct: "-41.0", now: "1200.00", before: "2034.00" } }] : []),
             ...(has.includes("inventory.dashboard.view") ? [{ code: "NEAR_EXPIRY", tone: "WARN", route: "/inventory/expiry", params: { count: "4", value: "2300.00", days: "90" } }] : []),
           ];
-      return HttpResponse.json({ date: today(), landing: (HOME_LANDING.find((r) => r.permission === null || has.includes(r.permission)) ?? { route: "/dashboard" }).route, widgets, insights });
+      return HttpResponse.json({ date: today(), landing: (HOME_LANDING.find((r) => (r.permission === null || has.includes(r.permission)) && (!r.edition || ["BOTH", r.edition].includes(mockEdition(tenant)))) ?? { route: "/dashboard" }).route, widgets, insights });
     }),
   ),
 ];
@@ -8372,6 +8384,10 @@ const languageView = (t: MockTenant, userId: string) => {
   return { language: own ?? business, own, business, choices: LISTS.language };
 };
 const languageHandlers = [
+  http.get(`${API}/me/edition`, withAuth(({ tenant }) => {
+    const code = mockEdition(tenant);
+    return HttpResponse.json({ code, label: FIRM_EDITIONS.find(([c]) => c === code)?.[1] });
+  })),
   http.get(`${API}/me/language`, withAuth(({ tenant, user }) => HttpResponse.json(languageView(tenant, user.id)))),
   http.put(`${API}/me/language`, withAuth(async ({ tenant, user, request }) => {
     const { language } = (await request.json()) as { language?: string | null };

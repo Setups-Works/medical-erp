@@ -10255,6 +10255,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/edition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether my business is retail, wholesale or both
+         * @description From the business's active firms; before the first firm exists, from its business type.
+         */
+        get: operations["getMyEdition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/language": {
         parameters: {
             query?: never;
@@ -34076,6 +34096,10 @@ export interface components {
         };
         MyChannelChoices: {
             alerts?: components["schemas"]["MyAlertChannels"][];
+        };
+        MyEdition: {
+            code?: string;
+            label?: string;
         };
         /** @description language: the one in force. own: the person's own choice, absent when they follow the business. */
         MyLanguage: {
@@ -68209,6 +68233,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketplaceOrders"];
+                };
+            };
+        };
+    };
+    getMyEdition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description RETAIL, WHOLESALE or BOTH, with its label */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyEdition"];
                 };
             };
         };

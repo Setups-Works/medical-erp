@@ -27,6 +27,7 @@ import com.setupsworks.meno.modules.sales.api.BranchSales;
 import com.setupsworks.meno.modules.sales.api.SalesFinanceTotals;
 import com.setupsworks.meno.modules.sales.api.SalesHistory;
 import com.setupsworks.meno.modules.tenancy.api.BranchDirectory;
+import com.setupsworks.meno.modules.tenancy.api.TenantEdition;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -79,13 +80,14 @@ public class HomeDashboardService {
     private final SalesHistory history;
     private final FinanceDashboardService finance;
     private final HomeDashboardProperties props;
+    private final TenantEdition edition;
     private final Clock clock;
 
     HomeDashboardService(DashboardConfigStore config, PermissionChecker permissions, BranchSales sales,
             BranchStock stock, BranchDirectory branches, BranchAccess access, SalesFinanceTotals salesTotals,
             PurchaseFinanceTotals purchases, CustomerReceiptTotals receipts, CreditNoteTotals creditNotes,
             ReorderFacts reorder, SalesHistory history, FinanceDashboardService finance, HomeDashboardProperties props,
-            Clock clock) {
+            TenantEdition edition, Clock clock) {
         this.config = config;
         this.permissions = permissions;
         this.sales = sales;
@@ -100,6 +102,7 @@ public class HomeDashboardService {
         this.history = history;
         this.finance = finance;
         this.props = props;
+        this.edition = edition;
         this.clock = clock;
     }
 
@@ -141,10 +144,10 @@ public class HomeDashboardService {
         return new HomeDashboard(today, landing(), widgets, insights(scope));
     }
 
-    /** The first landing rule whose permission the person holds; the fallback has none. */
+    /** The first landing rule of the business's edition whose permission the person holds; the fallback has none. */
     public String landing() {
         for (var row : config.landing()) {
-            if (row.permission() == null || permissions.has(row.permission())) {
+            if ((row.permission() == null || permissions.has(row.permission())) && edition.includes(row.edition())) {
                 return row.route();
             }
         }

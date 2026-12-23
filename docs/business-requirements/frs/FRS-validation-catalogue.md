@@ -48,7 +48,7 @@ Every master field is validated identically across **4 layers** (UI Zod → API 
 | Field | Type & storage | Required | Exact validation rules | Default / normalisation | Notes |
 |---|---|---|---|---|---|
 | **Email** | `varchar(254)` | Conditional (primary contact / user) | RFC-compliant email, max 254 chars. | Trim + lowercase. | Never logged with patient context. |
-| **IFSC** | `char(11)` | Required when bank account added | Regex `^[A-Z]{4}0[A-Z0-9]{6}$`; exists in `ifsc_directory` (`PLT-22`). | Trim + uppercase. | Auto-fills bank name & branch; unknown IFSC warns without blocking if directory unavailable. |
+| **IFSC** | `char(11)` | Required when bank account added | Regex `^[A-Z]{4}0[A-Z0-9]{6}$`; looked up in `ref_ifsc` (`PLT-22`), then online at ifsc.razorpay.com (ADR-0027). | Trim + uppercase. | Auto-fills bank name & branch; unknown IFSC, or directory unavailable: warns and asks for bank and branch, without blocking. |
 | **Bank account no.** | Encrypted string | Required when bank account added | Digits only, 9–18 digits (`^[0-9]{9,18}$`); entered twice to confirm in UI. | Trim; stored encrypted; UI displays last 4 digits only. | Changes require maker-checker approval (`PTY-20`). |
 | **UPI ID** | `varchar(320)` | Optional | Regex `^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$`. | Trim. | Used for payment QR on invoices (`DOC-07`). |
 | **FSSAI licence no.** | `char(14)` + date | Conditional (food/nutraceutical suppliers) | Exactly 14 digits (`^[0-9]{14}$`); expiry date required when set. | Trim. | — |
@@ -150,7 +150,7 @@ All API validation failures return RFC 9457 Problem Details with `errors: [{ fie
 
 1. **Offline desktop (`apps/desktop`)**:
    - Local Zod + SQLite constraints still enforce format/check-digit/required rules offline.
-   - Online GSTIN fetch (`PTY-15`) and online India Post PIN fallback (`ADR-0021`) are disabled with *"Needs internet"*; manual entry is never blocked.
+   - Online GSTIN fetch (`PTY-15`) and online PIN (`ADR-0021`) and IFSC (`ADR-0027`) fallbacks are disabled with *"Needs internet"*; manual entry is never blocked.
 2. **Unknown PIN code**:
    - If a valid 6-digit PIN (`^[1-9][0-9]{5}$`) is not found in `pin_directory` or India Post, UI shows *"We don't know this PIN"* and allows manual `city` and `district` entry (state still required and must match GSTIN state if GSTIN is set).
 3. **Provider downtime (`PTY-15`)**:

@@ -10,7 +10,7 @@ import { NAV_ITEMS } from "./nav.generated";
 /** B = both editions, R = retail only, W = wholesale only (NAVIGATION.md "Edition"). */
 export type NavEdition = "B" | "R" | "W";
 
-/** A company's edition (MULTI_TENANCY.md). `null` while unknown: `company.edition` arrives with PLT-02. */
+/** What the business sells as (GET /api/v1/me/edition). `null` while it is loading, and for MENO staff: both editions show. */
 export type CompanyEdition = "RETAIL" | "WHOLESALE" | "BOTH" | null;
 
 export type NavItemSpec = {

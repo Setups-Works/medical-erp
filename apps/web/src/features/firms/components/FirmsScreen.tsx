@@ -92,7 +92,7 @@ export function FirmsScreen() {
         </ul>
       )}
       <p className="max-w-[640px] text-[12.5px] text-ink-3">
-        The edition is recorded for each firm; it doesn&rsquo;t switch menus yet. A firm&rsquo;s GSTIN can&rsquo;t change once saved: add a new firm for a new registration.
+        The edition decides which menus people see: retail, wholesale or both. A firm&rsquo;s GSTIN can&rsquo;t change once saved: add a new firm for a new registration.
       </p>
     </div>
   );

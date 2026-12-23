@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -36,6 +37,35 @@ public final class IfscFile {
     private IfscFile() {
     }
 
+    /**
+     * One online directory answer (ADR-0027) held to the same rules as a file row: empty when the IFSC is malformed or
+     * the bank or branch is missing or too long. "NA" is how the lists write "not known".
+     */
+    public static Optional<Row> fromDirectory(String ifsc, String bank, String branch, String address, String city,
+            String district, String state) {
+        String bankName = clean(bank);
+        String branchName = clean(branch);
+        if (!isIfsc(ifsc) || !usable(bankName, branchName)) {
+            return Optional.empty();
+        }
+        return Optional.of(new Row(ifsc, bankName, branchName, ReferenceFile.cap(clean(address), 500),
+                ReferenceFile.cap(clean(city), 80), ReferenceFile.cap(clean(district), 80),
+                ReferenceFile.cap(clean(state), 80)));
+    }
+
+    public static boolean isIfsc(String code) {
+        return code != null && IFSC.matcher(code).matches();
+    }
+
+    private static String clean(String value) {
+        String text = value == null ? "" : value.replaceAll("\\p{Cntrl}+", " ").trim();
+        return "NA".equalsIgnoreCase(text) ? "" : text;
+    }
+
+    private static boolean usable(String bank, String branch) {
+        return !bank.isEmpty() && !branch.isEmpty() && bank.length() <= 120 && branch.length() <= 160;
+    }
+
     public static Result parse(CsvReader csv) {
         List<String> header = csv.next();
         if (header == null) {
@@ -51,11 +81,11 @@ public final class IfscFile {
             String ifsc = ReferenceFile.cell(row, cols, "ifsc").toUpperCase(Locale.ROOT);
             String bank = ReferenceFile.cell(row, cols, "bank");
             String branch = ReferenceFile.cell(row, cols, "branch");
-            if (!IFSC.matcher(ifsc).matches()) {
+            if (!isIfsc(ifsc)) {
                 report.skip(line, "IFSC '" + ifsc + "' is not 4 letters, 0, then 6 letters or digits");
                 continue;
             }
-            if (bank.isEmpty() || branch.isEmpty() || bank.length() > 120 || branch.length() > 160) {
+            if (!usable(bank, branch)) {
                 report.skip(line, "Bank or branch is empty or too long");
                 continue;
             }

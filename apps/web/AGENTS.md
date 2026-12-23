@@ -172,6 +172,7 @@ tests/e2e/                                      Playwright (Ashok; devs add happ
 | `/admin/imports/templates` | `features/admin/imports` | `/api/v1/imports/templates`, `/templates/{code}/download`, `/templates/{code}/validate`, `/jobs/{jobId}/failed-rows` (PLT-32) |
 
 - **PIN lookup** (PLT-22, ADR-0021): `features/reference` (`usePincode`, `citySuggestions`, `PinLookup`). Address forms (`CompanyStep`, `BranchesStep`) show the PIN's district and state under the address, fill District / State only when empty (State stays locked to the GSTIN; a branch keeps the company's state), warn when the PIN is in another state, and make City a `<SuggestInput>` of the PIN's post offices. Every new address form (customers, suppliers, doctors, company settings) uses the same three pieces.
+- **IFSC lookup** (PLT-22, ADR-0027): every form with an IFSC field uses `useIfscLookup` + `<IfscLookup>` (`features/reference/components/IfscLookup.tsx`; today `BankAccountsSection`, `SupplierBankCard`). It shows bank, branch and address under the field, and `typeIt` shows the bank and branch inputs when nobody knows the code or the lookup failed. Never call ifsc.razorpay.com from the browser: the API does (`GET /api/v1/reference/ifsc/{ifsc}`).
 - `/invite` uses `?token=` (not `/invite/[token]`) and Edit medicine uses `/masters/items/edit?id=`: a static export can't pre-render unknown tokens or ids (ADR-0003).
 - Session: access token in memory only (`lib/session.ts`); `meno_refresh` HttpOnly cookie restores it on reload via `/auth/refresh` (single-flight in `@meno/api-client`). Dev proxies `/api` to `MENO_API_ORIGIN` so the cookie is same-origin.
 - Updates of versioned resources pass `ifMatch: version` to `@meno/api-client` (sent as `If-Match: "3"`, API_GUIDELINES.md).
@@ -184,7 +185,7 @@ The sidebar menu is defined in `docs/design/NAVIGATION.md` (Dashboard + 10 group
 
 - Shell: `app/(app)/layout.tsx` → `RequireSession` + `components/layout/AppShell` (`ShellFrame` = `Sidebar` + `TopBar`; `BranchPicker` asks for the branch after sign-in when there is more than one (browser-only choice, `stores/activeBranch`), `TopBarStatus` its edition and the unread count, and `UserMenu` sits at the sidebar foot, or in the top bar on a phone). MENO staff pages (`app/platform/(staff)`) use the same `ShellFrame` with `PLATFORM_ITEMS` and a staff account menu. Every signed-in workspace page goes under `app/(app)/`; onboarding keeps its own frame.
 - Sidebar prefs (rail / open, open groups) live in `stores/sidebar.ts` (localStorage). ≥ 1280 px the panel pushes the page; narrower it covers it; < 768 px it opens from the top bar.
-- Edition filtering is ready (`CompanyEdition`) but shows both editions until `company.edition` ships (PLT-02).
+- Edition: `features/edition/queries.ts` reads `GET /api/v1/me/edition`; the sidebar, command search and `G` keys show only that edition's pages (use `useNavItems()`, not `NAV_ITEMS`, for anything the person picks a page from). MENO staff pages show everything.
 - `G` go-to keys come from the Shortcut column (`hooks/useGoToShortcuts.ts`); the rest of the registry is NAV-04.
 
 ## Feature ownership

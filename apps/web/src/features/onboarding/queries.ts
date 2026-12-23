@@ -31,7 +31,8 @@ function useStepMutation<TBody, TResult>(step: string, fn: (body: TBody) => Prom
     mutationFn: fn,
     onSuccess: async (data) => {
       qc.setQueryData(k.step(step), data);
-      await Promise.all([qc.invalidateQueries({ queryKey: k.checklist }), qc.invalidateQueries({ queryKey: k.readiness })]);
+      // The business type decides the edition, and so the menus and the landing page.
+      await Promise.all([k.checklist, k.readiness, keys.myEdition, keys.homeDashboard].map((queryKey) => qc.invalidateQueries({ queryKey })));
     },
   });
 }
