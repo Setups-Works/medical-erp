@@ -66520,6 +66520,8 @@ components:
         prescriptionId:
           type: string
           format: uuid
+        walkIn:
+          $ref: "#/components/schemas/PosWalkInRequest"
       required:
       - lines
     PosBundle:
@@ -66734,6 +66736,10 @@ components:
             $ref: "#/components/schemas/PosOption"
         fefoOverride:
           type: boolean
+        genders:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosOption"
         looseSale:
           type: boolean
         maxDiscountPct:
@@ -66794,6 +66800,28 @@ components:
           type: string
         taxable:
           type: string
+    PosWalkInRequest:
+      type: object
+      properties:
+        address:
+          type: string
+          maxLength: 300
+          minLength: 0
+        age:
+          type: integer
+          format: int32
+          maximum: 130
+          minimum: 0
+        consent:
+          type: boolean
+        gender:
+          type: string
+          maxLength: 10
+          minLength: 0
+        mobile:
+          type: string
+          maxLength: 10
+          minLength: 0
     PostingRuleEvent:
       type: object
       properties:

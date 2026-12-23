@@ -17,6 +17,7 @@ import { billBody, canSellLoose, holdRequest, recallNotes, repeatLine, validPct,
 import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePostBill } from "../queries";
 import { keepBillForLater } from "../offlineQueue";
 import { tenderPayments, type Payment, type Tender } from "../payment";
+import { NO_WALK_IN, walkInBody, type WalkInDetails } from "../walkIn";
 import { BillSavedDialog, type SavedBill } from "./BillSavedDialog";
 import { NewCustomerDialog } from "./NewCustomerDialog";
 import { PaymentDialog } from "./PaymentDialog";
@@ -53,6 +54,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const [customer, setCustomer] = useState<BillCustomer>(WALK_IN);
   // A prescription picked here (F4) or on the prescription screen (POS-06): the server checks it covers what is billed.
   const [prescriptionId, setPrescriptionId] = useState(params.get("prescription") ?? "");
+  const [walkIn, setWalkIn] = useState<WalkInDetails>(NO_WALK_IN);
   const [tender, setTender] = useState<Tender>(blankTender);
   const [layer, setLayer] = useState<Layer>(params.has("recall") ? "recall" : null);
   const [typedCustomer, setTypedCustomer] = useState("");
@@ -75,7 +77,8 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const heldCount = held.data?.summary?.openCount ?? 0;
 
   const priceable = billBody(branchId, lines, discount, customer.id, customer.name);
-  const body = priceable && { ...priceable, prescriptionId: prescriptionId || undefined };
+  const details = customer.id ? undefined : walkInBody(walkIn);
+  const body = priceable && details !== null ? { ...priceable, prescriptionId: prescriptionId || undefined, walkIn: details } : null;
   const debounced = useDebouncedValue(JSON.stringify(body), 150);
   const quoteBody = debounced === JSON.stringify(body) ? body : null;
   // The bill's own id once a manager was asked about its discount (POS-21); any edit starts a new bill, so the ask is forgotten.
@@ -124,6 +127,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     setPrescriptionId("");
     setTender(blankTender);
     setNotes([]);
+    setWalkIn(NO_WALK_IN);
   };
 
   const save = async (payments: Payment[]) => {
@@ -323,6 +327,12 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
             canAdd={permissions.has("party.customer.create")}
             onNew={newCustomer}
             onDone={focusSearch}
+            walkIn={walkIn}
+            genders={options.genders ?? []}
+            onWalkInChange={(next) => {
+              setWalkIn(next);
+              edited();
+            }}
           />
           {customer.id && lines.length === 0 && (
             <div className="border-b border-line px-4 py-2.5 2xl:px-5">

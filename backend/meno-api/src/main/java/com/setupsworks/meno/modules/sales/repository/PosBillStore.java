@@ -27,7 +27,8 @@ public class PosBillStore {
             UUID partyId, String customerName, String paymentLabel, UUID prescriptionId, BigDecimal gross,
             BigDecimal discount, BigDecimal billDiscount, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
             BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal grandTotal, BigDecimal tendered,
-            BigDecimal changeDue, UUID idempotencyKey) {
+            BigDecimal changeDue, UUID idempotencyKey, String walkInMobile, Integer walkInAge,
+            String walkInGender, String walkInAddress) {
     }
 
     public record Line(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
@@ -81,10 +82,12 @@ public class PosBillStore {
                        party_id, customer_name, payment_mode_label, status, gross_total, discount_total,
                        bill_discount_total, taxable_total, cgst_total, sgst_total, igst_total, cess_total, round_off,
                        grand_total, tendered_total, change_due, prescription_id, idempotency_key, posted_at,
-                       created_at, created_by, updated_at, updated_by)
+                       created_at, created_by, updated_at, updated_by, walkin_mobile, walkin_age, walkin_gender,
+                       walkin_address, walkin_consent_at)
                 values (:id, :tenantId, :branch, :company, :fy, :docNo, :docDate, 'RETAIL', :party, :customer,
                        :label, 'POSTED', :gross, :discount, :billDiscount, :taxable, :cgst, :sgst, :igst, :cess,
-                       :roundOff, :grand, :tendered, :change, :rx, :key, :now, :now, :by, :now, :by)""",
+                       :roundOff, :grand, :tendered, :change, :rx, :key, :now, :now, :by, :now, :by, :mobile, :age, :gender,
+                       :address, :consented)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", h.id()).addValue("branch", h.branchId())
                         .addValue("company", h.companyId()).addValue("fy", h.fyId()).addValue("docNo", h.docNo())
                         .addValue("docDate", h.docDate()).addValue("party", h.partyId(), Types.OTHER)
@@ -96,7 +99,10 @@ public class PosBillStore {
                         .addValue("grand", h.grandTotal()).addValue("tendered", h.tendered())
                         .addValue("change", h.changeDue()).addValue("rx", h.prescriptionId(), Types.OTHER)
                         .addValue("key", h.idempotencyKey(), Types.OTHER).addValue("now", now)
-                        .addValue("by", userId, Types.OTHER));
+                        .addValue("by", userId, Types.OTHER).addValue("mobile", h.walkInMobile(), Types.VARCHAR)
+                        .addValue("age", h.walkInAge(), Types.SMALLINT).addValue("gender", h.walkInGender(), Types.VARCHAR)
+                        .addValue("address", h.walkInAddress(), Types.VARCHAR)
+                        .addValue("consented", h.walkInMobile() == null ? null : now, Types.TIMESTAMP));
         for (Line l : lines) {
             jdbc.update("""
                     insert into sales_line (id, tenant_id, branch_id, invoice_id, line_no, item_id, item_name,

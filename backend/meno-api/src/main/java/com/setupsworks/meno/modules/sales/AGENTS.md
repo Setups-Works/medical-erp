@@ -17,6 +17,9 @@ InvoicePosted, InvoiceCancelled, OrderConfirmed
 ## Allowed dependencies
 catalog::api, party::api, pricing::api, taxation::api, inventory::api, compliance::api, tenancy::api
 
+## Built so far (walk-in details, POS-30, Hub BE #1298, 23-12-2026)
+- `sales_invoice.walkin_*` (V202612271100): optional mobile, age, gender (lookup `gender`) and address snapshot on a bill with no customer; a mobile needs consent (service + CHECK). `POST /pos/bills` takes `walkIn`; the invoice list search matches the mobile. Not yet: printing them, repeat-visit list (CRM-10), and erasure of walk-in details on a DPDP request.
+
 ## Built so far (counter lookups, POS-16 / POS-17 / MKT-05, Hub BE #1298, 23-12-2026)
 - `GET /api/v1/pos/items/{itemId}/substitutes` (same salts, strength and form, stocked first, `catalog::api BillingItems.substitutes`), `GET /api/v1/pos/customers/{partyId}/last-bill` (last POSTED bill with today's sellable batches) and `.../last-rates?itemId=a,b` (last rate and discount per medicine). All need `sales.bill.create`; read only, no schema change. Discounts are not carried into a repeated bill.
 - Screen: a medicine with no stock opens substitutes; `Alt+R` repeats the customer's last bill; each line shows the customer's last price.

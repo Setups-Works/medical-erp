@@ -128,7 +128,7 @@ public class PosBillService {
     }
 
     public record PosOptions(List<PosOption> branches, List<PosOption> tenders, boolean looseSale, boolean fefoOverride,
-            String maxDiscountPct, String upiId) {
+            String maxDiscountPct, String upiId, List<PosOption> genders) {
     }
 
     public record PosBatch(UUID id, String batchNo, LocalDate expiryDate, String mrp, String rate, String onHandQty) {
@@ -157,8 +157,17 @@ public class PosBillService {
     public record NewPayment(String tender, String amount, String reference) {
     }
 
+    /** POS-30: optional details of a walk-in, stored on the bill. A mobile needs the person's consent. */
+    public record WalkIn(String mobile, Integer age, String gender, String address, boolean consent) {
+    }
+
     public record NewBill(UUID branchId, UUID partyId, String customerName, UUID prescriptionId,
+            String billDiscountPct, List<NewLine> lines, List<NewPayment> payments, WalkIn walkIn) {
+
+        public NewBill(UUID branchId, UUID partyId, String customerName, UUID prescriptionId,
             String billDiscountPct, List<NewLine> lines, List<NewPayment> payments) {
+            this(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, null);
+        }
     }
 
     public record PosLineView(UUID itemId, UUID batchId, String itemName, String packLabel, String manufacturerName,
@@ -189,7 +198,8 @@ public class PosBillService {
         List<PosOption> tenders = lookups.options("pos_tender").stream()
                 .map(o -> new PosOption(o.code(), o.label())).toList();
         return new PosOptions(usable, tenders, settings.flag("pricing.loose_sale"), permissions.has(FEFO_OVERRIDE),
-                String.valueOf(settings.number("pricing.max_discount_percent")), settings.text("invoice.upi_id"));
+                String.valueOf(settings.number("pricing.max_discount_percent")), settings.text("invoice.upi_id"),
+                lookups.options("gender").stream().map(o -> new PosOption(o.code(), o.label())).toList());
     }
 
     @Transactional(readOnly = true)
@@ -315,7 +325,7 @@ public class PosBillService {
             List<Batch> batches = byItem.getOrDefault(l.itemId(), List.of());
             return batches.isEmpty() ? l : new NewLine(l.itemId(), batches.get(0).id(), l.qty(), l.looseQty(), l.discountPct(), l.fefoReason());
         }).toList();
-        return new NewBill(bill.branchId(), bill.partyId(), bill.customerName(), bill.prescriptionId(), bill.billDiscountPct(), lines, bill.payments());
+        return new NewBill(bill.branchId(), bill.partyId(), bill.customerName(), bill.prescriptionId(), bill.billDiscountPct(), lines, bill.payments(), bill.walkIn());
     }
 
     @Transactional(readOnly = true)
@@ -354,6 +364,7 @@ public class PosBillService {
         String customerName = customer != null ? customer.name()
                 : HeldBillRules.text(bill.customerName(), HeldBillRules.CUSTOMER_NAME_MAX,
                         "SALES_POS_CUSTOMER_NAME_INVALID", "customerName", "customer name");
+        WalkIn walkIn = walkIn(bill.walkIn(), customer);
         Priced priced = price(tenantId, branchId, bill, idempotencyKey);
         PosMaths.Totals t = priced.totals();
         prescriptions.enforce(branchId, priced.lines().stream().map(l -> l.item().id()).distinct().toList(),
@@ -394,7 +405,7 @@ public class PosBillService {
                     customer == null ? null : customer.id(), customerName, money.label(), bill.prescriptionId(),
                     t.gross(), t.itemDiscount().add(t.billDiscount()), t.billDiscount(), t.taxable(), t.cgst(),
                     t.sgst(), t.igst(), t.cess(), t.roundOff(), t.grandTotal(), money.tendered(), money.change(),
-                    idempotencyKey), lines, money.payments(), userId, clock.instant());
+                    idempotencyKey, walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address()), lines, money.payments(), userId, clock.instant());
         } catch (DuplicateKeyException e) {
             throw new MenoException(HttpStatus.CONFLICT, "COMMON_IDEMPOTENCY_IN_PROGRESS",
                     "This bill is already being saved. Try again in a moment.");
@@ -623,6 +634,36 @@ public class PosBillService {
         return usable.stream().map(BranchSummary::id).filter(id -> id.equals(wanted)).findFirst()
                 .orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND, "SALES_POS_BRANCH_NOT_FOUND",
                         "Choose one of the branches you work at.").setProperty("field", "branchId"));
+    }
+
+    private static final WalkIn NO_DETAILS = new WalkIn(null, null, null, null, false);
+
+    /** POS-30: trimmed and checked; blanks become null. A saved customer's details stay on their record, not the bill. */
+    private WalkIn walkIn(WalkIn wanted, CustomerRef customer) {
+        if (wanted == null || customer != null) {
+            return NO_DETAILS;
+        }
+        String mobile = blankToNull(wanted.mobile());
+        String gender = blankToNull(wanted.gender());
+        String address = HeldBillRules.text(wanted.address(), 300, "SALES_POS_WALKIN_INVALID", "walkIn.address", "address");
+        if (mobile != null && !mobile.matches("[6-9][0-9]{9}")) {
+            throw bad("SALES_POS_WALKIN_INVALID", "walkIn.mobile", "Enter a 10-digit mobile number.");
+        }
+        if (mobile != null && !wanted.consent()) {
+            throw bad("SALES_POS_WALKIN_CONSENT_REQUIRED", "walkIn.consent",
+                    "Ask the customer before saving their mobile number.");
+        }
+        if (wanted.age() != null && (wanted.age() < 0 || wanted.age() > 130)) {
+            throw bad("SALES_POS_WALKIN_INVALID", "walkIn.age", "Enter an age from 0 to 130.");
+        }
+        if (gender != null && lookups.options("gender").stream().noneMatch(o -> o.code().equals(gender))) {
+            throw bad("SALES_POS_WALKIN_INVALID", "walkIn.gender", "Choose a gender from the list.");
+        }
+        return new WalkIn(mobile, wanted.age(), gender, address, wanted.consent());
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.strip();
     }
 
     private CustomerRef customer(UUID tenantId, UUID partyId) {

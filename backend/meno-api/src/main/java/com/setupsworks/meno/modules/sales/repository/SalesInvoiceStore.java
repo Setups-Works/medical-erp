@@ -454,7 +454,7 @@ public class SalesInvoiceStore {
         }
         if (f.pattern() != null) {
             c.add("(lower(i.doc_no) like :pattern escape '\\' or lower(coalesce(i.customer_name, p.name)) "
-                    + "like :pattern escape '\\' or lower(i.customer_gstin) like :pattern escape '\\')");
+                    + "like :pattern escape '\\' or lower(i.customer_gstin) like :pattern escape '\\' or i.walkin_mobile like :pattern)");
             p.addValue("pattern", f.pattern());
         }
         if (f.from() != null) {
