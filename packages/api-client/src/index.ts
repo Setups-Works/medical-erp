@@ -1028,3 +1028,6 @@ export type RefillBook = S["RefillBook"];
 export type GreetingBook = S["GreetingBook"];
 export type ZohoStatus = S["ZohoStatus"];
 export type WhatsAppConnection = S["WhatsAppConnection"];
+export type GstCompany = S["GstCompany"];
+export type GstSummary = S["GstSummary"];
+export type Gstr2bLine = S["Gstr2bLine"];

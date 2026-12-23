@@ -49,6 +49,7 @@ export const keys = {
   zoho: ["accounting", "zoho"] as const,
   whatsappConnection: ["notification", "whatsapp-connection"] as const,
   invoiceShare: ["crm", "invoice-share"] as const,
+  gstReturns: (kind: string, period: string, companyId: string) => ["gst", "returns", kind, period, companyId] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,

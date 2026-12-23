@@ -16113,6 +16113,256 @@ paths:
       summary: GST registrations of the business
       tags:
       - GST registrations
+  /api/v1/gst/returns/filings:
+    post:
+      operationId: recordGstFiling
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GstFilingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GstSummary"
+          description: Success
+      summary: Record a filing
+      tags:
+      - GST
+  /api/v1/gst/returns/gstr1:
+    get:
+      operationId: getGstr1
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gstr1"
+          description: Success
+      summary: GSTR-1
+      tags:
+      - GST
+  /api/v1/gst/returns/gstr1/export:
+    get:
+      operationId: exportGstr1
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gstr1"
+          description: Success
+      summary: GSTR-1 file
+      tags:
+      - GST
+  /api/v1/gst/returns/gstr3b:
+    get:
+      operationId: getGstr3b
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gstr3b"
+          description: Success
+      summary: GSTR-3B
+      tags:
+      - GST
+  /api/v1/gst/returns/gstr3b/export:
+    get:
+      operationId: exportGstr3b
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gstr3b"
+          description: Success
+      summary: GSTR-3B file
+      tags:
+      - GST
+  /api/v1/gst/returns/itc:
+    get:
+      operationId: getItcRegister
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItcRegister"
+          description: Success
+      summary: ITC register
+      tags:
+      - GST
+    put:
+      operationId: setItcEligibility
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItcBlockRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItcRegister"
+          description: Success
+      summary: Take or block credit
+      tags:
+      - GST
+  /api/v1/gst/returns/reconciliation:
+    get:
+      operationId: getReconciliation
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reconciliation"
+          description: Success
+      summary: GSTR-2B reconciliation
+      tags:
+      - GST
+    post:
+      operationId: importGstr2b
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Gstr2bImportRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reconciliation"
+          description: Success
+      summary: Import GSTR-2B
+      tags:
+      - GST
+  /api/v1/gst/returns/summary:
+    get:
+      operationId: getGstSummary
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GstSummary"
+          description: Success
+      summary: GST summary
+      tags:
+      - GST
   /api/v1/gst/validation/invoices:
     get:
       description: "Invoices dated from..to (at most 366 days, at most 2000 invoices).\
@@ -58757,6 +59007,48 @@ components:
         taxRateId:
           type: string
           format: uuid
+    GstCompany:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        gstin:
+          type: string
+    GstFilingRequest:
+      type: object
+      properties:
+        companyId:
+          type: string
+          format: uuid
+        period:
+          type: string
+        returnType:
+          type: string
+        filedOn:
+          type: string
+          format: date
+        arn:
+          type: string
+    GstMonth:
+      type: object
+      properties:
+        period:
+          type: string
+        outputTax:
+          type: string
+        inputCredit:
+          type: string
+        cashPayable:
+          type: string
+        gstr1Filed:
+          type: string
+          format: date
+        gstr3bFiled:
+          type: string
+          format: date
     GstRegistration:
       type: object
       properties:
@@ -58788,6 +59080,42 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GstRegistration"
+    GstSection:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        documents:
+          type: integer
+          format: int64
+        taxable:
+          type: string
+        igst:
+          type: string
+        cgst:
+          type: string
+        sgst:
+          type: string
+        cess:
+          type: string
+    GstSummary:
+      type: object
+      properties:
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        gstin:
+          type: string
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstMonth"
     GstinView:
       type: object
       properties:
@@ -58825,6 +59153,92 @@ components:
         status:
           type: string
         tradeName:
+          type: string
+    Gstr1:
+      type: object
+      properties:
+        period:
+          type: string
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        gstin:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstSection"
+        issues:
+          type: array
+          items:
+            type: string
+    Gstr2bImportRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gstr2bLine"
+    Gstr2bLine:
+      type: object
+      properties:
+        gstin:
+          type: string
+        name:
+          type: string
+        invoiceNo:
+          type: string
+        invoiceDate:
+          type: string
+          format: date
+        taxable:
+          type: string
+        tax:
+          type: string
+    Gstr3b:
+      type: object
+      properties:
+        period:
+          type: string
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        gstin:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gstr3bRow"
+        outputTax:
+          type: string
+        inputCredit:
+          type: string
+        cashPayable:
+          type: string
+    Gstr3bRow:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        taxable:
+          type: string
+        igst:
+          type: string
+        cgst:
+          type: string
+        sgst:
+          type: string
+        cess:
           type: string
     HaltRequest:
       type: object
@@ -61006,6 +61420,59 @@ components:
           type: string
         licence:
           $ref: "#/components/schemas/SoldLicense"
+    ItcBlockRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+    ItcRegister:
+      type: object
+      properties:
+        period:
+          type: string
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItcRow"
+        available:
+          type: string
+        blocked:
+          type: string
+    ItcRow:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+        note:
+          type: boolean
+        invoiceNo:
+          type: string
+        date:
+          type: string
+          format: date
+        gstin:
+          type: string
+        supplier:
+          type: string
+        taxable:
+          type: string
+        tax:
+          type: string
+        eligible:
+          type: boolean
+        reason:
+          type: string
     ItemBarcodes:
       type: object
       properties:
@@ -70929,6 +71396,36 @@ components:
         validRows:
           type: integer
           format: int32
+    Reconciliation:
+      type: object
+      properties:
+        period:
+          type: string
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        imported:
+          type: boolean
+        matched:
+          type: integer
+          format: int64
+        mismatched:
+          type: integer
+          format: int64
+        onlyPortal:
+          type: integer
+          format: int64
+        onlyBooks:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReconciliationRow"
     ReconciliationPage:
       type: object
       properties:
@@ -70950,6 +71447,21 @@ components:
         totalPages:
           type: integer
           format: int32
+    ReconciliationRow:
+      type: object
+      properties:
+        status:
+          type: string
+        gstin:
+          type: string
+        supplier:
+          type: string
+        invoiceNo:
+          type: string
+        booksTax:
+          type: string
+        portalTax:
+          type: string
     ReconciliationRun:
       type: object
       properties:

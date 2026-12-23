@@ -169,3 +169,4 @@ the builder's own (Prakalya / CA to confirm; RESEARCHED_ANSWERS R-04 on 4 / 6 di
   two roles), HSN description from a master.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+- `/api/v1/gst/returns/*` (ACX-09, RPT-08, GST-03/04/05/10): summary, GSTR-1, GSTR-3B, ITC register, 2B reconciliation from posted documents. Prepare and export only. B2CL limit `meno.gst.b2cl-threshold`, matching tolerance `meno.gst.2b-tolerance`.
