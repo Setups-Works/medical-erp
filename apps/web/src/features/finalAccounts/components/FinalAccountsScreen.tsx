@@ -78,7 +78,7 @@ function TwoSides({ left, right, leftTitle, rightTitle, leftExtra, testId }: { l
   );
 }
 
-function Trading({ d }: { d: FinalAccounts }) {
+export function Trading({ d }: { d: FinalAccounts }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[12.5px] text-ink-3">{formatDate(d.from ?? "")} to {formatDate(d.to ?? "")}</p>
@@ -92,7 +92,7 @@ function Trading({ d }: { d: FinalAccounts }) {
   );
 }
 
-function BalanceSheet({ d }: { d: FinalAccounts }) {
+export function BalanceSheet({ d }: { d: FinalAccounts }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2"><span className="text-[12.5px] text-ink-3">As on {formatDate(d.to ?? "")}</span><Badge tint={d.balanced ? "green" : "red"}><span data-testid="final-balanced">{d.balanced ? "Balanced" : "Does not balance"}</span></Badge></div>
