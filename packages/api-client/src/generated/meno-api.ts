@@ -3700,6 +3700,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CRM dashboard figures */
+        get: operations["getCrmDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/loyalty-entries": {
         parameters: {
             query?: never;
@@ -21649,6 +21666,20 @@ export interface components {
             /** Format: int32 */
             maxOpenBills?: number;
             reason: string;
+        };
+        CrmDashboard: {
+            /** Format: int32 */
+            days?: number;
+            /** Format: int64 */
+            activeCustomers?: number;
+            /** Format: int64 */
+            refillsDue?: number;
+            /** Format: int64 */
+            pointsEarned?: number;
+            /** Format: int64 */
+            pointsRedeemed?: number;
+            /** Format: int64 */
+            members?: number;
         };
         CustomFieldDef: {
             active?: boolean;
@@ -44338,6 +44369,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+        };
+    };
+    getCrmDashboard: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrmDashboard"];
                 };
             };
         };
