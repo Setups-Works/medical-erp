@@ -614,6 +614,127 @@ tags:
     \ bills."
   name: Onboarding pipeline
 paths:
+  /api/v1/stock-journals:
+    get:
+      tags:
+      - Stock journals
+      operationId: listStockJournals
+      parameters:
+      - name: q
+        in: query
+        required: False
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: False
+        schema:
+          type: integer
+          format: int32
+      - name: size
+        in: query
+        required: False
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/StockJournalPage"
+    post:
+      tags:
+      - Stock journals
+      operationId: createStockJournal
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: False
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/StockJournalNew"
+        required: true
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/StockJournalDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/StockJournalDetail"
+  /api/v1/stock-journals/options:
+    get:
+      tags:
+      - Stock journals
+      operationId: getStockJournalOptions
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/StockJournalOptions"
+  /api/v1/stock-journals/{id}:
+    get:
+      tags:
+      - Stock journals
+      operationId: getStockJournal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/StockJournalDetail"
+  /api/v1/stock-journals/{id}/reverse:
+    post:
+      tags:
+      - Stock journals
+      operationId: reverseStockJournal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/StockJournalReverseRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/StockJournalDetail"
   /api/v1/accountant-access:
     get:
       description: "Needs identity.accountant.view. Status: INVITED, INVITE_EXPIRED,\
@@ -44620,6 +44741,168 @@ paths:
       - Year closing
 components:
   schemas:
+    StockJournalSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        docDate:
+          type: string
+          format: date
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        status:
+          type: string
+    StockJournalPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/StockJournalSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    StockJournalLine:
+      type: object
+      properties:
+        side:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        mrp:
+          type: string
+        unitCost:
+          type: string
+        qty:
+          type: string
+    StockJournalDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        docDate:
+          type: string
+          format: date
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        notes:
+          type: string
+        status:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        reverseReason:
+          type: string
+        version:
+          type: integer
+          format: int64
+        lines:
+          type: array
+          items:
+            "$ref": "#/components/schemas/StockJournalLine"
+    StockJournalTake:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+    StockJournalMake:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        mrp:
+          type: string
+        qty:
+          type: string
+    StockJournalNew:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        takes:
+          type: array
+          items:
+            "$ref": "#/components/schemas/StockJournalTake"
+        makes:
+          type: array
+          items:
+            "$ref": "#/components/schemas/StockJournalMake"
+    StockJournalBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+    StockJournalOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            "$ref": "#/components/schemas/StockJournalBranch"
+        maxLines:
+          type: integer
+          format: int32
+        canManage:
+          type: boolean
+    StockJournalReverseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
     AcceptInvitationRequest:
       type: object
       properties:

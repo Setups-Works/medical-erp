@@ -1039,6 +1039,9 @@ const VOUCHER_REASONS = { IN: [{ code: "SAMPLE_RECEIVED", label: "Samples receiv
 const mockVouchers: MockVoucher[] = [];
 const voucherSummary = (v: MockVoucher) => ({ id: v.id, docNo: v.docNo, docDate: v.docDate, direction: v.direction, reasonCode: v.reasonCode, reasonLabel: v.reasonLabel, branchId: v.branchId, branchName: v.branchName, partyName: v.partyName, status: v.status, lines: v.lines.length });
 const voucherHandlers = [
+  // ---- stock journal (IJX-02): an empty list and the form's options.
+  http.get(`${API}/stock-journals/options`, withAuth(() => HttpResponse.json({ branches: [{ id: "b1", name: "Main branch", code: "HO" }], maxLines: 100, canManage: true }))),
+  http.get(`${API}/stock-journals`, withAuth(() => HttpResponse.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 }))),
   http.get(`${API}/stock-vouchers/options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
     if (!p.includes("inventory.voucher.view")) return denied();
