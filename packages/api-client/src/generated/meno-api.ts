@@ -5956,7 +5956,7 @@ export interface paths {
         };
         /**
          * Retail dashboard tiles
-         * @description Tiles COUNTER_SALES, BILLS_TODAY, COLLECTIONS_BY_MODE, RETURNS and TOP_ITEMS. While sales invoices, collections and returns don't exist each tile has status NOT_AVAILABLE, a null value and a reason; value is a decimal string once a tile is real, never a number.
+         * @description Today's posted retail bills of the branches the person works at: tiles COUNTER_SALES, BILLS_TODAY, COLLECTIONS_BY_MODE, RETURNS and TOP_ITEMS. Money is a decimal string.
          */
         get: operations["getRetailDashboard"];
         put?: never;
@@ -39383,11 +39383,20 @@ export interface components {
             requestedDiscountPct?: string;
         };
         RetailDashboard: {
+            /** Format: date */
+            date?: string;
             tiles?: components["schemas"]["RetailTile"][];
         };
+        RetailPart: {
+            label?: string;
+            value?: string;
+        };
         RetailTile: {
+            /** Format: int64 */
+            count?: number;
             key?: string;
-            reason?: string;
+            kind?: string;
+            parts?: components["schemas"]["RetailPart"][];
             status?: string;
             value?: string;
         };

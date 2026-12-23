@@ -142,6 +142,8 @@ meno:
   sales:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
+    # DSH-02: how many medicines the Retail dashboard's top sellers tile lists.
+    dashboard-top-items: ${MENO_SALES_DASHBOARD_TOP_ITEMS:5}
     # DLV-02: the pages the customer's and the rider's links open (the token is appended), how long a link works, how old a
     # position may be and how often the pages ask again. The map link gets {lat} and {lng}.
     delivery-tracking:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sortTiles, tileTitle, tileView } from "@/features/sales/utils";
+import { sortTiles, tileNote, tileTitle, tileView } from "@/features/sales/utils";
 
 describe("retail dashboard helpers", () => {
   it("titles the five known tiles", () => {
@@ -15,12 +15,20 @@ describe("retail dashboard helpers", () => {
     expect(sortTiles([{ key: "ZED" }, { key: "TOP_ITEMS" }, { key: "COUNTER_SALES" }]).map((t) => t.key)).toEqual(["COUNTER_SALES", "TOP_ITEMS", "ZED"]);
   });
 
-  it("shows NOT_AVAILABLE and null as unavailable with the reason, never 0", () => {
-    expect(tileView({ key: "RETURNS", status: "NOT_AVAILABLE", reason: " Needs returns. " })).toEqual({ kind: "unavailable", reason: "Needs returns." });
+  it("shows a tile that isn't ready as unavailable, never 0", () => {
+    expect(tileView({ key: "RETURNS", status: "NOT_AVAILABLE" })).toEqual({ kind: "unavailable" });
+    expect(tileView({ key: "BILLS_TODAY", status: "READY", kind: "COUNT", value: "  " }).kind).toBe("unavailable");
   });
 
-  it("shows a value string exactly as sent", () => {
-    expect(tileView({ key: "COUNTER_SALES", status: "AVAILABLE", value: "1234567.8900" })).toEqual({ kind: "value", value: "1234567.8900" });
-    expect(tileView({ key: "BILLS_TODAY", status: "AVAILABLE", value: "  " }).kind).toBe("unavailable");
+  it("groups money from its text, shows counts as sent and names a day without sales", () => {
+    expect(tileView({ key: "COUNTER_SALES", status: "READY", kind: "MONEY", value: "1234567.89" })).toEqual({ kind: "value", value: "₹12,34,567.89" });
+    expect(tileView({ key: "BILLS_TODAY", status: "READY", kind: "COUNT", value: "42" })).toEqual({ kind: "value", value: "42" });
+    expect(tileView({ key: "TOP_ITEMS", status: "READY", kind: "TOP" })).toEqual({ kind: "value", value: "Nothing sold yet" });
+  });
+
+  it("notes how many bills and returns are behind the money", () => {
+    expect(tileNote({ key: "COUNTER_SALES", count: 1 })).toBe("1 bill");
+    expect(tileNote({ key: "RETURNS", count: 3 })).toBe("3 returns");
+    expect(tileNote({ key: "BILLS_TODAY", count: 3 })).toBeUndefined();
   });
 });

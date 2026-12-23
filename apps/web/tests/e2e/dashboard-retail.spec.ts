@@ -2,26 +2,22 @@ import { expect, test } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /**
- * Retail dashboard happy path (DSH-02) on the MSW mocks: today every tile is "Not available yet" with the server's
- * reason and no tile shows a number. A billing operator, one of the four roles on the page, sees it too (the 403 notice is covered by the backend test). Runs on the counter-pc
- * and phone projects.
+ * Retail dashboard happy path (DSH-02) on the MSW mocks: today's five tiles with their payment modes and best sellers.
+ * A billing operator, one of the four roles on the page, sees it too (the 403 notice is covered by the backend test).
+ * Runs on the counter-pc and phone projects.
  */
 test.describe("retail dashboard", () => {
-  test("owner sees five tiles, each not available yet, none showing 0", async ({ page }) => {
+  test("owner sees today's five figures", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/dashboard/retail/");
     await expect(page.getByRole("heading", { level: 1, name: "Retail dashboard" })).toBeVisible();
 
-    const tiles = page.getByTestId("retail-tiles").locator("li");
-    await expect(tiles).toHaveCount(5);
-    for (const title of ["Counter sales", "Bills today", "Collections by mode", "Returns", "Top items"]) {
-      await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
-    }
-    await expect(page.getByTestId("tile-unavailable")).toHaveCount(5);
-    await expect(page.getByTestId("tile-unavailable").first()).toHaveText("Not available yet");
-    await expect(page.getByTestId("tile-COUNTER_SALES")).toContainText("Needs counter bills");
-    await expect(page.getByTestId("tile-COLLECTIONS_BY_MODE")).toContainText("payment modes");
-    await expect(page.getByTestId("tile-value")).toHaveCount(0);
+    await expect(page.getByTestId("retail-tiles").getByRole("heading", { level: 2 })).toHaveCount(5);
+    await expect(page.getByTestId("tile-COUNTER_SALES")).toContainText("18,450.00");
+    await expect(page.getByTestId("tile-COUNTER_SALES")).toContainText("42 bills");
+    await expect(page.getByTestId("tile-COLLECTIONS_BY_MODE").getByTestId("tile-parts")).toContainText("UPI");
+    await expect(page.getByTestId("tile-RETURNS")).toContainText("1 return");
+    await expect(page.getByTestId("tile-TOP_ITEMS")).toContainText("Paracetamol 500");
   });
 
   test("the keyboard reaches a control on the page", async ({ page }) => {
@@ -54,7 +50,7 @@ test.describe("retail dashboard", () => {
     await page.getByRole("button", { name: "Join and sign in" }).click();
     await expect(page).toHaveURL(/\/dashboard\/$/);
     await page.goto("/dashboard/retail/");
-    await expect(page.getByTestId("retail-tiles").locator("li")).toHaveCount(5);
+    await expect(page.getByTestId("retail-tiles").getByRole("heading", { level: 2 })).toHaveCount(5);
     await expect(page.getByText("You don’t have permission to see the retail dashboard.")).toBeHidden();
   });
 });
