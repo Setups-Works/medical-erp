@@ -130,9 +130,9 @@ class ItemMergeServiceTest {
         Values v = new Values(null, "Item " + id.getMostSignificantBits(), null, null, null, null, maker, "Tablet",
                 null, null, null, schedule, null, null, active, null);
         when(store.find(tenantId, id, true)).thenReturn(Optional.of(new Detail(id, v, "Alpha", "MANUAL", null, NOW, NOW,
-                version, mergedInto, null, mergedInto == null ? null : NOW)));
+                version, mergedInto, null, mergedInto == null ? null : NOW, ItemStore.Groups.NONE)));
         when(store.find(tenantId, id, false)).thenReturn(Optional.of(new Detail(id, v, "Alpha", "MANUAL", null, NOW, NOW,
-                version + 1, mergedInto, null, mergedInto == null ? null : NOW)));
+                version + 1, mergedInto, null, mergedInto == null ? null : NOW, ItemStore.Groups.NONE)));
     }
 
     private <T> T as(java.util.function.Supplier<T> work) {

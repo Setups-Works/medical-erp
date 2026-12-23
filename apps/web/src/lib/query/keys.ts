@@ -270,7 +270,6 @@ export const keys = {
     saltOptions: ["catalog", "salt-options"] as const,
     salts: (filter: Record<string, string | number | boolean | undefined>, page: number) => ["catalog", "salts", filter, page] as const,
     compositions: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "compositions", filter, page] as const,
-    formOptions: ["catalog", "form-options"] as const,
   },
 
   // inventory dashboard (inventory /api/v1/dashboard/inventory, DSH-04) — Meyyarivu

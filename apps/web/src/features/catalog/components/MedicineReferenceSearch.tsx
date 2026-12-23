@@ -19,6 +19,8 @@ type Props = {
   onBlur?: () => void;
   /** A reference product was picked: the form fills itself from it (every filled field stays editable). */
   onPick: (product: MedicineReferenceProduct) => void;
+  /** The name is already saved (Edit medicine): don't search for it until it is changed. */
+  saved?: boolean;
   /** Wired in by <Field>. */
   id?: string;
   "aria-invalid"?: boolean;
@@ -27,15 +29,15 @@ type Props = {
 };
 
 /**
- * The Medicine name field of Add medicine, with search-as-you-type (CAT-24): what is typed is the name, and matches
+ * The Medicine name field of Add and Edit medicine, with search-as-you-type (CAT-24): what is typed is the name, and matches
  * from the Indian medicine reference are listed under it. Picking one fills the rest of the form. Keyboard: type,
  * ↓ / ↑ walk the matches, Enter or Space picks the focused one, Esc closes the list (Enter in the box still just
  * saves or does nothing special). If the reference is down the form simply keeps working by hand. The list is inline (not a
  * popup) so the dialog or tab can't clip it. Calls only meno-api, never the provider.
  */
-export function MedicineReferenceSearch({ value, onChange, onBlur, onPick, ...aria }: Props) {
+export function MedicineReferenceSearch({ value, onChange, onBlur, onPick, saved = false, ...aria }: Props) {
   // After a pick the name equals the picked product: don't search for it again, and Esc hides the list until the next edit.
-  const [settled, setSettled] = useState<string | null>(null);
+  const [settled, setSettled] = useState<string | null>(saved ? value : null);
   const text = settled === value ? "" : value;
   const q = useDebouncedValue(text.trim().replace(/\s+/g, " "), PAUSE_MS);
   const search = useMedicineReferenceSearch(q);

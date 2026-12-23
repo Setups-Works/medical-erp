@@ -35,8 +35,20 @@ export function newMasterOptions(...values: (string | undefined)[]): { value: st
 
 const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
 
+type Choice = { value: string; label: string };
+/** The last choice of a dropdown that can create its own entries without leaving the page. */
+export const ADD_NEW = "__ADD_NEW__";
+export const withNew = (list: Choice[], noun: string): Choice[] => [...list, { value: ADD_NEW, label: `+ Add new ${noun}…` }];
+export const choose = (list: Choice[], none: string): Choice[] => [{ value: NOTHING, label: none }, ...list];
+
+/** Categories or classes as dropdown choices: each top group, then its sub-groups as "Top › Sub". */
+export function groupChoices(rows: readonly { id?: string; name?: string; parentId?: string }[] = []): Choice[] {
+  return rows.filter((r) => !r.parentId).flatMap((t) => [{ value: t.id ?? "", label: t.name ?? "" }, ...rows.filter((r) => r.parentId === t.id).map((c) => ({ value: c.id ?? "", label: `${t.name} › ${c.name}` }))]);
+}
+export const unitChoices = (units: readonly { id?: string; code?: string; name?: string }[] = []): Choice[] => units.map((u) => ({ value: u.id ?? "", label: `${u.name} (${u.code})` }));
+
 /** What a dropdown sends as an id: nothing when it holds a new name. */
-const idOf = (s: string) => (newMasterName(s) === undefined ? blank(s) : undefined);
+export const idOf = (s: string) => (newMasterName(s) === undefined ? blank(s) : undefined);
 
 /** The request the API takes: blank = not set, Rx UNSET = unknown, ids only when chosen. */
 export function formToCreateRequest(v: ItemAddForm): ItemCreateRequest {
@@ -211,6 +223,15 @@ export function referenceToForm(
   };
   for (const k of REFERENCE_FIELDS) if (!out[k]) delete out[k];
   return out;
+}
+
+/** The Edit medicine fields a picked reference product may fill. */
+const EDIT_FILL = ["brand", "genericName", "composition", "manufacturerName", "dosageForm", "packType", "packQuantity", "packLabel", "categoryId", "therapeuticClassId", "packUnitId"] as const;
+export type EditFillField = (typeof EDIT_FILL)[number];
+
+/** On an existing medicine a reference product only fills what is still empty; nothing the pharmacy entered is replaced. */
+export function blanksFrom(filled: Partial<Record<ReferenceField, string>>, current: Record<EditFillField, string>): Partial<Record<EditFillField, string>> {
+  return Object.fromEntries(EDIT_FILL.filter((k) => filled[k] && !current[k].trim()).map((k) => [k, filled[k]]));
 }
 
 /** "₹32.28" hint for the reference's MRP (display only; the real MRP is entered per batch at purchase). */
