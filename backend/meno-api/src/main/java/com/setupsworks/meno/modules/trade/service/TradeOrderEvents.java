@@ -1,0 +1,76 @@
+package com.setupsworks.meno.modules.trade.service;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.context.event.EventListener;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.catalog.api.ItemsMerged;
+import com.setupsworks.meno.modules.party.api.PartiesMerged;
+import com.setupsworks.meno.modules.party.api.PartyLinkCounter;
+import com.setupsworks.meno.modules.purchase.api.PurchaseOrderCancelling;
+import com.setupsworks.meno.modules.sales.api.SalesOrderAnswered;
+import com.setupsworks.meno.modules.trade.repository.TradeConnectionStore;
+import com.setupsworks.meno.modules.trade.repository.TradeItemMapStore;
+import com.setupsworks.meno.modules.trade.repository.TradeOrderStore;
+
+/** Keeps the shared rows right when either business changes its own records, inside that change's transaction. */
+@Component
+class TradeOrderEvents implements PartyLinkCounter {
+
+    private final TradeOrderStore orders;
+    private final TradeConnectionStore connections;
+    private final TradeItemMapStore maps;
+    private final Clock clock;
+
+    TradeOrderEvents(TradeOrderStore orders, TradeConnectionStore connections, TradeItemMapStore maps, Clock clock) {
+        this.orders = orders;
+        this.connections = connections;
+        this.maps = maps;
+        this.clock = clock;
+    }
+
+    /** As the distributor: its sales order was confirmed or cancelled, and the retailer sees that. */
+    @EventListener
+    void on(SalesOrderAnswered e) {
+        orders.answered(e.tenantId(), e.orderId(), e.confirmed(), e.reason(), clock.instant());
+    }
+
+    /** As the retailer: a purchase order the distributor already has can't quietly disappear here. */
+    @EventListener
+    void on(PurchaseOrderCancelling e) {
+        TradeOrderStore.Row o = orders.findByPurchaseOrder(e.tenantId(), e.orderId()).orElse(null);
+        if (o == null) {
+            return;
+        }
+        boolean waiting = "WAITING".equals(o.status())
+                && orders.withdrawn(o.id(), "WAITING", "Purchase order cancelled", clock.instant());
+        if (!waiting && List.of("WAITING", "SENT", "ACCEPTED").contains(o.status())) {
+            throw new MenoException(HttpStatus.CONFLICT, "TRADE_ORDER_WITHDRAW_FIRST", o.distributorName()
+                    + " already has this order. Withdraw it under Distributor orders; if they confirmed it, ask them to cancel it.");
+        }
+    }
+
+    @EventListener
+    void on(PartiesMerged e) {
+        e.moved("trade_connection", "Online ordering links", "SUPPLIER".equals(e.kind())
+                ? connections.repointSupplier(e.tenantId(), e.keepId(), e.mergedId())
+                : connections.repointCustomer(e.tenantId(), e.keepId(), e.mergedId()));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    void on(ItemsMerged e) {
+        maps.repointItem(e.tenantId(), e.keepId(), e.mergedId());
+    }
+
+    @Override
+    public List<Link> count(UUID tenantId, UUID partyId) {
+        return List.of(new Link("trade_connection", "Online ordering links", connections.countParty(tenantId, partyId), true));
+    }
+}

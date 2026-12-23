@@ -78,7 +78,7 @@ class PurchaseOrderServiceTest {
     @BeforeEach
     void setUp() {
         service = new PurchaseOrderService(store, suppliers, catalog, branches, access, years, numbers, permissions,
-                audit, new PurchaseOrderProperties(2), clock, approvals);
+                audit, new PurchaseOrderProperties(2), clock, approvals, event -> { });
         when(approvals.check(any(), any(), any(), any(), any(), any(), any())).thenReturn(
                 new com.setupsworks.meno.modules.approval.api.ApprovalGate.Result(com.setupsworks.meno.modules.approval.api.ApprovalGate.Outcome.NOT_REQUIRED, null));
         when(suppliers.find(eq(tenant), eq(supplier))).thenReturn(

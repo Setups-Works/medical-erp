@@ -1,0 +1,18 @@
+# trade module
+Online ordering between two businesses on MENO (MKT-03, `/wholesale/distributor-orders`). A retailer's purchase order arrives as a draft sales order at the distributor.
+
+**Two businesses, one rule: each side is read and written as itself.**
+- `DistributorGateway` and `OtherBusiness` are the only code that runs as another tenant, only over an ACTIVE `trade_connection` of the signed-in retailer, with no user and no web request (nothing about the person may reach the other audit trail).
+- Never call them inside a transaction: RLS takes the tenant when the connection is opened. That is why `TradeOrderService` and `TradeConnectionService.join` use `TransactionTemplate`, not `@Transactional`.
+- Errors inside the other business are logged by code and shown only as "can't take online orders just now". Never return its cost, margin, MRP, other customers or credit.
+- `join` is the one RLS bypass: it finds an invite by the hash of a code only the invited retailer was given.
+
+**Order steps** (each repeatable): purchase order + `trade_order` WAITING → issue (may wait for approval) → sales order there, keyed by the trade order id, and SENT in the same transaction. `send` retries; prices must still match. `TradeOrderEvents` brings the answer back and stops a sent purchase order from being cancelled on its own page.
+
+**Prices**: `sales::api` `RetailerOrdering`. Rate from the customer's price list or margin rule; no rate, no online order. Discount = the highest single one of item scheme, company discount and the customer's own, capped at the customer's maximum. Free goods from the free-quantity scheme. Bill-value schemes are shown as text and settled on the invoice. The purchase order carries the net rate, so its total can differ from the sales order by a fraction of a paisa per unit. These choices are the builder's (no statutory rule involved).
+
+**Stock** = sellable less reserved. Ordering more than is there is allowed; the distributor decides. `show_stock_qty` false hides the number.
+
+**HSN / GST**: each business keeps its own. A match says when they differ; a medicine added from a distributor takes its HSN, and its schedule stays empty until a pharmacist sets it.
+
+Config: `meno.trade.invite-days` (7), `max-lines` (200), `search-limit` (20). Permissions: `trade.connection.manage`; ordering uses `purchase.order.view` / `purchase.order.manage`.

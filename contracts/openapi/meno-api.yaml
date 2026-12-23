@@ -122,6 +122,9 @@ tags:
   name: Medicines
 - description: Open a staff invitation link and join the business.
   name: Invitations
+- description: A retailer on MENO orders from a distributor on MENO. Each sees only
+    its own side of the link.
+  name: Online ordering
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
@@ -1232,33 +1235,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Tally ledgers XML
+                type: string
+                format: byte
+            application/xml:
+              schema:
+                type: string
+                format: byte
+          description: OK
       tags:
       - Accounting
   /api/v1/accounting/integrations/tally/vouchers:
     get:
       operationId: exportTallyVouchers
       parameters:
-      - name: from
-        in: query
-        required: false
+      - in: query
+        name: from
+        required: true
         schema:
           type: string
-      - name: to
-        in: query
-        required: false
+          format: date
+      - in: query
+        name: to
+        required: true
         schema:
           type: string
+          format: date
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Tally vouchers XML
+                type: string
+                format: byte
+            application/xml:
+              schema:
+                type: string
+                format: byte
+          description: OK
       tags:
       - Accounting
   /api/v1/accounting/integrations/zoho:
@@ -1270,8 +1283,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Zoho Books connection
+          description: OK
       tags:
       - Accounting
     put:
@@ -1288,8 +1300,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Connect Zoho Books
+          description: OK
       tags:
       - Accounting
   /api/v1/accounting/integrations/zoho/sync:
@@ -1307,8 +1318,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Send vouchers to Zoho Books
+          description: OK
       tags:
       - Accounting
   /api/v1/accounting/journal:
@@ -3489,6 +3499,9 @@ paths:
           - EXPORT_SCHEDULE
           - REPORT
           - SERVICE_ITEM
+          - TRADE_CONNECTION
+          - TRADE_ITEM_MATCH
+          - TRADE_ORDER
       - in: query
         name: module
         required: false
@@ -3794,6 +3807,9 @@ paths:
           - EXPORT_SCHEDULE
           - REPORT
           - SERVICE_ITEM
+          - TRADE_CONNECTION
+          - TRADE_ITEM_MATCH
+          - TRADE_ORDER
       - in: query
         name: entityId
         required: false
@@ -7362,48 +7378,55 @@ paths:
     get:
       operationId: getComplianceActivity
       parameters:
-      - name: from
-        in: query
-        required: false
+      - in: query
+        name: from
+        required: true
         schema:
           type: string
-      - name: to
-        in: query
-        required: false
+          format: date
+      - in: query
+        name: to
+        required: true
         schema:
           type: string
+          format: date
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceActivityList"
-          description: Success
-      summary: Compliance activity
+          description: OK
       tags:
       - Compliance
   /api/v1/compliance/audit/pack:
     get:
       operationId: downloadInspectionPack
       parameters:
-      - name: from
-        in: query
-        required: false
+      - in: query
+        name: from
+        required: true
         schema:
           type: string
-      - name: to
-        in: query
-        required: false
+          format: date
+      - in: query
+        name: to
+        required: true
         schema:
           type: string
+          format: date
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ComplianceActivityList"
-          description: Success
-      summary: Inspection pack ZIP
+                type: string
+                format: byte
+            application/zip:
+              schema:
+                type: string
+                format: byte
+          description: OK
       tags:
       - Compliance
   /api/v1/compliance/banned-drugs:
@@ -9260,8 +9283,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InvoiceShareResult"
-          description: Success
-      summary: Send a bill on WhatsApp
+          description: OK
       tags:
       - CRM
   /api/v1/crm/invoice-shares/settings:
@@ -9273,8 +9295,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InvoiceShareSettings"
-          description: Success
-      summary: Bill message template
+          description: OK
       tags:
       - CRM
     put:
@@ -9291,8 +9312,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InvoiceShareSettings"
-          description: Success
-      summary: Change the bill message template
+          description: OK
       tags:
       - CRM
   /api/v1/crm/loyalty-entries:
@@ -13133,6 +13153,225 @@ paths:
       summary: Remove a scan
       tags:
       - Dispatch checks
+  /api/v1/distributor-orders:
+    get:
+      description: Needs purchase.order.view.
+      operationId: listDistributorOrders
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeOrderPage"
+          description: OK
+      summary: "Orders sent to distributors, newest first"
+      tags:
+      - Online ordering
+    post:
+      description: Makes and issues a purchase order here and a draft sales order
+        there. Needs purchase.order.manage and an Idempotency-Key; repeating the key
+        returns the first order. status WAITING means it is saved here but not at
+        the distributor yet (waitingFor says why). 409 TRADE_RATE_CHANGED when anything
+        differs from the quote.
+      operationId: placeDistributorOrder
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeOrderRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeOrderDetail"
+          description: Created
+      summary: Order from a linked distributor
+      tags:
+      - Online ordering
+  /api/v1/distributor-orders/connections/{connectionId}/items:
+    get:
+      description: "This retailer's live rate, best discount, free goods and stock,\
+        \ and the own medicine each one is. Needs purchase.order.manage."
+      operationId: searchDistributorItems
+      parameters:
+      - in: path
+        name: connectionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeCatalogue"
+          description: OK
+      summary: Search a linked distributor's medicines
+      tags:
+      - Online ordering
+  /api/v1/distributor-orders/connections/{connectionId}/matches:
+    post:
+      operationId: matchDistributorItem
+      parameters:
+      - in: path
+        name: connectionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeMatchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeCatalogueItem"
+          description: OK
+      summary: "Say which own medicine a distributor's medicine is, or add it"
+      tags:
+      - Online ordering
+  /api/v1/distributor-orders/connections/{connectionId}/quote:
+    post:
+      description: Nothing is saved. Send the quoteRef with the order.
+      operationId: quoteDistributorOrder
+      parameters:
+      - in: path
+        name: connectionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeQuoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeQuote"
+          description: OK
+      summary: Price an order now
+      tags:
+      - Online ordering
+  /api/v1/distributor-orders/{id}:
+    get:
+      operationId: getDistributorOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeOrderDetail"
+          description: OK
+      summary: One order with its lines
+      tags:
+      - Online ordering
+  /api/v1/distributor-orders/{id}/send:
+    post:
+      operationId: sendDistributorOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeOrderDetail"
+          description: OK
+      summary: Send a waiting order again
+      tags:
+      - Online ordering
+  /api/v1/distributor-orders/{id}/withdraw:
+    post:
+      description: Until the distributor confirms it (409 TRADE_ORDER_ACCEPTED). For
+        a refused order it cancels the purchase order.
+      operationId: withdrawDistributorOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeWithdrawRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeOrderDetail"
+          description: OK
+      summary: Take an order back and cancel its purchase order
+      tags:
+      - Online ordering
   /api/v1/doctors:
     get:
       description: "q (2+ characters) finds names, registration numbers, clinics and\
@@ -34398,9 +34637,9 @@ paths:
       description: "Orders of every branch of the tenant, newest first. Filters (all\
         \ optional): status (DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q\
         \ (order number or customer name, 2+ characters), from / to (order date, inclusive),\
-        \ source (PHONE, WHATSAPP, VISIT, OTHER), incoming=true (only the sources\
-        \ configured as incoming, meno.sales.order.incoming-sources, default PHONE\
-        \ and WHATSAPP: the Retailer orders inbox). Needs sales.order.view."
+        \ source (PHONE, WHATSAPP, VISIT, OTHER, MENO), incoming=true (only the sources\
+        \ configured as incoming, meno.sales.order.incoming-sources, default PHONE,\
+        \ WHATSAPP and MENO: the Retailer orders inbox). Needs sales.order.view."
       operationId: list_4
       parameters:
       - in: query
@@ -44510,6 +44749,117 @@ paths:
         \ delivery is set up"
       tags:
       - Team
+  /api/v1/trade-connections:
+    get:
+      description: Needs purchase.order.view; the retailers side also needs trade.connection.manage.
+      operationId: listTradeConnections
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeConnections"
+          description: OK
+      summary: Linked distributors and retailers
+      tags:
+      - Online ordering
+  /api/v1/trade-connections/invites:
+    post:
+      description: Needs trade.connection.manage. 409 TRADE_CUSTOMER_LINKED when the
+        customer already has an open code or a link.
+      operationId: inviteRetailer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeInviteRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeInvite"
+          description: Created
+      summary: Make a one-time code for a customer
+      tags:
+      - Online ordering
+  /api/v1/trade-connections/join:
+    post:
+      description: "Needs trade.connection.manage. 422 TRADE_CODE_INVALID, TRADE_OWN_CODE;\
+        \ 409 TRADE_ALREADY_LINKED."
+      operationId: joinDistributor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeJoinRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeDistributor"
+          description: OK
+      summary: Enter a distributor's code
+      tags:
+      - Online ordering
+  /api/v1/trade-connections/{id}/end:
+    post:
+      description: Either side. If-Match = the version. Orders already sent stay with
+        the distributor.
+      operationId: endTradeConnection
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      summary: End a link or cancel a code
+      tags:
+      - Online ordering
+  /api/v1/trade-connections/{id}/stock-view:
+    put:
+      description: The distributor's side only. If-Match = the version.
+      operationId: setTradeStockView
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeStockViewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeRetailer"
+          description: OK
+      summary: "Show a retailer the quantity in stock, or only whether there is any"
+      tags:
+      - Online ordering
   /api/v1/trade-schemes:
     get:
       description: "By name. q searches scheme, medicine and retailer names (2+ characters);\
@@ -45349,8 +45699,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WhatsAppConnection"
-          description: Success
-      summary: WhatsApp connection
+          description: OK
       tags:
       - Notifications
     put:
@@ -45367,8 +45716,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WhatsAppConnection"
-          description: Success
-      summary: Connect WhatsApp
+          description: OK
       tags:
       - Notifications
   /api/v1/whatsapp-connection/test:
@@ -45380,8 +45728,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WhatsAppConnection"
-          description: Success
-      summary: Test the connection
+          description: OK
       tags:
       - Notifications
   /api/v1/whatsapp-usage:
@@ -51413,16 +51760,16 @@ components:
     ComplianceActivity:
       type: object
       properties:
+        action:
+          type: string
         at:
           type: string
           format: date-time
-        user:
-          type: string
-        action:
-          type: string
         record:
           type: string
         summary:
+          type: string
+        user:
           type: string
     ComplianceActivityList:
       type: object
@@ -61327,18 +61674,21 @@ components:
         invoiceId:
           type: string
           format: uuid
+      required:
+      - invoiceId
     InvoiceShareResult:
       type: object
       properties:
-        sent:
-          type: boolean
         reason:
           type: string
+        sent:
+          type: boolean
     InvoiceShareSettings:
       type: object
       properties:
         template:
           type: string
+          pattern: "[a-z0-9_]{1,80}"
     IssueLicenseRequest:
       type: object
       properties:
@@ -62259,8 +62609,6 @@ components:
     KeyInventory:
       type: object
       properties:
-        tenantKeys:
-          $ref: "#/components/schemas/TenantKeyState"
         rings:
           type: array
           items:
@@ -62276,6 +62624,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SecretState"
+        tenantKeys:
+          $ref: "#/components/schemas/TenantKeyState"
     KeyRing:
       type: object
       properties:
@@ -80364,16 +80714,16 @@ components:
     TenantKeyState:
       type: object
       properties:
-        enabled:
-          type: boolean
-        shredOnExit:
-          type: boolean
         businesses:
           type: integer
           format: int64
         destroyed:
           type: integer
           format: int64
+        enabled:
+          type: boolean
+        shredOnExit:
+          type: boolean
     TenantList:
       type: object
       properties:
@@ -80572,6 +80922,426 @@ components:
           type: string
         user:
           $ref: "#/components/schemas/UserView"
+    TradeBranchOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    TradeCatalogue:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeCatalogueItem"
+        offers:
+          type: array
+          items:
+            type: string
+    TradeCatalogueItem:
+      type: object
+      description: "rate null: not on the retailer's price list, so it can't be ordered\
+        \ online. stockQty null: the distributor shows only inStock. Money before\
+        \ GST as decimal text"
+      properties:
+        code:
+          type: string
+        discountName:
+          type: string
+        discountPct:
+          type: string
+        distributorItemId:
+          type: string
+          format: uuid
+        freeScheme:
+          type: string
+        genericName:
+          type: string
+        gstRate:
+          type: string
+        hsnCode:
+          type: string
+        inStock:
+          type: boolean
+        manufacturer:
+          type: string
+        match:
+          $ref: "#/components/schemas/TradeItemMatch"
+        name:
+          type: string
+        netRate:
+          type: string
+        packLabel:
+          type: string
+        rate:
+          type: string
+        stockQty:
+          type: string
+    TradeConnections:
+      type: object
+      description: retailers and branches are empty without trade.connection.manage
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeBranchOption"
+        distributors:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeDistributor"
+        inviteDays:
+          type: integer
+          format: int32
+        retailers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeRetailer"
+    TradeDistributor:
+      type: object
+      description: A distributor this business orders from
+      properties:
+        endedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        joinedAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    TradeInvite:
+      type: object
+      description: The code is shown this once; only its hash is kept
+      properties:
+        code:
+          type: string
+        customerName:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+    TradeInviteRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        showStockQty:
+          type: boolean
+      required:
+      - branchId
+      - customerId
+      - showStockQty
+    TradeItemMatch:
+      type: object
+      description: "The retailer's own medicine. matchedBy: BARCODE, NAME, PERSON,\
+        \ ADDED. hsnDiffers / gstDiffers: the two businesses have different codes\
+        \ or rates; the retailer's own are used in its books"
+      properties:
+        gstDiffers:
+          type: boolean
+        gstRate:
+          type: string
+        hsnCode:
+          type: string
+        hsnDiffers:
+          type: boolean
+        itemId:
+          type: string
+          format: uuid
+        matchedBy:
+          type: string
+        name:
+          type: string
+    TradeJoinRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 30
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - code
+      - supplierId
+    TradeMatchRequest:
+      type: object
+      description: "itemId: your own medicine; leave it out to add the distributor's\
+        \ as a new one (also needs catalog.item.manage)"
+      properties:
+        distributorItemId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+      required:
+      - distributorItemId
+    TradeOrderDetail:
+      type: object
+      properties:
+        answeredAt:
+          type: string
+          format: date-time
+        connectionId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        distributorName:
+          type: string
+        expectedDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeOrderLine"
+        notes:
+          type: string
+        purchaseOrderId:
+          type: string
+          format: uuid
+        purchaseOrderNo:
+          type: string
+        purchaseOrderStatus:
+          type: string
+        reason:
+          type: string
+        salesOrderNo:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        total:
+          type: string
+        waitingFor:
+          type: string
+    TradeOrderLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        discountPct:
+          type: string
+        distributorCode:
+          type: string
+        distributorItemName:
+          type: string
+        freeQty:
+          type: string
+        gstRate:
+          type: string
+        hsnCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        netRate:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+    TradeOrderLineRequest:
+      type: object
+      properties:
+        distributorItemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - distributorItemId
+      - qty
+    TradeOrderPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeOrderSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    TradeOrderRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        connectionId:
+          type: string
+          format: uuid
+        expectedDate:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeOrderLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 400
+          minLength: 0
+        quoteRef:
+          type: string
+          maxLength: 64
+          minLength: 0
+      required:
+      - connectionId
+      - lines
+      - quoteRef
+    TradeOrderSummary:
+      type: object
+      description: "status: WAITING (not at the distributor yet; waitingFor APPROVAL\
+        \ or DISTRIBUTOR), SENT, ACCEPTED, REFUSED, WITHDRAWN"
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        distributorName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        purchaseOrderNo:
+          type: string
+        salesOrderNo:
+          type: string
+        status:
+          type: string
+        total:
+          type: string
+        waitingFor:
+          type: string
+    TradeQuote:
+      type: object
+      description: "The price now. Send quoteRef with the order: if anything changed\
+        \ since, the order is refused"
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeQuoteLine"
+        offers:
+          type: array
+          items:
+            type: string
+        quoteRef:
+          type: string
+        total:
+          type: string
+    TradeQuoteLine:
+      type: object
+      description: "problem: NO_RATE (not on the price list) or NOT_MATCHED (say which\
+        \ of your medicines it is); null when it can be ordered. shortOfStock: less\
+        \ in stock than asked for"
+      properties:
+        amount:
+          type: string
+        freeQty:
+          type: string
+        item:
+          $ref: "#/components/schemas/TradeCatalogueItem"
+        problem:
+          type: string
+        qty:
+          type: string
+        shortOfStock:
+          type: boolean
+    TradeQuoteRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeOrderLineRequest"
+          minItems: 1
+      required:
+      - lines
+    TradeRetailer:
+      type: object
+      description: "A retailer this business takes online orders from. status: INVITED,\
+        \ EXPIRED, ACTIVE, ENDED"
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        codeExpiresAt:
+          type: string
+          format: date-time
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        endedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        joinedAt:
+          type: string
+          format: date-time
+        retailerName:
+          type: string
+        showStockQty:
+          type: boolean
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
     TradeScheme:
       type: object
       properties:
@@ -80729,6 +81499,22 @@ components:
       - active
       - name
       - validFrom
+    TradeStockViewRequest:
+      type: object
+      properties:
+        showStockQty:
+          type: boolean
+      required:
+      - showStockQty
+    TradeWithdrawRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
     TrialBalance:
       type: object
       properties:
@@ -81404,48 +82190,64 @@ components:
     WhatsAppConnection:
       type: object
       properties:
+        accepted:
+          type: integer
+          format: int64
         connected:
           type: boolean
+        delivered:
+          type: integer
+          format: int64
         enabled:
           type: boolean
-        phoneNumberId:
-          type: string
+        failed:
+          type: integer
+          format: int64
         language:
           type: string
-        webhookPath:
+        lastError:
           type: string
         lastOkAt:
           type: string
           format: date-time
-        lastError:
+        phoneNumberId:
           type: string
-        accepted:
-          type: integer
-          format: int64
-        delivered:
-          type: integer
-          format: int64
         read:
           type: integer
           format: int64
-        failed:
-          type: integer
-          format: int64
+        webhookPath:
+          type: string
     WhatsAppConnectionRequest:
       type: object
       properties:
-        phoneNumberId:
-          type: string
-        language:
-          type: string
         accessToken:
           type: string
+          maxLength: 600
+          minLength: 0
         appSecret:
           type: string
-        verifyToken:
-          type: string
+          maxLength: 200
+          minLength: 0
         enabled:
           type: boolean
+        language:
+          type: string
+          minLength: 1
+          pattern: "[a-z]{2}(_[A-Z]{2})?"
+        phoneNumberId:
+          type: string
+          minLength: 1
+          pattern: "[0-9]{5,40}"
+        verifyToken:
+          type: string
+          maxLength: 100
+          minLength: 8
+      required:
+      - accessToken
+      - appSecret
+      - language
+      - phoneNumberId
+      - verifyToken
     WhatsAppMessage:
       type: object
       properties:
@@ -82013,31 +82815,44 @@ components:
     ZohoConnectionRequest:
       type: object
       properties:
-        organisationId:
-          type: string
         clientId:
           type: string
+          maxLength: 120
+          minLength: 0
         clientSecret:
           type: string
-        refreshToken:
-          type: string
+          maxLength: 200
+          minLength: 0
         enabled:
           type: boolean
+        organisationId:
+          type: string
+          minLength: 1
+          pattern: "[0-9]{1,40}"
+        refreshToken:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - clientId
+      - clientSecret
+      - organisationId
+      - refreshToken
     ZohoStatus:
       type: object
       properties:
+        clientId:
+          type: string
         connected:
           type: boolean
         enabled:
           type: boolean
-        organisationId:
-          type: string
-        clientId:
+        lastError:
           type: string
         lastOkAt:
           type: string
           format: date-time
-        lastError:
+        organisationId:
           type: string
         synced:
           type: integer
@@ -82051,6 +82866,9 @@ components:
         to:
           type: string
           format: date
+      required:
+      - from
+      - to
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

@@ -385,7 +385,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tally ledgers XML */
         get: operations["exportTallyMasters"];
         put?: never;
         post?: never;
@@ -402,7 +401,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tally vouchers XML */
         get: operations["exportTallyVouchers"];
         put?: never;
         post?: never;
@@ -419,9 +417,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Zoho Books connection */
         get: operations["getZohoStatus"];
-        /** Connect Zoho Books */
         put: operations["connectZoho"];
         post?: never;
         delete?: never;
@@ -439,7 +435,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send vouchers to Zoho Books */
         post: operations["syncZoho"];
         delete?: never;
         options?: never;
@@ -3175,7 +3170,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Compliance activity */
         get: operations["getComplianceActivity"];
         put?: never;
         post?: never;
@@ -3192,7 +3186,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Inspection pack ZIP */
         get: operations["downloadInspectionPack"];
         put?: never;
         post?: never;
@@ -3969,7 +3962,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a bill on WhatsApp */
         post: operations["shareInvoice"];
         delete?: never;
         options?: never;
@@ -3984,9 +3976,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Bill message template */
         get: operations["getInvoiceShareSettings"];
-        /** Change the bill message template */
         put: operations["updateInvoiceShareSettings"];
         post?: never;
         delete?: never;
@@ -5606,6 +5596,141 @@ export interface paths {
          * @description Only while the check is open, by whoever scanned it or by a manager. Needs sales.dispatch-check.manage.
          */
         delete: operations["removeScan_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/distributor-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orders sent to distributors, newest first
+         * @description Needs purchase.order.view.
+         */
+        get: operations["listDistributorOrders"];
+        put?: never;
+        /**
+         * Order from a linked distributor
+         * @description Makes and issues a purchase order here and a draft sales order there. Needs purchase.order.manage and an Idempotency-Key; repeating the key returns the first order. status WAITING means it is saved here but not at the distributor yet (waitingFor says why). 409 TRADE_RATE_CHANGED when anything differs from the quote.
+         */
+        post: operations["placeDistributorOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/distributor-orders/connections/{connectionId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search a linked distributor's medicines
+         * @description This retailer's live rate, best discount, free goods and stock, and the own medicine each one is. Needs purchase.order.manage.
+         */
+        get: operations["searchDistributorItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/distributor-orders/connections/{connectionId}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say which own medicine a distributor's medicine is, or add it */
+        post: operations["matchDistributorItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/distributor-orders/connections/{connectionId}/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Price an order now
+         * @description Nothing is saved. Send the quoteRef with the order.
+         */
+        post: operations["quoteDistributorOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/distributor-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One order with its lines */
+        get: operations["getDistributorOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/distributor-orders/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a waiting order again */
+        post: operations["sendDistributorOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/distributor-orders/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take an order back and cancel its purchase order
+         * @description Until the distributor confirms it (409 TRADE_ORDER_ACCEPTED). For a refused order it cancels the purchase order.
+         */
+        post: operations["withdrawDistributorOrder"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -14956,7 +15081,7 @@ export interface paths {
         };
         /**
          * Sales orders (page envelope)
-         * @description Orders of every branch of the tenant, newest first. Filters (all optional): status (DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q (order number or customer name, 2+ characters), from / to (order date, inclusive), source (PHONE, WHATSAPP, VISIT, OTHER), incoming=true (only the sources configured as incoming, meno.sales.order.incoming-sources, default PHONE and WHATSAPP: the Retailer orders inbox). Needs sales.order.view.
+         * @description Orders of every branch of the tenant, newest first. Filters (all optional): status (DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q (order number or customer name, 2+ characters), from / to (order date, inclusive), source (PHONE, WHATSAPP, VISIT, OTHER, MENO), incoming=true (only the sources configured as incoming, meno.sales.order.incoming-sources, default PHONE, WHATSAPP and MENO: the Retailer orders inbox). Needs sales.order.view.
          */
         get: operations["list_4"];
         put?: never;
@@ -18789,6 +18914,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trade-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Linked distributors and retailers
+         * @description Needs purchase.order.view; the retailers side also needs trade.connection.manage.
+         */
+        get: operations["listTradeConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trade-connections/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a one-time code for a customer
+         * @description Needs trade.connection.manage. 409 TRADE_CUSTOMER_LINKED when the customer already has an open code or a link.
+         */
+        post: operations["inviteRetailer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trade-connections/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter a distributor's code
+         * @description Needs trade.connection.manage. 422 TRADE_CODE_INVALID, TRADE_OWN_CODE; 409 TRADE_ALREADY_LINKED.
+         */
+        post: operations["joinDistributor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trade-connections/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a link or cancel a code
+         * @description Either side. If-Match = the version. Orders already sent stay with the distributor.
+         */
+        post: operations["endTradeConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trade-connections/{id}/stock-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show a retailer the quantity in stock, or only whether there is any
+         * @description The distributor's side only. If-Match = the version.
+         */
+        put: operations["setTradeStockView"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trade-schemes": {
         parameters: {
             query?: never;
@@ -19034,9 +19259,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** WhatsApp connection */
         get: operations["getWhatsAppConnection"];
-        /** Connect WhatsApp */
         put: operations["connectWhatsApp"];
         post?: never;
         delete?: never;
@@ -19054,7 +19277,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Test the connection */
         post: operations["testWhatsAppConnection"];
         delete?: never;
         options?: never;
@@ -22194,12 +22416,12 @@ export interface components {
             label?: string;
         };
         ComplianceActivity: {
+            action?: string;
             /** Format: date-time */
             at?: string;
-            user?: string;
-            action?: string;
             record?: string;
             summary?: string;
+            user?: string;
         };
         ComplianceActivityList: {
             items?: components["schemas"]["ComplianceActivity"][];
@@ -27288,11 +27510,11 @@ export interface components {
         };
         InvoiceShareRequest: {
             /** Format: uuid */
-            invoiceId?: string;
+            invoiceId: string;
         };
         InvoiceShareResult: {
-            sent?: boolean;
             reason?: string;
+            sent?: boolean;
         };
         InvoiceShareSettings: {
             template?: string;
@@ -27719,12 +27941,12 @@ export interface components {
             text?: string;
         };
         KeyInventory: {
-            tenantKeys?: components["schemas"]["TenantKeyState"];
             rings?: components["schemas"]["KeyRing"][];
             /** Format: int32 */
             rotationDays?: number;
             rotations?: components["schemas"]["VaultRotation"][];
             secrets?: components["schemas"]["SecretState"][];
+            tenantKeys?: components["schemas"]["TenantKeyState"];
         };
         KeyRing: {
             activeKeyId?: string;
@@ -37117,12 +37339,12 @@ export interface components {
             overall?: "OK" | "WARNING" | "CRITICAL" | "NOT_APPLICABLE" | "UNKNOWN";
         };
         TenantKeyState: {
-            enabled?: boolean;
-            shredOnExit?: boolean;
             /** Format: int64 */
             businesses?: number;
             /** Format: int64 */
             destroyed?: number;
+            enabled?: boolean;
+            shredOnExit?: boolean;
         };
         TenantList: {
             items?: components["schemas"]["PlatformTenant"][];
@@ -37231,6 +37453,222 @@ export interface components {
             tokenType?: string;
             user?: components["schemas"]["UserView"];
         };
+        TradeBranchOption: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        TradeCatalogue: {
+            items?: components["schemas"]["TradeCatalogueItem"][];
+            offers?: string[];
+        };
+        /** @description rate null: not on the retailer's price list, so it can't be ordered online. stockQty null: the distributor shows only inStock. Money before GST as decimal text */
+        TradeCatalogueItem: {
+            code?: string;
+            discountName?: string;
+            discountPct?: string;
+            /** Format: uuid */
+            distributorItemId?: string;
+            freeScheme?: string;
+            genericName?: string;
+            gstRate?: string;
+            hsnCode?: string;
+            inStock?: boolean;
+            manufacturer?: string;
+            match?: components["schemas"]["TradeItemMatch"];
+            name?: string;
+            netRate?: string;
+            packLabel?: string;
+            rate?: string;
+            stockQty?: string;
+        };
+        /** @description retailers and branches are empty without trade.connection.manage */
+        TradeConnections: {
+            branches?: components["schemas"]["TradeBranchOption"][];
+            distributors?: components["schemas"]["TradeDistributor"][];
+            /** Format: int32 */
+            inviteDays?: number;
+            retailers?: components["schemas"]["TradeRetailer"][];
+        };
+        /** @description A distributor this business orders from */
+        TradeDistributor: {
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            joinedAt?: string;
+            name?: string;
+            status?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        /** @description The code is shown this once; only its hash is kept */
+        TradeInvite: {
+            code?: string;
+            customerName?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: uuid */
+            id?: string;
+        };
+        TradeInviteRequest: {
+            /** Format: uuid */
+            branchId: string;
+            /** Format: uuid */
+            customerId: string;
+            showStockQty: boolean;
+        };
+        /** @description The retailer's own medicine. matchedBy: BARCODE, NAME, PERSON, ADDED. hsnDiffers / gstDiffers: the two businesses have different codes or rates; the retailer's own are used in its books */
+        TradeItemMatch: {
+            gstDiffers?: boolean;
+            gstRate?: string;
+            hsnCode?: string;
+            hsnDiffers?: boolean;
+            /** Format: uuid */
+            itemId?: string;
+            matchedBy?: string;
+            name?: string;
+        };
+        TradeJoinRequest: {
+            code: string;
+            /** Format: uuid */
+            supplierId: string;
+        };
+        /** @description itemId: your own medicine; leave it out to add the distributor's as a new one (also needs catalog.item.manage) */
+        TradeMatchRequest: {
+            /** Format: uuid */
+            distributorItemId: string;
+            /** Format: uuid */
+            itemId?: string;
+        };
+        TradeOrderDetail: {
+            /** Format: date-time */
+            answeredAt?: string;
+            /** Format: uuid */
+            connectionId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            distributorName?: string;
+            /** Format: date */
+            expectedDate?: string;
+            /** Format: uuid */
+            id?: string;
+            lines?: components["schemas"]["TradeOrderLine"][];
+            notes?: string;
+            /** Format: uuid */
+            purchaseOrderId?: string;
+            purchaseOrderNo?: string;
+            purchaseOrderStatus?: string;
+            reason?: string;
+            salesOrderNo?: string;
+            /** Format: date-time */
+            sentAt?: string;
+            status?: string;
+            total?: string;
+            waitingFor?: string;
+        };
+        TradeOrderLine: {
+            amount?: string;
+            discountPct?: string;
+            distributorCode?: string;
+            distributorItemName?: string;
+            freeQty?: string;
+            gstRate?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            netRate?: string;
+            qty?: string;
+            rate?: string;
+        };
+        TradeOrderLineRequest: {
+            /** Format: uuid */
+            distributorItemId: string;
+            qty: string;
+        };
+        TradeOrderPage: {
+            items?: components["schemas"]["TradeOrderSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        TradeOrderRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            connectionId: string;
+            /** Format: date */
+            expectedDate?: string;
+            lines: components["schemas"]["TradeOrderLineRequest"][];
+            notes?: string;
+            quoteRef: string;
+        };
+        /** @description status: WAITING (not at the distributor yet; waitingFor APPROVAL or DISTRIBUTOR), SENT, ACCEPTED, REFUSED, WITHDRAWN */
+        TradeOrderSummary: {
+            /** Format: date-time */
+            createdAt?: string;
+            distributorName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            purchaseOrderNo?: string;
+            salesOrderNo?: string;
+            status?: string;
+            total?: string;
+            waitingFor?: string;
+        };
+        /** @description The price now. Send quoteRef with the order: if anything changed since, the order is refused */
+        TradeQuote: {
+            lines?: components["schemas"]["TradeQuoteLine"][];
+            offers?: string[];
+            quoteRef?: string;
+            total?: string;
+        };
+        /** @description problem: NO_RATE (not on the price list) or NOT_MATCHED (say which of your medicines it is); null when it can be ordered. shortOfStock: less in stock than asked for */
+        TradeQuoteLine: {
+            amount?: string;
+            freeQty?: string;
+            item?: components["schemas"]["TradeCatalogueItem"];
+            problem?: string;
+            qty?: string;
+            shortOfStock?: boolean;
+        };
+        TradeQuoteRequest: {
+            lines: components["schemas"]["TradeOrderLineRequest"][];
+        };
+        /** @description A retailer this business takes online orders from. status: INVITED, EXPIRED, ACTIVE, ENDED */
+        TradeRetailer: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date-time */
+            codeExpiresAt?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            joinedAt?: string;
+            retailerName?: string;
+            showStockQty?: boolean;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         TradeScheme: {
             active?: boolean;
             discountPct?: string;
@@ -37305,6 +37743,12 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo?: string;
+        };
+        TradeStockViewRequest: {
+            showStockQty: boolean;
+        };
+        TradeWithdrawRequest: {
+            reason: string;
         };
         TrialBalance: {
             /** Format: date */
@@ -37654,30 +38098,30 @@ export interface components {
             usedMessages?: number;
         };
         WhatsAppConnection: {
-            connected?: boolean;
-            enabled?: boolean;
-            phoneNumberId?: string;
-            language?: string;
-            webhookPath?: string;
-            /** Format: date-time */
-            lastOkAt?: string;
-            lastError?: string;
             /** Format: int64 */
             accepted?: number;
+            connected?: boolean;
             /** Format: int64 */
             delivered?: number;
-            /** Format: int64 */
-            read?: number;
+            enabled?: boolean;
             /** Format: int64 */
             failed?: number;
+            language?: string;
+            lastError?: string;
+            /** Format: date-time */
+            lastOkAt?: string;
+            phoneNumberId?: string;
+            /** Format: int64 */
+            read?: number;
+            webhookPath?: string;
         };
         WhatsAppConnectionRequest: {
-            phoneNumberId?: string;
-            language?: string;
-            accessToken?: string;
-            appSecret?: string;
-            verifyToken?: string;
+            accessToken: string;
+            appSecret: string;
             enabled?: boolean;
+            language: string;
+            phoneNumberId: string;
+            verifyToken: string;
         };
         WhatsAppMessage: {
             branch?: string;
@@ -37981,28 +38425,28 @@ export interface components {
             value?: string;
         };
         ZohoConnectionRequest: {
-            organisationId?: string;
-            clientId?: string;
-            clientSecret?: string;
-            refreshToken?: string;
+            clientId: string;
+            clientSecret: string;
             enabled?: boolean;
+            organisationId: string;
+            refreshToken: string;
         };
         ZohoStatus: {
+            clientId?: string;
             connected?: boolean;
             enabled?: boolean;
-            organisationId?: string;
-            clientId?: string;
+            lastError?: string;
             /** Format: date-time */
             lastOkAt?: string;
-            lastError?: string;
+            organisationId?: string;
             /** Format: int64 */
             synced?: number;
         };
         ZohoSyncRequest: {
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: date */
-            to?: string;
+            to: string;
         };
     };
     responses: never;
@@ -38583,22 +39027,23 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ZohoStatus"];
+                    "application/json": string;
+                    "application/xml": string;
                 };
             };
         };
     };
     exportTallyVouchers: {
         parameters: {
-            query?: {
-                from?: string;
-                to?: string;
+            query: {
+                from: string;
+                to: string;
             };
             header?: never;
             path?: never;
@@ -38606,13 +39051,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ZohoStatus"];
+                    "application/json": string;
+                    "application/xml": string;
                 };
             };
         };
@@ -38626,7 +39072,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -38650,7 +39096,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -38674,7 +39120,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -40769,7 +41215,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -40818,7 +41264,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -44721,9 +45167,9 @@ export interface operations {
     };
     getComplianceActivity: {
         parameters: {
-            query?: {
-                from?: string;
-                to?: string;
+            query: {
+                from: string;
+                to: string;
             };
             header?: never;
             path?: never;
@@ -44731,7 +45177,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -44744,9 +45190,9 @@ export interface operations {
     };
     downloadInspectionPack: {
         parameters: {
-            query?: {
-                from?: string;
-                to?: string;
+            query: {
+                from: string;
+                to: string;
             };
             header?: never;
             path?: never;
@@ -44754,13 +45200,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ComplianceActivityList"];
+                    "application/json": string;
+                    "application/zip": string;
                 };
             };
         };
@@ -46665,7 +47112,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -46685,7 +47132,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -46709,7 +47156,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -50684,6 +51131,202 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DispatchCheckDetail"];
+                };
+            };
+        };
+    };
+    listDistributorOrders: {
+        parameters: {
+            query?: {
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOrderPage"];
+                };
+            };
+        };
+    };
+    placeDistributorOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOrderDetail"];
+                };
+            };
+        };
+    };
+    searchDistributorItems: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeCatalogue"];
+                };
+            };
+        };
+    };
+    matchDistributorItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeCatalogueItem"];
+                };
+            };
+        };
+    };
+    quoteDistributorOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeQuote"];
+                };
+            };
+        };
+    };
+    getDistributorOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOrderDetail"];
+                };
+            };
+        };
+    };
+    sendDistributorOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOrderDetail"];
+                };
+            };
+        };
+    };
+    withdrawDistributorOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeWithdrawRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOrderDetail"];
                 };
             };
         };
@@ -81901,6 +82544,124 @@ export interface operations {
             };
         };
     };
+    listTradeConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeConnections"];
+                };
+            };
+        };
+    };
+    inviteRetailer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInvite"];
+                };
+            };
+        };
+    };
+    joinDistributor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeDistributor"];
+                };
+            };
+        };
+    };
+    endTradeConnection: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setTradeStockView: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeStockViewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeRetailer"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: {
@@ -82809,7 +83570,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -82833,7 +83594,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -82853,7 +83614,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
