@@ -53,6 +53,7 @@ export const keys = {
   scheduleX: ["compliance", "schedule-x"] as const,
   paymentGateway: ["integrations", "payment-gateway"] as const,
   controlledStock: (from: string, to: string, schedule: string) => ["compliance", "controlled-stock", from, to, schedule] as const,
+  financeRegisters: (name?: string) => (name ? (["finance-registers", name] as const) : (["finance-registers"] as const)),
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,

@@ -80,7 +80,7 @@ Rules:
 | Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` | `accounting.books.view` |
 | Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` | `accounting.books.view` |
 | Masters | Posting Rules | /finance/posting-rules | B | ACX-17 | Accounts masters |  | `accounting.posting.view` |
-| Masters | TDS / TCS Sections | /finance/tds-sections | B | ACX-06 | Accounts masters |  |  |
+| Masters | TDS / TCS Sections | /finance/tds-sections | B | ACX-06 | Accounts masters |  | `accounting.books.view` |
 | Wholesale | Distributor Orders | /wholesale/distributor-orders | B | MKT-03 |  |  | `purchase.order.view` |
 | Wholesale | Order Processing | /wholesale/orders/processing | W | WHS-02 |  |  | `sales.order.view` |
 | Wholesale | Retailer Orders | /wholesale/retailer-orders | W | WHS-01, WHS-10 |  |  | `sales.order.view` |
@@ -109,9 +109,10 @@ Rules:
 | Finance | Trial Balance | /finance/trial-balance | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
 | Finance | Journal Entries | /finance/journal | B | ACX-01 |  | `G J` | `accounting.journal.view` |
 | Finance | Contra Entries | /finance/contra | B | ACX-01 |  |  | `accounting.journal.view` |
-| Finance | Fixed Assets | /finance/assets | B | ACX-04 |  |  |  |
-| Finance | Loans | /finance/loans | B | ACX-05 |  |  |  |
-| Finance | Bank Reconciliation | /finance/bank-reconciliation | B | ACC-07 |  |  |  |
+| Finance | Fixed Assets | /finance/assets | B | ACX-04 |  |  | `accounting.books.view` |
+| Finance | Loans | /finance/loans | B | ACX-05 |  |  | `accounting.books.view` |
+| Finance | Bank Reconciliation | /finance/bank-reconciliation | B | ACC-07 |  |  | `accounting.books.view` |
+| Finance | Cash-flow Forecast | /finance/cash-forecast | B | ACX-18 |  |  | `accounting.books.view` |
 | Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  | `accounting.books.view` |
 | Finance | Profit & Loss | /finance/profit-and-loss | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
 | Finance | Balance Sheet | /finance/balance-sheet | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |

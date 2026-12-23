@@ -128,6 +128,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assets */
+        get: operations["listFixedAssets"];
+        put?: never;
+        /** Add asset */
+        post: operations["addFixedAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/assets/{id}/depreciation/{fyYear}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book depreciation */
+        post: operations["bookDepreciation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/bank-book": {
         parameters: {
             query?: never;
@@ -676,6 +711,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Loans */
+        get: operations["listLoans"];
+        put?: never;
+        /** Add loan */
+        post: operations["addLoan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/loans/{id}/instalments/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay instalment */
+        post: operations["payLoanInstalment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/opening-balance-check": {
         parameters: {
             query?: never;
@@ -852,6 +922,42 @@ export interface paths {
          * @description Needs accounting.posting.manage. Only a rule that has not started; a started one is history.
          */
         delete: operations["removePostingRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/tax-deductions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deductions */
+        get: operations["listTaxDeductions"];
+        put?: never;
+        /** Post deduction */
+        post: operations["addTaxDeduction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/tax-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sections */
+        get: operations["listTaxSections"];
+        put?: never;
+        /** Add section */
+        post: operations["addTaxSection"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -14090,6 +14196,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/cash-forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Forecast */
+        get: operations["getCashForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/commissions": {
         parameters: {
             query?: never;
@@ -21695,6 +21818,25 @@ export interface components {
             narration?: string;
             type: string;
         };
+        CashForecast: {
+            /** Format: date */
+            asOn?: string;
+            weeks?: components["schemas"]["CashForecastWeek"][];
+            notes?: string[];
+        };
+        CashForecastWeek: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            receipts?: string;
+            chequesIn?: string;
+            payments?: string;
+            chequesOut?: string;
+            expenses?: string;
+            net?: string;
+            running?: string;
+        };
         CashShiftBranch: {
             /** Format: uuid */
             id?: string;
@@ -24840,6 +24982,14 @@ export interface components {
             riderId?: string;
             status: string;
         };
+        DepreciationYear: {
+            /** Format: int32 */
+            fyYear?: number;
+            opening?: string;
+            depreciation?: string;
+            closing?: string;
+            booked?: boolean;
+        };
         DesktopRelease: {
             appVersion?: string;
             channel?: string;
@@ -26305,6 +26455,33 @@ export interface components {
             updatedAt?: string;
             /** Format: int64 */
             version?: number;
+        };
+        FixedAsset: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            assetClass?: string;
+            /** Format: date */
+            purchaseDate?: string;
+            cost?: string;
+            salvage?: string;
+            method?: string;
+            ratePct?: string;
+            bookValue?: string;
+            schedule?: components["schemas"]["DepreciationYear"][];
+        };
+        FixedAssetRequest: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            assetClass?: string;
+            /** Format: date */
+            purchaseDate?: string;
+            cost?: string;
+            salvage?: string;
+            method?: string;
+            ratePct?: string;
+            paidFrom?: string;
         };
         FlagList: {
             items?: components["schemas"]["PlatformFlag"][];
@@ -28789,6 +28966,44 @@ export interface components {
             qtyAfter?: string;
             qtyBefore?: string;
             qtyChange?: string;
+        };
+        Loan: {
+            /** Format: uuid */
+            id?: string;
+            lender?: string;
+            /** Format: date */
+            loanDate?: string;
+            principal?: string;
+            annualRatePct?: string;
+            /** Format: int32 */
+            months?: number;
+            secured?: boolean;
+            outstanding?: string;
+            schedule?: components["schemas"]["LoanInstalment"][];
+        };
+        LoanInstalment: {
+            /** Format: int32 */
+            number?: number;
+            /** Format: date */
+            dueDate?: string;
+            emi?: string;
+            principal?: string;
+            interest?: string;
+            balance?: string;
+            paid?: boolean;
+        };
+        LoanRequest: {
+            /** Format: uuid */
+            id?: string;
+            lender?: string;
+            /** Format: date */
+            loanDate?: string;
+            principal?: string;
+            annualRatePct?: string;
+            /** Format: int32 */
+            months?: number;
+            secured?: boolean;
+            account?: string;
         };
         LocationLine: {
             /** Format: uuid */
@@ -38226,6 +38441,28 @@ export interface components {
         SupportTickets: {
             items?: components["schemas"]["SupportTicket"][];
         };
+        TaxDeduction: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            code?: string;
+            ledgerName?: string;
+            /** Format: date */
+            date?: string;
+            amount?: string;
+            tax?: string;
+        };
+        TaxDeductionRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            sectionId?: string;
+            /** Format: uuid */
+            ledgerId?: string;
+            /** Format: date */
+            date?: string;
+            amount?: string;
+        };
         TaxRate: {
             cess?: string;
             /** Format: uuid */
@@ -38263,6 +38500,28 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        TaxSection: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            code?: string;
+            name?: string;
+            ratePct?: string;
+            threshold?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+        };
+        TaxSectionRequest: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            code?: string;
+            name?: string;
+            ratePct?: string;
+            threshold?: string;
+            /** Format: date */
+            effectiveFrom?: string;
         };
         TeamInvitation: {
             branches?: components["schemas"]["BranchOption"][];
@@ -39623,6 +39882,73 @@ export interface operations {
             };
         };
     };
+    listFixedAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAsset"][];
+                };
+            };
+        };
+    };
+    addFixedAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixedAssetRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAsset"][];
+                };
+            };
+        };
+    };
+    bookDepreciation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fyYear: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAsset"][];
+                };
+            };
+        };
+    };
     getBankBook: {
         parameters: {
             query?: {
@@ -40590,6 +40916,73 @@ export interface operations {
             };
         };
     };
+    listLoans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Loan"][];
+                };
+            };
+        };
+    };
+    addLoan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Loan"][];
+                };
+            };
+        };
+    };
+    payLoanInstalment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Loan"][];
+                };
+            };
+        };
+    };
     getOpeningBalanceCheck: {
         parameters: {
             query?: never;
@@ -40908,6 +41301,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PostingRules"];
+                };
+            };
+        };
+    };
+    listTaxDeductions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxDeduction"][];
+                };
+            };
+        };
+    };
+    addTaxDeduction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxDeductionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxDeduction"][];
+                };
+            };
+        };
+    };
+    listTaxSections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSection"][];
+                };
+            };
+        };
+    };
+    addTaxSection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxSectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSection"][];
                 };
             };
         };
@@ -72103,6 +72584,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getCashForecast: {
+        parameters: {
+            query?: {
+                weeks?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashForecast"];
+                };
             };
         };
     };

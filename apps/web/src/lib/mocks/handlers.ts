@@ -1295,6 +1295,7 @@ const mockMemberships: { plans: Record<string, unknown>[]; members: Record<strin
 const mockComplaints: Record<string, unknown>[] = [];
 const mockFollowUps: Record<string, unknown>[] = [];
 let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined };
+const mockRegisters: Record<string, Record<string, unknown>[]> = { "tax-sections": [], "tax-deductions": [], assets: [], loans: [] };
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -16068,6 +16069,29 @@ export const builtHandlers = [
   http.post(`${API}/payment-gateway/test`, () => HttpResponse.json({ ...mockGateway, lastOkAt: "2026-12-23T10:00:00Z" })),
   http.get(`${API}/compliance/controlled-stock/export`, () => new HttpResponse("Date", { headers: { "Content-Type": "text/csv" } })),
   http.get(`${API}/compliance/controlled-stock`, () => HttpResponse.json({ schedules: ["H1", "X"], truncated: false, items: [{ date: "2026-12-05", branch: "Main", item: "Alpraz 0.5", schedule: "H1", batchNo: "B1", type: "PURCHASE", docNo: "PI-1", inward: "10", balance: "10" }] })),
+  ...["tax-sections", "tax-deductions", "assets", "loans"].flatMap((name) => [
+    http.get(`${API}/accounting/${name}`, withAuth(() => HttpResponse.json(mockRegisters[name]))),
+    http.post(`${API}/accounting/${name}`, withAuth(async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      const section = mockRegisters["tax-sections"]?.find((s) => s.id === body.sectionId);
+      const extra = name === "assets" ? { bookValue: body.cost, schedule: [{ fyYear: 2025, depreciation: "100.00", closing: "900.00", booked: false }] }
+        : name === "loans" ? { outstanding: body.principal, schedule: [{ number: 1, dueDate: body.loanDate, emi: "100.00", interest: "10.00", paid: false }] }
+        : name === "tax-deductions" ? { kind: section?.kind, code: section?.code, ledgerName: "Party", tax: "10.00" } : {};
+      mockRegisters[name]?.push({ ...body, ...extra });
+      return HttpResponse.json(mockRegisters[name]);
+    })),
+  ]),
+  http.post(`${API}/accounting/assets/:id/depreciation/:year`, withAuth(({ params }) => {
+    const asset = mockRegisters.assets?.find((a) => a.id === params.id);
+    (asset?.schedule as { booked: boolean }[] | undefined)?.forEach((y) => (y.booked = true));
+    return HttpResponse.json(mockRegisters.assets);
+  })),
+  http.post(`${API}/accounting/loans/:id/instalments/:number`, withAuth(({ params }) => {
+    const loan = mockRegisters.loans?.find((l) => l.id === params.id);
+    (loan?.schedule as { paid: boolean }[] | undefined)?.forEach((i) => (i.paid = true));
+    return HttpResponse.json(mockRegisters.loans);
+  })),
+  http.get(`${API}/reports/cash-forecast`, withAuth(() => HttpResponse.json({ asOn: "2026-12-23", weeks: [{ from: "2026-12-23", to: "2026-12-29", receipts: "1000.00", chequesIn: "0.00", payments: "400.00", chequesOut: "0.00", expenses: "100.00", net: "500.00", running: "500.00" }], notes: ["Overdue amounts are counted in the first week."] }))),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",
