@@ -11,6 +11,10 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
   const vault = new Vault(join(app.getPath("userData"), "vault"), safeStorage);
   const outbox = new Outbox(vault);
   ipcMain.handle("meno:device-get", () => vault.read());
+  ipcMain.handle("meno:license-save", (_e, value: unknown) =>
+    typeof value === "string" && value.length <= 8192 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? vault.writeSecret("license", value) : false,
+  );
+  ipcMain.handle("meno:license-get", () => vault.readSecret("license"));
   ipcMain.handle("meno:device-public-key", () => outbox.publicKey());
   ipcMain.handle("meno:offline-add", (_e, value: unknown) => outbox.add(value));
   ipcMain.handle("meno:offline-pending", () => outbox.pending());

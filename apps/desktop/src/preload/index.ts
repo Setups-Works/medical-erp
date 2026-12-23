@@ -29,6 +29,11 @@ contextBridge.exposeInMainWorld("meno", {
     pending: (): Promise<{ deviceId: string; key: string; issuedAt: string; payload: string; signature: string }[]> => ipcRenderer.invoke("meno:offline-pending"),
     remove: (key: string): Promise<boolean> => ipcRenderer.invoke("meno:offline-remove", key),
   },
+  /** The signed license certificate (LIC-04), kept for offline use; the web app verifies it. */
+  license: {
+    save: (certificate: string): Promise<boolean> => ipcRenderer.invoke("meno:license-save", certificate),
+    get: (): Promise<string | null> => ipcRenderer.invoke("meno:license-get"),
+  },
   /** Idle lock (SEC-09): the computer sat idle, or its screen was locked. Returns an unsubscribe function. */
   onIdleLock(handler: () => void): () => void {
     const listener = () => handler();

@@ -117,7 +117,7 @@ export function LicenseDetail({ id, plans, canManage }: { id: string; plans: Pla
   const l = detail.data.licence;
   const facts: [string, string][] = [
     ["Plan", `${l.planName}${l.trial ? " (trial)" : ""}`],
-    ["Status", l.status === "ISSUED" ? "Not activated" : l.status === "ACTIVE" ? "Active" : l.status === "SUSPENDED" ? "Suspended" : "Revoked"],
+    ["Status", l.status === "ISSUED" ? "Not activated" : l.status === "ACTIVE" ? "Active" : l.status === "SCHEDULED" ? "Waiting to start" : l.status === "SUSPENDED" ? "Suspended" : "Revoked"],
     ["Runs", `${formatDate(l.startsAt ?? "")} to ${formatDate(l.expiresAt ?? "")}`],
     ["Key ends in", l.keyLast4 ?? ""],
     ["Business", l.tenantName ?? "Not activated yet"],

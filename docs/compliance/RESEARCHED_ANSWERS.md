@@ -814,6 +814,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 - Source: [Meta, template categorization](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-categorization), [RapidXAI guide](https://rapidxai.com/guides/whatsapp-message-templates-and-opt-in/), [Ozonetel guide](https://ozonetel.com/whatsapp-for-marketing/); read as search summaries, not the full pages. Date 2026-12-23. Confidence C. Researched, decided by the AI.
 - Also decided (builder's choices, configuration): stuck after 7 days without a move, one message per business in 24 hours, funnel periods of 30 / 90 / 365 days, the funnel ends at 100 posted bills.
 
+### R-38 build note (License page, BE #1624) — confidence C
+- No outside source can decide MENO's own sales terms, so R-38 is built as configuration and ships OFF: restricted mode, renewal and pro-rata credit. Grace days are per plan; reminder days are configuration. Researched, decided by the AI, 23-12-2026.
 ## Agent commission basis (PTY-28)
 
 - Answer: an agent's or salesman's commission is a contract matter, not a statutory rate, so it follows "Salesman commission basis (WHS-09)" above: net sales before GST (configuration), on bills and returns. Decided: a customer may have their own commission % for their salesman and for their agent, which counts over the master's; agents apply to customers (sales), not suppliers. TDS on a posted voucher stays the RPT-21 setting; PAN is stored for it and deducts nothing by itself.

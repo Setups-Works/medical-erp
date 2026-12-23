@@ -15,8 +15,11 @@ class EntitlementService implements EntitlementGuard {
 
     private final SubscriptionStore store;
 
-    EntitlementService(SubscriptionStore store) {
+    private final LicenseStatusService status;
+
+    EntitlementService(SubscriptionStore store, LicenseStatusService status) {
         this.store = store;
+        this.status = status;
     }
 
     @Override
@@ -26,12 +29,31 @@ class EntitlementService implements EntitlementGuard {
         if (sub == null) {
             return;
         }
-        Integer limit = capacity == Capacity.USERS ? sub.maxUsers() : sub.maxBranches();
+        Integer limit = switch (capacity) {
+            case USERS -> sub.maxUsers();
+            case BRANCHES -> sub.maxBranches();
+            case DEVICES -> sub.maxDevices();
+        };
         if (limit != null && current >= limit) {
-            String what = capacity == Capacity.USERS ? "users" : "branches";
+            String what = capacity.name().toLowerCase(java.util.Locale.ROOT);
             throw new MenoException(HttpStatus.CONFLICT, "SUBSCRIPTION_LIMIT_REACHED",
                     "Your plan allows " + limit + " " + what + ". Contact MENO to move to a bigger plan.")
                     .setProperty("capacity", capacity.name()).setProperty("limit", limit);
         }
+    }
+
+    @Override
+    public void requireWritableOn(java.time.LocalDate madeOn) {
+        status.requireWritableOn(madeOn);
+    }
+
+    @Override
+    public void requireEdition(String edition) {
+        status.requireEdition(edition);
+    }
+
+    @Override
+    public void requireFeature(String feature) {
+        status.requireFeature(feature);
     }
 }

@@ -49,7 +49,12 @@ export function useLinkThisDevice() {
 export const useThisDeviceStatus = (id: string | undefined) =>
   useQuery({
     queryKey: keys.thisDeviceStatus(id ?? ""),
-    queryFn: () => api.get("/api/v1/sync/devices/{id}/status", { params: { id: id ?? "" } }),
+    queryFn: async () => {
+      const status = await api.get("/api/v1/sync/devices/{id}/status", { params: { id: id ?? "" } });
+      // LIC-04: each sync brings a fresh certificate for offline use.
+      if (status.licenseCertificate) await deviceBridge()?.license?.save(status.licenseCertificate);
+      return status;
+    },
     enabled: Boolean(id),
     refetchInterval: 60_000,
   });

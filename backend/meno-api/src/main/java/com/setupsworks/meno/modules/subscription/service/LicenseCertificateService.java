@@ -1,5 +1,14 @@
 package com.setupsworks.meno.modules.subscription.service;
 
+import java.util.Optional;
+
+import com.setupsworks.meno.modules.subscription.api.LicenseCertificates;
+import com.setupsworks.meno.modules.subscription.repository.LicenseStore;
+import com.setupsworks.meno.modules.subscription.repository.SubscriptionStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
@@ -25,7 +34,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /** LIC-04: the plan as a signed statement (EdDSA JWS), good for seven days. The private key is a deployment secret. */
 @Service
-public class LicenseCertificateService {
+public class LicenseCertificateService implements LicenseCertificates {
+
+    private static final Logger log = LoggerFactory.getLogger(LicenseCertificateService.class);
 
     private static final Duration LIFETIME = Duration.ofDays(7);
     private static final Base64.Encoder URL = Base64.getUrlEncoder().withoutPadding();
@@ -34,43 +45,66 @@ public class LicenseCertificateService {
     public record Certificate(String certificate, Instant expiresAt) {
     }
 
-    private final LicenseActivationService licenses;
+    private final SubscriptionStore subscriptions;
+    private final LicenseStore licenses;
+    private final TransactionTemplate tx;
     private final String signingKey;
     private final String kid;
     private final Clock clock;
 
-    LicenseCertificateService(LicenseActivationService licenses,
+    LicenseCertificateService(SubscriptionStore subscriptions, LicenseStore licenses,
+            PlatformTransactionManager transactions,
             @Value("${meno.subscription.license.signing-key:}") String signingKey,
             @Value("${meno.subscription.license.signing-kid:}") String kid, Clock clock) {
+        this.subscriptions = subscriptions;
         this.licenses = licenses;
+        this.tx = new TransactionTemplate(transactions);
         this.signingKey = signingKey.trim();
         this.kid = kid.trim();
         this.clock = clock;
     }
 
-    /** Needs subscription.license.view (checked by the state read). */
+    /** For any signed-in person: counter staff need it too, to show the plan while offline. */
     public Certificate issue() {
-        var state = licenses.current();
         if (signingKey.isEmpty() || kid.isEmpty()) {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "SUBSCRIPTION_CERTIFICATE_NOT_CONFIGURED",
                     "License certificates are not set up on this server.");
         }
-        if (state.plan() == null) {
-            throw new MenoException(HttpStatus.CONFLICT, "SUBSCRIPTION_NO_PLAN", "This business has no plan yet.");
+        return build(TenantContext.requireTenantId()).orElseThrow(() -> new MenoException(HttpStatus.CONFLICT,
+                "SUBSCRIPTION_NO_PLAN", "This business has no plan yet."));
+    }
+
+    @Override
+    public Optional<String> forTenant(UUID tenantId) {
+        if (signingKey.isEmpty() || kid.isEmpty()) {
+            return Optional.empty();
         }
-        UUID tenantId = TenantContext.requireTenantId();
-        Instant now = clock.instant();
-        Instant expires = now.plus(LIFETIME);
-        var limits = state.limits();
-        String payload = "{\"sub\":" + text(tenantId.toString()) + ",\"plan\":" + text(state.plan().code())
-                + ",\"edition\":" + text(state.plan().edition()) + ",\"maxUsers\":" + limits.maxUsers()
-                + ",\"maxBranches\":" + limits.maxBranches() + ",\"maxDevices\":" + limits.maxDevices()
-                + ",\"maxInvoicesPerMonth\":" + limits.maxInvoicesPerMonth() + ",\"features\":["
-                + state.features().stream().map(LicenseCertificateService::text).collect(Collectors.joining(","))
-                + "],\"validFrom\":" + date(state.validFrom()) + ",\"validUntil\":" + date(state.validUntil())
-                + ",\"graceDays\":" + state.graceDays() + ",\"iat\":" + now.getEpochSecond() + ",\"exp\":"
-                + expires.getEpochSecond() + "}";
-        return new Certificate(sign(payload, kid, privateKey()), expires);
+        try {
+            return build(tenantId).map(Certificate::certificate);
+        } catch (RuntimeException e) {
+            log.warn("Couldn't sign a license certificate", e);
+            return Optional.empty();
+        }
+    }
+
+    private Optional<Certificate> build(UUID tenantId) {
+        return TenantContext.callAsSystem(() -> tx.execute(s -> subscriptions.find(tenantId).map(sub -> {
+            Instant now = clock.instant();
+            Instant expires = now.plus(LIFETIME);
+            String licenseId = licenses.findLive(tenantId).map(l -> l.id().toString()).orElse(null);
+            String payload = "{\"sub\":" + text(tenantId.toString()) + ",\"tid\":" + text(tenantId.toString())
+                    + ",\"lic\":" + (licenseId == null ? "null" : text(licenseId))
+                    + ",\"plan\":" + text(sub.planCode()) + ",\"edition\":" + text(sub.edition())
+                    + ",\"maxUsers\":" + sub.maxUsers() + ",\"maxBranches\":" + sub.maxBranches()
+                    + ",\"maxDevices\":" + sub.maxDevices() + ",\"maxInvoicesPerMonth\":" + sub.maxInvoicesPerMonth()
+                    + ",\"features\":[" + sub.features().stream().map(LicenseCertificateService::text)
+                            .collect(Collectors.joining(","))
+                    + "],\"validFrom\":" + date(sub.startsOn()) + ",\"validUntil\":" + date(sub.endsOn())
+                    + ",\"graceUntil\":" + date(sub.endsOn().plusDays(sub.graceDays()))
+                    + ",\"graceDays\":" + sub.graceDays() + ",\"iat\":" + now.getEpochSecond() + ",\"exp\":"
+                    + expires.getEpochSecond() + "}";
+            return new Certificate(sign(payload, kid, privateKey()), expires);
+        })));
     }
 
     private PrivateKey privateKey() {

@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.setupsworks.meno.modules.auth.service.AuthService;
 import com.setupsworks.meno.modules.auth.service.AuthService.AuthResult;
 import com.setupsworks.meno.modules.auth.service.AuthService.ClientInfo;
+import com.setupsworks.meno.modules.subscription.api.LicenseCertificates;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -26,8 +27,11 @@ class SessionResponses {
 
     private final AuthService authService;
 
-    SessionResponses(AuthService authService) {
+    private final LicenseCertificates certificates;
+
+    SessionResponses(AuthService authService, LicenseCertificates certificates) {
         this.authService = authService;
+        this.certificates = certificates;
     }
 
     ResponseEntity<TokenResponse> withRefreshCookie(AuthResult result, HttpStatus status) {
@@ -35,7 +39,8 @@ class SessionResponses {
         TokenResponse body = new TokenResponse(result.accessToken().value(), "Bearer",
                 result.accessToken().expiresInSeconds(),
                 new UserView(account.userId(), account.tenantId(), account.email(), account.fullName(),
-                        account.roles()));
+                        account.roles()),
+                certificates.forTenant(account.tenantId()).orElse(null));
         return ResponseEntity.status(status)
                 .header(HttpHeaders.SET_COOKIE,
                         refreshCookie(result.refreshToken(), authService.refreshTokenTtl()).toString())
@@ -68,6 +73,7 @@ class SessionResponses {
     record UserView(UUID id, UUID tenantId, String email, String fullName, Set<String> roles) {
     }
 
-    record TokenResponse(String accessToken, String tokenType, long expiresIn, UserView user) {
+    record TokenResponse(String accessToken, String tokenType, long expiresIn, UserView user,
+            String licenseCertificate) {
     }
 }

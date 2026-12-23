@@ -1,5 +1,7 @@
 package com.setupsworks.meno.modules.subscription.service;
 
+import java.util.List;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -9,5 +11,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties("meno.subscription.license")
 public record LicenseProperties(@DefaultValue("5") int maxAttempts, @DefaultValue("15") int windowMinutes,
-        @DefaultValue("false") boolean renewalEnabled) {
+        @DefaultValue("false") boolean renewalEnabled, @DefaultValue("false") boolean proRataCreditEnabled,
+        @DefaultValue({ "30", "15", "7", "1" }) List<Integer> reminderDays) {
+
+    /** A license counts as expiring this many days before its end: the earliest reminder. */
+    public int expiringDays() {
+        return reminderDays.stream().mapToInt(Integer::intValue).max().orElse(0);
+    }
 }

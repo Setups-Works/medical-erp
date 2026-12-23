@@ -50,3 +50,7 @@ export const meterInfo = (key: string | undefined) => METER_LABEL[key ?? ""] ?? 
 /** How full a bar is, 0 to 100; no limit shows an empty bar. */
 export const meterPercent = (used: number | undefined, limit: number | null | undefined) =>
   limit == null || limit <= 0 ? (used ? 100 : 0) : Math.min(100, Math.round(((used ?? 0) / limit) * 100));
+
+const HISTORY_STATUS: Record<string, string> = { ACTIVE: "In use", SCHEDULED: "Waiting to start", SUSPENDED: "Suspended", REVOKED: "Ended" };
+
+export const historyStatusLabel = (status?: string) => HISTORY_STATUS[status ?? ""] ?? status ?? "";

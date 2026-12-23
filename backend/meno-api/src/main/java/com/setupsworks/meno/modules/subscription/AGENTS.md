@@ -80,3 +80,12 @@ The catalogue also carries `usage` (users, branches, devices, bills this month f
 - `meno.subscription.enforcement.enabled` (default **off**): after grace, POSTs under `blocked-paths` answer `SUBSCRIPTION_LICENSE_EXPIRED`; retail plans are refused `wholesale-paths`.
 - `meno.subscription.license.renewal-enabled` (default **off**): a second key replaces the live license at once; no stacking or pro-rata.
 - `GET /api/v1/license/certificate`: EdDSA JWS, 7 days; needs `signing-key` and `signing-kid`. Still open: include it at login and sync, verify it in web and desktop (LIC-04); device and bills-a-month caps (LIC-05).
+
+## License page completion (BE #1624 / FE #1625)
+This section replaces the "still open" notes above.
+- Owns also `license_event`. API: `EntitlementGuard` (capacity USERS / BRANCHES / DEVICES, `requireWritableOn`, `requireEdition`, `requireFeature`) and `LicenseCertificates.forTenant`. Allowed to be used by `auth`, `sync`, `sales`, `identity`, `tenancy`.
+- Codes: SUBSCRIPTION_LIMIT_REACHED (409), SUBSCRIPTION_LICENSE_EXPIRED / _EDITION / _FEATURE (403). These are the FEATURES.md `license_*` codes in the module's naming.
+- Restricted mode (`meno.subscription.enforcement.*`, default off): `blocked-paths` minus `allowed-paths`; offline bills dated up to the last grace day still sync, later ones are quarantined. It is a deployment switch, not a tenant setting: a business must not switch its own license off.
+- Certificate: returned by login / refresh, activation and state, device status, and `GET /license/certificate` (any signed-in person). Signing key and `kid` are secrets; public keys are bundled in `apps/web/src/lib/licensePublicKeys.json` (`{"kid":"base64 SPKI"}`), which the desktop app ships with the web build. Rotate: add the new public key, release the apps, then change the server's key and kid.
+- Renewal (`renewal-enabled`, default off): same plan starts the day after the old end; another plan starts on the key's date; a later start waits as `SCHEDULED` (one per business) until `LicenseRenewalJob` or a license read promotes it. Suspended licenses can't be renewed around. `pro-rata-credit-enabled` (default off) records `license.prorata_credit` on an immediate upgrade; MENO staff apply it on the invoice.
+- Reminders and the expiring window come from `reminder-days`.

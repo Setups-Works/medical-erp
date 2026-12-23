@@ -126,6 +126,18 @@ meno:
       # Activation tries per business in the window (LIC-03: 5 tries in 15 minutes).
       max-attempts: ${MENO_LICENSE_MAX_ATTEMPTS:5}
       window-minutes: ${MENO_LICENSE_WINDOW_MINUTES:15}
+      # LIC-04: Ed25519 private key (base64 PKCS8, a secret) and its key id. Rotate by adding the new public key to
+      # apps/web/src/lib/licensePublicKeys.json, releasing the apps, then changing these two.
+      signing-key: ${MENO_LICENSE_SIGNING_KEY:}
+      signing-kid: ${MENO_LICENSE_SIGNING_KID:}
+      # LIC-06: days before the end at which the owner is reminded; the largest is when it counts as expiring.
+      reminder-days: ${MENO_LICENSE_REMINDER_DAYS:30,15,7,1}
+      # LIC-10 (R-38, unconfirmed, so off): a second key renews or upgrades; pro-rata credit is recorded on upgrade.
+      renewal-enabled: ${MENO_LICENSE_RENEWAL_ENABLED:false}
+      pro-rata-credit-enabled: ${MENO_LICENSE_PRORATA_ENABLED:false}
+    # LIC-05 / LIC-06 (R-38, unconfirmed, so off): refuse new records after the grace days.
+    enforcement:
+      enabled: ${MENO_LICENSE_ENFORCEMENT_ENABLED:false}
   payment:
     vault:
       # Keys that encrypt the business's bank account numbers (ADM-02). Same format as the compliance vault

@@ -214,3 +214,6 @@ Built: `/reports/payment-behaviour` (RPT-19) and `/reports/reorder` (PUR-11), wi
 ## License console page (Hub #1558 / #1559)
 
 Built: `/platform/licenses` (LIC-02 issue, LIC-08 list, detail and changes). Staff need `MENO_LICENSE_KEY_PEPPER` set on the server to issue keys. LIC-11 sale invoices built (billing details must be entered before the first invoice; the CA confirms SAC and rate, R-36). The business-side view is ADM-10, not built. Tests are written but were not run before merge.
+
+## License page completion (Hub #1624 / #1625)
+LIC-04, 05, 06, 09, 10 built. Restricted mode, renewal and pro-rata ship off (R-38). Not run locally: backend tests, web tests, Playwright (owner instruction). Production needs a signing key pair before certificates are issued.

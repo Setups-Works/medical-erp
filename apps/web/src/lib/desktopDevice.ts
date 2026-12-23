@@ -4,6 +4,8 @@ export type SignedBill = { deviceId: string; key: string; issuedAt: string; payl
 export type DeviceBridge = {
   device: { get(): Promise<DeviceRecord | null>; set(record: DeviceRecord): Promise<boolean>; wipe(): Promise<boolean>; publicKey?(): Promise<string | null> };
   offline?: { add(bill: { key: string; payload: string }): Promise<boolean>; pending(): Promise<SignedBill[]>; remove(key: string): Promise<boolean> };
+  /** LIC-04: the last signed license certificate, kept for offline use. */
+  license?: { save(certificate: string): Promise<boolean>; get(): Promise<string | null> };
   onIdleLock(handler: () => void): () => void;
 };
 

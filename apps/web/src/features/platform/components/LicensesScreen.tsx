@@ -16,6 +16,7 @@ const STATUSES = [
   { value: ALL, label: "Any status" },
   { value: "ISSUED", label: "Not activated" },
   { value: "ACTIVE", label: "Active" },
+  { value: "SCHEDULED", label: "Waiting to start" },
   { value: "SUSPENDED", label: "Suspended" },
   { value: "REVOKED", label: "Revoked" },
 ];

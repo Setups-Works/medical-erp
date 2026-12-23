@@ -22607,7 +22607,7 @@ paths:
         required: false
         schema:
           type: string
-          pattern: ISSUED|ACTIVE|SUSPENDED|REVOKED
+          pattern: ISSUED|SCHEDULED|ACTIVE|SUSPENDED|REVOKED
       - in: query
         name: planId
         required: false
@@ -53924,6 +53924,8 @@ components:
     DeviceStatus:
       type: object
       properties:
+        licenseCertificate:
+          type: string
         active:
           type: boolean
         id:
@@ -60668,6 +60670,8 @@ components:
     LicenseHistoryEntry:
       type: object
       properties:
+        proRataCredit:
+          type: number
         planName:
           type: string
         edition:
@@ -60821,6 +60825,8 @@ components:
     LicenseState:
       type: object
       properties:
+        certificate:
+          type: string
         activated:
           type: boolean
         activatedAt:
@@ -77909,6 +77915,8 @@ components:
     TokenResponse:
       type: object
       properties:
+        licenseCertificate:
+          type: string
         accessToken:
           type: string
         expiresIn:
