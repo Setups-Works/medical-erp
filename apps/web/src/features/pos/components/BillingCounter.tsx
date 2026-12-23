@@ -2,16 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import type { PosItem, PosOptions } from "@meno/api-client";
 import type { PosLineColumn } from "@meno/validation";
 import { isApiError } from "@meno/api-client";
 import { Button, Callout, Input, Kbd } from "@meno/ui";
 import { toast } from "sonner";
+import { pointsUsed } from "@/features/crm/benefits";
+import { PosBenefits, type AppliedBenefit } from "@/features/crm/components/PosBenefits";
 import { customerName } from "@/features/sales/heldUtils";
 import { PRINT_PERMISSION } from "@/features/sales/printUtils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
+import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { billBody, canSellLoose, holdRequest, recallNotes, repeatLine, validPct, type CartLine } from "../cart";
 import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePostBill } from "../queries";
@@ -52,6 +56,8 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const [current, setCurrent] = useState("");
   const [discount, setDiscount] = useState("");
   const [customer, setCustomer] = useState<BillCustomer>(WALK_IN);
+  // A member discount or points put on this bill (CRM-08, PTY-08); any change to the bill takes the points off again.
+  const [benefit, setBenefit] = useState<AppliedBenefit | null>(null);
   // A prescription picked here (F4) or on the prescription screen (POS-06): the server checks it covers what is billed.
   const [prescriptionId, setPrescriptionId] = useState(params.get("prescription") ?? "");
   const [walkIn, setWalkIn] = useState<WalkInDetails>(NO_WALK_IN);
@@ -63,6 +69,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const key = useIdempotencyKey();
   const holdKey = useIdempotencyKey();
   const post = usePostBill();
+  const queryClient = useQueryClient();
   const hold = useHoldBill();
 
   // POS-16: the out-of-stock medicine whose substitutes are being looked at.
@@ -98,7 +105,13 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     holdKey.reset();
     post.reset();
   };
+  const dropPoints = () => {
+    if (!benefit?.points) return;
+    setDiscount(benefit.memberPct);
+    setBenefit(null);
+  };
   const change = (next: CartLine[]) => {
+    dropPoints();
     setLines(next);
     edited();
   };
@@ -112,6 +125,10 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     if (line && /^\d+$/.test(line.qty)) update(line.key, { qty: String(Math.max(1, Number(line.qty) + by)) });
   };
   const chooseCustomer = (next: BillCustomer) => {
+    if (benefit) {
+      setDiscount("");
+      setBenefit(null);
+    }
     setCustomer(next);
     edited();
   };
@@ -123,6 +140,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     change([]);
     setCurrent("");
     setDiscount("");
+    setBenefit(null);
     setCustomer(WALK_IN);
     setPrescriptionId("");
     setTender(blankTender);
@@ -137,6 +155,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     try {
       const bill = await post.mutateAsync({ body: request, key: billKey });
       setSaved({ bill, customer: customerName(customer.name), lineCount: lines.length });
+      if (benefit?.points && customer.id && total) void redeemPoints(benefit.points, customer.id, total);
       clear();
       setLayer(null);
     } catch (error) {
@@ -144,7 +163,19 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
       clear();
       setLayer(null);
       toast.success("Saved on this computer. It will be sent and numbered when the connection returns.");
+      if (benefit?.points) toast.warning("Take the used points off on the loyalty transactions page once you are online.");
       focusSearch();
+    }
+  };
+  /** After the bill is saved; a failure never undoes the bill. */
+  const redeemPoints = async (used: NonNullable<AppliedBenefit["points"]>, partyId: string, after: string) => {
+    const points = pointsUsed(used.offered, used.minimum, used.value, used.before, after);
+    if (points === 0) return;
+    try {
+      await api.post("/api/v1/crm/loyalty-entries", { body: { id: used.id, partyId, type: "REDEEM", points } });
+      await queryClient.invalidateQueries({ queryKey: ["crm"] });
+    } catch (error) {
+      toast.error(problemMessage(error, `The bill is saved but ${points} points weren't taken off. Do it on the loyalty transactions page.`));
     }
   };
   const saveNow = () => {
@@ -360,11 +391,22 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
                 className="ml-auto h-8 w-20 px-2 text-right tabular-nums"
                 aria-invalid={!validPct(discount)}
                 value={discount}
-                onChange={(e) => { setDiscount(e.target.value.trim()); edited(); }}
+                onChange={(e) => { setDiscount(e.target.value.trim()); setBenefit(null); edited(); }}
                 onKeyDown={(e) => { if (e.key === "Enter") focusSearch(); }}
                 data-testid="pos-bill-discount"
               />
             </div>
+            <PosBenefits
+              partyId={customer.id}
+              discount={discount}
+              total={total}
+              applied={benefit}
+              onApply={(next) => {
+                setBenefit(next);
+                setDiscount(next.pct);
+                edited();
+              }}
+            />
             {!validPct(discount) && <p role="alert" className="text-[12px] text-critical">Enter 0 to 100, up to 2 decimals.</p>}
             <PosTotals totals={lines.length > 0 ? quote.data?.totals : undefined} lineCount={lines.length} />
           </div>

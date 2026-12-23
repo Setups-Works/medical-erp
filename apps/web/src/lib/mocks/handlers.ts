@@ -15625,6 +15625,7 @@ export const builtHandlers = [
     mockComplaints.push({ ...((await request.json()) as Record<string, unknown>), number: mockComplaints.length + 1, typeLabel: "Damaged", version: 0 });
     return HttpResponse.json({ items: mockComplaints, types: [] });
   }),
+  http.get(`${API}/crm/customers/:id/benefits`, () => HttpResponse.json({ planName: "Gold", discountPercent: "5", freeDelivery: true, loyaltyEnabled: true, points: 100, pointValue: "0.50", minRedeemPoints: 10 })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

@@ -26,7 +26,7 @@ export function MembershipsScreen() {
   const plans = book.data?.plans ?? [];
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="CRM" title="Memberships" description="The fee is recorded here only. It is not posted to the books, and billing does not yet apply the discount." />
+      <PageHeader eyebrow="CRM" title="Memberships" description="The counter offers the member discount. The fee is recorded here only: enter the receipt in the cash book." />
       {book.isError && <Callout tone="critical">{problemMessage(book.error, "Couldn't load the memberships.")}</Callout>}
       {cancel.isError && <Callout tone="critical">{problemMessage(cancel.error, "Couldn't cancel the membership.")}</Callout>}
       {manage && <PlanForm />}

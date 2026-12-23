@@ -3713,6 +3713,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/customers/{partyId}/benefits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the counter may give a customer */
+        get: operations["getCustomerBenefits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/dashboard": {
         parameters: {
             query?: never;
@@ -22072,6 +22089,17 @@ export interface components {
             locked?: boolean;
             recordId?: string;
             target?: string;
+        };
+        CustomerBenefits: {
+            planName?: string;
+            discountPercent?: string;
+            freeDelivery?: boolean;
+            loyaltyEnabled?: boolean;
+            /** Format: int64 */
+            points?: number;
+            pointValue?: string;
+            /** Format: int32 */
+            minRedeemPoints?: number;
         };
         CustomerBounces: {
             /** Format: int32 */
@@ -45020,6 +45048,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComplaintBook"];
+                };
+            };
+        };
+    };
+    getCustomerBenefits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerBenefits"];
                 };
             };
         };
