@@ -184,7 +184,7 @@ The sidebar menu is defined in `docs/design/NAVIGATION.md` (Dashboard + 10 group
 
 - Shell: `app/(app)/layout.tsx` → `RequireSession` + `components/layout/AppShell` (`ShellFrame` = `Sidebar` + `TopBar`; `BranchPicker` asks for the branch after sign-in when there is more than one (browser-only choice, `stores/activeBranch`), `TopBarStatus` its edition and the unread count, and `UserMenu` sits at the sidebar foot, or in the top bar on a phone). MENO staff pages (`app/platform/(staff)`) use the same `ShellFrame` with `PLATFORM_ITEMS` and a staff account menu. Every signed-in workspace page goes under `app/(app)/`; onboarding keeps its own frame.
 - Sidebar prefs (rail / open, open groups) live in `stores/sidebar.ts` (localStorage). ≥ 1280 px the panel pushes the page; narrower it covers it; < 768 px it opens from the top bar.
-- Edition filtering is ready (`CompanyEdition`) but shows both editions until `company.edition` ships (PLT-02).
+- Edition: `features/edition/queries.ts` reads `GET /api/v1/me/edition`; the sidebar, command search and `G` keys show only that edition's pages (use `useNavItems()`, not `NAV_ITEMS`, for anything the person picks a page from). MENO staff pages show everything.
 - `G` go-to keys come from the Shortcut column (`hooks/useGoToShortcuts.ts`); the rest of the registry is NAV-04.
 
 ## Feature ownership

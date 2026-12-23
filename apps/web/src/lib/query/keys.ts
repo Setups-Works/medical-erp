@@ -673,6 +673,7 @@ export const keys = {
   shortcuts: ["shortcuts"] as const,
   // the language a person sees MENO in (tenancy /api/v1/me/language, PLT-18)
   myLanguage: ["my-language"] as const,
+  myEdition: ["my-edition"] as const,
   purchase: {
     // purchase invoice entry (/purchase/invoices/new)
     all: ["purchase"] as const,

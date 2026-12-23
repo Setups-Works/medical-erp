@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { NAV_ITEMS } from "@/config/nav.generated";
 import { buildMenu, locate, type NavGroup, type NavItemSpec } from "@/config/nav";
+import { useCompanyEdition, useMyEdition } from "@/features/edition/queries";
 import { CommandPalette } from "@/features/search/components/CommandPalette";
 import { ShortcutSheet } from "@/features/shortcuts/components/ShortcutSheet";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
@@ -49,8 +50,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useGlobalShortcuts();
   useApplyMyShortcuts();
   const permissions = usePermissions();
-  // Edition is unknown until company.edition ships (PLT-02): both editions show.
-  const menu = useMemo(() => buildMenu(null, permissions.has), [permissions]);
+  const edition = useCompanyEdition();
+  // Until the edition is known no page shows, the same as while permissions load: a retailer never sees wholesale pages flash by.
+  const waiting = useMyEdition().isPending;
+  const menu = useMemo(() => (waiting ? [] : buildMenu(edition, permissions.has)), [waiting, edition, permissions]);
   return (
     <ShellFrame menu={menu} items={NAV_ITEMS} home="/dashboard/" label="Main" status={<TopBarStatus />} account={(row) => <UserMenu row={row} />}>
       {children}

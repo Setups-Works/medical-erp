@@ -81,6 +81,7 @@ public class OnboardingService implements OnboardingSteps {
     private final TenantSettingsService tenantSettings;
     private final Clock clock;
     private final CompanyRules companyRules;
+    private final EditionService editions;
     private final com.setupsworks.meno.modules.subscription.api.EntitlementGuard entitlements;
 
     OnboardingService(TenantRepository tenants, CompanyRepository companies, LicenceRepository licences,
@@ -90,10 +91,11 @@ public class OnboardingService implements OnboardingSteps {
             SettingDefinitionRepository settingDefinitions, OnboardingStepRepository steps,
             TenantService tenantService, List<GoLiveCheck> goLiveChecks, ApplicationEventPublisher events,
             OnboardingProperties properties, AuditRecorder audit, TenantSettingsService tenantSettings,
-            Clock clock, CompanyRules companyRules,
+            Clock clock, CompanyRules companyRules, EditionService editions,
             com.setupsworks.meno.modules.subscription.api.EntitlementGuard entitlements) {
         this.entitlements = entitlements;
         this.companyRules = companyRules;
+        this.editions = editions;
         this.audit = audit;
         this.tenantSettings = tenantSettings;
         this.tenants = tenants;
@@ -227,6 +229,13 @@ public class OnboardingService implements OnboardingSteps {
         tenant.updateBusinessProfile(profile, clock.instant());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BUSINESS, tenant.getId(),
                 "Saved the business profile").before(before).after(tenant.businessProfile()));
+        if (!java.util.Objects.equals(before.businessType(), profile.businessType())) {
+            // The type was changed after the company step: the main firm's edition (menus, landing page) follows it.
+            companies.findFirstByTenantIdAndPrimaryTrue(tenant.getId()).ifPresent(c -> {
+                c.setEdition(editions.forBusinessType(profile.businessType()));
+                c.touched(TenantContext.userId().orElse(null), clock.instant());
+            });
+        }
         mark(tenant.getId(), "BUSINESS", DONE);
         return tenant.businessProfile();
     }
@@ -247,6 +256,9 @@ public class OnboardingService implements OnboardingSteps {
         Optional<Company> found = companies.findFirstByTenantIdAndPrimaryTrue(tenant.getId());
         Company.Details before = found.map(Company::details).orElse(null);
         Company company = found.orElseGet(() -> Company.primary(tenant.getId(), by, now));
+        if (found.isEmpty()) {
+            company.setEdition(editions.forBusinessType(tenant.getBusinessType()));
+        }
         company.update(d);
         company.touched(by, now);
         companies.save(company);
