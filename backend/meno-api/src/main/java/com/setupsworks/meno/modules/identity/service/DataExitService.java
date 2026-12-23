@@ -219,6 +219,26 @@ public class DataExitService {
         if (!"REQUESTED".equals(exit.status())) {
             throw open(tenantId, id);
         }
+        Zip zip = buildZip();
+        byte[] bytes = zip.bytes();
+        Instant now = clock.instant();
+        String name = "meno-full-export-" + now.atOffset(ZoneOffset.UTC).toLocalDate() + ".zip";
+        int taken = zip.files();
+        long takenRows = zip.rows();
+        tx.executeWithoutResult(s -> {
+            if (!store.saveExport(tenantId, id, bytes, name, taken, takenRows, TenantContext.userId().orElseThrow(), now)) {
+                throw open(tenantId, id);
+            }
+            audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.TENANT_EXIT, id.toString(), "Took the full export (" + taken + " files, " + takenRows + " rows)"));
+        });
+        return view(store.find(tenantId, id).orElseThrow());
+    }
+
+    private record Zip(byte[] bytes, int files, long rows) {
+    }
+
+    /** Every export source the person may see, as one ZIP with a manifest. */
+    private Zip buildZip() {
         ByteArrayOutputStream zipBytes = new ByteArrayOutputStream();
         StringBuilder manifest = new StringBuilder("file,source,group,rows,status\n");
         long rows = 0;
@@ -248,18 +268,18 @@ public class DataExitService {
         } catch (IOException e) {
             throw new MenoException(HttpStatus.INTERNAL_SERVER_ERROR, "DATA_EXIT_EXPORT_FAILED", "Couldn’t build the export. Try again.");
         }
-        byte[] bytes = zipBytes.toByteArray();
-        Instant now = clock.instant();
-        String name = "meno-full-export-" + now.atOffset(ZoneOffset.UTC).toLocalDate() + ".zip";
-        int taken = files;
-        long takenRows = rows;
-        tx.executeWithoutResult(s -> {
-            if (!store.saveExport(tenantId, id, bytes, name, taken, takenRows, TenantContext.userId().orElseThrow(), now)) {
-                throw open(tenantId, id);
-            }
-            audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.TENANT_EXIT, id.toString(), "Took the full export (" + taken + " files, " + takenRows + " rows)"));
-        });
-        return view(store.find(tenantId, id).orElseThrow());
+        return new Zip(zipBytes.toByteArray(), files, rows);
+    }
+
+    /** PLT-17 / ADM-07 / ADM-08: the same full copy at any time, without asking to leave. Nothing is stored. */
+    public Download fullExport() {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        Zip zip = buildZip();
+        tx.executeWithoutResult(s -> audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.TENANT_EXIT, tenantId.toString(),
+                "Downloaded all data (" + zip.files() + " files, " + zip.rows() + " rows)")));
+        String name = "meno-full-export-" + clock.instant().atOffset(ZoneOffset.UTC).toLocalDate() + ".zip";
+        return new Download(name, "application/zip", zip.bytes());
     }
 
     private static String csv(String... cells) {

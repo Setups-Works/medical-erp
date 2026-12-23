@@ -76,6 +76,12 @@ class DataResidencyController {
         return file(service.downloadExport(id));
     }
 
+    @Operation(operationId = "downloadFullExport", summary = "Download everything the business holds (ZIP)", description = "Needs data.exit.manage.")
+    @GetMapping(path = "/full-export", produces = MediaType.ALL_VALUE)
+    ResponseEntity<byte[]> fullExport() {
+        return file(service.fullExport());
+    }
+
     @Operation(operationId = "completeExit", summary = "Erase the data and issue the deletion certificate", description = "Needs data.exit.manage, the full export, the end of the cooling-off period and the business name typed in.")
     @PostMapping(path = "/exit/{id}/complete", consumes = MediaType.APPLICATION_JSON_VALUE)
     Certificate complete(@PathVariable UUID id, @Valid @RequestBody ExitCompleteJson body) {

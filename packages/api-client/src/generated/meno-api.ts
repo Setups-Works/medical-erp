@@ -4709,6 +4709,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data-residency/full-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download everything the business holds (ZIP)
+         * @description Needs data.exit.manage.
+         */
+        get: operations["downloadFullExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-challans": {
         parameters: {
             query?: never;
@@ -46011,6 +46031,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExitRequest"];
+                };
+            };
+        };
+    };
+    downloadFullExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
