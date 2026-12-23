@@ -20,7 +20,7 @@ export function RenewForm() {
         }}
       >
         <h2 className="text-[14px] font-medium text-ink">Renew or upgrade</h2>
-        <p className="text-[12.5px] text-ink-3">The new key replaces your license straight away. Days left on the old one are not carried over.</p>
+        <p className="text-[12.5px] text-ink-3">A renewal of the same plan starts the day after your license ends. A different plan starts on the date set on its key.</p>
         {activate.isError && <Callout tone="critical">{problemMessage(activate.error, "Couldn't use that key.")}</Callout>}
         {activate.isSuccess && <Callout tone="info">Your license is updated.</Callout>}
         <Field label="New license key">

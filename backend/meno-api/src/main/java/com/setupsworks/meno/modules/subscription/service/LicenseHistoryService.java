@@ -18,7 +18,8 @@ public class LicenseHistoryService {
 
     @Schema(name = "LicenseHistoryEntry")
     public record Entry(String planName, String edition, String keyLast4, String status, LocalDate startsOn,
-            LocalDate expiresOn) {
+            LocalDate expiresOn,
+            java.math.BigDecimal proRataCredit) {
     }
 
     private final JdbcTemplate jdbc;
@@ -33,12 +34,12 @@ public class LicenseHistoryService {
     public List<Entry> history() {
         permissions.require(LicenseActivationService.VIEW);
         return jdbc.query("""
-                select p.name, l.edition, l.key_last4, l.status, l.starts_at, l.expires_at
+                select p.name, l.edition, l.key_last4, l.status, l.starts_at, l.expires_at, l.prorata_credit
                   from license l join plan p on p.id = l.plan_id
                  where l.tenant_id = ? order by l.starts_at desc""",
                 (rs, i) -> new Entry(rs.getString("name"), rs.getString("edition"), rs.getString("key_last4"),
                         rs.getString("status"), rs.getObject("starts_at", LocalDate.class),
-                        rs.getObject("expires_at", LocalDate.class)),
+                        rs.getObject("expires_at", LocalDate.class), rs.getBigDecimal("prorata_credit")),
                 TenantContext.requireTenantId());
     }
 }

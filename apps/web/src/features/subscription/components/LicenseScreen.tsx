@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Callout, Card, PageHeader, Skeleton, formatDate } from "@meno/ui";
+import { Badge, Callout, Card, PageHeader, Skeleton, formatDate, formatMoney } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
 import { indiaToday } from "@/features/platform/utils";
 import { useLicense, usePlanCatalogue } from "../queries";
-import { editionLabel, meterInfo, meterPercent } from "../utils";
+import { editionLabel, historyStatusLabel, meterInfo, meterPercent } from "../utils";
 import { LicenseActivation } from "./LicenseActivation";
+import { LicenseCertificate } from "./LicenseCertificate";
 import { useLicenseStatus } from "./LicenseBanner";
 import { RenewForm } from "./RenewForm";
 
@@ -48,6 +49,7 @@ export function LicenseScreen() {
             </p>
           )}
           {data.keyLast4 && <p className="text-[12.5px] text-ink-3">Key ending {data.keyLast4}</p>}
+          <LicenseCertificate certificate={data.certificate} />
           <p className="text-[12.5px] text-ink-3">
             To renew or upgrade, contact MENO from <Link href="/help" className="underline">Help and support</Link>.
           </p>
@@ -80,7 +82,8 @@ export function LicenseScreen() {
             <li key={`${h.keyLast4}-${h.startsOn}`} className="flex flex-wrap items-center gap-2 py-2 text-[12.5px]">
               <span className="min-w-0 flex-1 text-ink">{h.planName} · key ending {h.keyLast4}</span>
               <span className="text-ink-3">{h.startsOn && formatDate(h.startsOn)} to {h.expiresOn && formatDate(h.expiresOn)}</span>
-              <Badge>{h.status}</Badge>
+              {h.proRataCredit != null && <span className="text-ink-3">Credit for unused days: {formatMoney(String(h.proRataCredit))}</span>}
+              <Badge>{historyStatusLabel(h.status)}</Badge>
             </li>
           ))}
         </ul>

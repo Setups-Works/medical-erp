@@ -13,11 +13,11 @@ class LicenseLifecycleTest {
 
     @Test
     void movesThroughTheStates() {
-        assertThat(LicenseLifecycle.state(END, 7, END.minusDays(31))).isEqualTo(LicenseLifecycle.State.VALID);
-        assertThat(LicenseLifecycle.state(END, 7, END)).isEqualTo(LicenseLifecycle.State.EXPIRING);
-        assertThat(LicenseLifecycle.state(END, 7, END.plusDays(7))).isEqualTo(LicenseLifecycle.State.GRACE);
-        assertThat(LicenseLifecycle.state(END, 7, END.plusDays(8))).isEqualTo(LicenseLifecycle.State.EXPIRED);
-        assertThat(LicenseLifecycle.reminder(15)).isEqualTo(15);
-        assertThat(LicenseLifecycle.reminder(1)).isEqualTo(1);
+        assertThat(LicenseLifecycle.state(END, 7, END.minusDays(31), 30)).isEqualTo(LicenseLifecycle.State.VALID);
+        assertThat(LicenseLifecycle.state(END, 7, END, 30)).isEqualTo(LicenseLifecycle.State.EXPIRING);
+        assertThat(LicenseLifecycle.state(END, 7, END.plusDays(7), 30)).isEqualTo(LicenseLifecycle.State.GRACE);
+        assertThat(LicenseLifecycle.state(END, 7, END.plusDays(8), 30)).isEqualTo(LicenseLifecycle.State.EXPIRED);
+        assertThat(LicenseLifecycle.reminder(15, java.util.List.of(30, 15, 7, 1))).isEqualTo(15);
+        assertThat(LicenseLifecycle.reminder(1, java.util.List.of(30, 15, 7, 1))).isEqualTo(1);
     }
 }

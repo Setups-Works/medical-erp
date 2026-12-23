@@ -22,7 +22,10 @@ class LicenseExpiryAlertSource implements AlertSource {
     private final LicenseStatusService status;
     private final AlertRecipients recipients;
 
-    LicenseExpiryAlertSource(LicenseStatusService status, AlertRecipients recipients) {
+    private final LicenseProperties properties;
+
+    LicenseExpiryAlertSource(LicenseStatusService status, AlertRecipients recipients, LicenseProperties properties) {
+        this.properties = properties;
         this.status = status;
         this.recipients = recipients;
     }
@@ -39,11 +42,11 @@ class LicenseExpiryAlertSource implements AlertSource {
             return List.of();
         }
         long left = ChronoUnit.DAYS.between(today, plan.endsOn());
-        if (left > (threshold == null ? LicenseLifecycle.EXPIRING_DAYS : threshold)) {
+        if (left > (threshold == null ? properties.expiringDays() : threshold)) {
             return List.of();
         }
         String title = left < 0 ? "Your license has ended" : "Your license ends in " + left + " days";
-        return List.of(new Finding(plan.endsOn() + ":" + LicenseLifecycle.reminder(left),
+        return List.of(new Finding(plan.endsOn() + ":" + LicenseLifecycle.reminder(left, properties.reminderDays()),
                 recipients.holdersOf(tenantId, LicenseActivationService.VIEW),
                 new Notice(CODE, Severity.WARNING, title, "See the license page to renew.", "/admin/license")));
     }

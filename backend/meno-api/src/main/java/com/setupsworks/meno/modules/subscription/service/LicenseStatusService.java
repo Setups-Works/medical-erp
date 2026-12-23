@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -53,7 +54,8 @@ public class LicenseStatusService {
         Plan plan = plan(TenantContext.requireTenantId());
         LocalDate today = LocalDate.now(clock.withZone(INDIA));
         LocalDate end = plan == null ? null : plan.endsOn();
-        var state = LicenseLifecycle.state(end, plan == null ? 0 : plan.graceDays(), today);
+        var state = LicenseLifecycle.state(end, plan == null ? 0 : plan.graceDays(), today,
+                license.expiringDays());
         return new Status(state.name(), end == null ? null : ChronoUnit.DAYS.between(today, end),
                 enforcement.enabled() && state == LicenseLifecycle.State.EXPIRED, license.renewalEnabled());
     }
@@ -61,26 +63,64 @@ public class LicenseStatusService {
     /** Called before anything new is created. Reading, reports, export, payments received and sync are never refused. */
     @Transactional(readOnly = true)
     public void requireAllowed(String path) {
-        if (!enforcement.enabled()) {
+        if (!enforcement.enabled() || TenantContext.tenantId().isEmpty()) {
             return;
         }
-        UUID tenantId = TenantContext.tenantId().orElse(null);
-        if (tenantId == null) {
-            return;
+        if (matches(enforcement.blockedPaths(), path) && !matches(enforcement.allowedPaths(), path)) {
+            requireWritableOn(today());
         }
-        Plan plan = plan(tenantId);
-        if (plan == null) {
-            return;
+        if (matches(enforcement.wholesalePaths(), path)) {
+            requireEdition("WHOLESALE");
         }
-        if (matches(enforcement.blockedPaths(), path) && LicenseLifecycle.state(plan.endsOn(), plan.graceDays(),
-                LocalDate.now(clock.withZone(INDIA))) == LicenseLifecycle.State.EXPIRED) {
+        enforcement.featurePaths().forEach((feature, paths) -> {
+            if (matches(paths, path)) {
+                requireFeature(feature);
+            }
+        });
+    }
+
+    /** LIC-06: a document made on {@code madeOn} is allowed up to the last grace day, even if it arrives later. */
+    @Transactional(readOnly = true)
+    public void requireWritableOn(LocalDate madeOn) {
+        Plan plan = enforced();
+        if (plan != null && LicenseLifecycle.state(plan.endsOn(), plan.graceDays(), madeOn,
+                license.expiringDays()) == LicenseLifecycle.State.EXPIRED) {
             throw new MenoException(HttpStatus.FORBIDDEN, "SUBSCRIPTION_LICENSE_EXPIRED",
                     "Your license has ended, so new records can't be added. Renew to continue.");
         }
-        if (matches(enforcement.wholesalePaths(), path) && "RETAIL".equals(plan.edition())) {
+    }
+
+    @Transactional(readOnly = true)
+    public void requireEdition(String edition) {
+        Plan plan = enforced();
+        if (plan != null && !"BOTH".equals(plan.edition()) && !edition.equals(plan.edition())) {
             throw new MenoException(HttpStatus.FORBIDDEN, "SUBSCRIPTION_LICENSE_EDITION",
-                    "Your plan does not include wholesale.");
+                    "Your plan does not include " + edition.toLowerCase(Locale.ROOT) + ".");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public void requireFeature(String feature) {
+        Plan plan = enforced();
+        if (plan == null) {
+            return;
+        }
+        Boolean has = jdbc.queryForObject(
+                "select ? = any(features) from tenant_subscription where tenant_id = ?", Boolean.class, feature,
+                TenantContext.requireTenantId());
+        if (!Boolean.TRUE.equals(has)) {
+            throw new MenoException(HttpStatus.FORBIDDEN, "SUBSCRIPTION_LICENSE_FEATURE",
+                    "Your plan does not include this feature.");
+        }
+    }
+
+    /** The plan to check against, or null when nothing is refused (switch off, no tenant, no plan). */
+    private Plan enforced() {
+        return enforcement.enabled() ? TenantContext.tenantId().map(this::plan).orElse(null) : null;
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(INDIA));
     }
 
     private static boolean matches(java.util.List<String> prefixes, String path) {

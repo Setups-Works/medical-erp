@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from "react";
 import type { TokenResponse } from "@meno/api-client";
+import { deviceBridge } from "./desktopDevice";
 
 export type SessionUser = TokenResponse["user"];
 
@@ -15,6 +16,8 @@ export const sessionStore = {
   accessToken: () => tokens?.accessToken ?? null,
   set(next: TokenResponse | null) {
     tokens = next;
+    // LIC-04: sign-in and refresh carry a fresh certificate; the desktop app keeps it for offline use.
+    if (next?.licenseCertificate) void deviceBridge()?.license?.save(next.licenseCertificate);
     listeners.forEach((l) => l());
   },
   subscribe(listener: () => void) {

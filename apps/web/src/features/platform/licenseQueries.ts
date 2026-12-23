@@ -7,7 +7,7 @@ import { keys } from "@/lib/query/keys";
 
 // ---------------------------------------------------------------- license console (LIC-02, LIC-08)
 
-export type LicenseStatus = "ISSUED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
+export type LicenseStatus = "ISSUED" | "SCHEDULED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
 export type LicenseFilter = { status?: LicenseStatus; planId?: string; expiringBefore?: string; q?: string };
 
 export const useLicenses = (filter: LicenseFilter, page: number, enabled: boolean) =>

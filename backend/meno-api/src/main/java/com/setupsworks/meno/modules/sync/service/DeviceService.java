@@ -26,6 +26,8 @@ import com.setupsworks.meno.modules.tenancy.api.OnboardingSteps;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
+import com.setupsworks.meno.modules.subscription.api.EntitlementGuard;
+import com.setupsworks.meno.modules.subscription.api.LicenseCertificates;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -54,10 +56,15 @@ public class DeviceService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final EntitlementGuard entitlements;
+    private final LicenseCertificates certificates;
 
     DeviceService(DeviceRepository devices, CounterRepository counters, BranchDirectory branches,
             LookupLists lookups, SyncProperties properties, OnboardingSteps onboardingSteps,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock, EntitlementGuard entitlements,
+            LicenseCertificates certificates) {
+        this.entitlements = entitlements;
+        this.certificates = certificates;
         this.devices = devices;
         this.counters = counters;
         this.branches = branches;
@@ -120,13 +127,15 @@ public class DeviceService {
 
     /** Is this computer still allowed? Any signed-in person of the business may ask, so a counter PC can wipe itself. */
     @io.swagger.v3.oas.annotations.media.Schema(name = "DeviceStatus")
-    public record DeviceStatus(UUID id, boolean active) {
+    public record DeviceStatus(UUID id, boolean active, String licenseCertificate) {
     }
 
     @Transactional(readOnly = true)
     public DeviceStatus status(UUID id) {
         Device device = devices.findByIdAndTenantId(id, TenantContext.requireTenantId()).orElseThrow(DeviceService::notFound);
-        return new DeviceStatus(device.getId(), device.getStatus() == Device.Status.ACTIVE);
+        boolean active = device.getStatus() == Device.Status.ACTIVE;
+        return new DeviceStatus(device.getId(), active,
+                active ? certificates.forTenant(TenantContext.requireTenantId()).orElse(null) : null);
     }
 
     /** SEC-02: the public half of the key the computer holds; the private half never leaves it. */
@@ -140,6 +149,12 @@ public class DeviceService {
         }
         device.registerKey(publicKey, clock.instant());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DEVICE, id, "Signing key registered"));
+    }
+
+    /** LIC-05: a registered computer counts against the plan; retiring one frees its place. */
+    private void requireFreeSlot(UUID tenantId) {
+        entitlements.requireRoomForOneMore(EntitlementGuard.Capacity.DEVICES,
+                devices.countByTenantIdAndStatus(tenantId, Device.Status.ACTIVE));
     }
 
     @Transactional
@@ -156,6 +171,7 @@ public class DeviceService {
                 Device.Status.ACTIVE, name)) {
             throw nameTaken();
         }
+        requireFreeSlot(tenantId);
         UUID by = TenantContext.userId().orElse(null);
         Device device = devices.saveAndFlush(new Device(tenantId, c.branchId(), name, by, clock.instant()));
         Map<String, Object> after = new LinkedHashMap<>();
@@ -180,6 +196,9 @@ public class DeviceService {
         Map<UUID, String> counterNames = counterNames(tenantId);
         String name = c.name().strip();
         Device.Status status = c.active() ? Device.Status.ACTIVE : Device.Status.RETIRED;
+        if (status == Device.Status.ACTIVE && device.getStatus() != Device.Status.ACTIVE) {
+            requireFreeSlot(tenantId);
+        }
         Map<String, Object> before = new LinkedHashMap<>();
         Map<String, Object> after = new LinkedHashMap<>();
         if (!device.getName().equals(name)) {

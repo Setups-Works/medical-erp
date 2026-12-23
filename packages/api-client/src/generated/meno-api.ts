@@ -23332,6 +23332,7 @@ export interface components {
             name: string;
         };
         DeviceStatus: {
+            licenseCertificate?: string;
             active?: boolean;
             /** Format: uuid */
             id?: string;
@@ -26685,6 +26686,7 @@ export interface components {
             items?: components["schemas"]["LicenseHistoryEntry"][];
         };
         LicenseHistoryEntry: {
+            proRataCredit?: number;
             planName?: string;
             edition?: string;
             keyLast4?: string;
@@ -26761,6 +26763,7 @@ export interface components {
             reason: string;
         };
         LicenseState: {
+            certificate?: string;
             activated?: boolean;
             /** Format: date-time */
             activatedAt?: string;
@@ -35680,6 +35683,7 @@ export interface components {
             userName?: string;
         };
         TokenResponse: {
+            licenseCertificate?: string;
             accessToken?: string;
             /** Format: int64 */
             expiresIn?: number;

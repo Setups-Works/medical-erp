@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.sales.service.PosBillService.NewBill;
 import com.setupsworks.meno.modules.sales.service.PosBillService.PosBill;
+import com.setupsworks.meno.modules.subscription.api.EntitlementGuard;
 import com.setupsworks.meno.modules.sync.api.OfflineBills;
 import com.setupsworks.meno.modules.sync.api.OfflineBills.Check;
 import com.setupsworks.meno.modules.sync.api.OfflineBills.Envelope;
@@ -36,13 +37,16 @@ public class OfflineBillService {
     private final PermissionChecker permissions;
     private final Clock clock;
     private final int maxAgeDays;
+    private final EntitlementGuard entitlements;
 
     OfflineBillService(OfflineBills register, PosBillService bills, PermissionChecker permissions, Clock clock,
+            EntitlementGuard entitlements,
             @Value("${meno.sync.offline-bill-max-age-days:7}") int maxAgeDays) {
         this.register = register;
         this.bills = bills;
         this.permissions = permissions;
         this.clock = clock;
+        this.entitlements = entitlements;
         this.maxAgeDays = maxAgeDays;
     }
 
@@ -69,6 +73,12 @@ public class OfflineBillService {
         if (envelope.issuedAt().isBefore(clock.instant().minus(Duration.ofDays(maxAgeDays)))) {
             return register.quarantined(envelope, check, "TOO_OLD", "The bill is older than " + maxAgeDays + " days.");
         }
+        try {
+            // LIC-06: a bill made up to the last grace day still syncs, however late it arrives.
+            entitlements.requireWritableOn(LocalDate.ofInstant(envelope.issuedAt(), INDIA));
+        } catch (MenoException e) {
+            return register.quarantined(envelope, check, e.code(), e.getMessage());
+        }
         return post(envelope, check, bill);
     }
 
@@ -86,6 +96,7 @@ public class OfflineBillService {
             throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SYNC_OFFLINE_BILL_UNREADABLE",
                     "This bill can't be read for its branch.");
         }
+        entitlements.requireWritableOn(LocalDate.ofInstant(r.issuedAt(), INDIA));
         PosBill posted = bills.post(bill, key, LocalDate.ofInstant(r.issuedAt(), INDIA));
         return register.posted(new Envelope(r.deviceId(), key, r.issuedAt(), r.payload(), "-"),
                 new Check(true, r.branchId(), null, null), posted.id(), posted.docNo());

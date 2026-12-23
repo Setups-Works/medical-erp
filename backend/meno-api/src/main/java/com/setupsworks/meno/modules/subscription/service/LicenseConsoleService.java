@@ -286,7 +286,7 @@ public class LicenseConsoleService {
         if (!console.update(next, newHash, staff, now)) {
             throw stale();
         }
-        if (next.tenantId() != null && !"REVOKED".equals(next.status())) {
+        if (next.tenantId() != null && !"REVOKED".equals(next.status()) && !"SCHEDULED".equals(next.status())) {
             applySubscription(next, staff, now);
         }
         licenses.event(next.id(), type, what, reason, staff, now);

@@ -74,7 +74,7 @@ class LicenseConsoleController {
 
     @Operation(summary = "License keys sold, newest first")
     @GetMapping
-    LicencePage listLicenses(@RequestParam(required = false) @Pattern(regexp = "ISSUED|ACTIVE|SUSPENDED|REVOKED") String status,
+    LicencePage listLicenses(@RequestParam(required = false) @Pattern(regexp = "ISSUED|SCHEDULED|ACTIVE|SUSPENDED|REVOKED") String status,
             @RequestParam(required = false) UUID planId,
             @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate expiringBefore,
             @RequestParam(required = false) @Size(max = 100) String q,

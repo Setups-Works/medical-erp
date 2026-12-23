@@ -492,3 +492,5 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 
 ### Onboarding pipeline (PLT-28, V202612262300)
 - `onboarding_step.label varchar(60) not null` (the step's name for staff and messages). Platform data (no tenant token reads it, RLS `platform_only`): `onboarding_case(tenant_id pk, helper_id → platform_user, audit cols, version)` (no row = no helper), `onboarding_nudge_template(code, audience VERIFY|SETUP|GO_LIVE|LIVE, label, subject, body, whatsapp_template, sort_order unique, active)`, `onboarding_nudge(id from the client, tenant_id, template_code, channel EMAIL|WHATSAPP, stage, sent_to masked, sent_by, sent_at)` append-only (select and insert policies only). Security-definer functions, empty outside the platform realm: `platform_onboarding_pipeline(p_bills)`, `platform_onboarding_contact(p_tenant)`. Permission `platform.onboarding.manage`, given to holders of `platform.customer.manage`.
+
+- License renewal (LIC-10, V202612270930): `license.status` gains `SCHEDULED` (bound, waiting for `starts_at`; unique per tenant) and `license.prorata_credit numeric(18,4) null` (credit for unused days of the old plan on an upgrade).
