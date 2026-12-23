@@ -1139,6 +1139,9 @@ export type CustomerTicketDetail = S["TicketDetail"];
 export type CustomerTicketOptions = S["TicketOptions"];
 export type CustomerTicketPage = S["TicketPage"];
 
+// My language (PLT-18)
+export type MyLanguage = S["MyLanguage"];
+
 // Customer and product intelligence (ANX-04, ANX-10)
 export type IntelligenceBill = S["IntelligenceBill"];
 export type IntelligenceBranch = S["IntelligenceBranch"];
@@ -1156,3 +1159,11 @@ export type AssistantSettings = S["AssistantSettings"];
 export type AssistantDocuments = S["AssistantDocuments"];
 export type AssistantDocument = S["AssistantDocument"];
 export type AssistantDocumentHit = S["AssistantDocumentHit"];
+
+// Staff training (ADM-13)
+export type MyTraining = S["MyTraining"];
+export type TrainingLesson = S["TrainingLesson"];
+export type TrainingQuestion = S["TrainingQuestion"];
+export type TrainingResult = S["TrainingResult"];
+export type TrainingCertificate = S["TrainingCertificate"];
+export type TrainingStaffRow = S["TrainingStaffRow"];

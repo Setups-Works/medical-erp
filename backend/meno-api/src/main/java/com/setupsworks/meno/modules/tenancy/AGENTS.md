@@ -101,7 +101,7 @@ PRACTICE_ALREADY_ACTIVE / PRACTICE_NOT_ACTIVE / PRACTICE_STEP_NOT_AVAILABLE (409
 - Permissions `tenancy.company.view|manage`, OWNER only (PAGES.md "OW"). `PUT` needs `If-Match`: one version = tenant version + main firm version (each only goes up). A save with no changes keeps the version and writes no audit entry; audit entities BUSINESS (name, profile) and COMPANY (firm), before / after of the changed values only.
 - Rules chosen by the builder, Prakalya to confirm: the main firm's registration (type, GSTIN, PAN, state) never changes here (a new GSTIN is a new firm: Firms); the profile choices are codes from the same platform lists as onboarding; the tenant name is 1-200 characters, `ck_tenant_name`.
 - Codes: TENANCY_COMPANY_NOT_FOUND (404, set-up not finished), TENANCY_OPTION_INVALID, COMMON_VERSION_CONFLICT. Tests: `CompanyProfileIntegrationTest` (incl. cross-tenant and permission), e2e `admin-company.spec.ts`.
-- Not built (later phases): PLT-18 multi-language UI (only the `language` preference is stored), logo upload (needs `files`), editing the firm's registration.
+- Not built (later phases): editing the firm's registration.
 
 ## Module rules
 1. Number series allocation locks the series row (one atomic UPDATE … RETURNING) inside the document transaction.
@@ -176,3 +176,6 @@ Location-level stock and moves between warehouses are built in the `inventory` m
 ## Branding (ADM-20, `/admin/branding`)
 - `GET /api/v1/branding` (any signed-in user), `PUT` (`tenancy.branding.manage`). Logo and accent show in the app; the email footer is added to every email through `notification::api OutboundPolicy`.
 - The WhatsApp footer is kept for the templates MENO registers with the provider (approved templates cannot be altered at send time). A custom domain is recorded and unique; DNS and certificate are set up outside the repo.
+
+## Screen language (PLT-18)
+`MyLanguageService` (`GET|PUT /api/v1/me/language`): the person's own choice (`user_language`), else `tenant.language`, else the first of the `language` option list. The languages the support team calls back in are a separate list, `support_language`.

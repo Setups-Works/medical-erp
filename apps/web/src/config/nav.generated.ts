@@ -206,6 +206,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Branding","route":"/admin/branding","edition":"B","features":["ADM-20"],"permission":"tenancy.branding.manage","live":true},
   {"group":"Administration","label":"Backups","route":"/admin/backups","edition":"B","features":["ADM-08"],"permission":"data.exit.manage","live":true},
   {"group":"Administration","label":"Help & Support","route":"/help","edition":"B","features":["ADM-11","ADM-17"],"permission":"tenancy.support.use","live":true},
+  {"group":"Administration","label":"Staff Training","route":"/help/training","edition":"B","features":["ADM-13"],"permission":"all","live":true},
   {"group":"Administration","label":"Data Retention","route":"/admin/retention","edition":"B","features":["ADM-09","CMP-07"],"permission":"compliance.retention.view","live":true},
   {"group":"Administration","label":"Billing & Invoices","route":"/admin/billing","edition":"B","features":["ADM-10"],"permission":"subscription.billing.view","live":true},
   {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"permission":"notification.whatsapp.manage","live":true},

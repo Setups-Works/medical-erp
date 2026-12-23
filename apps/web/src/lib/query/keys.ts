@@ -640,6 +640,8 @@ export const keys = {
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
   // the keys a person changed (identity /api/v1/me/shortcuts, MKT-08)
   shortcuts: ["shortcuts"] as const,
+  // the language a person sees MENO in (tenancy /api/v1/me/language, PLT-18)
+  myLanguage: ["my-language"] as const,
   purchase: {
     // purchase invoice entry (/purchase/invoices/new)
     all: ["purchase"] as const,
@@ -910,5 +912,10 @@ export const keys = {
     orderList: (page: number) => ["portal", "orders", "list", page] as const,
     order: (id: string) => ["portal", "orders", "one", id] as const,
     outstanding: ["portal", "outstanding"] as const,
+  },
+  training: {
+    all: ["training"] as const,
+    mine: ["training", "mine"] as const,
+    staff: (q: string, page: number) => ["training", "staff", q, page] as const,
   },
 };

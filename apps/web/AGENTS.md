@@ -545,6 +545,12 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 ## Customer support tickets (CRM-07)
 `/crm/tickets` is `features/crm/components/TicketsScreen.tsx` with `NewTicketForm` and `TicketDetailPanel` (status, assignee, resolution, history and notes).
 
+## Staff training (ADM-13)
+`/help/training` is `features/training`: `MyLessons` (cards, progress, `CertificateCard`), `LessonSheet` (steps, quiz, marks from the server) and `StaffProgress` (`identity.user.view`). `CertificatePrint` prints through `PrintOnly` and stays in English. Lesson text comes from the API and is not in the phrase book.
+
+## Screen languages (PLT-18, ADR-0025)
+Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-runtime`, which translates whole phrases with `src/locales/phrases.ts` when the person chose another language (`features/language`). For a new screen add its phrases there, all columns, one line each. Keep a phrase whole (`"Bill saved"`, not `"Bill " + word`). A file that prints a legal paper starts with `/** @jsxImportSource react */`; `translate="no"` keeps one element in English.
+
 ## AI assistant (AIA-01, AIA-08, AIA-10)
 `features/assistant`: `/assistant` (`AssistantScreen`: suggestions, thread, figures as tables in `AnswerCard`, ratings; disabled offline) and `/admin/assistant` (`AssistantSettingsScreen`: notice and consent, switch, party names, daily quota, usage).
 `/admin/assistant/documents` (`AssistantDocumentsScreen`, AIA-12: search switch, upload, rename, remove, try a search).

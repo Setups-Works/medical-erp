@@ -168,6 +168,8 @@ tags:
 - description: "The business's own plan: plans on sale, usage against the limits and\
     \ the free trial."
   name: Subscription
+- description: "Lessons and quizzes per permission, and completion certificates."
+  name: Staff training
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
 - description: "Posted purchase rates by medicine, supplier and time."
@@ -22037,6 +22039,39 @@ paths:
       summary: "Order a basket, one purchase order per distributor"
       tags:
       - Distributor marketplace
+  /api/v1/me/language:
+    get:
+      operationId: getMyLanguage
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyLanguage"
+          description: OK
+      summary: "The language I see MENO in, and the choices"
+      tags:
+      - My language
+    put:
+      description: No language goes back to the business's own. 400 TENANCY_OPTION_INVALID
+        for one not in the list.
+      operationId: setMyLanguage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyLanguageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyLanguage"
+          description: OK
+      summary: Choose my language
+      tags:
+      - My language
   /api/v1/me/shortcuts:
     delete:
       operationId: resetMyShortcuts
@@ -49123,6 +49158,119 @@ paths:
       summary: "Change, switch off or switch on a trade scheme"
       tags:
       - Trade schemes
+  /api/v1/training:
+    get:
+      operationId: getMyTraining
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyTraining"
+          description: OK
+      summary: "My lessons, how far I am and my certificate"
+      tags:
+      - Staff training
+  /api/v1/training/certificate:
+    post:
+      operationId: issueTrainingCertificate
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainingCertificate"
+          description: "The new certificate, or the one I already have"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainingCertificate"
+          description: IDENTITY_TRAINING_NOT_FINISHED
+      summary: Get my certificate once every lesson is passed
+      tags:
+      - Staff training
+  /api/v1/training/lessons/{code}/attempts:
+    post:
+      operationId: answerTrainingQuiz
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrainingAttemptRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainingResult"
+          description: Marked
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainingResult"
+          description: IDENTITY_LESSON_ANSWERS_INVALID
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainingResult"
+          description: "IDENTITY_LESSON_NOT_FOUND: no such lesson, or not one of mine"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainingResult"
+          description: IDENTITY_LESSON_CHANGED
+      summary: "Hand in the answers of one quiz (option numbers, from 1)"
+      tags:
+      - Staff training
+  /api/v1/training/staff:
+    get:
+      operationId: listTrainingStaff
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainingStaffPage"
+          description: OK
+      summary: How far each active person is
+      tags:
+      - Staff training
   /api/v1/unit-conversions:
     get:
       description: "Each conversion (larger unit, smaller unit, factor) and each chain\
@@ -68901,6 +69049,13 @@ components:
           type: string
         widthMm:
           type: string
+    LanguageChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     LedgerBook:
       type: object
       properties:
@@ -70649,6 +70804,44 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MyAlertChannels"
+    MyLanguage:
+      type: object
+      description: "language: the one in force. own: the person's own choice, absent\
+        \ when they follow the business."
+      properties:
+        business:
+          type: string
+        choices:
+          type: array
+          items:
+            $ref: "#/components/schemas/LanguageChoice"
+        language:
+          type: string
+        own:
+          type: string
+    MyLanguageRequest:
+      type: object
+      properties:
+        language:
+          type: string
+          maxLength: 50
+          minLength: 0
+    MyTraining:
+      type: object
+      properties:
+        canGetCertificate:
+          type: boolean
+        canSeeStaff:
+          type: boolean
+        certificate:
+          $ref: "#/components/schemas/TrainingCertificate"
+        lessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingLesson"
+        passed:
+          type: integer
+          format: int32
     Named:
       type: object
       properties:
@@ -90261,6 +90454,176 @@ components:
           minLength: 0
       required:
       - reason
+    TrainingAttemptRequest:
+      type: object
+      properties:
+        answers:
+          type: array
+          items:
+            type: integer
+            format: int32
+          maxItems: 50
+          minItems: 0
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+      required:
+      - answers
+      - version
+    TrainingCertificate:
+      type: object
+      properties:
+        businessName:
+          type: string
+        current:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        issuedAt:
+          type: string
+          format: date-time
+        lessons:
+          type: array
+          items:
+            type: string
+        number:
+          type: string
+        personName:
+          type: string
+    TrainingLesson:
+      type: object
+      properties:
+        attempts:
+          type: integer
+          format: int32
+        code:
+          type: string
+        lastAt:
+          type: string
+          format: date-time
+        minutes:
+          type: integer
+          format: int32
+        needed:
+          type: integer
+          format: int32
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingQuestion"
+        route:
+          type: string
+        status:
+          type: string
+          enum:
+          - NOT_STARTED
+          - NOT_PASSED
+          - PASSED
+          - CHANGED
+        steps:
+          type: array
+          items:
+            type: string
+        summary:
+          type: string
+        title:
+          type: string
+        version:
+          type: integer
+          format: int32
+    TrainingMark:
+      type: object
+      properties:
+        answer:
+          type: integer
+          format: int32
+        correct:
+          type: boolean
+        explanation:
+          type: string
+        "no":
+          type: integer
+          format: int32
+    TrainingQuestion:
+      type: object
+      properties:
+        "no":
+          type: integer
+          format: int32
+        options:
+          type: array
+          items:
+            type: string
+        question:
+          type: string
+    TrainingResult:
+      type: object
+      properties:
+        marks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingMark"
+        needed:
+          type: integer
+          format: int32
+        passed:
+          type: boolean
+        score:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+    TrainingStaffPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingStaffRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    TrainingStaffRow:
+      type: object
+      properties:
+        certificateCurrent:
+          type: boolean
+        certificateNumber:
+          type: string
+        lastAt:
+          type: string
+          format: date-time
+        lessons:
+          type: integer
+          format: int32
+        name:
+          type: string
+        open:
+          type: array
+          items:
+            type: string
+        passed:
+          type: integer
+          format: int32
+        roles:
+          type: array
+          items:
+            type: string
+        userId:
+          type: string
+          format: uuid
     TrialBalance:
       type: object
       properties:

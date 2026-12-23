@@ -3,6 +3,7 @@
  * real API). `proposedHandlers` serve endpoints that only exist in contracts/openapi/proposed/auth.yaml (none right
  * now). Mode "missing" uses only the proposed ones.
  */
+import { MOCK_LESSONS } from "./training";
 import { fixTargets, publicStatus, publishedCredits } from "./platformSecurity";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
@@ -571,7 +572,7 @@ function helpView(t: MockTenant, owner: string) {
     events: events.slice(0, 20),
     eventsTotal: events.length,
     partner: h.partnerCode ? { code: h.partnerCode, linked: Boolean(active && active.grantedToKind === "PARTNER") } : null,
-    limits: { ...HELP_LIMITS, callWindows: HELP_WINDOWS, languages: LISTS.language },
+    limits: { ...HELP_LIMITS, callWindows: HELP_WINDOWS, languages: LISTS.support_language },
     chat: { available: false },
   };
 }
@@ -8210,6 +8211,80 @@ const financeHandlers = [
 const myShortcuts: Record<string, Map<string, string>> = {};
 const shortcutsOf = (userId: string) => (myShortcuts[userId] ??= new Map());
 const shortcutKeysPattern = /^(F([1-9]|1[0-2])|((Ctrl|Alt)\+){1,2}(Shift\+)?([A-Z0-9]|F([1-9]|1[0-2])|Esc|Del|Enter|Tab|Space|←|↑|→|↓|[-=,./;'\[\]\\]))$/;
+// ---- my language (PLT-18): kept per person in the page's memory.
+const myLanguages = new Map<string, string>();
+const languageView = (t: MockTenant, userId: string) => {
+  const business = t.business?.language ?? "EN";
+  const own = myLanguages.get(userId);
+  return { language: own ?? business, own, business, choices: LISTS.language };
+};
+const languageHandlers = [
+  http.get(`${API}/me/language`, withAuth(({ tenant, user }) => HttpResponse.json(languageView(tenant, user.id)))),
+  http.put(`${API}/me/language`, withAuth(async ({ tenant, user, request }) => {
+    const { language } = (await request.json()) as { language?: string | null };
+    if (language && !LISTS.language.some((l) => l.code === language)) return problem(400, "TENANCY_OPTION_INVALID", "Choose one of the languages shown.", { field: "language" });
+    if (language) myLanguages.set(user.id, language);
+    else myLanguages.delete(user.id);
+    return HttpResponse.json(languageView(tenant, user.id));
+  })),
+];
+// ---------------------------------------------------------------- staff training (ADM-13)
+const trPassed = new Map<string, Set<string>>();
+const trTries = new Map<string, number>();
+const trCertificates = new Map<string, { id: string; number: string; personName: string; businessName: string; lessons: string[]; issuedAt: string }>();
+const trLessons = (user: MockUser) => MOCK_LESSONS.filter((l) => !l.permission || permissionsOf(user).includes(l.permission));
+const trView = (user: MockUser) => {
+  const lessons = trLessons(user);
+  const passed = lessons.filter((l) => trPassed.get(user.id)?.has(l.code)).length;
+  const certificate = trCertificates.get(user.id);
+  return {
+    lessons: lessons.map(({ permission: _p, questions, ...l }) => ({
+      ...l,
+      version: 1,
+      questions: questions.map((q, i) => ({ no: i + 1, question: q.question, options: q.options })),
+      needed: Math.ceil(questions.length * 0.75),
+      status: trPassed.get(user.id)?.has(l.code) ? "PASSED" : trTries.has(`${user.id}:${l.code}`) ? "NOT_PASSED" : "NOT_STARTED",
+      attempts: trTries.get(`${user.id}:${l.code}`) ?? 0,
+    })),
+    passed,
+    canGetCertificate: passed === lessons.length && !certificate,
+    certificate: certificate && { ...certificate, current: true },
+    canSeeStaff: permissionsOf(user).includes("identity.user.view"),
+  };
+};
+const trainingHandlers = [
+  http.get(`${API}/training`, withAuth(({ user }) => HttpResponse.json(trView(user)))),
+  http.post(`${API}/training/lessons/:code/attempts`, withAuth(async ({ user, params, request }) => {
+    const lesson = trLessons(user).find((l) => l.code === params.code);
+    if (!lesson) return problem(404, "IDENTITY_LESSON_NOT_FOUND", "Lesson not found.");
+    const { answers } = (await request.json()) as { answers: number[] };
+    if (answers.length !== lesson.questions.length) return problem(400, "IDENTITY_LESSON_ANSWERS_INVALID", "Answer every question.");
+    const marks = lesson.questions.map((q, i) => ({ no: i + 1, correct: answers[i] === q.answer, answer: q.answer, explanation: q.explanation }));
+    const score = marks.filter((m) => m.correct).length;
+    const needed = Math.ceil(marks.length * 0.75);
+    const key = `${user.id}:${lesson.code}`;
+    trTries.set(key, (trTries.get(key) ?? 0) + 1);
+    if (score >= needed) trPassed.set(user.id, new Set([...(trPassed.get(user.id) ?? []), lesson.code]));
+    return HttpResponse.json({ passed: score >= needed, score, total: marks.length, needed, marks });
+  })),
+  http.post(`${API}/training/certificate`, withAuth(({ user, tenant }) => {
+    if (!trCertificates.has(user.id)) {
+      if (!trView(user).canGetCertificate) return problem(409, "IDENTITY_TRAINING_NOT_FINISHED", "Pass all your lessons first.");
+      trCertificates.set(user.id, { id: crypto.randomUUID(), number: `TRN-${String(trCertificates.size + 1).padStart(4, "0")}`, personName: user.fullName, businessName: tenant.name, lessons: trLessons(user).map((l) => l.title), issuedAt: new Date().toISOString() });
+    }
+    return HttpResponse.json({ ...trCertificates.get(user.id), current: true });
+  })),
+  http.get(`${API}/training/staff`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("identity.user.view")) return denied();
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    const mine = trView(user);
+    const items = [
+      { userId: user.id, name: user.fullName, roles: ["Business owner"], passed: mine.passed, lessons: mine.lessons.length, open: mine.lessons.filter((l) => l.status !== "PASSED").map((l) => l.title), certificateNumber: mine.certificate?.number, certificateCurrent: Boolean(mine.certificate) },
+      { userId: "0192f3a4-7000-7000-8000-0000000000a1", name: "Kavi Test", roles: ["Billing operator"], passed: 1, lessons: 3, open: ["Billing at the counter", "Taking back medicines"], lastAt: "2026-12-20T06:30:00Z", certificateCurrent: false },
+    ].filter((r) => r.name.toLowerCase().includes(q));
+    return HttpResponse.json({ items, page: 0, size: 50, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
 const shortcutHandlers = [
   http.get(`${API}/me/shortcuts`, withAuth(({ user }) => HttpResponse.json({ items: [...shortcutsOf(user.id)].map(([shortcutId, keys]) => ({ shortcutId, keys })).sort((a, b) => a.shortcutId.localeCompare(b.shortcutId)) }))),
   http.put(
@@ -16800,6 +16875,7 @@ export const builtHandlers = [
   ...giftVoucherHandlers,
   ...purchaseImportHandlers,
   ...shortcutHandlers,
+  ...languageHandlers,
   // before the item routes: /items/search must not be read as /items/:id
   ...purchaseEntryHandlers,
   ...booksHandlers,
@@ -17558,6 +17634,7 @@ export const builtHandlers = [
   ...incomeTaxHandlers,
   ...customerSalesHandlers,
   ...salesPerformanceHandlers,
+  ...trainingHandlers,
   ...intelligenceHandlers,
   ...manufacturerReportHandlers,
   ...staffPerformanceHandlers,

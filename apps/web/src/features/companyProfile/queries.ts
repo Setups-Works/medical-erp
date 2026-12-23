@@ -17,7 +17,7 @@ export function useSaveCompanyProfile() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ body, version }: { body: CompanyProfileRequest; version: number }) => api.put("/api/v1/company-profile", { body, ifMatch: version }),
-    // The firm list shows the main firm's name, so it refreshes too.
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: keys.companyProfile.all }), qc.invalidateQueries({ queryKey: keys.firms.all })]),
+    // The firm list shows the main firm's name, so it refreshes too; the language is what everyone starts with.
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: keys.companyProfile.all }), qc.invalidateQueries({ queryKey: keys.firms.all }), qc.invalidateQueries({ queryKey: keys.myLanguage })]),
   });
 }

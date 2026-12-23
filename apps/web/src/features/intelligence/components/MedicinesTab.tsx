@@ -12,10 +12,10 @@ import { ListControls } from "./ListControls";
 import { MedicineSheet } from "./MedicineSheet";
 
 const COLUMNS: TableColumn<IntelligenceMedicine>[] = [
-  { key: "name", header: "Medicine", cell: (r) => <span className="flex flex-col"><span className="font-medium text-ink">{r.itemName}</span>{r.itemCode && <span className="text-[12px] text-ink-3">{r.itemCode}</span>}</span> },
+  { key: "name", header: "Medicine", className: "py-2 min-w-[130px]", cell: (r) => <span className="flex flex-col"><span className="font-medium text-ink">{r.itemName}</span>{r.itemCode && <span className="text-[12px] text-ink-3">{r.itemCode}</span>}</span> },
   { key: "branch", header: "Branch", cell: (r) => r.branchName },
-  { key: "why", header: "Why", cell: (r) => <span className="flex flex-col items-start gap-1"><Badge tint={MEDICINE_FLAG[r.flag ?? ""]?.tint ?? "slate"}>{MEDICINE_FLAG[r.flag ?? ""]?.label ?? r.flag}</Badge><span className="text-[12.5px] text-ink-2">{medicineReason(r)}</span></span> },
-  { key: "last", header: "Last sale", cell: (r) => (r.lastSale ? formatDate(r.lastSale) : "Never") },
+  { key: "why", header: "Why", className: "py-2 min-w-[240px]", cell: (r) => <span className="flex flex-col items-start gap-1"><Badge tint={MEDICINE_FLAG[r.flag ?? ""]?.tint ?? "slate"}>{MEDICINE_FLAG[r.flag ?? ""]?.label ?? r.flag}</Badge><span className="text-[12.5px] text-ink-2">{medicineReason(r)}</span></span> },
+  { key: "last", header: "Last sale", className: "whitespace-nowrap", cell: (r) => (r.lastSale ? formatDate(r.lastSale) : "Never") },
   { key: "qty", header: "On hand", numeric: true, cell: (r) => r.onHand },
   { key: "value", header: "Value", numeric: true, cell: (r) => <span className="font-medium text-ink">{formatMoney(r.value ?? "0")}</span> },
 ];
