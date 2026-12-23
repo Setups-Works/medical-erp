@@ -520,6 +520,11 @@ meno:
       provider: ${MENO_PINCODE_PROVIDER:postalpincode}
       base-url: ${MENO_PINCODE_BASE_URL:https://api.postalpincode.in}
       timeout: ${MENO_PINCODE_TIMEOUT:PT5S}
+    ifsc:
+      # Online IFSC directory for codes missing from MENO's own list (ADR-0027): razorpay (default) | none.
+      provider: ${MENO_IFSC_PROVIDER:razorpay}
+      base-url: ${MENO_IFSC_BASE_URL:https://ifsc.razorpay.com}
+      timeout: ${MENO_IFSC_TIMEOUT:PT5S}
   crm:
     # NTF-06: how often due dose reminders are sent, and how late one may still go out.
     dose:

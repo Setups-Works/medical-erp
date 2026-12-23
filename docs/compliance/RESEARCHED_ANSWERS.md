@@ -248,7 +248,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 - Income-tax depreciation uses block rates (WDV) and Companies Act uses useful lives (Schedule II); MENO keeps rates per asset class as configuration. CA to supply the default table.
 
 ### R-30 Public reference data licences — confidence B
-- **PIN directory**: "All India Pincode Directory" on data.gov.in (India Post), published under the **Government Open Data License – India** (reuse with attribution). **IFSC**: RBI publishes NEFT / RTGS branch lists as Excel files; community mirrors (e.g. Razorpay's) track them. Store the source and download date; check RBI's terms before redistributing.
+- **PIN directory**: "All India Pincode Directory" on data.gov.in (India Post), published under the **Government Open Data License – India** (reuse with attribution). **IFSC**: RBI publishes NEFT / RTGS branch lists as Excel files; community mirrors (e.g. Razorpay's) track them. Store the source and download date; check RBI's terms before redistributing. **Online IFSC lookup** (23-12-2026, ADR-0027): codes missing from the list are asked of `https://ifsc.razorpay.com/{ifsc}`, keyless; Razorpay's repository states MIT for the code and public domain for the dataset (https://github.com/razorpay/ifsc, README "License"). Answers are not stored in `ref_ifsc`; no published SLA found.
 - A commercial medicine database (CAT-10) needs a written licence from its provider.
 - Sources: data.gov.in pincode catalogue; RBI IFSC pages and RTGS member list; Razorpay IFSC repository.
 

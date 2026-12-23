@@ -9,7 +9,7 @@ MENO staff realm (sign-in, platform permissions) and shared reference lists ever
 platform_user, platform_permission, platform_user_permission, reference_dataset, reference_dataset_load, ref_pincode, ref_ifsc (V202611272000); release_channel, rollout_stage, feature_flag, feature_flag_tenant, tenant_release_channel, desktop_release, platform_change (V202612061600); security_setting, security_severity, security_finding_source, asvs_chapter, security_finding, security_incident, security_certification, security_control, security_release_review, security_release_check, security_detection_rule, security_event, security_alert (V202612182300)
 
 ## Public API (`platform.api`)
-`FeatureFlags.enabled(code)` / `.resolved()`: the flags as the current tenant sees them (other modules ask this, never read the flag tables). `PlatformChangeLog.record(action, subject, summary)` writes a staff change for another module's platform endpoints. `ReferenceLookup.pincode(pin)` / `.ifsc(code)` for address and bank forms in other modules. `pincode` reads `ref_pincode` first, then the online directory (`integrations::api.PincodeDirectory`, ADR-0021); answers kept in memory 24 h (max 5,000), outages not cached, never written to `ref_pincode`.
+`FeatureFlags.enabled(code)` / `.resolved()`: the flags as the current tenant sees them (other modules ask this, never read the flag tables). `PlatformChangeLog.record(action, subject, summary)` writes a staff change for another module's platform endpoints. `ReferenceLookup.pincode(pin)` / `.ifsc(code)` for address and bank forms in other modules. `pincode` reads `ref_pincode` first, then the online directory (`integrations::api.PincodeDirectory`, ADR-0021); answers kept in memory 24 h (max 5,000), outages not cached, never written to `ref_pincode`. `ifsc` works the same way: `ref_ifsc`, then `integrations::api.IfscDirectory` (ADR-0027), never written to `ref_ifsc`.
 
 ## Endpoints
 - `POST /api/v1/platform/auth/login`, `GET /api/v1/platform/auth/me` (staff; token `realm=platform`, 1 h, no refresh)
@@ -26,6 +26,7 @@ platform_user, platform_permission, platform_user_permission, reference_dataset,
 - Refused: missing required columns, no usable rows, or fewer rows than `meno.platform.min-retained-ratio` (0.5) of today's list unless `replaceAnyway`.
 - PIN file: India Post directory (one row per post office) grouped per PIN; state name must match the `state` table (letters only, "&" = "and", leading "The" ignored), else the row is skipped. Most common district wins; office names (minus S.O / B.O / H.O / G.P.O) become `localities`.
 - Online PIN answers use the PIN-file rules (`PincodeFile.fromOffices`): unknown state → no answer, most common district, office names as localities.
+- Online IFSC answers use the IFSC-file rules (`IfscFile.fromDirectory`): bank and branch required, "NA" = not known; a malformed code is never sent out.
 - IFSC file: RBI or mirror CSV columns; IFSC `^[A-Z]{4}0[A-Z0-9]{6}$`, bank and branch required, first of a repeated IFSC wins.
 - Sources, licences and cadence are data in `reference_dataset` (R-30 / R-21 / R-28 not signed off). HSN, ceiling prices and banned drugs are listed with `loadable = false`; their modules load them later.
 

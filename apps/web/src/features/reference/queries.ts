@@ -34,7 +34,10 @@ export function citySuggestions(info: PincodeInfo | null | undefined): string[] 
   return [...new Set([...(info?.localities ?? []), info?.district ?? ""].filter(Boolean))];
 }
 
-/** Bank and branch for a complete IFSC; null when the directory doesn't know it (the person then types them). */
+/**
+ * Bank, branch and address for a complete IFSC (PLT-22): MENO's list first, the online directory for the rest (ADR-0027).
+ * `null` when nobody knows it (404): the person then types the bank and branch. Forms use `useIfscLookup`.
+ */
 export function useIfsc(ifsc: string, enabled: boolean) {
   return useQuery({
     queryKey: keys.ifsc(ifsc),
@@ -47,6 +50,6 @@ export function useIfsc(ifsc: string, enabled: boolean) {
       }
     },
     enabled,
-    staleTime: 5 * 60_000,
+    staleTime: 24 * 60 * 60_000,
   });
 }

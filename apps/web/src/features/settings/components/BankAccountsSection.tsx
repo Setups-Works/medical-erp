@@ -5,10 +5,10 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { BankAccount } from "@meno/api-client";
 import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, Skeleton } from "@meno/ui";
-import { IFSC_PATTERN, editBankAccountForm, newBankAccountForm, type EditBankAccountFormValues, type NewBankAccountFormInput, type NewBankAccountFormValues } from "@meno/validation";
+import { editBankAccountForm, newBankAccountForm, type EditBankAccountFormValues, type NewBankAccountFormInput, type NewBankAccountFormValues } from "@meno/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useIfsc } from "@/features/reference/queries";
+import { IfscLookup, useIfscLookup } from "@/features/reference/components/IfscLookup";
 import { useBankAccounts, useCreateBankAccount, useUpdateBankAccount } from "../bankQueries";
 
 const API_FIELDS = {
@@ -29,16 +29,13 @@ function AddForm({ onDone }: { onDone: () => void }) {
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<NewBankAccountFormInput, unknown, NewBankAccountFormValues>({ resolver: zodResolver(newBankAccountForm), defaultValues: EMPTY });
   const { errors, isSubmitting } = form.formState;
-  const code = (useWatch({ control: form.control, name: "ifsc" }) ?? "").trim().toUpperCase();
-  const complete = IFSC_PATTERN.test(code);
-  const lookup = useIfsc(code, complete);
-  const known = complete ? lookup.data : undefined;
-  const typeIt = complete && !lookup.isPending && !known;
+  const lookup = useIfscLookup(useWatch({ control: form.control, name: "ifsc" }));
+  const { known, typeIt } = lookup;
 
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
     try {
-      await create.mutateAsync({ ...v, bankName: v.bankName || undefined, branchName: v.branchName || undefined });
+      await create.mutateAsync({ ...v, bankName: known?.bank || v.bankName || undefined, branchName: known?.branch || v.branchName || undefined });
       onDone();
     } catch (e) {
       setFormError(applyApiError(e, form.setError, API_FIELDS));
@@ -51,12 +48,12 @@ function AddForm({ onDone }: { onDone: () => void }) {
       <Field label="Account holder name" error={errors.holderName?.message}>
         <Input autoFocus maxLength={200} data-testid="bank-holder" {...form.register("holderName")} />
       </Field>
-      <Field label="IFSC" error={errors.ifsc?.message} hint={known ? `${known.bank}, ${known.branch}` : undefined}>
+      <Field label="IFSC" error={errors.ifsc?.message}>
         <Input maxLength={11} className="font-mono uppercase" data-testid="bank-ifsc" {...form.register("ifsc")} />
       </Field>
+      <IfscLookup lookup={lookup} />
       {typeIt && (
         <>
-          <Callout tone="warning">This IFSC isn&rsquo;t in the directory. Check it, or type the bank and branch.</Callout>
           <Field label="Bank name" error={errors.bankName?.message}>
             <Input maxLength={200} data-testid="bank-name" {...form.register("bankName")} />
           </Field>
