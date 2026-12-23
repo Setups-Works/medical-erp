@@ -1,18 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@meno/api-client";
 import { Button, Callout, Field, Input, formatDate } from "@meno/ui";
+import { useBarcodeCamera } from "@/hooks/useBarcodeCamera";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { problemMessage } from "@/lib/problem";
-import { createScanGate, matchLines, parseScan, type ScanLine } from "../scan";
-
-/** The part of the browser's BarcodeDetector used here; TypeScript has no type for it yet. */
-type Detector = { detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
-type DetectorClass = new () => Detector;
-const detectorClass = () => (typeof window === "undefined" ? undefined : (window as unknown as { BarcodeDetector?: DetectorClass }).BarcodeDetector);
+import { matchLines, parseScan, type ScanLine } from "../scan";
 
 type Line = ScanLine & { id?: string; itemName?: string };
 type Status = { tone: "success" | "warning" | "critical"; text: string };
@@ -23,14 +19,9 @@ type Status = { tone: "success" | "warning" | "critical"; text: string };
  */
 export function CountScanner({ lines, onAdd }: { lines: readonly Line[]; onAdd: (lineId: string) => string }) {
   const client = useQueryClient();
-  const [supported, setSupported] = useState(false);
-  const [camera, setCamera] = useState(false);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<Status | null>(null);
   const [choices, setChoices] = useState<Line[]>([]);
-  const video = useRef<HTMLVideoElement>(null);
-  const gate = useRef(createScanGate());
-  useEffect(() => setSupported(Boolean(detectorClass()) && Boolean(navigator.mediaDevices?.getUserMedia)), []);
 
   const count = useCallback(
     (line: Line) => {
@@ -71,59 +62,18 @@ export function CountScanner({ lines, onAdd }: { lines: readonly Line[]; onAdd: 
     },
     [client, lines, count],
   );
-  // The camera loop outlives a render; it always calls the latest reader.
-  const reader = useRef(read);
-  reader.current = read;
-
-  useEffect(() => {
-    const Detector = detectorClass();
-    if (!camera || !Detector) return;
-    let stopped = false;
-    let stream: MediaStream | null = null;
-    let timer: ReturnType<typeof setTimeout>;
-    const detector = new Detector();
-    const tick = async () => {
-      const el = video.current;
-      if (stopped || !el) return;
-      try {
-        for (const hit of el.readyState >= 2 ? await detector.detect(el) : []) {
-          if (gate.current(hit.rawValue, Date.now())) await reader.current(hit.rawValue);
-        }
-      } catch {
-        // One unreadable frame is normal; the next one is tried.
-      }
-      if (!stopped) timer = setTimeout(() => void tick(), 250);
-    };
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: "environment" }, audio: false })
-      .then(async (s) => {
-        stream = s;
-        if (stopped || !video.current) return s.getTracks().forEach((t) => t.stop());
-        video.current.srcObject = s;
-        await video.current.play();
-        void tick();
-      })
-      .catch(() => {
-        setCamera(false);
-        setStatus({ tone: "critical", text: "Couldn’t open the camera. Allow camera access for this site, or use the box below." });
-      });
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, [camera]);
+  const camera = useBarcodeCamera(read, () => setStatus({ tone: "critical", text: "Couldn’t open the camera. Allow camera access for this site, or use the box below." }));
 
   return (
     <section className="flex flex-col gap-2" aria-label="Scan to count" data-testid="count-scanner">
-      {supported ? (
-        <Button type="button" variant="outline" onClick={() => setCamera((c) => !c)} aria-pressed={camera} data-testid="count-camera">
-          {camera ? "Stop the camera" : "Scan with the camera"}
+      {camera.supported ? (
+        <Button type="button" variant="outline" onClick={camera.toggle} aria-pressed={camera.on} data-testid="count-camera">
+          {camera.on ? "Stop the camera" : "Scan with the camera"}
         </Button>
       ) : (
         <p className="text-[12.5px] text-ink-3" data-testid="count-no-camera">This browser can’t read barcodes with the camera. Use a barcode scanner, or type the code.</p>
       )}
-      {camera && <video ref={video} muted playsInline className="aspect-video w-full rounded-tile bg-hover object-cover" aria-label="Camera view" />}
+      {camera.on && <video ref={camera.video} muted playsInline className="aspect-video w-full rounded-tile bg-hover object-cover" aria-label="Camera view" />}
       <form
         className="flex items-end gap-2"
         onSubmit={(e) => {

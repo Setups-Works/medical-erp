@@ -80285,6 +80285,28 @@ components:
           $ref: "#/components/schemas/PosWalkInRequest"
       required:
       - lines
+    PosBluetoothPrinter:
+      type: object
+      properties:
+        characteristics:
+          type: array
+          items:
+            type: string
+        chunkBytes:
+          type: integer
+          format: int32
+        chunkPauseMs:
+          type: integer
+          format: int32
+        columns:
+          type: array
+          items:
+            type: integer
+            format: int32
+        services:
+          type: array
+          items:
+            type: string
     PosBundle:
       type: object
       properties:
@@ -80590,6 +80612,8 @@ components:
     PosOptions:
       type: object
       properties:
+        bluetoothPrinter:
+          $ref: "#/components/schemas/PosBluetoothPrinter"
         branches:
           type: array
           items:
@@ -80655,6 +80679,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosOffer"
+        onlineOnlyItemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
         services:
           type: array
           items:
