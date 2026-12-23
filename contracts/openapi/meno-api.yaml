@@ -22085,10 +22085,10 @@ paths:
         \ picks your manufacturer with that name (ignoring case) or adds it. Saving\
         \ without changes keeps the version. Audited with the changed values. A new\
         \ marketer and brand are added too, and the salts and composition when the\
-        \ medicine came from the reference or referenceId is sent. classification files\
-        \ the medicine under a category, therapeutic class and pack unit by id, or by\
-        \ name (added when new); without it they stay as they are. A pack unit can\
-        \ be set once, not changed."
+        \ medicine came from the reference or referenceId is sent. classification\
+        \ files the medicine under a category, therapeutic class and pack unit by\
+        \ id, or by name (added when new); without it they stay as they are. A pack\
+        \ unit can be set once, not changed."
       operationId: updateItem
       parameters:
       - in: path

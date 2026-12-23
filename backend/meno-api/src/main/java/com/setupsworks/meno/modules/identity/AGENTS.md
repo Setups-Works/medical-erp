@@ -99,7 +99,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - To change a lesson, write a new migration that updates its rows and adds 1 to `version`. Results of the old version then count as "changed".
 - Errors: `IDENTITY_LESSON_NOT_FOUND`, `IDENTITY_LESSON_CHANGED`, `IDENTITY_LESSON_ANSWERS_INVALID`, `IDENTITY_TRAINING_NOT_FINISHED`. Certificates are audited; attempts are not (they are their own insert-only record).
 
-## Counter PIN (PLT-10, Hub #161, `V202612303700`)
+## Counter PIN (PLT-10, Hub #161, `V202612303800`)
 - `user_pin` (RLS): one salted hash per person with its own attempt count and lock, so a wrong PIN never locks the password. Rules are `meno.identity.pin.*` (min-length 4, max-length 6, max-attempts 5, lock-duration 15 min); the screen reads them from the API.
 - `CounterPinService` + `CounterPinController`: `GET /api/v1/me/counter-pin` (set, allowed, rules), `PUT` `{password, pin}`, `POST /remove` `{password}`. A wrong password counts towards the sign-in lockout. Rate limited (`counter-pin-set`, `counter-pin-remove`). Audited.
 - A person with a passkey, or whose role the security policy makes passkey-only, has MFA: they can't set or use a PIN.
