@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge, Button, Callout, Field, formatDate, Icon, Input } from "@meno/ui";
+import { hardwareBridge, type HardwareBridge } from "@/lib/desktopHardware";
+import { CounterHardware } from "./CounterHardware";
 import { SCAN_HELP, judgeScan, type CheckResult } from "../utils";
 
 const RESULT_BADGE: Record<CheckResult, { label: string; tint: "slate" | "green" | "red" }> = {
@@ -97,8 +99,11 @@ export function PrintTest() {
   );
 }
 
-/** The cash drawer opens through the desktop app's printer port, so it can't be tested from a browser. */
+/** The cash drawer and pole display (POS-13) are driven by the desktop app; a browser can't reach them. */
 export function CashDrawerNote() {
+  const [bridge, setBridge] = useState<HardwareBridge | null>(null);
+  useEffect(() => setBridge(hardwareBridge()), []);
+  if (bridge) return <CounterHardware bridge={bridge} />;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="drawer-test-title">
       <h2 id="drawer-test-title" className="text-[14px] font-medium text-ink">Cash drawer</h2>

@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld("meno", {
       ipcRenderer.invoke(PRINT_SILENT, { deviceName: request?.deviceName, copies: request?.copies }),
     printers: (): Promise<string[]> => ipcRenderer.invoke(PRINT_LIST),
   },
+  /** The counter's cash drawer and customer pole display (POS-13); where they are plugged in stays on this computer. */
+  hardware: {
+    get: (): Promise<unknown> => ipcRenderer.invoke("meno:hardware-get"),
+    set: (config: unknown): Promise<unknown> => ipcRenderer.invoke("meno:hardware-set", config),
+    openDrawer: (): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:drawer-open"),
+    display: (first: string, second: string): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:display-show", [first, second]),
+  },
   /** This computer's registration, kept encrypted by the OS keystore (DSK-05); wipe when the server retires it. */
   device: {
     get: (): Promise<{ id: string; name: string } | null> => ipcRenderer.invoke("meno:device-get"),

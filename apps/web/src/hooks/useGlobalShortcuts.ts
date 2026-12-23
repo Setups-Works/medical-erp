@@ -1,7 +1,6 @@
 "use client";
 
 import { WIDE, useMediaQuery } from "./useMediaQuery";
-import { useRouter } from "next/navigation";
 import { setBranchPickerOpen } from "@/stores/branchPicker";
 import { useShortcut } from "./useGoToShortcuts";
 import { useTheme } from "./useTheme";
@@ -17,9 +16,7 @@ import { sidebarStore } from "@/stores/sidebar";
 export function useGlobalShortcuts() {
   const wide = useMediaQuery(WIDE);
   const { toggle } = useTheme();
-  const router = useRouter();
   useShortcut("global.switch-branch", () => setBranchPickerOpen(true));
-  useShortcut("global.help-for-the", () => router.push("/help/"));
   useShortcut("global.command-search-any", () => commandPaletteStore.toggle());
   useShortcut("global.shortcut-sheet-for", () => shortcutSheetStore.toggle());
   useShortcut("global.show-hide-sidebar", () => (wide ? sidebarStore.toggleExpanded() : sidebarStore.setDrawer(true)));

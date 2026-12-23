@@ -47,6 +47,7 @@ export function PosBillingScreen() {
       branchId={selected?.branchId ?? options.data?.branches?.[0]?.code}
       options={options.data!}
       columns={columns}
+      hasCashDrawer={selected?.hasCashDrawer}
       counter={selected ? (
         <div className="w-52 max-w-full">
           <Select

@@ -36,6 +36,10 @@ tests/             Vitest for offline/sync logic; Playwright-Electron smoke (Ash
 
 Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop start`. Dev against `pnpm dev:web`: `pnpm --filter desktop dev` (`MENO_DESKTOP_DEV_URL`, ignored when packaged). Packaging copies `apps/web/out` to `resources/web`.
 
+## Cash drawer and pole display (POS-13)
+
+`src/devices/hardware/`: `window.meno.hardware.{get,set,openDrawer,display}`. Where they are plugged in is kept on the computer (`hardware.json`), validated in `config.ts`. Drawer: ESC/POS pulse to a network printer (port 9100) or a system printer (CUPS raw; on Windows the printer must be shared under its own name). Display: ESC/POS VFD frames to a serial port or the network. Set up under Devices; the counter opens the drawer after a cash bill on a counter marked "has cash drawer". Not tried on physical hardware yet.
+
 ## Device bridge (DSK-05, part of SEC-09)
 
 - `src/devices/vault.ts`: this computer's registration, encrypted by the OS keystore (`safeStorage`); nothing is written without a keystore. `window.meno.device.{get,set,wipe}`; the web `DeviceGuard` wipes and signs out when the server says the device is retired.

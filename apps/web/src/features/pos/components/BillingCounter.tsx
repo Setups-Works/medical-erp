@@ -25,6 +25,7 @@ import { keepBillForLater } from "../offlineQueue";
 import { tenderPayments, type Payment, type Tender } from "../payment";
 import { NO_WALK_IN, walkInBody, type WalkInDetails } from "../walkIn";
 import { BillSavedDialog, type SavedBill } from "./BillSavedDialog";
+import { afterBill, usePoleDisplay } from "../hardware";
 import { BillServices } from "./BillServices";
 import { ConversionDialog } from "./ConversionDialog";
 import { EditCustomerDialog } from "./EditCustomerDialog";
@@ -56,7 +57,7 @@ type Layer = "customer" | "prescription" | "new-customer" | "edit-customer" | "r
  * The bill being made (docs/design/mockups/dashboard-demo.html, POS): the lines on the left, the customer, prescription, totals
  * and payment on the right. The server prices every change; F10 posts the bill once (its own Idempotency-Key).
  */
-export function BillingCounter({ branchId, options, columns, counter }: { branchId: string | undefined; options: PosOptions; columns: PosLineColumn[]; counter: React.ReactNode }) {
+export function BillingCounter({ branchId, options, columns, counter, hasCashDrawer = false }: { branchId: string | undefined; options: PosOptions; columns: PosLineColumn[]; counter: React.ReactNode; hasCashDrawer?: boolean }) {
   const search = useRef<HTMLInputElement>(null);
   const billDiscount = useRef<HTMLInputElement>(null);
   const grid = useRef<PosLineGridHandle>(null);
@@ -119,6 +120,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const quote = usePosQuote(quoteBody, asked?.key);
   const fresh = body !== null && quoteBody !== null && quote.data && !quote.isFetching && !quote.isError;
   const total = fresh ? quote.data?.totals?.grandTotal : undefined;
+  usePoleDisplay((lines.find((l) => l.key === current) ?? lines.at(-1))?.item.name, total);
   const tendered = tenderPayments(tender, total ?? "0", Boolean(customer.id));
   const canSave = total !== undefined && "payments" in tendered && !post.isPending;
 
@@ -196,6 +198,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     try {
       const bill = await post.mutateAsync({ body: request, key: billKey });
       setSaved({ bill, customer: customerName(customer.name), lineCount: lines.length + services.length });
+      afterBill(hasCashDrawer, payments, bill.changeDue);
       if (benefit?.points && customer.id && total) void redeemPoints(benefit.points, customer.id, total);
       clear();
       setLayer(null);
@@ -210,6 +213,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
         }
       }
       if (!(await keepBillForLater(error, request, billKey))) return; // shown from post.error
+      afterBill(hasCashDrawer, payments, undefined);
       clear();
       setLayer(null);
       toast.success("Saved on this computer. It will be sent and numbered when the connection returns.");
