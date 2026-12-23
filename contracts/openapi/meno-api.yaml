@@ -362,6 +362,9 @@ tags:
 - description: "MENO staff only (ADR-0020): businesses between sign-up and their first\
     \ bills."
   name: Onboarding pipeline
+- description: "Targets by salesman, area, company or medicine, achievement, incentive\
+    \ slabs and the leaderboard."
+  name: Sales targets
 - description: "Security score, passkey coverage, administrators, sessions, devices,\
     \ risky events and the security policy."
   name: Security centre
@@ -3455,6 +3458,7 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - GST_RETURN
           - CUSTOMER_OCCASION
           - FESTIVAL
           - CRM_MESSAGE_SETTING
@@ -3502,6 +3506,7 @@ paths:
           - TRADE_CONNECTION
           - TRADE_ITEM_MATCH
           - TRADE_ORDER
+          - SALES_TARGET
       - in: query
         name: module
         required: false
@@ -3763,6 +3768,7 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - GST_RETURN
           - CUSTOMER_OCCASION
           - FESTIVAL
           - CRM_MESSAGE_SETTING
@@ -3810,6 +3816,7 @@ paths:
           - TRADE_CONNECTION
           - TRADE_ITEM_MATCH
           - TRADE_ORDER
+          - SALES_TARGET
       - in: query
         name: entityId
         required: false
@@ -16367,148 +16374,155 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GstSummary"
-          description: Success
-      summary: Record a filing
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/gstr1:
     get:
       operationId: getGstr1
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Gstr1"
-          description: Success
-      summary: GSTR-1
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/gstr1/export:
     get:
       operationId: exportGstr1
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
+          format: uuid
+      - in: query
+        name: format
         required: false
         schema:
           type: string
-      - name: format
-        in: query
-        required: false
-        schema:
-          type: string
+          default: json
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Gstr1"
-          description: Success
-      summary: GSTR-1 file
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/gstr3b:
     get:
       operationId: getGstr3b
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Gstr3b"
-          description: Success
-      summary: GSTR-3B
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/gstr3b/export:
     get:
       operationId: exportGstr3b
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Gstr3b"
-          description: Success
-      summary: GSTR-3B file
+                type: string
+                format: byte
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/itc:
     get:
       operationId: getItcRegister
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ItcRegister"
-          description: Success
-      summary: ITC register
+          description: OK
       tags:
       - GST
     put:
       operationId: setItcEligibility
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -16521,47 +16535,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ItcRegister"
-          description: Success
-      summary: Take or block credit
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/reconciliation:
     get:
       operationId: getReconciliation
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Reconciliation"
-          description: Success
-      summary: GSTR-2B reconciliation
+          description: OK
       tags:
       - GST
     post:
       operationId: importGstr2b
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -16574,32 +16588,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Reconciliation"
-          description: Success
-      summary: Import GSTR-2B
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/summary:
     get:
       operationId: getGstSummary
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/GstSummary"
-          description: Success
-      summary: GST summary
+          description: OK
       tags:
       - GST
   /api/v1/gst/validation/invoices:
@@ -35607,6 +35620,271 @@ paths:
       summary: Cancel a draft sales return
       tags:
       - Sales returns
+  /api/v1/sales-targets:
+    get:
+      description: "Needs sales.target.view. from / to default to this month; q searches\
+        \ the salesman, area, company or medicine (2+ letters). Achieved = posted\
+        \ wholesale invoices less posted returns in the target's period, before GST\
+        \ (or packs, without free goods). A salesman's sales are those of the customers\
+        \ set to them now; an area is the city of the customer's first address."
+      operationId: listSalesTargets
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: scope
+        required: false
+        schema:
+          type: string
+          enum:
+          - SALESMAN
+          - AREA
+          - COMPANY
+          - PRODUCT
+      - in: query
+        name: salesmanId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetPage"
+          description: One page of targets
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetPage"
+          description: "SALES_TARGET_RANGE_INVALID, SALES_TARGET_SEARCH_TOO_SHORT"
+      summary: "Targets whose period touches the dates, with what is achieved (page\
+        \ envelope)"
+      tags:
+      - Sales targets
+    post:
+      description: "Needs sales.target.manage. An incentive needs a salesman: PERCENT_ALL\
+        \ pays the highest slab's percent on all the sales, PERCENT_BAND each percent\
+        \ only on the sales inside its slab, FIXED the highest slab's amount. Achieved\
+        \ = posted wholesale invoices less posted returns in the target's period,\
+        \ before GST (or packs, without free goods). A salesman's sales are those\
+        \ of the customers set to them now; an area is the city of the customer's\
+        \ first address."
+      operationId: createSalesTarget
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesTargetCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: Saved; ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: "SALES_TARGET_*_INVALID, field errors"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: SALES_TARGET_DUPLICATE
+      summary: Set a target
+      tags:
+      - Sales targets
+  /api/v1/sales-targets/leaderboard:
+    get:
+      description: Needs sales.target.view. Targets whose period touches the dates;
+        each counts over its own whole period.
+      operationId: getSalesTargetLeaderboard
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetLeaderboard"
+          description: Best first
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetLeaderboard"
+          description: SALES_TARGET_RANGE_INVALID
+      summary: Salesmen ranked by the average achievement of their targets
+      tags:
+      - Sales targets
+  /api/v1/sales-targets/options:
+    get:
+      description: Needs sales.target.view.
+      operationId: getSalesTargetOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetOptions"
+          description: OK
+      summary: "Active salesmen, branches and customer areas to choose from"
+      tags:
+      - Sales targets
+  /api/v1/sales-targets/{id}:
+    delete:
+      description: Needs sales.target.manage. If-Match = its version. The sales are
+        not touched.
+      operationId: deleteSalesTarget
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: SALES_TARGET_NOT_FOUND
+        "409":
+          description: COMMON_VERSION_CONFLICT
+      summary: Remove a target
+      tags:
+      - Sales targets
+    get:
+      operationId: getSalesTarget
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: The target; ETag = the version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: SALES_TARGET_NOT_FOUND (also another tenant's)
+      summary: One target
+      tags:
+      - Sales targets
+    put:
+      description: Needs sales.target.manage. If-Match = its version. What the target
+        is about can't change.
+      operationId: updateSalesTarget
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesTargetUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: Saved; ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: "SALES_TARGET_*_INVALID, field errors"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: SALES_TARGET_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: "COMMON_VERSION_CONFLICT, SALES_TARGET_DUPLICATE"
+      summary: "Change a target's number, dates, incentive or notes"
+      tags:
+      - Sales targets
   /api/v1/sales/cash-shifts:
     get:
       description: Needs sales.shift.view; limited to the branches the person works
@@ -59357,37 +59635,39 @@ components:
     GstCompany:
       type: object
       properties:
+        gstin:
+          type: string
         id:
           type: string
           format: uuid
         name:
           type: string
-        gstin:
-          type: string
     GstFilingRequest:
       type: object
       properties:
+        arn:
+          type: string
+          maxLength: 20
+          minLength: 0
         companyId:
           type: string
           format: uuid
-        period:
-          type: string
-        returnType:
-          type: string
         filedOn:
           type: string
           format: date
-        arn:
+        period:
           type: string
+          pattern: "[0-9]{4}-(0[1-9]|1[0-2])"
+        returnType:
+          type: string
+          pattern: GSTR1|GSTR3B
+      required:
+      - filedOn
+      - period
+      - returnType
     GstMonth:
       type: object
       properties:
-        period:
-          type: string
-        outputTax:
-          type: string
-        inputCredit:
-          type: string
         cashPayable:
           type: string
         gstr1Filed:
@@ -59396,6 +59676,12 @@ components:
         gstr3bFiled:
           type: string
           format: date
+        inputCredit:
+          type: string
+        outputTax:
+          type: string
+        period:
+          type: string
     GstRegistration:
       type: object
       properties:
@@ -59430,22 +59716,22 @@ components:
     GstSection:
       type: object
       properties:
-        code:
+        cess:
           type: string
-        label:
+        cgst:
+          type: string
+        code:
           type: string
         documents:
           type: integer
           format: int64
-        taxable:
-          type: string
         igst:
           type: string
-        cgst:
+        label:
           type: string
         sgst:
           type: string
-        cess:
+        taxable:
           type: string
     GstSummary:
       type: object
@@ -59504,8 +59790,6 @@ components:
     Gstr1:
       type: object
       properties:
-        period:
-          type: string
         companies:
           type: array
           items:
@@ -59515,14 +59799,16 @@ components:
           format: uuid
         gstin:
           type: string
-        sections:
-          type: array
-          items:
-            $ref: "#/components/schemas/GstSection"
         issues:
           type: array
           items:
             type: string
+        period:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstSection"
     Gstr2bImportRequest:
       type: object
       properties:
@@ -59530,26 +59816,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Gstr2bLine"
+          maxItems: 5000
+          minItems: 1
+      required:
+      - lines
     Gstr2bLine:
       type: object
       properties:
         gstin:
           type: string
-        name:
-          type: string
-        invoiceNo:
-          type: string
+          minLength: 1
+          pattern: "[0-9]{2}[A-Z0-9]{13}"
         invoiceDate:
           type: string
           format: date
-        taxable:
+        invoiceNo:
           type: string
+          maxLength: 40
+          minLength: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
         tax:
           type: string
+        taxable:
+          type: string
+      required:
+      - gstin
+      - invoiceNo
+      - tax
+      - taxable
     Gstr3b:
       type: object
       properties:
-        period:
+        cashPayable:
           type: string
         companies:
           type: array
@@ -59560,32 +59861,32 @@ components:
           format: uuid
         gstin:
           type: string
+        inputCredit:
+          type: string
+        outputTax:
+          type: string
+        period:
+          type: string
         rows:
           type: array
           items:
             $ref: "#/components/schemas/Gstr3bRow"
-        outputTax:
-          type: string
-        inputCredit:
-          type: string
-        cashPayable:
-          type: string
     Gstr3bRow:
       type: object
       properties:
-        code:
-          type: string
-        label:
-          type: string
-        taxable:
-          type: string
-        igst:
+        cess:
           type: string
         cgst:
           type: string
+        code:
+          type: string
+        igst:
+          type: string
+        label:
+          type: string
         sgst:
           type: string
-        cess:
+        taxable:
           type: string
     HaltRequest:
       type: object
@@ -61778,10 +62079,16 @@ components:
           format: uuid
         reason:
           type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - invoiceId
     ItcRegister:
       type: object
       properties:
-        period:
+        available:
+          type: string
+        blocked:
           type: string
         companies:
           type: array
@@ -61794,34 +62101,32 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ItcRow"
-        available:
-          type: string
-        blocked:
+        period:
           type: string
     ItcRow:
       type: object
       properties:
-        invoiceId:
-          type: string
-          format: uuid
-        note:
-          type: boolean
-        invoiceNo:
-          type: string
         date:
           type: string
           format: date
+        eligible:
+          type: boolean
         gstin:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNo:
+          type: string
+        note:
+          type: boolean
+        reason:
           type: string
         supplier:
           type: string
-        taxable:
-          type: string
         tax:
           type: string
-        eligible:
-          type: boolean
-        reason:
+        taxable:
           type: string
     ItemBarcodes:
       type: object
@@ -71749,8 +72054,6 @@ components:
     Reconciliation:
       type: object
       properties:
-        period:
-          type: string
         companies:
           type: array
           items:
@@ -71760,22 +72063,24 @@ components:
           format: uuid
         imported:
           type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReconciliationRow"
         matched:
           type: integer
           format: int64
         mismatched:
           type: integer
           format: int64
-        onlyPortal:
-          type: integer
-          format: int64
         onlyBooks:
           type: integer
           format: int64
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReconciliationRow"
+        onlyPortal:
+          type: integer
+          format: int64
+        period:
+          type: string
     ReconciliationPage:
       type: object
       properties:
@@ -71800,17 +72105,17 @@ components:
     ReconciliationRow:
       type: object
       properties:
-        status:
+        booksTax:
           type: string
         gstin:
           type: string
-        supplier:
-          type: string
         invoiceNo:
           type: string
-        booksTax:
-          type: string
         portalTax:
+          type: string
+        status:
+          type: string
+        supplier:
           type: string
     ReconciliationRun:
       type: object
@@ -75544,6 +75849,272 @@ components:
         salesmanId:
           type: string
           format: uuid
+    SalesTarget:
+      type: object
+      properties:
+        achieved:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        from:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        incentive:
+          type: string
+        incentiveType:
+          type: string
+          enum:
+          - PERCENT_ALL
+          - PERCENT_BAND
+          - FIXED
+        measure:
+          type: string
+          enum:
+          - VALUE
+          - QTY
+        name:
+          type: string
+        netSales:
+          type: string
+        notes:
+          type: string
+        percent:
+          type: string
+        reached:
+          type: boolean
+        salesmanId:
+          type: string
+          format: uuid
+        salesmanName:
+          type: string
+        scope:
+          type: string
+          enum:
+          - SALESMAN
+          - AREA
+          - COMPANY
+          - PRODUCT
+        slabs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetSlab"
+        state:
+          type: string
+          enum:
+          - UPCOMING
+          - CURRENT
+          - ENDED
+        target:
+          type: string
+        to:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    SalesTargetChoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SalesTargetCreateRequest:
+      type: object
+      properties:
+        area:
+          type: string
+          maxLength: 100
+          minLength: 0
+        branchId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        incentiveType:
+          type: string
+          enum:
+          - PERCENT_ALL
+          - PERCENT_BAND
+          - FIXED
+        itemId:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        measure:
+          type: string
+          enum:
+          - VALUE
+          - QTY
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        salesmanId:
+          type: string
+          format: uuid
+        scope:
+          type: string
+          enum:
+          - SALESMAN
+          - AREA
+          - COMPANY
+          - PRODUCT
+        slabs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetSlabRequest"
+          maxItems: 10
+          minItems: 0
+        target:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$"
+        to:
+          type: string
+          format: date
+      required:
+      - from
+      - measure
+      - scope
+      - target
+      - to
+    SalesTargetLeader:
+      type: object
+      properties:
+        averagePercent:
+          type: string
+        incentive:
+          type: string
+        name:
+          type: string
+        rank:
+          type: integer
+          format: int32
+        reached:
+          type: integer
+          format: int32
+        salesmanId:
+          type: string
+          format: uuid
+        targets:
+          type: integer
+          format: int32
+    SalesTargetLeaderboard:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        incentiveTotal:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetLeader"
+        to:
+          type: string
+          format: date
+    SalesTargetOptions:
+      type: object
+      properties:
+        areas:
+          type: array
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetChoice"
+        salesmen:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetChoice"
+    SalesTargetPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTarget"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesTargetSlab:
+      type: object
+      properties:
+        fromPercent:
+          type: string
+        reward:
+          type: string
+    SalesTargetSlabRequest:
+      type: object
+      properties:
+        fromPercent:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,3})(\\.[0-9]{1,2})?$"
+        reward:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$"
+      required:
+      - fromPercent
+      - reward
+    SalesTargetUpdateRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        incentiveType:
+          type: string
+          enum:
+          - PERCENT_ALL
+          - PERCENT_BAND
+          - FIXED
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        slabs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetSlabRequest"
+          maxItems: 10
+          minItems: 0
+        target:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$"
+        to:
+          type: string
+          format: date
+      required:
+      - from
+      - target
+      - to
     SalesTrend:
       type: object
       properties:

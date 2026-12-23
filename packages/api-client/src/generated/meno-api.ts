@@ -7006,7 +7006,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record a filing */
         post: operations["recordGstFiling"];
         delete?: never;
         options?: never;
@@ -7021,7 +7020,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** GSTR-1 */
         get: operations["getGstr1"];
         put?: never;
         post?: never;
@@ -7038,7 +7036,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** GSTR-1 file */
         get: operations["exportGstr1"];
         put?: never;
         post?: never;
@@ -7055,7 +7052,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** GSTR-3B */
         get: operations["getGstr3b"];
         put?: never;
         post?: never;
@@ -7072,7 +7068,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** GSTR-3B file */
         get: operations["exportGstr3b"];
         put?: never;
         post?: never;
@@ -7089,9 +7084,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** ITC register */
         get: operations["getItcRegister"];
-        /** Take or block credit */
         put: operations["setItcEligibility"];
         post?: never;
         delete?: never;
@@ -7107,10 +7100,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** GSTR-2B reconciliation */
         get: operations["getReconciliation"];
         put?: never;
-        /** Import GSTR-2B */
         post: operations["importGstr2b"];
         delete?: never;
         options?: never;
@@ -7125,7 +7116,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** GST summary */
         get: operations["getGstSummary"];
         put?: never;
         post?: never;
@@ -15412,6 +15402,95 @@ export interface paths {
          */
         post: operations["cancel_2"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Targets whose period touches the dates, with what is achieved (page envelope)
+         * @description Needs sales.target.view. from / to default to this month; q searches the salesman, area, company or medicine (2+ letters). Achieved = posted wholesale invoices less posted returns in the target's period, before GST (or packs, without free goods). A salesman's sales are those of the customers set to them now; an area is the city of the customer's first address.
+         */
+        get: operations["listSalesTargets"];
+        put?: never;
+        /**
+         * Set a target
+         * @description Needs sales.target.manage. An incentive needs a salesman: PERCENT_ALL pays the highest slab's percent on all the sales, PERCENT_BAND each percent only on the sales inside its slab, FIXED the highest slab's amount. Achieved = posted wholesale invoices less posted returns in the target's period, before GST (or packs, without free goods). A salesman's sales are those of the customers set to them now; an area is the city of the customer's first address.
+         */
+        post: operations["createSalesTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-targets/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Salesmen ranked by the average achievement of their targets
+         * @description Needs sales.target.view. Targets whose period touches the dates; each counts over its own whole period.
+         */
+        get: operations["getSalesTargetLeaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-targets/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active salesmen, branches and customer areas to choose from
+         * @description Needs sales.target.view.
+         */
+        get: operations["getSalesTargetOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One target */
+        get: operations["getSalesTarget"];
+        /**
+         * Change a target's number, dates, incentive or notes
+         * @description Needs sales.target.manage. If-Match = its version. What the target is about can't change.
+         */
+        put: operations["updateSalesTarget"];
+        post?: never;
+        /**
+         * Remove a target
+         * @description Needs sales.target.manage. If-Match = its version. The sales are not touched.
+         */
+        delete: operations["deleteSalesTarget"];
         options?: never;
         head?: never;
         patch?: never;
@@ -26333,29 +26412,29 @@ export interface components {
             taxRateId?: string;
         };
         GstCompany: {
+            gstin?: string;
             /** Format: uuid */
             id?: string;
             name?: string;
-            gstin?: string;
         };
         GstFilingRequest: {
+            arn?: string;
             /** Format: uuid */
             companyId?: string;
-            period?: string;
-            returnType?: string;
             /** Format: date */
-            filedOn?: string;
-            arn?: string;
+            filedOn: string;
+            period: string;
+            returnType: string;
         };
         GstMonth: {
-            period?: string;
-            outputTax?: string;
-            inputCredit?: string;
             cashPayable?: string;
             /** Format: date */
             gstr1Filed?: string;
             /** Format: date */
             gstr3bFiled?: string;
+            inputCredit?: string;
+            outputTax?: string;
+            period?: string;
         };
         GstRegistration: {
             gstin?: string;
@@ -26374,15 +26453,15 @@ export interface components {
             items?: components["schemas"]["GstRegistration"][];
         };
         GstSection: {
+            cess?: string;
+            cgst?: string;
             code?: string;
-            label?: string;
             /** Format: int64 */
             documents?: number;
-            taxable?: string;
             igst?: string;
-            cgst?: string;
+            label?: string;
             sgst?: string;
-            cess?: string;
+            taxable?: string;
         };
         GstSummary: {
             companies?: components["schemas"]["GstCompany"][];
@@ -26412,45 +26491,45 @@ export interface components {
             tradeName?: string;
         };
         Gstr1: {
-            period?: string;
             companies?: components["schemas"]["GstCompany"][];
             /** Format: uuid */
             companyId?: string;
             gstin?: string;
-            sections?: components["schemas"]["GstSection"][];
             issues?: string[];
+            period?: string;
+            sections?: components["schemas"]["GstSection"][];
         };
         Gstr2bImportRequest: {
-            lines?: components["schemas"]["Gstr2bLine"][];
+            lines: components["schemas"]["Gstr2bLine"][];
         };
         Gstr2bLine: {
-            gstin?: string;
-            name?: string;
-            invoiceNo?: string;
+            gstin: string;
             /** Format: date */
             invoiceDate?: string;
-            taxable?: string;
-            tax?: string;
+            invoiceNo: string;
+            name?: string;
+            tax: string;
+            taxable: string;
         };
         Gstr3b: {
-            period?: string;
+            cashPayable?: string;
             companies?: components["schemas"]["GstCompany"][];
             /** Format: uuid */
             companyId?: string;
             gstin?: string;
-            rows?: components["schemas"]["Gstr3bRow"][];
-            outputTax?: string;
             inputCredit?: string;
-            cashPayable?: string;
+            outputTax?: string;
+            period?: string;
+            rows?: components["schemas"]["Gstr3bRow"][];
         };
         Gstr3bRow: {
-            code?: string;
-            label?: string;
-            taxable?: string;
-            igst?: string;
-            cgst?: string;
-            sgst?: string;
             cess?: string;
+            cgst?: string;
+            code?: string;
+            igst?: string;
+            label?: string;
+            sgst?: string;
+            taxable?: string;
         };
         HaltRequest: {
             reason: string;
@@ -27556,31 +27635,31 @@ export interface components {
         };
         ItcBlockRequest: {
             /** Format: uuid */
-            invoiceId?: string;
+            invoiceId: string;
             reason?: string;
         };
         ItcRegister: {
-            period?: string;
+            available?: string;
+            blocked?: string;
             companies?: components["schemas"]["GstCompany"][];
             /** Format: uuid */
             companyId?: string;
             items?: components["schemas"]["ItcRow"][];
-            available?: string;
-            blocked?: string;
+            period?: string;
         };
         ItcRow: {
-            /** Format: uuid */
-            invoiceId?: string;
-            note?: boolean;
-            invoiceNo?: string;
             /** Format: date */
             date?: string;
-            gstin?: string;
-            supplier?: string;
-            taxable?: string;
-            tax?: string;
             eligible?: boolean;
+            gstin?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            invoiceNo?: string;
+            note?: boolean;
             reason?: string;
+            supplier?: string;
+            tax?: string;
+            taxable?: string;
         };
         ItemBarcodes: {
             /** Format: uuid */
@@ -32572,20 +32651,20 @@ export interface components {
             validRows?: number;
         };
         Reconciliation: {
-            period?: string;
             companies?: components["schemas"]["GstCompany"][];
             /** Format: uuid */
             companyId?: string;
             imported?: boolean;
+            items?: components["schemas"]["ReconciliationRow"][];
             /** Format: int64 */
             matched?: number;
             /** Format: int64 */
             mismatched?: number;
             /** Format: int64 */
-            onlyPortal?: number;
-            /** Format: int64 */
             onlyBooks?: number;
-            items?: components["schemas"]["ReconciliationRow"][];
+            /** Format: int64 */
+            onlyPortal?: number;
+            period?: string;
         };
         ReconciliationPage: {
             items?: components["schemas"]["DriftLine"][];
@@ -32600,12 +32679,12 @@ export interface components {
             totalPages?: number;
         };
         ReconciliationRow: {
-            status?: string;
-            gstin?: string;
-            supplier?: string;
-            invoiceNo?: string;
             booksTax?: string;
+            gstin?: string;
+            invoiceNo?: string;
             portalTax?: string;
+            status?: string;
+            supplier?: string;
         };
         ReconciliationRun: {
             /** Format: int32 */
@@ -34578,6 +34657,128 @@ export interface components {
             salesmanCommissionPercent?: number;
             /** Format: uuid */
             salesmanId?: string;
+        };
+        SalesTarget: {
+            achieved?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: uuid */
+            id?: string;
+            incentive?: string;
+            /** @enum {string} */
+            incentiveType?: "PERCENT_ALL" | "PERCENT_BAND" | "FIXED";
+            /** @enum {string} */
+            measure?: "VALUE" | "QTY";
+            name?: string;
+            netSales?: string;
+            notes?: string;
+            percent?: string;
+            reached?: boolean;
+            /** Format: uuid */
+            salesmanId?: string;
+            salesmanName?: string;
+            /** @enum {string} */
+            scope?: "SALESMAN" | "AREA" | "COMPANY" | "PRODUCT";
+            slabs?: components["schemas"]["SalesTargetSlab"][];
+            /** @enum {string} */
+            state?: "UPCOMING" | "CURRENT" | "ENDED";
+            target?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        SalesTargetChoice: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        SalesTargetCreateRequest: {
+            area?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date */
+            from: string;
+            /** @enum {string} */
+            incentiveType?: "PERCENT_ALL" | "PERCENT_BAND" | "FIXED";
+            /** Format: uuid */
+            itemId?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            /** @enum {string} */
+            measure: "VALUE" | "QTY";
+            notes?: string;
+            /** Format: uuid */
+            salesmanId?: string;
+            /** @enum {string} */
+            scope: "SALESMAN" | "AREA" | "COMPANY" | "PRODUCT";
+            slabs?: components["schemas"]["SalesTargetSlabRequest"][];
+            target: string;
+            /** Format: date */
+            to: string;
+        };
+        SalesTargetLeader: {
+            averagePercent?: string;
+            incentive?: string;
+            name?: string;
+            /** Format: int32 */
+            rank?: number;
+            /** Format: int32 */
+            reached?: number;
+            /** Format: uuid */
+            salesmanId?: string;
+            /** Format: int32 */
+            targets?: number;
+        };
+        SalesTargetLeaderboard: {
+            /** Format: date */
+            from?: string;
+            incentiveTotal?: string;
+            items?: components["schemas"]["SalesTargetLeader"][];
+            /** Format: date */
+            to?: string;
+        };
+        SalesTargetOptions: {
+            areas?: string[];
+            branches?: components["schemas"]["SalesTargetChoice"][];
+            salesmen?: components["schemas"]["SalesTargetChoice"][];
+        };
+        SalesTargetPage: {
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["SalesTarget"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesTargetSlab: {
+            fromPercent?: string;
+            reward?: string;
+        };
+        SalesTargetSlabRequest: {
+            fromPercent: string;
+            reward: string;
+        };
+        SalesTargetUpdateRequest: {
+            /** Format: date */
+            from: string;
+            /** @enum {string} */
+            incentiveType?: "PERCENT_ALL" | "PERCENT_BAND" | "FIXED";
+            notes?: string;
+            slabs?: components["schemas"]["SalesTargetSlabRequest"][];
+            target: string;
+            /** Format: date */
+            to: string;
         };
         SalesTrend: {
             months?: components["schemas"]["SalesTrendRow"][];
@@ -41215,7 +41416,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -41264,7 +41465,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -54410,7 +54611,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -54423,8 +54624,8 @@ export interface operations {
     };
     getGstr1: {
         parameters: {
-            query?: {
-                period?: string;
+            query: {
+                period: string;
                 companyId?: string;
             };
             header?: never;
@@ -54433,7 +54634,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -54446,8 +54647,8 @@ export interface operations {
     };
     exportGstr1: {
         parameters: {
-            query?: {
-                period?: string;
+            query: {
+                period: string;
                 companyId?: string;
                 format?: string;
             };
@@ -54457,21 +54658,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Gstr1"];
+                    "application/json": string;
+                    "text/csv": string;
                 };
             };
         };
     };
     getGstr3b: {
         parameters: {
-            query?: {
-                period?: string;
+            query: {
+                period: string;
                 companyId?: string;
             };
             header?: never;
@@ -54480,7 +54682,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -54493,8 +54695,8 @@ export interface operations {
     };
     exportGstr3b: {
         parameters: {
-            query?: {
-                period?: string;
+            query: {
+                period: string;
                 companyId?: string;
             };
             header?: never;
@@ -54503,21 +54705,21 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Gstr3b"];
+                    "application/json": string;
                 };
             };
         };
     };
     getItcRegister: {
         parameters: {
-            query?: {
-                period?: string;
+            query: {
+                period: string;
                 companyId?: string;
             };
             header?: never;
@@ -54526,7 +54728,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -54539,8 +54741,8 @@ export interface operations {
     };
     setItcEligibility: {
         parameters: {
-            query?: {
-                period?: string;
+            query: {
+                period: string;
                 companyId?: string;
             };
             header?: never;
@@ -54553,7 +54755,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -54566,8 +54768,8 @@ export interface operations {
     };
     getReconciliation: {
         parameters: {
-            query?: {
-                period?: string;
+            query: {
+                period: string;
                 companyId?: string;
             };
             header?: never;
@@ -54576,7 +54778,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -54589,8 +54791,8 @@ export interface operations {
     };
     importGstr2b: {
         parameters: {
-            query?: {
-                period?: string;
+            query: {
+                period: string;
                 companyId?: string;
             };
             header?: never;
@@ -54603,7 +54805,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -54616,8 +54818,8 @@ export interface operations {
     };
     getGstSummary: {
         parameters: {
-            query?: {
-                period?: string;
+            query: {
+                period: string;
                 companyId?: string;
             };
             header?: never;
@@ -54626,7 +54828,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -73793,6 +73995,259 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SalesReturnDetail"];
                 };
+            };
+        };
+    };
+    listSalesTargets: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                scope?: "SALESMAN" | "AREA" | "COMPANY" | "PRODUCT";
+                salesmanId?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTargetPage"];
+                };
+            };
+            /** @description SALES_TARGET_RANGE_INVALID, SALES_TARGET_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTargetPage"];
+                };
+            };
+        };
+    };
+    createSalesTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesTargetCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTarget"];
+                };
+            };
+            /** @description SALES_TARGET_*_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTarget"];
+                };
+            };
+            /** @description SALES_TARGET_DUPLICATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTarget"];
+                };
+            };
+        };
+    };
+    getSalesTargetLeaderboard: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Best first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTargetLeaderboard"];
+                };
+            };
+            /** @description SALES_TARGET_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTargetLeaderboard"];
+                };
+            };
+        };
+    };
+    getSalesTargetOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTargetOptions"];
+                };
+            };
+        };
+    };
+    getSalesTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The target; ETag = the version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTarget"];
+                };
+            };
+            /** @description SALES_TARGET_NOT_FOUND (also another tenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTarget"];
+                };
+            };
+        };
+    };
+    updateSalesTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesTargetUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTarget"];
+                };
+            };
+            /** @description SALES_TARGET_*_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTarget"];
+                };
+            };
+            /** @description SALES_TARGET_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTarget"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, SALES_TARGET_DUPLICATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTarget"];
+                };
+            };
+        };
+    };
+    deleteSalesTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SALES_TARGET_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

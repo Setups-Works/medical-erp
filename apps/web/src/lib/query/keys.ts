@@ -831,6 +831,13 @@ export const keys = {
     one: (id: string) => ["customer-claims", "one", id] as const,
     options: ["customer-claims", "options"] as const,
   },
+  // sales targets (sales /api/v1/sales-targets, WHS-22)
+  salesTargets: {
+    all: ["sales-targets"] as const,
+    list: (filter: object, page: number) => ["sales-targets", "list", filter, page] as const,
+    leaderboard: (from?: string, to?: string) => ["sales-targets", "leaderboard", from, to] as const,
+    options: ["sales-targets", "options"] as const,
+  },
   // online ordering (trade /api/v1/trade-connections and /api/v1/distributor-orders, MKT-03)
   trade: {
     all: ["trade"] as const,

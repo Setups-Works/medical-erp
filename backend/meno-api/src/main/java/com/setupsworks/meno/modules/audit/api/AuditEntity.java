@@ -169,7 +169,8 @@ public enum AuditEntity {
     SERVICE_ITEM("Service"),
     TRADE_CONNECTION("Online ordering link"),
     TRADE_ITEM_MATCH("Distributor medicine match"),
-    TRADE_ORDER("Distributor order");
+    TRADE_ORDER("Distributor order"),
+    SALES_TARGET("Sales target");
 
     private final String label;
 

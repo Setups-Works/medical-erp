@@ -36,8 +36,8 @@ public class Gstr2bService {
 
     @Schema(name = "Gstr2bLine")
     public record Line(@NotBlank @Pattern(regexp = "[0-9]{2}[A-Z0-9]{13}") String gstin, @Size(max = 200) String name,
-            @NotBlank @Size(max = 40) String invoiceNo, LocalDate invoiceDate, @NotNull BigDecimal taxable,
-            @NotNull BigDecimal tax) {
+            @NotBlank @Size(max = 40) String invoiceNo, LocalDate invoiceDate, @NotNull @Schema(type = "string") BigDecimal taxable,
+            @NotNull @Schema(type = "string") BigDecimal tax) {
     }
 
     @Schema(name = "Gstr2bImportRequest")
