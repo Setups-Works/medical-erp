@@ -171,6 +171,7 @@ Rules:
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |
 | Administration | Login History | /admin/login-history | B | ADM-05 |  |  | `audit.log.view` |
 | Administration | Data Health | /admin/data-health | B | ADM-14 |  |  | `audit.datahealth.view` |
+| Administration | Data Retention | /admin/retention | B | ADM-09, CMP-07 |  |  | `compliance.retention.view` |
 | Administration | Billing & Invoices | /admin/billing | B | ADM-10 |  |  | `subscription.billing.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |
 | Administration | SMS Integration | /admin/integrations/sms | B | NTF-04 |  |  | `notification.sms.view` |

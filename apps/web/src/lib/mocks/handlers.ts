@@ -15489,6 +15489,13 @@ export const builtHandlers = [
       ],
     }),
   ),
+  http.get(`${API}/compliance/retention`, () =>
+    HttpResponse.json({
+      policies: [{ code: "GST_RECORDS", label: "GST records", legalBasis: "CGST Act s.36", minimumYears: 6, keepYears: 6, legalHold: false }],
+      requests: [{ id: "req-1", customerId: "c-1", customerName: "Sample Customer", requestedOn: "2026-12-20", status: "OPEN" }],
+    }),
+  ),
+  http.put(`${API}/compliance/retention/policies/:code`, () => new HttpResponse(null, { status: 204 })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

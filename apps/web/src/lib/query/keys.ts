@@ -16,6 +16,7 @@ export const keys = {
   signInSessions: ["auth", "sessions"] as const,
   thisDevice: ["devices", "this-computer"] as const,
   tenantBills: ["admin", "billing"] as const,
+  retention: ["admin", "retention"] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,

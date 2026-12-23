@@ -8136,6 +8136,76 @@ paths:
       summary: Choices for the restricted medicine alerts screen
       tags:
       - Restricted medicine alerts
+  /api/v1/compliance/retention:
+    get:
+      operationId: getRetention
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetentionOverview"
+          description: Success
+      summary: Retention periods and deletion requests
+      tags:
+      - Data retention
+  /api/v1/compliance/retention/policies/{code}:
+    put:
+      operationId: saveRetentionPolicy
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetentionPolicyRequest"
+        required: true
+      responses:
+        "204":
+          description: Success
+      summary: Set a record type's period and legal hold
+      tags:
+      - Data retention
+  /api/v1/compliance/retention/requests:
+    post:
+      operationId: openDeletionRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeletionOpenRequest"
+        required: true
+      responses:
+        "201":
+          description: Success
+      summary: Record a patient's deletion request
+      tags:
+      - Data retention
+  /api/v1/compliance/retention/requests/{id}/decision:
+    post:
+      operationId: decideDeletionRequest
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeletionDecisionRequest"
+        required: true
+      responses:
+        "204":
+          description: Success
+      summary: Complete or refuse a deletion request
+      tags:
+      - Data retention
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -51327,6 +51397,43 @@ components:
         validityDays:
           type: integer
           format: int32
+    DeletionDecisionRequest:
+      type: object
+      properties:
+        done:
+          type: boolean
+        note:
+          type: string
+    DeletionOpenRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        note:
+          type: string
+      required:
+      - customerId
+    DeletionRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        requestedOn:
+          type: string
+          format: date
+        note:
+          type: string
+        status:
+          type: string
+        decisionNote:
+          type: string
     DeliveryChallanBranchOption:
       type: object
       properties:
@@ -68195,6 +68302,44 @@ components:
           type: string
         value:
           type: string
+    RetentionOverview:
+      type: object
+      properties:
+        policies:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetentionPolicy"
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeletionRequest"
+    RetentionPolicy:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        legalBasis:
+          type: string
+        sourceUrl:
+          type: string
+        minimumYears:
+          type: integer
+          format: int32
+        keepYears:
+          type: integer
+          format: int32
+        legalHold:
+          type: boolean
+    RetentionPolicyRequest:
+      type: object
+      properties:
+        keepYears:
+          type: integer
+          format: int32
+        legalHold:
+          type: boolean
     RetentionRule:
       type: object
       properties:

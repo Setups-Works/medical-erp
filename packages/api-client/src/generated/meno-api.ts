@@ -3396,6 +3396,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compliance/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retention periods and deletion requests */
+        get: operations["getRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/retention/policies/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a record type's period and legal hold */
+        put: operations["saveRetentionPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/retention/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a patient's deletion request */
+        post: operations["openDeletionRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/retention/requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete or refuse a deletion request */
+        post: operations["decideDeletionRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compositions": {
         parameters: {
             query?: never;
@@ -21883,6 +21951,27 @@ export interface components {
             /** Format: int32 */
             validityDays?: number;
         };
+        DeletionDecisionRequest: {
+            done?: boolean;
+            note?: string;
+        };
+        DeletionOpenRequest: {
+            /** Format: uuid */
+            customerId: string;
+            note?: string;
+        };
+        DeletionRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            /** Format: date */
+            requestedOn?: string;
+            note?: string;
+            status?: string;
+            decisionNote?: string;
+        };
         DeliveryChallanBranchOption: {
             code?: string;
             headOffice?: boolean;
@@ -30447,6 +30536,26 @@ export interface components {
             reason?: string;
             status?: string;
             value?: string;
+        };
+        RetentionOverview: {
+            policies?: components["schemas"]["RetentionPolicy"][];
+            requests?: components["schemas"]["DeletionRequest"][];
+        };
+        RetentionPolicy: {
+            code?: string;
+            label?: string;
+            legalBasis?: string;
+            sourceUrl?: string;
+            /** Format: int32 */
+            minimumYears?: number;
+            /** Format: int32 */
+            keepYears?: number;
+            legalHold?: boolean;
+        };
+        RetentionPolicyRequest: {
+            /** Format: int32 */
+            keepYears?: number;
+            legalHold?: boolean;
         };
         RetentionRule: {
             code?: string;
@@ -42298,6 +42407,96 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RestrictedAlertOptions"];
                 };
+            };
+        };
+    };
+    getRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionOverview"];
+                };
+            };
+        };
+    };
+    saveRetentionPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetentionPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    openDeletionRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletionOpenRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideDeletionRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletionDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
