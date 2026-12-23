@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import type { PosOptions } from "@meno/api-client";
+import type { PosItem, PosOptions } from "@meno/api-client";
 import type { PosLineColumn } from "@meno/validation";
 import { isApiError } from "@meno/api-client";
 import { Button, Callout, Input, Kbd } from "@meno/ui";
@@ -13,8 +13,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { problemMessage } from "@/lib/problem";
-import { billBody, canSellLoose, holdRequest, recallNotes, validPct, type CartLine } from "../cart";
-import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, usePosQuote, usePostBill } from "../queries";
+import { billBody, canSellLoose, holdRequest, recallNotes, repeatLine, validPct, type CartLine } from "../cart";
+import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePostBill } from "../queries";
 import { keepBillForLater } from "../offlineQueue";
 import { tenderPayments, type Payment, type Tender } from "../payment";
 import { BillSavedDialog, type SavedBill } from "./BillSavedDialog";
@@ -29,6 +29,7 @@ import { PosPrescriptionCard } from "./PosPrescriptionCard";
 import { PosSearch } from "./PosSearch";
 import { PosTotals } from "./PosTotals";
 import { RecallDialog } from "./RecallDialog";
+import { SubstitutesDialog } from "./SubstitutesDialog";
 
 type Layer = "customer" | "prescription" | "new-customer" | "split" | "recall" | null;
 
@@ -61,6 +62,12 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const holdKey = useIdempotencyKey();
   const post = usePostBill();
   const hold = useHoldBill();
+
+  // POS-16: the out-of-stock medicine whose substitutes are being looked at.
+  const [wanted, setWanted] = useState<PosItem | null>(null);
+  const lastBill = useLastBill();
+  const rates = useLastRates(customer.id, [...new Set(lines.map((l) => l.item.id ?? ""))].sort());
+  const lastRates = customer.id ? new Map((rates.data?.items ?? []).map((r) => [r.itemId ?? "", r])) : undefined;
 
   const canHold = permissions.has("sales.held.manage");
   const canRecall = canHold && permissions.has("sales.held.view");
@@ -168,13 +175,44 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     setLayer("new-customer");
   };
 
+  /** POS-17: bill the customer's last medicines again, on today's batches and prices. */
+  const repeatLast = async () => {
+    if (!customer.id) return void toast.info("Choose the customer first (F3).");
+    if (lines.length > 0) return void toast.info("Hold or finish this bill before repeating the last one.");
+    if (lastBill.isPending) return;
+    try {
+      const last = await lastBill.mutateAsync({ partyId: customer.id, branchId });
+      const all = last.lines ?? [];
+      if (all.length === 0) return void toast.info("This customer has no earlier bill.");
+      const next = all.flatMap((l) => repeatLine(l, Boolean(options.looseSale)) ?? []);
+      const missing = all.filter((l) => !l.item?.batches?.length).map((l) => l.itemName ?? "");
+      change(next);
+      setCurrent(next[0]?.key ?? "");
+      setNotes([`Repeated from bill ${last.docNo}. Check the quantities.`, ...(missing.length ? [`No stock now: ${missing.join(", ")}.`] : [])]);
+    } catch (error) {
+      toast.error(problemMessage(error, "Couldn't load the last bill."));
+    }
+  };
+  const addItem = ({ item, batch }: { item: PosItem; batch: CartLine["batch"] }) => {
+    const existing = lines.find((l) => l.batch.id === batch.id && !l.loose && /^\d+$/.test(l.qty));
+    if (existing) {
+      step(existing.key, 1);
+      setCurrent(existing.key);
+      return;
+    }
+    const line: CartLine = { key: crypto.randomUUID(), item, batch, qty: "1", loose: false, discountPct: "", fefoReason: "" };
+    change([...lines, line]);
+    setCurrent(line.key);
+  };
+
   // The counter's keys (docs/design/POS_KEYBOARD.md). An open dialog or list has its own.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (layer || saved || e.defaultPrevented) return;
+      if (layer || wanted || saved || e.defaultPrevented) return;
       const line = lines.find((l) => l.key === current) ?? lines.at(-1);
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       if (e.altKey && e.code === "KeyN") newCustomer("");
+      else if (e.altKey && e.code === "KeyR") void repeatLast();
       else if (e.key === "F2") {
         focusSearch();
         search.current?.select();
@@ -220,17 +258,8 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
             change([...lines, ...added]);
             setCurrent(added.at(-1)!.key);
           }}
-          onPick={({ item, batch }) => {
-            const existing = lines.find((l) => l.batch.id === batch.id && !l.loose && /^\d+$/.test(l.qty));
-            if (existing) {
-              step(existing.key, 1);
-              setCurrent(existing.key);
-              return;
-            }
-            const line: CartLine = { key: crypto.randomUUID(), item, batch, qty: "1", loose: false, discountPct: "", fefoReason: "" };
-            change([...lines, line]);
-            setCurrent(line.key);
-          }}
+          onPick={addItem}
+          onNoStock={setWanted}
         />
         {(notes.length > 0 || (quote.isError && quoteBody)) && (
           <div className="flex flex-col gap-2 border-b border-line px-4 py-2.5 sm:px-5">
@@ -278,6 +307,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
           onFocusLine={setCurrent}
           onStep={step}
           onLeave={focusSearch}
+          lastRates={lastRates}
         />
         <PosKeyHints />
       </div>
@@ -294,6 +324,11 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
             onNew={newCustomer}
             onDone={focusSearch}
           />
+          {customer.id && lines.length === 0 && (
+            <div className="border-b border-line px-4 py-2.5 2xl:px-5">
+              <Button variant="outline" size="sm" loading={lastBill.isPending} onClick={() => void repeatLast()} data-testid="pos-repeat">Repeat last bill <Kbd>Alt R</Kbd></Button>
+            </div>
+          )}
           <PosPrescriptionCard
             prescriptionId={prescriptionId}
             onChange={choosePrescription}
@@ -346,6 +381,18 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
         </div>
       </aside>
 
+      {wanted && (
+        <SubstitutesDialog
+          branchId={branchId}
+          item={wanted}
+          onClose={() => setWanted(null)}
+          onClosed={focusSearch}
+          onPick={(choice) => {
+            addItem(choice);
+            setWanted(null);
+          }}
+        />
+      )}
       {layer === "split" && (
         <PaymentDialog
           open

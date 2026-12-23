@@ -101,3 +101,30 @@ export function useOpenHeldBill() {
     },
   });
 }
+
+/** POS-16: medicines with the same salts, strength and form. */
+export const usePosSubstitutes = (branchId: string | undefined, itemId: string) =>
+  useQuery({
+    queryKey: keys.pos.substitutes(branchId ?? "", itemId),
+    queryFn: () => api.get("/api/v1/pos/items/{itemId}/substitutes", { params: { itemId }, query: { branchId } }),
+    staleTime: 0,
+    retry: false,
+  });
+
+/** POS-17: fetched only when asked, so a customer's history isn't loaded for every bill. */
+export function useLastBill() {
+  return useMutation({
+    mutationFn: ({ partyId, branchId }: { partyId: string; branchId?: string }) =>
+      api.get("/api/v1/pos/customers/{partyId}/last-bill", { params: { partyId }, query: { branchId } }),
+  });
+}
+
+/** MKT-05: what the chosen customer last paid for the medicines on the bill. */
+export const useLastRates = (partyId: string, itemIds: string[]) =>
+  useQuery({
+    queryKey: keys.pos.lastRates(partyId, itemIds),
+    queryFn: () => api.get("/api/v1/pos/customers/{partyId}/last-rates", { params: { partyId }, query: { itemId: itemIds } }),
+    enabled: partyId !== "" && itemIds.length > 0,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });

@@ -65,6 +65,18 @@ class BillingItemQueries implements BillingItems {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Item> substitutes(UUID tenantId, UUID itemId, int limit) {
+        return jdbc.query(SELECT + """
+                  and i.id <> :item and exists (select 1 from item src where src.tenant_id = i.tenant_id and src.id = :item
+                        and src.composition_key = i.composition_key and lower(src.dosage_form) = lower(i.dosage_form))
+                 order by lower(i.name), i.id
+                 limit :limit""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("item", itemId).addValue("limit", limit).addValue("q", ""),
+                BillingItemQueries::item);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Bundle> searchBundles(UUID tenantId, String text, int limit) {
         String q = text.toLowerCase(Locale.ROOT);
         String escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
