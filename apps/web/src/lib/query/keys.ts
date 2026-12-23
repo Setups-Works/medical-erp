@@ -25,6 +25,7 @@ export const keys = {
     thread: (staff: boolean, id: string) => ["support", "thread", staff, id] as const,
   },
   delivery: (branchId: string) => ["sales", "delivery", branchId] as const,
+  backups: ["admin", "backups"] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,

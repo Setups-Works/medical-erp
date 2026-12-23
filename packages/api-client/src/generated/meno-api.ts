@@ -4585,6 +4585,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data-residency/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When MENO's backups last ran */
+        get: operations["getBackupStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data-residency/exit": {
         parameters: {
             query?: never;
@@ -18576,6 +18593,17 @@ export interface components {
             /** Format: int32 */
             secretVersion?: number;
             url?: string;
+        };
+        BackupRunSummary: {
+            /** Format: date-time */
+            finishedAt?: string;
+            succeeded?: boolean;
+            copiedOffsite?: boolean;
+        };
+        BackupStatus: {
+            /** Format: date-time */
+            lastSuccessAt?: string;
+            recent?: components["schemas"]["BackupRunSummary"][];
         };
         Balance: {
             amount?: string;
@@ -45871,6 +45899,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataResidency"];
+                };
+            };
+        };
+    };
+    getBackupStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupStatus"];
                 };
             };
         };

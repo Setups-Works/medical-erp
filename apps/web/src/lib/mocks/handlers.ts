@@ -15529,6 +15529,7 @@ export const builtHandlers = [
   ),
   http.post(`${API}/sales/delivery/orders/:id/status`, () => new HttpResponse(null, { status: 204 })),
   http.get(`${API}/data-residency/full-export`, () => new HttpResponse("PK", { headers: { "content-type": "application/zip", "content-disposition": 'attachment; filename="meno-full-export.zip"' } })),
+  http.get(`${API}/data-residency/backups`, () => HttpResponse.json({ lastSuccessAt: "2026-12-22T20:00:00Z", recent: [{ finishedAt: "2026-12-22T20:00:00Z", succeeded: true, copiedOffsite: true }] })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

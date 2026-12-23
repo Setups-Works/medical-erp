@@ -81,3 +81,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Full export on demand (ADM-07, PLT-17, ADM-08)
 - `GET /api/v1/data-residency/full-export` (`data.exit.manage`): the same ZIP as the exit export, built in the request and not stored; audited. Offered on `/admin/exports` and `/admin/backups`.
+
+## Backup management (ADM-08, `/admin/backups`)
+- `GET /api/v1/data-residency/backups` (`data.exit.manage`): the last 14 rows of `backup_run` (the whole server's backups, no messages) and the last success; the page also offers the full export.
