@@ -30,13 +30,17 @@ type Props = {
   walkIn: WalkInDetails;
   genders: { code?: string; label?: string }[];
   onWalkInChange: (next: WalkInDetails) => void;
+  onEdit: () => void;
+  onRepeats: () => void;
+  /** The bill has a medicine whose register needs the patient's name (POS-30). */
+  nameNeeded: boolean;
 };
 
 /**
  * The customer of the bill (F3; optional). Choosing one runs the sale check (PTY-15): a GSTIN the GST portal last showed as
  * cancelled or suspended gives a warning. It only warns; the sale is never blocked.
  */
-export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSearch, canAdd, onNew, onDone, walkIn, genders, onWalkInChange }: Props) {
+export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSearch, canAdd, onNew, onDone, walkIn, genders, onWalkInChange, onEdit, onRepeats, nameNeeded }: Props) {
   const check = useSaleCheck(customer.id);
   const [naming, setNaming] = useState(false);
   const choose = (next: BillCustomer) => {
@@ -64,17 +68,19 @@ export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSea
         {canAdd && <Button variant="link" className="text-[12px]" onClick={() => onNew("")} data-testid="pos-customer-new">+ New customer</Button>}
         {customer.id ? (
           <>
+            {canAdd && <Button variant="link" className="text-[12px]" onClick={onEdit} data-testid="pos-customer-edit">Edit customer</Button>}
             <a className="text-ink-2 underline-offset-4 hover:underline" href={customerHref(customer.id)} target="_blank" rel="noreferrer">Open profile</a>
             <Button variant="link" className="text-[12px]" onClick={() => { onChange(WALK_IN); onDone(); }} data-testid="pos-customer-clear">Walk-in</Button>
           </>
-        ) : !naming && !customer.name && (
+        ) : !naming && !nameNeeded && !customer.name && (
           <Button variant="link" className="text-[12px]" onClick={() => setNaming(true)} data-testid="pos-walk-in-add">Add walk-in name</Button>
         )}
       </div>
-      {!customer.id && (naming || customer.name) && (
+      {!customer.id && (naming || nameNeeded || customer.name) && (
         <Input
-          autoFocus={naming}
+          autoFocus={naming || nameNeeded}
           aria-label="Walk-in name"
+          aria-invalid={nameNeeded && !customer.name}
           placeholder="Name on the bill"
           className="h-8 px-2.5 text-[13px]"
           maxLength={200}
@@ -90,6 +96,7 @@ export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSea
           <summary className="cursor-pointer py-1 text-ink-2" data-testid="pos-walk-in-more">Walk-in details</summary>
           <WalkInFields value={walkIn} genders={genders} onChange={onWalkInChange} onSaveAsCustomer={canAdd ? () => onNew(walkIn.mobile) : undefined} />
           <SavedMatch mobile={walkIn.mobile} enabled={canSearch} onPick={choose} />
+          {canAdd && <Button variant="link" className="mt-1 text-[12px]" onClick={onRepeats} data-testid="pos-repeat-walk-ins">Walk-ins who came again</Button>}
         </details>
       )}
       {check.isError && <Callout tone="warning">{problemMessage(check.error, "Couldn't check this customer's GST status.")}</Callout>}

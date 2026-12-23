@@ -11,7 +11,8 @@ import { ItemPicker } from "@/features/catalog/components/ItemPicker";
 import { searchTerm } from "@/features/catalog/utils";
 import { PaymentDialog } from "@/features/pos/components/PaymentDialog";
 import { PosCustomerPicker } from "@/features/pos/components/PosCustomerPicker";
-import { usePosOptions } from "@/features/pos/queries";
+import { SafetyDialog } from "@/features/pos/components/SafetyDialog";
+import { usePosOptions, usePosSafety } from "@/features/pos/queries";
 import { indiaToday } from "@/features/platform/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -195,6 +196,12 @@ function QuotationSheet({ id, canManage }: { id: string; canManage: boolean }) {
   const pos = usePosOptions(canManage);
   const billKey = useIdempotencyKey();
   const [paying, setPaying] = useState(false);
+  // CMP-13: billing a quotation is checked like a counter bill, so its warnings are read first.
+  const [confirmed, setConfirmed] = useState<string[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const billed = q.data?.status === "OPEN" ? [...new Set((q.data.lines ?? []).map((l) => l.itemId ?? ""))].sort() : [];
+  const safety = usePosSafety(q.data?.partyId ?? "", billed, canManage && pos.data !== undefined && pos.data.safetyMode !== "OFF");
+  const warnings = safety.data?.warnings ?? [];
   const [payError, setPayError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
@@ -205,7 +212,7 @@ function QuotationSheet({ id, canManage }: { id: string; canManage: boolean }) {
   const open = d.status === "OPEN";
   const pay = (payments: { tender: string; amount: string; reference?: string }[]) => {
     setPayError(null);
-    convert.mutate({ id, version: d.version ?? 0, payments, key: billKey.get() }, {
+    convert.mutate({ id, version: d.version ?? 0, payments, safetyConfirmed: confirmed ?? undefined, key: billKey.get() }, {
       onSuccess: (r) => { billKey.reset(); setPaying(false); toast.success(r.priceChanged ? `Billed as ${r.invoiceNo}. Today's total is ${formatMoney(r.grandTotal)}, not the quoted ${formatMoney(d.grandTotal)}.` : `Billed as ${r.invoiceNo}.`); },
       onError: (e) => setPayError(problemMessage(e, "Couldn’t make the bill.")),
     });
@@ -242,8 +249,18 @@ function QuotationSheet({ id, canManage }: { id: string; canManage: boolean }) {
       {open && canManage && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={() => { setReason(""); setReasonError(undefined); setCancelling(true); }} data-testid="quote-cancel">Cancel quotation</Button>
-          <Button onClick={() => { setPayError(null); setPaying(true); }} disabled={!pos.data} data-testid="quote-convert">Convert to bill</Button>
+          <Button onClick={() => { setPayError(null); if (warnings.length > 0 && !confirmed) setChecking(true); else setPaying(true); }} disabled={!pos.data || safety.isLoading} data-testid="quote-convert">Convert to bill</Button>
         </div>
+      )}
+      {checking && (
+        <SafetyDialog
+          warnings={warnings}
+          mayConfirm={Boolean(pos.data?.confirmSafety)}
+          action="Confirm and take payment"
+          onClose={() => setChecking(false)}
+          onClosed={() => undefined}
+          onConfirm={(keys) => { setConfirmed(keys); setChecking(false); setPaying(true); }}
+        />
       )}
       {pos.data && (
         <PaymentDialog open={paying} onOpenChange={setPaying} onClosed={() => undefined} total={d.grandTotal ?? "0"} tenders={pos.data.tenders ?? []} hasCustomer={Boolean(d.partyId)} pending={convert.isPending} error={payError} onSave={pay} />

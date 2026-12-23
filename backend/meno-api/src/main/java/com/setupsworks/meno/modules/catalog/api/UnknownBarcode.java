@@ -10,10 +10,12 @@ import java.util.UUID;
 public interface UnknownBarcode {
 
     /** {@code referenceId} pre-fills Add medicine. */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "UnknownBarcodeSuggestion")
     record Suggestion(String referenceId, String name, String composition, String manufacturer, String packaging) {
     }
 
     /** {@code referenceAvailable} false: no provider is set up, or it did not answer. */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "UnknownBarcodeFound")
     record Found(UUID inactiveItemId, String inactiveItemName, List<Suggestion> suggestions, boolean referenceAvailable) {
     }
 

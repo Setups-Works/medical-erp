@@ -3358,6 +3358,9 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - CRM_MESSAGE_SETTING
+          - FOLLOW_UP
+          - WHATSAPP_CAMPAIGN
           - COMPLAINT
           - MEMBERSHIP_PLAN
           - MEMBERSHIP
@@ -3658,6 +3661,9 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - CRM_MESSAGE_SETTING
+          - FOLLOW_UP
+          - WHATSAPP_CAMPAIGN
           - COMPLAINT
           - MEMBERSHIP_PLAN
           - MEMBERSHIP
@@ -8887,8 +8893,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CampaignBook"
-          description: Success
-      summary: WhatsApp campaigns
+          description: OK
       tags:
       - CRM
     post:
@@ -8905,8 +8910,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CampaignBook"
-          description: Success
-      summary: Send a campaign
+          description: OK
       tags:
       - CRM
   /api/v1/crm/complaints:
@@ -8986,8 +8990,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FollowUpList"
-          description: Success
-      summary: Follow-ups
+          description: OK
       tags:
       - CRM
     post:
@@ -9004,27 +9007,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FollowUpList"
-          description: Success
-      summary: Add a follow-up
+          description: OK
       tags:
       - CRM
   /api/v1/crm/follow-ups/{id}/done:
     post:
       operationId: closeFollowUp
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/FollowUpList"
-          description: Success
-      summary: Close a follow-up
+          description: OK
       tags:
       - CRM
   /api/v1/crm/loyalty-entries:
@@ -9167,8 +9169,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RefillBook"
-          description: Success
-      summary: Refills due
+          description: OK
       tags:
       - CRM
     put:
@@ -9185,8 +9186,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RefillBook"
-          description: Success
-      summary: Change refill reminder settings
+          description: OK
       tags:
       - CRM
   /api/v1/crm/refills/send:
@@ -9198,8 +9198,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RefillBook"
-          description: Success
-      summary: Send the reminders due now
+          description: OK
       tags:
       - CRM
   /api/v1/crm/segments:
@@ -11212,6 +11211,51 @@ paths:
           description: "PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another\
             \ tenant's customer)"
       summary: One customer or retailer (Customer details)
+      tags:
+      - Customers
+  /api/v1/customers/{id}/contact:
+    put:
+      description: "If-Match: the customer's version. Leave address out to keep it.\
+        \ Bills already made don't change."
+      operationId: changeCustomerContact
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerContactRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: The changed customer
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: PARTY_CUSTOMER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: "COMMON_VERSION_CONFLICT, PARTY_CUSTOMER_NAME_TAKEN, PARTY_MERGED"
+      summary: "Correct a customer's name, mobile and billing address"
       tags:
       - Customers
   /api/v1/customers/{id}/sale-check:
@@ -26743,13 +26787,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Safety"
+                $ref: "#/components/schemas/PosSafety"
           description: The warnings; empty when switched off
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Safety"
+                $ref: "#/components/schemas/PosSafety"
           description: SALES_POS_CUSTOMER_NOT_FOUND
       summary: Patient safety warnings for the medicines on a bill (CMP-13)
       tags:
@@ -26769,7 +26813,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Found"
+                $ref: "#/components/schemas/UnknownBarcodeFound"
           description: "A switched-off medicine of the business, else matches from\
             \ the medicine reference"
       summary: What is known about a barcode the counter can't find (CAT-22)
@@ -48292,25 +48336,25 @@ components:
     Campaign:
       type: object
       properties:
+        at:
+          type: string
+          format: date-time
+        failed:
+          type: integer
+          format: int64
         id:
           type: string
           format: uuid
         name:
           type: string
-        template:
-          type: string
-        at:
-          type: string
-          format: date-time
-        sent:
-          type: integer
-          format: int64
-        failed:
-          type: integer
-          format: int64
         notSent:
           type: integer
           format: int64
+        sent:
+          type: integer
+          format: int64
+        template:
+          type: string
     CampaignBook:
       type: object
       properties:
@@ -48328,11 +48372,19 @@ components:
           format: uuid
         name:
           type: string
-        template:
-          type: string
+          maxLength: 100
+          minLength: 0
         segmentId:
           type: string
           format: uuid
+        template:
+          type: string
+          minLength: 1
+          pattern: "[a-z0-9_]{1,80}"
+      required:
+      - id
+      - name
+      - template
     CaptureRequest:
       type: object
       properties:
@@ -52303,6 +52355,23 @@ components:
           type: string
         label:
           type: string
+    CustomerContactRequest:
+      type: object
+      properties:
+        address:
+          $ref: "#/components/schemas/PartyAddressInput"
+        mobile:
+          type: string
+          minLength: 1
+          pattern: "^[6-9][0-9]{9}$"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+      required:
+      - mobile
+      - name
     CustomerDetail:
       type: object
       properties:
@@ -57332,23 +57401,23 @@ components:
     FollowUp:
       type: object
       properties:
+        assignee:
+          type: string
+        customer:
+          type: string
+        done:
+          type: boolean
+        dueDate:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         partyId:
           type: string
           format: uuid
-        customer:
-          type: string
         title:
           type: string
-        dueDate:
-          type: string
-          format: date
-        assignee:
-          type: string
-        done:
-          type: boolean
     FollowUpList:
       type: object
       properties:
@@ -57359,6 +57428,13 @@ components:
     FollowUpRequest:
       type: object
       properties:
+        assignee:
+          type: string
+          maxLength: 100
+          minLength: 0
+        dueDate:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
@@ -57367,11 +57443,12 @@ components:
           format: uuid
         title:
           type: string
-        dueDate:
-          type: string
-          format: date
-        assignee:
-          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - dueDate
+      - id
+      - title
     ForgotPasswordRequest:
       type: object
       properties:
@@ -57382,20 +57459,6 @@ components:
           minLength: 0
       required:
       - email
-    Found:
-      type: object
-      properties:
-        inactiveItemId:
-          type: string
-          format: uuid
-        inactiveItemName:
-          type: string
-        referenceAvailable:
-          type: boolean
-        suggestions:
-          type: array
-          items:
-            $ref: "#/components/schemas/Suggestion"
     FraudAlert:
       type: object
       properties:
@@ -67464,6 +67527,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosOption"
+        healthConsent:
+          type: string
         looseSale:
           type: boolean
         manageServices:
@@ -67477,6 +67542,8 @@ components:
           items:
             $ref: "#/components/schemas/PosOption"
         upiId:
+          type: string
+        upiName:
           type: string
     PosPaymentRequest:
       type: object
@@ -67533,6 +67600,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosRepeatWalkIn"
+    PosSafety:
+      type: object
+      properties:
+        interactionsChecked:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosSafetyWarning"
     PosSafetyRequest:
       type: object
       properties:
@@ -67548,6 +67624,28 @@ components:
           format: uuid
       required:
       - itemIds
+    PosSafetyWarning:
+      type: object
+      properties:
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+          - ALLERGY
+          - DUPLICATE
+          - INTERACTION
+        medicines:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
     PosServiceRequest:
       type: object
       properties:
@@ -70757,47 +70855,50 @@ components:
     RefillBook:
       type: object
       properties:
+        automatic:
+          type: boolean
         connected:
           type: boolean
-        template:
-          type: string
         daysBefore:
           type: integer
           format: int32
-        automatic:
-          type: boolean
         items:
           type: array
           items:
             $ref: "#/components/schemas/RefillDue"
+        template:
+          type: string
     RefillDue:
       type: object
       properties:
-        partyId:
-          type: string
-          format: uuid
+        consent:
+          type: boolean
         customer:
           type: string
         dueDate:
           type: string
           format: date
+        lastStatus:
+          type: string
         medicines:
           type: integer
           format: int64
-        consent:
-          type: boolean
-        lastStatus:
+        partyId:
           type: string
+          format: uuid
     RefillSettingsRequest:
       type: object
       properties:
-        template:
-          type: string
+        automatic:
+          type: boolean
         daysBefore:
           type: integer
           format: int32
-        automatic:
-          type: boolean
+          maximum: 30
+          minimum: 0
+        template:
+          type: string
+          pattern: "[a-z0-9_]{1,80}"
     RegisterEntry:
       type: object
       properties:
@@ -72695,15 +72796,6 @@ components:
       - enabled
       - threshold
       - windowMinutes
-    Safety:
-      type: object
-      properties:
-        interactionsChecked:
-          type: boolean
-        warnings:
-          type: array
-          items:
-            $ref: "#/components/schemas/Warning"
     SalesCreditNoteAction:
       type: object
       properties:
@@ -77816,19 +77908,6 @@ components:
           format: uuid
         name:
           type: string
-    Suggestion:
-      type: object
-      properties:
-        composition:
-          type: string
-        manufacturer:
-          type: string
-        name:
-          type: string
-        packaging:
-          type: string
-        referenceId:
-          type: string
     Summary:
       type: object
       properties:
@@ -79899,6 +79978,33 @@ components:
       - allowsDecimal
       - code
       - name
+    UnknownBarcodeFound:
+      type: object
+      properties:
+        inactiveItemId:
+          type: string
+          format: uuid
+        inactiveItemName:
+          type: string
+        referenceAvailable:
+          type: boolean
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnknownBarcodeSuggestion"
+    UnknownBarcodeSuggestion:
+      type: object
+      properties:
+        composition:
+          type: string
+        manufacturer:
+          type: string
+        name:
+          type: string
+        packaging:
+          type: string
+        referenceId:
+          type: string
     UnratedHsn:
       type: object
       properties:
@@ -80278,28 +80384,6 @@ components:
         defaultOutWarehouseId:
           type: string
           format: uuid
-    Warning:
-      type: object
-      properties:
-        itemIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-        key:
-          type: string
-        kind:
-          type: string
-          enum:
-          - ALLERGY
-          - DUPLICATE
-          - INTERACTION
-        medicines:
-          type: array
-          items:
-            type: string
-        message:
-          type: string
     WhatsAppCap:
       type: object
       properties:

@@ -6,7 +6,10 @@ import { problemMessage } from "@/lib/problem";
 import { totalStock, type PosBatchRef } from "../cart";
 import { usePosSubstitutes } from "../queries";
 
-/** POS-16: what else has the same salts and strength, when the medicine asked for has no stock. */
+/**
+ * POS-16: what else has the same salts and strength, for a medicine with no stock or for a line on the bill. The server puts
+ * them in the order the business prefers: early expiry and margin, by its own weights (POS-24).
+ */
 export function SubstitutesDialog({ branchId, item, onClose, onClosed, onPick }: {
   branchId: string | undefined;
   item: PosItem;
@@ -48,7 +51,10 @@ export function SubstitutesDialog({ branchId, item, onClose, onClosed, onPick }:
                       <span className="block truncate text-[13.5px] font-medium text-ink">{r.name}</span>
                       <span className="block truncate text-[12px] text-ink-3">{[r.packLabel, r.manufacturerName].filter(Boolean).join(" · ")}</span>
                     </span>
-                    <span className="shrink-0 text-right text-[12.5px] tabular-nums text-ink-3">{batch ? `${totalStock(r)} in stock · ${formatMoney(batch.mrp)}` : "No stock"}</span>
+                    <span className="shrink-0 text-right text-[12.5px] tabular-nums text-ink-3">
+                      <span className="block">{batch ? `${totalStock(r)} in stock · ${formatMoney(batch.mrp)}` : "No stock"}</span>
+                      {batch && <span className="block text-[12px]">{[batch.expiryDate && `Exp ${batch.expiryDate.slice(5, 7)}/${batch.expiryDate.slice(2, 4)}`, r.marginPct && `Margin ${r.marginPct}%`].filter(Boolean).join(" · ")}</span>}
+                    </span>
                   </Button>
                 </li>
               );

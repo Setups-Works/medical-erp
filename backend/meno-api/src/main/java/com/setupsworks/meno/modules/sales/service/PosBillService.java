@@ -108,13 +108,17 @@ public class PosBillService {
     private final DispensingFacts facts;
     private final ServiceItemStore serviceItems;
 
+    private final com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants;
+
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
             BranchDirectory branches, BranchAccess branchAccess, BranchFiscalYear years, NumberSeriesFacade numbers,
             SettingsFacade settings, LookupLists lookups, PermissionChecker permissions, AuditRecorder audit,
             Clock clock,
             ApplicationEventPublisher events, com.setupsworks.meno.modules.inventory.api.StockReservations reservations,
-            DispensingFacts facts, ServiceItemStore serviceItems) {
+            DispensingFacts facts, ServiceItemStore serviceItems,
+            com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants) {
+        this.tenants = tenants;
         this.store = store;
         this.items = items;
         this.stock = stock;
@@ -147,7 +151,7 @@ public class PosBillService {
 
     public record PosOptions(List<PosOption> branches, List<PosOption> tenders, boolean looseSale, boolean fefoOverride,
             String maxDiscountPct, String upiId, List<PosOption> genders, boolean convert, boolean manageServices,
-            String safetyMode, boolean confirmSafety) {
+            String safetyMode, boolean confirmSafety, String upiName, String healthConsent) {
     }
 
     /** {@code suggestedDiscountPct}: set when the batch is close to expiry and the business offers a discount on it (MKT-07). */
@@ -256,12 +260,16 @@ public class PosBillService {
                 String.valueOf(settings.number("pricing.max_discount_percent")), settings.text("invoice.upi_id"),
                 lookups.options("gender").stream().map(o -> new PosOption(o.code(), o.label())).toList(),
                 permissions.has(CONVERT), permissions.has(ServiceItemService.MANAGE),
-                settings.option("compliance.safety_warnings"), mayConfirmSafety());
+                settings.option("compliance.safety_warnings"), mayConfirmSafety(),
+                tenants.displayName(tenantId).orElse(null), facts.healthConsentText().orElse(null));
     }
+
+    /** Settings under which anyone who bills may go on. */
+    private static final Set<String> NO_PHARMACIST = Set.of(SAFETY_OFF, "BILLER");
 
     /** Whose word is enough for a safety warning is the business's choice (CMP-13). */
     private boolean mayConfirmSafety() {
-        return !"PHARMACIST".equals(settings.option("compliance.safety_warnings")) || permissions.has(CONFIRM_SAFETY);
+        return NO_PHARMACIST.contains(settings.option("compliance.safety_warnings")) || permissions.has(CONFIRM_SAFETY);
     }
 
     @Transactional(readOnly = true)

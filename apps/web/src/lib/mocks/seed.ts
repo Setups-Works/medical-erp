@@ -325,6 +325,9 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]
 // counter billing (/sales/pos, V202612191300): OW BM PH BO bill; all but BO may pass over the earliest expiry.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.bill.create"];
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.bill.fefo-override"];
+// the rest of the counter (V202612281000): a pharmacist confirms swaps and safety warnings, a manager sees margins and keeps the services.
+for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.bill.convert", "sales.safety.acknowledge"];
+for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.bill.margin", "sales.service.manage"];
 
 // document masters (DOC-04, V202612074000): the owner manages; branch manager and accountant can look.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.master.manage", "sales.master.view"];

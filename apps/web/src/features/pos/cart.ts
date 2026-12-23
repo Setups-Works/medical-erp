@@ -1,4 +1,4 @@
-import type { HeldBillDetail, HeldBillHoldRequest, HeldBillLine, PosBillRequest, PosItem, PosLastBill } from "@meno/api-client";
+import type { HeldBillDetail, HeldBillHoldRequest, HeldBillLine, PosBillRequest, PosConversion, PosItem, PosLastBill } from "@meno/api-client";
 
 export type PosBatchRef = NonNullable<PosItem["batches"]>[number];
 
@@ -14,7 +14,12 @@ export type CartLine = {
   fefoReason: string;
   /** The kit this line came from (CAT-26): the server bills the component; this only labels it on the screen. */
   bundle?: string;
+  /** The medicine this line replaced (POS-23); printed nowhere, kept on the bill for the pharmacist's record. */
+  convertedFrom?: { id: string; name: string };
 };
+
+/** A service on the bill (POS-26): no stock; its rate, GST and amount come from the server. */
+export type BillService = { serviceId: string; name: string; qty: string };
 
 const QTY = /^\d{1,5}(\.\d{1,4})?$/;
 const WHOLE = /^\d{1,6}$/;
@@ -22,6 +27,8 @@ const PCT = /^\d{1,3}(\.\d{1,2})?$/;
 
 export const validQty = (line: CartLine) => (line.loose ? WHOLE : QTY).test(line.qty) && Number(line.qty) > 0;
 export const validPct = (value: string) => value === "" || (PCT.test(value) && Number(value) <= 100);
+
+export const validServiceQty = (qty: string) => /^\d{1,5}(\.\d{1,4})?$/.test(qty) && Number(qty) > 0;
 
 export const canSellLoose = (item: PosItem) => Number(item.unitsPerPack ?? "0") > 1;
 
@@ -31,8 +38,8 @@ export const needsFefoReason = (line: CartLine) => {
   return Boolean(first && line.batch.expiryDate && first.expiryDate && line.batch.expiryDate > first.expiryDate);
 };
 
-export function billBody(branchId: string | undefined, lines: CartLine[], billDiscountPct: string, partyId: string, customerName: string): PosBillRequest | null {
-  if (lines.length === 0 || !validPct(billDiscountPct)) return null;
+export function billBody(branchId: string | undefined, lines: CartLine[], billDiscountPct: string, partyId: string, customerName: string, services: BillService[] = []): PosBillRequest | null {
+  if ((lines.length === 0 && services.length === 0) || services.some((s) => !validServiceQty(s.qty)) || !validPct(billDiscountPct)) return null;
   if (lines.some((l) => !validQty(l) || !validPct(l.discountPct) || (needsFefoReason(l) && !l.fefoReason.trim()))) return null;
   return {
     branchId,
@@ -46,7 +53,9 @@ export function billBody(branchId: string | undefined, lines: CartLine[], billDi
       looseQty: l.loose ? l.qty : undefined,
       discountPct: l.discountPct || undefined,
       fefoReason: needsFefoReason(l) ? l.fefoReason.trim() : undefined,
+      convertedFromItemId: l.convertedFrom?.id,
     })),
+    services: services.length > 0 ? services.map((s) => ({ serviceId: s.serviceId, qty: s.qty })) : undefined,
   };
 }
 
@@ -61,6 +70,19 @@ const unscaled = (value: bigint) => {
   return `${value / SCALE}${fraction ? `.${fraction}` : ""}`;
 };
 const divide = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);
+
+/** POS-23: the bill with the confirmed swaps made; the line keeps its key, so the selection stays where it was. */
+export function applyConversions(lines: CartLine[], chosen: PosConversion[]): CartLine[] {
+  return lines.map((line, i) => {
+    const swap = chosen.find((c) => c.line === i && c.fromItemId === line.item.id);
+    const batch = swap?.item?.batches?.find((b) => b.id === swap.batchId);
+    if (!swap?.item || !batch) return line;
+    const loose = Boolean(swap.looseQty);
+    // Swapping a line twice still remembers what was first asked for.
+    const from = line.convertedFrom ?? { id: line.item.id ?? "", name: line.item.name ?? "" };
+    return { key: line.key, item: swap.item, batch, qty: (loose ? swap.looseQty : swap.qty) ?? "1", loose, discountPct: "", fefoReason: "", convertedFrom: from };
+  });
+}
 
 /** The stock of all batches of a medicine, as decimal text. */
 export const totalStock = (item: PosItem) => unscaled((item.batches ?? []).reduce((sum, b) => sum + scaled(b.onHandQty), 0n));

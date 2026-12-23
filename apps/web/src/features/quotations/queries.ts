@@ -39,8 +39,8 @@ export function useCancelQuotation() {
 export function useConvertQuotation() {
   const reload = useReload();
   return useMutation({
-    mutationFn: ({ id, version, payments, key }: { id: string; version: number; payments: ConvertPayment[]; key: string }) =>
-      api.post("/api/v1/sales/quotations/{id}/convert", { params: { id }, body: { payments }, ifMatch: version, idempotencyKey: key }),
+    mutationFn: ({ id, version, payments, safetyConfirmed, key }: { id: string; version: number; payments: ConvertPayment[]; safetyConfirmed?: string[]; key: string }) =>
+      api.post("/api/v1/sales/quotations/{id}/convert", { params: { id }, body: { payments, safetyConfirmed }, ifMatch: version, idempotencyKey: key }),
     onSettled: reload,
   });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { isApiError, type PartyOptions } from "@meno/api-client";
@@ -10,13 +11,27 @@ import { useAddCustomer, useCustomers, usePartyOptions } from "@/features/party/
 import { PARTY_CODES } from "@/features/party/utils";
 import { PinLookup } from "@/features/reference/components/PinLookup";
 import { citySuggestions, usePincode } from "@/features/reference/queries";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
+import { keys } from "@/lib/query/keys";
+import { NO_NOTES, anyNotes, notesBody, notesProblem, type PatientNotes } from "../patient";
+import { PatientNotesFields } from "./PatientNotesFields";
 import type { BillCustomer } from "./PosCustomerCard";
 
-type Props = { typed: string; onClose: () => void; onClosed: () => void; onSaved: (customer: BillCustomer) => void };
+/** What was already typed about this person at the counter, so it is not typed twice (POS-31). */
+export type CustomerSeed = { mobile?: string; name?: string; address?: string; age?: string; gender?: string };
+type Props = {
+  seed: CustomerSeed;
+  /** Set only for someone who may keep health notes: the choices and the notice the customer agrees to. */
+  patient?: { genders: { code?: string; label?: string }[]; consentText: string };
+  onClose: () => void;
+  onClosed: () => void;
+  onSaved: (customer: BillCustomer) => void;
+};
 
 /** Alt+N (POS-31): the few fields a new customer needs, saved to the same customer master as Masters → Customers. */
-export function NewCustomerDialog({ typed, onClose, onClosed, onSaved }: Props) {
+export function NewCustomerDialog({ seed, patient, onClose, onClosed, onSaved }: Props) {
   const options = usePartyOptions();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -29,7 +44,7 @@ export function NewCustomerDialog({ typed, onClose, onClosed, onSaved }: Props) 
         {options.isError ? (
           <Callout tone="critical" action={<Button size="sm" variant="outline" onClick={() => void options.refetch()}>Try again</Button>}>{problemMessage(options.error, "Couldn’t load the lists for this form.")}</Callout>
         ) : options.data ? (
-          <CustomerForm options={options.data} typed={typed} onClose={onClose} onSaved={onSaved} />
+          <CustomerForm options={options.data} seed={seed} patient={patient} onClose={onClose} onSaved={onSaved} />
         ) : (
           <Skeleton className="h-64" />
         )}
@@ -38,22 +53,25 @@ export function NewCustomerDialog({ typed, onClose, onClosed, onSaved }: Props) 
   );
 }
 
-function CustomerForm({ options, typed, onClose, onSaved }: { options: PartyOptions } & Omit<Props, "onClosed">) {
+function CustomerForm({ options, seed, patient, onClose, onSaved }: { options: PartyOptions } & Omit<Props, "onClosed">) {
   const add = useAddCustomer();
   const [failure, setFailure] = useState<string | null>(null);
   const schema = useMemo(() => partyForm(Object.fromEntries((options.registrationTypes ?? []).map((r) => [r.code ?? "", (r.gstinRule ?? "OPTIONAL") as GstinRule])), PARTY_CODES), [options]);
   const kinds = (options.customerTypes ?? []).map((k) => ({ value: k.code ?? "", label: k.label ?? "" }));
   const states = (options.states ?? []).map((s) => ({ value: s.code ?? "", label: s.name ?? "" }));
-  const mobileTyped = /^\d+$/.test(typed);
+  const mobileTyped = Boolean(seed.mobile);
+  const queryClient = useQueryClient();
+  const [notes, setNotes] = useState<PatientNotes>({ ...NO_NOTES, age: patient ? (seed.age ?? "") : "", gender: patient ? (seed.gender ?? "") : "" });
+  const [notesError, setNotesError] = useState<string | null>(null);
   const form = useForm<PartyFormInput, unknown, PartyFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      code: "", name: mobileTyped ? "" : typed, printName: "", gstin: "", rateMode: "", creditDays: "", creditLimit: "",
+      code: "", name: seed.name ?? "", printName: "", gstin: "", rateMode: "", creditDays: "", creditLimit: "",
       kind: kinds[0]?.value ?? "",
       // The first registration type that takes no GSTIN: someone at the counter without one.
       registrationType: options.registrationTypes?.find((r) => r.gstinRule === "NOT_ALLOWED")?.code ?? "",
-      contacts: [{ type: PARTY_CODES.primary, person: "", designation: "", email: "", mobile: mobileTyped ? typed : "", officeNo: "" }],
-      addresses: [{ type: PARTY_CODES.billing, name: "", line1: "", line2: "", pincode: "", stateCode: "", district: "", city: "" }],
+      contacts: [{ type: PARTY_CODES.primary, person: "", designation: "", email: "", mobile: seed.mobile ?? "", officeNo: "" }],
+      addresses: [{ type: PARTY_CODES.billing, name: "", line1: (seed.address ?? "").slice(0, 200), line2: "", pincode: "", stateCode: "", district: "", city: "" }],
       licences: [],
     },
   });
@@ -68,8 +86,12 @@ function CustomerForm({ options, typed, onClose, onSaved }: { options: PartyOpti
 
   const submit = form.handleSubmit(async (values) => {
     setFailure(null);
+    const problem = notesProblem(notes);
+    setNotesError(problem);
+    if (problem) return;
     try {
       const created = await add.mutateAsync(toPartyRequest(values));
+      if (anyNotes(notes) && created.id) await saveNotes(created.id);
       onSaved({ id: created.id ?? "", name: created.name ?? values.name, phone: values.contacts[0]?.mobile });
     } catch (e) {
       const named = isApiError(e) ? e.problem.field : undefined;
@@ -78,6 +100,15 @@ function CustomerForm({ options, typed, onClose, onSaved }: { options: PartyOpti
       else setFailure(message);
     }
   });
+  /** The customer is already saved: a failure here only means the notes must be added again. */
+  const saveNotes = async (customerId: string) => {
+    try {
+      await api.put("/api/v1/customers/{customerId}/health", { params: { customerId }, body: notesBody(notes) });
+      await queryClient.invalidateQueries({ queryKey: keys.party.customerHealth(customerId) });
+    } catch (e) {
+      toast.warning(problemMessage(e, "The customer is saved, but the age, doctor and allergies were not. Add them with Edit customer."));
+    }
+  };
   const save = () => {
     // The person to call is the customer themself.
     form.setValue("contacts.0.person", form.getValues("name").trim().slice(0, 100));
@@ -138,10 +169,11 @@ function CustomerForm({ options, typed, onClose, onSaved }: { options: PartyOpti
           <Controller control={form.control} name="kind" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={kinds} />} />
         </Field>
       </div>
+      {patient && <PatientNotesFields value={notes} onChange={(next) => { setNotes(next); setNotesError(null); }} genders={patient.genders} consentText={patient.consentText} error={notesError} />}
       {failure && <Callout tone="critical">{failure}</Callout>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="outline" onClick={onClose}>Cancel (Esc)</Button>
-        <Button type="submit" loading={add.isPending} data-testid="pos-new-save">Save & select (Ctrl S)</Button>
+        <Button type="submit" loading={form.formState.isSubmitting} data-testid="pos-new-save">Save & select (Ctrl S)</Button>
       </div>
     </form>
   );

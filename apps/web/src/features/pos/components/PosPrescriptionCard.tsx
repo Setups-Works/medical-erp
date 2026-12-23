@@ -8,6 +8,7 @@ import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { usePosDoctors } from "../queries";
 import { PosPanel, partyBadge, partyButton } from "./PosPanel";
 
 type Props = {
@@ -18,13 +19,18 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDone: () => void;
+  /** POS-05: who prescribed, for a bill without a captured prescription (which has its own doctor). */
+  doctor: BillDoctor | null;
+  onDoctorChange: (doctor: BillDoctor | null) => void;
 };
+
+export type BillDoctor = { id: string; name: string };
 
 /**
  * The prescription the bill supplies (F4, POS-06): one already captured at this branch and not yet billed. Shows the doctor and
  * the number, never the patient. The API decides whether the bill needs one, here as a warning and again when it is saved.
  */
-export function PosPrescriptionCard({ prescriptionId, onChange, branchId, itemIds, open, onOpenChange, onDone }: Props) {
+export function PosPrescriptionCard({ prescriptionId, onChange, branchId, itemIds, open, onOpenChange, onDone, doctor, onDoctorChange }: Props) {
   const permissions = usePermissions();
   const canView = permissions.has("compliance.prescription.view");
   const canCheck = permissions.has("compliance.prescription.link");
@@ -37,8 +43,8 @@ export function PosPrescriptionCard({ prescriptionId, onChange, branchId, itemId
 
   return (
     <PosPanel title="Doctor and prescription" hotkey="F4" data-testid="pos-rx">
-      <Popover open={open && canView} onOpenChange={onOpenChange}>
-        <PopoverTrigger asChild disabled={!canView}>
+      <Popover open={open} onOpenChange={onOpenChange}>
+        <PopoverTrigger asChild>
           <Button variant="ghost" className={partyButton} data-testid="pos-rx-open">
             <span aria-hidden className={partyBadge}><Icon name="file" className="size-3.5" /></span>
             <span className="min-w-0">
@@ -49,20 +55,46 @@ export function PosPrescriptionCard({ prescriptionId, onChange, branchId, itemId
                 </>
               ) : (
                 <>
-                  <span className="block text-[13.5px] font-medium text-ink">{missing ? "Prescription required" : "No prescription"}</span>
-                  <span className="block text-[12px] text-ink-3">{missing ? "This bill has prescription-only medicines" : "Add one if the customer has it"}</span>
+                  <span className="block truncate text-[13.5px] font-medium text-ink" data-testid="pos-doctor">{missing ? "Prescription required" : doctor?.name || "No doctor"}</span>
+                  <span className="block text-[12px] text-ink-3">{missing ? "This bill has prescription-only medicines" : doctor ? "No prescription added" : "Add a doctor or a prescription"}</span>
                 </>
               )}
             </span>
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-[min(340px,calc(100vw-2rem))] p-3" onCloseAutoFocus={(e) => { e.preventDefault(); onDone(); }}>
-          <PrescriptionSearch branchId={branchId} canCapture={canCapture} onPick={(id) => { onChange(id); onOpenChange(false); }} />
+          {!prescriptionId && <DoctorSearch onPick={(next) => { onDoctorChange(next); onOpenChange(false); }} />}
+          {canView && <PrescriptionSearch branchId={branchId} canCapture={canCapture} onPick={(id) => { onChange(id); onOpenChange(false); }} />}
         </PopoverContent>
       </Popover>
       {prescriptionId && <Button variant="link" className="self-start text-[12px]" onClick={() => { onChange(""); onDone(); }} data-testid="pos-rx-clear">Remove prescription</Button>}
+      {doctor && !prescriptionId && <Button variant="link" className="self-start text-[12px]" onClick={() => { onDoctorChange(null); onDone(); }} data-testid="pos-doctor-clear">Remove doctor</Button>}
       {missing && <p className="text-[12px] text-warning" data-testid="pos-rx-needed">{decision?.problem ?? `Add the prescription to bill ${names}.`}</p>}
     </PosPanel>
+  );
+}
+
+function DoctorSearch({ onPick }: { onPick: (doctor: BillDoctor) => void }) {
+  const [text, setText] = useState("");
+  const q = searchTerm(useDebouncedValue(text)) ?? "";
+  const list = usePosDoctors(q);
+  const rows = list.data?.items;
+  return (
+    <div className="mb-3">
+      <SearchPicker
+        label="Find a doctor"
+        placeholder="Doctor's name or registration number"
+        testId="pos-doctor-picker"
+        text={text}
+        onTextChange={setText}
+        hits={rows?.map((d) => ({ id: d.id ?? "", title: d.name ?? "", code: d.regNo, detail: d.clinic }))}
+        searching={list.isFetching}
+        active={Boolean(q)}
+        error={list.isError ? problemMessage(list.error, "Couldn't search the doctors.") : null}
+        emptyText="No doctor matches. Add them under Masters, Doctors."
+        onPick={(id) => onPick({ id, name: rows?.find((d) => d.id === id)?.name ?? "" })}
+      />
+    </div>
   );
 }
 

@@ -23,6 +23,9 @@ type Props = {
   lastRates?: Map<string, PosLastRate>;
   /** Enter, Esc, or up from the first line: back to the search box. */
   onLeave: () => void;
+  /** F1 and Alt S, for the current line. */
+  onInfo: (line: CartLine) => void;
+  onAlternatives: (line: CartLine) => void;
 };
 
 export type PosLineGridHandle = { focusLine: (row: number) => void };
@@ -34,7 +37,7 @@ const optional = "hidden lg:table-cell";
 const head = "sticky top-0 z-[1] bg-raised px-2 py-2.5 font-medium";
 
 /** The bill's lines as a keyboard grid: arrows move between batch, quantity and discount; Alt + arrows change the batch. */
-export const PosLineGrid = forwardRef<PosLineGridHandle, Props>(function PosLineGrid({ lines, priced, current, visibleLineColumns, looseAllowed, onChange, onRemove, onFocusLine, onStep, onLeave, lastRates }, ref) {
+export const PosLineGrid = forwardRef<PosLineGridHandle, Props>(function PosLineGrid({ lines, priced, current, visibleLineColumns, looseAllowed, onChange, onRemove, onFocusLine, onStep, onLeave, lastRates, onInfo, onAlternatives }, ref) {
   const table = useRef<HTMLTableElement>(null);
   const visible = new Set(visibleLineColumns.filter((column) => OPTIONAL.has(column)));
   const shown = (column: PosLineColumn) => visible.has(column);
@@ -132,6 +135,13 @@ export const PosLineGrid = forwardRef<PosLineGridHandle, Props>(function PosLine
                   {shown("HSN") && line.item.hsnCode && <small className="hidden font-mono text-[11px] text-ink-3 lg:block">HSN {line.item.hsnCode}</small>}
                   {lastRates?.get(line.item.id ?? "") && <small className="block text-[12px] text-ink-3" data-testid="pos-last-rate">{lastRate(lastRates.get(line.item.id ?? "")!)}</small>}
                   {line.bundle && <small className="block text-[12px] text-ink-3" data-testid="pos-line-kit">{`In ${line.bundle}`}</small>}
+                  {line.convertedFrom && <small className="block text-[12px] text-ink-3" data-testid="pos-line-converted">{`Instead of ${line.convertedFrom.name}`}</small>}
+                  {line.key === current && (
+                    <span className="flex flex-wrap gap-x-3">
+                      <Button variant="link" tabIndex={-1} className="text-[12px]" onClick={() => onInfo(line)} data-testid="pos-line-info">Info</Button>
+                      <Button variant="link" tabIndex={-1} className="text-[12px]" onClick={() => onAlternatives(line)} data-testid="pos-line-alternatives">Alternatives</Button>
+                    </span>
+                  )}
                   <span className="lg:hidden">{remove("-ml-1.5")}</span>
                 </td>
                 <td className="px-2 py-2 align-top" data-testid="pos-line-batch">
@@ -140,13 +150,17 @@ export const PosLineGrid = forwardRef<PosLineGridHandle, Props>(function PosLine
                       aria-label={`Batch of ${name}`}
                       className="h-8 gap-1 px-2 font-mono text-[12px]"
                       value={line.batch.id}
-                      options={(line.item.batches ?? []).map((b) => ({ value: b.id ?? "", label: `${b.batchNo} · ${expiry(b.expiryDate)}` }))}
+                      options={(line.item.batches ?? []).map((b) => ({ value: b.id ?? "", label: `${b.batchNo} · ${expiry(b.expiryDate)} · ${b.onHandQty} left` }))}
                       onValueChange={(id) => {
                         const batch = line.item.batches?.find((b) => b.id === id);
                         if (batch) onChange(line.key, { batch, fefoReason: "" });
                       }}
                     />
                   </div>
+                  <small className="block text-[11px] tabular-nums text-ink-3" data-testid="pos-batch-stock">{line.batch.onHandQty} left{(line.item.batches?.length ?? 0) > 1 && `, ${line.item.batches!.length} batches`}</small>
+                  {line.batch.suggestedDiscountPct && line.discountPct !== line.batch.suggestedDiscountPct && (
+                    <Button variant="link" tabIndex={-1} className="text-[11.5px]" onClick={() => onChange(line.key, { discountPct: line.batch.suggestedDiscountPct })} data-testid="pos-near-expiry">Near expiry: give {line.batch.suggestedDiscountPct}%</Button>
+                  )}
                   {needsFefoReason(line) && (
                     <Input
                       className="mt-1 h-8 px-2 text-[12px]"

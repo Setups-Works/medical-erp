@@ -45,6 +45,11 @@ class DispensingFactsService implements DispensingFacts {
     }
 
     @Override
+    public Optional<String> healthConsentText() {
+        return health.currentConsentText();
+    }
+
+    @Override
     public Optional<DoctorRef> doctor(UUID tenantId, UUID id) {
         return doctors.find(tenantId, id, false).filter(r -> r.values().active()).map(DispensingFactsService::ref);
     }

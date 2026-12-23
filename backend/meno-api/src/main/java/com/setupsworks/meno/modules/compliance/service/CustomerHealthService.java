@@ -103,6 +103,13 @@ public class CustomerHealthService {
         }
     }
 
+    /** The wording shown before asking for consent: the newest one. Not about any customer, so no permission is needed. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> currentConsentText() {
+        var texts = store.consentTexts();
+        return texts.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of((String) texts.getLast().get("label"));
+    }
+
     @Transactional(readOnly = true)
     public HealthStatus status(UUID customerId) {
         permissions.require(READ);

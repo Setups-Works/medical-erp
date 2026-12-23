@@ -135,6 +135,10 @@ class PosCounterIntegrationTest {
         get(owner.bearer(), "/api/v1/sales/invoices/" + bill).andExpect(status().isOk())
                 .andExpect(jsonPath("$.counter.doctorName").value("Dr Synthetic")).andExpect(jsonPath("$.counter.services[0].sacCode").value("999316"))
                 .andExpect(jsonPath("$.counter.servicesTotal").value("118.0000"));
+        // The printed tax summary has the service's 18% row beside the medicine's 12% row.
+        get(owner.bearer(), "/api/v1/sales/invoices/" + bill + "/print").andExpect(status().isOk())
+                .andExpect(jsonPath("$.taxSummary.length()").value(2)).andExpect(jsonPath("$.taxSummary[1].gstRate").value("18.00"))
+                .andExpect(jsonPath("$.taxSummary[1].taxable").value("100.0000"));
         get(other.bearer(), "/api/v1/sales/invoices/" + bill).andExpect(status().isNotFound());
 
         // A bill of services only; another business can use neither the service nor the doctor.
@@ -235,7 +239,7 @@ class PosCounterIntegrationTest {
         send(owner.bearer(), BILLS, confirmed, UUID.randomUUID()).andExpect(status().isCreated());
         assertThat(one(owner, "select count(*) from sales_safety_ack", Long.class)).isEqualTo(3);
         assertThat(one(owner, "select count(*) from customer_health_access where purpose = 'DISPENSING'", Long.class)).isPositive();
-        assertThat(one(owner, "select count(*) from audit_log where after_data::text like '%rash%'", Long.class)).isZero();
+        assertThat(one(owner, "select count(*) from audit_log where \"after\"::text like '%rash%'", Long.class)).isZero();
 
         // The business can let whoever bills confirm, or switch it off.
         setting(owner, "compliance.safety_warnings", "BILLER");

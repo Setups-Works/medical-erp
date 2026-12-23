@@ -13,6 +13,12 @@ export const rupees = (value: bigint) => `${value / 100n}.${String(value % 100n)
 export const wholeBill = (tender: string, total: string, reference?: string): Payment[] =>
   paise(total) === 0n ? [] : [{ tender, amount: rupees(paise(total)), reference }];
 
+/** POS-08: the link inside the UPI QR, with the amount, so the customer's app only asks for their PIN. Null when there is nothing to pay. */
+export function upiLink(upiId: string | undefined, payee: string | undefined, total: string | undefined): string | null {
+  if (!upiId || total === undefined || paise(total) <= 0n) return null;
+  return `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee ?? "")}&am=${rupees(paise(total))}&cu=INR`;
+}
+
 /** One payment mode chosen beside the bill. For cash, an empty box means the exact amount. */
 export type Tender = { code: string; received: string; reference: string };
 

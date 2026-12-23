@@ -1,7 +1,9 @@
 package com.setupsworks.meno.modules.party;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -129,6 +131,41 @@ class CustomerDetailIntegrationTest {
         mvc.perform(get(URL + id).header("Authorization", staffBearer(a, "INVENTORY_MANAGER")))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("COMMON_PERMISSION_DENIED"));
         mvc.perform(get(URL + id)).andExpect(status().isUnauthorized());
+    }
+
+    /** POS-31: the counter corrects a name, mobile and address; the primary contact follows and nothing else changes. */
+    @Test
+    void contactIsCorrectedFromTheCounter() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "custcea", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "custceb", "items-terms");
+        UUID id = insert(a, "CUSTOMER", "CUS-A", "Alpha Customer", null, "27", "9876543210", null, true);
+        insert(a, "CUSTOMER", "CUS-B", "Taken Name", null, "27", null, null, true);
+        String address = ",\"address\":{\"type\":\"BILLING\",\"line1\":\"2 Example Street\",\"pincode\":\"600001\",\"stateCode\":\"33\",\"city\":\"Example City\"}";
+        String good = "{\"name\":\"Alpha Corrected\",\"mobile\":\"9876500099\"" + address + "}";
+
+        call(change(id, 0, good), b).andExpect(status().isNotFound());
+        mvc.perform(change(id, 0, good).header("Authorization", staffBearer(a, "ACCOUNTANT"))).andExpect(status().isForbidden());
+        call(change(id, 0, good), a).andExpect(status().isOk()).andExpect(header().string("ETag", "\"1\""))
+                .andExpect(jsonPath("$.name").value("Alpha Corrected")).andExpect(jsonPath("$.phone").value("9876500099"))
+                .andExpect(jsonPath("$.stateCode").value("33"))
+                .andExpect(jsonPath("$.profile.contacts[0].mobile").value("9876500099"))
+                .andExpect(jsonPath("$.profile.addresses[0].line1").value("2 Example Street"));
+        // No address sent: it stays. An old version, a used name and a bad mobile are refused.
+        call(change(id, 1, "{\"name\":\"Alpha Again\",\"mobile\":\"9876500099\"}"), a).andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.contacts.length()").value(1))
+                .andExpect(jsonPath("$.profile.contacts[0].person").value("Alpha Again"))
+                .andExpect(jsonPath("$.profile.addresses[0].city").value("Example City"));
+        call(change(id, 1, good), a).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        call(change(id, 2, "{\"name\":\"taken  name\",\"mobile\":\"9876500099\"}"), a).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARTY_CUSTOMER_NAME_TAKEN"));
+        call(change(id, 2, "{\"name\":\"Alpha\",\"mobile\":\"12\"}"), a).andExpect(status().isBadRequest());
+        String log = TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.queryForObject(
+                "select string_agg(\"after\"::text, ' ') from audit_log where entity_id = ?", String.class, id.toString()));
+        assertThat(log).contains("Alpha Again").doesNotContain("9876500099");
+    }
+
+    private static MockHttpServletRequestBuilder change(UUID id, long version, String body) {
+        return put(URL + id + "/contact").header("If-Match", "\"" + version + "\"").contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     // ---------------------------------------------------------------- helpers

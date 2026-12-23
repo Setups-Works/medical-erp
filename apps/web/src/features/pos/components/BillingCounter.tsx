@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import type { PosItem, PosOptions } from "@meno/api-client";
 import type { PosLineColumn } from "@meno/validation";
@@ -17,26 +17,39 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
-import { billBody, canSellLoose, holdRequest, recallNotes, repeatLine, validPct, type CartLine } from "../cart";
-import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePostBill } from "../queries";
+import { NEW_SALES_RETURN_HREF, SALES_RETURN_MANAGE_PERMISSION } from "@/features/returns/salesReturnUtils";
+import { applyConversions, billBody, canSellLoose, holdRequest, recallNotes, repeatLine, validPct, type BillService, type CartLine } from "../cart";
+import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePosSafety, usePostBill } from "../queries";
 import { keepBillForLater } from "../offlineQueue";
 import { tenderPayments, type Payment, type Tender } from "../payment";
 import { NO_WALK_IN, walkInBody, type WalkInDetails } from "../walkIn";
 import { BillSavedDialog, type SavedBill } from "./BillSavedDialog";
-import { NewCustomerDialog } from "./NewCustomerDialog";
+import { BillServices } from "./BillServices";
+import { ConversionDialog } from "./ConversionDialog";
+import { EditCustomerDialog } from "./EditCustomerDialog";
+import { ItemInfoDialog } from "./ItemInfoDialog";
+import { NewCustomerDialog, type CustomerSeed } from "./NewCustomerDialog";
 import { PaymentDialog } from "./PaymentDialog";
 import { PosCustomerCard, WALK_IN, type BillCustomer } from "./PosCustomerCard";
 import { PosInfoStrip } from "./PosInfoStrip";
 import { PosKeyHints } from "./PosKeyHints";
 import { PosLineGrid, type PosLineGridHandle } from "./PosLineGrid";
 import { PosPayment, type PosPaymentHandle } from "./PosPayment";
-import { PosPrescriptionCard } from "./PosPrescriptionCard";
+import { PosPrescriptionCard, type BillDoctor } from "./PosPrescriptionCard";
 import { PosSearch } from "./PosSearch";
 import { PosTotals } from "./PosTotals";
 import { RecallDialog } from "./RecallDialog";
+import { RepeatWalkInsDialog } from "./RepeatWalkInsDialog";
+import { SafetyDialog } from "./SafetyDialog";
+import { ServicesDialog } from "./ServicesDialog";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 import { SubstitutesDialog } from "./SubstitutesDialog";
+import { UnknownBarcodeDialog } from "./UnknownBarcodeDialog";
 
-type Layer = "customer" | "prescription" | "new-customer" | "split" | "recall" | null;
+/** The API keeps up to 200 characters of notes on a held bill. */
+const HELD_NOTES_MAX = 200;
+
+type Layer = "customer" | "prescription" | "new-customer" | "edit-customer" | "repeat-walk-ins" | "split" | "recall" | "services" | "convert" | "safety" | "help" | null;
 
 /**
  * The bill being made (docs/design/mockups/dashboard-demo.html, POS): the lines on the left, the customer, prescription, totals
@@ -48,6 +61,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const grid = useRef<PosLineGridHandle>(null);
   const payment = useRef<PosPaymentHandle>(null);
   const params = useSearchParams();
+  const router = useRouter();
   const permissions = usePermissions();
   const tenders = options.tenders ?? [];
   const blankTender: Tender = { code: tenders[0]?.code ?? "", received: "", reference: "" };
@@ -63,7 +77,15 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const [walkIn, setWalkIn] = useState<WalkInDetails>(NO_WALK_IN);
   const [tender, setTender] = useState<Tender>(blankTender);
   const [layer, setLayer] = useState<Layer>(params.has("recall") ? "recall" : null);
-  const [typedCustomer, setTypedCustomer] = useState("");
+  const [seed, setSeed] = useState<CustomerSeed>({});
+  const [services, setServices] = useState<BillService[]>([]);
+  const [doctor, setDoctor] = useState<BillDoctor | null>(null);
+  // CMP-13: the keys of the safety warnings read and confirmed on this bill.
+  const [confirmed, setConfirmed] = useState<string[]>([]);
+  // The payments of the split dialog, waiting for a safety confirmation.
+  const [waiting, setWaiting] = useState<Payment[] | null>(null);
+  const [info, setInfo] = useState<PosItem | null>(null);
+  const [unknownCode, setUnknownCode] = useState("");
   const [notes, setNotes] = useState<string[]>([]);
   const [saved, setSaved] = useState<SavedBill | null>(null);
   const key = useIdempotencyKey();
@@ -72,8 +94,8 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const queryClient = useQueryClient();
   const hold = useHoldBill();
 
-  // POS-16: the out-of-stock medicine whose substitutes are being looked at.
-  const [wanted, setWanted] = useState<PosItem | null>(null);
+  // POS-16, POS-24: the medicine whose same-salt alternatives are being looked at, and the line it would replace.
+  const [wanted, setWanted] = useState<{ item: PosItem; lineKey?: string } | null>(null);
   const lastBill = useLastBill();
   const rates = useLastRates(customer.id, [...new Set(lines.map((l) => l.item.id ?? ""))].sort());
   const lastRates = customer.id ? new Map((rates.data?.items ?? []).map((r) => [r.itemId ?? "", r])) : undefined;
@@ -83,9 +105,9 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const held = useBranchHeldBills(branchId, canRecall);
   const heldCount = held.data?.summary?.openCount ?? 0;
 
-  const priceable = billBody(branchId, lines, discount, customer.id, customer.name);
+  const priceable = billBody(branchId, lines, discount, customer.id, customer.name, services);
   const details = customer.id ? undefined : walkInBody(walkIn);
-  const body = priceable && details !== null ? { ...priceable, prescriptionId: prescriptionId || undefined, walkIn: details } : null;
+  const body = priceable && details !== null ? { ...priceable, prescriptionId: prescriptionId || undefined, doctorId: prescriptionId ? undefined : doctor?.id, walkIn: details } : null;
   const debounced = useDebouncedValue(JSON.stringify(body), 150);
   const quoteBody = debounced === JSON.stringify(body) ? body : null;
   // The bill's own id once a manager was asked about its discount (POS-21); any edit starts a new bill, so the ask is forgotten.
@@ -96,6 +118,12 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const total = fresh ? quote.data?.totals?.grandTotal : undefined;
   const tendered = tenderPayments(tender, total ?? "0", Boolean(customer.id));
   const canSave = total !== undefined && "payments" in tendered && !post.isPending;
+
+  const itemIds = [...new Set(lines.map((l) => l.item.id ?? ""))].sort();
+  const safety = usePosSafety(customer.id, itemIds, options.safetyMode !== "OFF");
+  const warnings = itemIds.length > 0 ? (safety.data?.warnings ?? []) : [];
+  const unread = warnings.filter((w) => !confirmed.includes(w.key ?? ""));
+  const nameNeeded = post.isError && isApiError(post.error) && post.error.code === "SALES_POS_PATIENT_NAME_REQUIRED";
 
   const focusSearch = () => search.current?.focus();
   /** Any change to the bill is a new bill to the server: a new key, and no earlier error or approval. */
@@ -130,6 +158,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
       setBenefit(null);
     }
     setCustomer(next);
+    setConfirmed([]);
     edited();
   };
   const choosePrescription = (id: string) => {
@@ -146,19 +175,36 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     setTender(blankTender);
     setNotes([]);
     setWalkIn(NO_WALK_IN);
+    setServices([]);
+    setDoctor(null);
+    setConfirmed([]);
+    setWaiting(null);
   };
 
-  const save = async (payments: Payment[]) => {
+  const save = async (payments: Payment[], read = confirmed) => {
     if (!body || post.isPending) return;
-    const request = { ...body, payments, branchId: body.branchId ?? branchId };
+    if (warnings.some((w) => !read.includes(w.key ?? ""))) {
+      setWaiting(payments);
+      return setLayer("safety");
+    }
+    const request = { ...body, payments, safetyConfirmed: read.length > 0 ? read : undefined, branchId: body.branchId ?? branchId };
     const billKey = key.get();
     try {
       const bill = await post.mutateAsync({ body: request, key: billKey });
-      setSaved({ bill, customer: customerName(customer.name), lineCount: lines.length });
+      setSaved({ bill, customer: customerName(customer.name), lineCount: lines.length + services.length });
       if (benefit?.points && customer.id && total) void redeemPoints(benefit.points, customer.id, total);
       clear();
       setLayer(null);
     } catch (error) {
+      if (isApiError(error) && error.code === "SALES_POS_SAFETY_UNCONFIRMED") {
+        // The server found a warning this screen had not loaded yet: load it, so it can be read and confirmed.
+        const latest = await safety.refetch();
+        if (latest.data?.warnings?.length) {
+          setConfirmed([]);
+          setWaiting(payments);
+          return setLayer("safety");
+        }
+      }
       if (!(await keepBillForLater(error, request, billKey))) return; // shown from post.error
       clear();
       setLayer(null);
@@ -179,7 +225,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     }
   };
   const saveNow = () => {
-    if (lines.length === 0) toast.info("Add a medicine first.");
+    if (lines.length === 0 && services.length === 0) toast.info("Add a medicine or a service first.");
     else if (canSave) void save(tendered.payments);
   };
 
@@ -187,8 +233,8 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     if (!canHold || hold.isPending) return;
     if (lines.length === 0) return void toast.info("There is nothing to hold yet.");
     // A held bill has no place for these two, so its notes tell whoever recalls it.
-    const lost = [discount && discount !== "0" ? `Bill discount was ${discount}%.` : "", prescriptionId ? "A prescription was added: add it again." : ""].filter(Boolean).join(" ");
-    const request = validPct(discount) ? holdRequest(branchId, lines, customer, lost) : null;
+    const lost = [discount && discount !== "0" ? `Bill discount was ${discount}%.` : "", prescriptionId ? "A prescription was added: add it again." : "", doctor && !prescriptionId ? `Doctor was ${doctor.name}.` : "", services.length > 0 ? `Services were ${services.map((s) => `${s.name} (${s.qty})`).join(", ")}.` : ""].filter(Boolean).join(" ");
+    const request = validPct(discount) ? holdRequest(branchId, lines, customer, lost.slice(0, HELD_NOTES_MAX)) : null;
     if (!request) return void toast.error("Fix the highlighted quantity or discount before holding this bill.");
     try {
       await hold.mutateAsync({ body: request, key: holdKey.get() });
@@ -204,10 +250,24 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     if (lines.length > 0) toast.info("Hold or finish this bill before recalling another.");
     else setLayer("recall");
   };
-  const newCustomer = (typed: string) => {
+  /** `typed`: a mobile or a name from the search box; what was typed about the walk-in goes along (POS-31). */
+  const newCustomer = (typed: string, more: CustomerSeed = {}) => {
     if (!permissions.has("party.customer.create")) return;
-    setTypedCustomer(typed);
+    const mobile = /^\d+$/.test(typed) ? typed : walkIn.mobile;
+    const name = typed && mobile !== typed ? typed : customer.id ? "" : customer.name;
+    setSeed({ mobile, name, ...(customer.id ? {} : { address: walkIn.address, age: walkIn.age, gender: walkIn.gender }), ...more });
     setLayer("new-customer");
+  };
+  const salesReturn = () => {
+    if (!permissions.has(SALES_RETURN_MANAGE_PERMISSION)) return void toast.info("You don't have permission to take sales returns.");
+    if (lines.length > 0 || services.length > 0) return void toast.info("Hold or finish this bill before taking a return.");
+    router.push(NEW_SALES_RETURN_HREF);
+  };
+  const openConversions = () => {
+    if (!options.convert) return;
+    if (lines.length === 0) return void toast.info("Add a medicine first.");
+    if (priceable === null) return void toast.info("Fix the highlighted quantity or discount first.");
+    setLayer("convert");
   };
 
   /** POS-17: bill the customer's last medicines again, on today's batches and prices. */
@@ -243,10 +303,18 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   // The counter's keys (docs/design/POS_KEYBOARD.md). An open dialog or list has its own.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (layer || wanted || saved || e.defaultPrevented) return;
+      if (layer || wanted || saved || info || unknownCode || e.defaultPrevented) return;
       const line = lines.find((l) => l.key === current) ?? lines.at(-1);
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if (e.altKey && e.code === "KeyN") newCustomer("");
+      const empty = !typing || (e.target as HTMLInputElement).value === "";
+      if (e.key === "?" && empty) setLayer("help");
+      else if (e.key === "F1") {
+        if (line) setInfo(line.item);
+      } else if (e.key === "F12") salesReturn();
+      else if (e.altKey && e.code === "KeyS" && line) setWanted({ item: line.item, lineKey: line.key });
+      else if (e.altKey && e.code === "KeyG") openConversions();
+      else if (e.altKey && e.code === "KeyV") setLayer("services");
+      else if (e.altKey && e.code === "KeyN") newCustomer("");
       else if (e.altKey && e.code === "KeyR") void repeatLast();
       else if (e.key === "F2") {
         focusSearch();
@@ -294,7 +362,9 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
             setCurrent(added.at(-1)!.key);
           }}
           onPick={addItem}
-          onNoStock={setWanted}
+          onNoStock={(item) => setWanted({ item })}
+          onUnknownBarcode={setUnknownCode}
+          onInfo={setInfo}
         />
         {(notes.length > 0 || (quote.isError && quoteBody)) && (
           <div className="flex flex-col gap-2 border-b border-line px-4 py-2.5 sm:px-5">
@@ -343,7 +413,22 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
           onStep={step}
           onLeave={focusSearch}
           lastRates={lastRates}
+          onInfo={(line) => setInfo(line.item)}
+          onAlternatives={(line) => setWanted({ item: line.item, lineKey: line.key })}
         />
+        <BillServices
+          services={services}
+          priced={quote.data?.services ?? []}
+          onChange={(next) => {
+            dropPoints();
+            setServices(next);
+            edited();
+          }}
+        />
+        <div className="flex flex-wrap gap-2 border-t border-line px-4 py-2 sm:px-5">
+          <Button variant="outline" size="sm" onClick={() => setLayer("services")} data-testid="pos-services">Add a service <Kbd>Alt V</Kbd></Button>
+          {options.convert && <Button variant="outline" size="sm" disabled={lines.length === 0} onClick={openConversions} data-testid="pos-convert">Lower-price equivalents <Kbd>Alt G</Kbd></Button>}
+        </div>
         <PosKeyHints />
       </div>
 
@@ -364,6 +449,9 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
               setWalkIn(next);
               edited();
             }}
+            onEdit={() => setLayer("edit-customer")}
+            onRepeats={() => setLayer("repeat-walk-ins")}
+            nameNeeded={nameNeeded}
           />
           {customer.id && lines.length === 0 && (
             <div className="border-b border-line px-4 py-2.5 2xl:px-5">
@@ -374,7 +462,12 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
             prescriptionId={prescriptionId}
             onChange={choosePrescription}
             branchId={branchId}
-            itemIds={[...new Set(lines.map((l) => l.item.id ?? ""))]}
+            itemIds={itemIds}
+            doctor={doctor}
+            onDoctorChange={(next) => {
+              setDoctor(next);
+              edited();
+            }}
             open={layer === "prescription"}
             onOpenChange={toggle("prescription")}
             onDone={focusSearch}
@@ -408,12 +501,14 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
               }}
             />
             {!validPct(discount) && <p role="alert" className="text-[12px] text-critical">Enter 0 to 100, up to 2 decimals.</p>}
-            <PosTotals totals={lines.length > 0 ? quote.data?.totals : undefined} lineCount={lines.length} />
+            <PosTotals totals={lines.length + services.length > 0 ? quote.data?.totals : undefined} lineCount={lines.length} />
+            {quote.data?.interState && lines.length + services.length > 0 && <p className="text-[12px] text-ink-3" data-testid="pos-inter-state">The customer&rsquo;s state is another one, so IGST is charged.</p>}
           </div>
           <PosPayment
             ref={payment}
             tenders={tenders}
             upiId={options.upiId}
+            upiName={options.upiName}
             tender={tender}
             onChange={setTender}
             total={total}
@@ -424,23 +519,30 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
           />
         </div>
         <div className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-paper px-4 py-3 lg:static 2xl:px-5">
+          {warnings.length > 0 && (
+            <Callout tone={unread.length > 0 ? "warning" : "info"} action={<Button size="sm" variant="outline" onClick={() => { setWaiting(null); setLayer("safety"); }} data-testid="pos-safety-open">{unread.length > 0 ? "Review" : "See again"}</Button>}>
+              <span data-testid="pos-safety-note">{unread.length > 0 ? `${unread.length} safety ${unread.length === 1 ? "warning" : "warnings"} to check.` : "Safety warnings confirmed."}</span>
+            </Callout>
+          )}
           {post.isError && layer !== "split" && <Callout tone="critical"><span data-testid="pos-save-error">{problemMessage(post.error, "Couldn't save the bill. Try again.")}</span></Callout>}
           <div className="grid grid-cols-[1fr_2fr] gap-2">
             <Button variant="outline" className="h-[42px] text-[14px]" onClick={() => void holdNow()} disabled={!canHold || lines.length === 0} loading={hold.isPending} data-testid="pos-hold">Hold <Kbd>F6</Kbd></Button>
             <Button className="h-[42px] text-[14.5px]" onClick={saveNow} disabled={!canSave} loading={post.isPending && layer !== "split"} data-testid="pos-pay">Save &amp; print <Kbd className="text-paper">F10</Kbd></Button>
           </div>
-          {lines.length > 0 && <Button variant="link" className="self-center text-[12px]" onClick={() => { clear(); focusSearch(); }} data-testid="pos-clear">Clear bill</Button>}
+          {lines.length + services.length > 0 && <Button variant="link" className="self-center text-[12px]" onClick={() => { clear(); focusSearch(); }} data-testid="pos-clear">Clear bill</Button>}
         </div>
       </aside>
 
       {wanted && (
         <SubstitutesDialog
           branchId={branchId}
-          item={wanted}
+          item={wanted.item}
           onClose={() => setWanted(null)}
           onClosed={focusSearch}
           onPick={(choice) => {
-            addItem(choice);
+            // For a line already on the bill the choice takes its place; the quantity is asked again, packs may differ.
+            if (wanted.lineKey) update(wanted.lineKey, { ...choice, qty: "1", loose: false, discountPct: "", fefoReason: "", bundle: undefined, convertedFrom: undefined });
+            else addItem(choice);
             setWanted(null);
           }}
         />
@@ -476,15 +578,81 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
       )}
       {layer === "new-customer" && (
         <NewCustomerDialog
-          typed={typedCustomer}
+          seed={seed}
+          patient={permissions.has("compliance.patient.manage") && options.healthConsent ? { genders: options.genders ?? [], consentText: options.healthConsent } : undefined}
           onClose={() => setLayer(null)}
           onClosed={focusSearch}
           onSaved={(next) => {
             chooseCustomer(next);
+            setWalkIn(NO_WALK_IN);
             setLayer(null);
           }}
         />
       )}
+      {layer === "edit-customer" && customer.id && (
+        <EditCustomerDialog
+          id={customer.id}
+          onClose={() => {
+            setLayer(null);
+            // Allergies may have changed in the dialog, so this bill is checked again.
+            void safety.refetch();
+          }}
+          onClosed={focusSearch}
+          onSaved={(next) => {
+            setCustomer(next);
+            setLayer(null);
+            toast.success("Customer changed.");
+            void safety.refetch();
+          }}
+        />
+      )}
+      {layer === "repeat-walk-ins" && <RepeatWalkInsDialog onClose={() => setLayer(null)} onClosed={focusSearch} onSave={(r) => newCustomer(r.mobile ?? "", { name: r.name ?? "", address: "", age: "", gender: "" })} />}
+      {layer === "services" && (
+        <ServicesDialog
+          canManage={Boolean(options.manageServices)}
+          onClose={() => setLayer(null)}
+          onClosed={focusSearch}
+          onPick={(s) => {
+            const id = s.id ?? "";
+            if (!services.some((x) => x.serviceId === id)) {
+              dropPoints();
+              setServices([...services, { serviceId: id, name: s.name ?? "", qty: "1" }]);
+              edited();
+            }
+            setLayer(null);
+          }}
+        />
+      )}
+      {layer === "convert" && (
+        <ConversionDialog
+          branchId={branchId}
+          lines={lines}
+          onClose={() => setLayer(null)}
+          onClosed={focusSearch}
+          onApply={(chosen) => {
+            change(applyConversions(lines, chosen));
+            setLayer(null);
+          }}
+        />
+      )}
+      {layer === "safety" && (
+        <SafetyDialog
+          warnings={warnings}
+          mayConfirm={Boolean(options.confirmSafety)}
+          action={waiting ? "Confirm and save the bill" : "Confirm"}
+          onClose={() => { setWaiting(null); setLayer(null); }}
+          onClosed={focusSearch}
+          onConfirm={(read) => {
+            setConfirmed(read);
+            setLayer(null);
+            if (waiting) void save(waiting, read);
+            setWaiting(null);
+          }}
+        />
+      )}
+      {layer === "help" && <ShortcutsDialog onClose={() => setLayer(null)} onClosed={focusSearch} />}
+      {info && <ItemInfoDialog item={info} onClose={() => setInfo(null)} onClosed={focusSearch} />}
+      {unknownCode && <UnknownBarcodeDialog code={unknownCode} canAdd={permissions.has("catalog.item.manage")} onClose={() => setUnknownCode("")} onClosed={focusSearch} />}
       {saved && <BillSavedDialog saved={saved} canPrint={permissions.has(PRINT_PERMISSION)} onClose={() => setSaved(null)} onClosed={focusSearch} />}
     </div>
   );

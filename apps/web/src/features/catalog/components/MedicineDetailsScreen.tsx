@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CustomFieldsCard } from "@/features/customFields/components/CustomFieldsCard";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { isApiError, type ItemDetail } from "@meno/api-client";
 import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatDate } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistory } from "../queries";
+import { DrugReference } from "./DrugReference";
 import { ItemDefaultsCard } from "./ItemDefaultsCard";
 import { ItemImages } from "./ItemImages";
 import { itemHistoryHref } from "../historyUtils";
@@ -126,8 +127,25 @@ export function MedicineDetailsScreen() {
           </Link>
         </Card>
       </div>
+      <DrugReferenceCard key={id} id={id} />
       <History id={id} />
     </div>
+  );
+}
+
+/** Asked for only when someone wants it: the text comes from an outside source. */
+function DrugReferenceCard({ id }: { id: string }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <Card className="flex flex-col gap-2">
+      <h2 className="text-[13.5px] font-medium text-ink">Drug reference</h2>
+      {shown ? <DrugReference itemId={id} /> : (
+        <>
+          <p className="text-[13px] text-ink-3">Dosage, warnings and interactions of each salt, from the US drug label.</p>
+          <Button variant="outline" size="sm" className="self-start" onClick={() => setShown(true)} data-testid="item-drug-reference">Show drug reference</Button>
+        </>
+      )}
+    </Card>
   );
 }
 

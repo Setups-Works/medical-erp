@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PartyCreateRequest } from "@meno/api-client";
+import type { CustomerContactRequest, PartyCreateRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
@@ -67,6 +67,15 @@ export function useAddCustomer() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: PartyCreateRequest) => api.post("/api/v1/customers", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.party.all }),
+  });
+}
+
+/** POS-31: corrects a customer's name, mobile and billing address. Bills already made don't change. */
+export function useChangeCustomerContact(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, version }: { body: CustomerContactRequest; version: number }) => api.put("/api/v1/customers/{id}/contact", { params: { id }, body, ifMatch: version }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.party.all }),
   });
 }
