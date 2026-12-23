@@ -1026,3 +1026,5 @@ export type ComplaintType = S["ComplaintType"];
 export type CustomerBenefits = S["CustomerBenefits"];
 export type RefillBook = S["RefillBook"];
 export type GreetingBook = S["GreetingBook"];
+export type ZohoStatus = S["ZohoStatus"];
+export type WhatsAppConnection = S["WhatsAppConnection"];

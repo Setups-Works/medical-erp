@@ -3358,6 +3358,8 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - CUSTOMER_OCCASION
+          - FESTIVAL
           - CRM_MESSAGE_SETTING
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
@@ -3661,6 +3663,8 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - CUSTOMER_OCCASION
+          - FESTIVAL
           - CRM_MESSAGE_SETTING
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
@@ -9038,8 +9042,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Greetings
+          description: OK
       tags:
       - CRM
     put:
@@ -9056,8 +9059,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Change greeting settings
+          description: OK
       tags:
       - CRM
   /api/v1/crm/greetings/festivals:
@@ -9075,8 +9077,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Add a festival
+          description: OK
       tags:
       - CRM
   /api/v1/crm/greetings/occasions:
@@ -9094,8 +9095,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Save a customer date
+          description: OK
       tags:
       - CRM
   /api/v1/crm/greetings/send:
@@ -9107,8 +9107,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Send today greetings
+          description: OK
       tags:
       - CRM
   /api/v1/crm/loyalty-entries:
@@ -57005,29 +57004,38 @@ components:
     Festival:
       type: object
       properties:
+        date:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         name:
           type: string
-        date:
-          type: string
-          format: date
         template:
           type: string
     FestivalRequest:
       type: object
       properties:
+        date:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         name:
           type: string
-        date:
-          type: string
-          format: date
+          maxLength: 100
+          minLength: 0
         template:
           type: string
+          minLength: 1
+          pattern: "[a-z0-9_]{1,80}"
+      required:
+      - date
+      - id
+      - name
+      - template
     FilterRequest:
       type: object
       properties:
@@ -58203,18 +58211,21 @@ components:
     GreetingBook:
       type: object
       properties:
-        connected:
-          type: boolean
-        birthdayTemplate:
-          type: string
         anniversaryTemplate:
           type: string
         automatic:
+          type: boolean
+        birthdayTemplate:
+          type: string
+        connected:
           type: boolean
         festivals:
           type: array
           items:
             $ref: "#/components/schemas/Festival"
+        notSent:
+          type: integer
+          format: int64
         occasions:
           type: array
           items:
@@ -58222,18 +58233,17 @@ components:
         sent:
           type: integer
           format: int64
-        notSent:
-          type: integer
-          format: int64
     GreetingSettingsRequest:
       type: object
       properties:
-        birthdayTemplate:
-          type: string
         anniversaryTemplate:
           type: string
+          pattern: "[a-z0-9_]{1,80}"
         automatic:
           type: boolean
+        birthdayTemplate:
+          type: string
+          pattern: "[a-z0-9_]{1,80}"
     GrnCheckDetail:
       type: object
       properties:
@@ -63806,31 +63816,33 @@ components:
     Occasion:
       type: object
       properties:
-        partyId:
-          type: string
-          format: uuid
-        customer:
-          type: string
-        birthDate:
+        anniversaryDate:
           type: string
           format: date
-        anniversaryDate:
+        birthDate:
           type: string
           format: date
         consent:
           type: boolean
-    OccasionRequest:
-      type: object
-      properties:
+        customer:
+          type: string
         partyId:
           type: string
           format: uuid
-        birthDate:
-          type: string
-          format: date
+    OccasionRequest:
+      type: object
+      properties:
         anniversaryDate:
           type: string
           format: date
+        birthDate:
+          type: string
+          format: date
+        partyId:
+          type: string
+          format: uuid
+      required:
+      - partyId
     OfflineBill:
       type: object
       properties:

@@ -152,10 +152,10 @@ Rules:
 | GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  | `sales.invoice.view` |
 | GST & Compliance | Input Tax Credit | /gst/itc | B | GST-10, GST-05 |  |  |  |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
+| GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  | `compliance.audit.view` |
 | GST & Compliance | Restricted Alerts | /compliance/alerts | R | CMP-09 |  |  | `compliance.alerts.view` |
 | GST & Compliance | Destruction Register | /compliance/destruction | R | CMP-14 |  |  | `compliance.destruction.view` |
 | GST & Compliance | Drug Licences | /compliance/licences | B | CMP-05, PTY-04 |  |  | `compliance.licence.view` |
-| GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  |  |
 | GST & Compliance | GST Configuration | /gst/settings | B | GST-09 |  |  | `taxation.settings.manage` |
 | Administration | Settings Home | /admin | B | PLT-13 |  | `G ,` | `all` |
 | Administration | Company Settings | /admin/company | B | PLT-01, PLT-02, PLT-13 |  |  | `tenancy.company.view` |
@@ -174,6 +174,7 @@ Rules:
 | Administration | Owner Digest | /admin/notifications/digest | B | NTF-07 |  |  | `reporting.digest.view` |
 | Administration | WhatsApp Usage | /admin/integrations/whatsapp/usage | B | NTF-08 |  |  | `notification.whatsapp.view` |
 | Administration | WhatsApp | /admin/integrations/whatsapp | B | ENG-01, NTF-03 |  |  | `crm.campaign.manage` |
+| Administration | Accounting Export | /admin/integrations/accounting | B | ACC-10, INT-03, INT-15 |  |  | `accounting.integration.export` |
 | Administration | Print Designer | /admin/printing/designer | B | DOC-05 |  |  | `sales.printdesign.view` |
 | Administration | Accountant Access | /admin/accountant-access | B | PLT-27 |  |  | `identity.accountant.view` |
 | Administration | Export Centre | /admin/exports | B | RPT-11, ADM-07, SEC-11 |  |  | `reporting.export.view` |

@@ -60,6 +60,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/invitations/*/accept").permitAll()
                         // Invoice QR (POS-25): whoever scans the printed code has no account; the token is the key.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invoice-verification/*").permitAll()
+                        // Meta's delivery reports: verified by verify token and request signature in the service.
+                        .requestMatchers("/api/v1/public/whatsapp/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/accessibility").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/trust-centre").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/security-disclosure", "/.well-known/security.txt").permitAll()

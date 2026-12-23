@@ -1,0 +1,21 @@
+"use client";
+
+import { useMutation } from "@tanstack/react-query";
+import { Button } from "@meno/ui";
+import { api } from "@/lib/api";
+import { problemMessage } from "@/lib/problem";
+
+/** NTF-03: sends the bill's number and total to its customer. The API checks consent and the connection. */
+export function ShareBillButton({ invoiceId }: { invoiceId: string }) {
+  const share = useMutation({ mutationFn: () => api.post("/api/v1/crm/invoice-shares", { body: { invoiceId } }) });
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="ghost" loading={share.isPending} onClick={() => share.mutate()} data-testid="share-bill">
+        Send on WhatsApp
+      </Button>
+      <span className="text-[12.5px] text-ink-3" role="status">
+        {share.isError ? problemMessage(share.error, "Couldn't send the bill.") : share.data ? (share.data.sent ? "Sent." : share.data.reason) : ""}
+      </span>
+    </div>
+  );
+}

@@ -378,6 +378,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/integrations/tally/masters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tally ledgers XML */
+        get: operations["exportTallyMasters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/integrations/tally/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tally vouchers XML */
+        get: operations["exportTallyVouchers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/integrations/zoho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Zoho Books connection */
+        get: operations["getZohoStatus"];
+        /** Connect Zoho Books */
+        put: operations["connectZoho"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/integrations/zoho/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send vouchers to Zoho Books */
+        post: operations["syncZoho"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/journal": {
         parameters: {
             query?: never;
@@ -3099,6 +3168,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compliance/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compliance activity */
+        get: operations["getComplianceActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/audit/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspection pack ZIP */
+        get: operations["downloadInspectionPack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compliance/banned-drugs": {
         parameters: {
             query?: never;
@@ -3856,6 +3959,41 @@ export interface paths {
         put?: never;
         /** Send today greetings */
         post: operations["sendGreetings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/invoice-shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a bill on WhatsApp */
+        post: operations["shareInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/invoice-shares/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bill message template */
+        get: operations["getInvoiceShareSettings"];
+        /** Change the bill message template */
+        put: operations["updateInvoiceShareSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18756,6 +18894,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/whatsapp-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WhatsApp connection */
+        get: operations["getWhatsAppConnection"];
+        /** Connect WhatsApp */
+        put: operations["connectWhatsApp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp-connection/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test the connection */
+        post: operations["testWhatsAppConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/whatsapp-usage": {
         parameters: {
             query?: never;
@@ -21886,6 +22059,17 @@ export interface components {
         ComplaintType: {
             code?: string;
             label?: string;
+        };
+        ComplianceActivity: {
+            /** Format: date-time */
+            at?: string;
+            user?: string;
+            action?: string;
+            record?: string;
+            summary?: string;
+        };
+        ComplianceActivityList: {
+            items?: components["schemas"]["ComplianceActivity"][];
         };
         Composition: {
             active?: boolean;
@@ -26884,6 +27068,17 @@ export interface components {
         InvoiceLinkRequest: {
             /** Format: uuid */
             invoiceId: string;
+        };
+        InvoiceShareRequest: {
+            /** Format: uuid */
+            invoiceId?: string;
+        };
+        InvoiceShareResult: {
+            sent?: boolean;
+            reason?: string;
+        };
+        InvoiceShareSettings: {
+            template?: string;
         };
         IssueLicenseRequest: {
             buyerEmail: string;
@@ -37180,6 +37375,32 @@ export interface components {
             /** Format: int64 */
             usedMessages?: number;
         };
+        WhatsAppConnection: {
+            connected?: boolean;
+            enabled?: boolean;
+            phoneNumberId?: string;
+            language?: string;
+            webhookPath?: string;
+            /** Format: date-time */
+            lastOkAt?: string;
+            lastError?: string;
+            /** Format: int64 */
+            accepted?: number;
+            /** Format: int64 */
+            delivered?: number;
+            /** Format: int64 */
+            read?: number;
+            /** Format: int64 */
+            failed?: number;
+        };
+        WhatsAppConnectionRequest: {
+            phoneNumberId?: string;
+            language?: string;
+            accessToken?: string;
+            appSecret?: string;
+            verifyToken?: string;
+            enabled?: boolean;
+        };
         WhatsAppMessage: {
             branch?: string;
             category?: string;
@@ -37480,6 +37701,30 @@ export interface components {
             itemName?: string;
             qty?: string;
             value?: string;
+        };
+        ZohoConnectionRequest: {
+            organisationId?: string;
+            clientId?: string;
+            clientSecret?: string;
+            refreshToken?: string;
+            enabled?: boolean;
+        };
+        ZohoStatus: {
+            connected?: boolean;
+            enabled?: boolean;
+            organisationId?: string;
+            clientId?: string;
+            /** Format: date-time */
+            lastOkAt?: string;
+            lastError?: string;
+            /** Format: int64 */
+            synced?: number;
+        };
+        ZohoSyncRequest: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
         };
     };
     responses: never;
@@ -38047,6 +38292,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinalAccounts"];
+                };
+            };
+        };
+    };
+    exportTallyMasters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
+                };
+            };
+        };
+    };
+    exportTallyVouchers: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
+                };
+            };
+        };
+    };
+    getZohoStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
+                };
+            };
+        };
+    };
+    connectZoho: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZohoConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
+                };
+            };
+        };
+    };
+    syncZoho: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZohoSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
                 };
             };
         };
@@ -44085,6 +44441,52 @@ export interface operations {
             };
         };
     };
+    getComplianceActivity: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplianceActivityList"];
+                };
+            };
+        };
+    };
+    downloadInspectionPack: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplianceActivityList"];
+                };
+            };
+        };
+    };
     listEntries: {
         parameters: {
             query?: {
@@ -45968,6 +46370,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GreetingBook"];
+                };
+            };
+        };
+    };
+    shareInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceShareResult"];
+                };
+            };
+        };
+    };
+    getInvoiceShareSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceShareSettings"];
+                };
+            };
+        };
+    };
+    updateInvoiceShareSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceShareSettings"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceShareSettings"];
                 };
             };
         };
@@ -81808,6 +82278,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Warehouse"];
+                };
+            };
+        };
+    };
+    getWhatsAppConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnection"];
+                };
+            };
+        };
+    };
+    connectWhatsApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnection"];
+                };
+            };
+        };
+    };
+    testWhatsAppConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnection"];
                 };
             };
         };

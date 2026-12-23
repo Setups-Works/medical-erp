@@ -14,6 +14,7 @@ import { printBill } from "../desktopPrint";
 import { PRINT_PERMISSION } from "../printUtils";
 import { SALES_INVOICES_HREF, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceHref } from "../utils";
 import { InvoiceSheet } from "./InvoiceSheet";
+import { ShareBillButton } from "./ShareBillButton";
 
 /**
  * Bill reprint (/sales/invoices/[id]/print; POS-10 print layouts, POS-25 verification QR, POS-27 duplicate marking),
@@ -157,6 +158,7 @@ export function InvoicePrintScreen() {
               <Button onClick={doPrint} disabled={print.isPending} data-testid="print-button">
                 {print.isPending ? "Recording…" : next > 1 ? `Print duplicate copy ${next}` : "Print"}
               </Button>
+              <ShareBillButton invoiceId={id} />
             </div>
             {failure && <Callout tone="critical" data-testid="print-failure">{failure}</Callout>}
             <p className="text-[13px] text-ink-2" data-testid="print-status">
