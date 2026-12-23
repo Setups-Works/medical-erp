@@ -147,10 +147,12 @@ Rules:
 | Reports | Reorder Report | /reports/reorder | B | PUR-11 |  |  | `purchase.reorder.view` |
 | Reports | Branch Comparison | /reports/branches | B | RPT-10 |  |  | `reporting.branch.view` |
 | Reports | Audit Report | /reports/audit | B | PLT-12 |  |  | `audit.log.view` |
-| GST & Compliance | GST Summary | /gst | B | ACX-09, RPT-08 |  | `G T` |  |
-| GST & Compliance | GSTR Preparation | /gst/gstr-1 | B | GST-03, GST-04, GST-11 |  |  |  |
+| GST & Compliance | GST Summary | /gst | B | ACX-09, RPT-08 |  | `G T` | `taxation.report.view` |
+| GST & Compliance | GSTR-1 Preparation | /gst/gstr-1 | B | GST-03 |  |  | `taxation.report.view` |
+| GST & Compliance | GSTR-3B Preparation | /gst/gstr-3b | B | GST-04 |  |  | `taxation.report.view` |
+| GST & Compliance | Input Tax Credit | /gst/itc | B | GST-10 |  |  | `taxation.report.view` |
+| GST & Compliance | GST Reconciliation | /gst/reconciliation | B | GST-05 |  |  | `taxation.report.view` |
 | GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  | `sales.invoice.view` |
-| GST & Compliance | Input Tax Credit | /gst/itc | B | GST-10, GST-05 |  |  |  |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  | `compliance.audit.view` |
 | GST & Compliance | Restricted Alerts | /compliance/alerts | R | CMP-09 |  |  | `compliance.alerts.view` |

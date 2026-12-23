@@ -853,3 +853,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 - Sources: https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/acts/2017_IGST_Act/active/chapterv/section10_v1.00.html - https://gstcouncil.gov.in/sites/default/files/2024-09/circular-no-209-03-2024.pdf - https://www.barandbench.com/amp/story/law-firms/view-point/place-of-supply-clarification-clarificatory-or-misleading
 
 Services at the counter (POS-26) follow R-34: MENO seeds no service and no rate; the owner enters the SAC, the price and the GST rate or "exempt".
+
+## GST return preparation (GST-03, GST-04, GST-05), 2026-12-23
+- B2C large = inter-state invoice to an unregistered buyer above ₹1,00,000 (CBIC Notification 12/2024-Central Tax, from 1 Aug 2024). Source: https://www.gstcouncil.gov.in/sites/default/files/2024-09/central-tax-12-2024-11072024.pdf (search summary; PDF not opened). Confidence B; configuration `meno.gst.b2cl-threshold`.
+- Credit use order: IGST credit first, then CGST against CGST/IGST, SGST against SGST/IGST (CGST Act s.49, 49A, Rule 88A). CBIC Circular 98/17/2019-GST: https://gstcouncil.gov.in/sites/default/files/2024-06/circular-98-17-2019-gst.pdf (search summaries; PDF not opened). Confidence B.
+- GSTR-1 JSON follows the offline tool's field names; GSTR-2B JSON `data.docdata.b2b`. Confidence B: not yet loaded into the GST offline tool. Check there before uploading. UQC is sent as OTH.
