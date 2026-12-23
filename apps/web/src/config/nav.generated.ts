@@ -185,7 +185,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
 /** MENO staff sidebar (NAVIGATION.md "Platform sidebar"). */
 export const PLATFORM_ITEMS: readonly NavItemSpec[] = [
   {"group":"Overview","label":"Platform dashboard","route":"/platform","edition":"B","features":["DSH-09","PLT-15"],"permission":"platform.customer.view","live":true},
-  {"group":"Customers","label":"Onboarding pipeline","route":"/platform/onboarding","edition":"B","features":["PLT-28"],"live":false},
+  {"group":"Customers","label":"Onboarding pipeline","route":"/platform/onboarding","edition":"B","features":["PLT-28"],"permission":"platform.customer.view","live":true},
   {"group":"Customers","label":"License console","route":"/platform/licenses","edition":"B","features":["LIC-08","LIC-02","LIC-11"],"permission":"platform.license.view","live":true},
   {"group":"Customers","label":"Plan catalogue","route":"/platform/plans","edition":"B","features":["LIC-01"],"permission":"platform.plan.manage","live":true},
   {"group":"Operations","label":"Reference data","route":"/platform/reference-data","edition":"B","features":["PLT-22"],"permission":"platform.reference.view","live":true},

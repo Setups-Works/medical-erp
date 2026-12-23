@@ -610,6 +610,9 @@ tags:
 - description: "Whether the business emails, the sender name and reply-to address,\
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
+- description: "MENO staff only (ADR-0020): businesses between sign-up and their first\
+    \ bills."
+  name: Onboarding pipeline
 paths:
   /api/v1/accountant-access:
     get:
@@ -22979,6 +22982,265 @@ paths:
       summary: Move an activated license to another business
       tags:
       - Platform licenses
+  /api/v1/platform/onboarding/businesses:
+    get:
+      description: "platform.customer.view. Without a stage, businesses past their\
+        \ first bills are left out. Suspended businesses are never listed."
+      operationId: listOnboardingBusinesses
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: stage
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: helperId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: unassigned
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: stuck
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingBusinessPage"
+          description: One page
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingBusinessPage"
+          description: "PLATFORM_ONBOARDING_STAGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingBusinessPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Businesses in set-up, longest without a move first"
+      tags:
+      - Onboarding pipeline
+  /api/v1/platform/onboarding/businesses/{id}/helper:
+    put:
+      description: "platform.onboarding.manage. If-Match: the business's version (0\
+        \ when it never had a helper)."
+      operationId: assignOnboardingHelper
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardingHelperRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingBusiness"
+          description: The business after the change
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingBusiness"
+          description: PLATFORM_ONBOARDING_HELPER_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingBusiness"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingBusiness"
+          description: PLATFORM_TENANT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingBusiness"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingBusiness"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Choose who helps a business
+      tags:
+      - Onboarding pipeline
+  /api/v1/platform/onboarding/businesses/{id}/nudges:
+    get:
+      description: platform.onboarding.manage. The owner's address is masked.
+      operationId: getOnboardingNudges
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingNudges"
+          description: "Templates filled in, channels and history"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingNudges"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingNudges"
+          description: PLATFORM_TENANT_NOT_FOUND
+      summary: "Messages that fit a business now, and those already sent"
+      tags:
+      - Onboarding pipeline
+    post:
+      description: platform.onboarding.manage.
+      operationId: sendOnboardingNudge
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardingNudgeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingNudge"
+          description: The message as recorded
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingNudge"
+          description: "PLATFORM_NUDGE_TEMPLATE_INVALID, PLATFORM_NUDGE_CHANNEL_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingNudge"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingNudge"
+          description: PLATFORM_TENANT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingNudge"
+          description: "PLATFORM_NUDGE_TOO_SOON, PLATFORM_NUDGE_CHANNEL_OFF, PLATFORM_NUDGE_NOT_NEEDED,\
+            \ PLATFORM_NUDGE_ID_USED"
+      summary: Send the owner a set-up reminder
+      tags:
+      - Onboarding pipeline
+  /api/v1/platform/onboarding/overview:
+    get:
+      description: "platform.customer.view. days: one of funnel.windows."
+      operationId: getOnboardingOverview
+      parameters:
+      - in: query
+        name: days
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingPipelineOverview"
+          description: "Stages in order, the funnel and the staff who can help"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingPipelineOverview"
+          description: PLATFORM_ONBOARDING_PERIOD_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingPipelineOverview"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Businesses per step, stuck ones and the sign-up funnel"
+      tags:
+      - Onboarding pipeline
   /api/v1/platform/plans:
     get:
       operationId: listPlans
@@ -62181,6 +62443,226 @@ components:
       - key
       - payload
       - signature
+    OnboardingBusiness:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        code:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        daysInStage:
+          type: integer
+          format: int64
+        helperId:
+          type: string
+          format: uuid
+        helperName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lastActivityAt:
+          type: string
+          format: date-time
+        lastNudgeAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        planName:
+          type: string
+        stage:
+          type: string
+        stageLabel:
+          type: string
+        stepsDone:
+          type: integer
+          format: int64
+        stepsTotal:
+          type: integer
+          format: int64
+        stuck:
+          type: boolean
+        trialDaysLeft:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    OnboardingBusinessPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingBusiness"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    OnboardingFunnel:
+      type: object
+      properties:
+        days:
+          type: integer
+          format: int32
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingFunnelStep"
+        windows:
+          type: array
+          items:
+            type: integer
+            format: int32
+    OnboardingFunnelStep:
+      type: object
+      properties:
+        businesses:
+          type: integer
+          format: int64
+        code:
+          type: string
+        label:
+          type: string
+        percent:
+          type: integer
+          format: int32
+    OnboardingHelper:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    OnboardingHelperRequest:
+      type: object
+      description: helperId null removes the helper.
+      properties:
+        helperId:
+          type: string
+          format: uuid
+    OnboardingNudge:
+      type: object
+      properties:
+        channel:
+          type: string
+        id:
+          type: string
+          format: uuid
+        sentAt:
+          type: string
+          format: date-time
+        sentBy:
+          type: string
+        sentTo:
+          type: string
+        templateLabel:
+          type: string
+    OnboardingNudgeChannel:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        sendsTo:
+          type: string
+        unavailable:
+          type: string
+    OnboardingNudgePreview:
+      type: object
+      properties:
+        body:
+          type: string
+        label:
+          type: string
+        subject:
+          type: string
+        template:
+          type: string
+    OnboardingNudgeRequest:
+      type: object
+      description: "id is made by the client: sending it again sends no second message."
+      properties:
+        channel:
+          type: string
+          maxLength: 10
+          minLength: 0
+        id:
+          type: string
+          format: uuid
+        template:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - channel
+      - id
+      - template
+    OnboardingNudges:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingNudgeChannel"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingNudge"
+        nextAllowedAt:
+          type: string
+          format: date-time
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingNudgePreview"
+    OnboardingPipelineOverview:
+      type: object
+      properties:
+        funnel:
+          $ref: "#/components/schemas/OnboardingFunnel"
+        helpers:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingHelper"
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingStage"
+        stuck:
+          type: integer
+          format: int64
+        stuckDays:
+          type: integer
+          format: int32
+    OnboardingStage:
+      type: object
+      properties:
+        businesses:
+          type: integer
+          format: int64
+        code:
+          type: string
+        label:
+          type: string
+        stuck:
+          type: integer
+          format: int64
     OpeningBalanceCheck:
       type: object
       properties:
