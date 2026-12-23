@@ -4,8 +4,9 @@ import { forwardRef, useImperativeHandle, useRef } from "react";
 import type { PosOptions } from "@meno/api-client";
 import { Button, Input, cn, formatMoney } from "@meno/ui";
 import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
-import { tenderPayments, upiLink, type Tender } from "../payment";
+import { VOUCHER, tenderPayments, upiLink, type Tender } from "../payment";
 import { PosPanel } from "./PosPanel";
+import { VoucherCodeField } from "./VoucherCodeField";
 
 export type PosPaymentHandle = { /** F9: into the panel; pressed again inside it, the next mode. */ next: () => void };
 
@@ -21,10 +22,11 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
   /** undefined until the server has priced the bill. */
   total: string | undefined;
   hasCustomer: boolean;
+  branchId: string | undefined;
   onSplit: () => void;
   splitDisabled: boolean;
   onSave: () => void;
-}>(function PosPayment({ tenders, upiId, upiName, tender, onChange, total, hasCustomer, onSplit, splitDisabled, onSave }, ref) {
+}>(function PosPayment({ tenders, upiId, upiName, tender, onChange, total, hasCustomer, branchId, onSplit, splitDisabled, onSave }, ref) {
   const panel = useRef<HTMLDivElement>(null);
   const radios = useRef<Record<string, HTMLButtonElement | null>>({});
   const choose = (code: string) => {
@@ -89,6 +91,8 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
             <span className="ml-auto">Change</span>
             <b className="min-w-16 text-right font-medium tabular-nums text-ink" role="status" data-testid="pos-quick-change">{"change" in result && tender.received !== "" && total !== undefined ? formatMoney(result.change) : "—"}</b>
           </div>
+        ) : tender.code === VOUCHER ? (
+          <VoucherCodeField value={tender.reference} onChange={(reference) => onChange({ ...tender, reference })} branchId={branchId} amount={total} onEnter={onSave} />
         ) : tender.code !== "CREDIT" && (
           <>
             <Input aria-label="Payment reference" placeholder="Reference number (optional)" maxLength={40} className="h-8 px-2.5 text-[13px]" value={tender.reference} onChange={(e) => onChange({ ...tender, reference: e.target.value })} onKeyDown={enterSaves} data-testid="pos-reference" />
@@ -100,7 +104,7 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
             )}
           </>
         )}
-        {problem && <p className="text-[12px] text-critical" role="alert" data-testid="pos-payment-problem">{problem}</p>}
+        {problem && (tender.code !== VOUCHER || tender.reference !== "") && <p className="text-[12px] text-critical" role="alert" data-testid="pos-payment-problem">{problem}</p>}
       </div>
     </PosPanel>
   );

@@ -549,6 +549,8 @@ tags:
     \ only if saleable, credit note, GST) and exchange are not built. Money and quantities\
     \ are decimal text with 4 decimals."
   name: Sales returns
+- description: Vouchers sold for money and spent on bills of the same company.
+  name: Gift vouchers
 - description: Credit notes to customers (side SALE) and debit notes to suppliers
     (side PURCHASE) for a price difference on a posted invoice; no stock moves; GST
     at the invoice's own rates.
@@ -3768,6 +3770,7 @@ paths:
           - PRICE_RULE
           - COMPANY_DISCOUNT
           - OFFER
+          - GIFT_VOUCHER
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -4093,6 +4096,7 @@ paths:
           - PRICE_RULE
           - COMPANY_DISCOUNT
           - OFFER
+          - GIFT_VOUCHER
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -16203,6 +16207,274 @@ paths:
       summary: "Change, switch off or switch on a free-quantity scheme"
       tags:
       - Free-quantity schemes
+  /api/v1/gift-vouchers:
+    get:
+      description: "Needs sales.voucher.view. q: the name, the last four letters or\
+        \ the whole code. state ACTIVE, USED, EXPIRED, CANCELLED, CLOSED or ALL."
+      operationId: listGiftVouchers
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucherPage"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucherPage"
+          description: SALES_VOUCHER_STATE_INVALID
+      summary: "Gift vouchers sold at the branches the person works at, newest first"
+      tags:
+      - Gift vouchers
+    post:
+      description: "Needs sales.voucher.manage. The money is booked as owed, not as\
+        \ a sale, and carries no GST."
+      operationId: sellGiftVoucher
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GiftVoucherSaleRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: Sold
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: "SALES_VOUCHER_VALUE_INVALID, _TENDER_INVALID, _BRANCH_INVALID,\
+            \ _EXPIRY_INVALID, _TEXT_INVALID"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: SALES_VOUCHER_CUSTOMER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: SALES_VOUCHER_ID_USED
+      summary: Sell a gift voucher
+      tags:
+      - Gift vouchers
+  /api/v1/gift-vouchers/check:
+    post:
+      description: Needs sales.bill.create. The code goes in the body so it stays
+        out of logs.
+      operationId: checkGiftVoucher
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GiftVoucherCheckRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucherCheck"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucherCheck"
+          description: SALES_VOUCHER_NOT_FOUND
+      summary: What is left on a voucher and whether it can pay a bill here
+      tags:
+      - Gift vouchers
+  /api/v1/gift-vouchers/options:
+    get:
+      operationId: getGiftVoucherOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucherOptions"
+          description: OK
+      summary: "Branches, payment modes, the highest value and the usual last day"
+      tags:
+      - Gift vouchers
+  /api/v1/gift-vouchers/{id}:
+    get:
+      description: The code is only sent to people with sales.voucher.manage.
+      operationId: getGiftVoucher
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: SALES_VOUCHER_NOT_FOUND
+      summary: One gift voucher with everything that happened on it
+      tags:
+      - Gift vouchers
+  /api/v1/gift-vouchers/{id}/close:
+    post:
+      operationId: closeGiftVoucher
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: "SALES_VOUCHER_NOT_EXPIRED, COMMON_VERSION_CONFLICT"
+      summary: Take what is left on an expired voucher as income
+      tags:
+      - Gift vouchers
+  /api/v1/gift-vouchers/{id}/expiry:
+    put:
+      operationId: extendGiftVoucher
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GiftVoucherExtendRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: SALES_VOUCHER_EXPIRY_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: "SALES_VOUCHER_NOT_OPEN, COMMON_VERSION_CONFLICT"
+      summary: Give a voucher a later last day
+      tags:
+      - Gift vouchers
+  /api/v1/gift-vouchers/{id}/refund:
+    post:
+      operationId: refundGiftVoucher
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GiftVoucherRefundRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftVoucher"
+          description: "SALES_VOUCHER_NOT_REFUNDABLE, COMMON_VERSION_CONFLICT"
+      summary: Give the money back for a voucher nobody has used
+      tags:
+      - Gift vouchers
   /api/v1/goods-receipts:
     get:
       description: "Notes of every branch of the tenant, newest first. Filters (all\
@@ -21733,7 +22005,7 @@ paths:
   /api/v1/offers:
     get:
       description: "Needs pricing.offer.view. state OFF, UPCOMING, CURRENT, ENDED\
-        \ or ALL."
+        \ or ALL. flash: only flash sales; without it they are left out."
       operationId: listOffers
       parameters:
       - in: query
@@ -21753,6 +22025,12 @@ paths:
         required: false
         schema:
           type: boolean
+      - in: query
+        name: flash
+        required: false
+        schema:
+          type: boolean
+          default: false
       - in: query
         name: page
         required: false
@@ -52562,6 +52840,8 @@ components:
         version:
           type: integer
           format: int64
+        voucherCash:
+          type: string
     CashShiftSummary:
       type: object
       properties:
@@ -62333,6 +62613,226 @@ components:
           type: string
         label:
           type: string
+    GiftVoucher:
+      type: object
+      description: "state ACTIVE, USED, EXPIRED, CANCELLED (refunded) or CLOSED (expired\
+        \ balance moved to income). code only for sales.voucher.manage on the single\
+        \ voucher."
+      properties:
+        balance:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        code:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/GiftVoucherEntry"
+        expiresOn:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        last4:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        partyName:
+          type: string
+        recipient:
+          type: string
+        soldOn:
+          type: string
+          format: date
+        state:
+          type: string
+        value:
+          type: string
+        version:
+          type: integer
+          format: int64
+    GiftVoucherCheck:
+      type: object
+      description: problem says why it can't pay a bill at this branch.
+      properties:
+        balance:
+          type: string
+        expiresOn:
+          type: string
+          format: date
+        last4:
+          type: string
+        problem:
+          type: string
+    GiftVoucherCheckRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 40
+          minLength: 0
+      required:
+      - code
+    GiftVoucherChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    GiftVoucherEntry:
+      type: object
+      description: "kind SALE, REDEEM (paid a bill), REFUND or EXPIRE (moved to income)."
+      properties:
+        amount:
+          type: string
+        balanceAfter:
+          type: string
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        note:
+          type: string
+        "on":
+          type: string
+          format: date
+        reference:
+          type: string
+        tender:
+          type: string
+    GiftVoucherExtendRequest:
+      type: object
+      properties:
+        expiresOn:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "^[^\\p{Cntrl}]*$"
+      required:
+      - expiresOn
+      - reason
+    GiftVoucherOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/GiftVoucherChoice"
+        expiresOn:
+          type: string
+          format: date
+        maxValue:
+          type: string
+        tenders:
+          type: array
+          items:
+            $ref: "#/components/schemas/GiftVoucherChoice"
+    GiftVoucherPage:
+      type: object
+      description: "outstanding: what customers can still spend; expiredBalance: what\
+        \ is left on expired vouchers that aren't closed."
+      properties:
+        expiredBalance:
+          type: string
+        expiredCount:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GiftVoucher"
+        outstanding:
+          type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    GiftVoucherRefundRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "^[^\\p{Cntrl}]*$"
+        reference:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        tender:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - reason
+      - tender
+    GiftVoucherSaleRequest:
+      type: object
+      description: "id: made by the screen, so a retry sells one voucher. Without\
+        \ expiresOn the business's usual time is used."
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        expiresOn:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        recipient:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        reference:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        tender:
+          type: string
+          maxLength: 10
+          minLength: 0
+        value:
+          type: string
+          minLength: 1
+          pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+      required:
+      - id
+      - tender
+      - value
     GoLiveRequest:
       type: object
       properties:
@@ -69186,9 +69686,12 @@ components:
           format: int32
     OfferRequest:
       type: object
-      description: "kind BILL, ITEM, BUY_GET or COMBO; benefit PERCENT or AMOUNT (per\
-        \ pack for ITEM, per set for COMBO). weekdays: 1 Monday to 7 Sunday, none\
-        \ sent = every day. Fields that don't belong to the kind are ignored."
+      description: "kind BILL, ITEM, BUY_GET, COMBO or FLASH; benefit PERCENT or AMOUNT\
+        \ (per pack for ITEM, per set for COMBO). weekdays: 1 Monday to 7 Sunday,\
+        \ none sent = every day. A FLASH sale runs without a break from validFrom\
+        \ fromTime to validTo toTime and has a price a pack for each medicine; it\
+        \ is worked out before other offers. Fields that don't belong to the kind\
+        \ are ignored."
       properties:
         active:
           type: boolean
@@ -69287,7 +69790,6 @@ components:
           format: date
         value:
           type: string
-          minLength: 1
           pattern: "^$|^\\d{1,9}(\\.\\d{1,2})?$"
         weekdays:
           type: array
@@ -69302,16 +69804,17 @@ components:
       - kind
       - name
       - priority
-      - value
     OfferTarget:
       type: object
       description: "type ITEM, CATEGORY or MANUFACTURER. qty: packs of it in one combo.\
-        \ reward: what a buy-and-get offer gives."
+        \ reward: what a buy-and-get offer gives. price: a pack, in a flash sale."
       properties:
         id:
           type: string
           format: uuid
         name:
+          type: string
+        price:
           type: string
         qty:
           type: integer
@@ -69326,6 +69829,9 @@ components:
         id:
           type: string
           format: uuid
+        price:
+          type: string
+          pattern: "^$|^\\d{1,9}(\\.\\d{1,2})?$"
         qty:
           type: integer
           format: int32

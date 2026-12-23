@@ -52,7 +52,7 @@ public class OfferStore {
     }
 
     /** {@code state}: OFF, UPCOMING, CURRENT, ENDED or null for all. */
-    public record Filter(String q, String state, Boolean coupon, LocalDate today) {
+    public record Filter(String q, String state, Boolean coupon, boolean flash, java.time.LocalDateTime now) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -68,16 +68,17 @@ public class OfferStore {
     // ------------------------------------------------------------------ reads
 
     private static final String WHERE = """
-             where o.tenant_id = :t
+             where o.tenant_id = :t and (o.kind = 'FLASH') = :flash
                and (cast(:q as text) is null or o.name ilike :q or o.coupon_code ilike :q)
                and (cast(:coupon as boolean) is null or (o.coupon_code is not null) = :coupon)
-               and (cast(:state as text) is null or :state = case when not o.is_active then 'OFF' when o.valid_from > :today then 'UPCOMING'
-                    when o.valid_to < :today then 'ENDED' else 'CURRENT' end)""";
+               and (cast(:state as text) is null or :state = case when not o.is_active then 'OFF'
+                    when o.valid_from > :today or o.kind = 'FLASH' and o.valid_from + o.from_time > :now then 'UPCOMING'
+                    when o.valid_to < :today or o.kind = 'FLASH' and o.valid_to + o.to_time <= :now then 'ENDED' else 'CURRENT' end)""";
 
     private static MapSqlParameterSource filter(UUID tenantId, Filter f) {
         String like = f.q() == null || f.q().isBlank() ? null : "%" + f.q().strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         return t(tenantId).addValue("q", like, Types.VARCHAR).addValue("coupon", f.coupon(), Types.BOOLEAN).addValue("state", f.state(), Types.VARCHAR)
-                .addValue("today", Date.valueOf(f.today()));
+                .addValue("today", Date.valueOf(f.now().toLocalDate())).addValue("now", Timestamp.valueOf(f.now())).addValue("flash", f.flash());
     }
 
     public long count(UUID tenantId, Filter f) {
@@ -115,7 +116,7 @@ public class OfferStore {
         jdbc.query("select * from offer_target where tenant_id = :t and offer_id in (:ids) order by id", t(tenantId).addValue("ids", found.stream().map(s -> s.offer().id()).toList()),
                 rs -> {
                     targets.computeIfAbsent(rs.getObject("offer_id", UUID.class), k -> new java.util.ArrayList<>()).add(new Target(rs.getObject("item_id", UUID.class),
-                            rs.getObject("category_id", UUID.class), rs.getObject("manufacturer_id", UUID.class), integer(rs, "qty"), rs.getBoolean("is_reward")));
+                            rs.getObject("category_id", UUID.class), rs.getObject("manufacturer_id", UUID.class), integer(rs, "qty"), rs.getBoolean("is_reward"), rs.getBigDecimal("price")));
                 });
         return found.stream().map(s -> new Saved(with(s.offer(), targets.getOrDefault(s.offer().id(), List.of())), s.version())).toList();
     }
@@ -226,9 +227,9 @@ public class OfferStore {
 
     private void insertTargets(UUID tenantId, Offer o) {
         for (Target x : o.targets()) {
-            jdbc.update("insert into offer_target (id, tenant_id, offer_id, item_id, category_id, manufacturer_id, qty, is_reward) values (:id, :t, :offer, :item, :category, :maker, :qty, :reward)",
+            jdbc.update("insert into offer_target (id, tenant_id, offer_id, item_id, category_id, manufacturer_id, qty, is_reward, price) values (:id, :t, :offer, :item, :category, :maker, :qty, :reward, :price)",
                     t(tenantId).addValue("id", Uuids.v7()).addValue("offer", o.id()).addValue("item", x.itemId(), Types.OTHER).addValue("category", x.categoryId(), Types.OTHER)
-                            .addValue("maker", x.manufacturerId(), Types.OTHER).addValue("qty", x.qty(), Types.INTEGER).addValue("reward", x.reward()));
+                            .addValue("maker", x.manufacturerId(), Types.OTHER).addValue("qty", x.qty(), Types.INTEGER).addValue("reward", x.reward()).addValue("price", x.price(), Types.NUMERIC));
         }
     }
 

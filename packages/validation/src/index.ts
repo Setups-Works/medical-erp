@@ -155,3 +155,4 @@ export * from "./subStockist";
 export * from "./financeRegisters";
 export * from "./wholesalePlanning";
 export * from "./offers";
+export * from "./giftVouchers";

@@ -42,6 +42,7 @@ import com.setupsworks.meno.modules.sales.api.DispensingFacts.DoctorRef;
 import com.setupsworks.meno.modules.sales.api.DispensingFacts.Warning;
 import com.setupsworks.meno.modules.sales.api.PrescriptionCheck;
 import com.setupsworks.meno.modules.sales.domain.CounterChoices;
+import com.setupsworks.meno.modules.sales.domain.GiftVoucherRules;
 import com.setupsworks.meno.modules.sales.domain.HeldBillRules;
 import com.setupsworks.meno.modules.sales.domain.PosMaths;
 import com.setupsworks.meno.modules.sales.repository.PosBillStore;
@@ -113,6 +114,7 @@ public class PosBillService {
 
     private final com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants;
     private final Offers offers;
+    private final GiftVoucherService giftVouchers;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
@@ -121,8 +123,9 @@ public class PosBillService {
             Clock clock,
             ApplicationEventPublisher events, com.setupsworks.meno.modules.inventory.api.StockReservations reservations,
             DispensingFacts facts, ServiceItemStore serviceItems,
-            com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants, Offers offers) {
+            com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants, Offers offers, GiftVoucherService giftVouchers) {
         this.offers = offers;
+        this.giftVouchers = giftVouchers;
         this.tenants = tenants;
         this.store = store;
         this.items = items;
@@ -649,6 +652,9 @@ public class PosBillService {
         if (!takes.isEmpty()) {
             stock.sell(tenantId, branchId, id, takes, userId);
         }
+        for (VoucherPart v : money.vouchers()) {
+            giftVouchers.redeem(tenantId, branchId, v.code(), v.amount(), id, docDate, v.field());
+        }
         offers.record(priced.ask(), id, docDate, t.grandTotal(), priced.offers().applied());
         events.publishEvent(new SalePosted(tenantId, id));
         if (bill.prescriptionId() != null) {
@@ -907,7 +913,10 @@ public class PosBillService {
 
     // ------------------------------------------------------------------ payments (POS-07)
 
-    private record Money(List<PosBillStore.Payment> payments, BigDecimal tendered, BigDecimal change,
+    private record VoucherPart(String code, BigDecimal amount, String field) {
+    }
+
+    private record Money(List<PosBillStore.Payment> payments, List<VoucherPart> vouchers, BigDecimal tendered, BigDecimal change,
             BigDecimal credit, String label) {
     }
 
@@ -919,6 +928,7 @@ public class PosBillService {
         BigDecimal other = BigDecimal.ZERO;
         BigDecimal onCredit = BigDecimal.ZERO;
         List<PosBillStore.Payment> out = new ArrayList<>();
+        List<VoucherPart> vouchers = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             NewPayment p = list.get(i);
             String at = "payments[" + i + "].";
@@ -942,6 +952,16 @@ public class PosBillService {
                 }
                 onCredit = onCredit.add(value);
             }
+            if ("VOUCHER".equals(p.tender())) {
+                String code = GiftVoucherRules.code(p.reference());
+                if (code == null) {
+                    throw bad("SALES_VOUCHER_CODE_INVALID", at + "reference", "Enter the 12 letters and digits on the gift voucher.");
+                }
+                vouchers.add(new VoucherPart(code, value, at + "reference"));
+                // The whole code is as good as cash, so the bill keeps only its end.
+                out.add(new PosBillStore.Payment(p.tender(), value, GiftVoucherRules.masked(code)));
+                continue;
+            }
             out.add(new PosBillStore.Payment(p.tender(), value, HeldBillRules.text(p.reference(), 40,
                     "SALES_POS_REFERENCE_INVALID", at + "reference", "reference")));
         }
@@ -964,7 +984,7 @@ public class PosBillService {
         if (label.isEmpty()) {
             label = labels.get("CASH");
         }
-        return new Money(out, tendered, change, onCredit, label.length() > 50 ? label.substring(0, 50) : label);
+        return new Money(out, vouchers, tendered, change, onCredit, label.length() > 50 ? label.substring(0, 50) : label);
     }
 
     // ------------------------------------------------------------------ helpers

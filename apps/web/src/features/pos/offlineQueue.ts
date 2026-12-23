@@ -4,6 +4,7 @@ import type { PosBillRequest } from "@meno/api-client";
 import { isApiError } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { deviceBridge } from "@/lib/desktopDevice";
+import { VOUCHER } from "./payment";
 
 /**
  * Desktop app only (POS-15, first slice): when saving a priced bill fails because the server can't be reached, sign it
@@ -11,6 +12,8 @@ import { deviceBridge } from "@/lib/desktopDevice";
  */
 export async function keepBillForLater(error: unknown, body: PosBillRequest, key: string): Promise<boolean> {
   const offline = deviceBridge()?.offline;
+  // Only the server knows what is left on a gift voucher, so such a bill has to wait for the connection.
+  if (body.payments?.some((p) => p.tender === VOUCHER)) return false;
   if (!offline || !body.branchId || !isApiError(error) || error.status !== 0) return false;
   return offline.add({ key, payload: JSON.stringify(body) });
 }

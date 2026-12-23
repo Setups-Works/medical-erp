@@ -181,6 +181,9 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 ### R-17 Gift vouchers — confidence A
 - Circular 243/37/2024-GST (31-12-2024): vouchers are **neither goods nor services**; GST arises on the underlying supply at redemption; unredeemed value (breakage) is not taxable; fees for voucher services are taxable.
 - Source: GST Council copy of the circular.
+- **Added 23-12-2026 (CRM-09, decided by the AI):**
+  - A voucher that works only at the business that sold it, with no cash withdrawal, is a closed system instrument: RBI doesn't classify it as a payment system that needs approval (RBI Master Direction on PPIs, https://rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12156). Confidence B: read through search summaries, not the full text. So MENO's vouchers work only within the company that sold them, and a used voucher is never paid out.
+  - Expiry (confidence C, one secondary source: https://www.aaptaxlaw.com/civil-law/gift-card-and-voucher-expiry-consumer-rights.html): a very short validity or terms that weren't shown can be an unfair trade practice. So the validity is a setting (12 months to start with), the slip prints the last day and the terms, a voucher can be extended, and an expired balance becomes income only when a person closes it.
 
 ### R-18 Schedule H / H1 / X — confidence B
 - Rule 65(9)(a): Schedule H, H1 and X drugs are sold by retail **only on prescription**.

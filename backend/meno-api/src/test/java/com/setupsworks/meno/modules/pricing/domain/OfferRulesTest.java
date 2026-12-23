@@ -199,4 +199,26 @@ class OfferRulesTest {
         assertThat(OfferRules.state(true, DAY, DAY, DAY)).isEqualTo(State.CURRENT);
         assertThat(OfferRules.state(false, DAY, null, DAY)).isEqualTo(State.OFF);
     }
+
+    @Test
+    void aFlashSaleSetsThePriceOfAPackBeforeAnyOtherOffer() {
+        Make sale = new Make(Kind.FLASH, "0");
+        sale.benefit = Benefit.PRICE;
+        sale.from = LocalTime.of(20, 0);
+        sale.to = LocalTime.of(8, 0);
+        sale.priority = 500;
+        sale.targets = List.of(new Target(SOAP, null, null, null, false, new BigDecimal("40")), new Target(CREAM, null, null, null, false, new BigDecimal("900")));
+        // It comes first whatever its priority; a price above what the medicine costs changes nothing; half a pack is half the price.
+        Result r = apply(List.of(line(SOAP, "2", "100.00"), line(CREAM, "1", "100.00"), line(SOAP, "0.5", "50.00")), new Make(Kind.BILL, "10"), sale);
+        assertThat(r.used().getFirst().offer().kind()).isEqualTo(Kind.FLASH);
+        assertThat(r.used().getFirst().discount()).isEqualByComparingTo("50");
+        assertThat(r.used().get(1).discount()).isEqualByComparingTo("20");
+        sale.combinable = false;
+        assertThat(apply(List.of(line(SOAP, "2", "100.00")), new Make(Kind.BILL, "10"), sale).used()).hasSize(1);
+        // One stretch from 20:00 the day before to 08:00 the day after, not every night.
+        Offer o = sale.offer();
+        assertThat(OfferRules.runsAt(o, DAY.minusDays(1).atTime(19, 59))).isFalse();
+        assertThat(OfferRules.runsAt(o, DAY.atTime(12, 0))).isTrue();
+        assertThat(OfferRules.runsAt(o, DAY.plusDays(1).atTime(8, 0))).isFalse();
+    }
 }

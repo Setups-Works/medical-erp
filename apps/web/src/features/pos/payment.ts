@@ -1,3 +1,5 @@
+import { voucherCode } from "@meno/validation";
+
 export type Payment = { tender: string; amount: string; reference?: string };
 
 export const AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
@@ -19,12 +21,17 @@ export function upiLink(upiId: string | undefined, payee: string | undefined, to
   return `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee ?? "")}&am=${rupees(paise(total))}&cu=INR`;
 }
 
+/** The API's code for paying with a gift voucher (CRM-09); its reference is the code on the voucher. */
+export const VOUCHER = "VOUCHER";
+export const VOUCHER_CODE_NEEDED = "Enter the 12 letters and digits on the voucher.";
+
 /** One payment mode chosen beside the bill. For cash, an empty box means the exact amount. */
 export type Tender = { code: string; received: string; reference: string };
 
 /** What to post for the chosen mode, or why it can't be posted yet. */
 export function tenderPayments(tender: Tender, total: string, hasCustomer: boolean): { payments: Payment[]; change: string } | { problem: string } {
   if (tender.code === "CREDIT" && !hasCustomer) return { problem: "Credit needs a customer. Press F3." };
+  if (tender.code === VOUCHER && voucherCode(tender.reference) === null) return { problem: VOUCHER_CODE_NEEDED };
   if (tender.code !== "CASH") return { payments: wholeBill(tender.code, total, tender.code === "CREDIT" ? undefined : tender.reference.trim() || undefined), change: "0.00" };
   if (tender.received === "") return { payments: wholeBill("CASH", total), change: "0.00" };
   if (!AMOUNT.test(tender.received)) return { problem: "Enter an amount with up to 2 decimals." };
