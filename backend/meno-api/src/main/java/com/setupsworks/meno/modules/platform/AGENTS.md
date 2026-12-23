@@ -109,7 +109,7 @@ Automatic halt of a desktop rollout on crash rate (needs crash reports from the 
 - `GET /api/v1/platform/keys` (`platform.security.view`): key ids per keyring, last rotation per vault with the due date (`meno.security.rotation-days`, default 365), and which secrets are set. Never a value.
 - SEC-03 is still open: data keys are per value, not per tenant, the wrapping keys come from the environment (not a Key Vault call), and rotation is started by hand.
 
-## Onboarding pipeline (PLT-28, `/platform/onboarding`, `V202612261100`)
+## Onboarding pipeline (PLT-28, `/platform/onboarding`, `V202612261600`)
 - `OnboardingPipelineService` / `OnboardingPipelineController` (`/api/v1/platform/onboarding`): `GET /overview?days=` (businesses and stuck ones per stage, funnel, helpers), `GET /businesses` (`q`, `stage`, `helperId`, `unassigned`, `stuck`, paged) with `platform.customer.view`; `PUT /businesses/{id}/helper` (If-Match, 0 = never had one), `GET|POST /businesses/{id}/nudges` with `platform.onboarding.manage`.
 - Staff read no tenant rows: `platform_onboarding_pipeline(bills)` (codes, dates, counts) and `platform_onboarding_contact(tenant)` (the owner's address, for sending only) are security definer and empty outside the platform realm. The API answers a masked address only; `onboarding_nudge.sent_to` holds the masked one.
 - Stage = the first thing still to do: `VERIFY`, a required step's code, `GO_LIVE`, `LIVE`, `FIRST_BILLS`. Suspended businesses are not listed but stay in the funnel; practice copies are left out everywhere.
