@@ -737,6 +737,11 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 - Answer: there is no statutory definition of a growing, declining or dormant customer; this is management reporting. Decided: a customer's sales in the period are compared with the period of the same length just before it; a change of +20% or more is growing, -20% or less declining (configuration `meno.reporting.customer-sales.growth-pct` / `decline-pct`), nothing before is new, nothing now is dormant; walk-in bills belong to no customer and are one figure. Nothing is filed or sent anywhere.
 - Source: none needed (internal analytics); thresholds are the builder's. Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.
 
+## Salesman, medicine and supplier performance statuses (ANX-03, WHS-09)
+
+- Answer: management reporting with no statutory definition, like "Customer performance statuses" above. Decided: the same rule and the same thresholds (configuration `meno.reporting.customer-sales`) for salesmen, medicines and suppliers, on posted bills or purchase invoices with GST, before returns.
+- Source: none needed (internal analytics). Date 2026-12-23. Confidence C; configuration. Nothing waits on sign-off.
+
 ## Staff performance figures (ANX-08)
 
 - Answer: staff performance is management reporting, with no statutory rule. Per-employee figures are personal data of staff; MENO shows them only to the owner and branch manager (permission), only counts and amounts of bills (no customer or patient details), and ranks nobody. Bills cancelled are credited to the person who made the bill because the bill does not record who cancelled it; this is stated on the page.
@@ -863,3 +868,7 @@ Services at the counter (POS-26) follow R-34: MENO seeds no service and no rate;
 - Self-invoice for reverse charge within 30 days of receipt (Rule 47A): https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter6/rule47a_v1.00.html . Confidence B. MENO does not enforce the 30 days and does not decide which supplies are reverse charge: the user does.
 - IMS: an invoice with no action counts as accepted when GSTR-2B is generated; pending stays out; rejected earns no credit: https://tickmarks.in/ims-gst-portal-guide.html . Confidence B.
 - Schedule X: prescription in duplicate, one copy kept two years; register of receipts and supplies (Drugs and Cosmetics Rules r.65): https://pharmacycouncil.telangana.gov.in/pdf/Regulations/Guidelines.pdf . Confidence B; state formats not confirmed.
+
+## Sales targets and incentive slabs (WHS-22), 2026-12-23
+- Answer: how an incentive slab pays is the business's own policy, not a statutory rule, and published plans differ: some pay one rate, set by the band reached, on all sales; others pay each rate only on the sales inside its band. Decided: chosen on each target (percent of all sales, percent per slab, or a fixed amount for the highest slab reached). No slab, percent or amount is built in; a target pays nothing until slabs are entered. The base is posted wholesale sales less returns, before GST, as for commission (WHS-09). MENO shows the figure only: it posts no voucher and deducts no tax.
+- Sources (search summaries, pages not opened): https://pt.slideshare.net/CelineGeorge1/sales-incentives-an-odoo-v12-app (per band) - https://www.scribd.com/document/387292444/incentive (one rate by band reached). Confidence C; configuration, off by default. Nothing waits on sign-off.

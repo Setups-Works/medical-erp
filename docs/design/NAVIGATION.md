@@ -93,6 +93,7 @@ Rules:
 | Wholesale | Customer Claims | /wholesale/claims | W | WHS-13 |  |  | `returns.customerclaim.view` |
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  | `sales.challan.view` |
 | Wholesale | Dispatch | /wholesale/dispatch | W | WHS-05, WHS-20 |  |  | `sales.challan.view` |
+| Wholesale | Sales Targets | /wholesale/targets | W | WHS-22 |  |  | `sales.target.view` |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` | `accounting.books.view` |
 | Finance | Day Book | /finance/day-book | B | ACC-06 |  |  | `accounting.books.view` |
 | Finance | Bank Book | /finance/bank-book | B | ACC-06, ACX-08 |  |  | `accounting.books.view` |
@@ -125,6 +126,7 @@ Rules:
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  | `reporting.salesregister.view` |
 | Reports | Customer-wise Sales | /reports/sales/customers | B | RPT-02, ANX-03 |  |  | `reporting.salesregister.view` |
+| Reports | Sales Performance | /reports/sales-performance | B | ANX-03, WHS-09 |  |  | `reporting.salesregister.view` |
 | Reports | Manufacturer-wise Reports | /reports/manufacturers | B | RPT-20 |  |  | `reporting.manufacturer.view` |
 | Reports | Staff Performance | /reports/staff-performance | B | ANX-08 |  |  | `reporting.staff.view` |
 | Reports | Cash Flow | /reports/cash-flow | B | ACX-12 |  |  | `reporting.cashflow.view` |

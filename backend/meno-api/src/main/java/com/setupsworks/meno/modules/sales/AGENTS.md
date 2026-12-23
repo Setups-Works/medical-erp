@@ -225,3 +225,10 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - `PosBillService` recomputes the safety warnings when the bill is saved; the client's list is never trusted. Who may confirm is the setting `compliance.safety_warnings` plus the permission `sales.safety.acknowledge`. `sales_safety_ack` and the audit name medicines, never the allergy.
 - A conversion is checked again on save (permission, same salts, prescription setting; not the price) and kept on the line as `converted_from_*`.
 - Compliance data comes only through `sales.api.DispensingFacts`, which the compliance module implements.
+
+## Sales targets and incentives (WHS-22, `/wholesale/targets`, Hub BE #1666 / FE #1667, `V202612300200`)
+- `SalesTargetController` (`/api/v1/sales-targets`): list, `/leaderboard`, `/options`, get, create, update and delete (If-Match). `sales.target.view` / `sales.target.manage`. Errors `SALES_TARGET_*`. Audited as `SALES_TARGET`. `meno.sales.target.max-days` (732).
+- What a target is about (scope, salesman, branch, measure) is fixed once saved. An incentive needs a salesman.
+- Achievement (`SalesTargetStore.achieved`) is worked out on read, WHOLESALE bills only, less posted returns, before GST. Salesman and area targets use document totals (as the Salesman report); company and medicine targets use lines. A bill counts for the salesman set on its customer now; an area is the city of the customer's first address. A return without an invoice counts when the customer is a retailer.
+- `SalesTargetRules.incentive`: slabs are compared exactly, the shown percent is cut down (99.99, never 100), the result is rounded once. The figure posts nothing.
+- A merged medicine's targets move to the one that stays (`SalesTargetMergeListener`).

@@ -168,7 +168,7 @@ erDiagram
 - `indent(id, tenant_id, branch_id, status, lines…)`, `indent_link(indent_line_id, po_line_id | transfer_line_id)` (PUR-20)
 - `inbound_mail(id, tenant_id, from, received_at, file_id, parsed_status, purchase_draft_id)` (PUR-21)
 - `offer(id, tenant_id, type, rules jsonb, priority, stackable, valid_from, valid_to, hours jsonb, segment_id null)` (PRC-15); `segment(id, tenant_id, rules jsonb)` (CRM-10)
-- `stock_request(id, tenant_id, branch_id, customer_id, item_id, qty, notified_at)` (CRM-11); `sales_target(id, tenant_id, scope, period, value, achieved)` (WHS-22)
+- `stock_request(id, tenant_id, branch_id, customer_id, item_id, qty, notified_at)` (CRM-11); `sales_target` (WHS-22, built: see "Sales targets" below)
 - `party_invite(id, tenant_id, token_hash, kind, expires_at, submitted jsonb, approved_by)` (PTY-33)
 
 ### onboarding (ONBOARDING.md)
@@ -515,5 +515,13 @@ The only tables two businesses share. `tenant_id` owns the row, the other busine
 
 Also: `order_source` option `MENO`, permission `trade.connection.manage` (OWNER, BRANCH_MANAGER).
 
-## GST returns and Schedule X (V202612300100, V202612300200)
+## GST returns and Schedule X (V202612300100, V202612300300)
 All tenant tables with RLS. `gst_filing_status` (company, period, return: filed date, ARN), `gst_itc_block` (purchase invoice, reason), `gst_2b_invoice` (imported GSTR-2B lines), `gst_rcm_supply` (self-invoice; posted then only cancelled; numbered per company and year), `gst_ims_action` (action on a 2B invoice), `schedule_x_copy` (retained duplicate prescription, keep-until date).
+
+## Sales targets (WHS-22, `V202612300300`, owned by `sales`)
+
+- `sales_target(id, tenant_id, scope SALESMAN|AREA|COMPANY|PRODUCT, salesman_id, area, manufacturer_id, item_id, branch_id null = all, measure VALUE|QTY, target numeric(18,4), period_from, period_to, incentive_type null|PERCENT_ALL|PERCENT_BAND|FIXED, notes, audit columns, version)`: composite tenant FKs; CHECKs keep the subject matching the scope, QTY to medicines, and an incentive to targets with a salesman; the same target for the same dates only once (unique, nulls not distinct). RLS.
+- `sales_target_slab(tenant_id, target_id, salesman_id, from_percent, reward)`: its FK includes the salesman, so a slab can't exist where nobody can be paid. Deleted with the target. RLS.
+- Achievement is never stored: it is read from posted wholesale invoices less posted returns.
+
+Also: `salesman` gains `unique (id, tenant_id)`; permissions `sales.target.view`, `sales.target.manage` (OWNER, BRANCH_MANAGER).
