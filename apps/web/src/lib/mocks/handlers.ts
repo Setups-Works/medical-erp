@@ -1294,6 +1294,7 @@ const mockSegments: Record<string, unknown>[] = [];
 const mockMemberships: { plans: Record<string, unknown>[]; members: Record<string, unknown>[] } = { plans: [], members: [] };
 const mockComplaints: Record<string, unknown>[] = [];
 const mockFollowUps: Record<string, unknown>[] = [];
+let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined };
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -16046,6 +16047,15 @@ export const builtHandlers = [
   http.get(`${API}/gst/gstr9/export`, () => new HttpResponse("Table", { headers: { "Content-Type": "text/csv" } })),
   http.get(`${API}/gst/gstr9`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", rows: [{ code: "4A", label: "Supplies to consumers", taxable: "1000.00", igst: "0.00", cgst: "25.00", sgst: "25.00", cess: "0.00" }], hsn: [] })),
   http.get(`${API}/compliance/schedule-x`, () => HttpResponse.json({ missing: 1, copies: [{ prescriptionId: "x1", rxNumber: "RX-9", rxDate: "2026-12-01", doctorName: "Dr Rao" }], receipts: [] })),
+  http.get(`${API}/payment-gateway`, () => HttpResponse.json(mockGateway)),
+  http.put(`${API}/payment-gateway`, async ({ request }) => {
+    const body = (await request.json()) as { keyId: string; enabled: boolean };
+    mockGateway = { connected: true, enabled: body.enabled, keyId: body.keyId };
+    return HttpResponse.json(mockGateway);
+  }),
+  http.post(`${API}/payment-gateway/test`, () => HttpResponse.json({ ...mockGateway, lastOkAt: "2026-12-23T10:00:00Z" })),
+  http.get(`${API}/compliance/controlled-stock/export`, () => new HttpResponse("Date", { headers: { "Content-Type": "text/csv" } })),
+  http.get(`${API}/compliance/controlled-stock`, () => HttpResponse.json({ schedules: ["H1", "X"], truncated: false, items: [{ date: "2026-12-05", branch: "Main", item: "Alpraz 0.5", schedule: "H1", batchNo: "B1", type: "PURCHASE", docNo: "PI-1", inward: "10", balance: "10" }] })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

@@ -7,6 +7,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
+import { PaymentLinksCard } from "./PaymentLinksCard";
 
 type State = { label: string; on?: boolean; lastError?: string; lastOkAt?: string };
 
@@ -18,6 +19,8 @@ export function IntegrationsScreen() {
   const sms = useQuery({ queryKey: ["integrations", "sms"], queryFn: () => api.get("/api/v1/sms"), enabled: has("notification.sms.view") });
   const email = useQuery({ queryKey: ["integrations", "email"], queryFn: () => api.get("/api/v1/email-settings"), enabled: has("notification.email.view") });
   const zoho = useQuery({ queryKey: keys.zoho, queryFn: () => api.get("/api/v1/accounting/integrations/zoho"), enabled: has("accounting.integration.manage") });
+  const einvoice = useQuery({ queryKey: ["integrations", "einvoice"], queryFn: () => api.get("/api/v1/gst/e-invoices"), enabled: has("sales.einvoice.generate") });
+  const provider = einvoice.data?.summary;
   const testWhatsApp = useMutation({ mutationFn: () => api.post("/api/v1/whatsapp-connection/test"), onSuccess: (data) => qc.setQueryData(keys.whatsappConnection, data) });
   return (
     <div className="flex flex-col gap-4">
@@ -41,8 +44,9 @@ export function IntegrationsScreen() {
         {has("notification.email.view") && <Service name="Email" error={email.error} state={email.data && { label: email.data.enabled ? "On" : "Off", on: email.data.enabled }} href="/admin/notifications/email/" />}
         {has("accounting.integration.export") && <Service name="Tally export" state={{ label: "Ready", on: true }} href="/admin/integrations/accounting/" />}
         {has("accounting.integration.manage") && <Service name="Zoho Books" error={zoho.error} state={zoho.data && { label: !zoho.data.connected ? "Not set up" : zoho.data.enabled ? "On" : "Off", on: zoho.data.enabled, lastError: zoho.data.lastError, lastOkAt: zoho.data.lastOkAt }} href="/admin/integrations/accounting/" />}
-        <Service name="GST e-invoice provider" state={{ label: "Not available: no provider chosen. Upload the files on the GST portal." }} />
-        <Service name="Payment links" state={{ label: "Not available: no payment provider chosen." }} />
+        <Service name="GST e-invoice provider" error={einvoice.error} state={{ label: !provider?.enabled ? "Not set up" : provider.provider === "TEST" ? "Test only" : (provider.provider ?? "Not set up"), on: false }} href="/gst/e-invoices/" />
+        {has("payment.gateway.manage") && <PaymentLinksCard />}
+        <p className="text-[12.5px] text-ink-3 sm:col-span-2">Only the test e-invoice provider exists: nothing is registered with the government. Upload real invoices on the GST portal.</p>
       </div>
     </div>
   );

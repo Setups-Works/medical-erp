@@ -525,3 +525,5 @@ All tenant tables with RLS. `gst_filing_status` (company, period, return: filed 
 - Achievement is never stored: it is read from posted wholesale invoices less posted returns.
 
 Also: `salesman` gains `unique (id, tenant_id)`; permissions `sales.target.view`, `sales.target.manage` (OWNER, BRANCH_MANAGER).
+
+`payment_gateway_connection` (V202612300400): one payment provider per business, secret sealed, last test result.

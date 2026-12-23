@@ -160,6 +160,7 @@ Rules:
 | GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  | `sales.invoice.view` |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
 | GST & Compliance | Schedule X Records | /compliance/registers/x | R | CMP-02 |  |  | `compliance.register.view` |
+| GST & Compliance | Controlled Stock Register | /compliance/controlled-stock | R | CMP-10 |  |  | `compliance.register.view` |
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  | `compliance.audit.view` |
 | GST & Compliance | Restricted Alerts | /compliance/alerts | R | CMP-09 |  |  | `compliance.alerts.view` |
 | GST & Compliance | Destruction Register | /compliance/destruction | R | CMP-14 |  |  | `compliance.destruction.view` |
