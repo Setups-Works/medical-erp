@@ -410,10 +410,12 @@ class HelpIntegrationTest {
         // The grant is a consent record: the only platform (MENO staff) routes that mention support are the two that
         // check it (PLT-15: whether the owner allowed it, and opening a read-only session) and the ticket desk (ADM-17),
         // which shows only what a business wrote to MENO. The only help routes are the owner's own, under
-        // /api/v1/onboarding/help, and the help centre's articles.
+        // /api/v1/onboarding/help, and the help centre's articles. The one staff route with "help" in it assigns a set-up
+        // helper to a business (PLT-28) and reads none of its data.
         List<String> platform = handlerMapping.getHandlerMethods().keySet().stream().map(RequestMappingInfo::toString)
                 .filter(s -> s.contains("/api/v1/platform")).toList();
-        assertThat(platform).noneMatch(s -> s.contains("help") || s.contains("impersonat"));
+        assertThat(platform.stream().filter(s -> s.contains("help") || s.contains("impersonat")).map(HelpIntegrationTest::route))
+                .containsExactly("PUT /api/v1/platform/onboarding/businesses/{id}/helper");
         assertThat(platform.stream().filter(s -> s.contains("support")).map(HelpIntegrationTest::route))
                 .containsExactlyInAnyOrder("GET /api/v1/platform/customers/{id}/support-access",
                         "POST /api/v1/platform/customers/{id}/support-session",
