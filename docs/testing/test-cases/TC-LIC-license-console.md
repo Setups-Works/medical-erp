@@ -27,13 +27,13 @@ Result is the automated test only: **Pass** = the named test passed on 23-12-202
 | TC-LIC-02 | 1 | Boundary | Limit 0, short phone, bad GSTIN, trial with no end date and a past end date are refused | `console` | Pass |
 | TC-LIC-03 | 1 | Functional | A business activates the issued key; history shows issue and activation | `console` | Pass |
 | TC-LIC-04 | 1 | Functional | The key is printed, saved as PDF and received by email | none | Not run |
-| TC-LIC-05 | 2 | Functional | Each filter narrows the list | none | Not run |
+| TC-LIC-05 | 2 | Functional | Each filter narrows the list | `console` | Pass |
 | TC-LIC-06 | 3 | Functional | Suspend, then transfer to another business | `console` | Pass |
-| TC-LIC-07 | 3 | Functional | Extend, change plan, resume, revoke and re-issue | none | Not run |
+| TC-LIC-07 | 3 | Functional | Extend, change plan, resume, revoke and re-issue | `console` | Pass |
 | TC-LIC-08 | 4 | Negative | An old version is refused | `console` | Pass |
 | TC-LIC-09 | 5 | Negative | No invoice before billing details exist | `console` | Pass |
 | TC-LIC-10 | 5 | Functional | Same state: CGST and SGST of 9% each at an 18% setting; a repeat gives the same invoice | `console` | Pass |
-| TC-LIC-11 | 5 | Functional | Another state is charged IGST | none | Not run |
+| TC-LIC-11 | 5 | Functional | Another state is charged IGST | `console` | Pass |
 | TC-LIC-12 | 5 | Boundary | Amounts 0, -1 and 1.001 are refused | `console` | Pass |
 | TC-LIC-13 | 6 | Functional | A credit note reverses the invoice | `console`, `browser` | Pass |
 | TC-LIC-14 | 7 | Permission | Staff without the permission and business sign-ins are refused | `console` | Pass |

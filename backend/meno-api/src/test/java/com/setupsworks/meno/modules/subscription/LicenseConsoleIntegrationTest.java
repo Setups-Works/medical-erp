@@ -104,6 +104,40 @@ class LicenseConsoleIntegrationTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("CREDIT_NOTE"));
         send(MockMvcRequestBuilders.get(invoicesUrl), a.bearer(), null).andExpect(status().is4xxClientError());
 
+        // LIC-11: another state is charged IGST.
+        send(MockMvcRequestBuilders.post(invoicesUrl).header("Idempotency-Key", UUID.randomUUID()), staff,
+                raise.replace("\"29\"", "\"33\""))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.igst").value("180.0000"))
+                .andExpect(jsonPath("$.cgst").value("0.0000"));
+
+        // LIC-08: the other changes, and the list filters, on a second licence.
+        String second = send(MockMvcRequestBuilders.post(URL).header("Idempotency-Key", UUID.randomUUID()), staff,
+                "{\"buyerName\":\"Meena Stores\",\"buyerEmail\":\"meena@buyer.test\",\"planId\":\"" + planId + "\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String one = URL + "/" + JsonPath.<String>read(second, "$.licence.id");
+        String later = java.time.LocalDate.now().plusYears(3).toString();
+        send(MockMvcRequestBuilders.post(one + "/extend").header("If-Match", "\"0\""), staff,
+                "{\"expiresAt\":\"" + later + "\",\"reason\":\"Renewed\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.licence.expiresAt").value(later));
+        send(MockMvcRequestBuilders.post(one + "/change-plan").header("If-Match", "\"1\""), staff,
+                "{\"planId\":\"" + planId + "\",\"reason\":\"Same plan again\"}").andExpect(status().isOk());
+        send(MockMvcRequestBuilders.post(one + "/reissue-key").header("If-Match", "\"2\""), staff,
+                "{\"reason\":\"Key lost\"}").andExpect(status().isOk()).andExpect(jsonPath("$.key").isNotEmpty());
+        send(MockMvcRequestBuilders.post(one + "/resume").header("If-Match", "\"3\""), staff, "{\"reason\":\"Paid\"}")
+                .andExpect(status().isConflict());
+        send(MockMvcRequestBuilders.post(one + "/revoke").header("If-Match", "\"3\""), staff, "{\"reason\":\"Refunded\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.licence.status").value("REVOKED"));
+        send(MockMvcRequestBuilders.post(one + "/revoke").header("If-Match", "\"4\""), staff, "{\"reason\":\"Again\"}")
+                .andExpect(status().isConflict());
+        send(MockMvcRequestBuilders.get(URL + "?status=REVOKED&q=meena&planId=" + planId), staff, null)
+                .andExpect(jsonPath("$.totalItems").value(1));
+        send(MockMvcRequestBuilders.get(URL + "?expiringBefore=2000-01-01"), staff, null)
+                .andExpect(jsonPath("$.totalItems").value(0));
+
+        // Resume an active licence that was suspended.
+        send(MockMvcRequestBuilders.post(URL + "/" + id + "/resume").header("If-Match", "\"3\""), staff,
+                "{\"reason\":\"Settled\"}").andExpect(status().isOk()).andExpect(jsonPath("$.licence.status").value("ACTIVE"));
+
         // Boundaries: each refusal names the field it belongs to.
         String bad = "{\"buyerName\":\"Ravi\",\"buyerEmail\":\"ravi@buyer.test\",\"planId\":\"" + planId + "\"";
         for (String[] c : new String[][] { { ",\"maxUsers\":0}", "maxUsers" }, { ",\"buyerPhone\":\"12345\"}", "buyerPhone" },
