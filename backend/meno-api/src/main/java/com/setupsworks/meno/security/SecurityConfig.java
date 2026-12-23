@@ -45,7 +45,7 @@ class SecurityConfig {
     @Bean
     @org.springframework.core.annotation.Order(2)
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, ApiClientGate apiClients, AccountantAccessGate accountantGate, TenantPolicyGate policyGate,
+            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, ApiClientGate apiClients, ApiIdempotency idempotency, AccountantAccessGate accountantGate, TenantPolicyGate policyGate,
             org.springframework.core.env.Environment env,
             org.springframework.context.ApplicationEventPublisher events) throws Exception {
         // Metrics (Hub #137) are open only when they live on a separate management port, which is never published
@@ -106,7 +106,7 @@ class SecurityConfig {
                 // A support session may only read, and only while the owner's grant is active (PLT-15).
                 .addFilterAfter(new SupportSessionFilter(supportGate), TenantStatusFilter.class)
                 // An API key opens only the paths of its scopes, at its own pace, while it is valid (ADM-12).
-                .addFilterAfter(new ApiClientFilter(apiClients, clock), SupportSessionFilter.class)
+                .addFilterAfter(new ApiClientFilter(apiClients, idempotency, clock), SupportSessionFilter.class)
                 // An external accountant may only read, only while the access is open, and every read is recorded (PLT-27).
                 .addFilterAfter(new AccountantAccessFilter(accountantGate), ApiClientFilter.class)
                 // The business's own policies: a passkey-only role must register one, bills only from a registered counter device (PLT-35).

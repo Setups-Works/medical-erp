@@ -4,6 +4,7 @@
  * now). Mode "missing" uses only the proposed ones.
  */
 import { API_SCOPES } from "./apiScopes";
+import { PUBLIC_API } from "./publicApi";
 import { MOCK_LESSONS } from "./training";
 import { fixTargets, publicStatus, publishedCredits } from "./platformSecurity";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
@@ -8362,6 +8363,15 @@ const whView = ({ messages, ...h }: WhHook) => ({ ...h, lastDeliveredAt: message
 const whMissing = () => problem(404, "DEVELOPER_WEBHOOK_NOT_FOUND", "Webhook not found.");
 const whManage = (user: { id: string }, id: unknown) => (permissionsOf(user as Parameters<typeof permissionsOf>[0]).includes("developer.webhook.manage") ? (whHooks.find((h) => h.id === id) ?? whMissing()) : denied());
 const webhookHandlers = [
+  http.get(`${API}/developer/openapi`, withAuth(({ user }) => (permissionsOf(user).includes("developer.key.view") ? HttpResponse.json(PUBLIC_API) : denied()))),
+  http.get(`${API}/webhooks/messages`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("developer.webhook.view")) return denied();
+    const query = new URL(request.url).searchParams;
+    const wanted = (name: string, value: string) => !query.get(name) || query.get(name) === value;
+    const rows = whHooks.flatMap((h) => h.messages.map((m) => ({ ...m, webhookId: h.id }))).filter((m) => wanted("webhookId", m.webhookId) && wanted("event", m.event) && wanted("status", m.status)).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+    whHooks.flatMap((h) => h.messages).filter((m) => m.status === "WAITING").forEach((m) => Object.assign(m, { status: "DELIVERED", attempts: 1, lastAttemptAt: new Date().toISOString(), answerStatus: 200 }));
+    return HttpResponse.json({ items: rows.slice(0, 25), page: 0, size: 25, totalItems: rows.length, totalPages: Math.ceil(rows.length / 25) });
+  })),
   http.get(`${API}/webhooks`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("developer.webhook.view")) return denied();
     return HttpResponse.json({ items: whHooks.map(whView), events: WH_EVENTS, canManage: permissionsOf(user).includes("developer.webhook.manage"), ready: true, maxEndpoints: 10, tries: 7, keepDays: 30 });

@@ -6383,6 +6383,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/developer/openapi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** OpenAPI description of the calls an API key can make */
+        get: operations["getPublicApi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dispatch-checks": {
         parameters: {
             query?: never;
@@ -21708,6 +21725,23 @@ export interface paths {
          * @description The signing secret is in this answer only.
          */
         post: operations["createWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What all webhooks sent, newest first */
+        get: operations["listAllWebhookMessages"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -43342,6 +43376,8 @@ export interface components {
             /** Format: uuid */
             recordId?: string;
             status?: string;
+            /** Format: uuid */
+            webhookId?: string;
         };
         WebhookMessagePage: {
             items?: components["schemas"]["WebhookMessage"][];
@@ -57596,6 +57632,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChallanParcels"];
+                };
+            };
+        };
+    };
+    getPublicApi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An OpenAPI 3.1 document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
         };
@@ -93187,6 +93243,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+        };
+    };
+    listAllWebhookMessages: {
+        parameters: {
+            query?: {
+                webhookId?: string;
+                event?: string;
+                status?: "WAITING" | "DELIVERED" | "FAILED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookMessagePage"];
                 };
             };
         };

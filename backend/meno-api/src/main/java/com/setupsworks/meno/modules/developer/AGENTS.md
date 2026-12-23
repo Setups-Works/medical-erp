@@ -22,13 +22,19 @@ Lets other programs use a business's data: API keys, the token endpoint, the lis
 - `common.web.PublicUrlGuard` checks the address on save and before each try.
 - To announce something new: add a row to `webhook_event_type` in a new migration and a listener in `WebhookEvents`. Sales returns are not announced: posting one publishes no event yet (`ReturnNoteEvents` covers rate-difference notes only).
 
+## Developer portal (`/developers`, INT-16)
+- `GET /api/v1/developer/openapi` (`PublicApiService`) serves `src/main/resources/developer/public-api.json`: the OpenAPI description of the calls in `api_scope_endpoint` and nothing else. `OpenApiExportTest` writes it (`PublicApiDocument`); commit it with your change, never edit it by hand.
+- `GET /api/v1/webhooks/messages` lists the messages of all webhooks.
+- `security.ApiIdempotency`: a write by a key that carries an `Idempotency-Key` happens once. Its first 2xx answer is kept 24 h in `api_client_request` (tenant, RLS, V202612302900) and replayed with `Idempotent-Replayed: true`; a refused call leaves the key free. It works for every write a key can make, so an endpoint needs nothing of its own.
+- The sandbox is the practice copy (`identity`, PLT-38): keys made there reach practice data only.
+
 ## Rules
 1. To open an endpoint to keys, add a row to `api_scope_endpoint` in a new migration. The scope must carry the permission that endpoint asks for.
 2. Never open endpoints about people, permissions, security, prescriptions or health details.
 3. An endpoint opened to keys is a public contract: only additive changes.
 
 ## Error codes
-`DEVELOPER_KEY_NOT_FOUND`, `DEVELOPER_KEY_REVOKED`, `DEVELOPER_KEY_NAME_TAKEN`, `DEVELOPER_KEY_LIMIT`, `DEVELOPER_SCOPE_UNKNOWN`, `DEVELOPER_SCOPE_NOT_YOURS`, `DEVELOPER_RATE_INVALID`, `DEVELOPER_EXPIRY_PAST`, `DEVELOPER_ADDRESS_INVALID`. Webhooks: `DEVELOPER_WEBHOOK_NOT_FOUND`, `DEVELOPER_WEBHOOK_NAME_TAKEN`, `DEVELOPER_WEBHOOK_LIMIT`, `DEVELOPER_WEBHOOK_URL_INVALID`, `DEVELOPER_WEBHOOK_OFF`, `DEVELOPER_EVENT_UNKNOWN`, `DEVELOPER_MESSAGE_NOT_FOUND`. From the filter: `API_KEY_INACTIVE`, `API_ADDRESS_NOT_ALLOWED`, `API_RATE_LIMITED`, `API_SCOPE_MISSING`.
+`DEVELOPER_KEY_NOT_FOUND`, `DEVELOPER_KEY_REVOKED`, `DEVELOPER_KEY_NAME_TAKEN`, `DEVELOPER_KEY_LIMIT`, `DEVELOPER_SCOPE_UNKNOWN`, `DEVELOPER_SCOPE_NOT_YOURS`, `DEVELOPER_RATE_INVALID`, `DEVELOPER_EXPIRY_PAST`, `DEVELOPER_ADDRESS_INVALID`. Webhooks: `DEVELOPER_WEBHOOK_NOT_FOUND`, `DEVELOPER_WEBHOOK_NAME_TAKEN`, `DEVELOPER_WEBHOOK_LIMIT`, `DEVELOPER_WEBHOOK_URL_INVALID`, `DEVELOPER_WEBHOOK_OFF`, `DEVELOPER_EVENT_UNKNOWN`, `DEVELOPER_MESSAGE_NOT_FOUND`. From the filter: `API_KEY_INACTIVE`, `API_ADDRESS_NOT_ALLOWED`, `API_RATE_LIMITED`, `API_SCOPE_MISSING`, `API_IDEMPOTENCY_KEY_INVALID`, `API_IDEMPOTENCY_KEY_REUSED` (422), `API_IDEMPOTENCY_IN_PROGRESS`, `API_BODY_TOO_LARGE`.
 
 ## Allowed dependencies
 `audit::api`, `payment::api`, `purchase::api`, `sales::api`

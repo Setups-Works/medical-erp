@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -36,8 +37,24 @@ class OpenApiExportTest {
 
     private static final Path SPEC = Path.of("..", "..", "contracts", "openapi", "meno-api.yaml");
 
+    /** Served by the developer portal: only what an API key can open (INT-16). */
+    private static final Path PUBLIC_SPEC = Path.of("src", "main", "resources", "developer", "public-api.json");
+
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Test
+    void exportsThePublicApiForTheDeveloperPortal() throws Exception {
+        String full = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        String json = PublicApiDocument.of(full, jdbc);
+        assertThat(json).contains("clientCredentials").doesNotContain("/api/v1/platform");
+        Files.createDirectories(PUBLIC_SPEC.getParent());
+        Files.writeString(PUBLIC_SPEC, json + "\n", StandardCharsets.UTF_8);
+    }
 
     @Test
     void exportsTheSpecToContracts() throws Exception {
