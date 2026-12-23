@@ -1002,3 +1002,4 @@ export type LicenseStatus = S["LicenseStatus"];
 export type LoyaltyProgram = S["LoyaltyProgram"];
 export type LoyaltyEntry = S["LoyaltyEntry"];
 export type CustomerSegment = S["CustomerSegment"];
+export type MembershipPlan = S["MembershipPlan"];

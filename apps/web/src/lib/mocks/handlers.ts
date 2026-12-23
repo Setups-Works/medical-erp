@@ -1288,6 +1288,7 @@ let mockSandbox: { practiceCopy: boolean; exists: boolean; ownerEmail?: string }
 const mockCommissions: Record<string, unknown>[] = [];
 let mockLoyalty = { enabled: false, pointsPerHundred: "0.00", pointValue: "0.00", minRedeemPoints: 0, version: -1 };
 const mockSegments: Record<string, unknown>[] = [];
+const mockMemberships: { plans: Record<string, unknown>[]; members: Record<string, unknown>[] } = { plans: [], members: [] };
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -15579,6 +15580,11 @@ export const builtHandlers = [
     return HttpResponse.json(row);
   }),
   http.get(`${API}/crm/segments/:id/members`, () => HttpResponse.json({ items: [{ id: "c1", name: "Lakshmi", bills: 4, spend: "1250.00", lastBill: "2026-12-01" }] })),
+  http.get(`${API}/crm/memberships`, () => HttpResponse.json(mockMemberships)),
+  http.post(`${API}/crm/memberships/plans`, async ({ request }) => {
+    mockMemberships.plans.push({ ...((await request.json()) as Record<string, unknown>), version: 0 });
+    return HttpResponse.json(mockMemberships);
+  }),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

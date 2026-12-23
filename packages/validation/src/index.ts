@@ -131,3 +131,4 @@ export * from "./onboardingPipeline";
 export * from "./commission";
 export * from "./loyalty";
 export * from "./segment";
+export * from "./membership";
