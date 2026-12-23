@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.setupsworks.meno.security.TenantContext;
 import com.setupsworks.meno.support.CrossTenantSupport;
 import com.setupsworks.meno.support.TestcontainersConfiguration;
 
@@ -43,8 +44,9 @@ class InvoiceShareIntegrationTest {
     void sharingIsPerBusiness() throws Exception {
         var owner = CrossTenantSupport.signUp(mvc, "share-a", "crm-terms");
         var stranger = CrossTenantSupport.signUp(mvc, "share-b", "crm-terms");
-        jdbc.update("insert into crm_message_setting (tenant_id, invoice_template, updated_at) values (?, 'bill_ready', ?)",
-                owner.tenantId(), Timestamp.from(Instant.now()));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                "insert into crm_message_setting (tenant_id, invoice_template, updated_at) values (?, 'bill_ready', ?)",
+                owner.tenantId(), Timestamp.from(Instant.now())));
 
         mvc.perform(get("/api/v1/crm/invoice-shares/settings").header("Authorization", owner.bearer()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.template").value("bill_ready"));

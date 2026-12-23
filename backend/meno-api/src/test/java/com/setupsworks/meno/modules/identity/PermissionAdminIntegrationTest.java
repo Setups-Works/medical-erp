@@ -91,15 +91,15 @@ class PermissionAdminIntegrationTest {
                         "compliance.destruction.view", "compliance.doctor.manage", "compliance.doctor.view",
                         "compliance.patient.manage", "compliance.patient.read", "compliance.prescription.attach",
                         "compliance.prescription.link", "compliance.prescription.manage", "compliance.prescription.read",
-                        "compliance.prescription.view", "compliance.register.view", "crm.complaint.manage", "crm.complaint.view",
-                        "crm.stockrequest.manage",
+                        "compliance.prescription.view", "compliance.register.manage", "compliance.register.view", "crm.complaint.manage", "crm.complaint.view",
+                        "crm.followup.manage", "crm.refill.manage", "crm.reminder.view", "crm.stockrequest.manage",
                         "crm.stockrequest.view", "customfield.field.view", "identity.user.view", "inventory.adjustment.create",
                         "inventory.adjustment.view", "inventory.count.manage", "inventory.count.view",
                         "inventory.lowstock.view", "inventory.stock.view", "party.customer.view", "pricing.discount.evaluate",
                         "returns.inspection.manage", "returns.inspection.view", "returns.sales.manage", "returns.sales.view",
-                        "sales.bill.create", "sales.bill.fefo-override", "sales.dashboard.view", "sales.held.manage",
+                        "sales.bill.convert", "sales.bill.create", "sales.bill.fefo-override", "sales.dashboard.view", "sales.held.manage",
                         "sales.held.view", "sales.invoice.create", "sales.invoice.post", "sales.invoice.print",
-                        "sales.invoice.view", "sales.quotation.manage", "sales.quotation.view", "tenancy.practice.view",
+                        "sales.invoice.view", "sales.quotation.manage", "sales.quotation.view", "sales.safety.acknowledge", "tenancy.practice.view",
                         "tenancy.support.use")));
 
         call(delete(CELL.formatted("identity.user.view", "PHARMACIST")), bearer)

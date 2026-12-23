@@ -96,8 +96,9 @@ public class GreetingService {
                                 rs.getObject("on_date", LocalDate.class), rs.getString("template")),
                         tenantId),
                 jdbc.query("""
-                        select o.*, p.name, p.whatsapp_opt_in from customer_occasion o
+                        select o.*, p.name, coalesce(w.whatsapp_opt_in, false) as whatsapp_opt_in from customer_occasion o
                           join party p on p.id = o.party_id and p.tenant_id = o.tenant_id
+                          left join party_reminder_rule w on w.party_id = p.id and w.tenant_id = p.tenant_id
                          where o.tenant_id = ? order by lower(p.name) limit 500""",
                         (rs, i) -> new Occasion(rs.getObject("party_id", UUID.class), rs.getString("name"),
                                 rs.getObject("birth_date", LocalDate.class),
@@ -189,7 +190,9 @@ public class GreetingService {
         for (Festival f : festivals) {
             // Those not yet greeted, so a large list is covered over several runs.
             jdbc.queryForList("""
-                    select p.id from party p where p.tenant_id = ? and p.party_type = 'CUSTOMER' and p.whatsapp_opt_in
+                    select p.id from party p where p.tenant_id = ? and p.party_type = 'CUSTOMER'
+                       and exists (select 1 from party_reminder_rule w where w.tenant_id = p.tenant_id
+                               and w.party_id = p.id and w.whatsapp_opt_in)
                        and not exists (select 1 from crm_message_log l where l.tenant_id = p.tenant_id
                                and l.party_id = p.id and l.kind = 'FESTIVAL' and l.ref_key = ?)
                      limit ?""", UUID.class, tenantId, f.id().toString(), FESTIVAL_AUDIENCE)

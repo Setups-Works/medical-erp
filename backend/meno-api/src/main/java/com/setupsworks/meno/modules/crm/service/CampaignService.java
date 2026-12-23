@@ -101,8 +101,8 @@ public class CampaignService {
         }
         List<UUID> audience = in.segmentId() == null
                 ? jdbc.queryForList("""
-                        select id from party where tenant_id = ? and party_type = 'CUSTOMER' and whatsapp_opt_in
-                         limit ?""", UUID.class, tenantId, MAX_AUDIENCE + 1)
+                        select p.id from party p join party_reminder_rule w on w.party_id = p.id and w.tenant_id = p.tenant_id
+                         where p.tenant_id = ? and p.party_type = 'CUSTOMER' and w.whatsapp_opt_in limit ?""", UUID.class, tenantId, MAX_AUDIENCE + 1)
                 : segments.members(in.segmentId()).items().stream().map(SegmentService.Member::id).toList();
         if (audience.size() > MAX_AUDIENCE) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CRM_CAMPAIGN_TOO_BIG",
