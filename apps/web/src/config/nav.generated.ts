@@ -15,6 +15,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Sales","label":"Dosage Labels","route":"/sales/labels","edition":"B","features":["INV-21"],"permission":"sales.invoice.print","live":true},
   {"group":"Sales","label":"Sales Orders","route":"/sales/orders","edition":"W","features":["WHS-01","WHS-02","DOC-01"],"shortcut":"G O","permission":"sales.order.view","live":true},
   {"group":"Sales","label":"Cash Register","route":"/sales/cash-register","edition":"R","features":["POS-14"],"permission":"sales.shift.view","live":true},
+  {"group":"Sales","label":"Home Delivery","route":"/delivery","edition":"R","features":["DLV-01","POS-18"],"permission":"sales.delivery.view","live":true},
   {"group":"Sales","label":"Counter Closing","route":"/sales/counter-closing","edition":"R","features":["POS-14"],"permission":"sales.shift.view","live":true},
   {"group":"Sales","label":"Quotations","route":"/sales/quotations","edition":"B","features":["POS-19","DOC-01"],"permission":"sales.quotation.view","live":true},
   {"group":"Sales","label":"Delivery Challans","route":"/sales/challans","edition":"W","features":["DOC-01","WHS-05"],"permission":"sales.challan.view","live":true},

@@ -33666,6 +33666,118 @@ paths:
         \ newest first"
       tags:
       - Counter closing
+  /api/v1/sales/delivery:
+    get:
+      operationId: getDeliveryBoard
+      parameters:
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryBoard"
+          description: Success
+      summary: Branches, riders and orders
+      tags:
+      - Home delivery
+  /api/v1/sales/delivery/orders:
+    post:
+      operationId: createDeliveryOrder
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryOrderRequest"
+        required: true
+      responses:
+        "201":
+          description: Success
+      summary: Take a delivery order
+      tags:
+      - Home delivery
+  /api/v1/sales/delivery/orders/{id}/status:
+    post:
+      operationId: moveDeliveryOrder
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryStatusRequest"
+        required: true
+      responses:
+        "204":
+          description: Success
+      summary: Assign or update an order
+      tags:
+      - Home delivery
+  /api/v1/sales/delivery/riders:
+    post:
+      operationId: addDeliveryRider
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryRiderRequest"
+        required: true
+      responses:
+        "201":
+          description: Success
+      summary: Add a rider
+      tags:
+      - Home delivery
+  /api/v1/sales/delivery/riders/{id}:
+    put:
+      operationId: setDeliveryRiderActive
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryRiderState"
+        required: true
+      responses:
+        "204":
+          description: Success
+      summary: Switch a rider on or off
+      tags:
+      - Home delivery
+  /api/v1/sales/delivery/settlements:
+    post:
+      operationId: settleDeliveryCash
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliverySettlementRequest"
+        required: true
+      responses:
+        "201":
+          description: Success
+      summary: Take the cash a rider holds
+      tags:
+      - Home delivery
   /api/v1/sales/held-bills:
     get:
       description: "Newest first. status = HELD (default), DISCARDED or ALL; branchId;\
@@ -51636,6 +51748,29 @@ components:
           type: string
         decisionNote:
           type: string
+    DeliveryBoard:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryBranch"
+        riders:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryRider"
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryOrder"
+    DeliveryBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     DeliveryChallanBranchOption:
       type: object
       properties:
@@ -51981,6 +52116,120 @@ components:
         version:
           type: integer
           format: int64
+    DeliveryOrder:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        billNo:
+          type: string
+        customerName:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        amount:
+          type: string
+        cashOnDelivery:
+          type: boolean
+        status:
+          type: string
+        riderId:
+          type: string
+          format: uuid
+        riderName:
+          type: string
+        note:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        settled:
+          type: boolean
+    DeliveryOrderRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        billNo:
+          type: string
+        customerName:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        amount:
+          type: string
+        cashOnDelivery:
+          type: boolean
+        note:
+          type: string
+      required:
+      - address
+      - branchId
+      - customerName
+      - phone
+    DeliveryRider:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        active:
+          type: boolean
+        cashHeld:
+          type: string
+    DeliveryRiderRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+      required:
+      - branchId
+      - name
+      - phone
+    DeliveryRiderState:
+      type: object
+      properties:
+        active:
+          type: boolean
+    DeliverySettlementRequest:
+      type: object
+      properties:
+        riderId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+      required:
+      - amount
+      - riderId
+    DeliveryStatusRequest:
+      type: object
+      properties:
+        status:
+          type: string
+        riderId:
+          type: string
+          format: uuid
+      required:
+      - status
     DesktopRelease:
       type: object
       properties:
