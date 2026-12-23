@@ -15,6 +15,7 @@ export const keys = {
   // where the person is signed in, and this computer's registration (/admin/devices, PLT-11)
   signInSessions: ["auth", "sessions"] as const,
   thisDevice: ["devices", "this-computer"] as const,
+  tenantBills: ["admin", "billing"] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,

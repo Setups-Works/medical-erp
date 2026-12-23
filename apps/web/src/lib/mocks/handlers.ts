@@ -15476,6 +15476,19 @@ export const builtHandlers = [
     return user ? signIn(user) : problem(401, "AUTH_REFRESH_INVALID", "Session expired. Please sign in again.");
   }),
   http.get(`${API}/pos/offline-bills`, () => HttpResponse.json({ items: [] })),
+  http.get(`${API}/subscription/invoices`, () =>
+    HttpResponse.json({
+      items: [
+        {
+          invoice: { id: "inv-1", kind: "INVOICE", number: "MN/26-27/00001", issuedOn: "2026-12-01", description: "MENO subscription", total: "1180.00", taxable: "1000.00", cgst: "90.00", sgst: "90.00", igst: "0.00", gstRate: "18.00", supplierName: "MENO", supplierAddress: "Chennai", supplierGstin: "33AAAAA0000A1Z5", buyerName: "Sample Medicals", buyerAddress: "Chennai", buyerStateCode: "33", buyerStateName: "Tamil Nadu", sacCode: "998314" },
+          paid: "500.00",
+          due: "680.00",
+          status: "DUE",
+          payments: [{ id: "pay-1", invoiceId: "inv-1", paidOn: "2026-12-05", amount: "500.00", reference: "UPI-1" }],
+        },
+      ],
+    }),
+  ),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

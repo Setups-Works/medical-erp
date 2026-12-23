@@ -976,3 +976,4 @@ export type ReliabilityBackup = S["ReliabilityBackup"];
 export type ReliabilityCopy = S["ReliabilityCopy"];
 export type ReliabilityDrill = S["ReliabilityDrill"];
 export type ReliabilityBudget = S["ReliabilityBudget"];
+export type TenantBill = S["TenantBill"];
