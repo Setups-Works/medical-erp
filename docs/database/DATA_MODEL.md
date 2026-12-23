@@ -425,6 +425,8 @@ Global reference data: `effective_from`, `step`, `credit_head`, `liability_head`
 
 ## customer_receipt, customer_receipt_allocation (payment, ACC-01)
 
+Field collection (MOB-03, V202612303700) adds no table, only the permission `payment.collection.record` (owner, accountant, sales representative).
+
 Money received from a customer and the sales invoices it settles. Tenant RLS; never edited or deleted (only clearing and reversal); allocations are immutable, capped by the receipt and by the invoice total.
 
 ## cheque_bounce (payment, ACC-14, V202612231520)

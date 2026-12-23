@@ -514,6 +514,6 @@ Screens that live in the Electron desktop app or the mobile apps, not in the web
 | Menu bar | `desktop:/menu` | File, Edit, View, Go, New, Window, Help | NAV-03 | P4 | Nitheesh | Meyyarivu | All | Ashok |
 | Offline license | `desktop:/license` | Cached certificate status and device activation | LIC-07 | P5 | Nitheesh | Nitheesh | OW | Ashok |
 | Owner app | `mobile:/owner` | Dashboard, approvals, alerts | MOB-01 | P7 | Nitheesh | Meyyarivu | OW | Ashok |
-| Collection app | `mobile:/collections` | Record payments against invoices, share receipts | MOB-03 | P7 | Nitheesh | Meyyarivu | SR | Ashok |
+| Collect payments | `/wholesale/collect` | Phone-first: record payments against invoices, share receipts (ADR-0028) | MOB-03 | P7 | Nitheesh | Meyyarivu | OW AC SR | Ashok |
 | Stock count app | `mobile:/stock-count` | Camera barcode scan for physical counts | MOB-05 | P7 | Nitheesh | Meyyarivu | IM | Ashok |
 | Quick billing app | `mobile:/quick-bill` | Small-shop billing with Bluetooth printer | MOB-06 | P7 | Nitheesh | Meyyarivu | BO | Ashok |

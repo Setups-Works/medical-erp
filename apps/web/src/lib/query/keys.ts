@@ -349,6 +349,8 @@ export const keys = {
     bounce: (id: string) => ["receipt", "bounce", id] as const,
     bounces: (customerId: string) => ["receipt", "bounces", customerId] as const,
     bounceOptions: ["receipt", "bounce-options"] as const,
+    collectCustomers: ["receipt", "collect", "customers"] as const,
+    collectInvoices: (customerId: string, branchId: string) => ["receipt", "collect", "invoices", customerId, branchId] as const,
   },
   // customer history, "customer 360" (reporting /api/v1/customers/{id}/history, CRM-01)
   crm: {
@@ -596,6 +598,7 @@ export const keys = {
   },
   counts: {
     all: ["stock-counts"] as const,
+    barcode: (code: string) => ["stock-counts", "barcode", code] as const,
     options: ["stock-counts", "options"] as const,
     list: (status: string, branch: string, page: number) => ["stock-counts", "list", status, branch, page] as const,
     detail: (id: string) => ["stock-counts", "detail", id] as const,
