@@ -11,3 +11,5 @@ Loyalty, segments, memberships and the CRM dashboard. Reads party and sales tabl
 - `/api/v1/crm/follow-ups` (CRM-06): staff follow-ups, open ones first.
 - `/api/v1/crm/refills` (PTY-09): due list, settings, send now; `CustomerMessageJob` at 10:30 IST when automatic. The message carries the customer's name only.
 - `/api/v1/crm/greetings` (CRM-12): birthdays, anniversaries, festivals; consent is the customer's WhatsApp opt-in (turning it off opts out). Dates never go into audit or logs.
+
+- `SegmentService` implements `pricing.api.CustomerSegments`: which segments a customer is in, for offers (crm depends on `pricing::api`).

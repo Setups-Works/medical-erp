@@ -28,17 +28,27 @@ public final class PosMaths {
     /** {@code looseUnits} null: {@code qty} is whole or part packs. Otherwise that many units out of a pack. */
     public record Line(BigDecimal packRate, BigDecimal packMrp, BigDecimal unitsPerPack, BigDecimal qty,
             BigDecimal looseUnits, BigDecimal discountPct, BigDecimal billDiscountPct, BigDecimal gstRate,
-            BigDecimal cessRate) {
+            BigDecimal cessRate, BigDecimal offerDiscount) {
+
+        public Line(BigDecimal packRate, BigDecimal packMrp, BigDecimal unitsPerPack, BigDecimal qty, BigDecimal looseUnits, BigDecimal discountPct,
+                BigDecimal billDiscountPct, BigDecimal gstRate, BigDecimal cessRate) {
+            this(packRate, packMrp, unitsPerPack, qty, looseUnits, discountPct, billDiscountPct, gstRate, cessRate, BigDecimal.ZERO);
+        }
+
+        /** The amount offers take off this line (PRC-15): after the item discount, before the bill discount. */
+        public Line withOffer(BigDecimal amount) {
+            return new Line(packRate, packMrp, unitsPerPack, qty, looseUnits, discountPct, billDiscountPct, gstRate, cessRate, amount);
+        }
     }
 
     public record Priced(BigDecimal unitRate, BigDecimal stockPacks, BigDecimal gross, BigDecimal itemDiscount,
             BigDecimal billDiscount, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst,
-            BigDecimal cess, BigDecimal total, boolean aboveMrp) {
+            BigDecimal cess, BigDecimal total, boolean aboveMrp, BigDecimal offerDiscount) {
     }
 
     public record Totals(BigDecimal gross, BigDecimal itemDiscount, BigDecimal billDiscount, BigDecimal taxable,
             BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal cess, BigDecimal roundOff,
-            BigDecimal grandTotal) {
+            BigDecimal grandTotal, BigDecimal offerDiscount) {
     }
 
     public static Priced price(Line l, PriceMode mode, boolean intraState) {
@@ -50,6 +60,14 @@ public final class PosMaths {
         BigDecimal item = l.discountPct();
         BigDecimal bill = l.billDiscountPct();
         BigDecimal combined = item.add(bill).subtract(item.multiply(bill).divide(HUNDRED));
+        BigDecimal offer = l.offerDiscount();
+        if (offer.signum() > 0) {
+            // The amount as a percentage fine enough that the engine's 4-decimal discount is the same amount again.
+            BigDecimal gross = rate.multiply(billed);
+            BigDecimal afterItem = gross.subtract(gross.multiply(item).divide(HUNDRED));
+            BigDecimal off = gross.subtract(afterItem.subtract(offer).multiply(HUNDRED.subtract(bill)).divide(HUNDRED));
+            combined = off.multiply(HUNDRED).divide(gross, 16, RoundingMode.HALF_UP).min(HUNDRED);
+        }
         CessLineResult r = GstCalculator.lineWithCess(
                 new CessInput(new LineInput(rate, billed, combined, null, l.gstRate()), l.cessRate()), mode,
                 intraState, SplitRounding.CGST_FIRST);
@@ -62,8 +80,9 @@ public final class PosMaths {
                 .add(loose ? new BigDecimal("0.01") : BigDecimal.ZERO);
         boolean aboveMrp = l.packRate().compareTo(l.packMrp()) > 0
                 || r.total().setScale(2, RoundingMode.HALF_UP).compareTo(ceiling) > 0;
-        return new Priced(rate, stock, r.gross(), itemDiscount, r.discount().subtract(itemDiscount), r.taxable(),
-                r.cgst(), r.sgst(), r.igst(), r.cess(), r.total(), aboveMrp);
+        BigDecimal offerDiscount = offer.min(r.discount().subtract(itemDiscount));
+        return new Priced(rate, stock, r.gross(), itemDiscount, r.discount().subtract(itemDiscount).subtract(offerDiscount), r.taxable(),
+                r.cgst(), r.sgst(), r.igst(), r.cess(), r.total(), aboveMrp, offerDiscount);
     }
 
     public static Totals totals(List<Priced> lines, boolean roundToRupee) {
@@ -72,7 +91,7 @@ public final class PosMaths {
         return new Totals(sum(lines, Priced::gross), sum(lines, Priced::itemDiscount),
                 sum(lines, Priced::billDiscount), sum(lines, Priced::taxable), sum(lines, Priced::cgst),
                 sum(lines, Priced::sgst), sum(lines, Priced::igst), sum(lines, Priced::cess), grand.subtract(total),
-                grand);
+                grand, sum(lines, Priced::offerDiscount));
     }
 
     private static BigDecimal sum(List<Priced> lines, Function<Priced, BigDecimal> of) {

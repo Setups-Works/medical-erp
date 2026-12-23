@@ -348,6 +348,11 @@ export type StockMovementPage = S["StockMovementPage"];
 export type FreeQtyScheme = S["FreeQtyScheme"];
 export type FreeQtySchemePage = S["FreeQtySchemePage"];
 // Trade schemes (PRC-05, PRC-10, WHS-08)
+export type Offer = S["Offer"];
+export type OfferPage = S["OfferPage"];
+export type OfferOptions = S["OfferOptions"];
+export type OfferUsage = S["OfferUsage"];
+export type OfferRequest = S["OfferRequest"];
 export type TradeScheme = S["TradeScheme"];
 export type TradeSchemePage = S["TradeSchemePage"];
 export type TradeSchemeEvaluation = S["SchemeEvaluation"];

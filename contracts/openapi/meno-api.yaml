@@ -632,6 +632,8 @@ tags:
 - description: "Count what is on the shelf against the system, then post the differences\
     \ into the stock ledger."
   name: Stock counts
+- description: Offers and coupons the counter applies to a bill.
+  name: Offers
 - description: "Messages by Meta category, template approval status, cost per branch\
     \ and month, and the monthly cap with its alert."
   name: WhatsApp usage
@@ -3765,6 +3767,7 @@ paths:
           - CASH_SHIFT
           - PRICE_RULE
           - COMPANY_DISCOUNT
+          - OFFER
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -4089,6 +4092,7 @@ paths:
           - CASH_SHIFT
           - PRICE_RULE
           - COMPANY_DISCOUNT
+          - OFFER
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
@@ -21726,6 +21730,211 @@ paths:
       summary: Change a number series (whole set of values)
       tags:
       - Number series
+  /api/v1/offers:
+    get:
+      description: "Needs pricing.offer.view. state OFF, UPCOMING, CURRENT, ENDED\
+        \ or ALL."
+      operationId: listOffers
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: coupon
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfferPage"
+          description: OK
+      summary: "Offers and coupons, in the order the counter applies them"
+      tags:
+      - Offers
+    post:
+      description: Needs pricing.offer.manage. The same id again returns the offer
+        already made.
+      operationId: addOffer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfferRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+          description: Added
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+          description: "PRICING_OFFER_*_INVALID, PRICING_DATES_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+          description: PRICING_OFFER_BRANCH_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+          description: "PRICING_OFFER_TARGET_NOT_FOUND, PRICING_OFFER_SEGMENT_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+          description: PRICING_OFFER_CODE_TAKEN
+      summary: Add an offer
+      tags:
+      - Offers
+  /api/v1/offers/options:
+    get:
+      operationId: getOfferOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfferOptions"
+          description: OK
+      summary: "Branches, customer segments and categories an offer can be for"
+      tags:
+      - Offers
+  /api/v1/offers/usage:
+    get:
+      description: "Needs pricing.offer.view. Without dates: this month."
+      operationId: getOfferUsage
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfferUsageReport"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfferUsageReport"
+          description: PRICING_DATES_INVALID
+      summary: "What offers gave between two days, at the branches the person works\
+        \ at"
+      tags:
+      - Offers
+  /api/v1/offers/{id}:
+    get:
+      operationId: getOffer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+          description: PRICING_OFFER_NOT_FOUND
+      summary: One offer
+      tags:
+      - Offers
+    put:
+      description: Needs pricing.offer.manage; If-Match carries the version. The kind
+        can't change. Posted bills keep what they gave.
+      operationId: updateOffer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfferRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+          description: "COMMON_VERSION_CONFLICT, PRICING_OFFER_CODE_TAKEN"
+      summary: Change an offer or switch it off
+      tags:
+      - Offers
   /api/v1/onboarding:
     get:
       operationId: checklist
@@ -68835,6 +69044,339 @@ components:
           format: uuid
       required:
       - partyId
+    Offer:
+      type: object
+      description: "weekdays: 1 Monday to 7 Sunday. summary: the offer in words."
+      properties:
+        active:
+          type: boolean
+        benefit:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        buyQty:
+          type: integer
+          format: int32
+        canEdit:
+          type: boolean
+        combinable:
+          type: boolean
+        couponCode:
+          type: string
+        discountGiven:
+          type: string
+        fromTime:
+          type: string
+        getQty:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        maxDiscount:
+          type: string
+        maxUses:
+          type: integer
+          format: int32
+        maxUsesPerCustomer:
+          type: integer
+          format: int32
+        minBill:
+          type: string
+        minQty:
+          type: integer
+          format: int32
+        name:
+          type: string
+        nearExpiryDays:
+          type: integer
+          format: int32
+        priority:
+          type: integer
+          format: int32
+        segmentId:
+          type: string
+          format: uuid
+        segmentName:
+          type: string
+        spendDays:
+          type: integer
+          format: int32
+        spendMin:
+          type: string
+        state:
+          type: string
+        summary:
+          type: string
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfferTarget"
+        toTime:
+          type: string
+        uses:
+          type: integer
+          format: int64
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        value:
+          type: string
+        version:
+          type: integer
+          format: int64
+        weekdays:
+          type: array
+          items:
+            type: integer
+            format: int32
+    OfferChoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    OfferOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfferChoice"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfferChoice"
+        everyBranch:
+          type: boolean
+        prescriptionItems:
+          type: boolean
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfferChoice"
+    OfferPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Offer"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    OfferRequest:
+      type: object
+      description: "kind BILL, ITEM, BUY_GET or COMBO; benefit PERCENT or AMOUNT (per\
+        \ pack for ITEM, per set for COMBO). weekdays: 1 Monday to 7 Sunday, none\
+        \ sent = every day. Fields that don't belong to the kind are ignored."
+      properties:
+        active:
+          type: boolean
+        benefit:
+          type: string
+          maxLength: 10
+          minLength: 0
+        branchId:
+          type: string
+          format: uuid
+        buyQty:
+          type: integer
+          format: int32
+          maximum: 999
+          minimum: 1
+        combinable:
+          type: boolean
+        couponCode:
+          type: string
+          pattern: "^$|^[A-Za-z0-9-]{3,20}$"
+        fromTime:
+          type: string
+          pattern: "^$|^([01]\\d|2[0-3]):[0-5]\\d$"
+        getQty:
+          type: integer
+          format: int32
+          maximum: 999
+          minimum: 1
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          maxLength: 10
+          minLength: 0
+        maxDiscount:
+          type: string
+          pattern: "^$|^\\d{1,9}(\\.\\d{1,2})?$"
+        maxUses:
+          type: integer
+          format: int32
+          maximum: 1000000
+          minimum: 1
+        maxUsesPerCustomer:
+          type: integer
+          format: int32
+          maximum: 1000
+          minimum: 1
+        minBill:
+          type: string
+          pattern: "^$|^\\d{1,9}(\\.\\d{1,2})?$"
+        minQty:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        nearExpiryDays:
+          type: integer
+          format: int32
+          maximum: 730
+          minimum: 1
+        priority:
+          type: integer
+          format: int32
+          maximum: 999
+          minimum: 1
+        segmentId:
+          type: string
+          format: uuid
+        spendDays:
+          type: integer
+          format: int32
+          maximum: 3650
+          minimum: 1
+        spendMin:
+          type: string
+          pattern: "^$|^\\d{1,9}(\\.\\d{1,2})?$"
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfferTargetRequest"
+          maxItems: 200
+          minItems: 0
+        toTime:
+          type: string
+          pattern: "^$|^([01]\\d|2[0-3]):[0-5]\\d$"
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        value:
+          type: string
+          minLength: 1
+          pattern: "^$|^\\d{1,9}(\\.\\d{1,2})?$"
+        weekdays:
+          type: array
+          items:
+            type: integer
+            format: int32
+            maximum: 7
+            minimum: 1
+          maxItems: 7
+          minItems: 0
+      required:
+      - kind
+      - name
+      - priority
+      - value
+    OfferTarget:
+      type: object
+      description: "type ITEM, CATEGORY or MANUFACTURER. qty: packs of it in one combo.\
+        \ reward: what a buy-and-get offer gives."
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        qty:
+          type: integer
+          format: int32
+        reward:
+          type: boolean
+        type:
+          type: string
+    OfferTargetRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        qty:
+          type: integer
+          format: int32
+          maximum: 999
+          minimum: 1
+        reward:
+          type: boolean
+        type:
+          type: string
+          pattern: ITEM|CATEGORY|MANUFACTURER
+      required:
+      - id
+      - type
+    OfferUsage:
+      type: object
+      properties:
+        billTotal:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        couponCode:
+          type: string
+        customers:
+          type: integer
+          format: int64
+        discount:
+          type: string
+        lastUsed:
+          type: string
+          format: date
+        name:
+          type: string
+        offerId:
+          type: string
+          format: uuid
+    OfferUsageReport:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfferUsage"
+        to:
+          type: string
+          format: date
+        totalDiscount:
+          type: string
     OfflineBill:
       type: object
       properties:
@@ -72744,6 +73286,9 @@ components:
         branchId:
           type: string
           format: uuid
+        couponCode:
+          type: string
+          pattern: "^$|^[A-Za-z0-9-]{3,20}$"
         customerName:
           type: string
           maxLength: 200
@@ -73056,6 +73601,8 @@ components:
           type: string
         mrp:
           type: string
+        offerDiscount:
+          type: string
         packLabel:
           type: string
         qty:
@@ -73068,6 +73615,18 @@ components:
           type: string
         total:
           type: string
+    PosOffer:
+      type: object
+      properties:
+        couponCode:
+          type: string
+        discount:
+          type: string
+        name:
+          type: string
+        offerId:
+          type: string
+          format: uuid
     PosOption:
       type: object
       properties:
@@ -73131,12 +73690,18 @@ components:
     PosQuote:
       type: object
       properties:
+        couponProblem:
+          type: string
         interState:
           type: boolean
         lines:
           type: array
           items:
             $ref: "#/components/schemas/PosLineView"
+        offers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosOffer"
         services:
           type: array
           items:
@@ -73260,6 +73825,8 @@ components:
         igst:
           type: string
         itemDiscount:
+          type: string
+        offerDiscount:
           type: string
         roundOff:
           type: string

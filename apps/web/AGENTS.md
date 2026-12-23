@@ -526,3 +526,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Income-tax overview (`/dashboard/income-tax`, ACX-10)
 `features/incomeTax`. All amounts due and statuses come from the API; the screen only picks which date to call out (`nextToPay`). Never show a worked-out tax or interest. The payment id is made once per open dialog, so a retry is not a second payment.
+
+## Offers and coupons (`/crm/offers`, CRM-05, PRC-15)
+`features/offers`. The kinds share one dialog; `toRequest` sends only what the kind uses. At the counter `PosOffers` shows what the quote says was taken off and holds the coupon code. Never work out an offer in the browser.

@@ -22,6 +22,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.pricing.api.CustomerSegments;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -35,7 +36,7 @@ import jakarta.validation.constraints.Size;
 
 /** CRM-10: rule-based customer groups. All the rules that are filled in must be true. */
 @Service
-public class SegmentService {
+public class SegmentService implements CustomerSegments {
 
     public static final String VIEW = "crm.segment.view";
     public static final String MANAGE = "crm.segment.manage";
@@ -89,6 +90,20 @@ public class SegmentService {
         permissions.require(VIEW);
         return new Listing(jdbc.query("select * from customer_segment where tenant_id = ? order by lower(name)", ROW,
                 TenantContext.requireTenantId()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SegmentRef> all(UUID tenantId) {
+        return jdbc.query("select id, name, is_active from customer_segment where tenant_id = ? order by lower(name)",
+                (rs, i) -> new SegmentRef(rs.getObject("id", UUID.class), rs.getString("name"), rs.getBoolean("is_active")), tenantId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean contains(UUID tenantId, UUID segmentId, UUID partyId, LocalDate day) {
+        View segment = find(tenantId, segmentId);
+        return segment != null && segment.active() && !matching(tenantId, segment, partyId, day).isEmpty();
     }
 
     private View find(UUID tenantId, UUID id) {
@@ -148,9 +163,16 @@ public class SegmentService {
         if (segment == null) {
             throw new MenoException(HttpStatus.NOT_FOUND, "CRM_SEGMENT_NOT_FOUND", "We couldn’t find that segment.");
         }
-        LocalDate today = LocalDate.now(clock.withZone(INDIA));
+        return new Members(matching(tenantId, segment, null, LocalDate.now(clock.withZone(INDIA))));
+    }
+
+    /** The customers matching the rules on {@code today}, or only {@code partyId} when it matches. */
+    private List<Member> matching(UUID tenantId, View segment, UUID partyId, LocalDate today) {
         LocalDate from = today.minusDays(segment.withinDays());
         List<Object> args = new ArrayList<>(List.of(from, from, from, tenantId));
+        if (partyId != null) {
+            args.add(partyId);
+        }
         StringBuilder having = new StringBuilder();
         if (segment.minBills() != null) {
             having.append(" and count(*) filter (where i.doc_date >= ?) >= ?");
@@ -175,17 +197,16 @@ public class SegmentService {
             args.add(segment.scheduleCode());
         }
         String where = having.isEmpty() ? "" : " having " + having.substring(5);
-        List<Member> items = jdbc.query("""
+        return jdbc.query("""
                 select p.id, p.name, count(*) filter (where i.doc_date >= ?) as bills,
                        coalesce(sum(i.grand_total) filter (where i.doc_date >= ?), 0) as spend,
                        max(i.doc_date) as last_bill
                   from sales_invoice i join party p on p.id = i.party_id and p.tenant_id = i.tenant_id
-                 where ?::date is not null and i.tenant_id = ? and i.status = 'POSTED' and p.party_type = 'CUSTOMER'
-                 group by p.id, p.name""" + where + " order by spend desc, p.name limit 500",
+                 where ?::date is not null and i.tenant_id = ? and i.status = 'POSTED' and p.party_type = 'CUSTOMER'""" + (partyId == null ? "" : " and p.id = ?")
+                + " group by p.id, p.name" + where + " order by spend desc, p.name limit 500",
                 (rs, i) -> new Member(rs.getObject("id", UUID.class), rs.getString("name"), rs.getLong("bills"),
                         rs.getBigDecimal("spend").setScale(2, RoundingMode.HALF_UP).toPlainString(),
                         rs.getObject("last_bill", LocalDate.class)),
                 args.toArray());
-        return new Members(items);
     }
 }

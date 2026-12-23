@@ -167,7 +167,8 @@ erDiagram
 - `central_push(id, tenant_id, entity, version, payload_hash, pushed_at)`, `outlet_override_policy(entity, field, allowed)` (PLT-29)
 - `indent(id, tenant_id, branch_id, status, lines…)`, `indent_link(indent_line_id, po_line_id | transfer_line_id)` (PUR-20)
 - `inbound_mail(id, tenant_id, from, received_at, file_id, parsed_status, purchase_draft_id)` (PUR-21)
-- `offer(id, tenant_id, type, rules jsonb, priority, stackable, valid_from, valid_to, hours jsonb, segment_id null)` (PRC-15); `segment(id, tenant_id, rules jsonb)` (CRM-10)
+- **Built (V202612301600, PRC-15 / CRM-05):** `offer(id, tenant_id, branch_id null = every branch, name, kind BILL|ITEM|BUY_GET|COMBO, priority, combinable, benefit PERCENT|AMOUNT, value, max_discount, min_bill, min_qty, buy_qty, get_qty, near_expiry_days, valid_from, valid_to, weekdays bitmask, from_time, to_time, segment_id, spend_days, spend_min, coupon_code, max_uses, max_uses_per_customer, active, audit columns, version)`: never deleted; one active offer per coupon code. `offer_target(offer_id, item_id | category_id | manufacturer_id, qty, is_reward)`. `offer_use(offer_id, branch_id, invoice_id, party_id null, used_on, name, discount, bill_total)`: one per offer and bill, written with the bill. `sales_line.offer_discount` and `sales_invoice.offer_discount_total` are part of `discount` / `discount_total`. Setting `pricing.offers_on_prescription_items` (default false). Permissions `pricing.offer.view|manage` (OWNER, BRANCH_MANAGER).
+- `segment(id, tenant_id, rules jsonb)` (CRM-10)
 - `stock_request(id, tenant_id, branch_id, customer_id, item_id, qty, notified_at)` (CRM-11); `sales_target` (WHS-22, built: see "Sales targets" below)
 - `party_invite(id, tenant_id, token_hash, kind, expires_at, submitted jsonb, approved_by)` (PTY-33)
 

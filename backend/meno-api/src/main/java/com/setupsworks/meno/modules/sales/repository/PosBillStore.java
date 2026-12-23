@@ -29,7 +29,7 @@ public class PosBillStore {
             BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal grandTotal, BigDecimal tendered,
             BigDecimal changeDue, UUID idempotencyKey, String walkInMobile, Integer walkInAge,
             String walkInGender, String walkInAddress, String customerGstin, String placeOfSupply, UUID doctorId,
-            String doctorName, BigDecimal servicesTotal) {
+            String doctorName, BigDecimal servicesTotal, BigDecimal offerDiscount) {
     }
 
     public record Line(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
@@ -37,7 +37,7 @@ public class PosBillStore {
             BigDecimal discountPct, BigDecimal discount, BigDecimal billDiscount, BigDecimal gstRate,
             BigDecimal cessRate, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst,
             BigDecimal cess, BigDecimal total, String hsn, String manufacturer, String packLabel, String schedule,
-            String fefoOverrideReason, UUID convertedFromItemId, String convertedFromName) {
+            String fefoOverrideReason, UUID convertedFromItemId, String convertedFromName, BigDecimal offerDiscount) {
     }
 
     /** A service on the bill (POS-26): no medicine, batch or stock. */
@@ -147,6 +147,12 @@ public class PosBillStore {
                 new MapSqlParameterSource("tenantId", tenantId).addValue("party", customerId), BigDecimal.class);
     }
 
+    /** What the customer bought on posted bills from {@code from} on (PRC-15: offers for accumulated purchases). */
+    public BigDecimal spentSince(UUID tenantId, UUID partyId, LocalDate from) {
+        return jdbc.queryForObject("select coalesce(sum(grand_total), 0) from sales_invoice where tenant_id = :tenantId and party_id = :party and status = 'POSTED' and doc_date >= :from",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("party", partyId).addValue("from", from), BigDecimal.class);
+    }
+
     public void insert(UUID tenantId, Header h, List<Line> lines, List<Payment> payments, UUID userId, Instant at) {
         Timestamp now = Timestamp.from(at);
         jdbc.update("""
@@ -156,11 +162,11 @@ public class PosBillStore {
                        grand_total, tendered_total, change_due, prescription_id, idempotency_key, posted_at,
                        created_at, created_by, updated_at, updated_by, walkin_mobile, walkin_age, walkin_gender,
                        walkin_address, walkin_consent_at, customer_gstin, place_of_supply, doctor_id, doctor_name,
-                       services_total)
+                       services_total, offer_discount_total)
                 values (:id, :tenantId, :branch, :company, :fy, :docNo, :docDate, 'RETAIL', :party, :customer,
                        :label, 'POSTED', :gross, :discount, :billDiscount, :taxable, :cgst, :sgst, :igst, :cess,
                        :roundOff, :grand, :tendered, :change, :rx, :key, :now, :now, :by, :now, :by, :mobile, :age, :gender,
-                       :address, :consented, :gstin, :place, :doctor, :doctorName, :services)""",
+                       :address, :consented, :gstin, :place, :doctor, :doctorName, :services, :offer)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", h.id()).addValue("branch", h.branchId())
                         .addValue("company", h.companyId()).addValue("fy", h.fyId()).addValue("docNo", h.docNo())
                         .addValue("docDate", h.docDate()).addValue("party", h.partyId(), Types.OTHER)
@@ -178,18 +184,19 @@ public class PosBillStore {
                         .addValue("consented", h.walkInMobile() == null ? null : now, Types.TIMESTAMP)
                         .addValue("gstin", h.customerGstin(), Types.VARCHAR)
                         .addValue("place", h.placeOfSupply(), Types.CHAR).addValue("doctor", h.doctorId(), Types.OTHER)
-                        .addValue("doctorName", h.doctorName(), Types.VARCHAR).addValue("services", h.servicesTotal()));
+                        .addValue("doctorName", h.doctorName(), Types.VARCHAR).addValue("services", h.servicesTotal())
+                        .addValue("offer", h.offerDiscount()));
         for (Line l : lines) {
             jdbc.update("""
                     insert into sales_line (id, tenant_id, branch_id, invoice_id, line_no, item_id, item_name,
                            batch_id, batch_no, expiry_date, qty, loose_qty, mrp, rate, discount_pct, discount,
                            bill_discount, gst_rate, cess_rate, taxable, cgst, sgst, igst, cess, line_total,
                            hsn_code, manufacturer_name, pack_label, schedule_code, fefo_override_reason,
-                           converted_from_item_id, converted_from_name, created_at, created_by, updated_at, updated_by)
+                           converted_from_item_id, converted_from_name, offer_discount, created_at, created_by, updated_at, updated_by)
                     values (:id, :tenantId, :branch, :invoice, :no, :item, :name, :batch, :batchNo, :expiry, :qty,
                            :loose, :mrp, :rate, :pct, :discount, :billDiscount, :gstRate, :cessRate, :taxable,
                            :cgst, :sgst, :igst, :cess, :total, :hsn, :maker, :pack, :schedule, :fefo, :fromItem,
-                           :fromName, :now, :by, :now, :by)""",
+                           :fromName, :offer, :now, :by, :now, :by)""",
                     new MapSqlParameterSource("tenantId", tenantId).addValue("id", l.id())
                             .addValue("branch", h.branchId()).addValue("invoice", h.id()).addValue("no", l.lineNo())
                             .addValue("item", l.itemId()).addValue("name", l.itemName())
@@ -207,7 +214,8 @@ public class PosBillStore {
                             .addValue("schedule", l.schedule(), Types.VARCHAR)
                             .addValue("fefo", l.fefoOverrideReason(), Types.VARCHAR)
                             .addValue("fromItem", l.convertedFromItemId(), Types.OTHER)
-                            .addValue("fromName", l.convertedFromName(), Types.VARCHAR).addValue("now", now)
+                            .addValue("fromName", l.convertedFromName(), Types.VARCHAR)
+                            .addValue("offer", l.offerDiscount()).addValue("now", now)
                             .addValue("by", userId, Types.OTHER));
         }
         int no = 1;

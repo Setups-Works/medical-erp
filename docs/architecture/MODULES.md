@@ -20,7 +20,7 @@ Base-plan names are kept as **sub-domains** inside fewer, larger modules so begi
 | `sync` | device_registration, sync_batch, sync_conflict | — | `/api/v1/sync/*` | `OfflineInvoiceAccepted` | sales, inventory, catalog, party | 5 |
 | `catalog` | item (medicine), manufacturer, salt/composition, category, unit, hsn, barcode, rack_location, substitute | medicine, categories | `CatalogFacade.findItem` | `ItemChanged` | audit, tenancy, imports (the `items` import handler), taxation | 2 |
 | `party` | party (supplier/customer/retailer), party_gst, party_contact, credit_terms | suppliers, customers | `PartyFacade.creditStatus`; built: `/api/v1/gstin-verifications/{gstin}` | `PartyChanged` | tenancy, integrations | 2 |
-| `pricing` | price_list, price_list_item, scheme, discount_rule | pricing | `PricingEngine.price(lines)` | — | catalog, party | 3 |
+| `pricing` | price_list, price_list_item, scheme, discount_rule, offer, offer_target, offer_use | pricing | `PricingEngine.price(lines)`, `Offers`; SPI `CustomerSegments` (implemented by `crm`) | — | catalog, party | 3 |
 | `purchase` | purchase_order, purchase_invoice(+lines), grn, import_job, supplier_offer_list, supplier_offer | purchase | `PurchaseFacade` | `PurchasePosted` | catalog, party, pricing, taxation, inventory, files | 3 |
 | `inventory` | batch, batch_category, inventory_movement, stock_balance, stock_transfer, stock_adjustment, stock_count | inventory | `StockFacade.consume/receive/available` | `StockLow`, `BatchExpiring` | catalog, tenancy | 3 |
 | `sales` | sales_order, sales_invoice(+lines), held_bill, delivery | sales, billing | `SalesFacade` | `InvoicePosted`, `InvoiceCancelled` | catalog, party, pricing, taxation, inventory, compliance | 4 |
