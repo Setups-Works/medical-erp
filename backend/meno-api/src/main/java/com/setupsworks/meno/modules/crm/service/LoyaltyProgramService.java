@@ -41,8 +41,8 @@ public class LoyaltyProgramService {
 
     @Schema(name = "LoyaltyProgramRequest")
     public record Update(boolean enabled,
-            @NotNull @DecimalMin("0") @DecimalMax("10000") BigDecimal pointsPerHundred,
-            @NotNull @DecimalMin("0") @DecimalMax("10000") BigDecimal pointValue,
+            @NotNull @DecimalMin("0") @DecimalMax("10000") @Schema(type = "string") BigDecimal pointsPerHundred,
+            @NotNull @DecimalMin("0") @DecimalMax("10000") @Schema(type = "string") BigDecimal pointValue,
             @Min(0) @Max(1000000) int minRedeemPoints, long version) {
     }
 

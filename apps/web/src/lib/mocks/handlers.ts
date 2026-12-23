@@ -13916,6 +13916,11 @@ const posHandlers = [
     const bundles = "kit".includes(q) || q.includes("kit") ? [{ id: "00000000-0000-4000-8000-0000000000f1", code: "KIT1", name: "Fever care kit", barcodeMatch: false, sellable: kitParts.every((p) => (p.item.batches ?? []).length > 0), parts: kitParts }] : [];
     return HttpResponse.json({ items, bundles });
   })),
+  // POS-16 / POS-17 / MKT-05: the mock keeps no bill history and no salts, so these answer "nothing found".
+  http.get(`${API}/pos/items/:itemId/substitutes`, () => HttpResponse.json({ items: [], bundles: [] })),
+  http.get(`${API}/pos/customers/:partyId/last-bill`, () => HttpResponse.json({ lines: [] })),
+  http.get(`${API}/pos/customers/:partyId/last-rates`, () => HttpResponse.json({ items: [] })),
+
   http.post(`${API}/pos/quote`, withAuth(async ({ user, request }) => {
     if (!canBill(user)) return denied();
     const priced = posPrice((await request.json()) as PosMockBill);
@@ -15585,8 +15590,8 @@ export const builtHandlers = [
   http.get(`${API}/license/history`, () => HttpResponse.json({ items: [] })),
   http.get(`${API}/accounting/commission-vouchers`, () => HttpResponse.json({ items: mockCommissions, payees: [] })),
   http.post(`${API}/accounting/commission-vouchers`, async ({ request }) => {
-    const b = (await request.json()) as { id: string; agentName: string; from: string; to: string };
-    const made = { id: b.id, number: mockCommissions.length + 1, payeeName: b.agentName, from: b.from, to: b.to, commission: "50.00", tdsAmount: "0.00", status: "POSTED" };
+    const b = (await request.json()) as { id: string; agentName: string; from: string; to: string; side?: string };
+    const made = { id: b.id, side: b.side, number: mockCommissions.length + 1, payeeName: b.agentName, from: b.from, to: b.to, commission: "50.00", tdsAmount: "0.00", status: "POSTED" };
     mockCommissions.unshift(made);
     return HttpResponse.json(made);
   }),

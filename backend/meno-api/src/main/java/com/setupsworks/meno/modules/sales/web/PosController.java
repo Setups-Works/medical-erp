@@ -1,5 +1,11 @@
 package com.setupsworks.meno.modules.sales.web;
 
+import com.setupsworks.meno.modules.sales.service.PosBillService.WalkIn;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import com.setupsworks.meno.modules.sales.service.PosBillService.PosLastRates;
+import com.setupsworks.meno.modules.sales.service.PosBillService.PosLastBill;
+import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
 import java.util.UUID;
 
@@ -57,9 +63,13 @@ class PosController {
             @Size(max = 40) String reference) {
     }
 
+    record PosWalkInRequest(@Size(max = 10) String mobile, @Min(0) @Max(130) Integer age, @Size(max = 10) String gender,
+            @Size(max = 300) String address, boolean consent) {
+    }
+
     record PosBillRequest(UUID branchId, UUID partyId, @Size(max = 200) String customerName, UUID prescriptionId,
             @Size(max = 6) String billDiscountPct, @NotEmpty @Size(max = 100) List<@Valid PosLineRequest> lines,
-            @Size(max = 10) List<@Valid PosPaymentRequest> payments) {
+            @Size(max = 10) List<@Valid PosPaymentRequest> payments, @Valid PosWalkInRequest walkIn) {
 
         NewBill toBill() {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct,
@@ -67,7 +77,8 @@ class PosController {
                             l.discountPct(), l.fefoReason())).toList(),
                     payments == null ? List.of()
                             : payments.stream().map(p -> new NewPayment(p.tender(), p.amount(), p.reference()))
-                                    .toList());
+                                    .toList(),
+                    walkIn == null ? null : new WalkIn(walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(), walkIn.consent()));
         }
     }
 
@@ -85,6 +96,29 @@ class PosController {
     @GetMapping("/items")
     PosItems posItems(@RequestParam @Size(max = 100) String q, @RequestParam(required = false) UUID branchId) {
         return service.search(branchId, q);
+    }
+
+    @Operation(summary = "Medicines with the same salts, strength and form, in stock first")
+    @ApiResponse(responseCode = "200", description = "Up to 20 medicines")
+    @ApiResponse(responseCode = "404", description = "SALES_POS_ITEM_NOT_FOUND")
+    @GetMapping("/items/{itemId}/substitutes")
+    PosItems posSubstitutes(@PathVariable UUID itemId, @RequestParam(required = false) UUID branchId) {
+        return service.substitutes(branchId, itemId);
+    }
+
+    @Operation(summary = "A customer's last bill with today's stock, to bill it again")
+    @ApiResponse(responseCode = "200", description = "The lines; empty when the customer has no bill")
+    @ApiResponse(responseCode = "404", description = "SALES_POS_CUSTOMER_NOT_FOUND")
+    @GetMapping("/customers/{partyId}/last-bill")
+    PosLastBill posLastBill(@PathVariable UUID partyId, @RequestParam(required = false) UUID branchId) {
+        return service.lastBill(branchId, partyId);
+    }
+
+    @Operation(summary = "What a customer last paid for each medicine")
+    @ApiResponse(responseCode = "200", description = "One entry per medicine the customer has bought")
+    @GetMapping("/customers/{partyId}/last-rates")
+    PosLastRates posLastRates(@PathVariable UUID partyId, @RequestParam List<UUID> itemId) {
+        return service.lastRates(partyId, itemId);
     }
 
     @Operation(summary = "Price a bill without saving it")

@@ -1,5 +1,7 @@
 # Data model
 
+> `sales_invoice` also has `walkin_mobile`, `walkin_age`, `walkin_gender`, `walkin_address`, `walkin_consent_at` (POS-30, V202612271100): only on bills without a customer; a mobile needs consent.
+
 > Database: **PostgreSQL 17 only** (ADR-0013). Validation and no-hard-coding rules: [VALIDATION_AND_BUSINESS_RULES.md](../architecture/VALIDATION_AND_BUSINESS_RULES.md).
 
 > v1 draft (P0). Kamesh owns this file; update it in the same PR as every migration. Tables are grouped by module; a module only writes its own tables.
@@ -498,5 +500,6 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 - `agent` (tenant, RLS): `code` (unique per tenant), `name` (unique ignoring case and spaces), `mobile`, `email`, `pan`, `gstin` (characters 3 to 12 = `pan` when both), `commission_percent` numeric(5,2) 0 to 100, `is_active`, audit columns, `version`.
 - `customer_sales_setup` adds `agent_id` (FK `(tenant_id, agent_id)`), `agent_commission_percent`, `salesman_commission_percent` (each only with its person).
 - `commission_voucher` adds `agent_id` (only for payee type AGENT).
+- `commission_voucher.side` (DOC-03) is `SALES` or `PURCHASE` (agents only). A purchase-side amount is typed, not computed, and posts to Commission on Purchases.
 
 - Stock journal (IJX-02, V202612271000): `stock_journal(id, tenant_id, branch_id, fy_id, doc_no, doc_date, notes, status POSTED|REVERSED, idempotency_key, reversal and audit columns, version)` and `stock_journal_line(journal_id, side OUT|IN, line_no, item_id, batch_id, batch_no, expiry_date, mrp, unit_cost, qty)`, both tenant RLS. `inventory_movement.movement_type` gains `JOURNAL_OUT`, `JOURNAL_IN`.

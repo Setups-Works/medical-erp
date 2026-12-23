@@ -128,7 +128,7 @@ public class PosBillService {
     }
 
     public record PosOptions(List<PosOption> branches, List<PosOption> tenders, boolean looseSale, boolean fefoOverride,
-            String maxDiscountPct, String upiId) {
+            String maxDiscountPct, String upiId, List<PosOption> genders) {
     }
 
     public record PosBatch(UUID id, String batchNo, LocalDate expiryDate, String mrp, String rate, String onHandQty) {
@@ -157,8 +157,17 @@ public class PosBillService {
     public record NewPayment(String tender, String amount, String reference) {
     }
 
+    /** POS-30: optional details of a walk-in, stored on the bill. A mobile needs the person's consent. */
+    public record WalkIn(String mobile, Integer age, String gender, String address, boolean consent) {
+    }
+
     public record NewBill(UUID branchId, UUID partyId, String customerName, UUID prescriptionId,
+            String billDiscountPct, List<NewLine> lines, List<NewPayment> payments, WalkIn walkIn) {
+
+        public NewBill(UUID branchId, UUID partyId, String customerName, UUID prescriptionId,
             String billDiscountPct, List<NewLine> lines, List<NewPayment> payments) {
+            this(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, null);
+        }
     }
 
     public record PosLineView(UUID itemId, UUID batchId, String itemName, String packLabel, String manufacturerName,
@@ -189,7 +198,8 @@ public class PosBillService {
         List<PosOption> tenders = lookups.options("pos_tender").stream()
                 .map(o -> new PosOption(o.code(), o.label())).toList();
         return new PosOptions(usable, tenders, settings.flag("pricing.loose_sale"), permissions.has(FEFO_OVERRIDE),
-                String.valueOf(settings.number("pricing.max_discount_percent")), settings.text("invoice.upi_id"));
+                String.valueOf(settings.number("pricing.max_discount_percent")), settings.text("invoice.upi_id"),
+                lookups.options("gender").stream().map(o -> new PosOption(o.code(), o.label())).toList());
     }
 
     @Transactional(readOnly = true)
@@ -220,6 +230,74 @@ public class PosBillService {
         return new PosItems(found.stream().map(i -> posItem(i, batches, today)).toList(), bundles);
     }
 
+    // ------------------------------------------------------------------ counter lookups
+
+    public record PosLastLine(UUID itemId, String itemName, String qty, String looseQty, String discountPct, PosItem item) {
+    }
+
+    public record PosLastBill(String docNo, LocalDate docDate, List<PosLastLine> lines) {
+    }
+
+    public record PosLastRate(UUID itemId, String rate, String discountPct, String docNo, LocalDate docDate) {
+    }
+
+    public record PosLastRates(List<PosLastRate> items) {
+    }
+
+    /** POS-16: medicines with the same salts, strength and form, those with stock at this branch first. */
+    @Transactional(readOnly = true)
+    public PosItems substitutes(UUID branchId, UUID itemId) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        if (items.find(tenantId, List.of(itemId)).isEmpty()) {
+            throw new MenoException(HttpStatus.NOT_FOUND, "SALES_POS_ITEM_NOT_FOUND",
+                    "This medicine doesn't exist or is not active.");
+        }
+        List<PosItem> out = priced(tenantId, branch(tenantId, branchId), items.substitutes(tenantId, itemId, 20));
+        return new PosItems(out.stream().sorted(java.util.Comparator.comparing((PosItem i) -> i.batches().isEmpty())).toList(), List.of());
+    }
+
+    /** POS-17: the customer's last bill with today's stock of each line, so it can be billed again. */
+    @Transactional(readOnly = true)
+    public PosLastBill lastBill(UUID branchId, UUID partyId) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        customer(tenantId, partyId);
+        List<PosBillStore.Sold> lines = store.lastBill(tenantId, partyId);
+        if (lines.isEmpty()) {
+            return new PosLastBill(null, null, List.of());
+        }
+        Map<UUID, PosItem> now = priced(tenantId, branch(tenantId, branchId),
+                items.find(tenantId, lines.stream().map(PosBillStore.Sold::itemId).distinct().toList()))
+                .stream().collect(Collectors.toMap(PosItem::id, Function.identity()));
+        return new PosLastBill(lines.get(0).docNo(), lines.get(0).docDate(), lines.stream()
+                .map(l -> new PosLastLine(l.itemId(), l.itemName(), plain(l.qty()), plain(l.looseQty()), plain(l.discountPct()), now.get(l.itemId())))
+                .toList());
+    }
+
+    /** MKT-05: what this customer last paid for each of the medicines on the bill. */
+    @Transactional(readOnly = true)
+    public PosLastRates lastRates(UUID partyId, List<UUID> itemIds) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        customer(tenantId, partyId);
+        if (itemIds.isEmpty() || itemIds.size() > MAX_LINES) {
+            throw bad("SALES_POS_TOO_MANY_LINES", "itemId", "Ask about 1 to " + MAX_LINES + " medicines.");
+        }
+        return new PosLastRates(store.lastRates(tenantId, partyId, itemIds).stream()
+                .map(l -> new PosLastRate(l.itemId(), amount(l.rate()), plain(l.discountPct()), l.docNo(), l.docDate())).toList());
+    }
+
+    private List<PosItem> priced(UUID tenantId, UUID branchId, List<Item> found) {
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, List<Batch>> batches = stock.sellable(tenantId, branchId, found.stream().map(Item::id).toList(), lastBlockedDate())
+                .stream().collect(Collectors.groupingBy(Batch::itemId));
+        LocalDate today = today();
+        return found.stream().map(i -> posItem(i, batches, today)).toList();
+    }
+
     private PosItem posItem(Item i, Map<UUID, List<Batch>> batches, LocalDate today) {
         return new PosItem(i.id(), i.code(), i.name(), i.genericName(), i.composition(), i.manufacturerName(), i.packLabel(), plain(i.unitsPerPack()),
                 i.hsnCode(), i.schedule(),
@@ -247,7 +325,7 @@ public class PosBillService {
             List<Batch> batches = byItem.getOrDefault(l.itemId(), List.of());
             return batches.isEmpty() ? l : new NewLine(l.itemId(), batches.get(0).id(), l.qty(), l.looseQty(), l.discountPct(), l.fefoReason());
         }).toList();
-        return new NewBill(bill.branchId(), bill.partyId(), bill.customerName(), bill.prescriptionId(), bill.billDiscountPct(), lines, bill.payments());
+        return new NewBill(bill.branchId(), bill.partyId(), bill.customerName(), bill.prescriptionId(), bill.billDiscountPct(), lines, bill.payments(), bill.walkIn());
     }
 
     @Transactional(readOnly = true)
@@ -286,6 +364,7 @@ public class PosBillService {
         String customerName = customer != null ? customer.name()
                 : HeldBillRules.text(bill.customerName(), HeldBillRules.CUSTOMER_NAME_MAX,
                         "SALES_POS_CUSTOMER_NAME_INVALID", "customerName", "customer name");
+        WalkIn walkIn = walkIn(bill.walkIn(), customer);
         Priced priced = price(tenantId, branchId, bill, idempotencyKey);
         PosMaths.Totals t = priced.totals();
         prescriptions.enforce(branchId, priced.lines().stream().map(l -> l.item().id()).distinct().toList(),
@@ -326,7 +405,7 @@ public class PosBillService {
                     customer == null ? null : customer.id(), customerName, money.label(), bill.prescriptionId(),
                     t.gross(), t.itemDiscount().add(t.billDiscount()), t.billDiscount(), t.taxable(), t.cgst(),
                     t.sgst(), t.igst(), t.cess(), t.roundOff(), t.grandTotal(), money.tendered(), money.change(),
-                    idempotencyKey), lines, money.payments(), userId, clock.instant());
+                    idempotencyKey, walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address()), lines, money.payments(), userId, clock.instant());
         } catch (DuplicateKeyException e) {
             throw new MenoException(HttpStatus.CONFLICT, "COMMON_IDEMPOTENCY_IN_PROGRESS",
                     "This bill is already being saved. Try again in a moment.");
@@ -555,6 +634,36 @@ public class PosBillService {
         return usable.stream().map(BranchSummary::id).filter(id -> id.equals(wanted)).findFirst()
                 .orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND, "SALES_POS_BRANCH_NOT_FOUND",
                         "Choose one of the branches you work at.").setProperty("field", "branchId"));
+    }
+
+    private static final WalkIn NO_DETAILS = new WalkIn(null, null, null, null, false);
+
+    /** POS-30: trimmed and checked; blanks become null. A saved customer's details stay on their record, not the bill. */
+    private WalkIn walkIn(WalkIn wanted, CustomerRef customer) {
+        if (wanted == null || customer != null) {
+            return NO_DETAILS;
+        }
+        String mobile = blankToNull(wanted.mobile());
+        String gender = blankToNull(wanted.gender());
+        String address = HeldBillRules.text(wanted.address(), 300, "SALES_POS_WALKIN_INVALID", "walkIn.address", "address");
+        if (mobile != null && !mobile.matches("[6-9][0-9]{9}")) {
+            throw bad("SALES_POS_WALKIN_INVALID", "walkIn.mobile", "Enter a 10-digit mobile number.");
+        }
+        if (mobile != null && !wanted.consent()) {
+            throw bad("SALES_POS_WALKIN_CONSENT_REQUIRED", "walkIn.consent",
+                    "Ask the customer before saving their mobile number.");
+        }
+        if (wanted.age() != null && (wanted.age() < 0 || wanted.age() > 130)) {
+            throw bad("SALES_POS_WALKIN_INVALID", "walkIn.age", "Enter an age from 0 to 130.");
+        }
+        if (gender != null && lookups.options("gender").stream().noneMatch(o -> o.code().equals(gender))) {
+            throw bad("SALES_POS_WALKIN_INVALID", "walkIn.gender", "Choose a gender from the list.");
+        }
+        return new WalkIn(mobile, wanted.age(), gender, address, wanted.consent());
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.strip();
     }
 
     private CustomerRef customer(UUID tenantId, UUID partyId) {

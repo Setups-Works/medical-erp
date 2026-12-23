@@ -4,6 +4,7 @@ const HINTS = [
   ["F2", "Search"],
   ["F3", "Customer"],
   ["Alt N", "New customer"],
+  ["Alt R", "Repeat last bill"],
   ["F4", "Prescription"],
   ["F6", "Hold"],
   ["F7", "Recall"],

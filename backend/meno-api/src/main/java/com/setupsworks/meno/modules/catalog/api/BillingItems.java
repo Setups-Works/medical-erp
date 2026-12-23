@@ -18,6 +18,9 @@ public interface BillingItems {
 
     List<Item> find(UUID tenantId, Collection<UUID> itemIds);
 
+    /** Active medicines with the same salts, strength and dosage form as {@code itemId} (CAT-09), by name. */
+    List<Item> substitutes(UUID tenantId, UUID itemId, int limit);
+
     /** A component of a bundle: the medicine and how many of its packs go into one bundle (CAT-26). */
     record BundlePart(UUID itemId, BigDecimal qty) {
     }
