@@ -70,6 +70,26 @@ public class CategoryStore {
         return Boolean.TRUE.equals(taken);
     }
 
+    /** The group with this name at either level (ignoring case), an active and top-level one first. */
+    public Optional<Row> byName(UUID tenantId, String kind, String name) {
+        return jdbc.query(SELECT + " and c.kind = :kind and lower(c.name) = lower(:name)"
+                + " order by c.is_active desc, (c.parent_id is not null), c.id limit 1",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("kind", kind).addValue("name", name), ROW)
+                .stream().findFirst();
+    }
+
+    /** Adds a top-level group; empty when the name is already there (also when another save adds it at once). */
+    public Optional<UUID> insertIfNew(UUID tenantId, String kind, String name, UUID userId, Instant now) {
+        UUID id = Uuids.v7();
+        int rows = jdbc.update("""
+                insert into item_category (id, tenant_id, kind, name, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :kind, :name, :now, :userId, :now, :userId)
+                on conflict do nothing""",
+                new MapSqlParameterSource("id", id).addValue("tenantId", tenantId).addValue("kind", kind)
+                        .addValue("name", name).addValue("now", Timestamp.from(now)).addValue("userId", userId));
+        return rows == 1 ? Optional.of(id) : Optional.empty();
+    }
+
     public boolean hasActiveChildren(UUID tenantId, UUID id) {
         Boolean has = jdbc.queryForObject("""
                 select exists (select 1 from item_category where tenant_id = :tenantId and parent_id = :id

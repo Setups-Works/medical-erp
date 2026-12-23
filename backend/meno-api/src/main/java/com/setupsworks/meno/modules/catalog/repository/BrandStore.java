@@ -103,6 +103,17 @@ public class BrandStore {
                 (rs, n) -> new Maker(rs.getObject("id", UUID.class), rs.getString("name"), rs.getBoolean("is_active")));
     }
 
+    /** Adds the brand; empty when the name is already there (also when another save adds it at once). */
+    public Optional<UUID> insertIfNew(UUID tenantId, Values v, UUID userId, Instant now) {
+        UUID id = Uuids.v7();
+        int rows = jdbc.update("""
+                insert into brand (id, tenant_id, name, manufacturer_id, marketer_id, is_active, created_at, created_by,
+                                   updated_at, updated_by)
+                values (:id, :tenantId, :name, :manufacturerId, :marketerId, :active, :now, :userId, :now, :userId)
+                on conflict do nothing""", params(tenantId, id, v, userId, now));
+        return rows == 1 ? Optional.of(id) : Optional.empty();
+    }
+
     public UUID insert(UUID tenantId, Values v, UUID userId, Instant now) {
         UUID id = Uuids.v7();
         jdbc.update("""

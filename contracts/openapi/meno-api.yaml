@@ -21531,7 +21531,10 @@ paths:
         \ generateBarcode is true) and the audit entry. Only the name is required;\
         \ schedule, Rx, HSN and GST can wait for the pharmacist. The HSN's GST mapping\
         \ wins; only a non-pharma medicine without one may carry its own taxRateId.\
-        \ Needs catalog.item.manage."
+        \ Masters that don't exist yet are added with it: the manufacturer, marketer\
+        \ and brand by name, categoryName / therapeuticClassName / packUnitName when\
+        \ the matching id is not sent, and the salts and composition when referenceId\
+        \ is sent. Needs catalog.item.manage."
       operationId: createItem
       requestBody:
         content:
@@ -21554,7 +21557,8 @@ paths:
           description: "Field errors, CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID,\
             \ CATALOG_DEPARTMENT_UNKNOWN, CATALOG_NATURE_UNKNOWN, CATALOG_CATEGORY_NOT_FOUND,\
             \ CATALOG_CLASS_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND,\
-            \ TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID"
+            \ TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID, CATALOG_CATEGORY_INACTIVE,\
+            \ CATALOG_CLASS_INACTIVE, CATALOG_UNIT_INACTIVE, CATALOG_UNIT_NAME_INVALID"
         "403":
           content:
             application/json:
@@ -71581,6 +71585,11 @@ components:
         categoryId:
           type: string
           format: uuid
+        categoryName:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
         code:
           type: string
           maxLength: 30
@@ -71650,6 +71659,11 @@ components:
         packUnitId:
           type: string
           format: uuid
+        packUnitName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
         printName:
           type: string
           maxLength: 200
@@ -71685,6 +71699,11 @@ components:
         therapeuticClassId:
           type: string
           format: uuid
+        therapeuticClassName:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
         warrantyMonths:
           type: integer
           format: int32

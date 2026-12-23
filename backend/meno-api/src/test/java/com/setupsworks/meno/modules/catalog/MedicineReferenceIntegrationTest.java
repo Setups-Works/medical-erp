@@ -181,6 +181,49 @@ class MedicineReferenceIntegrationTest {
         assertThat(rows(a, "select source from item where name = 'By hand'")).containsExactly("MANUAL");
     }
 
+    @Test
+    void savingAddsTheMissingMastersOnceAndOnlyInItsOwnTenant() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "refmastA", "ref-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "refmastB", "ref-terms");
+        String body = """
+                {"name":"%s","brand":"Accel Plus","composition":"Aceclofenac (100mg) + Paracetamol (325mg)",
+                 "manufacturerName":"Demo Labs Ltd","marketedBy":"Demo Marketing","categoryName":"Pain relief",
+                 "therapeuticClassName":"Pain relief","packUnitName":"Refill pouch","referenceId":"%s"}""";
+        // The second medicine names the same masters: they are reused, not added again.
+        for (String name : List.of("Accel Plus Tablet", "Accel Plus Forte Tablet")) {
+            call(post("/api/v1/items").contentType(MediaType.APPLICATION_JSON).content(body.formatted(name, ID)), a)
+                    .andExpect(status().isCreated());
+        }
+
+        assertThat(rows(a, "select b.name || ':' || m.name || ':' || k.name from brand b join manufacturer m "
+                + "on m.id = b.manufacturer_id join manufacturer k on k.id = b.marketer_id where b.name = 'Accel Plus'"))
+                .containsExactly("Accel Plus:Demo Labs Ltd:Demo Marketing");
+        assertThat(rows(a, "select kind from item_category where name = 'Pain relief' order by kind"))
+                .containsExactly("CATEGORY", "THERAPEUTIC_CLASS");
+        assertThat(rows(a, "select code from unit where name = 'Refill pouch'")).containsExactly("REFILLPOUC");
+        assertThat(rows(a, "select name from salt where name in ('Aceclofenac', 'Paracetamol') order by name"))
+                .containsExactly("Aceclofenac", "Paracetamol");
+        assertThat(rows(a, "select id::text from composition")).hasSize(1);
+        assertThat(rows(a, "select id::text from item where category_id is not null and therapeutic_class_id is not null "
+                + "and pack_unit_id is not null")).hasSize(2);
+        assertThat(rows(a, "select summary from audit_log where action = 'CREATE' and entity_type = 'BRAND'"))
+                .containsExactly("Added brand Accel Plus");
+        assertThat(rows(b, "select name from brand where name = 'Accel Plus'")).isEmpty();
+        assertThat(rows(b, "select name from item_category where name = 'Pain relief'")).isEmpty();
+
+        // A refused medicine (same name and pack) leaves no new master behind.
+        call(post("/api/v1/items").contentType(MediaType.APPLICATION_JSON).content(
+                "{\"name\":\"Accel Plus Tablet\",\"brand\":\"Orphan\",\"categoryName\":\"Orphan\"}"), a)
+                .andExpect(status().isConflict());
+        assertThat(rows(a, "select name from item_category where name = 'Orphan'")).isEmpty();
+
+        // An inactive group is named, not silently used or added twice.
+        TenantContext.callAs(a.tenantId(), a.userId(),
+                () -> jdbc.update("update item_category set is_active = false where kind = 'CATEGORY' and name = 'Pain relief'"));
+        call(post("/api/v1/items").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Third\",\"categoryName\":\"pain RELIEF\"}"), a).andExpect(status().isBadRequest());
+    }
+
     private List<String> rows(SignedUp who, String sql) {
         return TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForList(sql, String.class));
     }

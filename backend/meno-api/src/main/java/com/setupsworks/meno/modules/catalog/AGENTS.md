@@ -410,3 +410,9 @@ Audit against `FEATURES.md`: INV-15 "Barcode label printing for loose / repacked
 ## Counter lookups (CAT-21, CAT-22)
 - `api.DrugReference`: US label facts by salt, through `drug_name_map` (Indian to US name). Information only: it never blocks a bill and the screen says the Indian label may differ.
 - `api.UnknownBarcode`: what the reference lists know about a code no item has; the counter links to `/masters/items/new?barcode=`.
+
+## Masters added with a medicine (Add medicine, CAT-16 / CAT-24, 23-12-2026, no DB change)
+- `ItemMastersService` finds or adds, inside the `POST /api/v1/items` transaction, what the medicine names: manufacturer, marketer (`marketedBy`), brand (linked to both), and `categoryName` / `therapeuticClassName` / `packUnitName` when the matching id is not sent. With a `referenceId` it also adds the salts, and the composition when every salt has a strength in a known unit (`CompositionText`; it never guesses one). Every added row is audited; existing rows are never changed; a refused medicine leaves nothing behind.
+- A named group or unit that exists but is inactive is refused: `CATALOG_CATEGORY_INACTIVE`, `CATALOG_CLASS_INACTIVE`, `CATALOG_UNIT_INACTIVE` (400). A unit name with no letter or digit: `CATALOG_UNIT_NAME_INVALID` (400).
+- Builder's choice: the reference has no category of its own, so the form fills Category from its therapeutic class; the user can change it before saving. HSN, GST, schedule and Rx are still never filled.
+- Medicines still don't point at a composition or brand row (text on the item). Edit medicine adds only the manufacturer.

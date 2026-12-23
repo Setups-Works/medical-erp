@@ -288,3 +288,5 @@ Single sign-on (PLT-33, PLT-34; `/admin/sso`, Hub BE #1740 / FE #1741): OIDC and
 Integrations (`/admin/integrations`, Hub BE #1746 / FE #1747): own GSP account for e-invoice and e-way bill; hospital admissions, ward indents, consolidated IP bill, payers and claims; e-prescriptions from clinic software and ABDM integrators (FHIR R4). Tested with fakes, not a real GSP, HMIS, EMR or ABDM. MENO is not ABDM certified.
 
 Online orders (`/orders/online`, `/shop/?k=`; Hub BE #1752 / FE #1753): order page with prescription upload, WhatsApp intake, marketplace / online-shop intake by API key with stock sent back, orders accepted as held bills. Tested with fakes, not a real marketplace or WhatsApp account. The customer "app" is a web page; a store app is Phase 6 mobile.
+
+**Add medicine creates its masters (`/masters/items/new`, CAT-16 / CAT-24, no DB change, 23-12-2026):** saving also adds the manufacturer, marketer, brand, category, therapeutic class and pack unit that are not in the masters yet, plus the salts and composition of a medicine filled from the reference, all in the medicine's transaction and audited. Tests written, not run yet.
