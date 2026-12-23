@@ -20,8 +20,8 @@ export function sampleBill(terms: string | undefined, fields: string[], copies: 
       pharmacistName: "Sample Pharmacist",
       pharmacistRegNo: "R-0001",
       lines: [
-        { id: "l1", lineNo: 1, itemName: "Sample tablet 10s", batchNo: "B001", expiryDate: "2027-06-30", qty: "10", freeQty: "0", mrp: "100.00", rate: "80.00", discount: "5.00", gstRate: "5", lineTotal: "795.00" },
-        { id: "l2", lineNo: 2, itemName: "Sample syrup 100 ml", batchNo: "B002", expiryDate: "2027-03-31", qty: "5", freeQty: "1", mrp: "60.00", rate: "50.00", discount: "0.00", gstRate: "12", lineTotal: "250.00" },
+        { id: "l1", lineNo: 1, itemName: "Sample tablet 10s", batchNo: "B001", expiryDate: "2027-06-30", qty: "10", freeQty: "0", mrp: "100.00", rate: "80.00", discount: "5.00", gstRate: "5", lineTotal: "795.00" }, // hardcode-ok: made-up preview bill, never saved or taxed
+        { id: "l2", lineNo: 2, itemName: "Sample syrup 100 ml", batchNo: "B002", expiryDate: "2027-03-31", qty: "5", freeQty: "1", mrp: "60.00", rate: "50.00", discount: "0.00", gstRate: "12", lineTotal: "250.00" }, // hardcode-ok: made-up preview bill, never saved or taxed
       ],
       totals: { gross: "1050.00", discount: "5.00", taxable: "1045.00", tax: "66.50", roundOff: "0.00", net: "1111.50" },
     },
@@ -30,8 +30,8 @@ export function sampleBill(terms: string | undefined, fields: string[], copies: 
     design: { docType: "SALES_INVOICE", fields, terms, copies, copyLabels, hasLogo: false, saved: false },
     upiUri: "upi://pay?pa=sample@bank&pn=Sample",
     taxSummary: [
-      { gstRate: "5", taxable: "795.00", cgst: "19.88", sgst: "19.88", igst: "0.00" },
-      { gstRate: "12", taxable: "250.00", cgst: "15.00", sgst: "15.00", igst: "0.00" },
+      { gstRate: "5", taxable: "795.00", cgst: "19.88", sgst: "19.88", igst: "0.00" }, // hardcode-ok: made-up preview bill, never saved or taxed
+      { gstRate: "12", taxable: "250.00", cgst: "15.00", sgst: "15.00", igst: "0.00" }, // hardcode-ok: made-up preview bill, never saved or taxed
     ],
     templates: [],
     suggestedTemplate: "A4",
