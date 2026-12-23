@@ -56,6 +56,20 @@ spring:
     detection-strategy: explicitly-annotated
 
 meno:
+  # AIA-03: the shared language model. No key or model = the assistant says it isn't available. The key is a secret (Key Vault / env).
+  ai:
+    url: ${MENO_AI_URL:https://api.groq.com/openai/v1/chat/completions}
+    api-key: ${MENO_AI_GROQ_API_KEY:}
+    model: ${MENO_AI_MODEL:}
+    timeout-seconds: ${MENO_AI_TIMEOUT_SECONDS:30}
+    max-tokens: ${MENO_AI_MAX_TOKENS:800}
+    retries: ${MENO_AI_RETRIES:1}
+  # AIA-10: limits and how long redacted conversations are kept. A plan feature can raise a person's daily questions (ai_plan_quota).
+  assistant:
+    default-daily-quota: ${MENO_ASSISTANT_DAILY_QUOTA:50}
+    tenant-per-minute: ${MENO_ASSISTANT_PER_MINUTE:10}
+    max-tool-rounds: ${MENO_AI_MAX_TOOL_ROUNDS:3}
+    retention-days: ${MENO_ASSISTANT_RETENTION_DAYS:90}
   # Data residency and exit (PLT-37). The regions the operator runs in come from the environment; indian-regions is the list of provider region ids that are in India.
   residency:
     provider: ${MENO_RESIDENCY_PROVIDER:}

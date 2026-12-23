@@ -1117,6 +1117,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/assistant/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings, notice and usage
+         * @description Needs assistant.settings.manage.
+         */
+        get: operations["getAssistantSettings"];
+        /**
+         * Accept the notice, switch on or off, set limits
+         * @description Needs assistant.settings.manage; If-Match = version once saved.
+         */
+        put: operations["saveAssistantSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/health": {
         parameters: {
             query?: never;
@@ -1600,6 +1624,90 @@ export interface paths {
          * @description Needs approval.request.decide. The reason is 3 to 200 characters. If-Match = version.
          */
         post: operations["rejectApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether it is on, questions left, suggestions and recent conversations
+         * @description Needs assistant.chat.use.
+         */
+        get: operations["getAssistantHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My conversation with its answers
+         * @description Needs assistant.chat.use.
+         */
+        get: operations["getAssistantConversation"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove my conversation from the list
+         * @description Needs assistant.chat.use.
+         */
+        delete: operations["hideAssistantConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/conversations/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question
+         * @description Needs assistant.chat.use and an Idempotency-Key. The conversation id is made by the client. Read-only.
+         */
+        post: operations["askAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/messages/{id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Thumbs up or down
+         * @description Needs assistant.chat.use.
+         */
+        put: operations["rateAssistantAnswer"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22203,6 +22311,106 @@ export interface components {
             /** Format: date */
             startsOn?: string;
             trial?: boolean;
+        };
+        AssistantAnswer: {
+            conversationId?: string;
+            link?: string;
+            message?: components["schemas"]["AssistantMessage"];
+        };
+        AssistantAskRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            text?: string;
+        };
+        AssistantCard: {
+            columns?: string[];
+            rows?: string[][];
+            title?: string;
+            tool?: string;
+        };
+        AssistantConversation: {
+            id?: string;
+            title?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssistantConversationDetail: {
+            conversation?: components["schemas"]["AssistantConversation"];
+            messages?: components["schemas"]["AssistantMessage"][];
+        };
+        AssistantHome: {
+            conversations?: components["schemas"]["AssistantConversation"][];
+            enabled?: boolean;
+            providerReady?: boolean;
+            /** Format: int32 */
+            questionsLeft?: number;
+            suggestions?: string[];
+        };
+        AssistantMessage: {
+            /** Format: date-time */
+            at?: string;
+            cards?: components["schemas"]["AssistantCard"][];
+            id?: string;
+            /** Format: int32 */
+            rating?: number;
+            role?: string;
+            text?: string;
+            toolsUsed?: string[];
+        };
+        AssistantRatingRequest: {
+            note?: string;
+            /** Format: int32 */
+            rating?: number;
+        };
+        AssistantSettings: {
+            /** Format: date-time */
+            consentAt?: string;
+            consentBy?: string;
+            /** Format: int32 */
+            dailyQuota?: number;
+            /** Format: int32 */
+            effectiveQuota?: number;
+            enabled?: boolean;
+            model?: string;
+            notice?: string;
+            noticeAccepted?: boolean;
+            noticeVersion?: string;
+            /** Format: int32 */
+            perMinute?: number;
+            /** Format: int32 */
+            planQuota?: number;
+            providerReady?: boolean;
+            sendPartyNames?: boolean;
+            usage?: components["schemas"]["AssistantUsage"];
+            /** Format: int64 */
+            version?: number;
+        };
+        AssistantSettingsRequest: {
+            acceptNoticeVersion?: string;
+            /** Format: int32 */
+            dailyQuota?: number;
+            enabled?: boolean;
+            sendPartyNames?: boolean;
+        };
+        AssistantUsage: {
+            byUser?: components["schemas"]["AssistantUserUsage"][];
+            /** Format: int64 */
+            questionsThisMonth?: number;
+            /** Format: int64 */
+            questionsToday?: number;
+            /** Format: int64 */
+            tokensIn?: number;
+            /** Format: int64 */
+            tokensOut?: number;
+        };
+        AssistantUserUsage: {
+            name?: string;
+            /** Format: int64 */
+            questions?: number;
+            /** Format: int64 */
+            tokensIn?: number;
+            /** Format: int64 */
+            tokensOut?: number;
         };
         Attached: {
             file?: components["schemas"]["StoredFileInfo"];
@@ -44654,6 +44862,52 @@ export interface operations {
             };
         };
     };
+    getAssistantSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSettings"];
+                };
+            };
+        };
+    };
+    saveAssistantSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSettings"];
+                };
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -45825,12 +46079,126 @@ export interface operations {
             };
         };
     };
+    getAssistantHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantHome"];
+                };
+            };
+        };
+    };
+    getAssistantConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversationDetail"];
+                };
+            };
+        };
+    };
+    hideAssistantConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    askAssistant: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantAskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+        };
+    };
+    rateAssistantAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRatingRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listAuditEvents: {
         parameters: {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -45879,7 +46247,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT";
                 entityId?: string;
                 from?: string;
                 to?: string;

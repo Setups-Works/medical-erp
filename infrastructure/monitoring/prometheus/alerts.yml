@@ -26,6 +26,22 @@ groups:
         for: 10m
         labels: {severity: warning}
         annotations: {summary: "JVM heap above 90% for 10 minutes"}
+      # AI assistant (AIA-11). The token budget is a starting point: set it from the provider plan.
+      - alert: AssistantProviderErrors
+        expr: sum(rate(meno_assistant_questions_total{outcome="failed"}[10m])) / clamp_min(sum(rate(meno_assistant_questions_total[10m])), 0.001) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "More than 5% of assistant questions failed for 10 minutes"}
+      - alert: AssistantSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(meno_assistant_latency_seconds_bucket[10m]))) > 15
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Assistant p95 answer time above 15 s for 10 minutes"}
+      - alert: AssistantDailyTokens
+        expr: sum(increase(meno_assistant_tokens_total[24h])) > 5000000
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "Assistant used more than 5 million tokens in 24 hours"}
   # Abuse signals (SEC-10). Rates are per second summed over all instances; thresholds are starting points to tune
   # after a week of real traffic (docs/runbooks/api-edge-protection.md).
   - name: meno-abuse

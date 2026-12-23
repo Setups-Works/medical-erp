@@ -140,6 +140,7 @@ public enum AuditEntity {
     DOSE_PLAN("Dose reminder"),
     DOSE_SETTING("Dose reminder settings"),
     CUSTOMER_TICKET("Customer support ticket"),
+    ASSISTANT_SETTING("Assistant settings"),
     FOLLOW_UP("Follow-up"),
     WHATSAPP_CAMPAIGN("WhatsApp campaign"),
     COMPLAINT("Complaint"),
