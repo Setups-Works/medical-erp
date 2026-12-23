@@ -14529,6 +14529,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/sales-performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customers, salesmen, medicines or suppliers in a period against the period just before it
+         * @description view = CUSTOMER (needs reporting.salesregister.view), SALESMAN (reporting.salesman.view), PRODUCT (reporting.sales.view) or VENDOR (reporting.purchase.view); else 400 REPORTING_PERFORMANCE_VIEW_INVALID. from / to default to the last 90 days (configuration); status = NEW, GROWING, STEADY, DECLINING or DORMANT. DECLINING and DORMANT list the biggest fall first, everything else the biggest amount first. Posted documents with GST, before returns. Money is a decimal string.
+         */
+        get: operations["getSalesPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales-performance/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the sales performance as a CSV file
+         * @description The same filters as the list. Needs the export permission of the view: reporting.salesregister.export, reporting.salesman.export, reporting.sales.export or reporting.purchase.export; audited.
+         */
+        get: operations["exportSalesPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/sales/batches": {
         parameters: {
             query?: never;
@@ -34294,6 +34334,60 @@ export interface components {
             subtotal?: string;
             /** Format: int64 */
             version?: number;
+        };
+        SalesPerformance: {
+            cutShort?: boolean;
+            /** Format: int32 */
+            declinePct?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: int32 */
+            growthPct?: number;
+            items?: components["schemas"]["SalesPerformanceRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: date */
+            previousFrom?: string;
+            /** Format: date */
+            previousTo?: string;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["SalesPerformanceSummary"];
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            view?: string;
+        };
+        SalesPerformanceRow: {
+            amount?: string;
+            averageDocument?: string;
+            changeAmount?: string;
+            changePct?: string;
+            code?: string;
+            /** Format: int64 */
+            documents?: number;
+            id?: string;
+            name?: string;
+            previousAmount?: string;
+            sharePct?: string;
+            status?: string;
+        };
+        SalesPerformanceSummary: {
+            /** Format: int64 */
+            active?: number;
+            amount?: string;
+            byStatus?: {
+                [key: string]: number;
+            };
+            changePct?: string;
+            previousAmount?: string;
+            /** Format: int32 */
+            topCount?: number;
+            topShare?: string;
+            unassignedAmount?: string;
         };
         SalesPrintCopy: {
             /** Format: int32 */
@@ -72103,6 +72197,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getSalesPerformance: {
+        parameters: {
+            query: {
+                view: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesPerformance"];
+                };
+            };
+        };
+    };
+    exportSalesPerformance: {
+        parameters: {
+            query: {
+                view: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
             };
         };
     };
