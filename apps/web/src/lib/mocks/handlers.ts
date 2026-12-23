@@ -15520,6 +15520,14 @@ export const builtHandlers = [
     return HttpResponse.json({ ticket: mockTickets[0], messages: [] });
   }),
   http.get(`${API}/platform/support/tickets`, () => HttpResponse.json({ items: mockTickets })),
+  http.get(`${API}/sales/delivery`, () =>
+    HttpResponse.json({
+      branches: [{ id: "b-1", name: "Main" }],
+      riders: [{ id: "r-1", name: "Sample Rider", phone: "9876543210", active: true, cashHeld: "250.00" }],
+      orders: [{ id: "o-1", number: 1, customerName: "Sample Customer", phone: "9876543211", address: "1 Sample Road", amount: "250.00", cashOnDelivery: true, status: "OUT", riderId: "r-1", riderName: "Sample Rider" }],
+    }),
+  ),
+  http.post(`${API}/sales/delivery/orders/:id/status`, () => new HttpResponse(null, { status: 204 })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

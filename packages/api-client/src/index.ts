@@ -983,3 +983,5 @@ export type DeletionRequest = S["DeletionRequest"];
 export type TrustCentre = S["TrustCentre"];
 export type SupportTicket = S["SupportTicket"];
 export type SupportThread = S["SupportThread"];
+export type DeliveryOrder = S["DeliveryOrder"];
+export type DeliveryRider = S["DeliveryRider"];

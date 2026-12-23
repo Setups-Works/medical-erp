@@ -39,7 +39,7 @@ public enum AuditEntity {
     BULK_UPDATE_JOB("Bulk update"),
     SUPPLIER("Supplier"),
     PURCHASE_INBOX("Purchase inbox"),
-    CUSTOMER("Customer"), RETENTION_POLICY("Retention period"), DATA_DELETION_REQUEST("Deletion request"),
+    CUSTOMER("Customer"), DELIVERY_ORDER("Home delivery"), RETENTION_POLICY("Retention period"), DATA_DELETION_REQUEST("Deletion request"),
     PARTY_REGISTRATION("Party registration link"),
     CUSTOMER_GROUP("Customer group"),
     CUSTOMER_CREDIT("Customer credit"),
