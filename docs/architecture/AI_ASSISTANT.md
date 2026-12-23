@@ -1,6 +1,9 @@
 # AI assistant (AIA, P7)
 
-> Status: **planned for P7 (last phase)**. Decision record: [ADR-0017](../decisions/0017-ai-assistant-shared-llm.md) (Proposed). Source: the "Multi-Tenant Store AI Assistant" blueprint (Spring Boot, PostgreSQL, Groq), adapted here to MENO's existing tenancy, modules and rules. Features AIA-01 … AIA-12 in [FEATURES.md](../product/FEATURES.md) §22.7; owners in [OWNERSHIP_MATRIX.md](../team/OWNERSHIP_MATRIX.md).
+> Status: **built** (24-12-2026), except AIA-12 (documents). Ships off: the owner accepts the notice and switches it on, and the server needs a provider key and model.
+>
+> As built, different from the plan below: the branch is sent in the request body and checked against the person's branches; question rows are in `ai_question_log` (usage and quotas come from it, there is no `ai_usage_daily`); daily quotas come from `meno.assistant.default-daily-quota` or a plan feature in `ai_plan_quota`; the settings are in `ai_setting` with the notice in `ai_notice`; sales totals need `reporting.salesregister.view` and top items `reporting.sales.view`.
+> Original plan status: planned for P7. Decision record: [ADR-0017](../decisions/0017-ai-assistant-shared-llm.md) (Proposed). Source: the "Multi-Tenant Store AI Assistant" blueprint (Spring Boot, PostgreSQL, Groq), adapted here to MENO's existing tenancy, modules and rules. Features AIA-01 … AIA-12 in [FEATURES.md](../product/FEATURES.md) §22.7; owners in [OWNERSHIP_MATRIX.md](../team/OWNERSHIP_MATRIX.md).
 
 ## 1. What it is, in one paragraph
 

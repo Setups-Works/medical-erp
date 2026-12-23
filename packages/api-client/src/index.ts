@@ -1146,3 +1146,10 @@ export type IntelligenceCustomer = S["IntelligenceCustomer"];
 export type IntelligenceMedicine = S["IntelligenceMedicine"];
 export type IntelligenceRefill = S["IntelligenceRefill"];
 export type IntelligenceRulesUsed = S["IntelligenceRulesUsed"];
+// AI assistant (AIA)
+export type AssistantHome = S["AssistantHome"];
+export type AssistantAnswer = S["AssistantAnswer"];
+export type AssistantMessage = S["AssistantMessage"];
+export type AssistantCard = S["AssistantCard"];
+export type AssistantConversationDetail = S["AssistantConversationDetail"];
+export type AssistantSettings = S["AssistantSettings"];
