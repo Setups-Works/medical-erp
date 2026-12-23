@@ -12,8 +12,8 @@ public class DashboardConfigStore {
     public record WidgetRow(String code, String group, String label, String kind, String permission, String route) {
     }
 
-    /** {@code permission} is null on the fallback row. */
-    public record LandingRow(String permission, String route) {
+    /** {@code permission} is null on the fallback row; {@code edition} is null when every edition has the page. */
+    public record LandingRow(String permission, String route, String edition) {
     }
 
     private final JdbcTemplate jdbc;
@@ -30,7 +30,7 @@ public class DashboardConfigStore {
     }
 
     public List<LandingRow> landing() {
-        return jdbc.query("select permission_code, route from dashboard_landing order by sort_order",
-                (rs, i) -> new LandingRow(rs.getString(1), rs.getString(2)));
+        return jdbc.query("select permission_code, route, edition from dashboard_landing order by sort_order",
+                (rs, i) -> new LandingRow(rs.getString(1), rs.getString(2), rs.getString(3)));
     }
 }

@@ -53,9 +53,11 @@ public class CompanyProfileService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final EditionService editions;
 
     CompanyProfileService(TenantRepository tenants, CompanyRepository companies, LookupLists lookups,
-            TenantFacade tenantFacade, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            TenantFacade tenantFacade, PermissionChecker permissions, AuditRecorder audit, Clock clock,
+            EditionService editions) {
         this.tenants = tenants;
         this.companies = companies;
         this.lookups = lookups;
@@ -63,6 +65,7 @@ public class CompanyProfileService {
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
+        this.editions = editions;
     }
 
     public record ProfileChoice(String code, String label) {
@@ -125,6 +128,14 @@ public class CompanyProfileService {
         Map<String, Object> tAfter = tenantValues(in.businessName(), b);
         if (diff(tBefore, tAfter)) {
             // Only touch the row when something changed: a no-op save keeps the version and writes no audit entry.
+            if (!java.util.Objects.equals(tenant.getBusinessType(), b.businessType())) {
+                // A retailer who becomes a distributor (or the reverse) gets the menus of the new type.
+                String edition = editions.forBusinessType(b.businessType());
+                tBefore.put("edition", firm.getEdition());
+                tAfter.put("edition", edition);
+                firm.setEdition(edition);
+                firm.touched(by, now);
+            }
             tenant.rename(in.businessName(), now);
             tenant.updateBusinessProfile(b, now);
             tenants.saveAndFlush(tenant);

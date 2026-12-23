@@ -16,7 +16,9 @@ export const useFirmOptions = (enabled = true) => useQuery({ queryKey: keys.firm
 function useFirmInvalidation() {
   const qc = useQueryClient();
   // Branch pages show the firm's name and count, so they refresh too.
-  return () => Promise.all([qc.invalidateQueries({ queryKey: keys.firms.all }), qc.invalidateQueries({ queryKey: keys.branches.all })]);
+  // The edition decides the menus and the landing page.
+  return () =>
+    Promise.all([keys.firms.all, keys.branches.all, keys.myEdition, keys.homeDashboard].map((queryKey) => qc.invalidateQueries({ queryKey })));
 }
 
 export function useCreateFirm() {

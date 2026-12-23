@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Dialog, DialogContent, Icon, Input, Kbd } from "@meno/ui";
-import { NAV_ITEMS } from "@/config/nav.generated";
+import { useNavItems } from "@/features/edition/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { commandPaletteStore, useCommandPalette } from "@/stores/commandPalette";
 import { useRecordSearch } from "../queries";
@@ -26,11 +26,12 @@ export function CommandPalette() {
 function PaletteBody() {
   const router = useRouter();
   const permissions = usePermissions();
+  const items = useNavItems();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   const records = useRecordSearch(query, permissions.has);
-  const pages = useMemo(() => matchPages(NAV_ITEMS, permissions.has, query), [permissions, query]);
+  const pages = useMemo(() => matchPages(items, permissions.has, query), [items, permissions, query]);
   const hits: SearchHit[] = useMemo(() => {
     const all = [...pages, ...(query.trim().length >= MIN_QUERY ? (records.data ?? []) : [])];
     return KIND_ORDER.flatMap((k) => all.filter((h) => h.kind === k.kind));

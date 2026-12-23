@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { canOpen, goToKeys, locate } from "@/config/nav";
 import { ALL_SHORTCUTS, combosOf, isSequence, matchesCombo, shortcutById } from "@/config/shortcuts";
+import { useNavItems } from "@/features/edition/queries";
 import { usePermissions } from "./usePermissions";
 
 const WINDOW_MS = 1000; // "press G, then the key, within 1 second" (KEYBOARD_SHORTCUTS.md)
@@ -50,9 +51,10 @@ export function useGoToShortcuts() {
   // A ref, so a new permission set doesn't re-bind the listener and lose a pressed G.
   const has = useRef(permissions.has);
   has.current = permissions.has;
+  const items = useNavItems();
 
   useEffect(() => {
-    const keys = goToKeys();
+    const keys = goToKeys(items);
     const create = new Map(ALL_SHORTCUTS.filter((s) => s.group === "create").map((s) => [s.keys.slice(2).toLowerCase(), s]));
     let armed: "g" | "n" | null = null;
     let armedAt = 0;
@@ -107,5 +109,5 @@ export function useGoToShortcuts() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
+  }, [router, items]);
 }

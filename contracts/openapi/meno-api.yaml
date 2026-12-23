@@ -22917,6 +22917,21 @@ paths:
       summary: "Order a basket, one purchase order per distributor"
       tags:
       - Distributor marketplace
+  /api/v1/me/edition:
+    get:
+      description: "From the business's active firms; before the first firm exists,\
+        \ from its business type."
+      operationId: getMyEdition
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyEdition"
+          description: "RETAIL, WHOLESALE or BOTH, with its label"
+      summary: "Whether my business is retail, wholesale or both"
+      tags:
+      - Firms
   /api/v1/me/language:
     get:
       operationId: getMyLanguage
@@ -73514,6 +73529,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MyAlertChannels"
+    MyEdition:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     MyLanguage:
       type: object
       description: "language: the one in force. own: the person's own choice, absent\

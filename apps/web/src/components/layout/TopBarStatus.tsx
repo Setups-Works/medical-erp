@@ -2,15 +2,12 @@
 
 import Link from "next/link";
 import { Icon } from "@meno/ui";
-import { useFirms } from "@/features/firms/queries";
+import { useMyEdition } from "@/features/edition/queries";
 import { useUnreadCount } from "@/features/notifications/queries";
-import { usePermissions } from "@/hooks/usePermissions";
 
-/** Right side of the tenant top bar: the main firm's edition and the notification bell with its unread dot. */
+/** Right side of the tenant top bar: what the business sells as and the notification bell with its unread dot. */
 export function TopBarStatus() {
-  const firms = useFirms(usePermissions().has("tenancy.firm.view"));
-  const items = firms.data?.items ?? [];
-  const edition = (items.find((f) => f.primary) ?? items[0])?.editionLabel;
+  const edition = useMyEdition().data?.label;
   const unread = useUnreadCount().data?.count ?? 0;
   return (
     <>
