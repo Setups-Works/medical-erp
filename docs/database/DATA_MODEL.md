@@ -526,7 +526,7 @@ All tenant tables with RLS. `gst_filing_status` (company, period, return: filed 
 
 Also: `salesman` gains `unique (id, tenant_id)`; permissions `sales.target.view`, `sales.target.manage` (OWNER, BRANCH_MANAGER).
 
-`payment_gateway_connection` (V202612300400): one payment provider per business, secret sealed, last test result.
+`payment_gateway_connection` (V202612300600): one payment provider per business, secret sealed, last test result.
 
 ## Sub-stockists (WHS-18, `V202612300400`, owned by `sales`)
 
