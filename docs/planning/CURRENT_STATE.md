@@ -272,3 +272,5 @@ Dose reminders (NTF-06, `/crm/reminders?type=dose`, Hub BE #1722 / FE #1725): op
 Support tickets (CRM-07, `/crm/tickets`, Hub BE #1726 / FE #1727): customer issues with priority deadlines, assignee, history and resolution.
 
 AI assistant (AIA-01..11 except AIA-12; `/assistant` Hub BE #1732 / FE #1733, `/admin/assistant` BE #1730 / FE #1731): read-only questions with redaction, tool permissions, figure guard, quotas, audit and metrics; off until the owner accepts the notice and a provider key is set.
+
+Assistant documents (AIA-12; `/admin/assistant/documents`, Hub BE #1734 / FE #1735): upload SOPs and terms (PDF or text), redacted and searchable by meaning (with an embedding provider) or by words; off until the owner switches it on.

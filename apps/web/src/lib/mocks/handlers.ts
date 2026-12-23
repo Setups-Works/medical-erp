@@ -6926,7 +6926,35 @@ const customerTicketHandlers = [
 let aiSettings = { enabled: false, noticeVersion: "2026-12", notice: "The assistant answers questions about your own shop. Personal details are removed before anything is sent.", noticeAccepted: false, consentAt: undefined as string | undefined, consentBy: undefined as string | undefined, sendPartyNames: false, dailyQuota: undefined as number | undefined, planQuota: 50, effectiveQuota: 50, perMinute: 10, providerReady: true, model: "mock", version: undefined as number | undefined };
 const aiChats = new Map<string, { id: string; role: string; text: string; cards: unknown[]; toolsUsed: string[]; rating?: number; at: string }[]>();
 const aiCard = { tool: "get_sales_summary", title: "Sales today", columns: ["Period", "Bills", "Total"], rows: [["Total", "3", "224.00"]] };
+let aiDocSearch = false;
+let aiDocs: { id: string; title: string; fileName: string; pages: number; pieces: number; meaningSearch: boolean; addedBy: string; addedAt: string; version: number }[] = [];
+const aiLibrary = () => ({ assistantEnabled: aiSettings.enabled, searchEnabled: aiDocSearch && aiSettings.enabled, meaningSearchReady: false, maxBytes: 1_000_000, maxDocuments: 50, items: aiDocs });
 const assistantHandlers = [
+  http.get(`${API}/admin/assistant/documents`, withAuth(({ user }) => (permissionsOf(user).includes("assistant.documents.manage") ? HttpResponse.json(aiLibrary()) : denied()))),
+  http.put(`${API}/admin/assistant/documents/search-setting`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("assistant.settings.manage")) return denied();
+    aiDocSearch = ((await request.json()) as { enabled: boolean }).enabled;
+    return HttpResponse.json(aiLibrary());
+  })),
+  http.get(`${API}/admin/assistant/documents/search`, withAuth(({ request }) => {
+    const q = (new URL(request.url).searchParams.get("query") ?? "").toLowerCase();
+    return HttpResponse.json(aiDocs.filter((d) => d.title.toLowerCase().split(" ").some((w) => q.includes(w))).map((d) => ({ documentId: d.id, title: d.title, page: 1, snippet: "Returns are accepted within 30 days." })));
+  })),
+  http.post(`${API}/admin/assistant/documents`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("assistant.documents.manage")) return denied();
+    const form = await request.formData();
+    const file = form.get("file") as File;
+    if (aiDocs.some((d) => d.fileName === file.name)) return HttpResponse.json({ code: "ASSISTANT_DOCUMENT_DUPLICATE", detail: "This file has already been added." }, { status: 409 });
+    const added = { id: crypto.randomUUID(), title: String(form.get("title") || file.name.replace(/\.[a-z]+$/i, "")), fileName: file.name, pages: 1, pieces: 1, meaningSearch: false, addedBy: "Test Owner", addedAt: new Date().toISOString(), version: 0 };
+    aiDocs = [added, ...aiDocs];
+    return HttpResponse.json(added, { status: 201 });
+  })),
+  http.put(`${API}/admin/assistant/documents/:id`, withAuth(async ({ params, request }) => {
+    const { title } = (await request.json()) as { title: string };
+    aiDocs = aiDocs.map((d) => (d.id === params.id ? { ...d, title, version: d.version + 1 } : d));
+    return HttpResponse.json(aiDocs.find((d) => d.id === params.id));
+  })),
+  http.delete(`${API}/admin/assistant/documents/:id`, withAuth(({ params }) => { aiDocs = aiDocs.filter((d) => d.id !== params.id); return new HttpResponse(null, { status: 204 }); })),
   http.get(`${API}/admin/assistant/settings`, withAuth(({ user }) => (permissionsOf(user).includes("assistant.settings.manage") ? HttpResponse.json({ ...aiSettings, usage: { questionsToday: 2, questionsThisMonth: 5, tokensIn: 900, tokensOut: 300, byUser: [{ name: "Test Owner", questions: 5, tokensIn: 900, tokensOut: 300 }] } }) : denied()))),
   http.put(`${API}/admin/assistant/settings`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("assistant.settings.manage")) return denied();

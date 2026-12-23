@@ -58,6 +58,11 @@ spring:
 meno:
   # AIA-03: the shared language model. No key or model = the assistant says it isn't available. The key is a secret (Key Vault / env).
   ai:
+    # AIA-12: any OpenAI-compatible embeddings endpoint. Empty = documents are searched by words only.
+    embedding:
+      url: ${MENO_AI_EMBEDDING_URL:}
+      api-key: ${MENO_AI_EMBEDDING_API_KEY:}
+      model: ${MENO_AI_EMBEDDING_MODEL:}
     url: ${MENO_AI_URL:https://api.groq.com/openai/v1/chat/completions}
     api-key: ${MENO_AI_GROQ_API_KEY:}
     model: ${MENO_AI_MODEL:}

@@ -29,4 +29,14 @@ interface AssistantTool {
     Map<String, Object> parameters();
 
     Card run(UUID tenantId, UUID branchId, Map<String, Object> arguments);
+
+    /** Whether the business has what the tool needs switched on. */
+    default boolean offered(UUID tenantId) {
+        return true;
+    }
+
+    /** False for a tool that calls a provider and opens its own short transactions. */
+    default boolean transactional() {
+        return true;
+    }
 }

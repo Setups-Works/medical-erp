@@ -2567,6 +2567,123 @@ paths:
       summary: "Filter lists: the tenant's people and the areas of the product"
       tags:
       - Activity
+  /api/v1/admin/assistant/documents:
+    get:
+      operationId: library
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantDocuments"
+          description: OK
+      tags:
+      - assistant-documents-controller
+    post:
+      operationId: add
+      parameters:
+      - in: query
+        name: title
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantDocument"
+          description: Created
+      tags:
+      - assistant-documents-controller
+  /api/v1/admin/assistant/documents/search:
+    get:
+      operationId: search_1
+      parameters:
+      - in: query
+        name: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssistantDocumentHit"
+          description: OK
+      tags:
+      - assistant-documents-controller
+  /api/v1/admin/assistant/documents/search-setting:
+    put:
+      operationId: setSearch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantDocumentSearchSwitch"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantDocuments"
+          description: OK
+      tags:
+      - assistant-documents-controller
+  /api/v1/admin/assistant/documents/{id}:
+    delete:
+      operationId: remove
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - assistant-documents-controller
+    put:
+      operationId: rename
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantDocumentTitle"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantDocument"
+          description: OK
+      tags:
+      - assistant-documents-controller
   /api/v1/admin/assistant/settings:
     get:
       description: Needs assistant.settings.manage.
@@ -3951,6 +4068,7 @@ paths:
           - DOSE_SETTING
           - CUSTOMER_TICKET
           - ASSISTANT_SETTING
+          - ASSISTANT_DOCUMENT
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -4283,6 +4401,7 @@ paths:
           - DOSE_SETTING
           - CUSTOMER_TICKET
           - ASSISTANT_SETTING
+          - ASSISTANT_DOCUMENT
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -51457,6 +51576,82 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AssistantMessage"
+    AssistantDocument:
+      type: object
+      properties:
+        addedAt:
+          type: string
+          format: date-time
+        addedBy:
+          type: string
+        fileName:
+          type: string
+        id:
+          type: string
+        meaningSearch:
+          type: boolean
+        pages:
+          type: integer
+          format: int32
+        pieces:
+          type: integer
+          format: int32
+        title:
+          type: string
+        version:
+          type: integer
+          format: int64
+    AssistantDocumentHit:
+      type: object
+      properties:
+        documentId:
+          type: string
+        page:
+          type: integer
+          format: int32
+        snippet:
+          type: string
+        title:
+          type: string
+    AssistantDocumentSearchSwitch:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    AssistantDocumentTitle:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 120
+          minLength: 0
+        version:
+          type: integer
+          format: int64
+      required:
+      - title
+      - version
+    AssistantDocuments:
+      type: object
+      properties:
+        assistantEnabled:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantDocument"
+        maxBytes:
+          type: integer
+          format: int64
+        maxDocuments:
+          type: integer
+          format: int32
+        meaningSearchReady:
+          type: boolean
+        searchEnabled:
+          type: boolean
     AssistantHome:
       type: object
       properties:

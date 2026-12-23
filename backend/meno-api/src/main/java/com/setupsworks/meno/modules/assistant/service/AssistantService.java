@@ -338,7 +338,7 @@ public class AssistantService {
 
     /** The tool loop. Returns the model's words; the cards and tools used are collected. */
     private String converse(UUID tenantId, UUID branch, String question, List<MessageView> history, List<String> names, List<AssistantTool.Card> cards, List<String> used, int[] tokens) {
-        List<AssistantTool> offered = tools.values().stream().filter(t -> permissions.has(t.permission())).sorted(java.util.Comparator.comparing(AssistantTool::name)).toList();
+        List<AssistantTool> offered = tools.values().stream().filter(t -> permissions.has(t.permission()) && Boolean.TRUE.equals(readTx.execute(s -> t.offered(tenantId)))).sorted(java.util.Comparator.comparing(AssistantTool::name)).toList();
         List<LlmClient.Message> messages = new ArrayList<>();
         messages.add(LlmClient.Message.of("system", "You are the assistant of a pharmacy business system. Today is " + ToolArguments.today(clock) + " (India). "
                 + "Answer only from the results of the tools given to you; never invent or calculate figures. You can only read: if asked to change anything, say you can't and name the screen. "
@@ -368,7 +368,7 @@ public class AssistantService {
         }
         try {
             Map<String, Object> arguments = json.readValue(call.arguments() == null || call.arguments().isBlank() ? "{}" : call.arguments(), ARGUMENTS);
-            AssistantTool.Card card = readTx.execute(s -> tool.run(tenantId, branch, arguments));
+            AssistantTool.Card card = tool.transactional() ? readTx.execute(s -> tool.run(tenantId, branch, arguments)) : tool.run(tenantId, branch, arguments);
             AssistantTool.Card safe = new AssistantTool.Card(card.tool(), Redactor.redact(card.title(), names), card.columns(),
                     card.rows().stream().map(r -> r.stream().map(v -> Redactor.redact(v, names)).toList()).toList());
             cards.add(safe);
