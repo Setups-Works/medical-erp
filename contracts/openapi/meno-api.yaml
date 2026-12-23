@@ -31359,6 +31359,82 @@ paths:
       summary: The accessibility statement
       tags:
       - Accessibility statement
+  /api/v1/public/delivery/riders/{token}:
+    delete:
+      operationId: stopRiderSharing
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      security: []
+      tags:
+      - Order tracking
+    get:
+      operationId: getRiderSharing
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiderSharing"
+          description: OK
+      security: []
+      tags:
+      - Order tracking
+    post:
+      operationId: shareRiderPosition
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiderPosition"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiderSharing"
+          description: OK
+      security: []
+      tags:
+      - Order tracking
+  /api/v1/public/delivery/tracking/{token}:
+    get:
+      operationId: trackDelivery
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTracking"
+          description: OK
+      security: []
+      tags:
+      - Order tracking
   /api/v1/public/feedback/{token}:
     get:
       description: "Public. 404 unknown, 410 closed."
@@ -39727,6 +39803,25 @@ paths:
           description: No Content
       tags:
       - Home delivery
+  /api/v1/sales/delivery/orders/{id}/tracking-link:
+    post:
+      operationId: createDeliveryTrackingLink
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryLink"
+          description: Created
+      tags:
+      - Home delivery
   /api/v1/sales/delivery/quote:
     get:
       operationId: getDeliveryQuote
@@ -39791,6 +39886,25 @@ paths:
       responses:
         "204":
           description: No Content
+      tags:
+      - Home delivery
+  /api/v1/sales/delivery/riders/{id}/location-link:
+    post:
+      operationId: createRiderLocationLink
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryLink"
+          description: Created
       tags:
       - Home delivery
   /api/v1/sales/delivery/settlements:
@@ -61173,6 +61287,13 @@ components:
         version:
           type: integer
           format: int64
+    DeliveryLink:
+      type: object
+      properties:
+        phone:
+          type: string
+        url:
+          type: string
     DeliveryOrder:
       type: object
       properties:
@@ -61333,6 +61454,42 @@ components:
           minLength: 1
       required:
       - status
+    DeliveryTracking:
+      type: object
+      properties:
+        amountToPay:
+          type: string
+        businessName:
+          type: string
+        locationAt:
+          type: string
+          format: date-time
+        mapUrl:
+          type: string
+        orderNumber:
+          type: integer
+          format: int64
+        refreshSeconds:
+          type: integer
+          format: int64
+        riderName:
+          type: string
+        shopPhone:
+          type: string
+        status:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryTrackingStep"
+    DeliveryTrackingStep:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        status:
+          type: string
     DeliveryTrip:
       type: object
       properties:
@@ -82817,6 +82974,37 @@ components:
         riderId:
           type: string
           format: uuid
+    RiderPosition:
+      type: object
+      properties:
+        latitude:
+          type: number
+          maximum: 90
+          minimum: -90
+        longitude:
+          type: number
+          maximum: 180
+          minimum: -180
+      required:
+      - latitude
+      - longitude
+    RiderSharing:
+      type: object
+      properties:
+        businessName:
+          type: string
+        ordersOut:
+          type: array
+          items:
+            type: integer
+            format: int64
+        refreshSeconds:
+          type: integer
+          format: int64
+        riderName:
+          type: string
+        sharing:
+          type: boolean
     RoleAlert:
       type: object
       properties:

@@ -8437,6 +8437,19 @@ const fleetRows: Record<string, FleetRow[]> = {
   shifts: [{ id: "s-1", name: "Day", startsAt: "09:00", endsAt: "18:00", days: [1, 2, 3, 4, 5, 6], active: true, version: 0 }],
   zones: [{ id: "z-1", name: "Near the shop", pincodes: ["600001", "600002"], charge: "20.00", freeFrom: "500.00", active: true, version: 0 }],
 };
+let mockRiderSharing = false;
+const mockSharing = () => ({ businessName: "Sample Medicals", riderName: "Sample Rider", ordersOut: [1], sharing: mockRiderSharing, refreshSeconds: 20 });
+const trackingHandlers = [
+  http.post(`${API}/sales/delivery/orders/:id/tracking-link`, () => HttpResponse.json({ url: `${location.origin}/track/?t=${"a".repeat(32)}`, phone: "9876543211" }, { status: 201 })),
+  http.post(`${API}/sales/delivery/riders/:id/location-link`, () => HttpResponse.json({ url: `${location.origin}/track/rider/?t=${"b".repeat(32)}`, phone: "9876543210" }, { status: 201 })),
+  http.get(`${API}/public/delivery/tracking/:token`, ({ params }) =>
+    params.token === "0".repeat(32)
+      ? problem(410, "SALES_TRACKING_CLOSED", "This order is finished, so its tracking link has closed.")
+      : HttpResponse.json({ businessName: "Sample Medicals", shopPhone: "+919876543200", orderNumber: 1, status: "OUT", steps: [{ status: "NEW", at: "2026-12-23T04:30:00Z" }, { status: "OUT", at: "2026-12-23T05:10:00Z" }], riderName: "Sample Rider", amountToPay: "250.00", mapUrl: "https://www.openstreetmap.org/?mlat=13.08268&mlon=80.27072#map=16/13.08268/80.27072", locationAt: "2026-12-23T05:20:00Z", refreshSeconds: 20 })),
+  http.get(`${API}/public/delivery/riders/:token`, () => HttpResponse.json(mockSharing())),
+  http.post(`${API}/public/delivery/riders/:token`, () => { mockRiderSharing = true; return HttpResponse.json(mockSharing()); }),
+  http.delete(`${API}/public/delivery/riders/:token`, () => { mockRiderSharing = false; return new HttpResponse(null, { status: 204 }); }),
+];
 const fleetHandlers = [
   http.get(`${API}/sales/fleet`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("sales.fleet.view")) return denied();
@@ -17813,6 +17826,7 @@ export const builtHandlers = [
   ...trainingHandlers,
   ...apiKeyHandlers,
   ...fleetHandlers,
+  ...trackingHandlers,
   ...webhookHandlers,
   ...intelligenceHandlers,
   ...manufacturerReportHandlers,

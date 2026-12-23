@@ -139,6 +139,16 @@ meno:
   sales:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
+    # DLV-02: the pages the customer's and the rider's links open (the token is appended), how long a link works, how old a
+    # position may be and how often the pages ask again. The map link gets {lat} and {lng}.
+    delivery-tracking:
+      customer-link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/track/?t=
+      rider-link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/track/rider/?t=
+      link-ttl: ${MENO_TRACKING_LINK_TTL:14d}
+      closed-after: ${MENO_TRACKING_CLOSED_AFTER:24h}
+      location-max-age: ${MENO_TRACKING_LOCATION_MAX_AGE:5m}
+      refresh: ${MENO_TRACKING_REFRESH:20s}
+      map-link: "https://www.openstreetmap.org/?mlat={lat}&mlon={lng}#map=16/{lat}/{lng}"
   subscription:
     license:
       # Secret that keys the hash of every license key (base64 of at least 32 random bytes: openssl rand -base64 32).
@@ -582,6 +592,11 @@ meno:
       accessibility-statement: { method: GET, path: /api/v1/public/accessibility, capacity: "${MENO_RATE_LIMIT_ACCESSIBILITY:120}", window: PT10M }
       feedback-view: { method: GET, path: "/api/v1/public/feedback/*", capacity: "${MENO_RATE_LIMIT_FEEDBACK_VIEW:60}", window: PT10M }
       feedback-send: { method: POST, path: "/api/v1/public/feedback/*", capacity: "${MENO_RATE_LIMIT_FEEDBACK_SEND:20}", window: PT10M }
+      # Both pages ask every 20 seconds, and many phones share an address of the mobile network.
+      delivery-tracking: { method: GET, path: "/api/v1/public/delivery/tracking/*", capacity: "${MENO_RATE_LIMIT_TRACKING:600}", window: PT10M }
+      delivery-rider-view: { method: GET, path: "/api/v1/public/delivery/riders/*", capacity: "${MENO_RATE_LIMIT_TRACKING:600}", window: PT10M }
+      delivery-rider-share: { method: POST, path: "/api/v1/public/delivery/riders/*", capacity: "${MENO_RATE_LIMIT_TRACKING:600}", window: PT10M }
+      delivery-rider-stop: { method: DELETE, path: "/api/v1/public/delivery/riders/*", capacity: "${MENO_RATE_LIMIT_TRACKING_STOP:60}", window: PT10M }
       invoice-verification: { method: GET, path: "/api/v1/public/invoice-verification/*", capacity: "${MENO_RATE_LIMIT_INVOICE_VERIFICATION:60}", window: PT10M }
       portal-sign-in: { method: POST, path: /api/v1/public/portal/sign-in, capacity: "${MENO_RATE_LIMIT_PORTAL_SIGN_IN:10}", window: PT1M }
       portal-link-view: { method: GET, path: "/api/v1/public/portal/links/*", capacity: "${MENO_RATE_LIMIT_PORTAL_LINK:30}", window: PT10M }

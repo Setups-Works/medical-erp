@@ -14254,6 +14254,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/delivery/riders/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRiderSharing"];
+        put?: never;
+        post: operations["shareRiderPosition"];
+        delete: operations["stopRiderSharing"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/delivery/tracking/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trackDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/feedback/{token}": {
         parameters: {
             query?: never;
@@ -17715,6 +17747,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/delivery/orders/{id}/tracking-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createDeliveryTrackingLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/delivery/quote": {
         parameters: {
             query?: never;
@@ -17757,6 +17805,22 @@ export interface paths {
         get?: never;
         put: operations["setDeliveryRiderActive"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/delivery/riders/{id}/location-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createRiderLocationLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27472,6 +27536,10 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        DeliveryLink: {
+            phone?: string;
+            url?: string;
+        };
         DeliveryOrder: {
             address?: string;
             amount?: string;
@@ -27543,6 +27611,26 @@ export interface components {
             /** Format: uuid */
             riderId?: string;
             status: string;
+        };
+        DeliveryTracking: {
+            amountToPay?: string;
+            businessName?: string;
+            /** Format: date-time */
+            locationAt?: string;
+            mapUrl?: string;
+            /** Format: int64 */
+            orderNumber?: number;
+            /** Format: int64 */
+            refreshSeconds?: number;
+            riderName?: string;
+            shopPhone?: string;
+            status?: string;
+            steps?: components["schemas"]["DeliveryTrackingStep"][];
+        };
+        DeliveryTrackingStep: {
+            /** Format: date-time */
+            at?: string;
+            status?: string;
         };
         DeliveryTrip: {
             challans?: components["schemas"]["TripChallan"][];
@@ -38388,6 +38476,18 @@ export interface components {
             name?: string;
             /** Format: uuid */
             riderId?: string;
+        };
+        RiderPosition: {
+            latitude: number;
+            longitude: number;
+        };
+        RiderSharing: {
+            businessName?: string;
+            ordersOut?: number[];
+            /** Format: int64 */
+            refreshSeconds?: number;
+            riderName?: string;
+            sharing?: boolean;
         };
         RoleAlert: {
             code?: string;
@@ -76454,6 +76554,96 @@ export interface operations {
             };
         };
     };
+    getRiderSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderSharing"];
+                };
+            };
+        };
+    };
+    shareRiderPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderPosition"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderSharing"];
+                };
+            };
+        };
+    };
+    stopRiderSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trackDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTracking"];
+                };
+            };
+        };
+    };
     getPublicFeedbackForm: {
         parameters: {
             query?: never;
@@ -83440,6 +83630,28 @@ export interface operations {
             };
         };
     };
+    createDeliveryTrackingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryLink"];
+                };
+            };
+        };
+    };
     getDeliveryQuote: {
         parameters: {
             query: {
@@ -83507,6 +83719,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    createRiderLocationLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryLink"];
+                };
             };
         };
     };

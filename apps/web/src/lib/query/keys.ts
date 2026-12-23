@@ -25,6 +25,7 @@ export const keys = {
     thread: (staff: boolean, id: string) => ["support", "thread", staff, id] as const,
   },
   delivery: (branchId: string) => ["sales", "delivery", branchId] as const,
+  tracking: { order: (token: string) => ["tracking", "order", token] as const, rider: (token: string) => ["tracking", "rider", token] as const },
   fleet: {
     all: ["sales", "delivery", "fleet"] as const,
     one: (branchId: string) => ["sales", "delivery", "fleet", branchId] as const,

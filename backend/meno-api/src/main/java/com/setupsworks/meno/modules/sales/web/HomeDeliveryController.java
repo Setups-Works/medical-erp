@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.setupsworks.meno.modules.sales.service.DeliveryTrackingService;
 import com.setupsworks.meno.modules.sales.service.HomeDeliveryService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -63,9 +64,11 @@ class HomeDeliveryController {
     }
 
     private final HomeDeliveryService service;
+    private final DeliveryTrackingService tracking;
 
-    HomeDeliveryController(HomeDeliveryService service) {
+    HomeDeliveryController(HomeDeliveryService service, DeliveryTrackingService tracking) {
         this.service = service;
+        this.tracking = tracking;
     }
 
     @GetMapping
@@ -104,6 +107,20 @@ class HomeDeliveryController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void moveDeliveryOrder(@PathVariable UUID id, @Valid @RequestBody StatusRequest r) {
         service.move(id, r.status(), r.riderId());
+    }
+
+    /** DLV-02: a private link for the customer. Earlier links of the order keep working. */
+    @PostMapping("/orders/{id}/tracking-link")
+    @ResponseStatus(HttpStatus.CREATED)
+    DeliveryTrackingService.Link createDeliveryTrackingLink(@PathVariable UUID id) {
+        return tracking.customerLink(id);
+    }
+
+    /** DLV-02: the link a rider shares their position from. The rider's earlier link stops working. */
+    @PostMapping("/riders/{id}/location-link")
+    @ResponseStatus(HttpStatus.CREATED)
+    DeliveryTrackingService.Link createRiderLocationLink(@PathVariable UUID id) {
+        return tracking.riderLink(id);
     }
 
     @PostMapping(path = "/settlements", consumes = MediaType.APPLICATION_JSON_VALUE)

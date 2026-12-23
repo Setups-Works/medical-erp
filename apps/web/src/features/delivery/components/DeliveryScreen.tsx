@@ -10,6 +10,7 @@ import { deliveryOrderForm, deliveryRiderForm, type DeliveryOrderValues } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAddRider, useCreateOrder, useDeliveryBoard, useDeliveryQuote, useMoveOrder, useRiderActive, useSettle } from "../queries";
+import { LinkShare } from "./LinkShare";
 
 const STATUS: Record<string, string> = { NEW: "New", ASSIGNED: "Assigned", OUT: "Out for delivery", DELIVERED: "Delivered", FAILED: "Not delivered", CANCELLED: "Cancelled" };
 
@@ -164,6 +165,7 @@ function OrderRow({ order, riders, manage }: { order: DeliveryOrder; riders: Del
               Cancel order
             </Button>
           )}
+          {status !== "DELIVERED" && status !== "CANCELLED" && <LinkShare kind="order" id={id} label="Tracking link" message="Follow your order here:" />}
         </div>
       )}
     </li>
@@ -206,6 +208,7 @@ function Riders({ branchId, riders, manage, canSettle }: { branchId: string; rid
                 {r.active ? "Switch off" : "Switch on"}
               </Button>
             )}
+            {manage && r.active && <LinkShare kind="rider" id={r.id ?? ""} label="Location link" message="Share your location during deliveries here. Earlier links no longer work:" />}
           </li>
         ))}
       </ul>

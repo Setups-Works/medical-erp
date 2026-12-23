@@ -246,6 +246,15 @@ public class HomeDeliveryService {
                  where tenant_id = :tenantId and id = :id""",
                 key.addValue("status", status).addValue("rider", rider, java.sql.Types.OTHER));
         event(tenantId, orderId, status, rider);
+        if ("OUT".equals(current[1]) && rider != null) {
+            // The trip is over: with no other order out, where the rider is stops being anyone's business (DLV-02).
+            var riderKey = new MapSqlParameterSource("tenantId", tenantId).addValue("rider", rider);
+            jdbc.queryForList("select id from delivery_rider where tenant_id = :tenantId and id = :rider for update", riderKey, UUID.class);
+            jdbc.update("""
+                    delete from delivery_rider_location where tenant_id = :tenantId and rider_id = :rider
+                       and not exists (select 1 from delivery_order where tenant_id = :tenantId and rider_id = :rider and status = 'OUT')""",
+                    riderKey);
+        }
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DELIVERY_ORDER, orderId,
                 "Delivery order marked " + status));
     }
