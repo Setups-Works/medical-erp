@@ -143,7 +143,7 @@ public enum AuditEntity {
     ASSISTANT_SETTING("Assistant settings"),
     ASSISTANT_DOCUMENT("Assistant document"),
     SSO_SETTING("Single sign-on"), HOSPITAL_ADMISSION("Hospital admission"), HOSPITAL_PAYER("Hospital bill payer"), HOSPITAL_CLAIM("Insurance claim"),
-    EPRESCRIPTION("Received prescription"), GSP_CONNECTION("GST provider connection"),
+    EPRESCRIPTION("Received prescription"), GSP_CONNECTION("GST provider connection"), ONLINE_ORDER("Online order"), ONLINE_CHANNEL("Online order channel"),
     FOLLOW_UP("Follow-up"),
     WHATSAPP_CAMPAIGN("WhatsApp campaign"),
     COMPLAINT("Complaint"),

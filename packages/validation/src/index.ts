@@ -165,4 +165,5 @@ export * from "./training";
 export * from "./apiKey";
 export * from "./webhook";
 export * from "./hospital";
+export * from "./online";
 export * from "./storePage";

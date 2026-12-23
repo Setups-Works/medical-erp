@@ -80,6 +80,8 @@ tags:
   name: Hospital pharmacy
 - description: Scans of a supplier's or customer's licences.
   name: Party licences
+- description: "OMN-02: a customer orders, follows and repeats an order."
+  name: Order page
 - description: "TDS and TCS sections, fixed assets and loans."
   name: Finance registers
 - description: "Prepare the data of an e-way bill for a posted invoice above the limit,\
@@ -358,6 +360,9 @@ tags:
   name: Exception report
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
+- description: "Orders from the order page, WhatsApp, marketplaces and online shops\
+    \ (OMN-02..04, INT-06)."
+  name: Online orders
 - description: Interest on overdue and the netted position of a customer who is also
     a supplier.
   name: Party interest and net position
@@ -4284,6 +4289,8 @@ paths:
           - HOSPITAL_CLAIM
           - EPRESCRIPTION
           - GSP_CONNECTION
+          - ONLINE_ORDER
+          - ONLINE_CHANNEL
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -4625,6 +4632,8 @@ paths:
           - HOSPITAL_CLAIM
           - EPRESCRIPTION
           - GSP_CONNECTION
+          - ONLINE_ORDER
+          - ONLINE_CHANNEL
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -24703,6 +24712,428 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/online-orders:
+    get:
+      operationId: listOnlineOrders
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 12
+          minLength: 0
+      - in: query
+        name: channel
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineOrderPage"
+          description: OK
+      summary: "Online orders, newest first"
+      tags:
+      - Online orders
+  /api/v1/online-orders/channels:
+    get:
+      operationId: listOnlineChannels
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineChannels"
+          description: OK
+      summary: The channels and their settings
+      tags:
+      - Online orders
+  /api/v1/online-orders/channels/{code}:
+    put:
+      description: If-Match = version (0 for a new one).
+      operationId: saveOnlineChannel
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnlineChannelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineChannels"
+          description: OK
+      summary: Switch a channel on or off and set it up
+      tags:
+      - Online orders
+  /api/v1/online-orders/channels/{code}/items:
+    get:
+      operationId: listOnlineListings
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OnlineListing"
+          description: OK
+      summary: Medicines listed on a channel
+      tags:
+      - Online orders
+    put:
+      operationId: listOnlineItem
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnlineListingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OnlineListing"
+          description: OK
+      summary: List a medicine under the channel's own code
+      tags:
+      - Online orders
+  /api/v1/online-orders/channels/{code}/items/{itemId}:
+    delete:
+      operationId: unlistOnlineItem
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OnlineListing"
+          description: OK
+      summary: Take a medicine off a channel
+      tags:
+      - Online orders
+  /api/v1/online-orders/channels/{code}/push-stock:
+    post:
+      operationId: pushOnlineStock
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineChannels"
+          description: OK
+      summary: Send the stock to the channel now
+      tags:
+      - Online orders
+  /api/v1/online-orders/intake:
+    post:
+      description: The same channel and externalRef again returns the first order.
+      operationId: sendOnlineOrder
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnlineIntakeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineTaken"
+          description: OK
+      summary: Send an order (connectors)
+      tags:
+      - Online orders
+  /api/v1/online-orders/intake/{externalRef}:
+    get:
+      operationId: getSentOnlineOrder
+      parameters:
+      - in: path
+        name: externalRef
+        required: true
+        schema:
+          type: string
+          maxLength: 120
+          minLength: 0
+      - in: query
+        name: channel
+        required: true
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineTaken"
+          description: OK
+      summary: The status of an order you sent
+      tags:
+      - Online orders
+  /api/v1/online-orders/stock-feed:
+    get:
+      operationId: getOnlineStockFeed
+      parameters:
+      - in: query
+        name: channel
+        required: true
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineStockFeed"
+          description: OK
+      summary: Available quantity of the listed medicines
+      tags:
+      - Online orders
+  /api/v1/online-orders/{id}:
+    get:
+      operationId: getOnlineOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineOrderDetail"
+          description: OK
+      summary: One order
+      tags:
+      - Online orders
+  /api/v1/online-orders/{id}/accept:
+    post:
+      description: 422 ONLINE_LINES_UNMATCHED. If-Match = version.
+      operationId: acceptOnlineOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineOrderDetail"
+          description: OK
+      summary: "Accept: make the draft bill at the counter"
+      tags:
+      - Online orders
+  /api/v1/online-orders/{id}/lines:
+    put:
+      description: Only while the order is NEW. If-Match = version.
+      operationId: matchOnlineOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnlineLinesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineOrderDetail"
+          description: OK
+      summary: Match the lines to medicines
+      tags:
+      - Online orders
+  /api/v1/online-orders/{id}/prescription:
+    get:
+      operationId: getOnlinePrescription
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: byte
+          description: OK
+      summary: The prescription the customer sent
+      tags:
+      - Online orders
+  /api/v1/online-orders/{id}/reject:
+    post:
+      operationId: rejectOnlineOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnlineRejectRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineOrderDetail"
+          description: OK
+      summary: Turn a new order down
+      tags:
+      - Online orders
+  /api/v1/online-orders/{id}/status:
+    post:
+      operationId: moveOnlineOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnlineStepRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineOrderDetail"
+          description: OK
+      summary: "Ready, dispatched, completed or cancelled"
+      tags:
+      - Online orders
   /api/v1/owner-digest:
     get:
       description: Needs reporting.digest.view.
@@ -32484,6 +32915,146 @@ paths:
       summary: The disclosure policy and the hall of fame
       tags:
       - Security disclosure
+  /api/v1/public/shop/{key}:
+    get:
+      operationId: getShop
+      parameters:
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+          maxLength: 40
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopInfo"
+          description: OK
+      summary: Whose order page this is
+      tags:
+      - Order page
+  /api/v1/public/shop/{key}/items:
+    get:
+      operationId: searchShop
+      parameters:
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+          maxLength: 40
+          minLength: 0
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 2
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShopProduct"
+          description: OK
+      summary: Find a medicine
+      tags:
+      - Order page
+  /api/v1/public/shop/{key}/orders:
+    post:
+      description: The same ref again returns the first order.
+      operationId: placeShopOrder
+      parameters:
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+          maxLength: 40
+          minLength: 0
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                order:
+                  $ref: "#/components/schemas/ShopOrderRequest"
+                prescription:
+                  type: string
+                  format: binary
+              required:
+              - order
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopTracked"
+          description: OK
+      summary: "Place an order, with the prescription"
+      tags:
+      - Order page
+  /api/v1/public/shop/{key}/orders/{ref}:
+    get:
+      operationId: trackShopOrder
+      parameters:
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+          maxLength: 40
+          minLength: 0
+      - in: path
+        name: ref
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopTracked"
+          description: OK
+      summary: Follow an order
+      tags:
+      - Order page
+  /api/v1/public/shop/{key}/orders/{ref}/cancel:
+    post:
+      operationId: cancelShopOrder
+      parameters:
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+          maxLength: 40
+          minLength: 0
+      - in: path
+        name: ref
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopTracked"
+          description: OK
+      summary: Cancel an order the shop has not taken up
+      tags:
+      - Order page
   /api/v1/public/status:
     get:
       description: "Public. Overall status, open incidents and running maintenance,\
@@ -74987,6 +75558,323 @@ components:
         stuck:
           type: integer
           format: int64
+    OnlineBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    OnlineChannel:
+      type: object
+      properties:
+        authHeader:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        enabled:
+          type: boolean
+        keySaved:
+          type: boolean
+        label:
+          type: string
+        lastError:
+          type: string
+        lastPushAt:
+          type: string
+          format: date-time
+        rxAlways:
+          type: boolean
+        shopKey:
+          type: string
+        stockFeedUrl:
+          type: string
+        version:
+          type: integer
+          format: int64
+    OnlineChannelRequest:
+      type: object
+      properties:
+        authHeader:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "^$|^[A-Za-z][A-Za-z0-9-]*$"
+        branchId:
+          type: string
+          format: uuid
+        enabled:
+          type: boolean
+        key:
+          type: string
+          maxLength: 500
+          minLength: 0
+        rulesConfirmed:
+          type: boolean
+        rxAlways:
+          type: boolean
+        stockFeedUrl:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - branchId
+    OnlineChannels:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlineBranch"
+        canManage:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlineChannel"
+    OnlineIntakeLine:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+        qty:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100000
+        sku:
+          type: string
+          maxLength: 80
+          minLength: 0
+      required:
+      - qty
+    OnlineIntakeRequest:
+      type: object
+      properties:
+        address:
+          type: string
+          maxLength: 500
+          minLength: 0
+        channel:
+          type: string
+          maxLength: 30
+          minLength: 0
+        customerName:
+          type: string
+          maxLength: 100
+          minLength: 0
+        customerPhone:
+          type: string
+          maxLength: 20
+          minLength: 0
+        externalRef:
+          type: string
+          maxLength: 120
+          minLength: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlineIntakeLine"
+          minItems: 1
+        note:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - channel
+      - customerName
+      - externalRef
+      - lines
+    OnlineLineEdit:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100000
+        text:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - text
+    OnlineLinesRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlineLineEdit"
+          minItems: 1
+      required:
+      - lines
+    OnlineListing:
+      type: object
+      properties:
+        externalSku:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+    OnlineListingRequest:
+      type: object
+      properties:
+        externalSku:
+          type: string
+          maxLength: 80
+          minLength: 0
+          pattern: \S(.*\S)?
+        itemId:
+          type: string
+          format: uuid
+      required:
+      - externalSku
+      - itemId
+    OnlineOrderDetail:
+      type: object
+      properties:
+        address:
+          type: string
+        canManage:
+          type: boolean
+        heldBillId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlineOrderLine"
+        next:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+        order:
+          $ref: "#/components/schemas/OnlineOrderSummary"
+        phone:
+          type: string
+        rejectReason:
+          type: string
+        version:
+          type: integer
+          format: int64
+    OnlineOrderLine:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: number
+        schedule:
+          type: string
+        text:
+          type: string
+    OnlineOrderPage:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlineOrderSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    OnlineOrderSummary:
+      type: object
+      properties:
+        channel:
+          type: string
+        customerName:
+          type: string
+        externalRef:
+          type: string
+        hasPrescription:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: integer
+          format: int32
+        receivedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+    OnlineRejectRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    OnlineStepRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          minLength: 1
+          pattern: READY|DISPATCHED|COMPLETED|CANCELLED
+      required:
+      - status
+    OnlineStockFeed:
+      type: object
+      properties:
+        channel:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlineStockLine"
+    OnlineStockLine:
+      type: object
+      properties:
+        available:
+          type: number
+        name:
+          type: string
+        sku:
+          type: string
+    OnlineTaken:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        replayed:
+          type: boolean
+        status:
+          type: string
     OpeningBalanceCheck:
       type: object
       properties:
@@ -87625,6 +88513,103 @@ components:
         packed:
           type: integer
           format: int64
+    ShopInfo:
+      type: object
+      properties:
+        branch:
+          type: string
+        name:
+          type: string
+        prescriptionAlways:
+          type: boolean
+    ShopLineRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000
+      required:
+      - itemId
+      - qty
+    ShopOrderRequest:
+      type: object
+      properties:
+        address:
+          type: string
+          maxLength: 500
+          minLength: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopLineRequest"
+          maxItems: 50
+          minItems: 0
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        note:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        phone:
+          type: string
+          minLength: 1
+          pattern: "\\+?[0-9]{10,14}"
+        ref:
+          type: string
+          format: uuid
+      required:
+      - lines
+      - name
+      - phone
+      - ref
+    ShopProduct:
+      type: object
+      properties:
+        available:
+          type: boolean
+        itemId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        pack:
+          type: string
+        prescriptionNeeded:
+          type: boolean
+    ShopTracked:
+      type: object
+      properties:
+        canCancel:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopTrackedLine"
+        number:
+          type: string
+        reason:
+          type: string
+        receivedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+    ShopTrackedLine:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        qty:
+          type: number
     ShortBook:
       type: object
       properties:

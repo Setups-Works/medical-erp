@@ -209,6 +209,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 ### R-22 Online sale of medicines — confidence B
 - The **2018 draft e-pharmacy rules were never notified**; online sale sits under the Drugs and Cosmetics Act and Rules and the Pharmacy Act, a legal grey zone with court cases. Keep OMN features (customer app, marketplaces) behind a legal sign-off and the licence + prescription checks.
 - Sources: LSHTM report (July 2026); IJME articles (2025); Business Standard.
+- Built as (23-12-2026, decided by the AI): each channel on `/orders/online` is off until the business confirms it has checked its licences and the law; a prescription is asked for on the order page (every order by default, always for scheduled medicines); nothing is sold online: an accepted order is a draft bill checked and billed at the counter.
 
 ### R-23 DPDP Act and Rules — confidence B
 - **DPDP Rules 2025 notified 13-11-2025**, phased; most obligations, including breach reporting, reported to apply from **13-05-2027** (computed date, unconfirmed).
