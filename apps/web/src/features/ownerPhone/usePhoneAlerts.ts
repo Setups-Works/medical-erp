@@ -29,7 +29,7 @@ async function show(title: string, body: string) {
 
 /**
  * "Tell me on this phone": the browser's own notifications and the app icon's count, for what arrives while this page is
- * open (also in the background, as long as the phone lets the tab run). No push service or outside account (ADR-0029).
+ * open (also in the background, as long as the phone lets the tab run). No push service or outside account (ADR-0030).
  * The choice is per person and per device, so it stays in this browser.
  */
 export function usePhoneAlertChoice() {
