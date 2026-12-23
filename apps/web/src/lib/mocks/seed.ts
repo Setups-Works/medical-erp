@@ -120,6 +120,7 @@ export const INVITABLE_ROLES = [
   { code: "BILLING_OPERATOR", label: "Billing operator" },
   { code: "INVENTORY_MANAGER", label: "Inventory manager" },
   { code: "ACCOUNTANT", label: "Accountant" },
+  { code: "SALES_REP", label: "Sales representative" },
 ];
 export const INVITATION_VALID_DAYS = 7;
 
@@ -207,6 +208,10 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMIS
 
 // sales targets (WHS-22, V202612300200): owner and branch manager.
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.target.manage", "sales.target.view"];
+// field sales (MOB-02, V202612301400)
+for (const role of ["OWNER", "BRANCH_MANAGER", "SALES_REP"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "fieldsales.visit.manage"];
+for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "fieldsales.team.view"];
+ROLE_PERMISSIONS.OWNER?.push("fieldsales.team.manage");
 
 // sub-stockists (WHS-18, V202612300400): owner, branch manager and accountant.
 for (const role of ["OWNER", "BRANCH_MANAGER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.substockist.manage", "sales.substockist.view"];

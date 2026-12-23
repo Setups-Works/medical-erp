@@ -103,8 +103,8 @@ class RetailerOrderingService implements RetailerOrdering {
     @Override
     @Transactional
     public Placed place(String source, UUID branchId, UUID customerId, LocalDate expectedDate, String notes, List<Line> lines, UUID key) {
-        if (!ONLINE_SOURCES.contains(source)) {
-            throw new IllegalArgumentException("Not an online order source: " + source);
+        if (!ONLINE_SOURCES.contains(source) && !VISIT.equals(source)) {
+            throw new IllegalArgumentException("Not a source placed here: " + source);
         }
         var o = orders.insert(TenantContext.requireTenantId(), new SalesOrderService.NewOrder(customerId, branchId, source,
                 expectedDate, notes, lines.stream().map(l -> new SalesOrderService.NewLine(l.itemId(), plain(l.qty()),
@@ -141,7 +141,7 @@ class RetailerOrderingService implements RetailerOrdering {
                 .map(o -> view(o, store.lines(tenantId, o.id())));
     }
 
-    private static OrderView view(SalesOrderStore.Header o, List<SalesOrderStore.Line> lines) {
+    static OrderView view(SalesOrderStore.Header o, List<SalesOrderStore.Line> lines) {
         return new OrderView(o.id(), o.docNo(), o.docDate(), o.expectedDate(), o.source(), o.status(), o.notes(),
                 o.cancelReason(), o.subtotal(), o.lineCount(), lines.stream().map(l -> new OrderLine(l.itemCode(), l.itemName(),
                         l.qty(), l.freeQty(), l.rate(), l.discountPct(), l.amount())).toList());

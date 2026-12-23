@@ -17,6 +17,8 @@ public interface RetailerOrdering {
     /** The {@code order_source} codes of these orders: a linked business on MENO, or the retailer portal (WHS-10). */
     String SOURCE = "MENO";
     String PORTAL = "PORTAL";
+    /** Taken by a salesman at the shop (MOB-02). Staff may also type it on the sales order page. */
+    String VISIT = "VISIT";
     /** Only this interface can create an order with one of these. */
     Set<String> ONLINE_SOURCES = Set.of(SOURCE, PORTAL);
 
@@ -57,7 +59,7 @@ public interface RetailerOrdering {
 
     Quotes quote(UUID branchId, UUID customerId, List<Ask> asks);
 
-    /** A draft order in the Retailer orders inbox. Repeating the key returns the first one. {@code source}: one of {@link #ONLINE_SOURCES}. */
+    /** A draft order in the Retailer orders inbox. Repeating the key returns the first one. {@code source}: one of {@link #ONLINE_SOURCES} or {@link #VISIT}. */
     Placed place(String source, UUID branchId, UUID customerId, LocalDate expectedDate, String notes, List<Line> lines, UUID key);
 
     /** The order made with this key, if any. */

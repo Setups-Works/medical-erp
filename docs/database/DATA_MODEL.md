@@ -560,3 +560,12 @@ Also: `salesman` gains `unique (id, tenant_id)`; permissions `sales.target.view`
 ## Wholesale planning (WHS-11, WHS-12, WHS-14)
 
 `route_visit_day`, `delivery_trip`, `delivery_trip_challan`, `scheme_claim` (V202612301000): tenant tables with RLS.
+
+## Field sales (MOB-02, `V202612301400`)
+
+Owned by `fieldsales`, tenant tables with RLS. Routes, visit days, `salesman` and `customer_sales_setup.salesman_id` stay with `sales`.
+
+- `salesman_login(tenant_id, salesman_id, user_id, audit columns, version)`: which login works as which salesman; one login is one salesman.
+- `field_visit(id made on the phone, tenant_id, salesman_id, customer_id, visited_at, visit_date (IST, CHECK), outcome, notes, taken_offline, sales_order_id null, audit columns, version)`: `sales_order_id` is set exactly when `outcome = 'ORDER'` (CHECK). The order is a DRAFT `sales_order` with source `VISIT`.
+
+Also: `lookup_option` list `visit_outcome`; role `SALES_REP`; permissions `fieldsales.visit.manage`, `fieldsales.team.view`, `fieldsales.team.manage`; a `dashboard_landing` row.

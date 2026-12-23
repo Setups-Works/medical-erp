@@ -515,3 +515,11 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Retailer portal (`/portal`, WHS-10)
 `features/portal`, outside `(app)`: no MENO session, menu or permissions. All its calls go through `lib/portalApi.ts` (cookie only; never `api`), and its data lives under `keys.portal`, cleared on every sign-in and sign-out. A 401 shows the sign-in. The distributor's side is `PortalAccessSection` on Distributor orders → Retailers, which uses `api` and `keys.trade.portal`. Mock: `/portal/?link=mock-portal-link`, then shop code `K7QM-2XRA-9TBD`, password `sample shop 24`.
+
+## Salesman orders (`/wholesale/salesman-orders`, MOB-02)
+`features/fieldSales`. Every read goes through `liveOrSaved` (`queries.ts`): the API when it can be reached, else the day saved in IndexedDB (`device.ts`). Rules to keep:
+- Queries use `networkMode: "always"` and keep the last answer while the connection changes, so an order being typed is never closed.
+- `isUnreachable` decides between "keep the visit on the phone" and "the API refused it". A refused visit stays, marked, until the salesman acts. Visits are never dropped by the app, not on sign-out either; only the saved day is.
+- Amounts without a connection are an estimate and say so. `netRate` / `freeScheme` sent with a line are what the customer was shown.
+- `RequireSession` shows `offline` content for the pages in `lib/offlinePage.ts` when the session restore got no answer (`api.isUnreachable`, not `navigator.onLine`, which is often wrong), and asks again unless a visit is open. `public/field-sw.js` (production only) lets the page open then; it must never cache `/api`.
+- Mock flags (`meno.mock.field`): `changed`, `unlinked`.

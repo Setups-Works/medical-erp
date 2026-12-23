@@ -9,7 +9,7 @@ Users, invitations, roles, permissions, user–branch access.
 app_user, user_role, user_branch, role, permission, permission_module, role_permission, role_override, role_discount_limit, invitation, invitation_branch, consent, verification
 
 ## Public API (`identity.api`)
-`CredentialCheck`, `LoginAccount`, `PasswordAccounts`, `SignupFacade`, `EmailVerification`, `MobileVerification`, `InvitationAcceptance`, `RoleDiscountLimits` (`maxDiscountPct(roleCode)` -> `Optional<BigDecimal>` for the current tenant; empty = no role-level cap). Also implements `audit.api.AuditPeople` (`AuditPeopleDirectory`) and `tenancy`'s `GoLiveCheck` (`OwnerEmailVerifiedCheck`). Permission checks are not here: `PermissionChecker` lives in shared `security` and reads this module's tables.
+`StaffDirectory` (people of the tenant who hold a permission), `CredentialCheck`, `LoginAccount`, `PasswordAccounts`, `SignupFacade`, `EmailVerification`, `MobileVerification`, `InvitationAcceptance`, `RoleDiscountLimits` (`maxDiscountPct(roleCode)` -> `Optional<BigDecimal>` for the current tenant; empty = no role-level cap). Also implements `audit.api.AuditPeople` (`AuditPeopleDirectory`) and `tenancy`'s `GoLiveCheck` (`OwnerEmailVerifiedCheck`). Permission checks are not here: `PermissionChecker` lives in shared `security` and reads this module's tables.
 
 ## Events published
 None yet. Invitations and one-time links are sent through `notification.api` after commit (an event would store the raw token in `event_publication`). Add `UserInvited` / `RoleChanged` when a module needs to react to them.

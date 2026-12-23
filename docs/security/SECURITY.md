@@ -12,6 +12,7 @@ Owner: Nitheesh (application), Jeeva (infrastructure), Ashok (testing). Threat m
 - Rate limits per client IP in the API itself (App Service has no nginx): login, refresh, sign-up, email verify / resend → 429 `COMMON_RATE_LIMITED` (`meno.rate-limit.*`, built 26-11-2026). Client IP via Tomcat RemoteIpValve (`forward-headers-strategy: native`), so only trusted proxies can set X-Forwarded-For.
 - Offline desktop login: PIN hash, valid N days since last online login (see OFFLINE_SYNC.md).
 - **Retailer portal** (`/portal`, WHS-10) is a separate sign-in for a distributor's customers: shop code and password, opaque session token (hash stored) in an HttpOnly, SameSite=Strict cookie limited to `/api/v1/public/portal`. It reaches one customer of one business, and is never accepted by any other endpoint. Wrong passwords lock the shop code for a while; sign-in and link endpoints are rate limited.
+- **Salesman orders offline** (`/wholesale/salesman-orders`, MOB-02): on request the browser keeps one day in IndexedDB: the salesman's own customers with phone, credit and usual prices. It is **not encrypted**, so anyone holding the unlocked phone can read it. It expires after `meno.fieldsales` offline hours (24) and is deleted on sign-out. No token is stored. Without a sign-in the page only reads this copy and queues visits; nothing reaches the API until the same user signs in. The service worker (`public/field-sw.js`) is limited to this page and never caches `/api`.
 
 ## Authorisation
 

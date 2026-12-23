@@ -113,6 +113,7 @@ const NO_REFRESH = new Set(["/api/v1/auth/login", "/api/v1/auth/refresh", "/api/
 export function createApiClient(config: ApiClientConfig) {
   const doFetch = config.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   let refreshing: Promise<TokenResponse | null> | null = null;
+  let unreachable = false;
 
   function buildUrl(path: string, params?: Record<string, unknown>, query?: RequestOptions<unknown>["query"]) {
     let url = path.replace(/\{(\w+)\}/g, (_, k: string) => encodeURIComponent(String(params?.[k] ?? "")));
@@ -179,9 +180,11 @@ export function createApiClient(config: ApiClientConfig) {
     refreshing ??= (async () => {
       try {
         const tokens = (await send("post", "/api/v1/auth/refresh", {}, true)) as TokenResponse;
+        unreachable = false;
         config.onSession(tokens);
         return tokens;
-      } catch {
+      } catch (e) {
+        unreachable = e instanceof ApiError && e.status === 0;
         config.onSession(null);
         return null;
       } finally {
@@ -209,6 +212,8 @@ export function createApiClient(config: ApiClientConfig) {
       return send("get", path as string, { ...opts, responseType: "file" } as RequestOptions<unknown>, false) as Promise<DownloadedFile>;
     },
     refresh,
+    /** The last refresh got no answer at all, so whether there is a session is unknown (not "signed out"). */
+    isUnreachable: () => unreachable,
   };
 }
 

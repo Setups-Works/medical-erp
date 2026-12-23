@@ -174,6 +174,8 @@ public enum AuditEntity {
     EXPORT_SCHEDULE("Export schedule"),
     REPORT("Report"),
     SERVICE_ITEM("Service"),
+    FIELD_VISIT("Salesman visit"),
+    SALESMAN_LOGIN("Salesman login"),
     TRADE_CONNECTION("Online ordering link"),
     PORTAL_ACCESS("Retailer portal access"),
     TRADE_ITEM_MATCH("Distributor medicine match"),

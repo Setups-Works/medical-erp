@@ -490,6 +490,13 @@ meno:
       refill-window-months: ${MENO_CRM_HISTORY_REFILL_WINDOW_MONTHS:12}
       refill-min-purchases: ${MENO_CRM_HISTORY_REFILL_MIN_PURCHASES:2}
       refill-top: ${MENO_CRM_HISTORY_REFILL_TOP:10}
+  # Field sales (MOB-02): how many usual medicines per customer and medicine names a phone keeps, for how long, and how late a visit may be sent.
+  fieldsales:
+    max-lines: ${MENO_FIELD_MAX_LINES:200}
+    usual-items: ${MENO_FIELD_USUAL_ITEMS:60}
+    offline-items: ${MENO_FIELD_OFFLINE_ITEMS:5000}
+    offline-hours: ${MENO_FIELD_OFFLINE_HOURS:24}
+    late-days: ${MENO_FIELD_LATE_DAYS:7}
   trade:
     # Retailer portal (WHS-10): the page a one-time link opens (the token is appended), how long the link and a sign-in last,
     # and when wrong passwords lock the shop code.

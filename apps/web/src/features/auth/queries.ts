@@ -4,6 +4,7 @@ import { setActiveBranch } from "@/stores/activeBranch";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AcceptInvitationRequest, SignupRequest } from "@meno/api-client";
 import { signChallenge } from "@/features/platform/webauthn";
+import { clearDay } from "@/features/fieldSales/device";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { sessionStore } from "@/lib/session";
@@ -15,6 +16,8 @@ export function useSession() {
     queryFn: async () => sessionStore.get() ?? (await api.refresh()),
     staleTime: Infinity,
     retry: false,
+    // Without a connection it must answer "nobody", not wait: a page that works offline then opens.
+    networkMode: "always",
   });
 }
 
@@ -54,6 +57,7 @@ export function useLogout() {
     onSettled: () => {
       sessionStore.set(null);
       qc.clear();
+      void clearDay();
       // The next sign-in asks which branch again.
       setActiveBranch(undefined);
     },
@@ -68,6 +72,7 @@ export function useLogoutAll() {
     onSettled: () => {
       sessionStore.set(null);
       qc.clear();
+      void clearDay();
       // The next sign-in asks which branch again.
       setActiveBranch(undefined);
     },

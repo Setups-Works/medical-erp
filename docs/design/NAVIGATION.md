@@ -97,6 +97,7 @@ Rules:
 | Wholesale | Customer Claims | /wholesale/claims | W | WHS-13 |  |  | `returns.customerclaim.view` |
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  | `sales.challan.view` |
 | Wholesale | Dispatch | /wholesale/dispatch | W | WHS-05, WHS-20 |  |  | `sales.challan.view` |
+| Wholesale | Salesman Orders | /wholesale/salesman-orders | W | MOB-02 |  |  | `fieldsales.visit.manage` |
 | Wholesale | Sales Targets | /wholesale/targets | W | WHS-22 |  |  | `sales.target.view` |
 | Wholesale | Sub-stockists | /wholesale/sub-stockists | W | WHS-18 |  |  | `sales.substockist.view` |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` | `accounting.books.view` |

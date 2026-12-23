@@ -93,6 +93,14 @@ class BillingItemQueries implements BillingItems {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Item> all(UUID tenantId, int limit) {
+        return jdbc.query(SELECT + " and i.discontinued_at is null order by lower(i.name), i.id limit :limit",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("limit", limit).addValue("q", ""),
+                BillingItemQueries::item);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Item> substitutes(UUID tenantId, UUID itemId, int limit) {
         return jdbc.query(SELECT + """
                   and i.id <> :item and exists (select 1 from item src where src.tenant_id = i.tenant_id and src.id = :item
