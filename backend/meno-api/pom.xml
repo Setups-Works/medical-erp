@@ -24,7 +24,7 @@
 		<!-- Data import (PLT-16): a CSV parser and a small read-only XLSX reader (no Apache POI) -->
 		<commons-csv.version>1.14.1</commons-csv.version>
 		<!-- Reading emailed PDF bills (PUR-21), Apache 2.0 -->
-		<pdfbox.version>3.0.5</pdfbox.version>
+		<pdfbox.version>3.0.8</pdfbox.version>
 		<fastexcel-reader.version>0.20.4</fastexcel-reader.version>
 	</properties>
 
