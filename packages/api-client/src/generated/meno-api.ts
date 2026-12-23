@@ -3700,6 +3700,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/loyalty-program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the loyalty rules */
+        get: operations["getLoyaltyProgram"];
+        /** Change the loyalty rules */
+        put: operations["updateLoyaltyProgram"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-fields": {
         parameters: {
             query?: never;
@@ -26677,6 +26695,24 @@ export interface components {
             /** Format: int64 */
             outCount?: number;
         };
+        LoyaltyProgram: {
+            enabled?: boolean;
+            pointsPerHundred?: string;
+            pointValue?: string;
+            /** Format: int32 */
+            minRedeemPoints?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        LoyaltyProgramRequest: {
+            enabled?: boolean;
+            pointsPerHundred?: string;
+            pointValue?: string;
+            /** Format: int32 */
+            minRedeemPoints?: number;
+            /** Format: int64 */
+            version?: number;
+        };
         MakerOption: {
             /** Format: uuid */
             id?: string;
@@ -44066,6 +44102,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+        };
+    };
+    getLoyaltyProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyProgram"];
+                };
+            };
+        };
+    };
+    updateLoyaltyProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoyaltyProgramRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyProgram"];
                 };
             };
         };

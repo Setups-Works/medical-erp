@@ -1285,6 +1285,7 @@ function auditEntries(t: MockTenant) {
 const mockTickets: Record<string, unknown>[] = [];
 let mockSandbox: { practiceCopy: boolean; exists: boolean; ownerEmail?: string } = { practiceCopy: false, exists: false };
 const mockCommissions: Record<string, unknown>[] = [];
+let mockLoyalty = { enabled: false, pointsPerHundred: "0.00", pointValue: "0.00", minRedeemPoints: 0, version: -1 };
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -15557,6 +15558,11 @@ export const builtHandlers = [
     return HttpResponse.json(made);
   }),
   http.get(`${API}/license/status`, () => HttpResponse.json({ state: "EXPIRING", daysLeft: 5, restricted: false, renewalAllowed: false })),
+  http.get(`${API}/crm/loyalty-program`, () => HttpResponse.json(mockLoyalty)),
+  http.put(`${API}/crm/loyalty-program`, async ({ request }) => {
+    mockLoyalty = { ...((await request.json()) as typeof mockLoyalty), version: mockLoyalty.version + 1 };
+    return HttpResponse.json(mockLoyalty);
+  }),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

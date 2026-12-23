@@ -32,6 +32,7 @@ export const keys = {
   licenseHistory: ["admin", "license", "history"] as const,
   commissionVouchers: ["accounting", "commission-vouchers"] as const,
   licenseStatus: ["admin", "license", "status"] as const,
+  loyaltyProgram: ["crm", "loyalty-program"] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,
