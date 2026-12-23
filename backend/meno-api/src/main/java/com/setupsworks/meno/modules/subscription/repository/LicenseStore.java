@@ -64,6 +64,22 @@ public class LicenseStore {
                 new MapSqlParameterSource("k", "license-activation:" + tenantId), String.class);
     }
 
+    /** An unused key that has started and not run out. */
+    public boolean usableFrom(byte[] keyHash, LocalDate today) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (select 1 from license where key_hash = :h and status = 'ISSUED' and tenant_id is null
+                                  and starts_at <= :today and expires_at >= :today)""",
+                new MapSqlParameterSource("h", keyHash).addValue("today", today), Boolean.class));
+    }
+
+    public void retire(UUID licenseId, UUID userId, Instant now) {
+        jdbc.update("""
+                update license set status = 'REVOKED', updated_at = :now, updated_by = :u, version = version + 1
+                 where id = :id""",
+                new MapSqlParameterSource("id", licenseId).addValue("u", userId, Types.OTHER)
+                        .addValue("now", java.sql.Timestamp.from(now)));
+    }
+
     public boolean hasLiveLicense(UUID tenantId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "select exists (select 1 from license where tenant_id = :t and status in ('ACTIVE', 'SUSPENDED'))",

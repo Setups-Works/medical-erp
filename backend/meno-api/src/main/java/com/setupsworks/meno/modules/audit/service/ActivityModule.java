@@ -25,7 +25,7 @@ public enum ActivityModule {
     CATALOGUE("Medicine catalogue", EnumSet.of(AuditEntity.ITEM, AuditEntity.MANUFACTURER,
             AuditEntity.ITEM_CATEGORY, AuditEntity.STORAGE_CONDITION, AuditEntity.SALT, AuditEntity.COMPOSITION,
             AuditEntity.BRAND, AuditEntity.SCHEDULE_RULE)),
-    PARTIES("Suppliers and customers", EnumSet.of(AuditEntity.SUPPLIER, AuditEntity.CUSTOMER, AuditEntity.PARTY_REGISTRATION, AuditEntity.CUSTOMER_GROUP, AuditEntity.PRICE_LIST, AuditEntity.PRICE_RULE, AuditEntity.COMPANY_DISCOUNT, AuditEntity.CUSTOMER_CREDIT,
+    PARTIES("Suppliers and customers", EnumSet.of(AuditEntity.SUPPLIER, AuditEntity.CUSTOMER, AuditEntity.CUSTOMER_SEGMENT, AuditEntity.LOYALTY_ENTRY, AuditEntity.LOYALTY_PROGRAM, AuditEntity.PARTY_REGISTRATION, AuditEntity.CUSTOMER_GROUP, AuditEntity.PRICE_LIST, AuditEntity.PRICE_RULE, AuditEntity.COMPANY_DISCOUNT, AuditEntity.CUSTOMER_CREDIT,
             AuditEntity.SUPPLIER_PRICE, AuditEntity.RATE_CONTRACT)),
     DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.TRANSPORTER,
             AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE, AuditEntity.SALES_ROUTE,
@@ -40,7 +40,7 @@ public enum ActivityModule {
             AuditEntity.BATCH, AuditEntity.BATCH_CATEGORY)),
     DATA("Imports and files", EnumSet.of(AuditEntity.FILE, AuditEntity.IMPORT_JOB, AuditEntity.BULK_UPDATE_JOB,
             AuditEntity.IMPORT_TEMPLATE_JOB)),
-    ACCOUNTS("Accounts", EnumSet.of(AuditEntity.VOUCHER, AuditEntity.LEDGER, AuditEntity.POSTING_RULE, AuditEntity.CHEQUE, AuditEntity.RATE_NOTE, AuditEntity.JOURNAL, AuditEntity.FINANCIAL_YEAR, AuditEntity.COLLECTION_SHEET)),
+    ACCOUNTS("Accounts", EnumSet.of(AuditEntity.VOUCHER, AuditEntity.LEDGER, AuditEntity.POSTING_RULE, AuditEntity.CHEQUE, AuditEntity.RATE_NOTE, AuditEntity.JOURNAL, AuditEntity.COMMISSION_VOUCHER, AuditEntity.FINANCIAL_YEAR, AuditEntity.COLLECTION_SHEET)),
     DEVICES("Devices and counters", EnumSet.of(AuditEntity.DEVICE, AuditEntity.PRINTER_PROFILE,
             AuditEntity.COUNTER)),
     OTHER("Other", EnumSet.noneOf(AuditEntity.class));

@@ -74,3 +74,9 @@ The catalogue also carries `usage` (users, branches, devices, bills this month f
 ## Tenant license page (LIC-09, `/admin/license`)
 - `GET /api/v1/license/history` (`subscription.license.view`). The page also uses `GET /license` and the usage meters of `GET /subscription`.
 - Still open: signed license certificate (LIC-04), full enforcement (LIC-05), expiry reminders and restricted mode (LIC-06), renewal with a new key (LIC-10, activation answers 409).
+
+## Lifecycle, enforcement, renewal, certificate
+- `GET /api/v1/license/status` (signed in): VALID / EXPIRING / GRACE / EXPIRED, shown as a banner; `LICENSE_EXPIRY` alert at 30 / 15 / 7 / 1 days.
+- `meno.subscription.enforcement.enabled` (default **off**): after grace, POSTs under `blocked-paths` answer `SUBSCRIPTION_LICENSE_EXPIRED`; retail plans are refused `wholesale-paths`.
+- `meno.subscription.license.renewal-enabled` (default **off**): a second key replaces the live license at once; no stacking or pro-rata.
+- `GET /api/v1/license/certificate`: EdDSA JWS, 7 days; needs `signing-key` and `signing-kid`. Still open: include it at login and sync, verify it in web and desktop (LIC-04); device and bills-a-month caps (LIC-05).

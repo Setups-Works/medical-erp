@@ -1,0 +1,242 @@
+package com.setupsworks.meno.modules.accounting.service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.Month;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.accounting.api.Tds;
+import com.setupsworks.meno.modules.accounting.repository.VoucherStore;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.sales.api.SalesmanDirectory;
+import com.setupsworks.meno.modules.sales.api.StaffPerformance;
+import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
+import com.setupsworks.meno.security.PermissionChecker;
+import com.setupsworks.meno.security.TenantContext;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+/** Commission vouchers (RPT-21). A posted voucher is never edited; cancelling posts the reversal. */
+@Service
+public class CommissionVoucherService {
+
+    public static final String VIEW = "reporting.commission.view";
+    public static final String POST = "accounting.commission.post";
+    private static final String SOURCE = "COMMISSION";
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
+    @Schema(name = "CommissionVoucher")
+    public record View(UUID id, int number, String payeeType, String payeeName, LocalDate date, LocalDate from,
+            LocalDate to, String baseAmount, String percent, String commission, String tdsPercent, String tdsAmount,
+            String payable, String status) {
+    }
+
+    @Schema(name = "CommissionPayee")
+    public record Payee(UUID id, String name, String percent) {
+    }
+
+    public record Create(UUID id, String payeeType, UUID salesmanId, String agentName, LocalDate date, LocalDate from,
+            LocalDate to, BigDecimal baseAmount, BigDecimal percent) {
+    }
+
+    private final JdbcTemplate jdbc;
+    private final VoucherStore vouchers;
+    private final SalesmanDirectory salesmen;
+    private final StaffPerformance staff;
+    private final SettingsFacade settings;
+    private final PermissionChecker permissions;
+    private final AuditRecorder audit;
+    private final Clock clock;
+
+    CommissionVoucherService(JdbcTemplate jdbc, VoucherStore vouchers, SalesmanDirectory salesmen,
+            StaffPerformance staff, SettingsFacade settings, PermissionChecker permissions, AuditRecorder audit,
+            Clock clock) {
+        this.jdbc = jdbc;
+        this.vouchers = vouchers;
+        this.salesmen = salesmen;
+        this.staff = staff;
+        this.settings = settings;
+        this.permissions = permissions;
+        this.audit = audit;
+        this.clock = clock;
+    }
+
+    private static final RowMapper<View> ROW = (rs, i) -> {
+        BigDecimal commission = rs.getBigDecimal("commission");
+        BigDecimal tds = rs.getBigDecimal("tds_amount");
+        return new View(rs.getObject("id", UUID.class), rs.getInt("doc_no"), rs.getString("payee_type"),
+                rs.getString("payee_name"), rs.getObject("voucher_date", LocalDate.class),
+                rs.getObject("from_date", LocalDate.class), rs.getObject("to_date", LocalDate.class),
+                money(rs.getBigDecimal("base_amount")), rs.getBigDecimal("percent").toPlainString(),
+                money(commission), rs.getBigDecimal("tds_percent").toPlainString(), money(tds),
+                money(commission.subtract(tds)), rs.getString("status"));
+    };
+
+    @Transactional(readOnly = true)
+    public List<View> list() {
+        permissions.require(VIEW);
+        return jdbc.query("select * from commission_voucher where tenant_id = ? order by doc_no desc limit 200", ROW,
+                TenantContext.requireTenantId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Payee> payees() {
+        permissions.require(VIEW);
+        return salesmen.all(TenantContext.requireTenantId()).stream()
+                .filter(s -> s.active() && s.commissionPercent() != null && s.commissionPercent().signum() > 0)
+                .map(s -> new Payee(s.id(), s.name(), s.commissionPercent().toPlainString()))
+                .toList();
+    }
+
+    @Transactional
+    public View post(Create in) {
+        permissions.require(POST);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID by = TenantContext.userId().orElse(null);
+        // One poster at a time per business: the number, the overlap check and the TDS total depend on it.
+        jdbc.queryForList("select pg_advisory_xact_lock(hashtext(?))", SOURCE + tenantId);
+        List<View> replay = jdbc.query("select * from commission_voucher where tenant_id = ? and id = ?", ROW,
+                tenantId, in.id());
+        if (!replay.isEmpty()) {
+            return replay.get(0);
+        }
+        LocalDate today = LocalDate.now(clock.withZone(INDIA));
+        LocalDate date = in.date() == null ? today : in.date();
+        if (in.from().isAfter(in.to()) || in.to().isAfter(date) || date.isAfter(today)) {
+            throw bad("Choose a period that has ended, and a voucher date from its last day up to today.");
+        }
+        boolean salesman = "SALESMAN".equals(in.payeeType());
+        String name;
+        BigDecimal base;
+        BigDecimal percent;
+        if (salesman) {
+            var found = salesmen.all(tenantId).stream().filter(s -> s.id().equals(in.salesmanId())).findFirst()
+                    .orElseThrow(() -> bad("Choose a salesman."));
+            name = found.name();
+            percent = found.commissionPercent();
+            base = staff.rows(tenantId, StaffPerformance.By.SALESMAN, null, in.from(), in.to()).stream()
+                    .filter(r -> found.id().toString().equals(r.key()))
+                    .map(r -> r.taxable().subtract(r.returnedTaxable())).findFirst().orElse(BigDecimal.ZERO);
+        } else if ("AGENT".equals(in.payeeType())) {
+            name = in.agentName() == null ? "" : in.agentName().trim();
+            percent = in.percent();
+            base = in.baseAmount();
+        } else {
+            throw bad("Choose a salesman or an agent.");
+        }
+        if (name.isEmpty() || base == null || percent == null || base.signum() <= 0 || percent.signum() <= 0
+                || percent.compareTo(HUNDRED) > 0) {
+            throw bad("There is no commission to post: enter a name, sales above zero and a percent.");
+        }
+        BigDecimal commission = base.multiply(percent).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+        if (commission.signum() <= 0) {
+            throw bad("The commission works out to nothing.");
+        }
+        Integer overlap = jdbc.queryForObject("""
+                select count(*) from commission_voucher
+                 where tenant_id = ? and status = 'POSTED' and lower(payee_name) = lower(?) and payee_type = ?
+                   and from_date <= ? and to_date >= ?""", Integer.class, tenantId, name, in.payeeType(),
+                Date.valueOf(in.to()), Date.valueOf(in.from()));
+        if (overlap != null && overlap > 0) {
+            throw new MenoException(HttpStatus.CONFLICT, "ACCOUNTING_COMMISSION_OVERLAP",
+                    "A voucher already covers part of this period for them.");
+        }
+        LocalDate yearStart = LocalDate.of(date.getMonthValue() >= Month.APRIL.getValue() ? date.getYear()
+                : date.getYear() - 1, Month.APRIL, 1);
+        BigDecimal before = jdbc.queryForObject("""
+                select coalesce(sum(commission), 0) from commission_voucher
+                 where tenant_id = ? and status = 'POSTED' and lower(payee_name) = lower(?) and payee_type = ?
+                   and voucher_date >= ?""", BigDecimal.class, tenantId, name, in.payeeType(),
+                Date.valueOf(yearStart));
+        BigDecimal rate = BigDecimal.valueOf(settings.number("reporting.commission_tds_basis_points"))
+                .movePointLeft(2);
+        BigDecimal tds = rate.signum() == 0 ? BigDecimal.ZERO
+                : Tds.compute(before, commission,
+                        BigDecimal.valueOf(settings.number("reporting.commission_tds_threshold")), rate).tds();
+        Integer number = jdbc.queryForObject(
+                "select coalesce(max(doc_no), 0) + 1 from commission_voucher where tenant_id = ?", Integer.class,
+                tenantId);
+        Timestamp now = Timestamp.from(clock.instant());
+        jdbc.update("""
+                insert into commission_voucher (id, tenant_id, doc_no, payee_type, salesman_id, payee_name,
+                    voucher_date, from_date, to_date, base_amount, percent, commission, tds_percent, tds_amount,
+                    created_at, created_by, updated_at, updated_by)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                in.id(), tenantId, number, in.payeeType(), salesman ? in.salesmanId() : null, name,
+                Date.valueOf(date), Date.valueOf(in.from()), Date.valueOf(in.to()), base, percent, commission,
+                tds.signum() == 0 ? BigDecimal.ZERO : rate, tds, now, by, now, by);
+        List<VoucherStore.Entry> entries = new ArrayList<>();
+        entries.add(entry(tenantId, "COMMISSION_EXPENSE", "DR", commission, by));
+        entries.add(entry(tenantId, "COMMISSION_PAYABLE", "CR", commission.subtract(tds), by));
+        if (tds.signum() > 0) {
+            entries.add(entry(tenantId, "TDS_PAYABLE", "CR", tds, by));
+        }
+        vouchers.insert(tenantId, null, SOURCE, date, SOURCE, in.id(), "Commission " + number + " to " + name,
+                entries, by, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.COMMISSION_VOUCHER, in.id().toString(),
+                "Posted commission voucher " + number));
+        return find(tenantId, in.id());
+    }
+
+    @Transactional
+    public View cancel(UUID id, String reason) {
+        permissions.require(POST);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID by = TenantContext.userId().orElse(null);
+        jdbc.queryForList("select pg_advisory_xact_lock(hashtext(?))", SOURCE + tenantId);
+        View current = find(tenantId, id);
+        if ("CANCELLED".equals(current.status())) {
+            return current;
+        }
+        Timestamp now = Timestamp.from(clock.instant());
+        jdbc.update("""
+                update commission_voucher set status = 'CANCELLED', cancel_reason = ?, cancelled_at = ?,
+                    updated_at = ?, updated_by = ?, version = version + 1
+                 where tenant_id = ? and id = ?""", reason.trim(), now, now, by, tenantId, id);
+        var original = vouchers.find(tenantId, SOURCE, id, SOURCE).orElseThrow();
+        var opposite = vouchers.entries(tenantId, original.id()).stream()
+                .map(e -> new VoucherStore.Entry(e.ledgerId(), "DR".equals(e.side()) ? "CR" : "DR", e.amount()))
+                .toList();
+        vouchers.insert(tenantId, null, SOURCE + "_REVERSAL", LocalDate.now(clock.withZone(INDIA)), SOURCE, id,
+                "Reversal of commission " + current.number(), opposite, by, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.COMMISSION_VOUCHER, id.toString(),
+                "Cancelled commission voucher " + current.number()));
+        return find(tenantId, id);
+    }
+
+    private VoucherStore.Entry entry(UUID tenantId, String code, String side, BigDecimal amount, UUID by) {
+        return new VoucherStore.Entry(vouchers.systemLedger(tenantId, code, by, clock.instant()), side, amount);
+    }
+
+    private View find(UUID tenantId, UUID id) {
+        return jdbc.query("select * from commission_voucher where tenant_id = ? and id = ?", ROW, tenantId, id)
+                .stream().findFirst().orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
+                        "ACCOUNTING_COMMISSION_NOT_FOUND", "We couldn’t find that voucher."));
+    }
+
+    private static String money(BigDecimal v) {
+        return v.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private static MenoException bad(String message) {
+        return new MenoException(HttpStatus.BAD_REQUEST, "ACCOUNTING_COMMISSION_INVALID", message);
+    }
+}

@@ -210,12 +210,26 @@ public class LicenseActivationService {
         byte[] hash = hasher.hash(parsed.canonical());
         String fingerprint = LicenseKeyHasher.fingerprint(hash);
         // Checked before the key is looked at, so the answer never depends on the key.
-        if (licenses.hasLiveLicense(tenantId)) {
+        boolean renewing = licenses.hasLiveLicense(tenantId);
+        if (renewing && !properties.renewalEnabled()) {
             record(tenantId, userId, now, "TENANT_ALREADY_LICENSED", fingerprint, null);
             return Result.ALREADY;
         }
         LocalDate today = LocalDate.now(clock);
+        if (renewing) {
+            // LIC-10: the old license ends only once the new key is known to be usable today. No credit for days left.
+            if (!licenses.usableFrom(hash, today)) {
+                record(tenantId, userId, now, whyNot(hash, today), fingerprint, null);
+                return Result.INVALID;
+            }
+            var old = licenses.findLive(tenantId).orElseThrow();
+            licenses.retire(old.id(), userId, now);
+            licenses.event(old.id(), "REVOKED", "Replaced by a newer license key", null, null, now);
+        }
         var bound = licenses.bind(hash, tenantId, userId, now, today);
+        if (bound.isEmpty() && renewing) {
+            throw invalid(); // someone else took the key just now: roll back so the old license stays
+        }
         if (bound.isEmpty()) {
             record(tenantId, userId, now, whyNot(hash, today), fingerprint, null);
             return Result.INVALID;

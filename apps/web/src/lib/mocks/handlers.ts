@@ -1285,6 +1285,9 @@ function auditEntries(t: MockTenant) {
 }
 const mockTickets: Record<string, unknown>[] = [];
 let mockSandbox: { practiceCopy: boolean; exists: boolean; ownerEmail?: string } = { practiceCopy: false, exists: false };
+const mockCommissions: Record<string, unknown>[] = [];
+let mockLoyalty = { enabled: false, pointsPerHundred: "0.00", pointValue: "0.00", minRedeemPoints: 0, version: -1 };
+const mockSegments: Record<string, unknown>[] = [];
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -15550,6 +15553,32 @@ export const builtHandlers = [
     http.get(`${API}/reports/${kind}/export`, () => new HttpResponse("Name,Value", { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="${kind}.csv"` } })),
   ]),
   http.get(`${API}/license/history`, () => HttpResponse.json({ items: [] })),
+  http.get(`${API}/accounting/commission-vouchers`, () => HttpResponse.json({ items: mockCommissions, payees: [] })),
+  http.post(`${API}/accounting/commission-vouchers`, async ({ request }) => {
+    const b = (await request.json()) as { id: string; agentName: string; from: string; to: string };
+    const made = { id: b.id, number: mockCommissions.length + 1, payeeName: b.agentName, from: b.from, to: b.to, commission: "50.00", tdsAmount: "0.00", status: "POSTED" };
+    mockCommissions.unshift(made);
+    return HttpResponse.json(made);
+  }),
+  http.get(`${API}/license/status`, () => HttpResponse.json({ state: "EXPIRING", daysLeft: 5, restricted: false, renewalAllowed: false })),
+  http.get(`${API}/crm/loyalty-program`, () => HttpResponse.json(mockLoyalty)),
+  http.put(`${API}/crm/loyalty-program`, async ({ request }) => {
+    mockLoyalty = { ...((await request.json()) as typeof mockLoyalty), version: mockLoyalty.version + 1 };
+    return HttpResponse.json(mockLoyalty);
+  }),
+  http.get(`${API}/crm/loyalty-entries`, ({ request }) =>
+    HttpResponse.json({
+      balance: new URL(request.url).searchParams.get("partyId") ? 40 : undefined,
+      items: [{ id: "l1", partyId: "c1", customer: "Lakshmi", type: "EARN", points: 40, at: "2026-12-01T10:00:00Z" }],
+    }),
+  ),
+  http.get(`${API}/crm/segments`, () => HttpResponse.json({ items: mockSegments })),
+  http.post(`${API}/crm/segments`, async ({ request }) => {
+    const row = { ...((await request.json()) as Record<string, unknown>), version: 0 };
+    mockSegments.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${API}/crm/segments/:id/members`, () => HttpResponse.json({ items: [{ id: "c1", name: "Lakshmi", bills: 4, spend: "1250.00", lastBill: "2026-12-01" }] })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

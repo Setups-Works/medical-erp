@@ -306,6 +306,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/commission-vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vouchers and payees */
+        get: operations["getCommissionVouchers"];
+        put?: never;
+        /** Post a commission voucher */
+        post: operations["postCommissionVoucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/commission-vouchers/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a commission voucher */
+        post: operations["cancelCommissionVoucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/day-book": {
         parameters: {
             query?: never;
@@ -3658,6 +3693,77 @@ export interface paths {
          * @description If-Match: the customer's version (the list row's). An empty creditLimit removes the limit. A reason is needed for every change; a save that changes nothing is a no-op. Audited.
          */
         put: operations["setCustomerCreditTerms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/loyalty-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Points history */
+        get: operations["listLoyaltyEntries"];
+        put?: never;
+        /** Redeem or adjust points */
+        post: operations["addLoyaltyEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/loyalty-program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the loyalty rules */
+        get: operations["getLoyaltyProgram"];
+        /** Change the loyalty rules */
+        put: operations["updateLoyaltyProgram"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer segments */
+        get: operations["listCustomerSegments"];
+        put?: never;
+        /** Create or change a segment */
+        post: operations["saveCustomerSegment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/segments/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customers in a segment */
+        get: operations["listSegmentMembers"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7633,6 +7739,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/license/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed license certificate */
+        get: operations["getLicenseCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/license/history": {
         parameters: {
             query?: never;
@@ -7642,6 +7765,23 @@ export interface paths {
         };
         /** The licenses bound to the business */
         get: operations["getLicenseHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/license/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the license stands */
+        get: operations["getLicenseStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20883,6 +21023,56 @@ export interface components {
             taxable?: string;
             total?: string;
         };
+        CommissionCancelRequest: {
+            reason?: string;
+        };
+        CommissionPayee: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            percent?: string;
+        };
+        CommissionVoucher: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            number?: number;
+            payeeType?: string;
+            payeeName?: string;
+            /** Format: date */
+            date?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            baseAmount?: string;
+            percent?: string;
+            commission?: string;
+            tdsPercent?: string;
+            tdsAmount?: string;
+            payable?: string;
+            status?: string;
+        };
+        CommissionVoucherRequest: {
+            /** Format: uuid */
+            id?: string;
+            payeeType?: string;
+            /** Format: uuid */
+            salesmanId?: string;
+            agentName?: string;
+            /** Format: date */
+            date?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            baseAmount?: string;
+            percent?: string;
+        };
+        CommissionVouchers: {
+            items?: components["schemas"]["CommissionVoucher"][];
+            payees?: components["schemas"]["CommissionPayee"][];
+        };
         CompanyDiscount: {
             active?: boolean;
             discountPct?: string;
@@ -22351,6 +22541,41 @@ export interface components {
             sales?: string;
             topShare?: string;
             walkInSales?: string;
+        };
+        CustomerSegment: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int32 */
+            withinDays?: number;
+            /** Format: int32 */
+            minBills?: number;
+            minSpend?: string;
+            /** Format: int32 */
+            inactiveDays?: number;
+            scheduleCode?: string;
+            active?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        CustomerSegmentList: {
+            items?: components["schemas"]["CustomerSegment"][];
+        };
+        CustomerSegmentRequest: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int32 */
+            withinDays?: number;
+            /** Format: int32 */
+            minBills?: number;
+            minSpend?: string;
+            /** Format: int32 */
+            inactiveDays?: number;
+            scheduleCode?: string;
+            active?: boolean;
+            /** Format: int64 */
+            version?: number;
         };
         CustomerSummary: {
             active?: boolean;
@@ -26355,6 +26580,11 @@ export interface components {
             sourceIp?: string;
             tenantName?: string;
         };
+        LicenseCertificate: {
+            certificate?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
         LicenseEvent: {
             /** Format: date-time */
             at?: string;
@@ -26465,6 +26695,13 @@ export interface components {
             validUntil?: string;
             /** Format: int64 */
             version?: number;
+        };
+        LicenseStatus: {
+            state?: string;
+            /** Format: int64 */
+            daysLeft?: number;
+            restricted?: boolean;
+            renewalAllowed?: boolean;
         };
         LicenseTransferRequest: {
             reason: string;
@@ -26629,6 +26866,53 @@ export interface components {
             lowCount?: number;
             /** Format: int64 */
             outCount?: number;
+        };
+        LoyaltyEntry: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partyId?: string;
+            customer?: string;
+            type?: string;
+            /** Format: int32 */
+            points?: number;
+            value?: string;
+            note?: string;
+            /** Format: date-time */
+            at?: string;
+        };
+        LoyaltyEntryRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partyId?: string;
+            type?: string;
+            /** Format: int32 */
+            points?: number;
+            note?: string;
+        };
+        LoyaltyLedger: {
+            items?: components["schemas"]["LoyaltyEntry"][];
+            /** Format: int64 */
+            balance?: number;
+        };
+        LoyaltyProgram: {
+            enabled?: boolean;
+            pointsPerHundred?: string;
+            pointValue?: string;
+            /** Format: int32 */
+            minRedeemPoints?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        LoyaltyProgramRequest: {
+            enabled?: boolean;
+            pointsPerHundred?: string;
+            pointValue?: string;
+            /** Format: int32 */
+            minRedeemPoints?: number;
+            /** Format: int64 */
+            version?: number;
         };
         MakerOption: {
             /** Format: uuid */
@@ -32965,6 +33249,19 @@ export interface components {
             /** Format: int32 */
             patchDays?: number;
         };
+        SegmentMember: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            bills?: number;
+            spend?: string;
+            /** Format: date */
+            lastBill?: string;
+        };
+        SegmentMemberList: {
+            items?: components["schemas"]["SegmentMember"][];
+        };
         SeriesBranchOption: {
             code?: string;
             /** Format: uuid */
@@ -36399,6 +36696,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Chart"];
+                };
+            };
+        };
+    };
+    getCommissionVouchers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionVouchers"];
+                };
+            };
+        };
+    };
+    postCommissionVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommissionVoucherRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionVoucher"];
+                };
+            };
+        };
+    };
+    cancelCommissionVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommissionCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionVoucher"];
                 };
             };
         };
@@ -44068,6 +44435,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+        };
+    };
+    listLoyaltyEntries: {
+        parameters: {
+            query?: {
+                partyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyLedger"];
+                };
+            };
+        };
+    };
+    addLoyaltyEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoyaltyEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyLedger"];
+                };
+            };
+        };
+    };
+    getLoyaltyProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyProgram"];
+                };
+            };
+        };
+    };
+    updateLoyaltyProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoyaltyProgramRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyProgram"];
+                };
+            };
+        };
+    };
+    listCustomerSegments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSegmentList"];
+                };
+            };
+        };
+    };
+    saveCustomerSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerSegmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSegment"];
+                };
+            };
+        };
+    };
+    listSegmentMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SegmentMemberList"];
                 };
             };
         };
@@ -54093,6 +54616,26 @@ export interface operations {
             };
         };
     };
+    getLicenseCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseCertificate"];
+                };
+            };
+        };
+    };
     getLicenseHistory: {
         parameters: {
             query?: never;
@@ -54109,6 +54652,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LicenseHistory"];
+                };
+            };
+        };
+    };
+    getLicenseStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseStatus"];
                 };
             };
         };

@@ -1,5 +1,6 @@
 import { AppShell } from "@/components/layout/AppShell";
 import { BrandStrip } from "@/features/branding/components/BrandStrip";
+import { LicenseBanner } from "@/features/subscription/components/LicenseBanner";
 import { SandboxBanner } from "@/features/sandbox/components/SandboxBanner";
 import { RequireSession } from "@/features/auth/components/RequireSession";
 
@@ -9,6 +10,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <RequireSession>
       <AppShell>
         <SandboxBanner />
+        <LicenseBanner />
         <BrandStrip />
         {children}
       </AppShell>

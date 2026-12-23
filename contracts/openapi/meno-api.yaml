@@ -1076,6 +1076,62 @@ paths:
       summary: The ledger groups and ledgers
       tags:
       - Books
+  /api/v1/accounting/commission-vouchers:
+    get:
+      operationId: getCommissionVouchers
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionVouchers"
+          description: Success
+      summary: Vouchers and payees
+      tags:
+      - Commission vouchers
+    post:
+      operationId: postCommissionVoucher
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommissionVoucherRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionVoucher"
+          description: Success
+      summary: Post a commission voucher
+      tags:
+      - Commission vouchers
+  /api/v1/accounting/commission-vouchers/{id}/cancel:
+    post:
+      operationId: cancelCommissionVoucher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommissionCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionVoucher"
+          description: Success
+      summary: Cancel a commission voucher
+      tags:
+      - Commission vouchers
   /api/v1/accounting/day-book:
     get:
       description: Needs accounting.books.view. Oldest first; type narrows to one
@@ -8798,6 +8854,124 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/crm/loyalty-entries:
+    get:
+      operationId: listLoyaltyEntries
+      parameters:
+      - name: partyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyLedger"
+          description: Success
+      summary: Points history
+      tags:
+      - CRM
+    post:
+      operationId: addLoyaltyEntry
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoyaltyEntryRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyLedger"
+          description: Success
+      summary: Redeem or adjust points
+      tags:
+      - CRM
+  /api/v1/crm/loyalty-program:
+    get:
+      operationId: getLoyaltyProgram
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+          description: Success
+      summary: Read the loyalty rules
+      tags:
+      - CRM
+    put:
+      operationId: updateLoyaltyProgram
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoyaltyProgramRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+          description: Success
+      summary: Change the loyalty rules
+      tags:
+      - CRM
+  /api/v1/crm/segments:
+    get:
+      operationId: listCustomerSegments
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSegmentList"
+          description: Success
+      summary: Customer segments
+      tags:
+      - CRM
+    post:
+      operationId: saveCustomerSegment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerSegmentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSegment"
+          description: Success
+      summary: Create or change a segment
+      tags:
+      - CRM
+  /api/v1/crm/segments/{id}/members:
+    get:
+      operationId: listSegmentMembers
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentMemberList"
+          description: Success
+      summary: Customers in a segment
+      tags:
+      - CRM
   /api/v1/custom-fields:
     get:
       description: Needs customfield.field.view.
@@ -18486,6 +18660,19 @@ paths:
       summary: Activate a license key
       tags:
       - License
+  /api/v1/license/certificate:
+    get:
+      operationId: getLicenseCertificate
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseCertificate"
+          description: Success
+      summary: The signed license certificate
+      tags:
+      - License
   /api/v1/license/history:
     get:
       operationId: getLicenseHistory
@@ -18497,6 +18684,19 @@ paths:
                 $ref: "#/components/schemas/LicenseHistory"
           description: Success
       summary: The licenses bound to the business
+      tags:
+      - License
+  /api/v1/license/status:
+    get:
+      operationId: getLicenseStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseStatus"
+          description: Success
+      summary: Where the license stands
       tags:
       - License
   /api/v1/manufacturers:
@@ -49122,6 +49322,94 @@ components:
           type: string
         total:
           type: string
+    CommissionCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    CommissionPayee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        percent:
+          type: string
+    CommissionVoucher:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        payeeType:
+          type: string
+        payeeName:
+          type: string
+        date:
+          type: string
+          format: date
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        baseAmount:
+          type: string
+        percent:
+          type: string
+        commission:
+          type: string
+        tdsPercent:
+          type: string
+        tdsAmount:
+          type: string
+        payable:
+          type: string
+        status:
+          type: string
+    CommissionVoucherRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        payeeType:
+          type: string
+        salesmanId:
+          type: string
+          format: uuid
+        agentName:
+          type: string
+        date:
+          type: string
+          format: date
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        baseAmount:
+          type: string
+        percent:
+          type: string
+    CommissionVouchers:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommissionVoucher"
+        payees:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommissionPayee"
     CompanyDiscount:
       type: object
       properties:
@@ -52020,6 +52308,65 @@ components:
           type: string
         walkInSales:
           type: string
+    CustomerSegment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        withinDays:
+          type: integer
+          format: int32
+        minBills:
+          type: integer
+          format: int32
+        minSpend:
+          type: string
+        inactiveDays:
+          type: integer
+          format: int32
+        scheduleCode:
+          type: string
+        active:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    CustomerSegmentList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerSegment"
+    CustomerSegmentRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        withinDays:
+          type: integer
+          format: int32
+        minBills:
+          type: integer
+          format: int32
+        minSpend:
+          type: string
+        inactiveDays:
+          type: integer
+          format: int32
+        scheduleCode:
+          type: string
+        active:
+          type: boolean
+        version:
+          type: integer
+          format: int64
     CustomerSummary:
       type: object
       properties:
@@ -59971,6 +60318,14 @@ components:
           type: string
         tenantName:
           type: string
+    LicenseCertificate:
+      type: object
+      properties:
+        certificate:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
     LicenseEvent:
       type: object
       properties:
@@ -60192,6 +60547,18 @@ components:
         version:
           type: integer
           format: int64
+    LicenseStatus:
+      type: object
+      properties:
+        state:
+          type: string
+        daysLeft:
+          type: integer
+          format: int64
+        restricted:
+          type: boolean
+        renewalAllowed:
+          type: boolean
     LicenseTransferRequest:
       type: object
       properties:
@@ -60488,6 +60855,85 @@ components:
           type: integer
           format: int64
         outCount:
+          type: integer
+          format: int64
+    LoyaltyEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        customer:
+          type: string
+        type:
+          type: string
+        points:
+          type: integer
+          format: int32
+        value:
+          type: string
+        note:
+          type: string
+        at:
+          type: string
+          format: date-time
+    LoyaltyEntryRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        type:
+          type: string
+        points:
+          type: integer
+          format: int32
+        note:
+          type: string
+    LoyaltyLedger:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LoyaltyEntry"
+        balance:
+          type: integer
+          format: int64
+    LoyaltyProgram:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        pointsPerHundred:
+          type: string
+        pointValue:
+          type: string
+        minRedeemPoints:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    LoyaltyProgramRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        pointsPerHundred:
+          type: string
+        pointValue:
+          type: string
+        minRedeemPoints:
+          type: integer
+          format: int32
+        version:
           type: integer
           format: int64
     MakerOption:
@@ -72748,6 +73194,29 @@ components:
         patchDays:
           type: integer
           format: int32
+    SegmentMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        spend:
+          type: string
+        lastBill:
+          type: string
+          format: date
+    SegmentMemberList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SegmentMember"
     SeriesBranchOption:
       type: object
       properties:
