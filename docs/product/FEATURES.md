@@ -723,9 +723,9 @@ Feature-by-feature matrix and sources: [research/COMPETITOR_AUDIT.md](research/C
 
 Deliberately **not** adopted: doctor commission per medicine (legal and ethical risk under medical-council and pharma marketing codes ⚠), self-checkout kiosks (prescription medicines need a pharmacist), per-bill pricing (business model, not a feature).
 
-## 30. Ideas from the Ekagraha ERP codebase review (24-11-2026)
+## 30. Ideas from an ERP codebase review (24-11-2026)
 
-Ekagraha is a general Indian ERP (masters, sales, purchase, inventory journals, accounts, assets, reports; 165 screens). Its screens and docs were reviewed for ideas only — no code is reused. Most of its screens already map to MENO (§19 market parity); these six are new.
+The reviewed product is a general Indian ERP (masters, sales, purchase, inventory journals, accounts, assets, reports; 165 screens). Its screens and docs were reviewed for ideas only — no code is reused. Most of its screens already map to MENO (§19 market parity); these six are new.
 
 | ID | Feature | Ed. | Ph. | Pri. |
 |---|---|---|---|---|
