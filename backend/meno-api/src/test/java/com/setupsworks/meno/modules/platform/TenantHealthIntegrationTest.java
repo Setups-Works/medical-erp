@@ -208,10 +208,10 @@ class TenantHealthIntegrationTest {
         String manager = staffBearer(o, "BRANCH_MANAGER");
         String json = mvc.perform(get(URL).header("Authorization", manager)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat((Object) JsonPath.read(json, "$.checks[?(@.code=='DEVICE_SYNC')].status[0]")).isEqualTo("WARNING");
-        assertThat((Object) JsonPath.read(json, "$.checks[?(@.code=='DEVICE_SYNC')].fix.path[0]")).isEqualTo("/admin/devices");
-        assertThat(JsonPath.<java.util.List<Object>>read(json, "$.checks[?(@.code=='LICENCE')].fix")).isEmpty();
-        assertThat((Object) JsonPath.read(json, "$.checks[?(@.code=='LICENCE')].hint[0]")).isNotNull();
+        assertThat(JsonPath.<java.util.List<String>>read(json, "$.checks[?(@.code=='DEVICE_SYNC')].status")).containsExactly("WARNING");
+        assertThat(JsonPath.<java.util.List<String>>read(json, "$.checks[?(@.code=='DEVICE_SYNC')].fix.path")).containsExactly("/admin/devices");
+        assertThat(JsonPath.<java.util.List<Object>>read(json, "$.checks[?(@.code=='LICENCE')].fix")).hasSize(1).containsOnlyNulls();
+        assertThat(JsonPath.<java.util.List<String>>read(json, "$.checks[?(@.code=='LICENCE')].hint")).hasSize(1).doesNotContainNull();
     }
 
     @Test
@@ -352,7 +352,7 @@ class TenantHealthIntegrationTest {
         return id;
     }
 
-    /** A business starts with no plan row, so the first call gives it one (on a plan made for this test). */
+    /** A business starts with no plan row, so the first call gives it one (on a plan made for this test). Written as the system: a business may only read its own plan (RLS). */
     private void setPlanEnd(SignedUp o, LocalDate ends, int graceDays) {
         UUID plan = TenantContext.callAsSystem(() -> {
             jdbc.update("""
@@ -361,7 +361,7 @@ class TenantHealthIntegrationTest {
                     on conflict (code) do nothing""", Uuids.v7());
             return jdbc.queryForObject("select id from plan where code = 'HEALTH_TEST'", UUID.class);
         });
-        as(o, () -> {
+        TenantContext.runAsSystem(() -> {
             jdbc.update("""
                     insert into tenant_subscription (id, tenant_id, plan_id, plan_code, plan_name, edition, grace_days, is_trial,
                                                      starts_on, ends_on, created_at, updated_at)
@@ -369,7 +369,6 @@ class TenantHealthIntegrationTest {
                     on conflict (tenant_id) do update set grace_days = excluded.grace_days, starts_on = excluded.starts_on,
                                                           ends_on = excluded.ends_on""",
                     Uuids.v7(), o.tenantId(), plan, graceDays, Date.valueOf(ends.minusDays(365)), Date.valueOf(ends));
-            return null;
         });
     }
 
