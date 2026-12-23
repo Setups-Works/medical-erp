@@ -43,8 +43,8 @@ public class RcmService {
             @Pattern(regexp = "|[0-9]{2}[A-Z0-9]{13}") String supplierGstin,
             @NotBlank @Size(max = 200) String description,
             @NotBlank @Pattern(regexp = "[0-9]{4,8}") String hsnSac, boolean interState,
-            @NotNull @DecimalMin("0.01") @Digits(integer = 12, fraction = 2) BigDecimal taxable,
-            @NotNull @DecimalMin("0.001") @DecimalMax("100") BigDecimal gstRate) {
+            @Schema(type = "string") @NotNull @DecimalMin("0.01") @Digits(integer = 12, fraction = 2) BigDecimal taxable,
+            @Schema(type = "string") @NotNull @DecimalMin("0.001") @DecimalMax("100") BigDecimal gstRate) {
     }
 
     @Schema(name = "RcmCancelRequest")
