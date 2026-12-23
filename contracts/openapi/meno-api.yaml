@@ -51437,6 +51437,9 @@ components:
     CrmDashboard:
       type: object
       properties:
+        openComplaints:
+          type: integer
+          format: int64
         days:
           type: integer
           format: int32

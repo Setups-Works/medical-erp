@@ -22065,6 +22065,8 @@ export interface components {
             reason: string;
         };
         CrmDashboard: {
+            /** Format: int64 */
+            openComplaints?: number;
             /** Format: int32 */
             days?: number;
             /** Format: int64 */

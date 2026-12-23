@@ -29,7 +29,7 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 | Loyalty transactions `/crm/loyalty/transactions` | Points ledger (CRM-04): earned on posted bills, redeemed or adjusted by hand. Returns do not reverse points. Java not compiled or tested. |
 | Customer segments `/crm/segments` | Rule-based groups with their customers (CRM-10). Not yet used by offers or campaigns. Java not compiled or tested. |
 | Memberships `/crm/memberships` | Partial: plans, members and staff renewal alerts (CRM-08). Fee not posted to the books; no discount or free delivery applied in billing. Java not compiled or tested. |
-| CRM dashboard `/crm` | Partial: active customers, refills due, loyalty, members (CRM-03). No complaints figure (CRM-02 not built). Java not compiled or tested. |
+| CRM dashboard `/crm` | Active customers, refills due, open complaints, loyalty, members (CRM-03). Java not compiled or tested. |
 | Complaints `/crm/complaints` | Register with type, owner, due date, resolution and bill number (CRM-02). Java not compiled or tested. |
 | Data health `/admin/data-health` (ADM-14) | built, backend not verified | Run five checks (stock vs ledger, unbalanced vouchers, medicines without HSN, duplicate parties, batches below zero), each finding linking to the screen that fixes it. |
 | Login history `/admin/login-history` (ADM-05) | built | Sign-ins and sign-outs-everywhere from the audit log (person and date filters), your own active sessions, sign out one or all others. Auditor role gets `audit.log.view`. Failed sign-ins are not listed. |
