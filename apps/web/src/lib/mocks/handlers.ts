@@ -8624,6 +8624,43 @@ const fleetHandlers = [
     return new HttpResponse(null, { status: 204 });
   })),
 ];
+// ---- counter PIN and fast user switch (PLT-10). PINs are kept per person in the mock session.
+const counterPins = () => persistedMockStorage.get<Record<string, string>>("counter-pins", {});
+const pinStatus = (userId: string) => ({ set: Boolean(counterPins()[userId]), allowed: true, minLength: 4, maxLength: 6, maxAttempts: 5, lockMinutes: 15, ...(counterPins()[userId] ? { updatedAt: new Date().toISOString() } : {}) });
+const registeredDevice = (tenant: MockTenant, request: Request) => (tenant.devices ?? []).some((d) => d.active && d.id === request.headers.get("X-Meno-Device"));
+const DEVICE_REQUIRED = () => problem(403, "AUTH_COUNTER_DEVICE_REQUIRED", "Users can only be switched on a registered counter computer.");
+const counterPinHandlers = [
+  http.get(`${API}/me/counter-pin`, withAuth(({ user }) => HttpResponse.json(pinStatus(user.id)))),
+  http.put(`${API}/me/counter-pin`, withAuth(async ({ user, request }) => {
+    const b = await body(request);
+    if (b.password !== user.password) return problem(400, "IDENTITY_PASSWORD_WRONG", "That password is wrong.", { field: "password" });
+    if (!/^\d{4,6}$/.test(String(b.pin ?? ""))) return problem(400, "IDENTITY_PIN_INVALID", "Use 4 to 6 digits for the PIN.", { field: "pin" });
+    persistedMockStorage.set("counter-pins", { ...counterPins(), [user.id]: String(b.pin) });
+    return HttpResponse.json(pinStatus(user.id));
+  })),
+  http.post(`${API}/me/counter-pin/remove`, withAuth(async ({ user, request }) => {
+    const b = await body(request);
+    if (b.password !== user.password) return problem(400, "IDENTITY_PASSWORD_WRONG", "That password is wrong.", { field: "password" });
+    const rest = counterPins();
+    delete rest[user.id];
+    persistedMockStorage.set("counter-pins", rest);
+    return HttpResponse.json(pinStatus(user.id));
+  })),
+  http.get(`${API}/auth/switch-users`, withAuth(({ tenant, request }) => {
+    if (!registeredDevice(tenant, request)) return DEVICE_REQUIRED();
+    const pins = counterPins();
+    const items = db.get().users.filter((u) => u.tenantId === tenant.id && !u.disabled && pins[u.id]).map((u) => ({ userId: u.id, fullName: u.fullName }));
+    return HttpResponse.json({ items });
+  })),
+  http.post(`${API}/auth/switch-user`, withAuth(async ({ tenant, request }) => {
+    if (!registeredDevice(tenant, request)) return DEVICE_REQUIRED();
+    const b = await body(request);
+    const next = db.get().users.find((u) => u.id === b.userId && u.tenantId === tenant.id && !u.disabled);
+    if (!next || counterPins()[next.id] !== b.pin) return problem(400, "AUTH_PIN_INVALID", "That PIN is wrong.");
+    return signIn(next);
+  })),
+];
+
 const shortcutHandlers = [
   http.get(`${API}/me/shortcuts`, withAuth(({ user }) => HttpResponse.json({ items: [...shortcutsOf(user.id)].map(([shortcutId, keys]) => ({ shortcutId, keys })).sort((a, b) => a.shortcutId.localeCompare(b.shortcutId)) }))),
   http.put(
@@ -17226,6 +17263,7 @@ export const builtHandlers = [
   ...giftVoucherHandlers,
   ...purchaseImportHandlers,
   ...shortcutHandlers,
+  ...counterPinHandlers,
   ...languageHandlers,
   // before the item routes: /items/search must not be read as /items/:id
   ...purchaseEntryHandlers,

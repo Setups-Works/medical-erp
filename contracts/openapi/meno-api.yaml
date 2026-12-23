@@ -234,6 +234,8 @@ tags:
   name: Verification
 - description: "Each salesman's customers, sales, returns and commission."
   name: Salesman report
+- description: The PIN used to switch user at a counter computer.
+  name: My counter PIN
 - description: "A pharmacist decides, for each line of a returned sale, whether it\
     \ is saleable, damaged or expired, before stock goes back. Only the decision is\
     \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
@@ -5378,9 +5380,87 @@ paths:
       summary: Finish a risky sign-in with a passkey
       tags:
       - Auth
+  /api/v1/auth/switch-user:
+    post:
+      description: Signs the chosen person in exactly like sign-in (access token and
+        meno_refresh cookie) and ends this computer's earlier session.
+      operationId: switchUser
+      parameters:
+      - in: header
+        name: X-Meno-Device
+        required: false
+        schema:
+          type: string
+      - in: cookie
+        name: meno_refresh
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SwitchUserRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: Signed in as the chosen person
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: AUTH_PIN_INVALID (also for a person without a PIN or of another
+            business)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: "AUTH_COUNTER_DEVICE_REQUIRED, AUTH_ACCOUNT_DISABLED, AUTH_PIN_NOT_ALLOWED\
+            \ or AUTH_SSO_REQUIRED"
+        "423":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: AUTH_PIN_LOCKED
+      summary: Switch user with a counter PIN
+      tags:
+      - Auth
+  /api/v1/auth/switch-users:
+    get:
+      description: Active people of this business with a counter PIN.
+      operationId: people
+      parameters:
+      - in: header
+        name: X-Meno-Device
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinPeople"
+          description: "People, by name"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinPeople"
+          description: AUTH_COUNTER_DEVICE_REQUIRED
+      summary: Who can be switched to
+      tags:
+      - Auth
   /api/v1/auth/verification:
     get:
-      operationId: status
+      operationId: status_1
       responses:
         "200":
           content:
@@ -22005,10 +22085,10 @@ paths:
         \ picks your manufacturer with that name (ignoring case) or adds it. Saving\
         \ without changes keeps the version. Audited with the changed values. A new\
         \ marketer and brand are added too, and the salts and composition when the\
-        \ medicine came from the reference or referenceId is sent. classification files\
-        \ the medicine under a category, therapeutic class and pack unit by id, or by\
-        \ name (added when new); without it they stay as they are. A pack unit can\
-        \ be set once, not changed."
+        \ medicine came from the reference or referenceId is sent. classification\
+        \ files the medicine under a category, therapeutic class and pack unit by\
+        \ id, or by name (added when new); without it they stay as they are. A pack\
+        \ unit can be set once, not changed."
       operationId: updateItem
       parameters:
       - in: path
@@ -23088,6 +23168,90 @@ paths:
       summary: "Order a basket, one purchase order per distributor"
       tags:
       - Distributor marketplace
+  /api/v1/me/counter-pin:
+    get:
+      description: "Whether I have one, whether I may (not with a passkey), and the\
+        \ PIN rules."
+      operationId: status
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinStatus"
+          description: Status and rules
+      summary: My counter PIN
+      tags:
+      - My counter PIN
+    put:
+      description: Proves the password again. Replaces any earlier PIN and clears
+        its lock.
+      operationId: set
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetCounterPinRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinStatus"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinStatus"
+          description: "IDENTITY_PASSWORD_WRONG, IDENTITY_PIN_INVALID or COMMON_VALIDATION_FAILED"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinStatus"
+          description: IDENTITY_PIN_NOT_ALLOWED (the account uses a passkey)
+        "423":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinStatus"
+          description: IDENTITY_ACCOUNT_LOCKED after too many wrong passwords
+      summary: Set or change my counter PIN
+      tags:
+      - My counter PIN
+  /api/v1/me/counter-pin/remove:
+    post:
+      operationId: remove_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RemoveCounterPinRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinStatus"
+          description: Removed (also when there was none)
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinStatus"
+          description: IDENTITY_PASSWORD_WRONG
+        "423":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPinStatus"
+          description: IDENTITY_ACCOUNT_LOCKED
+      summary: Remove my counter PIN
+      tags:
+      - My counter PIN
   /api/v1/me/edition:
     get:
       description: "From the business's active firms; before the first firm exists,\
@@ -59420,6 +59584,35 @@ components:
         totalPages:
           type: integer
           format: int32
+    CounterPinPeople:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Person"
+    CounterPinStatus:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        lockMinutes:
+          type: integer
+          format: int64
+        maxAttempts:
+          type: integer
+          format: int32
+        maxLength:
+          type: integer
+          format: int32
+        minLength:
+          type: integer
+          format: int32
+        set:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
     CounterRequest:
       type: object
       properties:
@@ -78306,6 +78499,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PermissionEntry"
+    Person:
+      type: object
+      properties:
+        fullName:
+          type: string
+        userId:
+          type: string
+          format: uuid
     Pharmacist:
       type: object
       properties:
@@ -84062,6 +84263,15 @@ components:
         rtoMinutes:
           type: integer
           format: int32
+    RemoveCounterPinRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          maxLength: 128
+          minLength: 0
+      required:
+      - password
     RenameRequest:
       type: object
       properties:
@@ -88588,6 +88798,21 @@ components:
         version:
           type: integer
           format: int64
+    SetCounterPinRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          maxLength: 128
+          minLength: 0
+        pin:
+          type: string
+          maxLength: 32
+          minLength: 0
+          pattern: "[0-9]*"
+      required:
+      - password
+      - pin
     SettingGroup:
       type: object
       properties:
@@ -93428,6 +93653,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SupportTicket"
+    SwitchUserRequest:
+      type: object
+      properties:
+        pin:
+          type: string
+          maxLength: 32
+          minLength: 0
+          pattern: "[0-9]*"
+        userId:
+          type: string
+          format: uuid
+      required:
+      - pin
+      - userId
     TaxDeduction:
       type: object
       properties:
