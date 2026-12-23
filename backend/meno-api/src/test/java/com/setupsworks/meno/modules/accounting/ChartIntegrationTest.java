@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * The default chart of accounts (ACX-11, ACX-15) on PostgreSQL 17: 24 groups and 43 ledgers, once; renamable, never
+ * The default chart of accounts (ACX-11, ACX-15) on PostgreSQL 17: 24 groups and 46 ledgers, once; renamable, never
  * deletable; another business can neither see nor change them. Synthetic data only.
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -60,12 +60,12 @@ class ChartIntegrationTest {
         SignedUp b = CrossTenantSupport.signUp(mvc, "chartb", "items-terms");
 
         String chart = call(get(BASE + "/chart"), a).andExpect(status().isOk())
-                .andExpect(jsonPath("$.groups.length()").value(24)).andExpect(jsonPath("$.ledgers.length()").value(44))
+                .andExpect(jsonPath("$.groups.length()").value(24)).andExpect(jsonPath("$.ledgers.length()").value(46))
                 .andExpect(jsonPath("$.ledgers[?(@.system == false)]").isEmpty())
                 .andReturn().getResponse().getContentAsString();
         // Reading it again writes nothing.
-        call(get(BASE + "/chart"), a).andExpect(jsonPath("$.ledgers.length()").value(44));
-        assertThat(count(a, "select count(*) from ledger_account")).isEqualTo(44);
+        call(get(BASE + "/chart"), a).andExpect(jsonPath("$.ledgers.length()").value(46));
+        assertThat(count(a, "select count(*) from ledger_account")).isEqualTo(46);
         assertThat(count(a, "select count(*) from audit_log where summary = 'Created the default chart of accounts'"))
                 .isEqualTo(1);
         assertThat(count(a, "select count(*) from ledger_account where group_id is null")).isZero();
