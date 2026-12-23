@@ -75,6 +75,8 @@ tags:
   name: Racks
 - description: Scans of a supplier's or customer's licences.
   name: Party licences
+- description: "TDS and TCS sections, fixed assets and loans."
+  name: Finance registers
 - description: "Prepare the data of an e-way bill for a posted invoice above the limit,\
     \ export the portal's bulk-upload file and record the number the portal gave.\
     \ MENO never generates or cancels a bill on the portal. Every change sends If-Match\
@@ -552,6 +554,8 @@ tags:
     \ and interest debit notes on overdue invoices. Both are off until their setting\
     \ is on; a posted document is only reversed."
   name: Party adjustments
+- description: Expected receipts and payments by week.
+  name: Cash-flow forecast
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
 - description: "Net sales, profit and growth by group."
@@ -821,8 +825,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/FixedAsset"
-          description: Success
-      summary: Assets
+          description: OK
+      summary: Fixed assets with their depreciation schedules
       tags:
       - Finance registers
     post:
@@ -841,24 +845,26 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/FixedAsset"
-          description: Success
-      summary: Add asset
+          description: OK
+      summary: Add an asset and post its purchase
       tags:
       - Finance registers
   /api/v1/accounting/assets/{id}/depreciation/{fyYear}:
     post:
       operationId: bookDepreciation
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
-      - name: fyYear
-        in: path
+          format: uuid
+      - in: path
+        name: fyYear
         required: true
         schema:
-          type: string
+          type: integer
+          format: int32
       responses:
         "200":
           content:
@@ -867,8 +873,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/FixedAsset"
-          description: Success
-      summary: Book depreciation
+          description: OK
+      summary: Book one financial year's depreciation
       tags:
       - Finance registers
   /api/v1/accounting/bank-book:
@@ -1867,8 +1873,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Loan"
-          description: Success
-      summary: Loans
+          description: OK
+      summary: Loans with their instalment schedules
       tags:
       - Finance registers
     post:
@@ -1887,24 +1893,26 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Loan"
-          description: Success
-      summary: Add loan
+          description: OK
+      summary: Add a loan and post the money received
       tags:
       - Finance registers
   /api/v1/accounting/loans/{id}/instalments/{number}:
     post:
       operationId: payLoanInstalment
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
-      - name: number
-        in: path
+          format: uuid
+      - in: path
+        name: number
         required: true
         schema:
-          type: string
+          type: integer
+          format: int32
       responses:
         "200":
           content:
@@ -1913,8 +1921,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Loan"
-          description: Success
-      summary: Pay instalment
+          description: OK
+      summary: Pay the next instalment
       tags:
       - Finance registers
   /api/v1/accounting/opening-balance-check:
@@ -2225,8 +2233,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TaxDeduction"
-          description: Success
-      summary: Deductions
+          description: OK
+      summary: Latest TDS and TCS deductions
       tags:
       - Finance registers
     post:
@@ -2245,8 +2253,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TaxDeduction"
-          description: Success
-      summary: Post deduction
+          description: OK
+      summary: Work out and post a deduction
       tags:
       - Finance registers
   /api/v1/accounting/tax-sections:
@@ -2260,8 +2268,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TaxSection"
-          description: Success
-      summary: Sections
+          description: OK
+      summary: TDS and TCS sections
       tags:
       - Finance registers
     post:
@@ -2280,8 +2288,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TaxSection"
-          description: Success
-      summary: Add section
+          description: OK
+      summary: Add a section and its rate from a date
       tags:
       - Finance registers
   /api/v1/accounting/trial-balance:
@@ -3656,6 +3664,10 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - TAX_SECTION
+          - TAX_DEDUCTION
+          - FIXED_ASSET
+          - LOAN
           - SCHEDULE_X_COPY
           - GST_RETURN
           - CUSTOMER_OCCASION
@@ -3970,6 +3982,10 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - TAX_SECTION
+          - TAX_DEDUCTION
+          - FIXED_ASSET
+          - LOAN
           - SCHEDULE_X_COPY
           - GST_RETURN
           - CUSTOMER_OCCASION
@@ -32114,21 +32130,24 @@ paths:
       - Analytics reports
   /api/v1/reports/cash-forecast:
     get:
+      description: Needs accounting.books.view.
       operationId: getCashForecast
       parameters:
-      - name: weeks
-        in: query
+      - in: query
+        name: weeks
         required: false
         schema:
-          type: string
+          type: integer
+          format: int32
+          default: 8
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CashForecast"
-          description: Success
-      summary: Forecast
+          description: OK
+      summary: Cash-flow forecast
       tags:
       - Cash-flow forecast
   /api/v1/reports/commissions:
@@ -50819,37 +50838,37 @@ components:
         asOn:
           type: string
           format: date
-        weeks:
-          type: array
-          items:
-            $ref: "#/components/schemas/CashForecastWeek"
         notes:
           type: array
           items:
             type: string
+        weeks:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashForecastWeek"
     CashForecastWeek:
       type: object
       properties:
-        from:
-          type: string
-          format: date
-        to:
-          type: string
-          format: date
-        receipts:
-          type: string
         chequesIn:
-          type: string
-        payments:
           type: string
         chequesOut:
           type: string
         expenses:
           type: string
+        from:
+          type: string
+          format: date
         net:
+          type: string
+        payments:
+          type: string
+        receipts:
           type: string
         running:
           type: string
+        to:
+          type: string
+          format: date
     CashShiftBranch:
       type: object
       properties:
@@ -56911,17 +56930,17 @@ components:
     DepreciationYear:
       type: object
       properties:
+        booked:
+          type: boolean
+        closing:
+          type: string
+        depreciation:
+          type: string
         fyYear:
           type: integer
           format: int32
         opening:
           type: string
-        depreciation:
-          type: string
-        closing:
-          type: string
-        booked:
-          type: boolean
     DesktopRelease:
       type: object
       properties:
@@ -59825,25 +59844,25 @@ components:
     FixedAsset:
       type: object
       properties:
+        assetClass:
+          type: string
+        bookValue:
+          type: string
+        cost:
+          type: string
         id:
           type: string
           format: uuid
-        name:
+        method:
           type: string
-        assetClass:
+        name:
           type: string
         purchaseDate:
           type: string
           format: date
-        cost:
-          type: string
-        salvage:
-          type: string
-        method:
-          type: string
         ratePct:
           type: string
-        bookValue:
+        salvage:
           type: string
         schedule:
           type: array
@@ -59852,25 +59871,25 @@ components:
     FixedAssetRequest:
       type: object
       properties:
+        assetClass:
+          type: string
+        cost:
+          type: string
         id:
           type: string
           format: uuid
+        method:
+          type: string
         name:
           type: string
-        assetClass:
+        paidFrom:
           type: string
         purchaseDate:
           type: string
           format: date
-        cost:
-          type: string
-        salvage:
-          type: string
-        method:
-          type: string
         ratePct:
           type: string
-        paidFrom:
+        salvage:
           type: string
     FlagList:
       type: object
@@ -64951,6 +64970,8 @@ components:
     Loan:
       type: object
       properties:
+        annualRatePct:
+          type: string
         id:
           type: string
           format: uuid
@@ -64959,43 +64980,45 @@ components:
         loanDate:
           type: string
           format: date
-        principal:
-          type: string
-        annualRatePct:
-          type: string
         months:
           type: integer
           format: int32
-        secured:
-          type: boolean
         outstanding:
+          type: string
+        principal:
           type: string
         schedule:
           type: array
           items:
             $ref: "#/components/schemas/LoanInstalment"
+        secured:
+          type: boolean
     LoanInstalment:
       type: object
       properties:
-        number:
-          type: integer
-          format: int32
+        balance:
+          type: string
         dueDate:
           type: string
           format: date
         emi:
           type: string
-        principal:
-          type: string
         interest:
           type: string
-        balance:
-          type: string
+        number:
+          type: integer
+          format: int32
         paid:
           type: boolean
+        principal:
+          type: string
     LoanRequest:
       type: object
       properties:
+        account:
+          type: string
+        annualRatePct:
+          type: string
         id:
           type: string
           format: uuid
@@ -65004,17 +65027,13 @@ components:
         loanDate:
           type: string
           format: date
-        principal:
-          type: string
-        annualRatePct:
-          type: string
         months:
           type: integer
           format: int32
+        principal:
+          type: string
         secured:
           type: boolean
-        account:
-          type: string
     LocationLine:
       type: object
       properties:
@@ -83190,39 +83209,39 @@ components:
     TaxDeduction:
       type: object
       properties:
+        amount:
+          type: string
+        code:
+          type: string
+        date:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         kind:
           type: string
-        code:
-          type: string
         ledgerName:
-          type: string
-        date:
-          type: string
-          format: date
-        amount:
           type: string
         tax:
           type: string
     TaxDeductionRequest:
       type: object
       properties:
-        id:
+        amount:
           type: string
-          format: uuid
-        sectionId:
+        date:
+          type: string
+          format: date
+        id:
           type: string
           format: uuid
         ledgerId:
           type: string
           format: uuid
-        date:
+        sectionId:
           type: string
-          format: date
-        amount:
-          type: string
+          format: uuid
     TaxRate:
       type: object
       properties:
@@ -83290,12 +83309,15 @@ components:
     TaxSection:
       type: object
       properties:
+        code:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         kind:
-          type: string
-        code:
           type: string
         name:
           type: string
@@ -83303,18 +83325,18 @@ components:
           type: string
         threshold:
           type: string
-        effectiveFrom:
-          type: string
-          format: date
     TaxSectionRequest:
       type: object
       properties:
+        code:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         kind:
-          type: string
-        code:
           type: string
         name:
           type: string
@@ -83322,9 +83344,6 @@ components:
           type: string
         threshold:
           type: string
-        effectiveFrom:
-          type: string
-          format: date
     TeamInvitation:
       type: object
       properties:

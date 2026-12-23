@@ -37,7 +37,7 @@ public class TaxSectionService {
     }
 
     @Schema(name = "TaxSectionRequest")
-    public record SectionInput(UUID id, String kind, String code, String name, BigDecimal ratePct, BigDecimal threshold, LocalDate effectiveFrom) {
+    public record SectionInput(UUID id, String kind, String code, String name, @Schema(type = "string") BigDecimal ratePct, @Schema(type = "string") BigDecimal threshold, LocalDate effectiveFrom) {
     }
 
     @Schema(name = "TaxDeduction")
@@ -45,7 +45,7 @@ public class TaxSectionService {
     }
 
     @Schema(name = "TaxDeductionRequest")
-    public record DeductionInput(UUID id, UUID sectionId, UUID ledgerId, LocalDate date, BigDecimal amount) {
+    public record DeductionInput(UUID id, UUID sectionId, UUID ledgerId, LocalDate date, @Schema(type = "string") BigDecimal amount) {
     }
 
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");

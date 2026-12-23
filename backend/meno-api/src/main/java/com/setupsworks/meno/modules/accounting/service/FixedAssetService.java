@@ -41,8 +41,8 @@ public class FixedAssetService {
     }
 
     @Schema(name = "FixedAssetRequest")
-    public record Input(UUID id, String name, String assetClass, LocalDate purchaseDate, BigDecimal cost, BigDecimal salvage, String method,
-            BigDecimal ratePct, String paidFrom) {
+    public record Input(UUID id, String name, String assetClass, LocalDate purchaseDate, @Schema(type = "string") BigDecimal cost, @Schema(type = "string") BigDecimal salvage, String method,
+            @Schema(type = "string") BigDecimal ratePct, String paidFrom) {
     }
 
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
