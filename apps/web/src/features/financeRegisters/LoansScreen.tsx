@@ -27,7 +27,7 @@ function Body({ canPost }: { canPost: boolean }) {
   const [failure, setFailure] = useState("");
   const pay = (id: string, number: number) => {
     setFailure("");
-    refresh(api.post("/api/v1/accounting/loans/{id}/instalments/{number}", { params: { id, number: String(number) } })).catch((e) => setFailure(problemMessage(e, "Couldn’t book it.")));
+    refresh(api.post("/api/v1/accounting/loans/{id}/instalments/{number}", { params: { id, number } })).catch((e) => setFailure(problemMessage(e, "Couldn’t book it.")));
   };
   return (
     <>

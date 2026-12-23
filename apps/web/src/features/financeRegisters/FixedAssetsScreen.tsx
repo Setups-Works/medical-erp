@@ -28,7 +28,7 @@ function Body({ canPost }: { canPost: boolean }) {
   const [failure, setFailure] = useState("");
   const book = (id: string, year: number) => {
     setFailure("");
-    refresh(api.post("/api/v1/accounting/assets/{id}/depreciation/{fyYear}", { params: { id, fyYear: String(year) } })).catch((e) => setFailure(problemMessage(e, "Couldn’t book it.")));
+    refresh(api.post("/api/v1/accounting/assets/{id}/depreciation/{fyYear}", { params: { id, fyYear: year } })).catch((e) => setFailure(problemMessage(e, "Couldn’t book it.")));
   };
   return (
     <>

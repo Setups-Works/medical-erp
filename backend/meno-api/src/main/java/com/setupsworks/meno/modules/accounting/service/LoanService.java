@@ -42,7 +42,7 @@ public class LoanService {
     }
 
     @Schema(name = "LoanRequest")
-    public record Input(UUID id, String lender, LocalDate loanDate, BigDecimal principal, BigDecimal annualRatePct, Integer months, boolean secured, String account) {
+    public record Input(UUID id, String lender, LocalDate loanDate, @Schema(type = "string") BigDecimal principal, @Schema(type = "string") BigDecimal annualRatePct, Integer months, boolean secured, String account) {
     }
 
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
