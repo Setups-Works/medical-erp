@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { isApiError, type InventoryTile } from "@meno/api-client";
-import { Button, Callout, Card, Icon, PageHeader, Skeleton } from "@meno/ui";
+import { Button, Callout, Icon, PageHeader, Skeleton } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useInventoryDashboard } from "../queries";
-import { LOWSTOCK_VIEW, STOCK_PERMISSION, sortTiles, tileLowStockHref, tileStockHref, tileText, tileTitle, tileUnit, tileView } from "../utils";
+import { KpiGrid } from "@/features/dashboard/components/KpiGrid";
+import { KpiTile } from "@/features/dashboard/components/KpiTile";
+import { LowStockCard } from "@/features/dashboard/components/home/LowStockCard";
+import { NearExpiryCard } from "@/features/dashboard/components/home/NearExpiryCard";
+import { EXPIRY_PERMISSION, LOWSTOCK_VIEW, STOCK_PERMISSION, sortTiles, tileLowStockHref, tileStockHref, tileText, tileTitle, tileUnit, tileView } from "../utils";
 
 const PERMISSION = "inventory.dashboard.view";
 
@@ -65,16 +69,20 @@ export function InventoryDashboardScreen() {
   const canViewLowStock = permissions.has(LOWSTOCK_VIEW);
   const anyMissing = tiles.some((t) => tileView(t).kind === "unavailable");
   return (
-    <div className="flex flex-col gap-6" data-testid="inventory-dashboard">
+    <div className="flex flex-col gap-4" data-testid="inventory-dashboard">
       {header}
       {anyMissing && <Callout tone="info">Some figures appear here once the stock they need is built. Each one says what it is waiting for.</Callout>}
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="inventory-tiles">
-        {tiles.map((tile) => (
-          <li key={tile.key ?? tileTitle(tile.key)} className="min-w-0">
-            <Tile tile={tile} canViewStock={canViewStock} canViewLowStock={canViewLowStock} />
-          </li>
-        ))}
-      </ul>
+      <div data-testid="inventory-tiles">
+        <KpiGrid>
+          {tiles.map((tile) => (
+            <Tile key={tile.key ?? tileTitle(tile.key)} tile={tile} canViewStock={canViewStock} canViewLowStock={canViewLowStock} />
+          ))}
+        </KpiGrid>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {permissions.has(EXPIRY_PERMISSION) && <NearExpiryCard />}
+        {canViewLowStock && <LowStockCard />}
+      </div>
     </div>
   );
 }
@@ -86,27 +94,20 @@ function Tile({ tile, canViewStock, canViewLowStock }: { tile: InventoryTile; ca
   const href = lowHref ?? (canViewStock && available ? tileStockHref(tile.key) : undefined);
   const unit = view.kind === "value" ? tileUnit(tile.key, view.value) : undefined;
   return (
-    <Card className="flex h-full flex-col gap-2" data-testid={`tile-${tile.key ?? "unknown"}`}>
-      <h2 className="text-[13px] font-medium text-ink-3">{tileTitle(tile.key)}</h2>
-      {view.kind === "value" ? (
-        <p className="break-words text-[24px] font-medium tabular-nums text-ink" data-testid="tile-value">
-          {tileText(tile.key, view.value)}
-        </p>
-      ) : (
-        <>
-          <p className="text-[15px] text-ink-3" data-testid="tile-unavailable">
-            Not available yet
-          </p>
-          {view.reason && <p className="text-[12.5px] text-ink-3" data-testid="tile-reason">{view.reason}</p>}
-        </>
-      )}
-      {unit && <p className="text-[12.5px] text-ink-3">{unit}</p>}
-      {href && (
-        <Link href={href} className="mt-auto inline-flex items-center gap-1 self-start rounded-ctl text-[13px] font-medium text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`tile-link-${tile.key}`}>
-          {lowHref ? "View low stock" : "View stock"}
-          <Icon name="arrow-right" />
-        </Link>
-      )}
-    </Card>
+    <KpiTile
+      id={tile.key ?? "unknown"}
+      title={tileTitle(tile.key)}
+      value={view.kind === "value" ? tileText(tile.key, view.value) : null}
+      reason={view.kind === "value" ? undefined : view.reason}
+      note={unit}
+      footer={
+        href && (
+          <Link href={href} className="mt-auto inline-flex items-center gap-1 self-start pt-2 text-[12.5px] font-medium text-ink hover:underline" data-testid={`tile-link-${tile.key}`}>
+            {lowHref ? "View low stock" : "View stock"}
+            <Icon name="arrow-right" />
+          </Link>
+        )
+      }
+    />
   );
 }

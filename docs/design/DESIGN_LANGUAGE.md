@@ -10,7 +10,7 @@ An ERP adds two needs to that language: **dense data** (tables, grids, numbers) 
 
 | Use | Font | Notes |
 |---|---|---|
-| Page titles, dialog titles, big numbers (KPIs) | **Geist 600** (`font-display`) | Tracking `-0.022em`; page title `text-[clamp(26px,3vw,32px)] leading-[1.1]` |
+| Page titles, dialog titles, big numbers (KPIs) | **Geist 600** (`font-display`) | Tracking `-0.022em`; page title 28 px, `leading-[1.15]`, tracking `-0.025em` |
 | Everything else (UI, body, buttons, tables) | **Geist** (`font-sans`) | Body 14–15 px; table cells 13.5–14 px; labels 12–13 px; never below 11 px |
 | Numbers in tables, amounts, qty, batch no., invoice no., shortcuts | **Geist Mono** (`font-mono`) + `tabular-nums` | Right-aligned in tables |
 | MENO wordmark only | **Instrument Serif** (`font-brand`) | Sidebar header, login, printed invoice header. Nowhere else |
@@ -24,18 +24,18 @@ Form controls don't inherit font by default: shadcn inputs in `packages/ui` alre
 
 | Token | Light | Dark | Tailwind | Role |
 |---|---|---|---|---|
-| `--paper` | `#ffffff` | `#191919` | `bg-paper` | Canvas |
-| `--side` | `#f7f7f7` | `#202020` | `bg-side` | Sidebar, table header, input fill |
-| `--raised` | `#ffffff` | `#232323` | `bg-raised` | Cards, popovers, dialogs |
-| `--sunken` | `#f0f0f0` | `#2b2b2b` | `bg-sunken` | Wells, disabled fields |
-| `--ink` → `--ink-4` | `#242424` `#5c5c5c` `#707070` `#8f8f8f` | `#ebebeb` `#b3b3b3` `#8a8a8a` `#737373` | `text-ink`…`text-ink-4` | Text strongest → faintest |
-| `--line` `--line-2` `--line-3` | `#ebebeb` `#dedede` `#8f8f8f` | white 8/13/34 % | `border-line`… | Hairlines, stronger borders, emphasis |
-| `--hover` `--press` | ink 5 % / 8 % | white 5 % / 9 % | `bg-hover` `bg-press` | Interaction fills |
-| `--critical` | `#bc2a41` | | `text-critical` | Errors, expired, blocked |
-| `--success` | `#2d8659` | | `text-success` | Paid, synced, in stock |
-| `--warning` (`--f-amber`) | `#c2923a` | | `text-warning` | Near expiry, low stock, credit warning |
+| `--paper` | `#fbfbfa` | `#111213` | `bg-paper` | Canvas |
+| `--side` | `#f6f6f4` | `#141516` | `bg-side` | Sidebar, table header, input fill |
+| `--raised` | `#ffffff` | `#161718` | `bg-raised` | Cards, popovers, dialogs |
+| `--sunken` | `#f1f1ef` | `#1d1e20` | `bg-sunken` | Wells, disabled fields |
+| `--ink` → `--ink-4` | `#16181a` `#4a4f54` `#696f75` `#8a9096` | `#ececea` `#b9bdc1` `#8d9297` `#7a7f84` | `text-ink`…`text-ink-4` | Text strongest → faintest |
+| `--line` `--line-2` `--line-3` | `#ebebe8` `#dfdfdb` `#8f8f8f` | white 7/11/34 % | `border-line`… | Hairlines, stronger borders, emphasis |
+| `--hover` `--press` | ink 4 % / 7 % | white 4 % / 7 % | `bg-hover` `bg-press` | Interaction fills |
+| `--critical` | `#b42335` | `#e5677a` | `text-critical` | Errors, expired, blocked |
+| `--success` | `#1f7a4d` | `#5cc08c` | `text-success` | Paid, synced, in stock |
+| `--warning` | `#a86a0c` | `#d9a24a` | `text-warning` | Near expiry, low stock, credit warning |
 | `--coral` | `#dd7b5e` | | `text-coral` | Warm attention (unread, selected day) |
-| `--data` | `#2f7ab0` | | `text-data` | Links, focus ring, chart series 1 |
+| `--data` | `#2d77ac` | | `text-data` | Links, focus ring, chart series 1 |
 | `--f-blue/green/amber/red/violet/pink/slate` | muted earthy | | `at-<tint>` | Categories, tags, charts |
 | `--accent-color` / `-wash` / `-line` | ink by default | | `bg-accent` | Tenant's chosen accent (Settings → Appearance: ink, ocean, grove, iris, rose, teal, slate) |
 
@@ -68,7 +68,7 @@ Radii: `rounded-xs` 4 (badges) · `rounded-tab` 6 (tabs, icon buttons) · `round
 
 | Control | Use |
 |---|---|
-| Primary | `<Button>` default variant — ink block, 32 px (40 px touch), 13 px/500. **One per view.** |
+| Primary | `<Button>` default variant — accent block, 34 px (40 px touch), 13 px/500. **One per view.** |
 | Secondary | `<Button variant="outline">` — raised with `--line-2` outline |
 | Ghost / icon | `<Button variant="ghost" size="icon">` + `aria-label` |
 | Destructive | `<Button variant="destructive">` and always `useConfirm({ danger: true })` first |
@@ -82,9 +82,9 @@ Hover `--hover`, pressed `--press`, 140 ms `--ease`. Focus ring from global `:fo
 
 ## 5. Layout
 
-- **App shell** (menu items: [NAVIGATION.md](NAVIGATION.md)): 48 px icon rail expanding to a 264 px labelled sidebar (pushes content ≥ 1280 px, overlays below), 48 px top bar with breadcrumb, **branch switcher**, sync status (desktop), search (`Ctrl K`), notifications, user menu.
-- Page root: `mx-auto w-full max-w-[1280px]` (back office), full-width for POS and document-entry grids.
-- Page header: display title left, primary action right, tools row below (filters, tabs, export), `mb-[18px]`.
+- **App shell** (menu items: [NAVIGATION.md](NAVIGATION.md)): 56 px icon rail expanding to a 256 px labelled sidebar (pushes content ≥ 1280 px, overlays below) with the wordmark, the menu, and the account menu and theme switch at the foot; 56 px top bar with breadcrumb, search (`Ctrl K`), edition and notifications (on a phone also the theme switch and account menu). Reference: `docs/design/mockups/dashboard-demo.html`.
+- Page root: `mx-auto w-full max-w-[1240px]` (back office), full-width for POS and document-entry grids.
+- Page header: display title left, primary action right, tools row below (filters, tabs, export), `mb-7`.
 - Card padding 16–22 px; gaps 8 / 12 / 18. Hit targets ≥ 36 px (desktop), 40 px (touch).
 - Breakpoints: counter PCs are **1280×720 / 1366×768** — design for these first; must not break at 375 px (back-office pages usable on phone; POS shows "use desktop" on < 768 px).
 

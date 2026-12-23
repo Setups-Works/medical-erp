@@ -8287,18 +8287,20 @@ paths:
     get:
       operationId: getControlledStock
       parameters:
-      - name: from
-        in: query
+      - in: query
+        name: from
         required: false
         schema:
           type: string
-      - name: to
-        in: query
+          format: date
+      - in: query
+        name: to
         required: false
         schema:
           type: string
-      - name: schedule
-        in: query
+          format: date
+      - in: query
+        name: schedule
         required: false
         schema:
           type: string
@@ -8308,37 +8310,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ControlledStock"
-          description: Success
-      summary: Controlled stock
+          description: OK
       tags:
       - Statutory registers
   /api/v1/compliance/controlled-stock/export:
     get:
       operationId: exportControlledStock
       parameters:
-      - name: from
-        in: query
+      - in: query
+        name: from
         required: false
         schema:
           type: string
-      - name: to
-        in: query
+          format: date
+      - in: query
+        name: to
         required: false
         schema:
           type: string
-      - name: schedule
-        in: query
+          format: date
+      - in: query
+        name: schedule
         required: false
         schema:
           type: string
       responses:
         "200":
           content:
-            application/json:
+            text/csv:
               schema:
-                $ref: "#/components/schemas/ControlledStock"
-          description: Success
-      summary: Controlled stock file
+                type: string
+                format: byte
+          description: OK
       tags:
       - Statutory registers
   /api/v1/compliance/prescription-gate/check:
@@ -12104,6 +12107,55 @@ paths:
           description: Not signed in
       summary: "Home dashboard: the widgets this person may see, where they land and\
         \ plain-language highlights"
+      tags:
+      - Home dashboard
+  /api/v1/dashboard/home/overview:
+    get:
+      description: "period is TODAY (default), YESTERDAY, DAYS_7, DAYS_30 or FY. No\
+        \ branchId is every branch. Each figure needs the permission of the matching\
+        \ widget and is left out without it. Receivables and payables are business-wide\
+        \ balances as of now. Money is 2 dp decimal text."
+      operationId: overview_3
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: period
+        required: false
+        schema:
+          type: string
+          default: TODAY
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeOverview"
+          description: The overview
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeOverview"
+          description: Unknown period (REPORTING_PERIOD_INVALID)
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeOverview"
+          description: Not signed in
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeOverview"
+          description: Not a branch this person may use (REPORTING_BRANCH_NOT_FOUND)
+      summary: "Home overview for one period and branch: headline figures, the last\
+        \ 7 days and payment modes"
       tags:
       - Home dashboard
   /api/v1/dashboard/inventory:
@@ -23176,8 +23228,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaymentGateway"
-          description: Success
-      summary: Payment link connection
+          description: OK
       tags:
       - Integrations
     put:
@@ -23194,8 +23245,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaymentGateway"
-          description: Success
-      summary: Save payment keys
+          description: OK
       tags:
       - Integrations
   /api/v1/payment-gateway/test:
@@ -23207,8 +23257,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaymentGateway"
-          description: Success
-      summary: Test payment keys
+          description: OK
       tags:
       - Integrations
   /api/v1/period-locks:
@@ -53391,45 +53440,45 @@ components:
     ControlledStock:
       type: object
       properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ControlledStockRow"
         schedules:
           type: array
           items:
             type: string
-        from:
-          type: string
-          format: date
         to:
           type: string
           format: date
         truncated:
           type: boolean
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ControlledStockRow"
     ControlledStockRow:
       type: object
       properties:
+        balance:
+          type: number
+        batchNo:
+          type: string
+        branch:
+          type: string
         date:
           type: string
           format: date
-        branch:
-          type: string
-        item:
-          type: string
-        schedule:
-          type: string
-        batchNo:
-          type: string
-        type:
-          type: string
         docNo:
           type: string
         inward:
+          type: number
+        item:
           type: string
         outward:
+          type: number
+        schedule:
           type: string
-        balance:
+        type:
           type: string
     ConversionUnit:
       type: object
@@ -61860,6 +61909,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HomeWidget"
+    HomeDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        purchases:
+          type: string
+        sales:
+          type: string
     HomeInsight:
       type: object
       properties:
@@ -61872,6 +61931,47 @@ components:
         route:
           type: string
         tone:
+          type: string
+    HomeKpi:
+      type: object
+      properties:
+        change:
+          type: string
+        key:
+          type: string
+        value:
+          type: string
+    HomeOverview:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeDay"
+        from:
+          type: string
+          format: date
+        kpis:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeKpi"
+        paymentModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomePaymentMode"
+        paymentTotal:
+          type: string
+        to:
+          type: string
+          format: date
+    HomePaymentMode:
+      type: object
+      properties:
+        paymentMode:
+          type: string
+        sharePct:
+          type: string
+        total:
           type: string
     HomeWidget:
       type: object
@@ -68819,20 +68919,27 @@ components:
           type: boolean
         keyId:
           type: string
+        lastError:
+          type: string
         lastOkAt:
           type: string
           format: date-time
-        lastError:
-          type: string
     PaymentGatewayRequest:
       type: object
       properties:
-        keyId:
-          type: string
-        keySecret:
-          type: string
         enabled:
           type: boolean
+        keyId:
+          type: string
+          minLength: 1
+          pattern: "rzp_(test|live)_[A-Za-z0-9]{6,40}"
+        keySecret:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - keyId
+      - keySecret
     PendingBankChange:
       type: object
       properties:

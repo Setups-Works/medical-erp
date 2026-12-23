@@ -328,6 +328,9 @@ export type SubscriptionPlanChoice = S["SubscriptionPlanChoice"];
 export type HomeDashboard = S["HomeDashboard"];
 export type HomeWidget = S["HomeWidget"];
 export type HomeInsight = S["HomeInsight"];
+export type HomeKpi = S["HomeKpi"];
+export type HomeDay = S["HomeDay"];
+export type HomePaymentMode = S["HomePaymentMode"];
 export type HomeWidgetRow = S["HomeWidgetRow"];
 export type SalesCustomerTerms = S["SalesCustomerTerms"];
 // customers and retailers (PTY-02, PTY-03)

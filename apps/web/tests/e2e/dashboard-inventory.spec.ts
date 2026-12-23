@@ -14,7 +14,7 @@ test.describe("inventory dashboard", () => {
     const tiles = page.getByTestId("inventory-tiles").locator("li");
     await expect(tiles).toHaveCount(6);
     for (const title of ["Stock value", "Low stock", "Near expiry", "Expired", "Dead stock", "Pending GRNs"]) {
-      await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
+      await expect(tiles.getByRole("heading", { level: 2, name: title })).toBeVisible();
     }
     // Stock value is money in rupees; the expiry tiles count batches; Low stock counts medicines at or below their reorder level.
     await expect(page.getByTestId("tile-STOCK_VALUE").getByTestId("tile-value")).toHaveText("₹2,009.13");

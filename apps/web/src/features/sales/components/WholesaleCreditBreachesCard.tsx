@@ -9,7 +9,7 @@ export function WholesaleCreditBreachesCard({ breaches }: { breaches: WholesaleC
   return (
     <Card className="flex flex-col gap-4" data-testid="wholesale-credit-breaches">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[14px] font-medium text-ink">Credit limit breaches</h2>
+        <h2 className="text-[13.5px] font-medium text-ink">Credit limit breaches</h2>
         <Link href="/wholesale/credit/" className="text-[13px] text-ink-2 underline underline-offset-2 hover:text-ink">
           Open credit limits
         </Link>
@@ -31,9 +31,9 @@ export function WholesaleCreditBreachesCard({ breaches }: { breaches: WholesaleC
       {top.length === 0 ? (
         <EmptyState title="No customer is over their credit limit." />
       ) : (
-        <ul className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]" data-testid="breaches-top">
+        <ul className="flex flex-col" data-testid="breaches-top">
           {top.map((b) => (
-            <li key={b.customerId} className="flex flex-col gap-1 px-4 py-3">
+            <li key={b.customerId} className="flex flex-col gap-1 border-b border-line py-[11px] last:border-b-0 last:pb-0">
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 <Link href={customerOutstandingHref(b.customerId ?? "")} className="min-w-0 flex-1 truncate text-ink underline-offset-2 hover:underline">
                   {b.name}

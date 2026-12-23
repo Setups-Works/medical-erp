@@ -17,7 +17,7 @@ export function WholesaleReceivablesCard({ receivables }: { receivables: Wholesa
   return (
     <Card className="flex flex-col gap-4" data-testid="wholesale-receivables">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[14px] font-medium text-ink">Receivables</h2>
+        <h2 className="text-[13.5px] font-medium text-ink">Receivables</h2>
         <Link href="/wholesale/credit/" className="text-[13px] text-ink-2 underline underline-offset-2 hover:text-ink">
           Credit limits
         </Link>
@@ -44,7 +44,7 @@ export function WholesaleReceivablesCard({ receivables }: { receivables: Wholesa
         {ageing.length === 0 ? (
           <p className="text-[13.5px] text-ink-3">Nothing is owed.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]" data-testid="receivables-ageing">
+          <ul className="flex flex-col" data-testid="receivables-ageing">
             {ageing.map((b, i) => (
               <DashboardBarRow key={b.label} label={b.label} value={formatMoney(b.amount)} width={ageingWidths[i] ?? 0} />
             ))}
@@ -58,7 +58,7 @@ export function WholesaleReceivablesCard({ receivables }: { receivables: Wholesa
         {debtors.length === 0 ? (
           <EmptyState title="No customer owes you anything." />
         ) : (
-          <ul className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]" data-testid="receivables-debtors">
+          <ul className="flex flex-col" data-testid="receivables-debtors">
             {debtors.map((d, i) => (
               <DashboardBarRow
                 key={d.customerId}

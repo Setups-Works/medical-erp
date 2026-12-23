@@ -22,20 +22,38 @@ class SalesFinanceTotalsService implements SalesFinanceTotals {
 
     @Override
     @Transactional(readOnly = true)
+    public Totals totals(UUID tenantId, UUID branchId, LocalDate from, LocalDate to) {
+        return queries.totals(tenantId, branchId, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ModeTotal> byPaymentMode(UUID tenantId, UUID branchId, LocalDate from, LocalDate to) {
+        return queries.byPaymentMode(tenantId, branchId, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DayFigures dayFigures(UUID tenantId, UUID branchId, LocalDate from, LocalDate to) {
+        return queries.dayFigures(tenantId, branchId, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Totals totals(UUID tenantId, LocalDate from, LocalDate to) {
-        return queries.totals(tenantId, from, to);
+        return queries.totals(tenantId, null, from, to);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ModeTotal> byPaymentMode(UUID tenantId, LocalDate from, LocalDate to) {
-        return queries.byPaymentMode(tenantId, from, to);
+        return queries.byPaymentMode(tenantId, null, from, to);
     }
 
     @Override
     @Transactional(readOnly = true)
     public DayFigures dayFigures(UUID tenantId, LocalDate from, LocalDate to) {
-        return queries.dayFigures(tenantId, from, to);
+        return queries.dayFigures(tenantId, null, from, to);
     }
 
     @Override

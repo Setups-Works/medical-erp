@@ -15,11 +15,11 @@ function rowLabel(row: WholesaleSalesmanRow): string {
 export function WholesaleSalesmanCard({ rows }: { rows: WholesaleSalesmanRow[] }) {
   return (
     <Card className="flex flex-col gap-3" data-testid="wholesale-salesmen">
-      <h2 className="text-[14px] font-medium text-ink">Salesman performance this month</h2>
+      <h2 className="text-[13.5px] font-medium text-ink">Salesman performance this month</h2>
       {rows.length === 0 ? (
         <EmptyState title="No wholesale sales this month." />
       ) : (
-        <ul className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]" data-testid="salesmen-list">
+        <ul className="flex flex-col" data-testid="salesmen-list">
           {rows.map((row) => (
             <DashboardBarRow key={`${row.kind}-${row.salesmanId ?? ""}`} label={rowLabel(row)} note={`${row.invoices === 1 ? "1 bill" : `${row.invoices} bills`} · ${shareText(row.sharePct)}`} value={formatMoney(row.total)} width={shareWidth(row.sharePct)} />
           ))}

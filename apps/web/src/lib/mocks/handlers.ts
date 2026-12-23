@@ -7659,6 +7659,27 @@ const HOME_LANDING: { permission: string | null; route: string }[] = [
 ];
 const homeHandlers = [
   http.get(
+    `${API}/dashboard/home/overview`,
+    withAuth(({ user }) => {
+      if (mockSwitch("meno.mock.home", "error")) return problem(500, "HTTP_500", "Server error.");
+      const has = permissionsOf(user);
+      const empty = mockSwitch("meno.mock.home", "empty");
+      const amount = (v: string) => (empty ? "0.00" : v);
+      const kpis = [
+        { key: "SALES", value: amount("18450.00"), change: empty ? undefined : "12.5", code: "TODAY_SALES" },
+        { key: "PURCHASES", value: amount("9200.00"), change: empty ? undefined : "-3.0", code: "TODAY_PURCHASES" },
+        { key: "MARGIN_PCT", value: empty ? undefined : "21.4", change: empty ? undefined : "1.2", code: "GROSS_MARGIN" },
+        { key: "COLLECTED", value: amount("15300.00"), change: empty ? undefined : "8.0", code: "CASH_COLLECTION" },
+        { key: "RECEIVABLES", value: amount("62400.00"), code: "RECEIVABLES" },
+        { key: "PAYABLES", value: amount("84200.00"), code: "PAYABLES" },
+      ].filter((k) => HOME_WIDGETS.some((w) => w.code === k.code && has.includes(w.permission)));
+      const seesSales = kpis.some((k) => k.key === "SALES");
+      const days = seesSales ? Array.from({ length: 7 }, (_, i) => ({ date: new Date(Date.now() - (6 - i) * 86_400_000).toISOString().slice(0, 10), sales: amount(`${12000 + i * 900}.00`), purchases: amount(`${7000 + i * 400}.00`) })) : [];
+      const modes = seesSales && !empty ? [{ paymentMode: "UPI", total: "11070.00", sharePct: "60" }, { paymentMode: "Cash", total: "7380.00", sharePct: "40" }] : [];
+      return HttpResponse.json({ from: today(), to: today(), kpis, days, paymentModes: modes, paymentTotal: seesSales ? amount("18450.00") : undefined });
+    }),
+  ),
+  http.get(
     `${API}/dashboard/home`,
     withAuth(({ user }) => {
       if (mockSwitch("meno.mock.home", "error")) return problem(500, "HTTP_500", "Server error.");

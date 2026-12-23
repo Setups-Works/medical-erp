@@ -209,7 +209,7 @@ Rules:
 | Administration | License | /admin/license | B | LIC-09 |  |  | `subscription.license.view` |
 | Administration | Tenant Health | /admin/health | B | PLT-40 |  |  | `tenancy.health.view` |
 
-Sidebar look: see DESIGN_LANGUAGE §5 (48 px icon rail expanding to a 264 px panel; group headings 11.5 px uppercase `text-ink-4`; items 13.5 px; active item `bg-hover` + 500 weight). One lucide icon per group: Dashboard `LayoutDashboard`, Sales `Receipt`, Purchase `ShoppingCart`, Inventory `Boxes`, Masters `Database`, Wholesale `Truck`, Finance `Landmark`, CRM & Engagement `HeartHandshake`, Reports `BarChart3`, GST & Compliance `ShieldCheck`, Administration `Settings2`. The Dashboard group shows only the dashboards the user's role may see (ROLES_AND_DASHBOARDS.md).
+Sidebar look: see DESIGN_LANGUAGE §5 (56 px icon rail expanding to a 256 px panel; groups 13.5 px sentence case; items 13 px on a hairline guide; active item raised with a ring, 500 weight and an accent marker). One lucide icon per group: Dashboard `LayoutDashboard`, Sales `Receipt`, Purchase `ShoppingCart`, Inventory `Boxes`, Masters `Database`, Wholesale `Truck`, Finance `Landmark`, CRM & Engagement `HeartHandshake`, Reports `BarChart3`, GST & Compliance `ShieldCheck`, Administration `Settings2`. The Dashboard group shows only the dashboards the user's role may see (ROLES_AND_DASHBOARDS.md).
 
 
 ## Platform sidebar (MENO staff, ADR-0020)

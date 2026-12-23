@@ -31,7 +31,7 @@ test.describe("platform reference data", () => {
     await menu.getByRole("button", { name: "Operations" }).click();
     await expect(menu.getByRole("link", { name: "Reference data" })).toHaveAttribute("aria-current", "page");
     await menu.getByRole("button", { name: "Customers" }).click();
-    await expect(menu.locator("[aria-disabled=true]", { hasText: "License console" })).toContainText("Soon");
+    await expect(menu.getByRole("link", { name: "License console" })).toHaveAttribute("href", "/platform/licenses/");
     if (isMobile) await page.keyboard.press("Escape");
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Reference data");
     await page.getByTestId("platform-account").click();

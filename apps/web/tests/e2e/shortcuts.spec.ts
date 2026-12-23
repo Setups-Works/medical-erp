@@ -28,16 +28,16 @@ test.describe("keyboard shortcuts", () => {
     await page.keyboard.press("Control+b");
     await expect(sidebar).not.toHaveAttribute("data-state", before ?? "");
 
-    // G then a letter: a built screen opens, an unbuilt one says so, a field ignores the keys.
+    // G then a letter opens a screen; a field ignores the keys.
     await page.keyboard.press("g");
     await page.keyboard.press("m");
     await expect(page).toHaveURL(/\/masters\/items\/$/);
     await page.keyboard.press("g");
     await page.keyboard.press("o");
-    await expect(page.getByText("Sales Orders isn’t available yet.")).toBeVisible();
-    await page.keyboard.press("n");
+    await expect(page).toHaveURL(/\/sales\/orders\/$/);
+    await page.keyboard.press("g");
     await page.keyboard.press("m");
-    await expect(page.getByText(/isn’t available yet\./).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/masters\/items\/$/);
     await page.getByRole("searchbox").first().focus();
     await page.keyboard.type("gh");
     await expect(page).toHaveURL(/\/masters\/items\/$/);
@@ -53,7 +53,7 @@ test.describe("keyboard shortcuts", () => {
     for (const g of ["global", "goto", "create", "list", "form", "grid", "desktop"]) await expect(page.getByTestId(`shortcut-group-${g}`)).toBeVisible();
     const goto = page.getByTestId("shortcut-group-goto");
     await expect(goto.getByTestId("shortcut-row").filter({ hasText: "Home dashboard" })).toContainText("Works now");
-    await expect(goto.getByTestId("shortcut-row").filter({ hasText: "Sales orders (wholesale)" })).toContainText("With its screen");
+    await expect(goto.getByTestId("shortcut-row").filter({ hasText: "Sales orders (wholesale)" })).toContainText("Works now");
     await page.getByTestId("shortcut-search").fill("theme");
     await expect(page.getByTestId("shortcut-row")).toHaveCount(1);
     await expect(page.getByTestId("shortcut-row")).toContainText("Ctrl+Alt+T");

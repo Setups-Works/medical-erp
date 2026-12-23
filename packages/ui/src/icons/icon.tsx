@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
+  Bell,
   BookOpen,
   Boxes,
   Building2,
@@ -66,6 +67,7 @@ const ICONS = {
   "arrow-left": ArrowLeft,
   "arrow-right": ArrowRight,
   "bar-chart": BarChart3,
+  bell: Bell,
   books: BookOpen,
   boxes: Boxes,
   building: Building2,
@@ -124,5 +126,5 @@ export type IconName = keyof typeof ICONS;
 
 export function Icon({ name, className, label }: { name: IconName; className?: string; label?: string }) {
   const C = ICONS[name];
-  return <C className={cn("size-4 shrink-0", className)} aria-hidden={label ? undefined : true} aria-label={label} role={label ? "img" : undefined} />;
+  return <C className={cn("size-4 shrink-0", className)} strokeWidth={1.6} aria-hidden={label ? undefined : true} aria-label={label} role={label ? "img" : undefined} />;
 }

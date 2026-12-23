@@ -55,6 +55,7 @@
       "runtimeExecutable": "env",
       "runtimeArgs": [
         "NEXT_PUBLIC_API_MOCKING=all",
+        "NEXT_DIST_DIR=.next-e2e",
         "pnpm",
         "--dir",
         "apps/web",

@@ -485,6 +485,7 @@ export const keys = {
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,
   homeDashboard: ["home-dashboard"] as const,
+  homeOverview: (branchId: string, period: string) => ["home-overview", branchId, period] as const,
   partyRegistrations: {
     all: ["party-registrations"] as const,
     options: ["party-registrations", "options"] as const,

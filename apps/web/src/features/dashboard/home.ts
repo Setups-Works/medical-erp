@@ -30,16 +30,17 @@ export function widgetValue(w: HomeWidget): string | null {
   return w.kind === "MONEY" ? formatMoney(w.value) : w.value;
 }
 
-/** Widgets grouped under their group label, in the order the API sent them. */
-export function groupWidgets(widgets: readonly HomeWidget[]): { group: string; widgets: HomeWidget[] }[] {
-  const out: { group: string; widgets: HomeWidget[] }[] = [];
-  for (const w of widgets) {
-    const name = w.group ?? "";
-    const g = out.find((x) => x.group === name);
-    if (g) g.widgets.push(w);
-    else out.push({ group: name, widgets: [w] });
-  }
-  return out;
+/** The six figures at the top of the home page, in the order the demo shows them. Layout only: the API decides who gets which. */
+const HEADLINE = ["TODAY_SALES", "TODAY_PURCHASES", "GROSS_MARGIN", "CASH_COLLECTION", "RECEIVABLES", "PAYABLES"];
+
+/** Splits the widgets into the top strip, the other figures and the lists. Whatever the API sent is always in one of them. */
+export function arrangeWidgets(widgets: readonly HomeWidget[]): { headline: HomeWidget[]; more: HomeWidget[]; lists: HomeWidget[] } {
+  const rank = (w: HomeWidget) => HEADLINE.indexOf(w.code ?? "");
+  const figures = widgets.filter((w) => w.kind !== "LIST");
+  const headline = figures.filter((w) => rank(w) >= 0).sort((a, b) => rank(a) - rank(b));
+  const more = figures.filter((w) => rank(w) < 0);
+  // Someone with none of the six (a stock keeper) gets their own figures at the top instead.
+  return { headline: headline.length ? headline : more, more: headline.length ? more : [], lists: widgets.filter((w) => w.kind === "LIST") };
 }
 
 /** Where to move a person who opens /dashboard: their landing route, once per sign-in (so the Dashboard menu item still works). */

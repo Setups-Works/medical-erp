@@ -104,6 +104,26 @@ class HomeDashboardIntegrationTest {
                 .andExpect(jsonPath("$.insights[1].code").value("ITEM_TREND"))
                 .andExpect(jsonPath("$.insights[1].params.item").value("Sample tablet"));
 
+        // The overview: today's figures for every branch, for one branch, and never for another business's branch.
+        String overview = URL + "/overview";
+        mvc.perform(get(overview).header("Authorization", a.bearer())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.from").value(today.toString()))
+                .andExpect(jsonPath("$.kpis[?(@.key=='SALES')].value").value("112.00"))
+                .andExpect(jsonPath("$.kpis[?(@.key=='MARGIN_PCT')].value").value("84.0"))
+                .andExpect(jsonPath("$.days.length()").value(7))
+                .andExpect(jsonPath("$.days[6].sales").value("112.00"));
+        mvc.perform(get(overview).param("branchId", books.branch().toString()).param("period", "DAYS_7")
+                        .header("Authorization", a.bearer())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.from").value(today.minusDays(6).toString()))
+                .andExpect(jsonPath("$.kpis[?(@.key=='SALES')].value").value("112.00"))
+                .andExpect(jsonPath("$.paymentTotal").value("112.00"));
+        mvc.perform(get(overview).param("branchId", books.branch().toString()).header("Authorization", b.bearer()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(overview).header("Authorization", b.bearer())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.kpis[?(@.key=='SALES')].value").value("0.00"));
+        mvc.perform(get(overview).param("period", "NEVER").header("Authorization", a.bearer()))
+                .andExpect(status().isBadRequest());
+
         // Another business: its own zeros, nothing of A's.
         mvc.perform(get(URL).header("Authorization", b.bearer())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.widgets[?(@.code=='TODAY_SALES')].value").value("0.00"))
