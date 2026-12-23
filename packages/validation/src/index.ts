@@ -51,6 +51,7 @@ export * from "./dataExit";
 export * from "./centralControl";
 export * from "./customFields";
 export * from "./branchClone";
+export * from "./reliability";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";

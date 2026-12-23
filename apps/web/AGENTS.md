@@ -498,3 +498,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Clone set-up (PLT-31)
 `/admin/clone` is `features/branchClone/components/CloneScreen.tsx`: pick a source and a target branch, see the preview per kind, tick the kinds and clone; the result and the history show what was copied and what was left out.
+
+## Reliability (PLT-41, PLT-43, SEC-15)
+`/platform/reliability` is `features/platform/components/ReliabilityScreen.tsx` (staff realm, `platformApi`): Overview (the checks with words, the tier and its RPO / RTO), Backups and copies (each copy's region, encryption, lock, deletion protection, credentials; record a copy; record the recovery window), Restore drills (timed against the RTO), Performance budgets, Settings. `tests/e2e/perf-budgets.spec.ts` holds the browser-side budgets in CI.

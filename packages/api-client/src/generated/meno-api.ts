@@ -9898,7 +9898,7 @@ export interface paths {
          * Numbers at a glance
          * @description Waiting requests, running elevations, keys, unreviewed break-glass use.
          */
-        get: operations["overview_1"];
+        get: operations["overview_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10206,6 +10206,126 @@ export interface paths {
         get?: never;
         /** Move a business to a release channel */
         put: operations["setChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recovery, backups and their copies, drills, and performance budgets at a glance
+         * @description Needs platform.reliability.view.
+         */
+        get: operations["overview_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record where a backup was copied
+         * @description Needs platform.reliability.manage. One copy per backup and region; recording again replaces it.
+         */
+        post: operations["copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/drills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a timed restore drill
+         * @description Needs platform.reliability.manage. The id makes a retry safe; the tier's RTO is kept with the drill.
+         */
+        post: operations["drill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/measurements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record performance measurements (CI or by hand)
+         * @description Needs platform.reliability.manage. Each item has its own id; a replay is ignored.
+         */
+        post: operations["measurements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/pitr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record the database's recovery window
+         * @description Needs platform.reliability.manage. Reported by the operator's monitor.
+         */
+        put: operations["pitr"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/settings/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a recovery setting
+         * @description Needs platform.reliability.manage; If-Match = the setting's version.
+         */
+        put: operations["setting"];
         post?: never;
         delete?: never;
         options?: never;
@@ -20285,6 +20405,21 @@ export interface components {
             id?: string;
             name?: string;
         };
+        CopyJson: {
+            /** Format: uuid */
+            backupRunId?: string;
+            deletionProtected?: boolean;
+            encrypted?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            immutableUntil?: string;
+            keyRef?: string;
+            region?: string;
+            separateCredentials?: boolean;
+            /** Format: date-time */
+            verifiedAt?: string;
+        };
         CounterPage: {
             items?: components["schemas"]["CounterView"][];
             /** Format: int32 */
@@ -22439,6 +22574,18 @@ export interface components {
             itemId?: string;
             itemName?: string;
             ledgerQty?: string;
+        };
+        DrillJson: {
+            /** Format: uuid */
+            backupRunId?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: uuid */
+            id?: string;
+            note?: string;
+            passed?: boolean;
+            /** Format: date-time */
+            startedAt?: string;
         };
         DrugSchedule: {
             code?: string;
@@ -25769,6 +25916,20 @@ export interface components {
             /** Format: uuid */
             userId?: string;
         };
+        MeasurementJson: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            measuredAt?: string;
+            /** Format: double */
+            valueMs?: number;
+        };
+        MeasurementsJson: {
+            buildRef?: string;
+            items?: components["schemas"]["MeasurementJson"][];
+            source?: string;
+        };
         MergeResult: {
             item?: components["schemas"]["ItemDetail"];
             /** Format: uuid */
@@ -27507,6 +27668,12 @@ export interface components {
             localities?: string[];
             pincode?: string;
             stateCode?: string;
+        };
+        PitrJson: {
+            /** Format: int32 */
+            archiveLagMinutes?: number;
+            /** Format: date-time */
+            earliestRestorePoint?: string;
         };
         Plan: {
             active?: boolean;
@@ -29718,6 +29885,113 @@ export interface components {
         ReleaseList: {
             items?: components["schemas"]["DesktopRelease"][];
         };
+        Reliability: {
+            backups?: components["schemas"]["ReliabilityBackup"][];
+            budgets?: components["schemas"]["ReliabilityBudget"][];
+            canManage?: boolean;
+            checks?: components["schemas"]["ReliabilityCheck"][];
+            drills?: components["schemas"]["ReliabilityDrill"][];
+            pitr?: components["schemas"]["ReliabilityPitr"];
+            settings?: components["schemas"]["ReliabilitySetting"][];
+            tier?: components["schemas"]["ReliabilityTier"];
+            tiers?: components["schemas"]["ReliabilityTier"][];
+        };
+        ReliabilityBackup: {
+            copies?: components["schemas"]["ReliabilityCopy"][];
+            /** Format: date-time */
+            finishedAt?: string;
+            id?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            status?: string;
+            uploaded?: boolean;
+        };
+        ReliabilityBudget: {
+            code?: string;
+            label?: string;
+            latest?: components["schemas"]["ReliabilityMeasurement"];
+            measuredOn?: string;
+            passed?: boolean;
+            /** Format: int32 */
+            percentile?: number;
+            stale?: boolean;
+            /** Format: int32 */
+            thresholdMs?: number;
+            trend?: components["schemas"]["ReliabilityMeasurement"][];
+        };
+        ReliabilityCheck: {
+            code?: string;
+            detail?: string;
+            label?: string;
+            status?: string;
+        };
+        ReliabilityCopy: {
+            deletionProtected?: boolean;
+            encrypted?: boolean;
+            id?: string;
+            /** Format: date-time */
+            immutableUntil?: string;
+            keyRef?: string;
+            region?: string;
+            separateCredentials?: boolean;
+            /** Format: date-time */
+            verifiedAt?: string;
+        };
+        ReliabilityDrill: {
+            by?: string;
+            /** Format: int32 */
+            durationSeconds?: number;
+            /** Format: date-time */
+            finishedAt?: string;
+            id?: string;
+            note?: string;
+            passed?: boolean;
+            /** Format: int32 */
+            rtoTargetMinutes?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            withinRto?: boolean;
+        };
+        ReliabilityMeasurement: {
+            buildRef?: string;
+            /** Format: date-time */
+            measuredAt?: string;
+            source?: string;
+            /** Format: double */
+            valueMs?: number;
+        };
+        ReliabilityPitr: {
+            /** Format: int32 */
+            archiveLagMinutes?: number;
+            /** Format: date-time */
+            earliestRestorePoint?: string;
+            enabled?: boolean;
+            /** Format: date-time */
+            reportedAt?: string;
+            /** Format: int32 */
+            retentionDays?: number;
+        };
+        ReliabilitySetting: {
+            code?: string;
+            /** Format: int32 */
+            intValue?: number;
+            label?: string;
+            textValue?: string;
+            unit?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ReliabilityTier: {
+            active?: boolean;
+            /** Format: double */
+            availabilityPct?: number;
+            code?: string;
+            label?: string;
+            /** Format: int32 */
+            rpoMinutes?: number;
+            /** Format: int32 */
+            rtoMinutes?: number;
+        };
         RenameRequest: {
             name: string;
         };
@@ -31362,6 +31636,10 @@ export interface components {
             /** Format: int32 */
             sessionMaxHours?: number;
         };
+        Saved: {
+            /** Format: int32 */
+            saved?: number;
+        };
         SavedFilterRequest: {
             /** Format: date */
             from?: string;
@@ -31719,6 +31997,11 @@ export interface components {
             pattern?: string;
             type?: string;
             value?: string;
+        };
+        SettingJson: {
+            /** Format: int32 */
+            intValue?: number;
+            textValue?: string;
         };
         SettingList: {
             items?: components["schemas"]["SecuritySetting"][];
@@ -58065,7 +58348,7 @@ export interface operations {
             };
         };
     };
-    overview_1: {
+    overview_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -58984,6 +59267,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+        };
+    };
+    overview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reliability"];
+                };
+            };
+        };
+    };
+    copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilityCopy"];
+                };
+            };
+        };
+    };
+    drill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrillJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilityDrill"];
+                };
+            };
+        };
+    };
+    measurements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasurementsJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Saved"];
+                };
+            };
+        };
+    };
+    pitr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PitrJson"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilityPitr"];
+                };
+            };
+        };
+    };
+    setting: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingJson"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilitySetting"][];
                 };
             };
         };

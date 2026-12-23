@@ -734,6 +734,7 @@ export const keys = {
     controls: ["platform", "security", "controls"] as const,
     detectionRules: ["platform", "security", "rules"] as const,
     securityAlerts: (status: string) => ["platform", "security", "alerts", status] as const,
+    reliability: ["platform", "reliability"] as const,
     // privileged access SEC-06
     privileged: ["platform", "privileged"] as const,
     privilegedOptions: ["platform", "privileged", "options"] as const,
