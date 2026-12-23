@@ -170,6 +170,8 @@ export const keys = {
   branches: {
     all: ["branches"] as const,
     options: ["branches", "options"] as const,
+    storePage: (id: string) => ["branches", "store-page", id] as const,
+    publicPage: (slug: string) => ["store-page", slug] as const,
     list: (companyId: string | undefined, page: number) => ["branches", "list", companyId, page] as const,
   },
   numberSeries: {

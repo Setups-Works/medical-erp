@@ -3223,7 +3223,20 @@ function checkBranch(b: Json): Response | Pick<MockBranch, "name" | "code" | "ad
   return { name, code, addressLine1: str(b.addressLine1)!, addressLine2: str(b.addressLine2), pin: String(b.pin), city: str(b.city)!, district: str(b.district), phone: phone ? `+91${phone}` : undefined, email: str(b.email)?.toLowerCase() };
 }
 const codeTaken = (code: string, exceptId?: string) => mockBranches.some((b) => b.id !== exceptId && b.code === code);
+const mockStorePages: Record<string, Json> = {};
 const branchHandlers = [
+  http.get(`${API}/branches/:id/store-page`, withAuth(({ params }) => HttpResponse.json(mockStorePages[String(params.id)] ?? { published: false, hours: [], version: 0 }))),
+  http.put(`${API}/branches/:id/store-page`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+    const b = await body(request);
+    if (b.slug === "taken") return problem(409, "TENANCY_STORE_ADDRESS_TAKEN", "Another shop uses this page address. Choose a different one.");
+    mockStorePages[String(params.id)] = { ...b, url: `${location.origin}/store/?s=${String(b.slug)}`, version: ifMatchOf(request) + 1 };
+    return HttpResponse.json(mockStorePages[String(params.id)]);
+  })),
+  http.get(`${API}/public/stores/:slug`, ({ params }) =>
+    params.slug === "sample-medicals"
+      ? HttpResponse.json({ businessName: "Sample Medicals", branchName: "Main branch", about: "Family pharmacy.", address: "1 Sample Road, Chennai, Tamil Nadu 600001", phone: "+919876543210", whatsapp: "+919876543210", hours: [1, 2, 3, 4, 5, 6].map((day) => ({ day, opens: "09:00", closes: "21:00" })), openNow: true, today: 3 })
+      : problem(404, "TENANCY_STORE_NOT_FOUND", "We couldn’t find this shop’s page.")),
   http.get(
     `${API}/branches/options`,
     withAuth(({ user }) =>

@@ -82,6 +82,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/delivery/tracking/*", "/api/v1/public/delivery/riders/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/delivery/riders/*").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/public/delivery/riders/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/stores/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/accessibility").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/trust-centre").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/security-disclosure", "/.well-known/security.txt").permitAll()

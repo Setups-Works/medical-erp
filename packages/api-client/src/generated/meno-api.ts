@@ -2779,6 +2779,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/branches/{id}/store-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStorePageSettings"];
+        put: operations["saveStorePageSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/branding": {
         parameters: {
             query?: never;
@@ -15296,6 +15312,22 @@ export interface paths {
          * @description Public. Overall status, open incidents and running maintenance, upcoming maintenance, and recent history.
          */
         get: operations["serviceStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/stores/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStorePage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -42689,6 +42721,49 @@ export interface components {
             minTempC?: number;
             name: string;
         };
+        StoreHours: {
+            closes?: string;
+            /** Format: int32 */
+            day?: number;
+            opens?: string;
+        };
+        StoreHoursRequest: {
+            closes: string;
+            /** Format: int32 */
+            day?: number;
+            opens: string;
+        };
+        StorePage: {
+            about?: string;
+            address?: string;
+            branchName?: string;
+            businessName?: string;
+            email?: string;
+            hours?: components["schemas"]["StoreHours"][];
+            logo?: string;
+            openNow?: boolean;
+            phone?: string;
+            /** Format: int32 */
+            today?: number;
+            whatsapp?: string;
+        };
+        StorePageRequest: {
+            about?: string;
+            hours: components["schemas"]["StoreHoursRequest"][];
+            published?: boolean;
+            slug: string;
+            whatsapp?: string;
+        };
+        StorePageSettings: {
+            about?: string;
+            hours?: components["schemas"]["StoreHours"][];
+            published?: boolean;
+            slug?: string;
+            url?: string;
+            /** Format: int64 */
+            version?: number;
+            whatsapp?: string;
+        };
         StoredFileInfo: {
             /** Format: uuid */
             id?: string;
@@ -50860,6 +50935,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+        };
+    };
+    getStorePageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorePageSettings"];
+                };
+            };
+        };
+    };
+    saveStorePageSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorePageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorePageSettings"];
                 };
             };
         };
@@ -79369,6 +79494,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusPage"];
+                };
+            };
+        };
+    };
+    getStorePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorePage"];
                 };
             };
         };

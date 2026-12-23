@@ -113,6 +113,7 @@ class AgentGuardsTest {
             Map.entry("/.well-known/security.txt", "public security.txt (RFC 9116; configuration only)"),
             Map.entry("/api/v1/public/accessibility", "public accessibility statement (configuration text; no tenant data)"),
             Map.entry("/api/v1/public/invoice-verification/{token}", "public invoice QR page (the random token picks the invoice; shows no customer data)"),
+            Map.entry("/api/v1/public/stores/{slug}", "public page of a branch, shown only when the business published it (StorePageIntegrationTest)"),
             Map.entry("/api/v1/public/delivery", "public order tracking and rider pages (the random token picks the order or rider; DeliveryTrackingIntegrationTest)"),
             Map.entry("/api/v1/public/feedback/{token}", "public feedback form behind the link on a bill (the random token picks the bill; shows the shop name, bill number and date only)"));
 

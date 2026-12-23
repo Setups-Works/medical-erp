@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BranchLicencesRequest, BranchSettingsRequest, NewBranchRequest } from "@meno/api-client";
+import type { BranchLicencesRequest, BranchSettingsRequest, NewBranchRequest, StorePageRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -48,3 +48,17 @@ export function useSaveBranchLicences() {
     onSuccess: done,
   });
 }
+
+// ---------------------------------------------------------------- the branch's public page (OMN-01)
+
+export const useStorePageSettings = (id: string) => useQuery({ queryKey: keys.branches.storePage(id), queryFn: () => api.get("/api/v1/branches/{id}/store-page", { params: { id } }) });
+
+export function useSaveStorePage(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, version }: { body: StorePageRequest; version: number }) => api.put("/api/v1/branches/{id}/store-page", { params: { id }, body, ifMatch: version }),
+    onSuccess: (data) => qc.setQueryData(keys.branches.storePage(id), data),
+  });
+}
+
+export const useStorePage = (slug: string) => useQuery({ queryKey: keys.branches.publicPage(slug), queryFn: () => api.get("/api/v1/public/stores/{slug}", { params: { slug } }), enabled: slug !== "", retry: false });
