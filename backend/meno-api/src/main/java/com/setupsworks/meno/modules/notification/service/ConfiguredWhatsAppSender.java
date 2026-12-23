@@ -33,8 +33,24 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
         return !provider.equals("none");
     }
 
+    private java.util.List<com.setupsworks.meno.modules.notification.api.OutboundPolicy> policies = java.util.List.of();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setPolicies(java.util.List<com.setupsworks.meno.modules.notification.api.OutboundPolicy> policies) {
+        this.policies = policies;
+    }
+
+    /** PLT-38: a practice copy sends nothing. */
+    private boolean blocked() {
+        return com.setupsworks.meno.security.TenantContext.tenantId()
+                .map(t -> policies.stream().anyMatch(p -> p.blocked(t))).orElse(false);
+    }
+
     @Override
     public void send(OutgoingWhatsApp message) {
+        if (blocked()) {
+            return;
+        }
         if (!enabled()) {
             log.warn("WhatsApp message to {} not sent: meno.whatsapp.provider is none", masked(message.to()));
             return;

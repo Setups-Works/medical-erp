@@ -986,3 +986,4 @@ export type SupportThread = S["SupportThread"];
 export type DeliveryOrder = S["DeliveryOrder"];
 export type DeliveryRider = S["DeliveryRider"];
 export type BackupStatus = S["BackupStatus"];
+export type Branding = S["Branding"];
