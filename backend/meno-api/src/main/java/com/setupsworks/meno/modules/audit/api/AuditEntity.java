@@ -122,6 +122,7 @@ public enum AuditEntity {
     PERIOD_LOCK("Period lock"),
     JOURNAL("Journal voucher"),
     COMMISSION_VOUCHER("Commission voucher"),
+    SCHEDULE_X_COPY("Schedule X copy"),
     GST_RETURN("GST return"),
     CUSTOMER_OCCASION("Customer greeting dates"),
     FESTIVAL("Festival"),
@@ -169,7 +170,11 @@ public enum AuditEntity {
     SERVICE_ITEM("Service"),
     TRADE_CONNECTION("Online ordering link"),
     TRADE_ITEM_MATCH("Distributor medicine match"),
-    TRADE_ORDER("Distributor order");
+    TRADE_ORDER("Distributor order"),
+    SALES_TARGET("Sales target"),
+    SUB_STOCKIST("Sub-stockist"),
+    SUB_STOCKIST_SALE("Sub-stockist sale"),
+    SUB_STOCKIST_SETTLEMENT("Sub-stockist settlement");
 
     private final String label;
 

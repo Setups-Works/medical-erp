@@ -196,7 +196,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
 
 // Batch categories (IJX-03, V202612141200): OW IM see and manage them.
 for (const role of ["OWNER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "inventory.batchcategory.manage", "inventory.batchcategory.view"];
-for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "audit.datahealth.view", "subscription.billing.view", "compliance.retention.view", "compliance.retention.manage", "tenancy.support.use", "sales.delivery.view", "sales.delivery.manage", "sales.delivery.settle", "data.exit.manage", "tenancy.branding.manage", "tenancy.sandbox.manage", "reporting.gst.view", "reporting.gst.export", "reporting.cashflow.view", "reporting.cashflow.export", "reporting.commission.view", "reporting.commission.export", "reporting.retention.view", "reporting.retention.export", "accounting.commission.post", "taxation.return.manage", "accounting.integration.export", "accounting.integration.manage", "compliance.audit.view", "crm.greeting.manage", "crm.refill.manage", "crm.reminder.view", "crm.followup.manage", "crm.campaign.manage", "crm.complaint.view", "crm.complaint.manage", "crm.dashboard.view", "crm.membership.view", "crm.membership.manage", "crm.segment.view", "crm.segment.manage", "crm.loyalty.view", "crm.loyalty.manage"];
+for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "audit.datahealth.view", "subscription.billing.view", "compliance.retention.view", "compliance.retention.manage", "tenancy.support.use", "sales.delivery.view", "sales.delivery.manage", "sales.delivery.settle", "data.exit.manage", "tenancy.branding.manage", "tenancy.sandbox.manage", "reporting.gst.view", "reporting.gst.export", "reporting.cashflow.view", "reporting.cashflow.export", "reporting.commission.view", "reporting.commission.export", "reporting.retention.view", "reporting.retention.export", "accounting.commission.post", "compliance.register.manage", "taxation.return.manage", "accounting.integration.export", "accounting.integration.manage", "compliance.audit.view", "crm.greeting.manage", "crm.refill.manage", "crm.reminder.view", "crm.followup.manage", "crm.campaign.manage", "crm.complaint.view", "crm.complaint.manage", "crm.dashboard.view", "crm.membership.view", "crm.membership.manage", "crm.segment.view", "crm.segment.manage", "crm.loyalty.view", "crm.loyalty.manage"];
 
 // goods received notes (PUR-03): view and manage for the roles that receive stock. Appended here, not in the lists above,
 // so this block stays apart from the other purchase permissions.
@@ -204,6 +204,12 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER", "ACCOUNTANT"
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "inventory.statement.send"];
 for (const role of ["OWNER", "BRANCH_MANAGER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "payment.collection.manage", "payment.collection.view"];
 for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "purchase.grn.manage", "purchase.grn.view", "purchase.grn-check.manage", "purchase.grn-check.view"];
+
+// sales targets (WHS-22, V202612300200): owner and branch manager.
+for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.target.manage", "sales.target.view"];
+
+// sub-stockists (WHS-18, V202612300400): owner, branch manager and accountant.
+for (const role of ["OWNER", "BRANCH_MANAGER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.substockist.manage", "sales.substockist.view"];
 
 // devices (AUT-11, V202612052100): owner and branch manager, as in the migration (ADMIN has no mock role).
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sync.device.manage", "sync.device.view"];

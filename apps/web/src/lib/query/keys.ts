@@ -50,6 +50,7 @@ export const keys = {
   whatsappConnection: ["notification", "whatsapp-connection"] as const,
   invoiceShare: ["crm", "invoice-share"] as const,
   gstReturns: (kind: string, period: string, companyId: string) => ["gst", "returns", kind, period, companyId] as const,
+  scheduleX: ["compliance", "schedule-x"] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,
@@ -457,6 +458,7 @@ export const keys = {
   customerSales: { all: ["customer-sales"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["customer-sales", filter, page] as const },
   manufacturerReport: { all: ["manufacturer-report"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["manufacturer-report", filter, page] as const },
   staffPerformance: { all: ["staff-performance"] as const, list: (by: string, filter: Record<string, string | undefined>, page: number) => ["staff-performance", by, filter, page] as const, counters: (filter: Record<string, string | undefined>, page: number) => ["staff-performance", "counters", filter, page] as const },
+  salesPerformance: { all: ["sales-performance"] as const, list: (view: string, filter: Record<string, string | undefined>, page: number) => ["sales-performance", view, filter, page] as const },
   salesmanReport: { all: ["salesman-report"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["salesman-report", filter, page] as const },
   destruction: { all: ["destruction"] as const, options: ["destruction", "options"] as const, candidates: (q: string) => ["destruction", "candidates", q] as const, list: (filter: Record<string, string | undefined>, page: number) => ["destruction", "list", filter, page] as const, one: (id: string) => ["destruction", "one", id] as const },
   yearClosing: { all: ["year-closing"] as const, years: ["year-closing", "years"] as const, one: (id: string) => ["year-closing", "one", id] as const },
@@ -830,6 +832,18 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["customer-claims", "list", filter, page] as const,
     one: (id: string) => ["customer-claims", "one", id] as const,
     options: ["customer-claims", "options"] as const,
+  },
+  // sales targets (sales /api/v1/sales-targets, WHS-22)
+  subStockists: {
+    all: ["sub-stockists"] as const,
+    list: (filter: object, page: number) => ["sub-stockists", "list", filter, page] as const,
+    part: (id: string, part: string, extra?: unknown) => ["sub-stockists", id, part, extra] as const,
+  },
+  salesTargets: {
+    all: ["sales-targets"] as const,
+    list: (filter: object, page: number) => ["sales-targets", "list", filter, page] as const,
+    leaderboard: (from?: string, to?: string) => ["sales-targets", "leaderboard", from, to] as const,
+    options: ["sales-targets", "options"] as const,
   },
   // online ordering (trade /api/v1/trade-connections and /api/v1/distributor-orders, MKT-03)
   trade: {

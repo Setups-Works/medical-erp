@@ -93,6 +93,8 @@ Rules:
 | Wholesale | Customer Claims | /wholesale/claims | W | WHS-13 |  |  | `returns.customerclaim.view` |
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  | `sales.challan.view` |
 | Wholesale | Dispatch | /wholesale/dispatch | W | WHS-05, WHS-20 |  |  | `sales.challan.view` |
+| Wholesale | Sales Targets | /wholesale/targets | W | WHS-22 |  |  | `sales.target.view` |
+| Wholesale | Sub-stockists | /wholesale/sub-stockists | W | WHS-18 |  |  | `sales.substockist.view` |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` | `accounting.books.view` |
 | Finance | Day Book | /finance/day-book | B | ACC-06 |  |  | `accounting.books.view` |
 | Finance | Bank Book | /finance/bank-book | B | ACC-06, ACX-08 |  |  | `accounting.books.view` |
@@ -125,6 +127,7 @@ Rules:
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  | `reporting.salesregister.view` |
 | Reports | Customer-wise Sales | /reports/sales/customers | B | RPT-02, ANX-03 |  |  | `reporting.salesregister.view` |
+| Reports | Sales Performance | /reports/sales-performance | B | ANX-03, WHS-09 |  |  | `reporting.salesregister.view` |
 | Reports | Manufacturer-wise Reports | /reports/manufacturers | B | RPT-20 |  |  | `reporting.manufacturer.view` |
 | Reports | Staff Performance | /reports/staff-performance | B | ANX-08 |  |  | `reporting.staff.view` |
 | Reports | Cash Flow | /reports/cash-flow | B | ACX-12 |  |  | `reporting.cashflow.view` |
@@ -152,8 +155,12 @@ Rules:
 | GST & Compliance | GSTR-3B Preparation | /gst/gstr-3b | B | GST-04 |  |  | `taxation.report.view` |
 | GST & Compliance | Input Tax Credit | /gst/itc | B | GST-10 |  |  | `taxation.report.view` |
 | GST & Compliance | GST Reconciliation | /gst/reconciliation | B | GST-05 |  |  | `taxation.report.view` |
+| GST & Compliance | Invoice Management | /gst/ims | B | GST-14 |  |  | `taxation.report.view` |
+| GST & Compliance | Reverse Charge | /gst/rcm | B | GST-12 |  |  | `taxation.report.view` |
+| GST & Compliance | GSTR-9 Summary | /gst/gstr-9 | B | GST-13 |  |  | `taxation.report.view` |
 | GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  | `sales.invoice.view` |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
+| GST & Compliance | Schedule X Records | /compliance/registers/x | R | CMP-02 |  |  | `compliance.register.view` |
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  | `compliance.audit.view` |
 | GST & Compliance | Restricted Alerts | /compliance/alerts | R | CMP-09 |  |  | `compliance.alerts.view` |
 | GST & Compliance | Destruction Register | /compliance/destruction | R | CMP-14 |  |  | `compliance.destruction.view` |

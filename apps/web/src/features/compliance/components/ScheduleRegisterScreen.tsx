@@ -10,6 +10,7 @@ import { problemMessage } from "@/lib/problem";
 import { REGISTER_PAGE_SIZES, printSubtitle, purposeLabel } from "../register";
 import { useRegisterCsv, useRegisterEntries, useRegisterOptions } from "../queries";
 import { RegisterTable } from "./RegisterTable";
+import { ScheduleXRecords } from "./ScheduleXRecords";
 
 const VIEW = "compliance.register.view";
 const ALL = "ALL";
@@ -24,7 +25,9 @@ const ALL = "ALL";
 export function ScheduleRegisterScreen({
   title = "Schedule H / H1 register",
   description = "The register of Schedule H and H1 supplies, read from your captured prescriptions.",
+  fixedSchedule,
 }: {
+  fixedSchedule?: string;
   title?: string;
   description?: string;
 } = {}) {
@@ -44,7 +47,7 @@ export function ScheduleRegisterScreen({
   const csv = useRegisterCsv();
   const q = useDebouncedValue(search);
   const purpose = purposeChoice || options.data?.defaultPurpose || "";
-  const schedule = scheduleChoice || options.data?.defaultSchedule || "";
+  const schedule = fixedSchedule ?? (scheduleChoice || options.data?.defaultSchedule || "");
   const typing = search.trim() !== q.trim();
 
   // While this screen is open the browser's Print command prints just the register (see globals.css).
@@ -178,7 +181,7 @@ export function ScheduleRegisterScreen({
     >
       <div className="flex flex-col gap-2" data-testid="register-notes">
         <Callout tone="warning">Counter billing is not built yet, so entries come from captured prescriptions, not from sales. State and narcotic register formats are not confirmed.</Callout>
-        {schedule === "X" && <Callout tone="warning" data-testid="register-x-limits">Schedule X uses the captured-prescription view; duplicate-copy retention and its statutory register format are not verified.</Callout>}
+        {schedule === "X" && <Callout tone="warning" data-testid="register-x-limits">Schedule X: record each duplicate prescription copy below. State register formats are not confirmed, so check yours with your drug inspector.</Callout>}
         <Callout tone="info">Opening this register shows patient names and addresses, so every page you view and every download is logged with your name and the purpose you chose.</Callout>
       </div>
       {options.isError && <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void options.refetch()}>Try again</Button>}>{problemMessage(options.error, "Couldn't load the register choices.")}</Callout>}
@@ -188,6 +191,7 @@ export function ScheduleRegisterScreen({
         </p>
       )}
       {body}
+      {schedule === "X" && <ScheduleXRecords />}
       <p className="text-[12.5px] text-ink-3">
         Read only: to correct an entry, correct its prescription. &ldquo;Keep until&rdquo; is the prescription date plus the retention years set for the schedule; nothing is deleted automatically. Print shows the entries on this page; Download CSV has every match.
       </p>

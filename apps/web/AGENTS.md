@@ -502,3 +502,10 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Reliability (PLT-41, PLT-43, SEC-15)
 `/platform/reliability` is `features/platform/components/ReliabilityScreen.tsx` (staff realm, `platformApi`): Overview (the checks with words, the tier and its RPO / RTO), Backups and copies (each copy's region, encryption, lock, deletion protection, credentials; record a copy; record the recovery window), Restore drills (timed against the RTO), Performance budgets, Settings. `tests/e2e/perf-budgets.spec.ts` holds the browser-side budgets in CI.
+
+## Sales targets (WHS-22)
+`/wholesale/targets` is `features/salesTargets/components/SalesTargetsScreen.tsx`: tabs Targets (list with achievement, incentive and state) and Leaderboard, both on the same dates, this month at first. `TargetDialog` sets, changes and removes a target; `SlabFields` holds the incentive slabs.
+
+## Sub-stockists (WHS-18)
+
+`features/subStockists` renders `/wholesale/sub-stockists`: list, then one sub-stockist's tabs (stock held, their sales, sent, claims, settlements). Claims are raised on `/wholesale/claims`; supplies are wholesale bills. Permissions `sales.substockist.view` / `.manage`.

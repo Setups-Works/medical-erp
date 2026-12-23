@@ -40,6 +40,9 @@ tags:
 - description: "Which system ledger each part of a sale, purchase, return and interest\
     \ note posts to, from a date."
   name: Posting rules
+- description: "Customers, salesmen, medicines and suppliers: top, growing, declining\
+    \ and dormant against the period before."
+  name: Sales performance
 - description: "Password rules, passkey-only roles, session limits, counter device\
     \ binding, and how sensitive fields are protected."
   name: Security policies
@@ -154,6 +157,9 @@ tags:
 - description: "Stock written off as damaged, per batch, against supplier breakage\
     \ claims."
   name: Damaged stock
+- description: "Sub-stockist arrangements, the stock they hold, their secondary sales,\
+    \ claims and settlements. Reading needs sales.substockist.view, writing sales.substockist.manage."
+  name: Sub-stockists
 - description: "The business's own plan: plans on sale, usage against the limits and\
     \ the free trial."
   name: Subscription
@@ -362,6 +368,9 @@ tags:
 - description: "MENO staff only (ADR-0020): businesses between sign-up and their first\
     \ bills."
   name: Onboarding pipeline
+- description: "Targets by salesman, area, company or medicine, achievement, incentive\
+    \ slabs and the leaderboard."
+  name: Sales targets
 - description: "Security score, passkey coverage, administrators, sessions, devices,\
     \ risky events and the security policy."
   name: Security centre
@@ -3455,6 +3464,8 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - SCHEDULE_X_COPY
+          - GST_RETURN
           - CUSTOMER_OCCASION
           - FESTIVAL
           - CRM_MESSAGE_SETTING
@@ -3502,6 +3513,10 @@ paths:
           - TRADE_CONNECTION
           - TRADE_ITEM_MATCH
           - TRADE_ORDER
+          - SALES_TARGET
+          - SUB_STOCKIST
+          - SUB_STOCKIST_SALE
+          - SUB_STOCKIST_SETTLEMENT
       - in: query
         name: module
         required: false
@@ -3763,6 +3778,8 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - SCHEDULE_X_COPY
+          - GST_RETURN
           - CUSTOMER_OCCASION
           - FESTIVAL
           - CRM_MESSAGE_SETTING
@@ -3810,6 +3827,10 @@ paths:
           - TRADE_CONNECTION
           - TRADE_ITEM_MATCH
           - TRADE_ORDER
+          - SALES_TARGET
+          - SUB_STOCKIST
+          - SUB_STOCKIST_SALE
+          - SUB_STOCKIST_SETTLEMENT
       - in: query
         name: entityId
         required: false
@@ -8499,6 +8520,36 @@ paths:
       summary: Complete or refuse a deletion request
       tags:
       - Data retention
+  /api/v1/compliance/schedule-x:
+    get:
+      operationId: getScheduleXRecords
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleXRecords"
+          description: OK
+      tags:
+      - Statutory registers
+  /api/v1/compliance/schedule-x/copies:
+    post:
+      operationId: keepScheduleXCopy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleXCopyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleXRecords"
+          description: OK
+      tags:
+      - Statutory registers
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -16074,6 +16125,55 @@ paths:
       summary: Make the e-invoices of several invoices
       tags:
       - E-invoice management
+  /api/v1/gst/gstr9:
+    get:
+      operationId: getGstr9
+      parameters:
+      - in: query
+        name: year
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gstr9"
+          description: OK
+      tags:
+      - GST
+  /api/v1/gst/gstr9/export:
+    get:
+      operationId: exportGstr9
+      parameters:
+      - in: query
+        name: year
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: OK
+      tags:
+      - GST
   /api/v1/gst/hsn-summary:
     get:
       description: "Lines of POSTED sales invoices dated from..to (a draft or cancelled\
@@ -16159,6 +16259,59 @@ paths:
       summary: Companies and branches for the HSN summary filters
       tags:
       - HSN summary
+  /api/v1/gst/ims:
+    get:
+      operationId: getIms
+      parameters:
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImsRegister"
+          description: OK
+      tags:
+      - GST
+    put:
+      operationId: actOnIms
+      parameters:
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImsActionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImsRegister"
+          description: OK
+      tags:
+      - GST
   /api/v1/gst/rate-changes:
     get:
       description: "Newest change date first. hsn = 2 to 8 digits: changes that touched\
@@ -16331,6 +16484,72 @@ paths:
       summary: One GST rate change with its before / after report
       tags:
       - GST rate changes
+  /api/v1/gst/rcm:
+    get:
+      operationId: getRcm
+      parameters:
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RcmRegister"
+          description: OK
+      tags:
+      - GST
+    post:
+      operationId: postRcm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RcmRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RcmRegister"
+          description: OK
+      tags:
+      - GST
+  /api/v1/gst/rcm/{id}/cancel:
+    post:
+      operationId: cancelRcm
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RcmCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RcmRegister"
+          description: OK
+      tags:
+      - GST
   /api/v1/gst/registrations:
     get:
       description: "The primary company first. Each has its GSTIN (empty when not\
@@ -16367,148 +16586,155 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GstSummary"
-          description: Success
-      summary: Record a filing
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/gstr1:
     get:
       operationId: getGstr1
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Gstr1"
-          description: Success
-      summary: GSTR-1
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/gstr1/export:
     get:
       operationId: exportGstr1
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
+          format: uuid
+      - in: query
+        name: format
         required: false
         schema:
           type: string
-      - name: format
-        in: query
-        required: false
-        schema:
-          type: string
+          default: json
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Gstr1"
-          description: Success
-      summary: GSTR-1 file
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/gstr3b:
     get:
       operationId: getGstr3b
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Gstr3b"
-          description: Success
-      summary: GSTR-3B
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/gstr3b/export:
     get:
       operationId: exportGstr3b
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Gstr3b"
-          description: Success
-      summary: GSTR-3B file
+                type: string
+                format: byte
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/itc:
     get:
       operationId: getItcRegister
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ItcRegister"
-          description: Success
-      summary: ITC register
+          description: OK
       tags:
       - GST
     put:
       operationId: setItcEligibility
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -16521,47 +16747,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ItcRegister"
-          description: Success
-      summary: Take or block credit
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/reconciliation:
     get:
       operationId: getReconciliation
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Reconciliation"
-          description: Success
-      summary: GSTR-2B reconciliation
+          description: OK
       tags:
       - GST
     post:
       operationId: importGstr2b
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -16574,32 +16800,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Reconciliation"
-          description: Success
-      summary: Import GSTR-2B
+          description: OK
       tags:
       - GST
   /api/v1/gst/returns/summary:
     get:
       operationId: getGstSummary
       parameters:
-      - name: period
-        in: query
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
         required: false
         schema:
           type: string
-      - name: companyId
-        in: query
-        required: false
-        schema:
-          type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/GstSummary"
-          description: Success
-      summary: GST summary
+          description: OK
       tags:
       - GST
   /api/v1/gst/validation/invoices:
@@ -33190,6 +33415,124 @@ paths:
           description: OK
       tags:
       - Analytics reports
+  /api/v1/reports/sales-performance:
+    get:
+      description: "view = CUSTOMER (needs reporting.salesregister.view), SALESMAN\
+        \ (reporting.salesman.view), PRODUCT (reporting.sales.view) or VENDOR (reporting.purchase.view);\
+        \ else 400 REPORTING_PERFORMANCE_VIEW_INVALID. from / to default to the last\
+        \ 90 days (configuration); status = NEW, GROWING, STEADY, DECLINING or DORMANT.\
+        \ DECLINING and DORMANT list the biggest fall first, everything else the biggest\
+        \ amount first. Posted documents with GST, before returns. Money is a decimal\
+        \ string."
+      operationId: getSalesPerformance
+      parameters:
+      - in: query
+        name: view
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesPerformance"
+          description: OK
+      summary: "Customers, salesmen, medicines or suppliers in a period against the\
+        \ period just before it"
+      tags:
+      - Sales performance
+  /api/v1/reports/sales-performance/export:
+    get:
+      description: "The same filters as the list. Needs the export permission of the\
+        \ view: reporting.salesregister.export, reporting.salesman.export, reporting.sales.export\
+        \ or reporting.purchase.export; audited."
+      operationId: exportSalesPerformance
+      parameters:
+      - in: query
+        name: view
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the sales performance as a CSV file
+      tags:
+      - Sales performance
   /api/v1/reports/sales/batches:
     get:
       description: "Posted invoices only, lines that name a batch only; a batch is\
@@ -35607,6 +35950,271 @@ paths:
       summary: Cancel a draft sales return
       tags:
       - Sales returns
+  /api/v1/sales-targets:
+    get:
+      description: "Needs sales.target.view. from / to default to this month; q searches\
+        \ the salesman, area, company or medicine (2+ letters). Achieved = posted\
+        \ wholesale invoices less posted returns in the target's period, before GST\
+        \ (or packs, without free goods). A salesman's sales are those of the customers\
+        \ set to them now; an area is the city of the customer's first address."
+      operationId: listSalesTargets
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: scope
+        required: false
+        schema:
+          type: string
+          enum:
+          - SALESMAN
+          - AREA
+          - COMPANY
+          - PRODUCT
+      - in: query
+        name: salesmanId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetPage"
+          description: One page of targets
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetPage"
+          description: "SALES_TARGET_RANGE_INVALID, SALES_TARGET_SEARCH_TOO_SHORT"
+      summary: "Targets whose period touches the dates, with what is achieved (page\
+        \ envelope)"
+      tags:
+      - Sales targets
+    post:
+      description: "Needs sales.target.manage. An incentive needs a salesman: PERCENT_ALL\
+        \ pays the highest slab's percent on all the sales, PERCENT_BAND each percent\
+        \ only on the sales inside its slab, FIXED the highest slab's amount. Achieved\
+        \ = posted wholesale invoices less posted returns in the target's period,\
+        \ before GST (or packs, without free goods). A salesman's sales are those\
+        \ of the customers set to them now; an area is the city of the customer's\
+        \ first address."
+      operationId: createSalesTarget
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesTargetCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: Saved; ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: "SALES_TARGET_*_INVALID, field errors"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: SALES_TARGET_DUPLICATE
+      summary: Set a target
+      tags:
+      - Sales targets
+  /api/v1/sales-targets/leaderboard:
+    get:
+      description: Needs sales.target.view. Targets whose period touches the dates;
+        each counts over its own whole period.
+      operationId: getSalesTargetLeaderboard
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetLeaderboard"
+          description: Best first
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetLeaderboard"
+          description: SALES_TARGET_RANGE_INVALID
+      summary: Salesmen ranked by the average achievement of their targets
+      tags:
+      - Sales targets
+  /api/v1/sales-targets/options:
+    get:
+      description: Needs sales.target.view.
+      operationId: getSalesTargetOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTargetOptions"
+          description: OK
+      summary: "Active salesmen, branches and customer areas to choose from"
+      tags:
+      - Sales targets
+  /api/v1/sales-targets/{id}:
+    delete:
+      description: Needs sales.target.manage. If-Match = its version. The sales are
+        not touched.
+      operationId: deleteSalesTarget
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: SALES_TARGET_NOT_FOUND
+        "409":
+          description: COMMON_VERSION_CONFLICT
+      summary: Remove a target
+      tags:
+      - Sales targets
+    get:
+      operationId: getSalesTarget
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: The target; ETag = the version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: SALES_TARGET_NOT_FOUND (also another tenant's)
+      summary: One target
+      tags:
+      - Sales targets
+    put:
+      description: Needs sales.target.manage. If-Match = its version. What the target
+        is about can't change.
+      operationId: updateSalesTarget
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesTargetUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: Saved; ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: "SALES_TARGET_*_INVALID, field errors"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: SALES_TARGET_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTarget"
+          description: "COMMON_VERSION_CONFLICT, SALES_TARGET_DUPLICATE"
+      summary: "Change a target's number, dates, incentive or notes"
+      tags:
+      - Sales targets
   /api/v1/sales/cash-shifts:
     get:
       description: Needs sales.shift.view; limited to the branches the person works
@@ -41880,6 +42488,429 @@ paths:
       summary: Change a storage condition (whole set of values)
       tags:
       - Storage conditions
+  /api/v1/sub-stockists:
+    get:
+      operationId: listSubStockists
+      parameters:
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistPage"
+          description: OK
+      summary: Sub-stockists by name
+      tags:
+      - Sub-stockists
+    post:
+      operationId: createSubStockist
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockist"
+          description: OK
+      summary: Make a retailer a sub-stockist
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}:
+    get:
+      operationId: getSubStockist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockist"
+          description: OK
+      summary: One sub-stockist; ETag = the version
+      tags:
+      - Sub-stockists
+    put:
+      operationId: updateSubStockist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockist"
+          description: OK
+      summary: Change the arrangement (If-Match = its version)
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/claims:
+    get:
+      operationId: listSubStockistClaims
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubStockistClaim"
+          description: OK
+      summary: Their customer claims since the start date (the newest 500)
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/sales:
+    get:
+      operationId: listSubStockistSales
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSalePage"
+          description: OK
+      summary: "Their secondary sales, newest first"
+      tags:
+      - Sub-stockists
+    post:
+      description: Send an Idempotency-Key (UUID); repeating it returns the first
+        result (200). No stock or money of ours moves.
+      operationId: createSubStockistSale
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistSaleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSale"
+          description: OK
+      summary: Record a secondary sale they reported
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/sales/{saleId}/cancel:
+    post:
+      operationId: cancelSubStockistSale
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: saleId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSale"
+          description: OK
+      summary: "Cancel a secondary sale (If-Match, reason)"
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/settlements:
+    get:
+      operationId: listSubStockistSettlements
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubStockistSettlement"
+          description: OK
+      summary: "Settlements, newest period first"
+      tags:
+      - Sub-stockists
+    post:
+      description: Send an Idempotency-Key (UUID). Records the commission on the period's
+        secondary sales and the credit note that paid it; posts nothing.
+      operationId: createSubStockistSettlement
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistSettleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSettlement"
+          description: OK
+      summary: Settle a period
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/settlements/preview:
+    get:
+      operationId: previewSubStockistSettlement
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSettlementPreview"
+          description: OK
+      summary: What settling a period would record
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/settlements/{settlementId}/cancel:
+    post:
+      operationId: cancelSubStockistSettlement
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: settlementId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSettlement"
+          description: OK
+      summary: "Cancel a settlement (If-Match, reason)"
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/stock:
+    get:
+      operationId: getSubStockistStock
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubStockistHolding"
+          description: OK
+      summary: "What they hold, per medicine: sent less returned less sold onwards"
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/supplies:
+    get:
+      operationId: listSubStockistSupplies
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSupplyPage"
+          description: OK
+      summary: Posted wholesale bills sent to them since the start date
+      tags:
+      - Sub-stockists
   /api/v1/subscription:
     get:
       description: Needs subscription.plan.view. ETag = the subscription version (absent
@@ -59357,37 +60388,39 @@ components:
     GstCompany:
       type: object
       properties:
+        gstin:
+          type: string
         id:
           type: string
           format: uuid
         name:
           type: string
-        gstin:
-          type: string
     GstFilingRequest:
       type: object
       properties:
+        arn:
+          type: string
+          maxLength: 20
+          minLength: 0
         companyId:
           type: string
           format: uuid
-        period:
-          type: string
-        returnType:
-          type: string
         filedOn:
           type: string
           format: date
-        arn:
+        period:
           type: string
+          pattern: "[0-9]{4}-(0[1-9]|1[0-2])"
+        returnType:
+          type: string
+          pattern: GSTR1|GSTR3B
+      required:
+      - filedOn
+      - period
+      - returnType
     GstMonth:
       type: object
       properties:
-        period:
-          type: string
-        outputTax:
-          type: string
-        inputCredit:
-          type: string
         cashPayable:
           type: string
         gstr1Filed:
@@ -59396,6 +60429,12 @@ components:
         gstr3bFiled:
           type: string
           format: date
+        inputCredit:
+          type: string
+        outputTax:
+          type: string
+        period:
+          type: string
     GstRegistration:
       type: object
       properties:
@@ -59430,22 +60469,22 @@ components:
     GstSection:
       type: object
       properties:
-        code:
+        cess:
           type: string
-        label:
+        cgst:
+          type: string
+        code:
           type: string
         documents:
           type: integer
           format: int64
-        taxable:
-          type: string
         igst:
           type: string
-        cgst:
+        label:
           type: string
         sgst:
           type: string
-        cess:
+        taxable:
           type: string
     GstSummary:
       type: object
@@ -59504,8 +60543,6 @@ components:
     Gstr1:
       type: object
       properties:
-        period:
-          type: string
         companies:
           type: array
           items:
@@ -59515,14 +60552,16 @@ components:
           format: uuid
         gstin:
           type: string
-        sections:
-          type: array
-          items:
-            $ref: "#/components/schemas/GstSection"
         issues:
           type: array
           items:
             type: string
+        period:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstSection"
     Gstr2bImportRequest:
       type: object
       properties:
@@ -59530,26 +60569,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Gstr2bLine"
+          maxItems: 5000
+          minItems: 1
+      required:
+      - lines
     Gstr2bLine:
       type: object
       properties:
         gstin:
           type: string
-        name:
-          type: string
-        invoiceNo:
-          type: string
+          minLength: 1
+          pattern: "[0-9]{2}[A-Z0-9]{13}"
         invoiceDate:
           type: string
           format: date
-        taxable:
+        invoiceNo:
           type: string
+          maxLength: 40
+          minLength: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
         tax:
           type: string
+        taxable:
+          type: string
+      required:
+      - gstin
+      - invoiceNo
+      - tax
+      - taxable
     Gstr3b:
       type: object
       properties:
-        period:
+        cashPayable:
           type: string
         companies:
           type: array
@@ -59560,32 +60614,67 @@ components:
           format: uuid
         gstin:
           type: string
+        inputCredit:
+          type: string
+        outputTax:
+          type: string
+        period:
+          type: string
         rows:
           type: array
           items:
             $ref: "#/components/schemas/Gstr3bRow"
-        outputTax:
-          type: string
-        inputCredit:
-          type: string
-        cashPayable:
-          type: string
     Gstr3bRow:
       type: object
       properties:
-        code:
-          type: string
-        label:
-          type: string
-        taxable:
-          type: string
-        igst:
+        cess:
           type: string
         cgst:
           type: string
+        code:
+          type: string
+        igst:
+          type: string
+        label:
+          type: string
         sgst:
           type: string
-        cess:
+        taxable:
+          type: string
+    Gstr9:
+      type: object
+      properties:
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        gstin:
+          type: string
+        hsn:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gstr9Hsn"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gstr3bRow"
+        year:
+          type: string
+    Gstr9Hsn:
+      type: object
+      properties:
+        hsn:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        tax:
+          type: string
+        taxable:
           type: string
     HaltRequest:
       type: object
@@ -60920,6 +62009,64 @@ components:
       - maxRows
       - permission
       - type
+    ImsActionRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          pattern: NONE|ACCEPTED|REJECTED|PENDING
+        gstin:
+          type: string
+          minLength: 1
+          pattern: "[0-9]{2}[A-Z0-9]{13}"
+        invoiceNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        remarks:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - action
+      - gstin
+      - invoiceNo
+    ImsRegister:
+      type: object
+      properties:
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImsRow"
+        period:
+          type: string
+    ImsRow:
+      type: object
+      properties:
+        action:
+          type: string
+        gstin:
+          type: string
+        invoiceDate:
+          type: string
+          format: date
+        invoiceNo:
+          type: string
+        remarks:
+          type: string
+        supplier:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
     InboxBill:
       type: object
       properties:
@@ -61778,10 +62925,16 @@ components:
           format: uuid
         reason:
           type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - invoiceId
     ItcRegister:
       type: object
       properties:
-        period:
+        available:
+          type: string
+        blocked:
           type: string
         companies:
           type: array
@@ -61794,34 +62947,32 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ItcRow"
-        available:
-          type: string
-        blocked:
+        period:
           type: string
     ItcRow:
       type: object
       properties:
-        invoiceId:
-          type: string
-          format: uuid
-        note:
-          type: boolean
-        invoiceNo:
-          type: string
         date:
           type: string
           format: date
+        eligible:
+          type: boolean
         gstin:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNo:
+          type: string
+        note:
+          type: boolean
+        reason:
           type: string
         supplier:
           type: string
-        taxable:
-          type: string
         tax:
           type: string
-        eligible:
-          type: boolean
-        reason:
+        taxable:
           type: string
     ItemBarcodes:
       type: object
@@ -71546,6 +72697,122 @@ components:
         version:
           type: integer
           format: int64
+    RcmBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    RcmCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    RcmRegister:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/RcmBranch"
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RcmSupply"
+        period:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+    RcmRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          maxLength: 200
+          minLength: 0
+        docDate:
+          type: string
+          format: date
+        gstRate:
+          type: string
+        hsnSac:
+          type: string
+          minLength: 1
+          pattern: "[0-9]{4,8}"
+        id:
+          type: string
+          format: uuid
+        interState:
+          type: boolean
+        supplierGstin:
+          type: string
+          pattern: "|[0-9]{2}[A-Z0-9]{13}"
+        supplierName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        taxable:
+          type: string
+      required:
+      - branchId
+      - description
+      - docDate
+      - gstRate
+      - hsnSac
+      - id
+      - supplierName
+      - taxable
+    RcmSupply:
+      type: object
+      properties:
+        cancelReason:
+          type: string
+        cgst:
+          type: string
+        description:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        gstRate:
+          type: string
+        hsnSac:
+          type: string
+        id:
+          type: string
+          format: uuid
+        igst:
+          type: string
+        sgst:
+          type: string
+        status:
+          type: string
+        supplierGstin:
+          type: string
+        supplierName:
+          type: string
+        taxable:
+          type: string
     Readiness:
       type: object
       properties:
@@ -71749,8 +73016,6 @@ components:
     Reconciliation:
       type: object
       properties:
-        period:
-          type: string
         companies:
           type: array
           items:
@@ -71760,22 +73025,24 @@ components:
           format: uuid
         imported:
           type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReconciliationRow"
         matched:
           type: integer
           format: int64
         mismatched:
           type: integer
           format: int64
-        onlyPortal:
-          type: integer
-          format: int64
         onlyBooks:
           type: integer
           format: int64
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReconciliationRow"
+        onlyPortal:
+          type: integer
+          format: int64
+        period:
+          type: string
     ReconciliationPage:
       type: object
       properties:
@@ -71800,17 +73067,17 @@ components:
     ReconciliationRow:
       type: object
       properties:
-        status:
+        booksTax:
           type: string
         gstin:
           type: string
-        supplier:
-          type: string
         invoiceNo:
           type: string
-        booksTax:
-          type: string
         portalTax:
+          type: string
+        status:
+          type: string
+        supplier:
           type: string
     ReconciliationRun:
       type: object
@@ -74871,6 +76138,99 @@ components:
         version:
           type: integer
           format: int64
+    SalesPerformance:
+      type: object
+      properties:
+        cutShort:
+          type: boolean
+        declinePct:
+          type: integer
+          format: int32
+        from:
+          type: string
+          format: date
+        growthPct:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesPerformanceRow"
+        page:
+          type: integer
+          format: int32
+        previousFrom:
+          type: string
+          format: date
+        previousTo:
+          type: string
+          format: date
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/SalesPerformanceSummary"
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        view:
+          type: string
+    SalesPerformanceRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        averageDocument:
+          type: string
+        changeAmount:
+          type: string
+        changePct:
+          type: string
+        code:
+          type: string
+        documents:
+          type: integer
+          format: int64
+        id:
+          type: string
+        name:
+          type: string
+        previousAmount:
+          type: string
+        sharePct:
+          type: string
+        status:
+          type: string
+    SalesPerformanceSummary:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int64
+        amount:
+          type: string
+        byStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        changePct:
+          type: string
+        previousAmount:
+          type: string
+        topCount:
+          type: integer
+          format: int32
+        topShare:
+          type: string
+        unassignedAmount:
+          type: string
     SalesPrintCopy:
       type: object
       properties:
@@ -75544,6 +76904,272 @@ components:
         salesmanId:
           type: string
           format: uuid
+    SalesTarget:
+      type: object
+      properties:
+        achieved:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        from:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        incentive:
+          type: string
+        incentiveType:
+          type: string
+          enum:
+          - PERCENT_ALL
+          - PERCENT_BAND
+          - FIXED
+        measure:
+          type: string
+          enum:
+          - VALUE
+          - QTY
+        name:
+          type: string
+        netSales:
+          type: string
+        notes:
+          type: string
+        percent:
+          type: string
+        reached:
+          type: boolean
+        salesmanId:
+          type: string
+          format: uuid
+        salesmanName:
+          type: string
+        scope:
+          type: string
+          enum:
+          - SALESMAN
+          - AREA
+          - COMPANY
+          - PRODUCT
+        slabs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetSlab"
+        state:
+          type: string
+          enum:
+          - UPCOMING
+          - CURRENT
+          - ENDED
+        target:
+          type: string
+        to:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    SalesTargetChoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SalesTargetCreateRequest:
+      type: object
+      properties:
+        area:
+          type: string
+          maxLength: 100
+          minLength: 0
+        branchId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        incentiveType:
+          type: string
+          enum:
+          - PERCENT_ALL
+          - PERCENT_BAND
+          - FIXED
+        itemId:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        measure:
+          type: string
+          enum:
+          - VALUE
+          - QTY
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        salesmanId:
+          type: string
+          format: uuid
+        scope:
+          type: string
+          enum:
+          - SALESMAN
+          - AREA
+          - COMPANY
+          - PRODUCT
+        slabs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetSlabRequest"
+          maxItems: 10
+          minItems: 0
+        target:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$"
+        to:
+          type: string
+          format: date
+      required:
+      - from
+      - measure
+      - scope
+      - target
+      - to
+    SalesTargetLeader:
+      type: object
+      properties:
+        averagePercent:
+          type: string
+        incentive:
+          type: string
+        name:
+          type: string
+        rank:
+          type: integer
+          format: int32
+        reached:
+          type: integer
+          format: int32
+        salesmanId:
+          type: string
+          format: uuid
+        targets:
+          type: integer
+          format: int32
+    SalesTargetLeaderboard:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        incentiveTotal:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetLeader"
+        to:
+          type: string
+          format: date
+    SalesTargetOptions:
+      type: object
+      properties:
+        areas:
+          type: array
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetChoice"
+        salesmen:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetChoice"
+    SalesTargetPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTarget"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesTargetSlab:
+      type: object
+      properties:
+        fromPercent:
+          type: string
+        reward:
+          type: string
+    SalesTargetSlabRequest:
+      type: object
+      properties:
+        fromPercent:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,3})(\\.[0-9]{1,2})?$"
+        reward:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$"
+      required:
+      - fromPercent
+      - reward
+    SalesTargetUpdateRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        incentiveType:
+          type: string
+          enum:
+          - PERCENT_ALL
+          - PERCENT_BAND
+          - FIXED
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        slabs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesTargetSlabRequest"
+          maxItems: 10
+          minItems: 0
+        target:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$"
+        to:
+          type: string
+          format: date
+      required:
+      - from
+      - target
+      - to
     SalesTrend:
       type: object
       properties:
@@ -75854,6 +77480,69 @@ components:
           maxLength: 300
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+    ScheduleXCopy:
+      type: object
+      properties:
+        doctorName:
+          type: string
+        fileReference:
+          type: string
+        invoiceNumber:
+          type: string
+        prescriptionId:
+          type: string
+          format: uuid
+        retainUntil:
+          type: string
+          format: date
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+    ScheduleXCopyRequest:
+      type: object
+      properties:
+        fileReference:
+          type: string
+          maxLength: 80
+          minLength: 0
+        prescriptionId:
+          type: string
+          format: uuid
+      required:
+      - fileReference
+      - prescriptionId
+    ScheduleXReceipt:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        date:
+          type: string
+          format: date
+        drugName:
+          type: string
+        invoiceNumber:
+          type: string
+        quantity:
+          type: number
+        supplier:
+          type: string
+    ScheduleXRecords:
+      type: object
+      properties:
+        copies:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleXCopy"
+        missing:
+          type: integer
+          format: int64
+        receipts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleXReceipt"
     SchemeEvaluateLine:
       type: object
       properties:
@@ -78987,6 +80676,376 @@ components:
           type: string
         label:
           type: string
+    SubStockist:
+      type: object
+      properties:
+        active:
+          type: boolean
+        commissionPercent:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        notes:
+          type: string
+        startDate:
+          type: string
+          format: date
+        territory:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SubStockistCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    SubStockistClaim:
+      type: object
+      properties:
+        claimed:
+          type: string
+        creditNoteNo:
+          type: string
+        credited:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        type:
+          type: string
+    SubStockistCreateRequest:
+      type: object
+      properties:
+        commissionPercent:
+          type: string
+          pattern: "^$|^(0|[1-9][0-9]?|100)(\\.[0-9]{1,2})?$"
+        customerId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        startDate:
+          type: string
+          format: date
+        territory:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - customerId
+      - startDate
+    SubStockistHolding:
+      type: object
+      properties:
+        held:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        returned:
+          type: string
+        sold:
+          type: string
+        supplied:
+          type: string
+    SubStockistPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockist"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SubStockistSale:
+      type: object
+      properties:
+        cancelReason:
+          type: string
+        docDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockistSaleLine"
+        notes:
+          type: string
+        reference:
+          type: string
+        soldTo:
+          type: string
+        status:
+          type: string
+        total:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SubStockistSaleLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        batchNo:
+          type: string
+        freeQty:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+    SubStockistSaleLineRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        freeQty:
+          type: string
+          pattern: "^$|^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        rate:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,2})?$"
+      required:
+      - itemId
+      - qty
+      - rate
+    SubStockistSalePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockistSale"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SubStockistSaleRequest:
+      type: object
+      properties:
+        docDate:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockistSaleLineRequest"
+          maxItems: 200
+          minItems: 0
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        reference:
+          type: string
+          maxLength: 40
+          minLength: 0
+        soldTo:
+          type: string
+          maxLength: 150
+          minLength: 0
+      required:
+      - docDate
+      - lines
+      - soldTo
+    SubStockistSettleRequest:
+      type: object
+      properties:
+        creditNoteDate:
+          type: string
+          format: date
+        creditNoteNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        from:
+          type: string
+          format: date
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        to:
+          type: string
+          format: date
+      required:
+      - from
+      - to
+    SubStockistSettlement:
+      type: object
+      properties:
+        cancelReason:
+          type: string
+        claimsCount:
+          type: integer
+          format: int32
+        claimsCredited:
+          type: string
+        commissionAmount:
+          type: string
+        commissionPercent:
+          type: string
+        creditNoteDate:
+          type: string
+          format: date
+        creditNoteNo:
+          type: string
+        from:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        secondaryValue:
+          type: string
+        status:
+          type: string
+        to:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    SubStockistSettlementPreview:
+      type: object
+      properties:
+        claimsCount:
+          type: integer
+          format: int32
+        claimsCredited:
+          type: string
+        commissionAmount:
+          type: string
+        commissionPercent:
+          type: string
+        from:
+          type: string
+          format: date
+        openClaims:
+          type: integer
+          format: int32
+        secondaryValue:
+          type: string
+        to:
+          type: string
+          format: date
+    SubStockistSupply:
+      type: object
+      properties:
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        taxable:
+          type: string
+        total:
+          type: string
+    SubStockistSupplyPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockistSupply"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SubStockistUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        commissionPercent:
+          type: string
+          pattern: "^$|^(0|[1-9][0-9]?|100)(\\.[0-9]{1,2})?$"
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        startDate:
+          type: string
+          format: date
+        territory:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - active
+      - startDate
     Subscription:
       type: object
       properties:

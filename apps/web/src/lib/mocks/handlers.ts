@@ -6003,6 +6003,51 @@ const customerSalesHandlers = [
   })),
 ];
 
+// ---- sales performance (ANX-03, WHS-09): fixed rows per view; permission, search and status are the API's.
+const perfRow = (id: string | undefined, name: string, documents: number, amount: string, previousAmount: string, changeAmount: string, changePct: string | undefined, sharePct: string, averageDocument: string, status: string, code?: string) => ({ id, code, name, documents, amount, previousAmount, changeAmount, changePct, sharePct, averageDocument, status });
+const PERFORMANCE: Record<string, { permission: string; amount: string; previousAmount: string; changePct: string; unassignedAmount: string; rows: ReturnType<typeof perfRow>[] }> = {
+  CUSTOMER: { permission: "reporting.salesregister.view", amount: "500.00", previousAmount: "800.00", changePct: "-37.50", unassignedAmount: "40.00", rows: [
+    perfRow("c1", "Ravi Medicals", 1, "300.00", "100.00", "200.00", "200.00", "65.22", "300.00", "GROWING"),
+    perfRow("c3", "Meena Stores", 1, "100.00", "500.00", "-400.00", "-80.00", "21.74", "100.00", "DECLINING"),
+    perfRow(undefined, "Kumar", 1, "60.00", "0.00", "60.00", undefined, "13.04", "60.00", "NEW"),
+    perfRow("c4", "Sita Pharma", 0, "0.00", "200.00", "-200.00", "-100.00", "0.00", "0.00", "DORMANT"),
+  ] },
+  SALESMAN: { permission: "reporting.salesman.view", amount: "500.00", previousAmount: "800.00", changePct: "-37.50", unassignedAmount: "100.00", rows: [
+    perfRow("s1", "Arun", 1, "300.00", "100.00", "200.00", "200.00", "75.00", "300.00", "GROWING"),
+    perfRow("s2", "Bala", 1, "100.00", "700.00", "-600.00", "-85.71", "25.00", "100.00", "DECLINING"),
+  ] },
+  PRODUCT: { permission: "reporting.sales.view", amount: "210.00", previousAmount: "105.00", changePct: "100.00", unassignedAmount: "0.00", rows: [
+    perfRow("i1", "Paracetamol 500", 2, "210.00", "0.00", "210.00", undefined, "100.00", "105.00", "NEW", "P1"),
+    perfRow("i2", "Cetirizine 10", 0, "0.00", "105.00", "-105.00", "-100.00", "0.00", "0.00", "DORMANT", "C1"),
+  ] },
+  VENDOR: { permission: "reporting.purchase.view", amount: "1100.00", previousAmount: "1400.00", changePct: "-21.43", unassignedAmount: "0.00", rows: [
+    perfRow("v1", "Acme Distributors", 1, "1100.00", "1000.00", "100.00", "10.00", "100.00", "1100.00", "STEADY"),
+    perfRow("v2", "Beta Distributors", 0, "0.00", "400.00", "-400.00", "-100.00", "0.00", "0.00", "DORMANT"),
+  ] },
+};
+const salesPerformanceHandlers = [
+  http.get(`${API}/reports/sales-performance`, withAuth(({ user, request }) => {
+    const u = new URL(request.url);
+    const view = u.searchParams.get("view") ?? "";
+    const data = PERFORMANCE[view];
+    if (!data) return problem(400, "REPORTING_PERFORMANCE_VIEW_INVALID", "Choose customers, salesmen, medicines or suppliers.");
+    if (!permissionsOf(user).includes(data.permission)) return denied();
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const status = u.searchParams.get("status");
+    const found = data.rows.filter((r) => !q || r.name.toLowerCase().includes(q) || (r.code ?? "").toLowerCase().includes(q));
+    const byStatus: Record<string, number> = { NEW: 0, GROWING: 0, STEADY: 0, DECLINING: 0, DORMANT: 0 };
+    found.forEach((r) => { byStatus[r.status] = (byStatus[r.status] ?? 0) + 1; });
+    const items = found.filter((r) => !status || r.status === status);
+    return HttpResponse.json({ view, from: u.searchParams.get("from") ?? "2026-09-25", to: u.searchParams.get("to") ?? "2026-12-23", previousFrom: "2026-06-27", previousTo: "2026-09-24", summary: { active: data.rows.filter((r) => r.documents > 0).length, amount: data.amount, previousAmount: data.previousAmount, changePct: data.changePct, unassignedAmount: data.unassignedAmount, topShare: "100.00", topCount: 10, byStatus }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, cutShort: false, growthPct: 20, declinePct: 20 });
+  })),
+  http.get(`${API}/reports/sales-performance/export`, withAuth(({ user, request }) => {
+    const view = new URL(request.url).searchParams.get("view") ?? "";
+    const data = PERFORMANCE[view];
+    if (!data || !permissionsOf(user).includes(data.permission.replace(".view", ".export"))) return denied();
+    return csvFile(`sales-performance-${view.toLowerCase()}-20261213.csv`, ["Name", "Amount"], [data.rows[0]?.name ?? "", data.rows[0]?.amount ?? ""]);
+  })),
+];
+
 // ---- manufacturer-wise reports (RPT-20): fixed rows; search is the API's.
 const MANUFACTURER_ROWS = [
   { manufacturerId: "m1", name: "Acme Pharma", bills: 1, soldQty: "7.00", soldAmount: "20.00", returnedQty: "1.00", returnedAmount: "10.00", returnRatePct: "50.00", netAmount: "10.00", stockQty: "13.00", stockValue: "65.00", expiredValue: "15.00", nearExpiryValue: "0.00", batches: 2 },
@@ -6052,6 +6097,97 @@ const salesmanReportHandlers = [
     const activeOnly = u.searchParams.get("activeOnly") === "true";
     const items = SALESMAN_ROWS.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!activeOnly || (r.active && r.salesmanId)));
     return HttpResponse.json({ from: u.searchParams.get("from") ?? "2026-11-24", to: u.searchParams.get("to") ?? "2026-12-23", commissionOn: "TAXABLE", totals: { bills: 4, sales: "380.00", returned: "40.00", netSales: "340.00", commission: "5.50" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
+// ---- sales targets (WHS-22): in memory for the session; what is sold is a fixed 90% of the first number each target was given.
+type MockTargetTerms = { target: string; from: string; to: string; incentiveType?: "PERCENT_ALL" | "PERCENT_BAND" | "FIXED"; slabs?: { fromPercent: string; reward: string }[]; notes?: string };
+type MockTargetBody = MockTargetTerms & { scope: "SALESMAN" | "AREA" | "COMPANY" | "PRODUCT"; salesmanId?: string; area?: string; manufacturerId?: string; itemId?: string; branchId?: string; measure: "VALUE" | "QTY" };
+type MockTarget = MockTargetBody & { id: string; tenantId: string; achieved: number; version: number };
+const mockTargets: MockTarget[] = [];
+const TARGET_SALESMEN = [{ id: "00000000-0000-4000-8000-0000000c0a01", name: "Ravi Kumar" }, { id: "00000000-0000-4000-8000-0000000c0a02", name: "Meena Devi" }];
+const TARGET_AREAS = ["Chennai", "Madurai"];
+const SUB_STOCKISTS: { id: string; customerId: string; name: string; startDate: string; commissionPercent: string | null; territory: string | null; notes: string | null; active: boolean; version: number }[] = [];
+const targetView = (t: MockTarget) => {
+  const { achieved, tenantId: _tenant, area, manufacturerId, itemId, ...rest } = t;
+  const percent = Math.floor((achieved * 10000) / Number(t.target)) / 100;
+  const slabs = [...(t.slabs ?? [])].sort((a, b) => Number(a.fromPercent) - Number(b.fromPercent)).map((s) => ({ fromPercent: Number(s.fromPercent).toFixed(2), reward: Number(s.reward).toFixed(2) }));
+  const met = slabs.filter((s) => percent >= Number(s.fromPercent));
+  const top = Number(met.at(-1)?.reward ?? 0);
+  const start = (i: number) => (Number(t.target) * Number(met[i]!.fromPercent)) / 100;
+  const pays = t.incentiveType === "FIXED" ? top : t.incentiveType === "PERCENT_ALL" ? (achieved * top) / 100 : met.reduce((sum, s, i) => sum + (((i + 1 < met.length ? start(i + 1) : achieved) - start(i)) * Number(s.reward)) / 100, 0);
+  const salesmanName = TARGET_SALESMEN.find((s) => s.id === t.salesmanId)?.name;
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    ...rest, salesmanName, target: Number(t.target).toFixed(2), slabs, achieved: achieved.toFixed(2), netSales: achieved.toFixed(2), percent: percent.toFixed(2), reached: achieved >= Number(t.target),
+    name: t.scope === "SALESMAN" ? salesmanName : t.scope === "AREA" ? area : t.scope === "COMPANY" ? mockCompanies.find((c) => c.id === manufacturerId)?.name : mockItems().find((i) => i.id === itemId)?.name,
+    state: t.from > today ? "UPCOMING" : t.to < today ? "ENDED" : "CURRENT", incentive: t.incentiveType ? pays.toFixed(2) : undefined,
+  };
+};
+const targetRange = (request: Request) => {
+  const p = new URL(request.url).searchParams;
+  const month = new Date().toISOString().slice(0, 7);
+  const from = p.get("from") ?? `${month}-01`;
+  const [y, m] = from.split("-").map(Number);
+  return { p, from, to: p.get("to") ?? new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10) };
+};
+const sameTarget = (a: MockTargetBody, b: MockTargetBody) => (["scope", "salesmanId", "area", "manufacturerId", "itemId", "branchId", "measure", "from", "to"] as const).every((k) => (a[k] ?? "") === (b[k] ?? ""));
+const targetTaken = () => problem(409, "SALES_TARGET_DUPLICATE", "There is already a target for the same thing and the same dates. Change that one instead.");
+const salesTargetHandlers = [
+  // sub-stockists (WHS-18): local dev and e2e only; an in-memory list with nothing sent or sold yet
+  http.get(`${API}/sub-stockists`, withAuth(({ user }) => (permissionsOf(user).includes("sales.substockist.view") ? HttpResponse.json({ items: SUB_STOCKISTS, page: 0, size: 25, totalItems: SUB_STOCKISTS.length, totalPages: SUB_STOCKISTS.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/sub-stockists`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.substockist.manage")) return denied();
+    const body = (await request.json()) as Record<string, string>;
+    const saved = { id: crypto.randomUUID(), customerId: body.customerId ?? "", name: "Mock sub-stockist", startDate: body.startDate ?? "", commissionPercent: body.commissionPercent || null, territory: body.territory || null, notes: body.notes || null, active: true, version: 0 };
+    SUB_STOCKISTS.push(saved);
+    return HttpResponse.json(saved, { status: 201 });
+  })),
+  ...["stock", "claims", "settlements"].map((part) => http.get(`${API}/sub-stockists/:id/${part}`, withAuth(() => HttpResponse.json([])))),
+  ...["sales", "supplies"].map((part) => http.get(`${API}/sub-stockists/:id/${part}`, withAuth(() => HttpResponse.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 })))),
+  http.get(`${API}/sales-targets/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.target.view") ? HttpResponse.json({ salesmen: TARGET_SALESMEN, branches: [], areas: TARGET_AREAS }) : denied()))),
+  http.get(`${API}/sales-targets/leaderboard`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.target.view")) return denied();
+    const { from, to } = targetRange(request);
+    const mine = mockTargets.filter((t) => t.tenantId === user.tenantId && t.from <= to && t.to >= from).map(targetView);
+    const items = TARGET_SALESMEN.map((s) => ({ s, own: mine.filter((t) => t.salesmanId === s.id) })).filter((x) => x.own.length > 0)
+      .map(({ s, own }) => ({ salesmanId: s.id, name: s.name, targets: own.length, reached: own.filter((t) => t.reached).length, averagePercent: (own.reduce((a, t) => a + Number(t.percent), 0) / own.length).toFixed(2), incentive: own.reduce((a, t) => a + Number(t.incentive ?? 0), 0).toFixed(2) }))
+      .sort((a, b) => Number(b.averagePercent) - Number(a.averagePercent)).map((r, i) => ({ rank: i + 1, ...r }));
+    return HttpResponse.json({ from, to, items, incentiveTotal: items.reduce((a, r) => a + Number(r.incentive), 0).toFixed(2) });
+  })),
+  http.get(`${API}/sales-targets`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.target.view")) return denied();
+    const { p, from, to } = targetRange(request);
+    const q = (p.get("q") ?? "").toLowerCase();
+    const all = mockTargets.filter((t) => t.tenantId === user.tenantId && t.from <= to && t.to >= from && (!p.get("scope") || t.scope === p.get("scope"))).map(targetView).filter((t) => !q || `${t.name} ${t.salesmanName ?? ""}`.toLowerCase().includes(q));
+    return HttpResponse.json({ from, to, ...pageOf(all, p) });
+  })),
+  http.post(`${API}/sales-targets`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.target.manage")) return denied();
+    const b = (await request.json()) as MockTargetBody;
+    if (mockTargets.some((t) => t.tenantId === user.tenantId && sameTarget(t, b))) return targetTaken();
+    const t: MockTarget = { ...b, id: newId(), tenantId: user.tenantId, achieved: Number(b.target) * 0.9, version: 0 };
+    mockTargets.unshift(t);
+    return HttpResponse.json(targetView(t), { status: 201 });
+  })),
+  http.put(`${API}/sales-targets/:id`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.target.manage")) return denied();
+    const t = mockTargets.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+    if (!t) return problem(404, "SALES_TARGET_NOT_FOUND", "This target doesn't exist.");
+    if (ifMatchOf(request) !== t.version) return conflict();
+    const b = (await request.json()) as MockTargetTerms;
+    const next = { ...t, incentiveType: undefined, slabs: undefined, notes: undefined, ...b };
+    if (mockTargets.some((x) => x.id !== t.id && x.tenantId === t.tenantId && sameTarget(x, next))) return targetTaken();
+    Object.assign(t, next, { version: t.version + 1 });
+    return HttpResponse.json(targetView(t));
+  })),
+  http.delete(`${API}/sales-targets/:id`, withAuth(({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.target.manage")) return denied();
+    const at = mockTargets.findIndex((x) => x.id === params.id && x.tenantId === user.tenantId);
+    if (at < 0) return problem(404, "SALES_TARGET_NOT_FOUND", "This target doesn't exist.");
+    if (ifMatchOf(request) !== mockTargets[at]!.version) return conflict();
+    mockTargets.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
   })),
 ];
 
@@ -15916,6 +16052,12 @@ export const builtHandlers = [
   http.get(`${API}/gst/returns/itc`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", items: [{ invoiceId: "p1", note: false, invoiceNo: "S-1", date: "2026-12-05", gstin: "33ABCDE1234F1Z5", supplier: "Acme", taxable: "400.00", tax: "20.00", eligible: true }], available: "20.00", blocked: "0.00" })),
   http.get(`${API}/gst/returns/reconciliation`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", imported: false, matched: 0, mismatched: 0, onlyPortal: 0, onlyBooks: 0, items: [] })),
   http.post(`${API}/gst/returns/reconciliation`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", imported: true, matched: 1, mismatched: 0, onlyPortal: 0, onlyBooks: 0, items: [{ status: "MATCHED", supplier: "Acme", invoiceNo: "S-1", booksTax: "5.00", portalTax: "5.00" }] })),
+  http.get(`${API}/gst/rcm`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", branches: [{ id: "b1", name: "Main" }], items: [], taxable: "0.00", tax: "0.00" })),
+  http.get(`${API}/gst/ims`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", items: [{ gstin: "33ABCDE1234F1Z5", supplier: "Acme", invoiceNo: "S-1", taxable: "100.00", tax: "5.00", action: "NONE" }] })),
+  http.put(`${API}/gst/ims`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", items: [] })),
+  http.get(`${API}/gst/gstr9/export`, () => new HttpResponse("Table", { headers: { "Content-Type": "text/csv" } })),
+  http.get(`${API}/gst/gstr9`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", rows: [{ code: "4A", label: "Supplies to consumers", taxable: "1000.00", igst: "0.00", cgst: "25.00", sgst: "25.00", cess: "0.00" }], hsn: [] })),
+  http.get(`${API}/compliance/schedule-x`, () => HttpResponse.json({ missing: 1, copies: [{ prescriptionId: "x1", rxNumber: "RX-9", rxDate: "2026-12-01", doctorName: "Dr Rao" }], receipts: [] })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",
@@ -16467,9 +16609,11 @@ export const builtHandlers = [
   ...smsHandlers,
   ...finalAccountsHandlers,
   ...customerSalesHandlers,
+  ...salesPerformanceHandlers,
   ...manufacturerReportHandlers,
   ...staffPerformanceHandlers,
   ...salesmanReportHandlers,
+  ...salesTargetHandlers,
   ...exportCentreHandlers,
   ...accountantAccessHandlers,
   ...printDesignHandlers,

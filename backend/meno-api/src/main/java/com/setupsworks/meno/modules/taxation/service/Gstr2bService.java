@@ -36,8 +36,8 @@ public class Gstr2bService {
 
     @Schema(name = "Gstr2bLine")
     public record Line(@NotBlank @Pattern(regexp = "[0-9]{2}[A-Z0-9]{13}") String gstin, @Size(max = 200) String name,
-            @NotBlank @Size(max = 40) String invoiceNo, LocalDate invoiceDate, @NotNull BigDecimal taxable,
-            @NotNull BigDecimal tax) {
+            @NotBlank @Size(max = 40) String invoiceNo, LocalDate invoiceDate, @NotNull @Schema(type = "string") BigDecimal taxable,
+            @NotNull @Schema(type = "string") BigDecimal tax) {
     }
 
     @Schema(name = "Gstr2bImportRequest")
@@ -62,10 +62,12 @@ public class Gstr2bService {
     private final GstPeriods periods;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
+    private final ImsService ims;
     private final BigDecimal tolerance;
 
     Gstr2bService(JdbcTemplate jdbc, GstReturnQueries queries, GstPeriods periods, PermissionChecker permissions,
-            AuditRecorder audit, @Value("${meno.gst.2b-tolerance:1.00}") BigDecimal tolerance) {
+            AuditRecorder audit, ImsService ims, @Value("${meno.gst.2b-tolerance:1.00}") BigDecimal tolerance) {
+        this.ims = ims;
         this.jdbc = jdbc;
         this.queries = queries;
         this.periods = periods;
@@ -127,11 +129,16 @@ public class Gstr2bService {
                             new Side(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4)),
                             (a, b) -> new Side(a.gstin(), a.supplier(), a.invoiceNo(), a.tax().add(b.tax())));
                 }, tenantId, companyId, month.toString());
+        var actions = ims.actions(tenantId, companyId, month.toString());
         List<Row> rows = new ArrayList<>();
         books.forEach((k, b) -> {
             Side p = portal.get(k);
             String status = p == null ? "ONLY_BOOKS"
                     : b.tax().subtract(p.tax()).abs().compareTo(tolerance) <= 0 ? "MATCHED" : "MISMATCH";
+            String[] action = actions.get(k);
+            if (p != null && action != null && !"ACCEPTED".equals(action[0])) {
+                status = action[0];
+            }
             rows.add(new Row(status, b.gstin(), b.supplier(), b.invoiceNo(), TaxSum.money(b.tax()),
                     p == null ? null : TaxSum.money(p.tax())));
         });
