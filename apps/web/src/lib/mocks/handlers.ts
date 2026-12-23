@@ -15634,6 +15634,7 @@ export const builtHandlers = [
     return HttpResponse.json({ items: mockFollowUps });
   }),
   http.get(`${API}/crm/refills`, () => HttpResponse.json({ connected: false, daysBefore: 3, automatic: false, items: [{ partyId: "c1", customer: "Lakshmi", dueDate: "2026-12-30", medicines: 2, consent: true }] })),
+  http.get(`${API}/crm/greetings`, () => HttpResponse.json({ connected: false, automatic: false, festivals: [], occasions: [{ partyId: "c1", customer: "Lakshmi", birthDate: "1990-05-14", consent: true }], sent: 0, notSent: 0 })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

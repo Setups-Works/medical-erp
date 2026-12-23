@@ -21,13 +21,15 @@ class CustomerMessageJob {
 
     private final JdbcTemplate jdbc;
     private final RefillService refills;
+    private final GreetingService greetings;
     private final MessageSettingService settings;
     private final TransactionTemplate tx;
 
-    CustomerMessageJob(JdbcTemplate jdbc, RefillService refills, MessageSettingService settings,
-            PlatformTransactionManager manager) {
+    CustomerMessageJob(JdbcTemplate jdbc, RefillService refills, GreetingService greetings,
+            MessageSettingService settings, PlatformTransactionManager manager) {
         this.jdbc = jdbc;
         this.refills = refills;
+        this.greetings = greetings;
         this.settings = settings;
         this.tx = new TransactionTemplate(manager);
     }
@@ -51,6 +53,9 @@ class CustomerMessageJob {
     private void send(UUID tenantId) {
         if (settings.read(tenantId).refillAuto()) {
             refills.sendDue(tenantId);
+        }
+        if (settings.read(tenantId).greetingAuto()) {
+            greetings.sendToday(tenantId);
         }
     }
 }

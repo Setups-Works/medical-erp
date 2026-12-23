@@ -138,3 +138,4 @@ export * from "./complaint";
 export * from "./campaign";
 export * from "./followUp";
 export * from "./refill";
+export * from "./greeting";
