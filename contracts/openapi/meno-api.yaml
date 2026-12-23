@@ -8973,6 +8973,56 @@ paths:
           description: OK
       tags:
       - CRM
+  /api/v1/crm/follow-ups:
+    get:
+      operationId: listFollowUps
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpList"
+          description: Success
+      summary: Follow-ups
+      tags:
+      - CRM
+    post:
+      operationId: addFollowUp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FollowUpRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpList"
+          description: Success
+      summary: Add a follow-up
+      tags:
+      - CRM
+  /api/v1/crm/follow-ups/{id}/done:
+    post:
+      operationId: closeFollowUp
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpList"
+          description: Success
+      summary: Close a follow-up
+      tags:
+      - CRM
   /api/v1/crm/loyalty-entries:
     get:
       operationId: listLoyaltyEntries
@@ -56883,6 +56933,49 @@ components:
       - earlyAccessEnabled
       - enabled
       - name
+    FollowUp:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        customer:
+          type: string
+        title:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        assignee:
+          type: string
+        done:
+          type: boolean
+    FollowUpList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FollowUp"
+    FollowUpRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        assignee:
+          type: string
     ForgotPasswordRequest:
       type: object
       properties:
