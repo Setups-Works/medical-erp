@@ -1,4 +1,4 @@
-# CI for every pull request into develop / main (Hub #134). Make the two job names required checks in
+# CI, started by hand (Hub #134). Make the two job names required checks in
 # branch protection: "Backend verify" and "API image + scan".
 # "Frontend checks" (typecheck, test, check:design, check:hardcode) runs whenever apps/web has a package.json (it does
 # since PR #57). "Guards" runs check:hardcode and the commit-message rule on every PR, whatever tool wrote the code.
@@ -9,8 +9,7 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [develop, main]
+  # Manual only (owner decision, 2026-12-23): start it from the Actions tab or `gh workflow run`.
   workflow_dispatch:
 
 permissions:
