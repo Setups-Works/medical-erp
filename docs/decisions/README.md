@@ -29,4 +29,5 @@ An ADR records one significant decision: context, decision, consequences. Write 
 | [0025](0025-screen-languages.md) | Screens translated where elements are created, with the English text as the key | Proposed |
 | [0026](0026-public-api-keys.md) | Other programs use the ordinary API with a scoped key | Proposed |
 | [0027](0027-ifsc-online-lookup.md) | IFSC codes missing from MENO's list are looked up online (ifsc.razorpay.com) | Accepted |
-| [0028](0028-offline-copy-in-the-vault.md) | The desktop's offline copy is an encrypted vault file, not a database | Accepted |
+| [0028](0028-field-collection-and-camera-count-on-the-web.md) | Field collection and camera stock counting are web pages (MOB-03, MOB-05) | Proposed |
+| [0029](0029-offline-copy-in-the-vault.md) | The desktop's offline copy is an encrypted vault file, not a database | Accepted |

@@ -22,7 +22,7 @@ MENO does **not** give everyone the same dashboard. Each role lands on its own h
 | IM | Inventory Manager | `/dashboard/inventory` | Purchase, GRN, batches, expiry, stock audit, transfers, reorder | Low stock, near-expiry, expired, pending GRNs, stock value | `purchase.*`, `inventory.*`, `catalog.*` | Finance statements, user admin |
 | AC | Accountant | `/dashboard/finance` | Ledgers, receipts, payments, expenses, GST, financial reports | Cash, bank, receivables, payables, GST liability | `finance.*`, `gst.*`, `reports.finance.view` | POS billing, stock adjustments |
 | WM | Wholesale Manager | `/dashboard/wholesale` | Orders, distributors, price lists, schemes, credit, dispatch | Orders by status, dispatch today, receivables, credit breaches | `wholesale.*`, `sales.order.*`, `parties.credit.approve` (limit) | Retail POS settings, finance statements |
-| SR | Sales Representative | `/wholesale/salesman-orders` | Customer visits, orders, collections | My orders, my collections, retailers due | `fieldsales.visit.manage` (built; own customers only), `finance.receipt.create` (own, later) | Other reps' data, pricing setup, finance |
+| SR | Sales Representative | `/wholesale/salesman-orders` | Customer visits, orders, collections | My orders, my collections, retailers due | `fieldsales.visit.manage` (built; own customers only), `payment.collection.record` (built; own customers and own receipts) | Other reps' data, pricing setup, finance |
 | AU | Auditor (read-only) | `/reports` | Audit logs, financial and inventory reports, registers | Audit events today, stock drift, unbalanced items (should be 0) | `*.view`, `audit.view`, `reports.*.view` | Any create / edit / approve action |
 
 Delivery staff (P7 mobile) and custom roles are added the same way.

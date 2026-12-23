@@ -51,7 +51,7 @@ Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop star
 - Idle lock: `config.json` `idleLockMinutes` (default 15, 0 = off) or a locked screen sends `meno:idle-lock`; the web app signs out.
 - Packaging fuses: asar only, asar integrity validation, no `runAsNode` / inspect arguments. Code signing needs the certificate secrets (outside the repo).
 - SEC-02: `signing.ts` (Ed25519, key kept through the vault) and `outbox.ts` (signed bills, encrypted, removed only when the server answers): `window.meno.offline.{add,pending,remove}`.
-- DSK-02 (ADR-0028): `offlineStore.ts` keeps the branch copy and who is signed in, encrypted by the vault: `window.meno.catalogue.{save,load,clear}` and `window.meno.session.{save,load,clear}`. Input is size- and shape-checked. Search, pricing and the sync loop live in `apps/web` (`features/pos/offline`, `features/offline`).
+- DSK-02 (ADR-0029): `offlineStore.ts` keeps the branch copy and who is signed in, encrypted by the vault: `window.meno.catalogue.{save,load,clear}` and `window.meno.session.{save,load,clear}`. Input is size- and shape-checked. Search, pricing and the sync loop live in `apps/web` (`features/pos/offline`, `features/offline`).
 - No SQLite or SQLCipher: local files are encrypted with the OS keystore.
 
 ## Rules

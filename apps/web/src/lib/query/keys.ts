@@ -270,7 +270,6 @@ export const keys = {
     saltOptions: ["catalog", "salt-options"] as const,
     salts: (filter: Record<string, string | number | boolean | undefined>, page: number) => ["catalog", "salts", filter, page] as const,
     compositions: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "compositions", filter, page] as const,
-    formOptions: ["catalog", "form-options"] as const,
   },
 
   // inventory dashboard (inventory /api/v1/dashboard/inventory, DSH-04) — Meyyarivu
@@ -349,6 +348,8 @@ export const keys = {
     bounce: (id: string) => ["receipt", "bounce", id] as const,
     bounces: (customerId: string) => ["receipt", "bounces", customerId] as const,
     bounceOptions: ["receipt", "bounce-options"] as const,
+    collectCustomers: ["receipt", "collect", "customers"] as const,
+    collectInvoices: (customerId: string, branchId: string) => ["receipt", "collect", "invoices", customerId, branchId] as const,
   },
   // customer history, "customer 360" (reporting /api/v1/customers/{id}/history, CRM-01)
   crm: {
@@ -596,6 +597,7 @@ export const keys = {
   },
   counts: {
     all: ["stock-counts"] as const,
+    barcode: (code: string) => ["stock-counts", "barcode", code] as const,
     options: ["stock-counts", "options"] as const,
     list: (status: string, branch: string, page: number) => ["stock-counts", "list", status, branch, page] as const,
     detail: (id: string) => ["stock-counts", "detail", id] as const,
@@ -673,6 +675,9 @@ export const keys = {
   shortcuts: ["shortcuts"] as const,
   // the language a person sees MENO in (tenancy /api/v1/me/language, PLT-18)
   myLanguage: ["my-language"] as const,
+  // the counter PIN and who can be switched to (PLT-10)
+  counterPin: ["counter-pin"] as const,
+  counterPeople: ["counter-pin", "people"] as const,
   myEdition: ["my-edition"] as const,
   purchase: {
     // purchase invoice entry (/purchase/invoices/new)

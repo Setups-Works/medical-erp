@@ -59,9 +59,12 @@ public class UserAdminService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final com.setupsworks.meno.modules.identity.repository.UserPinStore pins;
 
     UserAdminService(AppUserRepository users, RoleDefinitionRepository roles, BranchDirectory branchDirectory,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock,
+            com.setupsworks.meno.modules.identity.repository.UserPinStore pins) {
+        this.pins = pins;
         this.audit = audit;
         this.users = users;
         this.roles = roles;
@@ -208,6 +211,8 @@ public class UserAdminService {
                     "This account is already deactivated.");
         }
         user.deactivate(ctx.actorId(), clock.instant());
+        // The counter PIN goes with the account (PLT-10): reactivating doesn't bring it back.
+        pins.delete(ctx.tenantId(), user.getId());
         users.flush();
         requireSomeoneCanManage(ctx.tenantId(), "This is the last person who can manage users, so the account "
                 + "can't be deactivated.");

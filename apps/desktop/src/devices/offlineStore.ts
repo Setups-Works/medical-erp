@@ -3,7 +3,7 @@ import type { Vault } from "./vault";
 /**
  * What the counter keeps to work offline (DSK-02), each encrypted by the OS keystore through the vault: the read-only
  * catalogue copy and who is signed in. No native database: one file replaced whole is all a read-only copy needs
- * (ADR-0028). Retiring the computer wipes the vault, and these with it.
+ * (ADR-0029). Retiring the computer wipes the vault, and these with it.
  */
 export type OfflineName = "catalogue" | "session";
 

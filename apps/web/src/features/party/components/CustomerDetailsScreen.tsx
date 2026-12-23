@@ -24,9 +24,6 @@ import { PartyTransportCard } from "./PartyTransportCard";
 
 const LIST = "/masters/customers/";
 
-/** What the API can't hold yet; they arrive with the Add customer page (PTY-02). */
-const NOT_BUILT = ["Sales history and outstanding"];
-
 /**
  * Customer details (/masters/customers/[id], PTY-02), served at /masters/customers/detail?id= because the static export
  * can't pre-render ids (ADR-0003). Read-only profile and business details; address, age, gender, allergies, licences, credit limit
@@ -167,7 +164,6 @@ export function CustomerDetailsScreen() {
       <PartyRoleLinkCard id={id} customer={true} />
       {data.type === "CUSTOMER" ? <CustomerHealthCard customerId={id} /> : <SalesSetupCard customerId={id} />}
       <CustomFieldsCard target="PARTY" recordId={id} />
-      <NotBuilt />
     </div>
   );
 }
@@ -208,20 +204,6 @@ function Business({ customer }: { customer: CustomerDetail }) {
         <Fact label="Added">{customer.createdAt ? formatDate(customer.createdAt) : ""}</Fact>
         <Fact label="Last updated">{customer.updatedAt ? formatDate(customer.updatedAt) : ""}</Fact>
       </dl>
-    </Card>
-  );
-}
-
-function NotBuilt() {
-  return (
-    <Card className="flex flex-col gap-2" data-testid="customer-not-built">
-      <h2 className="text-[13.5px] font-medium text-ink">Not built yet</h2>
-      <ul className="list-disc pl-5 text-[13px] text-ink-2">
-        {NOT_BUILT.map((n) => (
-          <li key={n}>{n}</li>
-        ))}
-      </ul>
-      <p className="text-[13px] text-ink-3">These come with later pages.</p>
     </Card>
   );
 }

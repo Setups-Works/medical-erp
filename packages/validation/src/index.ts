@@ -1,5 +1,6 @@
 export * from "./fields";
 export * from "./auth";
+export * from "./counterPin";
 export * from "./onboarding";
 export * from "./imports";
 export * from "./team";

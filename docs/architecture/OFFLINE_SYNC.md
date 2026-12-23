@@ -4,7 +4,7 @@
 
 ## 0. What is built (DSK-02, POS-15, 24-12-2026)
 
-Sections 1 to 8 are the design. This is what the code does today (ADR-0028).
+Sections 1 to 8 are the design. This is what the code does today (ADR-0029).
 
 - **Copy:** `GET /api/v1/pos/offline-catalogue` (`sales.bill.create`, the registered device's branch): medicines with sellable batches, rates, GST and cess, barcodes, salts and listed interactions, the person's discount limit per medicine, counter settings. Kept encrypted by the vault, refreshed while online (every 5 minutes, after a bill and on Sync now). Not billable from after 72 hours or with the clock set back.
 - **Counter:** when the server doesn't answer, search and pricing come from the copy (`@meno/billing-engine` `counterBill`, vectors `pricing/counter.json`). Waiting bills reduce the stock shown. Walk-in bills with cash, UPI or card only.

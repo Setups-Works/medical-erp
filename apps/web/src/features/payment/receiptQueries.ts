@@ -96,3 +96,17 @@ export function useBounceCheque() {
     onSuccess: reload,
   });
 }
+
+// ---------------------------------------------------------------- field collection (MOB-03, /wholesale/collect)
+
+/** The customers of the salesman linked to this login; empty for office staff, who search all customers. */
+export const useCollectionCustomers = (enabled: boolean) =>
+  useQuery({ queryKey: keys.receipt.collectCustomers, queryFn: () => api.get("/api/v1/customer-receipts/collect/customers"), enabled });
+
+export const useCollectionInvoices = (customerId: string, branchId: string) =>
+  useQuery({
+    queryKey: keys.receipt.collectInvoices(customerId, branchId),
+    queryFn: () => api.get("/api/v1/customer-receipts/collect/customers/{customerId}/invoices", { params: { customerId }, query: { branchId } }),
+    enabled: Boolean(customerId) && Boolean(branchId),
+    staleTime: 0,
+  });

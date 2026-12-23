@@ -6,6 +6,7 @@ import { CustomFieldsCard } from "@/features/customFields/components/CustomField
 import { useEffect, useState } from "react";
 import { isApiError, type ItemDetail } from "@meno/api-client";
 import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatDate } from "@meno/ui";
+import { BatchesTab } from "@/features/inventory/components/StockItemSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistory } from "../queries";
@@ -19,9 +20,8 @@ const LIST = "/masters/items/";
 
 /**
  * Medicine details (/masters/items/[id], CAT-20), served at /masters/items/detail?id= because the static export can't
- * pre-render ids (ADR-0003). Shows the medicine's profile and who changed it. Stock by branch, batches and
- * substitutes need the inventory and substitute masters, which are not built yet: those sections say so instead of
- * showing numbers. Needs catalog.item.view; "Edit medicine" shows only with catalog.item.manage. Esc goes back.
+ * pre-render ids (ADR-0003). Shows the medicine's profile, its batches by branch (inventory.stock.view) and who
+ * changed it. Needs catalog.item.view; "Edit medicine" shows only with catalog.item.manage. Esc goes back.
  */
 export function MedicineDetailsScreen() {
   const id = useSearchParams().get("id") ?? "";
@@ -116,17 +116,19 @@ export function MedicineDetailsScreen() {
       <ItemImages id={id} />
       <ItemDefaultsCard id={id} />
       <CustomFieldsCard target="ITEM" recordId={id} />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Section title="Stock by branch" empty="Stock by branch appears here once purchases and stock are in." />
-        <Section title="Batches" empty="Batches, expiry and rates appear here once purchases are in." />
-        <Card className="flex flex-col gap-2">
-          <h2 className="text-[13.5px] font-medium text-ink">Substitutes</h2>
-          <p className="text-[13px] text-ink-3">Other medicines with the same salts, strength and dosage form.</p>
-          <Link href={itemSubstitutesHref(id)} data-testid="item-substitutes-link" className="text-[13px] text-ink-2 underline underline-offset-2 hover:text-ink">
-            See substitutes
-          </Link>
+      {permissions.has("inventory.stock.view") && (
+        <Card className="flex flex-col gap-3" data-testid="item-stock">
+          <h2 className="text-[13.5px] font-medium text-ink">Stock and batches</h2>
+          <BatchesTab itemId={id} />
         </Card>
-      </div>
+      )}
+      <Card className="flex flex-col gap-2">
+        <h2 className="text-[13.5px] font-medium text-ink">Substitutes</h2>
+        <p className="text-[13px] text-ink-3">Other medicines with the same salts, strength and dosage form.</p>
+        <Link href={itemSubstitutesHref(id)} data-testid="item-substitutes-link" className="text-[13px] text-ink-2 underline underline-offset-2 hover:text-ink">
+          See substitutes
+        </Link>
+      </Card>
       <DrugReferenceCard key={id} id={id} />
       <History id={id} />
     </div>
@@ -210,14 +212,6 @@ function Profile({ item }: { item: ItemDetail }) {
   );
 }
 
-function Section({ title, empty }: { title: string; empty: string }) {
-  return (
-    <Card className="flex flex-col gap-2">
-      <h2 className="text-[13.5px] font-medium text-ink">{title}</h2>
-      <p className="text-[13px] text-ink-3">{empty}</p>
-    </Card>
-  );
-}
 
 function History({ id }: { id: string }) {
   const history = useItemHistory(id);

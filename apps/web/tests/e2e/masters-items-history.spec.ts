@@ -18,8 +18,8 @@ test.describe("medicine history", () => {
     await expect(page.getByTestId("history-entry")).toHaveCount(3);
     await expect(page.getByTestId("history-entry").first()).toContainText("Demo Owner");
     await expect(page.getByTestId("history-limit")).toHaveCount(0);
-    await expect(page.getByTestId("history-not-built")).toContainText("Price changes");
-    for (const t of ["Purchases", "Sales", "Stock adjustments"]) await expect(page.getByTestId("history-not-built")).toContainText(t);
+    await expect(page.getByTestId("history-not-built")).toContainText("price revisions");
+    await expect(page.getByTestId("history-stock")).toBeVisible();
 
     const first = page.getByTestId("history-toggle").first();
     await first.focus();

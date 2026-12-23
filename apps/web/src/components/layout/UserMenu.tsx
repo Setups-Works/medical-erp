@@ -8,6 +8,8 @@ import { LanguagePicker } from "@/features/language/components/LanguagePicker";
 import { useSessionUser } from "@/lib/session";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { setBranchPickerOpen } from "@/stores/branchPicker";
+import { counterLock } from "@/stores/counterLock";
+import { isPractising } from "@/stores/practice";
 
 /** Who is signed in, and sign out (here or everywhere). DESIGN_LANGUAGE §5 "user menu". `row` shows the name and role beside the initials. */
 export function UserMenu({ row }: { row: boolean }) {
@@ -42,6 +44,16 @@ export function UserMenu({ row }: { row: boolean }) {
             <Icon name="key" />
             Keyboard shortcuts
           </Button>
+          <Button variant="ghost" className="justify-start" onClick={() => router.push("/me/counter-pin/")} data-testid="counter-pin-link">
+            <Icon name="key" />
+            Counter PIN
+          </Button>
+          {!isPractising() && (
+            <Button variant="ghost" className="justify-start" onClick={() => counterLock.lock()} data-testid="lock-screen">
+              <Icon name="lock" />
+              Lock screen · Ctrl+Alt+L
+            </Button>
+          )}
           <Button variant="ghost" className="justify-start" onClick={() => logout.mutate(undefined, toLogin)} loading={logout.isPending} data-testid="sign-out">
             <Icon name="log-out" />
             Sign out

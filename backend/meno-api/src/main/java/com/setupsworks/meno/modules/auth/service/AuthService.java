@@ -20,6 +20,7 @@ import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.auth.domain.RefreshToken;
 import com.setupsworks.meno.modules.auth.repository.RefreshTokenRepository;
+import com.setupsworks.meno.modules.identity.api.CounterPins;
 import com.setupsworks.meno.modules.identity.api.CredentialCheck;
 import com.setupsworks.meno.modules.identity.api.LoginAccount;
 import com.setupsworks.meno.modules.identity.api.LoginProtection;
@@ -27,6 +28,7 @@ import com.setupsworks.meno.security.JwtTokenService;
 import com.setupsworks.meno.security.JwtTokenService.AccessToken;
 
 import com.setupsworks.meno.security.SecuritySignal;
+import com.setupsworks.meno.security.TenantContext;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,10 +57,14 @@ public class AuthService {
     private final ApplicationEventPublisher events;
     private final LoginProtection protection;
     private final SsoPolicy sso;
+    private final CounterPins pins;
+    private final CounterSwitchService counter;
 
     public AuthService(CredentialCheck credentials, RefreshTokenRepository refreshTokens,
             JwtTokenService jwtTokenService, AuthProperties properties, AuditRecorder audit, Clock clock,
-            ApplicationEventPublisher events, LoginProtection protection, SsoPolicy sso) {
+            ApplicationEventPublisher events, LoginProtection protection, SsoPolicy sso, CounterPins pins, CounterSwitchService counter) {
+        this.pins = pins;
+        this.counter = counter;
         this.sso = sso;
         this.protection = protection;
         this.audit = audit;
@@ -106,6 +112,45 @@ public class AuthService {
         audit.record(AuditEvent.of(AuditAction.SIGN_IN, AuditEntity.USER, account.userId(),
                 account.fullName() + " signed in with a passkey").by(account.tenantId(), account.userId()));
         return issueTokens(account, Uuids.v7(), client, clock.instant());
+    }
+
+    /**
+     * Fast user switch at the counter (PLT-10): someone already signed in on a registered counter computer hands it to a colleague of the same business, who proves their counter PIN. The colleague gets a
+     * session exactly as from sign-in, and the session this computer held before is ended.
+     */
+    public AuthResult switchUser(UUID actingUserId, UUID targetUserId, String pin, String deviceId, String currentRefreshToken, ClientInfo client) {
+        counter.requireDevice(deviceId);
+        UUID tenantId = TenantContext.requireTenantId();
+        LoginAccount acting = credentials.findSignInAllowed(actingUserId).filter(a -> a.tenantId().equals(tenantId)).orElseThrow(AuthService::invalidRefresh);
+        // Never 401 here: the client would renew the session and try the same PIN again.
+        LoginAccount account = switch (pins.verify(targetUserId, pin)) {
+            case CounterPins.Result.Ok ok -> ok.account();
+            case CounterPins.Result.Invalid ignored -> {
+                signalLoginFailure(client, "Wrong counter PIN");
+                throw new MenoException(HttpStatus.BAD_REQUEST, "AUTH_PIN_INVALID", "That PIN is wrong.");
+            }
+            case CounterPins.Result.Locked ignored -> {
+                signalLoginFailure(client, "Counter PIN locked after failed attempts");
+                throw new MenoException(HttpStatus.LOCKED, "AUTH_PIN_LOCKED", "Too many wrong PINs. Try again later, or sign in with the password.");
+            }
+            case CounterPins.Result.Disabled ignored -> throw new MenoException(HttpStatus.FORBIDDEN, "AUTH_ACCOUNT_DISABLED", "This account is disabled.");
+            case CounterPins.Result.NotAllowed ignored -> throw pinNotAllowed();
+        };
+        if (!sso.passwordAllowed(account)) {
+            throw new MenoException(HttpStatus.FORBIDDEN, "AUTH_SSO_REQUIRED", "Your business uses single sign-on. Use the sign-in link your business gave you.");
+        }
+        if (protection.assess(account, client.ip(), client.userAgent()) != null) {
+            throw pinNotAllowed();
+        }
+        // Holding the cookie is what signing out needs, too: it ends the session this computer had.
+        logout(currentRefreshToken);
+        audit.record(AuditEvent.of(AuditAction.SIGN_IN, AuditEntity.USER, account.userId(),
+                account.fullName() + " signed in with the counter PIN (computer was signed in as " + acting.fullName() + ")").by(account.tenantId(), account.userId()));
+        return issueTokens(account, Uuids.v7(), client, clock.instant());
+    }
+
+    private static MenoException pinNotAllowed() {
+        return new MenoException(HttpStatus.FORBIDDEN, "AUTH_PIN_NOT_ALLOWED", "This account signs in with a password and passkey, not a counter PIN.");
     }
 
     /** Tells the security rules (SEC-07). Never carries the identifier or password the person typed. */

@@ -189,7 +189,7 @@ class FieldSalesIntegrationTest {
     @Test
     void aSalesRepresentativeMayOnlyWorkTheirOwnCustomers() {
         assertThat(jdbc.queryForList("select permission_code from role_permission where role = 'SALES_REP' and tenant_id is null", String.class))
-                .containsExactly("fieldsales.visit.manage");
+                .containsExactlyInAnyOrder("fieldsales.visit.manage", "payment.collection.record");
     }
 
     // ---------------------------------------------------------------- helpers

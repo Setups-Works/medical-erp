@@ -1,5 +1,6 @@
 "use client";
 
+import { LockScreen } from "@/features/counterPin/components/LockScreen";
 import { useApplyMyShortcuts } from "@/features/shortcuts/queries";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
@@ -64,6 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {children}
       <DeviceGuard />
       <OfflineAgent />
+      <LockScreen />
       <BranchPicker />
       <ShortcutSheet />
       <CommandPalette />

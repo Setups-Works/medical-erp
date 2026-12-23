@@ -1,4 +1,4 @@
-# ADR-0028: The desktop's offline copy is an encrypted vault file, not a database
+# ADR-0029: The desktop's offline copy is an encrypted vault file, not a database
 
 - Status: Accepted
 - Date: 2026-12-24
@@ -16,7 +16,7 @@ file per name, encrypted by the OS keystore) and a signed outbox.
   Waiting bills stay in the signed outbox; the stock they took is subtracted when the copy is read.
 - No native dependency is added. The copy holds no customer, patient or cost data.
 - A restart without a connection stays signed in **as the person who was signed in**: who they are and their
-  permissions are kept in the vault, and dropped on sign-out, idle lock, a refusal from the server or when the copy is
+  permissions are kept in the vault, and dropped on sign-out, idle sign-out, while the counter is locked (PLT-10), a refusal from the server or when the copy is
   older than `meno.sync.offline-catalogue-max-age-hours` (72). There is no offline password or PIN sign-in.
 
 ## Consequences

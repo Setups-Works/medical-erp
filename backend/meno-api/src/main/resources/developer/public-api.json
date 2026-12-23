@@ -425,7 +425,7 @@
                 }
               }
             },
-            "description" : "CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, COMMON_IF_MATCH_INVALID, field errors"
+            "description" : "CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, COMMON_IF_MATCH_INVALID, CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, CATALOG_CATEGORY_INACTIVE, CATALOG_CLASS_INACTIVE, CATALOG_UNIT_INACTIVE, CATALOG_UNIT_NAME_INVALID, field errors"
           },
           "403" : {
             "content" : {
@@ -455,7 +455,7 @@
                 }
               }
             },
-            "description" : "CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT"
+            "description" : "CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT, CATALOG_ITEM_UNIT_FIXED"
           },
           "428" : {
             "content" : {
@@ -7159,6 +7159,9 @@
           "brand" : {
             "type" : "string"
           },
+          "category" : {
+            "$ref" : "#/components/schemas/Named"
+          },
           "code" : {
             "type" : "string"
           },
@@ -7222,6 +7225,9 @@
           "packType" : {
             "type" : "string"
           },
+          "packUnit" : {
+            "$ref" : "#/components/schemas/UnitRef"
+          },
           "printName" : {
             "type" : "string"
           },
@@ -7240,6 +7246,9 @@
           "source" : {
             "type" : "string"
           },
+          "therapeuticClass" : {
+            "$ref" : "#/components/schemas/Named"
+          },
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -7250,9 +7259,36 @@
           }
         }
       },
+      "Named" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
       "ReplacementItem" : {
         "type" : "object",
         "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "UnitRef" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -7273,6 +7309,9 @@
             "maxLength" : 120,
             "minLength" : 0,
             "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "classification" : {
+            "$ref" : "#/components/schemas/ItemClassification"
           },
           "code" : {
             "type" : "string",
@@ -7342,6 +7381,10 @@
             "minLength" : 0,
             "pattern" : "[^\\p{Cntrl}]*"
           },
+          "referenceId" : {
+            "type" : "string",
+            "pattern" : "^(DDID|SEED)[A-Z0-9]{4,20}$"
+          },
           "rxRequired" : {
             "type" : "boolean"
           },
@@ -7352,6 +7395,41 @@
           }
         },
         "required" : [ "active", "name" ]
+      },
+      "ItemClassification" : {
+        "type" : "object",
+        "properties" : {
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "categoryName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "packUnitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "packUnitName" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "therapeuticClassId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "therapeuticClassName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          }
+        }
       },
       "ItemHits" : {
         "type" : "object",
@@ -7483,33 +7561,6 @@
           "warrantyMonths" : {
             "type" : "integer",
             "format" : "int32"
-          }
-        }
-      },
-      "Named" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
-          }
-        }
-      },
-      "UnitRef" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
           }
         }
       },

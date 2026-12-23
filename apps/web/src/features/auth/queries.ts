@@ -10,6 +10,7 @@ import { forgetOfflineSession, restoreOfflineSession } from "@/lib/offlineSessio
 import { keys } from "@/lib/query/keys";
 import { sessionStore } from "@/lib/session";
 import { forgetPractice, isPractising } from "@/stores/practice";
+import { counterLock, languageHold } from "@/stores/counterLock";
 
 /** The desktop counter, restarted without a connection, carries on as the person still signed in (DSK-02). */
 async function offlineSession(qc: QueryClient) {
@@ -38,6 +39,8 @@ export function useSession() {
 function useSignedIn() {
   const qc = useQueryClient();
   return (tokens: Parameters<typeof sessionStore.set>[0]) => {
+    counterLock.unlock();
+    languageHold.set(null);
     sessionStore.set(tokens);
     qc.setQueryData(keys.session, tokens);
     qc.removeQueries({ queryKey: keys.onboarding.all });
@@ -76,6 +79,8 @@ export function useLogout() {
       // The next sign-in asks which branch again.
       setActiveBranch(undefined);
       forgetPractice();
+      languageHold.set(null);
+      counterLock.unlock();
     },
   });
 }
@@ -100,6 +105,8 @@ export function useLogoutAll() {
       // The next sign-in asks which branch again.
       setActiveBranch(undefined);
       forgetPractice();
+      languageHold.set(null);
+      counterLock.unlock();
     },
   });
 }

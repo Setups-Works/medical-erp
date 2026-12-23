@@ -43,6 +43,10 @@ export const itemForm = z.object({
     .trim()
     .refine((v) => v === "" || HSN_PATTERN.test(v), "HSN codes have 4, 6 or 8 digits."),
   active: z.boolean(),
+  /** Ids from the API's lists, or a new name the save will add (see the form's helpers); "" = not set. */
+  categoryId: z.string(),
+  therapeuticClassId: z.string(),
+  packUnitId: z.string(),
 });
 export type ItemForm = z.infer<typeof itemForm>;
 

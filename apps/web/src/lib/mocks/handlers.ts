@@ -1142,7 +1142,7 @@ const countHandlers = [
     const b = (await request.json()) as { branchId?: string; scope?: string; itemIds?: string[]; notes?: string };
     if (b.scope === "ITEMS" && !b.itemIds?.length) return problem(400, "INVENTORY_COUNT_ITEMS_INVALID", "Choose 1 to 200 medicines to count.");
     const c: MockCount = { id: crypto.randomUUID(), docNo: `SC/${String(mockCounts.length + 1).padStart(4, "0")}`, docDate: new Date().toISOString().slice(0, 10), branchId: b.branchId ?? "", branchName: "Main shop", scope: b.scope ?? "ALL", status: "COUNTING", notes: b.notes, version: 0,
-      lines: [{ id: crypto.randomUUID(), lineNo: 1, itemId: crypto.randomUUID(), itemName: "Paracetamol 500", batchId: crypto.randomUUID(), batchNo: "B-1", expiry: "2027-12-31", systemQty: "10", cost: 30 }, { id: crypto.randomUUID(), lineNo: 2, itemId: crypto.randomUUID(), itemName: "Cetirizine 10", batchId: crypto.randomUUID(), batchNo: "B-2", expiry: "2027-06-30", systemQty: "20", cost: 4 }] };
+      lines: [{ id: crypto.randomUUID(), lineNo: 1, itemId: mockBarcodes[0]?.itemId ?? "", itemName: "Paracetamol 500", batchId: crypto.randomUUID(), batchNo: "B-1", expiry: "2027-12-31", systemQty: "10", cost: 30 }, { id: crypto.randomUUID(), lineNo: 2, itemId: crypto.randomUUID(), itemName: "Cetirizine 10", batchId: crypto.randomUUID(), batchNo: "B-2", expiry: "2027-06-30", systemQty: "20", cost: 4 }] };
     mockCounts.push(c);
     return HttpResponse.json(countView(c), { status: 201, headers: { ETag: `"0"` } });
   })),
@@ -8624,6 +8624,43 @@ const fleetHandlers = [
     return new HttpResponse(null, { status: 204 });
   })),
 ];
+// ---- counter PIN and fast user switch (PLT-10). PINs are kept per person in the mock session.
+const counterPins = () => persistedMockStorage.get<Record<string, string>>("counter-pins", {});
+const pinStatus = (userId: string) => ({ set: Boolean(counterPins()[userId]), allowed: true, minLength: 4, maxLength: 6, maxAttempts: 5, lockMinutes: 15, ...(counterPins()[userId] ? { updatedAt: new Date().toISOString() } : {}) });
+const registeredDevice = (tenant: MockTenant, request: Request) => (tenant.devices ?? []).some((d) => d.active && d.id === request.headers.get("X-Meno-Device"));
+const DEVICE_REQUIRED = () => problem(403, "AUTH_COUNTER_DEVICE_REQUIRED", "Users can only be switched on a registered counter computer.");
+const counterPinHandlers = [
+  http.get(`${API}/me/counter-pin`, withAuth(({ user }) => HttpResponse.json(pinStatus(user.id)))),
+  http.put(`${API}/me/counter-pin`, withAuth(async ({ user, request }) => {
+    const b = await body(request);
+    if (b.password !== user.password) return problem(400, "IDENTITY_PASSWORD_WRONG", "That password is wrong.", { field: "password" });
+    if (!/^\d{4,6}$/.test(String(b.pin ?? ""))) return problem(400, "IDENTITY_PIN_INVALID", "Use 4 to 6 digits for the PIN.", { field: "pin" });
+    persistedMockStorage.set("counter-pins", { ...counterPins(), [user.id]: String(b.pin) });
+    return HttpResponse.json(pinStatus(user.id));
+  })),
+  http.post(`${API}/me/counter-pin/remove`, withAuth(async ({ user, request }) => {
+    const b = await body(request);
+    if (b.password !== user.password) return problem(400, "IDENTITY_PASSWORD_WRONG", "That password is wrong.", { field: "password" });
+    const rest = counterPins();
+    delete rest[user.id];
+    persistedMockStorage.set("counter-pins", rest);
+    return HttpResponse.json(pinStatus(user.id));
+  })),
+  http.get(`${API}/auth/switch-users`, withAuth(({ tenant, request }) => {
+    if (!registeredDevice(tenant, request)) return DEVICE_REQUIRED();
+    const pins = counterPins();
+    const items = db.get().users.filter((u) => u.tenantId === tenant.id && !u.disabled && pins[u.id]).map((u) => ({ userId: u.id, fullName: u.fullName }));
+    return HttpResponse.json({ items });
+  })),
+  http.post(`${API}/auth/switch-user`, withAuth(async ({ tenant, request }) => {
+    if (!registeredDevice(tenant, request)) return DEVICE_REQUIRED();
+    const b = await body(request);
+    const next = db.get().users.find((u) => u.id === b.userId && u.tenantId === tenant.id && !u.disabled);
+    if (!next || counterPins()[next.id] !== b.pin) return problem(400, "AUTH_PIN_INVALID", "That PIN is wrong.");
+    return signIn(next);
+  })),
+];
+
 const shortcutHandlers = [
   http.get(`${API}/me/shortcuts`, withAuth(({ user }) => HttpResponse.json({ items: [...shortcutsOf(user.id)].map(([shortcutId, keys]) => ({ shortcutId, keys })).sort((a, b) => a.shortcutId.localeCompare(b.shortcutId)) }))),
   http.put(
@@ -9325,12 +9362,12 @@ const payHeaders = (p: MockPayment) => ({ ETag: `"${p.version}"` });
 const payIdem: Record<string, { hash: string; id: string }> = {};
 const payField = (field: string, message: string) => problem(400, "COMMON_VALIDATION_FAILED", message, { errors: [{ field, message }] });
 // ---- customer receipts (ACC-01): an in-memory list for the Receipts page; on-account only needs no invoice rows.
-type MockReceipt = { id: string; docNo: string; customerId: string; customerName: string; branchId: string; date: string; amount: string; modeCode: string; reference?: string; status: "RECORDED" | "REVERSED"; reason?: string; createdAt: string; version: number };
+type MockReceipt = { id: string; docNo: string; customerId: string; customerName: string; branchId: string; date: string; amount: string; modeCode: string; reference?: string; status: "RECORDED" | "REVERSED"; reason?: string; createdAt: string; version: number; allocations?: { invoiceId: string; docNo: string; amount: string }[] };
 const mockReceipts: MockReceipt[] = [];
 const receiptView = (r: MockReceipt) => ({
   id: r.id, docNo: r.docNo, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], customerId: r.customerId, customerName: r.customerName, receiptDate: r.date,
   amount: r.amount, allocated: "0.0000", onAccount: r.amount, modeCode: r.modeCode, modeLabel: PAY_MODES.find((m) => m.code === r.modeCode)?.name ?? r.modeCode,
-  reference: r.reference, pdc: false, pendingClearance: false, status: r.status, reversalReason: r.reason, createdAt: r.createdAt, updatedAt: r.createdAt, createdByName: "Sample Owner", allocations: [], version: r.version,
+  reference: r.reference, pdc: false, pendingClearance: false, status: r.status, reversalReason: r.reason, createdAt: r.createdAt, updatedAt: r.createdAt, createdByName: "Sample Owner", allocations: r.allocations ?? [], version: r.version,
 });
 // ---- cheque bounce (ACC-14): one seeded cheque receipt (id ...c1); bouncing it reverses it and records the bounce.
 const MOCK_CHEQUE_RECEIPT = "00000000-0000-4000-8000-0000000000c1";
@@ -9360,12 +9397,22 @@ const branchDashboardHandlers = [
   })),
 ];
 const customerReceiptHandlers = [
+  // Field collection (MOB-03): the mock has no salesman link, so every customer is on the list and owes one invoice.
+  http.get(`${API}/customer-receipts/collect/customers`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("payment.collection.record")) return denied();
+    return HttpResponse.json(customersFor(user).map((c) => ({ id: c.id, name: c.name })));
+  })),
+  http.get(`${API}/customer-receipts/collect/customers/:customerId/invoices`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.collection.record")) return denied();
+    const branchId = new URL(request.url).searchParams.get("branchId");
+    return HttpResponse.json([{ invoiceId: "00000000-0000-4000-8000-0000000e0c01", branchId, docNo: "INV000041", docDate: LEDGER_TODAY, dueDate: LEDGER_TODAY, open: "500.0000" }]);
+  })),
   http.get(`${API}/customer-receipts/options`, withAuth(({ user }) => {
-    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
-    return HttpResponse.json({ modes: PAY_MODES, chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }], limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true });
+    if (!permissionsOf(user).some((p) => p === "payment.customer.view" || p === "payment.collection.record")) return denied();
+    return HttpResponse.json({ modes: PAY_MODES, chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }], limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true, businessName: "E2E Medicals" });
   })),
   http.get(`${API}/customer-receipts`, withAuth(({ user, request }) => {
-    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    if (!permissionsOf(user).some((p) => p === "payment.customer.view" || p === "payment.collection.record")) return denied();
     const p = new URL(request.url).searchParams;
     const scope = mockReceipts.filter((r) => !p.get("customerId") || r.customerId === p.get("customerId"));
     const rows = scope.filter((r) => !p.get("status") || r.status === p.get("status")).map(receiptView);
@@ -9398,17 +9445,17 @@ const customerReceiptHandlers = [
     return HttpResponse.json(mockBounce, { status: 201 });
   })),
   http.get(`${API}/customer-receipts/:id`, withAuth(({ user, params }) => {
-    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    if (!permissionsOf(user).some((p) => p === "payment.customer.view" || p === "payment.collection.record")) return denied();
     if (params.id === MOCK_CHEQUE_RECEIPT) return HttpResponse.json(chequeReceipt(), { headers: { ETag: `"${mockBounce ? 1 : 0}"` } });
     const r = mockReceipts.find((x) => x.id === params.id);
     return r ? HttpResponse.json(receiptView(r), { headers: { ETag: `"${r.version}"` } }) : problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
   })),
   http.post(`${API}/customer-receipts`, withAuth(async ({ user, request }) => {
-    if (!permissionsOf(user).includes("payment.customer.manage")) return denied();
+    if (!permissionsOf(user).some((p) => p === "payment.customer.manage" || p === "payment.collection.record")) return denied();
     const b = await body(request);
     const customer = customersFor(user).find((c) => c.id === b.customerId);
     if (!customer) return problem(404, "RECEIPT_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-    const r: MockReceipt = { id: newId(), docNo: `RCT${String(mockReceipts.length + 1).padStart(6, "0")}`, customerId: customer.id, customerName: customer.name, branchId: String(b.branchId), date: String(b.receiptDate), amount: paise4(payToPaise(String(b.amount))), modeCode: String(b.modeCode), reference: str(b.reference), status: "RECORDED", createdAt: new Date().toISOString(), version: 0 };
+    const r: MockReceipt = { id: newId(), docNo: `RCT${String(mockReceipts.length + 1).padStart(6, "0")}`, customerId: customer.id, customerName: customer.name, branchId: String(b.branchId), date: String(b.receiptDate), amount: paise4(payToPaise(String(b.amount))), modeCode: String(b.modeCode), reference: str(b.reference), status: "RECORDED", allocations: ((b.allocations ?? []) as { amount: string }[]).map((a) => ({ invoiceId: "00000000-0000-4000-8000-0000000e0c01", docNo: "INV000041", amount: paise4(payToPaise(a.amount)) })), createdAt: new Date().toISOString(), version: 0 };
     mockReceipts.unshift(r);
     return HttpResponse.json(receiptView(r), { status: 201, headers: { ETag: `"0"` } });
   })),
@@ -17228,6 +17275,7 @@ export const builtHandlers = [
   ...giftVoucherHandlers,
   ...purchaseImportHandlers,
   ...shortcutHandlers,
+  ...counterPinHandlers,
   ...languageHandlers,
   // before the item routes: /items/search must not be read as /items/:id
   ...purchaseEntryHandlers,

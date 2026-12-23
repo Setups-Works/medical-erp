@@ -7,9 +7,10 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { deviceBridge } from "@/lib/desktopDevice";
 import { keys } from "@/lib/query/keys";
-import { rememberOfflineSession } from "@/lib/offlineSession";
+import { forgetOfflineSession, rememberOfflineSession } from "@/lib/offlineSession";
 import { sessionStore, useSessionUser } from "@/lib/session";
 import { connectionStore, useReachable } from "@/stores/connection";
+import { useCounterLocked } from "@/stores/counterLock";
 import { usePractising } from "@/stores/practice";
 import { loadOffline, syncNow } from "./sync";
 
@@ -25,6 +26,7 @@ export function OfflineAgent() {
   const user = useSessionUser();
   const reachable = useReachable();
   const practising = usePractising();
+  const locked = useCounterLocked();
   const permissions = usePermissions();
   const device = useThisDevice();
   const qc = useQueryClient();
@@ -36,8 +38,10 @@ export function OfflineAgent() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (bridge?.session && user && me.data && reachable && !practising && sessionStore.accessToken()) void rememberOfflineSession({ user, me: me.data, savedAt: Date.now() });
-  }, [bridge, user, me.data, me.dataUpdatedAt, reachable, practising]);
+    // A locked counter (PLT-10) must not open by restarting it without a connection.
+    if (locked) void forgetOfflineSession();
+    else if (bridge?.session && user && me.data && reachable && !practising && sessionStore.accessToken()) void rememberOfflineSession({ user, me: me.data, savedAt: Date.now() });
+  }, [bridge, user, me.data, me.dataUpdatedAt, reachable, practising, locked]);
 
   useEffect(() => {
     if (!active || !reachable) return;
