@@ -34,11 +34,18 @@ public final class SensitiveFieldCipher {
     private final Map<String, byte[]> keys;
     private final String keyId;
     private final SecureRandom random = new SecureRandom();
+    private final TenantKeys tenantKeys;
 
     public record Sealed(byte[] ciphertext, byte[] nonce, byte[] wrappedKey, String keyId) {
     }
 
-    public SensitiveFieldCipher(@Value("${meno.security.vault.wrapping-keyring:}") String keyring, @Value("${meno.security.vault.key-id:}") String keyId) {
+    public SensitiveFieldCipher(String keyring, String keyId) {
+        this(keyring, keyId, TenantKeys.OFF);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SensitiveFieldCipher(@Value("${meno.security.vault.wrapping-keyring:}") String keyring, @Value("${meno.security.vault.key-id:}") String keyId, TenantKeys tenantKeys) {
+        this.tenantKeys = tenantKeys;
         this.keyId = keyId == null ? "" : keyId.trim();
         this.keys = parse(keyring);
     }
@@ -48,23 +55,23 @@ public final class SensitiveFieldCipher {
     }
 
     public String activeKeyId() {
-        return ready() ? keyId : "";
+        return ready() ? tenantKeys.activeId(keyId, com.setupsworks.meno.security.TenantContext.tenantId().orElse(null)) : "";
     }
 
     public Sealed seal(UUID tenantId, UUID recordId, String text) {
-        byte[] wrapping = active();
+        byte[] wrapping = active(tenantId);
         byte[] dataKey = bytes(32);
         byte[] nonce = bytes(NONCE_BYTES);
         byte[] aad = aad(tenantId, recordId);
         try {
-            return new Sealed(crypt(Cipher.ENCRYPT_MODE, dataKey, nonce, aad, text.getBytes(StandardCharsets.UTF_8)), nonce, wrap(wrapping, aad, dataKey), keyId);
+            return new Sealed(crypt(Cipher.ENCRYPT_MODE, dataKey, nonce, aad, text.getBytes(StandardCharsets.UTF_8)), nonce, wrap(wrapping, aad, dataKey), tenantKeys.activeId(keyId, tenantId));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Field encryption failed", e);
         }
     }
 
     public String open(UUID tenantId, UUID recordId, byte[] ciphertext, byte[] nonce, byte[] wrappedKey, String sealedKeyId) {
-        byte[] wrapping = keys.get(sealedKeyId);
+        byte[] wrapping = tenantKeys.key("FIELD", keys, sealedKeyId, tenantId, false);
         if (wrapping == null) {
             throw unavailable();
         }
@@ -79,13 +86,13 @@ public final class SensitiveFieldCipher {
 
     /** The same data key wrapped under the active key; the ciphertext stays as it is. */
     public byte[] rewrap(UUID tenantId, UUID recordId, byte[] wrappedKey, String oldKeyId) {
-        byte[] old = keys.get(oldKeyId);
+        byte[] old = tenantKeys.key("FIELD", keys, oldKeyId, tenantId, false);
         if (old == null) {
             throw unavailable();
         }
         try {
             byte[] aad = aad(tenantId, recordId);
-            return wrap(active(), aad, unwrap(old, aad, wrappedKey));
+            return wrap(active(tenantId), aad, unwrap(old, aad, wrappedKey));
         } catch (GeneralSecurityException e) {
             throw unavailable();
         }
@@ -103,11 +110,15 @@ public final class SensitiveFieldCipher {
         return crypt(Cipher.DECRYPT_MODE, wrapping, Arrays.copyOfRange(wrapped, 0, NONCE_BYTES), aad, Arrays.copyOfRange(wrapped, NONCE_BYTES, wrapped.length));
     }
 
-    private byte[] active() {
+    private byte[] active(UUID tenantId) {
         if (!ready()) {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "SECURITY_VAULT_NOT_CONFIGURED", "Secure field storage isn't set up. Contact your administrator.");
         }
-        return keys.get(keyId);
+        byte[] key = tenantKeys.key("FIELD", keys, tenantKeys.activeId(keyId, tenantId), tenantId, true);
+        if (key == null) {
+            throw unavailable();
+        }
+        return key;
     }
 
     private static MenoException unavailable() {

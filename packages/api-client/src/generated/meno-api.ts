@@ -27474,6 +27474,7 @@ export interface components {
             text?: string;
         };
         KeyInventory: {
+            tenantKeys?: components["schemas"]["TenantKeyState"];
             rings?: components["schemas"]["KeyRing"][];
             /** Format: int32 */
             rotationDays?: number;
@@ -36845,6 +36846,14 @@ export interface components {
             checks?: components["schemas"]["HealthCheckView"][];
             /** @enum {string} */
             overall?: "OK" | "WARNING" | "CRITICAL" | "NOT_APPLICABLE" | "UNKNOWN";
+        };
+        TenantKeyState: {
+            enabled?: boolean;
+            shredOnExit?: boolean;
+            /** Format: int64 */
+            businesses?: number;
+            /** Format: int64 */
+            destroyed?: number;
         };
         TenantList: {
             items?: components["schemas"]["PlatformTenant"][];

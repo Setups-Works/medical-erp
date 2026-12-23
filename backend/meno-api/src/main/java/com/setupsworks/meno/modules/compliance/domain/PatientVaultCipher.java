@@ -17,6 +17,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 import com.setupsworks.meno.common.error.MenoException;
 
+import com.setupsworks.meno.common.crypto.TenantKeys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -31,11 +32,18 @@ public final class PatientVaultCipher {
     private final Map<String, byte[]> wrappingKeys;
     private final String keyId;
     private final SecureRandom random = new SecureRandom();
+    private final TenantKeys tenantKeys;
 
     public record Sealed(byte[] ciphertext, byte[] nonce, byte[] wrappedKey, String keyId) { }
 
+    public PatientVaultCipher(String keyring, String keyId) {
+        this(keyring, keyId, TenantKeys.OFF);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public PatientVaultCipher(@Value("${meno.compliance.vault.wrapping-keyring:}") String keyring,
-            @Value("${meno.compliance.vault.key-id:}") String keyId) {
+            @Value("${meno.compliance.vault.key-id:}") String keyId, TenantKeys tenantKeys) {
+        this.tenantKeys = tenantKeys;
         this.keyId = keyId == null ? "" : keyId.trim();
         this.wrappingKeys = parseKeyring(keyring);
     }
@@ -50,10 +58,10 @@ public final class PatientVaultCipher {
             byte[] aad = aad(tenantId, recordId);
             byte[] encrypted = crypt(Cipher.ENCRYPT_MODE, dataKey, nonce, aad, plain);
             byte[] keyNonce = nonce();
-            byte[] wrapped = crypt(Cipher.ENCRYPT_MODE, new SecretKeySpec(activeKey(), "AES"), keyNonce,
+            byte[] wrapped = crypt(Cipher.ENCRYPT_MODE, new SecretKeySpec(activeKey(tenantId), "AES"), keyNonce,
                     aad, dataKey.getEncoded());
             return new Sealed(encrypted, nonce, ByteBuffer.allocate(keyNonce.length + wrapped.length)
-                    .put(keyNonce).put(wrapped).array(), keyId);
+                    .put(keyNonce).put(wrapped).array(), tenantKeys.activeId(keyId, tenantId));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Patient vault encryption failed", e);
         }
@@ -62,7 +70,7 @@ public final class PatientVaultCipher {
     public byte[] open(UUID tenantId, UUID recordId, byte[] ciphertext, byte[] nonce, byte[] wrappedKey,
             String storedKeyId) {
         ensureReady();
-        byte[] wrappingKey = wrappingKeys.get(storedKeyId);
+        byte[] wrappingKey = tenantKeys.key("PATIENT", wrappingKeys, storedKeyId, tenantId, false);
         if (wrappingKey == null || wrappedKey == null || wrappedKey.length <= NONCE_BYTES) {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "COMPLIANCE_VAULT_KEY_UNAVAILABLE",
                     "This prescription is temporarily unavailable. Contact your administrator.");
@@ -84,13 +92,13 @@ public final class PatientVaultCipher {
     }
 
     public String activeKeyId() {
-        return ready() ? keyId : "";
+        return ready() ? tenantKeys.activeId(keyId, com.setupsworks.meno.security.TenantContext.tenantId().orElse(null)) : "";
     }
 
     /** The same data key wrapped under the active key (key rotation, PLT-36); the ciphertext stays as it is. */
     public byte[] rewrap(UUID tenantId, UUID recordId, byte[] wrappedKey, String oldKeyId) {
         ensureReady();
-        byte[] old = wrappingKeys.get(oldKeyId);
+        byte[] old = tenantKeys.key("PATIENT", wrappingKeys, oldKeyId, tenantId, false);
         if (old == null || wrappedKey == null || wrappedKey.length <= NONCE_BYTES) {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "COMPLIANCE_VAULT_KEY_UNAVAILABLE", "This record is temporarily unavailable. Contact your administrator.");
         }
@@ -98,7 +106,7 @@ public final class PatientVaultCipher {
             byte[] aad = aad(tenantId, recordId);
             byte[] rawKey = crypt(Cipher.DECRYPT_MODE, new SecretKeySpec(old, "AES"), Arrays.copyOfRange(wrappedKey, 0, NONCE_BYTES), aad, Arrays.copyOfRange(wrappedKey, NONCE_BYTES, wrappedKey.length));
             byte[] keyNonce = nonce();
-            byte[] wrapped = crypt(Cipher.ENCRYPT_MODE, new SecretKeySpec(activeKey(), "AES"), keyNonce, aad, rawKey);
+            byte[] wrapped = crypt(Cipher.ENCRYPT_MODE, new SecretKeySpec(activeKey(tenantId), "AES"), keyNonce, aad, rawKey);
             return ByteBuffer.allocate(keyNonce.length + wrapped.length).put(keyNonce).put(wrapped).array();
         } catch (GeneralSecurityException e) {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "COMPLIANCE_VAULT_DECRYPT_FAILED", "This record is temporarily unavailable. Contact your administrator.");
@@ -112,8 +120,8 @@ public final class PatientVaultCipher {
         }
     }
 
-    private byte[] activeKey() {
-        byte[] key = activeKeyOrNull();
+    private byte[] activeKey(UUID tenantId) {
+        byte[] key = tenantKeys.key("PATIENT", wrappingKeys, tenantKeys.activeId(keyId, tenantId), tenantId, true);
         if (key == null) {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "COMPLIANCE_VAULT_NOT_CONFIGURED",
                     "Secure prescription storage isn't configured. Contact your administrator.");

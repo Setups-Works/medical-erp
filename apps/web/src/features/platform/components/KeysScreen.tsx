@@ -39,6 +39,12 @@ export function KeysScreen() {
               ))}
             </ul>
           </Card>
+          <Card className="flex flex-col gap-2 p-4" data-testid="tenant-keys">
+            <h2 className="text-[14px] font-medium text-ink">Per-business keys</h2>
+            <p className="text-[12.5px] text-ink-3">
+              {data.tenantKeys?.enabled ? "On." : "Off: records are wrapped by the master key only."} {data.tenantKeys?.businesses ?? 0} businesses have a key, {data.tenantKeys?.destroyed ?? 0} destroyed. Destroying on exit is {data.tenantKeys?.shredOnExit ? "on" : "off"}.
+            </p>
+          </Card>
           <Card className="flex flex-col gap-2 p-4">
             <h2 className="text-[14px] font-medium text-ink">Rotation schedule</h2>
             <p className="text-[12.5px] text-ink-3">Every {data.rotationDays} days. A business rotates from its data protection settings.</p>
