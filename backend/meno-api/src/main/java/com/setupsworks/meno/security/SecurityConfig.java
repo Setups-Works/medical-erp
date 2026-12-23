@@ -82,6 +82,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/delivery/tracking/*", "/api/v1/public/delivery/riders/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/delivery/riders/*").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/public/delivery/riders/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/stores/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/accessibility").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/trust-centre").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/security-disclosure", "/.well-known/security.txt").permitAll()
@@ -94,6 +95,8 @@ class SecurityConfig {
                         // Retailer portal (WHS-10): the retailer is not a MENO user. A one-time link, then its own HttpOnly
                         // session cookie, checked by the portal service; it opens nothing outside this path.
                         .requestMatchers("/api/v1/public/portal/**").permitAll()
+                        // OMN-02: the business's own order page; the shop key and order reference are the secrets.
+                        .requestMatchers("/api/v1/public/shop/**").permitAll()
                         // Platform staff (ADR-0020): their own login, and their tokens work only under /platform.
                         .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login", "/api/v1/platform/auth/mfa/verify",
                                 "/api/v1/platform/auth/break-glass").permitAll()

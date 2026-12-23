@@ -25,6 +25,7 @@ Rules:
 | Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
 | Sales | Dosage Labels | /sales/labels | B | INV-21 |  |  | `sales.invoice.print` |
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` | `sales.order.view` |
+| Sales | Online Orders | /orders/online | R | OMN-02, OMN-03, OMN-04, INT-06 |  |  | `online.order.view` |
 | Sales | Cash Register | /sales/cash-register | R | POS-14 |  |  | `sales.shift.view` |
 | Sales | Home Delivery | /delivery | R | DLV-01, POS-18 |  |  | `sales.delivery.view` |
 | Sales | Fleet and riders | /delivery/fleet | B | DLV-03 |  |  | `sales.fleet.view` |

@@ -180,3 +180,8 @@ Location-level stock and moves between warehouses are built in the `inventory` m
 
 ## Screen language (PLT-18)
 `MyLanguageService` (`GET|PUT /api/v1/me/language`): the person's own choice (`user_language`), else `tenant.language`, else the first of the `language` option list. The languages the support team calls back in are a separate list, `support_language`.
+
+## Store page (OMN-01, `/store/?s=`)
+- `StorePageService`: `GET|PUT /api/v1/branches/{id}/store-page` (`tenancy.branch.view|manage`, If-Match, 0 = never saved) and the public `GET /api/v1/public/stores/{slug}`, which answers 404 until the page is published. Slugs are unique across all businesses.
+- Hours are Indian wall-clock spells per weekday (`domain/OpeningHours`): closing before opening = after midnight, the same time = 24 hours.
+- The page sells nothing and stores no order: the customer sends a WhatsApp message (R-22, online sale of medicines). Codes: `TENANCY_STORE_NOT_FOUND`, `TENANCY_STORE_ADDRESS_TAKEN`, `TENANCY_STORE_INVALID`.

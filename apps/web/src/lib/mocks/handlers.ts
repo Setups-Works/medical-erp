@@ -3230,7 +3230,20 @@ function checkBranch(b: Json): Response | Pick<MockBranch, "name" | "code" | "ad
   return { name, code, addressLine1: str(b.addressLine1)!, addressLine2: str(b.addressLine2), pin: String(b.pin), city: str(b.city)!, district: str(b.district), phone: phone ? `+91${phone}` : undefined, email: str(b.email)?.toLowerCase() };
 }
 const codeTaken = (code: string, exceptId?: string) => mockBranches.some((b) => b.id !== exceptId && b.code === code);
+const mockStorePages: Record<string, Json> = {};
 const branchHandlers = [
+  http.get(`${API}/branches/:id/store-page`, withAuth(({ params }) => HttpResponse.json(mockStorePages[String(params.id)] ?? { published: false, hours: [], version: 0 }))),
+  http.put(`${API}/branches/:id/store-page`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+    const b = await body(request);
+    if (b.slug === "taken") return problem(409, "TENANCY_STORE_ADDRESS_TAKEN", "Another shop uses this page address. Choose a different one.");
+    mockStorePages[String(params.id)] = { ...b, url: `${location.origin}/store/?s=${String(b.slug)}`, version: ifMatchOf(request) + 1 };
+    return HttpResponse.json(mockStorePages[String(params.id)]);
+  })),
+  http.get(`${API}/public/stores/:slug`, ({ params }) =>
+    params.slug === "sample-medicals"
+      ? HttpResponse.json({ businessName: "Sample Medicals", branchName: "Main branch", about: "Family pharmacy.", address: "1 Sample Road, Chennai, Tamil Nadu 600001", phone: "+919876543210", whatsapp: "+919876543210", hours: [1, 2, 3, 4, 5, 6].map((day) => ({ day, opens: "09:00", closes: "21:00" })), openNow: true, today: 3 })
+      : problem(404, "TENANCY_STORE_NOT_FOUND", "We couldn’t find this shop’s page.")),
   http.get(
     `${API}/branches/options`,
     withAuth(({ user }) =>
@@ -7079,6 +7092,52 @@ const hospitalHandlers = [
     inbox = inbox.map((p) => (p.id === params.id ? { ...p, status: "REJECTED", rejectReason: b.reason } : p));
     return HttpResponse.json(inbox[0]);
   })),
+];
+
+// ---- Online orders and the business's order page (OMN-02, OMN-03, OMN-04, INT-06): in memory.
+let onlineStatus = "NEW";
+let onlineVersion = 0;
+let onlineLines: Record<string, unknown>[] = [{ lineNo: 1, text: "Fever tablet", itemId: "0190bbbb-0000-7000-8000-000000000001", itemName: "Paracetamol 500", qty: 2 }];
+let channels: Record<string, unknown>[] = ["CUSTOMER_APP", "WHATSAPP", "ONDC", "AMAZON", "FLIPKART", "ECOMMERCE"].map((code) => ({ code, label: code === "CUSTOMER_APP" ? "Own order page" : code, enabled: false, rxAlways: true, keySaved: false, version: 0 }));
+let shopOrder: Record<string, unknown> | null = null;
+const onlineSummary = () => ({ id: "0190cccc-0000-7000-8000-000000000001", channel: "AMAZON", externalRef: "AZ-1", status: onlineStatus, customerName: "Test Customer", lines: onlineLines.length, hasPrescription: false, receivedAt: "2026-12-20T10:00:00Z" });
+const onlineDetail = () => ({ order: onlineSummary(), lines: onlineLines, next: onlineStatus === "ACCEPTED" ? ["READY", "COMPLETED", "CANCELLED"] : onlineStatus === "READY" ? ["DISPATCHED", "COMPLETED", "CANCELLED"] : [], canManage: true, version: onlineVersion });
+const onlineChannels = () => ({ items: channels, branches: [{ id: "0190dddd-0000-7000-8000-000000000001", name: "Main shop" }], canManage: true });
+const onlineMove = (status: string) => { onlineStatus = status; onlineVersion += 1; return HttpResponse.json(onlineDetail()); };
+const onlineHandlers = [
+  http.get(`${API}/online-orders`, withAuth(({ request }) => {
+    const status = new URL(request.url).searchParams.get("status");
+    const items = !status || status === onlineStatus ? [onlineSummary()] : [];
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, canManage: true });
+  })),
+  http.get(`${API}/online-orders/channels`, withAuth(() => HttpResponse.json(onlineChannels()))),
+  http.put(`${API}/online-orders/channels/:code`, withAuth(async ({ params, request }) => {
+    const { key, ...b } = (await request.json()) as Record<string, unknown>;
+    channels = channels.map((c) => (c.code === params.code ? { ...c, ...b, keySaved: !!key, shopKey: c.code === "CUSTOMER_APP" ? "test-shop" : undefined, version: Number(c.version) + 1 } : c));
+    return HttpResponse.json(onlineChannels());
+  })),
+  http.get(`${API}/online-orders/channels/:code/items`, withAuth(() => HttpResponse.json([]))),
+  http.get(`${API}/online-orders/:id`, withAuth(() => HttpResponse.json(onlineDetail()))),
+  http.post(`${API}/online-orders/:id/accept`, withAuth(() => onlineMove("ACCEPTED"))),
+  http.post(`${API}/online-orders/:id/status`, withAuth(async ({ request }) => onlineMove(((await request.json()) as { status: string }).status))),
+  http.put(`${API}/online-orders/:id/lines`, withAuth(async ({ request }) => {
+    onlineLines = ((await request.json()) as { lines: Record<string, unknown>[] }).lines.map((l, i) => ({ ...l, lineNo: i + 1 }));
+    onlineVersion += 1;
+    return HttpResponse.json(onlineDetail());
+  })),
+  http.get(`${API}/public/shop/:key`, ({ params }) => (params.key === "test-shop" ? HttpResponse.json({ name: "Test Medicals", branch: "Main shop", prescriptionAlways: false }) : HttpResponse.json({ code: "ONLINE_SHOP_NOT_FOUND", detail: "This order page is not available." }, { status: 404 }))),
+  http.get(`${API}/public/shop/:key/items`, () => HttpResponse.json([{ itemId: "0190bbbb-0000-7000-8000-000000000001", name: "Paracetamol 500", pack: "Strip of 10", available: true, prescriptionNeeded: false }])),
+  http.post(`${API}/public/shop/:key/orders`, async ({ request }) => {
+    const sent = (await request.formData()).get("order") as Blob;
+    const order = JSON.parse(await sent.text()) as { lines: { itemId: string; qty: number }[] };
+    shopOrder = { number: "TEST0001", status: "NEW", canCancel: true, lines: order.lines.map((l) => ({ ...l, name: "Paracetamol 500" })) };
+    return HttpResponse.json(shopOrder);
+  }),
+  http.get(`${API}/public/shop/:key/orders/:ref`, () => (shopOrder ? HttpResponse.json(shopOrder) : HttpResponse.json({ code: "ONLINE_ORDER_NOT_FOUND", detail: "This order doesn't exist." }, { status: 404 }))),
+  http.post(`${API}/public/shop/:key/orders/:ref/cancel`, () => {
+    shopOrder = { ...shopOrder, status: "CANCELLED", canCancel: false };
+    return HttpResponse.json(shopOrder);
+  }),
 ];
 
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
@@ -17932,6 +17991,7 @@ export const builtHandlers = [
   ...assistantHandlers,
   ...ssoHandlers,
   ...hospitalHandlers,
+  ...onlineHandlers,
   ...centralControlHandlers,
   ...customFieldHandlers,
   ...branchCloneHandlers,

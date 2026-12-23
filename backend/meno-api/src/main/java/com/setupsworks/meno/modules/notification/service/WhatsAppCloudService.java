@@ -1,5 +1,11 @@
 package com.setupsworks.meno.modules.notification.service;
 
+import java.net.URI;
+import com.setupsworks.meno.modules.notification.api.WhatsAppMedia;
+import com.setupsworks.meno.modules.notification.api.WhatsAppMessageReceived;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.web.client.RestClientException;
+import com.setupsworks.meno.common.web.PublicUrlGuard;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -47,7 +53,7 @@ import tools.jackson.databind.json.JsonMapper;
  * sealed and never returned.
  */
 @Service
-public class WhatsAppCloudService {
+public class WhatsAppCloudService implements WhatsAppMedia {
 
     public static final String MANAGE = "notification.whatsapp.manage";
 
@@ -76,9 +82,11 @@ public class WhatsAppCloudService {
     private final Clock clock;
     private final RestClient http;
     private final String countryCode;
+    private final ApplicationEventPublisher events;
+    private final boolean insecureMedia;
 
     WhatsAppCloudService(JdbcTemplate jdbc, SensitiveFieldCipher cipher, PermissionChecker permissions,
-            AuditRecorder audit, JsonMapper json, PlatformTransactionManager manager, Clock clock,
+            AuditRecorder audit, JsonMapper json, PlatformTransactionManager manager, Clock clock, ApplicationEventPublisher events,
             @Value("${meno.whatsapp.api-url:https://graph.facebook.com/v21.0}") String apiUrl,
             @Value("${meno.whatsapp.default-country-code:91}") String countryCode) {
         this.jdbc = jdbc;
@@ -93,6 +101,38 @@ public class WhatsAppCloudService {
         factory.setReadTimeout(Duration.ofSeconds(10));
         this.http = RestClient.builder().baseUrl(apiUrl).requestFactory(factory).build();
         this.countryCode = countryCode;
+        this.events = events;
+        // Media addresses come from WhatsApp; plain http is followed only when the API itself is configured that way (tests).
+        this.insecureMedia = apiUrl.startsWith("http://");
+    }
+
+    @Override
+    public Media fetch(String mediaId, long maxBytes) {
+        UUID tenantId = TenantContext.requireTenantId();
+        Connection c = tx.execute(s -> jdbc.query("select * from whatsapp_connection where tenant_id = ?",
+                (rs, i) -> open(tenantId, rs), tenantId).stream().findFirst().orElse(null));
+        if (c == null) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "WHATSAPP_NOT_CONNECTED", "Connect WhatsApp Business first.");
+        }
+        try {
+            JsonNode about = json.readTree(http.get().uri("/{id}", mediaId).header("Authorization", "Bearer " + c.token())
+                    .retrieve().body(String.class));
+            String url = about.path("url").asString("");
+            if (about.path("file_size").asLong(0) > maxBytes || PublicUrlGuard.problem(url, insecureMedia) != null) {
+                throw mediaFailed();
+            }
+            byte[] bytes = http.get().uri(URI.create(url)).header("Authorization", "Bearer " + c.token()).retrieve().body(byte[].class);
+            if (bytes == null || bytes.length > maxBytes) {
+                throw mediaFailed();
+            }
+            return new Media(about.path("mime_type").asString("application/octet-stream"), bytes);
+        } catch (RestClientException e) {
+            throw mediaFailed();
+        }
+    }
+
+    private static MenoException mediaFailed() {
+        return new MenoException(HttpStatus.BAD_GATEWAY, "WHATSAPP_MEDIA_FAILED", "WhatsApp did not give the file. Ask the customer to send it again.");
     }
 
     public Status status() {
@@ -227,13 +267,28 @@ public class WhatsAppCloudService {
         }
         JsonNode payload = json.readTree(body);
         TenantContext.callAs(found.tenantId(), null, () -> tx.execute(s -> {
-            payload.path("entry").forEach(entry -> entry.path("changes")
-                    .forEach(change -> change.path("value").path("statuses")
-                            .forEach(status -> apply(found.tenantId(), status.path("id").asString(""),
-                                    status.path("status").asString("")))));
+            payload.path("entry").forEach(entry -> entry.path("changes").forEach(change -> {
+                JsonNode value = change.path("value");
+                value.path("statuses").forEach(status -> apply(found.tenantId(), status.path("id").asString(""),
+                        status.path("status").asString("")));
+                value.path("messages").forEach(message -> publish(found.tenantId(), value, message));
+            }));
             return null;
         }));
         return true;
+    }
+
+    private void publish(UUID tenantId, JsonNode value, JsonNode message) {
+        JsonNode media = message.has("image") ? message.path("image") : message.path("document");
+        String text = message.path("text").path("body").asString(media.path("caption").asString(""));
+        String mediaId = media.path("id").asString("");
+        String id = message.path("id").asString("");
+        String from = message.path("from").asString("");
+        if (id.isEmpty() || from.isEmpty() || (text.isBlank() && mediaId.isEmpty())) {
+            return;
+        }
+        events.publishEvent(new WhatsAppMessageReceived(tenantId, id, from,
+                value.path("contacts").path(0).path("profile").path("name").asString(""), text, mediaId.isEmpty() ? null : mediaId));
     }
 
     /** Reports can arrive out of order, so a status never moves backwards. */

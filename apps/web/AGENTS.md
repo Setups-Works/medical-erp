@@ -568,5 +568,10 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 ## Fleet and riders (DLV-03)
 `/delivery/fleet` is `features/delivery` `FleetScreen` (one tab per list), `FleetForms` (four forms in the shared `FleetSheet`), `RiderPerformancePanel`; words and paper states in `fleet.ts`. `/delivery` asks for the PIN code and shows the area's charge to put on the bill.
 
+## Online orders (OMN-02..04, INT-06)
+`features/onlineOrders`: `/orders/online` (staff) and `/shop` (public, `portalApi`, no sign-in attached; `shopQueries.ts`).
 ## Order tracking (DLV-02)
 `/track/?t=` (`OrderTrackingScreen`) and `/track/rider/?t=` (`RiderSharingScreen`, `usePositionSharing`) are public pages outside the app shell; staff make the links on `/delivery` with `LinkShare`. The rider page needs `geolocation=(self)` in the server's Permissions-Policy (`infrastructure/nginx/snippets/security-headers.conf`). The CSP allows no outside frames or images, so the map is a link.
+
+## Store page (OMN-01)
+`/store/?s=` (`features/branches` `StorePageScreen`) is a public page outside the app shell; `StorePageForm` on `/admin/branches` sets it up. Hours are typed as text and read by `parseHours` in `@meno/validation`.

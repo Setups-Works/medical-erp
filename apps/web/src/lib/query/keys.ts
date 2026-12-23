@@ -170,6 +170,8 @@ export const keys = {
   branches: {
     all: ["branches"] as const,
     options: ["branches", "options"] as const,
+    storePage: (id: string) => ["branches", "store-page", id] as const,
+    publicPage: (slug: string) => ["store-page", slug] as const,
     list: (companyId: string | undefined, page: number) => ["branches", "list", companyId, page] as const,
   },
   numberSeries: {
@@ -469,6 +471,18 @@ export const keys = {
     prescriptions: (status: string, page: number) => ["hospital", "prescriptions", status, page] as const,
   },
   gsp: ["gstProvider"] as const,
+  online: {
+    all: ["online"] as const,
+    orders: (status: string, page: number) => ["online", "orders", status, page] as const,
+    order: (id: string) => ["online", "order", id] as const,
+    channels: ["online", "channels"] as const,
+    listings: (code: string) => ["online", "listings", code] as const,
+  },
+  shop: {
+    info: (key: string) => ["shop", key] as const,
+    items: (key: string, q: string) => ["shop", key, "items", q] as const,
+    order: (key: string, ref: string) => ["shop", key, "order", ref] as const,
+  },
   sso: { settings: ["sso", "settings"] as const, roles: ["sso", "roles"] as const },
   dataResidency: { all: ["data-residency"] as const, status: ["data-residency", "status"] as const, certificate: (id: string) => ["data-residency", "certificate", id] as const },
   securityPolicy: { all: ["security-policy"] as const, policy: ["security-policy", "policy"] as const, protection: ["security-policy", "protection"] as const },
