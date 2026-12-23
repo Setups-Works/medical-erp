@@ -21,13 +21,13 @@ test.describe("head-office control", () => {
 
     await page.getByTestId("cc-tab-overrides").click();
     await expect(page.getByTestId("cc-override-list")).toContainText("No outlet has changed anything");
-    await page.getByRole("combobox", { name: "Outlet" }).click();
+    await page.getByRole("combobox", { name: "Outlet", exact: true }).click();
     await page.getByRole("option", { name: "North outlet" }).click();
-    await page.getByRole("combobox", { name: "What" }).click();
+    await page.getByRole("combobox", { name: "What", exact: true }).click();
     await page.getByRole("option", { name: "Items, HSN and GST" }).click();
-    await page.getByRole("combobox", { name: "Record" }).click();
+    await page.getByRole("combobox", { name: "Record", exact: true }).click();
     await page.getByRole("option", { name: "Paracetamol 500 mg" }).click();
-    await page.getByRole("combobox", { name: "Field" }).click();
+    await page.getByRole("combobox", { name: "Field", exact: true }).click();
     await page.getByRole("option", { name: "Rack or shelf" }).click();
     await page.getByTestId("cc-value").fill("Rack B2");
     await page.getByTestId("cc-override-save").click();

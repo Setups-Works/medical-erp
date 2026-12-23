@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Skeleton } from "@meno/ui";
-import { usePlatformStaff } from "../session";
+import { platformSession, usePlatformStaff } from "../session";
 
 /** Staff pages: no staff session (first visit, reload, expired token) → /platform/login with ?next=. */
 export function RequirePlatformSession({ children }: { children: React.ReactNode }) {
@@ -12,7 +12,7 @@ export function RequirePlatformSession({ children }: { children: React.ReactNode
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!staff) router.replace(`/platform/login/?next=${encodeURIComponent(pathname)}`);
+    if (!staff) router.replace(platformSession.signedOutOnPurpose() ? "/platform/login/" : `/platform/login/?next=${encodeURIComponent(pathname)}`);
   }, [staff, pathname, router]);
 
   if (!staff) {

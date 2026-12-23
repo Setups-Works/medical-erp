@@ -11,6 +11,8 @@ const config: NextConfig = {
   // Static SPA (ADR-0003): no server, no API routes; the same build runs inside the Electron app.
   output: isBuild ? "export" : undefined,
   distDir,
+  // The dev-only indicator sits over bottom-left buttons on a phone; the Playwright server does without it.
+  ...(distDir === ".next-e2e" ? { devIndicators: false as const } : {}),
   trailingSlash: true,
   // On Vercel the slash redirect would run before the /api rewrite (vercel.json), and meno-api has no slash routes.
   skipTrailingSlashRedirect: true,

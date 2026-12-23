@@ -60,7 +60,7 @@ export function FeedbackScreen() {
         <Select aria-label="Filter by rating" value={maxRating || "all"} onValueChange={(v) => { setMaxRating(v === "all" ? "" : v); setPage(0); }} options={[{ value: "all", label: "Every rating" }, ...RATING_OPTIONS]} className="w-48" />
       </div>
       <DataList items={list.data?.items ?? []} getKey={(r) => r.id ?? ""} columns={columns} loading={list.isPending}
-        stacked={(r) => (<><span className="flex items-center gap-2">{rating(r)}{state(r)}</span>{who(r)}{r.comment && <span className="text-[13px] text-ink-2">{r.comment}</span>}<span>{act(r)}</span></>)}
+        stacked={(r) => (<><span className="flex items-center gap-2">{rating(r)}{state(r)}</span>{who(r)}{r.comment && <span className="text-[13px] text-ink-2">{r.comment}</span>}{r.staffNote && <span className="text-[12.5px] text-ink-3">Note: {r.staffNote}</span>}<span>{act(r)}</span></>)}
         emptyTitle="No feedback yet." data-testid="fb-list" />
       <Pagination page={page} size={FEEDBACK_PAGE_SIZE} totalItems={list.data?.totalItems ?? 0} totalPages={list.data?.totalPages ?? 0} onPageChange={setPage} busy={list.isFetching} noun="answers" />
       <FeedbackSettingsCard canManage={canManage} />

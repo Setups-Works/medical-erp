@@ -50,7 +50,7 @@ export function usePlatformBreakGlass() {
 export function usePlatformSignOut() {
   const qc = useQueryClient();
   return () => {
-    platformSession.set(null);
+    platformSession.signOut();
     qc.removeQueries({ queryKey: ["platform"] });
   };
 }

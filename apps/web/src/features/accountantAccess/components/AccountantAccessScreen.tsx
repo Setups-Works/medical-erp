@@ -39,14 +39,19 @@ export function AccountantAccessScreen() {
     { id: "status", header: "Status", track: "minmax(0,1fr)", cell: (a) => <Badge tint={STATUS_TINT[a.status ?? "INVITED"]}>{STATUS_LABEL[a.status ?? "INVITED"]}</Badge> },
     { id: "last", header: "Last day", track: "120px", className: "text-ink-2", cell: (a) => formatDate(a.endsOn ?? "") },
     { id: "views", header: "Views", track: "minmax(0,1fr)", className: "text-ink-2", cell: (a) => <>{a.views ?? 0}{a.lastViewAt && <span className="block text-[12px] text-ink-3">Last {formatDate(a.lastViewAt.slice(0, 10))}</span>}</> },
-    { id: "act", header: "", track: "330px", className: "text-right", cell: (a) => (
+    { id: "act", header: "", track: "330px", className: "text-right", cell: (a) => actions(a) },
+  ];
+  // Also shown under each row on a phone, where there are no columns.
+  function actions(a: AccountantAccess) {
+    return (
       <span className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setViewing(a); }} data-testid="accountant-views-open">What they viewed</Button>
         {a.canExtend && <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setExtending(a); }} data-testid="accountant-extend">Last day</Button>}
         {a.canResend && <Button size="sm" variant="ghost" loading={resend.isPending && resend.variables === a.id} onClick={(e) => { e.stopPropagation(); resend.mutate(a.id ?? "", { onSuccess: () => toast.success("Invitation sent again."), onError: (err) => toast.error(problemMessage(err, "Couldn’t resend.")) }); }} data-testid="accountant-resend">Resend</Button>}
         {a.canRevoke && <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setEnding(a); }} data-testid="accountant-end">End access</Button>}
-      </span>) },
-  ];
+      </span>
+    );
+  }
   return (
     <ReportPage {...header}>
       <div className="flex flex-col gap-3" data-testid="accountant-access">
@@ -60,7 +65,7 @@ export function AccountantAccessScreen() {
         )}
         {list.isError ? <Callout tone="critical">{problemMessage(list.error, "Couldn’t load the accountants.")}</Callout> : (
           <DataList items={d?.items ?? []} getKey={(a) => a.id ?? ""} columns={columns}
-            stacked={(a) => (<><span className="flex items-center gap-2"><span className="font-medium">{a.fullName}</span><Badge tint={STATUS_TINT[a.status ?? "INVITED"]}>{STATUS_LABEL[a.status ?? "INVITED"]}</Badge></span><span className="text-[12.5px] text-ink-3">Until {formatDate(a.endsOn ?? "")} · {a.views ?? 0} views</span></>)}
+            stacked={(a) => (<><span className="flex items-center gap-2"><span className="font-medium">{a.fullName}</span><Badge tint={STATUS_TINT[a.status ?? "INVITED"]}>{STATUS_LABEL[a.status ?? "INVITED"]}</Badge></span><span className="text-[12.5px] text-ink-3">Until {formatDate(a.endsOn ?? "")} · {a.views ?? 0} views</span><span>{actions(a)}</span></>)}
             loading={list.isPending} emptyTitle="No accountant has access." data-testid="accountant-list" />
         )}
         <Pagination page={page} size={ACCOUNTANT_PAGE_SIZE} totalItems={d?.totalItems ?? 0} totalPages={d?.totalPages ?? 0} onPageChange={setPage} busy={list.isFetching} noun="accountants" />

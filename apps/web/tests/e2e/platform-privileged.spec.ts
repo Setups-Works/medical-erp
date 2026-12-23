@@ -144,8 +144,10 @@ test.describe("platform privileged access", () => {
     await page.getByTestId("platform-login-submit").click();
     await expect(page).toHaveURL(/\/platform\/reference-data\/$/);
 
-    // The keys can be removed again.
-    await page.goto("/platform/privileged-access/");
+    // Back to the page through the menu: a full page load would drop the in-memory staff session.
+    const link = page.getByRole("link", { name: "Privileged access" });
+    if (!(await link.first().isVisible())) await page.getByRole("button", { name: /menu/i }).first().click();
+    await link.first().click();
     await expect(page.getByRole("heading", { level: 1, name: "Privileged access" })).toBeVisible();
   });
 
