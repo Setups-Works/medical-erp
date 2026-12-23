@@ -11262,6 +11262,21 @@ paths:
       summary: Build the full export (a ZIP of every export source)
       tags:
       - Data residency
+  /api/v1/data-residency/full-export:
+    get:
+      description: Needs data.exit.manage.
+      operationId: downloadFullExport
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: Success
+      summary: Download everything the business holds (ZIP)
+      tags:
+      - Data residency
   /api/v1/delivery-challans:
     get:
       description: "Challans of every branch of the tenant, newest first. Filters\

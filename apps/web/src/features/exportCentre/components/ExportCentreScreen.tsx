@@ -1,5 +1,6 @@
 "use client";
 
+import { FullExportCard } from "@/features/dataResidency/FullExportCard";
 import { useState } from "react";
 import { Callout, ReportPage, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -23,6 +24,7 @@ export function ExportCentreScreen() {
   const current = tab ?? (canRun ? "new" : "jobs");
   return (
     <ReportPage {...header}>
+      <FullExportCard />
       <Tabs value={current} onValueChange={setTab}>
         <TabsList>
           {canRun && <TabsTrigger value="new" data-testid="export-tab-new">New export</TabsTrigger>}
