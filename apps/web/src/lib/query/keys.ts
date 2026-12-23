@@ -27,6 +27,7 @@ export const keys = {
   delivery: (branchId: string) => ["sales", "delivery", branchId] as const,
   backups: ["admin", "backups"] as const,
   branding: ["admin", "branding"] as const,
+  sandbox: ["admin", "sandbox"] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,
@@ -746,6 +747,7 @@ export const keys = {
     controls: ["platform", "security", "controls"] as const,
     detectionRules: ["platform", "security", "rules"] as const,
     securityAlerts: (status: string) => ["platform", "security", "alerts", status] as const,
+    keyInventory: ["platform", "keys"] as const,
     reliability: ["platform", "reliability"] as const,
     // privileged access SEC-06
     privileged: ["platform", "privileged"] as const,

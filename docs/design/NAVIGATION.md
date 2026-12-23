@@ -172,6 +172,7 @@ Rules:
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |
 | Administration | Login History | /admin/login-history | B | ADM-05 |  |  | `audit.log.view` |
 | Administration | Data Health | /admin/data-health | B | ADM-14 |  |  | `audit.datahealth.view` |
+| Administration | Sandbox | /admin/sandbox | B | PLT-38 |  |  | `tenancy.sandbox.manage` |
 | Administration | Branding | /admin/branding | B | ADM-20 |  |  | `tenancy.branding.manage` |
 | Administration | Backups | /admin/backups | B | ADM-08 |  |  | `data.exit.manage` |
 | Administration | Help & Support | /help | B | ADM-11, ADM-17 |  |  | `tenancy.support.use` |
@@ -200,7 +201,7 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 | Operations | Reliability | /platform/reliability | PLT-41, PLT-43, SEC-15 | `platform.reliability.view` |
 | Security | Security assurance | /platform/security | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 | `platform.security.view` |
 | Security | Privileged access | /platform/privileged-access | SEC-06 | `platform.privileged.view` |
-| Security | Keys & secrets | /platform/keys | SEC-03, SEC-04 |  |
+| Security | Keys & secrets | /platform/keys | SEC-03, SEC-04 | `platform.security.view` |
 
 Platform group icons: Overview `LayoutDashboard`, Customers `Building2`, Operations `Database`, Security `ShieldCheck`.
 

@@ -22205,6 +22205,19 @@ paths:
       summary: Platform dashboard totals
       tags:
       - Platform customers
+  /api/v1/platform/keys:
+    get:
+      operationId: getKeyInventory
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyInventory"
+          description: Success
+      summary: Key versions, rotation and secrets
+      tags:
+      - Keys and secrets
   /api/v1/platform/license-invoices/{invoiceId}/credit-note:
     post:
       operationId: creditLicenseInvoice
@@ -34784,6 +34797,37 @@ paths:
       summary: Rename a salt or make it active / inactive
       tags:
       - Salts
+  /api/v1/sandbox:
+    get:
+      operationId: getSandbox
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxStatus"
+          description: Success
+      summary: The practice copy
+      tags:
+      - Sandbox
+    post:
+      operationId: createSandbox
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SandboxRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxStatus"
+          description: Success
+      summary: Create the practice copy
+      tags:
+      - Sandbox
   /api/v1/security-centre:
     get:
       description: Needs security.centre.view.
@@ -59031,6 +59075,35 @@ components:
           type: string
         text:
           type: string
+    KeyInventory:
+      type: object
+      properties:
+        rotationDays:
+          type: integer
+          format: int32
+        rings:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyRing"
+        rotations:
+          type: array
+          items:
+            $ref: "#/components/schemas/VaultRotation"
+        secrets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecretState"
+    KeyRing:
+      type: object
+      properties:
+        name:
+          type: string
+        activeKeyId:
+          type: string
+        keyIds:
+          type: array
+          items:
+            type: string
     KeyRotationResult:
       type: object
       properties:
@@ -71158,6 +71231,29 @@ components:
           type: string
         status:
           type: string
+    SandboxRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        mobile:
+          type: string
+        password:
+          type: string
+        acceptedTermsVersion:
+          type: string
+    SandboxStatus:
+      type: object
+      properties:
+        practiceCopy:
+          type: boolean
+        exists:
+          type: boolean
+        ownerEmail:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
     SavePolicyRequest:
       type: object
       properties:
@@ -71381,6 +71477,15 @@ components:
           type: string
         spend:
           type: string
+    SecretState:
+      type: object
+      properties:
+        name:
+          type: string
+        variable:
+          type: string
+        configured:
+          type: boolean
     SecurityAlert:
       type: object
       properties:
@@ -76669,6 +76774,22 @@ components:
       type: object
       properties:
         legalHold:
+          type: boolean
+    VaultRotation:
+      type: object
+      properties:
+        vault:
+          type: string
+        lastAt:
+          type: string
+          format: date-time
+        businesses:
+          type: integer
+          format: int32
+        dueAt:
+          type: string
+          format: date-time
+        overdue:
           type: boolean
     VaultStatus:
       type: object

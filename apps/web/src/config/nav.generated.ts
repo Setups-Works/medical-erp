@@ -163,6 +163,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Audit Logs","route":"/admin/audit","edition":"B","features":["PLT-12"],"permission":"audit.log.view","live":true},
   {"group":"Administration","label":"Login History","route":"/admin/login-history","edition":"B","features":["ADM-05"],"permission":"audit.log.view","live":true},
   {"group":"Administration","label":"Data Health","route":"/admin/data-health","edition":"B","features":["ADM-14"],"permission":"audit.datahealth.view","live":true},
+  {"group":"Administration","label":"Sandbox","route":"/admin/sandbox","edition":"B","features":["PLT-38"],"permission":"tenancy.sandbox.manage","live":true},
   {"group":"Administration","label":"Branding","route":"/admin/branding","edition":"B","features":["ADM-20"],"permission":"tenancy.branding.manage","live":true},
   {"group":"Administration","label":"Backups","route":"/admin/backups","edition":"B","features":["ADM-08"],"permission":"data.exit.manage","live":true},
   {"group":"Administration","label":"Help & Support","route":"/help","edition":"B","features":["ADM-11","ADM-17"],"permission":"tenancy.support.use","live":true},
@@ -185,5 +186,5 @@ export const PLATFORM_ITEMS: readonly NavItemSpec[] = [
   {"group":"Operations","label":"Reliability","route":"/platform/reliability","edition":"B","features":["PLT-41","PLT-43","SEC-15"],"permission":"platform.reliability.view","live":true},
   {"group":"Security","label":"Security assurance","route":"/platform/security","edition":"B","features":["PLT-44","SEC-07","SEC-08","SEC-10","SEC-14"],"permission":"platform.security.view","live":true},
   {"group":"Security","label":"Privileged access","route":"/platform/privileged-access","edition":"B","features":["SEC-06"],"permission":"platform.privileged.view","live":true},
-  {"group":"Security","label":"Keys & secrets","route":"/platform/keys","edition":"B","features":["SEC-03","SEC-04"],"live":false},
+  {"group":"Security","label":"Keys & secrets","route":"/platform/keys","edition":"B","features":["SEC-03","SEC-04"],"permission":"platform.security.view","live":true},
 ];

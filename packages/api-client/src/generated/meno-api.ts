@@ -9460,6 +9460,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Key versions, rotation and secrets */
+        get: operations["getKeyInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/license-invoices/{invoiceId}/credit-note": {
         parameters: {
             query?: never;
@@ -14750,6 +14767,24 @@ export interface paths {
          */
         put: operations["updateSalt"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The practice copy */
+        get: operations["getSandbox"];
+        put?: never;
+        /** Create the practice copy */
+        post: operations["createSandbox"];
         delete?: never;
         options?: never;
         head?: never;
@@ -25949,6 +25984,18 @@ export interface components {
             name?: string;
             text?: string;
         };
+        KeyInventory: {
+            /** Format: int32 */
+            rotationDays?: number;
+            rings?: components["schemas"]["KeyRing"][];
+            rotations?: components["schemas"]["VaultRotation"][];
+            secrets?: components["schemas"]["SecretState"][];
+        };
+        KeyRing: {
+            name?: string;
+            activeKeyId?: string;
+            keyIds?: string[];
+        };
         KeyRotationResult: {
             /** Format: int32 */
             failed?: number;
@@ -32193,6 +32240,19 @@ export interface components {
             qty?: string;
             status?: string;
         };
+        SandboxRequest: {
+            email?: string;
+            mobile?: string;
+            password?: string;
+            acceptedTermsVersion?: string;
+        };
+        SandboxStatus: {
+            practiceCopy?: boolean;
+            exists?: boolean;
+            ownerEmail?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
         SavePolicyRequest: {
             alertNewDevice?: boolean;
             alertNewNetwork?: boolean;
@@ -32304,6 +32364,11 @@ export interface components {
             schemeId?: string;
             schemeName?: string;
             spend?: string;
+        };
+        SecretState: {
+            name?: string;
+            variable?: string;
+            configured?: boolean;
         };
         SecurityAlert: {
             /** Format: date-time */
@@ -35125,6 +35190,16 @@ export interface components {
         };
         VaultPolicy: {
             legalHold?: boolean;
+        };
+        VaultRotation: {
+            vault?: string;
+            /** Format: date-time */
+            lastAt?: string;
+            /** Format: int32 */
+            businesses?: number;
+            /** Format: date-time */
+            dueAt?: string;
+            overdue?: boolean;
         };
         VaultStatus: {
             activeKeyId?: string;
@@ -57897,6 +57972,26 @@ export interface operations {
             };
         };
     };
+    getKeyInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyInventory"];
+                };
+            };
+        };
+    };
     creditLicenseInvoice: {
         parameters: {
             query?: never;
@@ -69917,6 +70012,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Salt"];
+                };
+            };
+        };
+    };
+    getSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStatus"];
+                };
+            };
+        };
+    };
+    createSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStatus"];
                 };
             };
         };

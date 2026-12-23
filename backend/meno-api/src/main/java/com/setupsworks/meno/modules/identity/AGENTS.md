@@ -84,3 +84,8 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Backup management (ADM-08, `/admin/backups`)
 - `GET /api/v1/data-residency/backups` (`data.exit.manage`): the last 14 rows of `backup_run` (the whole server's backups, no messages) and the last success; the page also offers the full export.
+
+## Practice copy (PLT-38, `/admin/sandbox`)
+- `GET /api/v1/sandbox` (signed in), `POST` (`tenancy.sandbox.manage`): a second business with its own sign-in, one per business, recorded in `tenant_sandbox`.
+- Copied: units, storage conditions, tax rates, manufacturers, categories, brands, items, settings (`SandboxStore.COPIED`). Not copied: customers and suppliers (personal data), stock, documents, users.
+- It sends no email, SMS or WhatsApp (`OutboundPolicy.blocked`). MENO files no GST returns or e-invoices itself; a future gateway must ask the same policy.
