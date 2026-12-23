@@ -147,3 +147,4 @@ export * from "./gstReturn";
 export * from "./gstExtras";
 export * from "./salesTarget";
 export * from "./paymentGateway";
+export * from "./subStockist";

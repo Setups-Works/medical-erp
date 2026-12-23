@@ -505,3 +505,7 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Sales targets (WHS-22)
 `/wholesale/targets` is `features/salesTargets/components/SalesTargetsScreen.tsx`: tabs Targets (list with achievement, incentive and state) and Leaderboard, both on the same dates, this month at first. `TargetDialog` sets, changes and removes a target; `SlabFields` holds the incentive slabs.
+
+## Sub-stockists (WHS-18)
+
+`features/subStockists` renders `/wholesale/sub-stockists`: list, then one sub-stockist's tabs (stock held, their sales, sent, claims, settlements). Claims are raised on `/wholesale/claims`; supplies are wholesale bills. Permissions `sales.substockist.view` / `.manage`.

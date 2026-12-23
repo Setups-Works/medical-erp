@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.setupsworks.meno.modules.party.api.PartiesMerged;
 import com.setupsworks.meno.modules.party.api.PartyLinkCounter;
 import com.setupsworks.meno.modules.sales.repository.SalesPartyLinkStore;
+import com.setupsworks.meno.modules.sales.repository.SubStockistStore;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -19,9 +20,11 @@ import org.springframework.stereotype.Component;
 class SalesPartyMergeListener implements PartyLinkCounter {
 
     private final SalesPartyLinkStore store;
+    private final SubStockistStore subStockists;
 
-    SalesPartyMergeListener(SalesPartyLinkStore store) {
+    SalesPartyMergeListener(SalesPartyLinkStore store, SubStockistStore subStockists) {
         this.store = store;
+        this.subStockists = subStockists;
     }
 
     @EventListener
@@ -32,12 +35,14 @@ class SalesPartyMergeListener implements PartyLinkCounter {
         e.moved("sales_invoice", "Sales invoices", store.repointInvoices(e.tenantId(), e.keepId(), e.mergedId()));
         e.moved("held_bill", "Held bills", store.repointHeldBills(e.tenantId(), e.keepId(), e.mergedId()));
         e.moved("customer_sales_setup", "Route and salesman", store.repointSetup(e.tenantId(), e.keepId(), e.mergedId()));
+        e.moved("sub_stockist", "Sub-stockist", subStockists.repointParty(e.tenantId(), e.keepId(), e.mergedId()));
     }
 
     @Override
     public List<Link> count(UUID tenantId, UUID partyId) {
         return List.of(new Link("sales_invoice", "Sales invoices", store.countInvoices(tenantId, partyId), true),
                 new Link("held_bill", "Held bills", store.countHeldBills(tenantId, partyId), true),
-                new Link("customer_sales_setup", "Route and salesman", store.countSetups(tenantId, partyId), true));
+                new Link("customer_sales_setup", "Route and salesman", store.countSetups(tenantId, partyId), true),
+                new Link("sub_stockist", "Sub-stockist", subStockists.countForParty(tenantId, partyId), true));
     }
 }

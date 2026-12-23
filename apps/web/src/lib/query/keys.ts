@@ -836,6 +836,11 @@ export const keys = {
     options: ["customer-claims", "options"] as const,
   },
   // sales targets (sales /api/v1/sales-targets, WHS-22)
+  subStockists: {
+    all: ["sub-stockists"] as const,
+    list: (filter: object, page: number) => ["sub-stockists", "list", filter, page] as const,
+    part: (id: string, part: string, extra?: unknown) => ["sub-stockists", id, part, extra] as const,
+  },
   salesTargets: {
     all: ["sales-targets"] as const,
     list: (filter: object, page: number) => ["sales-targets", "list", filter, page] as const,
