@@ -10992,7 +10992,7 @@ const salesReturnHandlers = [
     withAuth(({ user }) => {
       if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.sales.view")) return denied();
-      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], restockStates: ["SALEABLE", "NOT_SALEABLE", "PENDING"], maxLines: 200, invoiceSearchLimit: 20, notesMaxLength: 500, cancelReasonMaxLength: 200 });
+      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], restockStates: ["SALEABLE", "NOT_SALEABLE", "PENDING"], maxLines: 200, invoiceSearchLimit: 20, notesMaxLength: 500, cancelReasonMaxLength: 200, settleModes: [["REFUND", "Refund"], ["ADJUST_OUTSTANDING", "Adjust against dues"], ["CARRY_FORWARD", "Carry forward"]].map(([code, label]) => ({ code, label })) });
     }),
   ),
   http.get(
@@ -11461,6 +11461,19 @@ const purchaseReturnHandlers = [
       };
       sessionStorage.setItem(RETURN_STORE_KEY, JSON.stringify({ ...savedReturns(), [tenant.id]: { returns: [...mine.returns, saved], keys: key ? { ...mine.keys, [key]: saved.id } : mine.keys } }));
       return returnReply(saved, 201);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-returns/:id/post`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("returns.purchase.manage")) return denied();
+      const mine = savedReturns()[tenant.id] ?? { returns: [], keys: {} };
+      const r = mine.returns.find((x) => x.id === params.id);
+      if (!r) return problem(404, "RETURNS_PURCHASE_RETURN_NOT_FOUND", "This return isn't there.");
+      if (r.status !== "DRAFT") return returnProblem(409, "RETURNS_NOT_POSTABLE", "Only a draft return can be posted.");
+      const next: MockReturn = { ...r, status: "POSTED", version: r.version + 1 };
+      sessionStorage.setItem(RETURN_STORE_KEY, JSON.stringify({ ...savedReturns(), [tenant.id]: { ...mine, returns: mine.returns.map((x) => (x.id === r.id ? next : x)) } }));
+      return returnReply(next);
     }),
   ),
   http.post(

@@ -10,7 +10,7 @@ export const INSPECTION_EMPTY_INSPECTED = "Nothing has been inspected yet.";
 export const INSPECTION_EMPTY_ALL = "No returned items yet. Returns are drafted from Create sales return.";
 export const INSPECTION_EMPTY_FILTERED = "No returned items match.";
 /** Said on the page, always: the decision is recorded, nothing is moved. */
-export const INSPECTION_NOT_BUILT = "Recording the result does not move stock. Putting stock back and the damaged-stock bucket are not built yet.";
+export const INSPECTION_NOT_BUILT = "Recording the result does not move stock: saleable lines go back when the return is posted. The damaged-stock bucket is not built yet.";
 export const INSPECTION_NO_MANAGE = "You can see returned items but not record a result. Ask the business owner if you need to.";
 export const INSPECTION_STALE = "Someone else changed this line. Reload.";
 export const WALK_IN = "Walk-in customer";

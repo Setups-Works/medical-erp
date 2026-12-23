@@ -100,7 +100,7 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
     return (
       <div className="flex flex-col gap-5" data-testid="srn-saved">
         <Callout tone="success" title={`Draft return ${saved.returnNo} saved`}>
-          <span data-testid="srn-saved-no">{saved.returnNo}</span> is a draft against invoice {invoice.docNo}. Stock has not moved and no credit note is raised: posting a return is not built yet.
+          <span data-testid="srn-saved-no">{saved.returnNo}</span> is a draft against invoice {invoice.docNo}. Stock has not moved and no credit note is raised. Open it to inspect and post it.
         </Callout>
         <div className="flex flex-wrap gap-2">
           <Link href={SALES_RETURNS_HREF} className="inline-flex h-9 items-center rounded-ctl bg-accent px-4 text-[13.5px] font-medium text-paper hover:opacity-90 pointer-coarse:h-10" data-testid="srn-saved-link">
@@ -238,7 +238,7 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
           </p>
         </Card>
         <p className="text-[12.5px] text-ink-3" data-testid="srn-draft-note">
-          This saves a draft. Stock and the credit note are not touched until the return is posted, and posting is not built yet. A saved draft can&rsquo;t be edited; cancel it and write it again. A return without the original bill and exchange are not available.
+          This saves a draft. Stock and the credit note are not touched until the return is posted. A saved draft can&rsquo;t be edited; cancel it and write it again. A return without the original bill and exchange are not available.
         </p>
       </FormPage>
       <ConfirmDialog

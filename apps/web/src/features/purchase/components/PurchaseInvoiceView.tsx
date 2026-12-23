@@ -5,15 +5,11 @@ import Link from "next/link";
 import { Badge, Button, Callout, Card, Field, Input, PageHeader, Skeleton, TBody, THead, Table, Td, Th, Tr, formatDate, formatMoney } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { DEVIATION } from "../entryTotals";
 import { PurchaseAttachments } from "./PurchaseAttachments";
 import { usePostPurchaseInvoice, usePurchaseInvoice, useReversePurchaseInvoice } from "../entryQueries";
 
 const LIST = "/purchase/invoices/";
-const DEVIATION: Record<string, string> = {
-  RATE_ABOVE_CONTRACT: "rate is above the contract rate",
-  DISCOUNT_BELOW_CONTRACT: "discount % is below the contract discount",
-  FREE_QTY_BELOW_CONTRACT: "free quantity is below the contract scheme",
-};
 
 /** A saved purchase invoice on the entry page: its lines and totals, Post for a draft, Reverse for a posted one. */
 export function PurchaseInvoiceView({ id }: { id: string }) {

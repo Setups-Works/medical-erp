@@ -3,16 +3,17 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { d, fixed } from "@meno/billing-engine";
-import { Badge, Button, Callout, Field, Textarea, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, ConfirmDialog, Field, Textarea, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { useCancelReturn, useReturn } from "../queries";
+import { useCancelReturn, usePostReturn, useReturn } from "../queries";
 import { returnStatus } from "../utils";
 
 /**
  * Read-only look at one purchase return in the side drawer: the supplier and branch, the date and reason, the invoice it
  * goes against, every line (medicine, batch, expiry, quantity, rate, GST, total) and the totals. Fetched only while open.
- * A return can't be edited. A draft can be cancelled with a reason (returns.purchase.manage); posting is not built.
+ * A return can't be edited. A draft can be cancelled with a reason or posted (returns.purchase.manage).
  * A return that was never posted has no GST: the column is left out and the GST line says so.
  */
 export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -93,12 +94,48 @@ export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () =
             <dd className="text-right font-mono font-medium tabular-nums text-ink" data-testid="ret-drawer-total">{formatMoney(r.grandTotal)}</dd>
           </dl>
           <p className="text-[12.5px] text-ink-3">
-            {draft ? "A draft is a record only: no stock has left and there is no debit note. The total is before GST." : posted ? "Posting a return and its debit note are not built yet." : "This draft was cancelled. No stock left and there is no debit note."}
+            {draft ? "A draft is a record only: no stock has left and there is no debit note. The total is before GST." : posted ? "Posted: the stock has left and a debit note is raised." : "This draft was cancelled. No stock left and there is no debit note."}
           </p>
+          {draft && canManage && r.id && <PostDraft key={`post-${r.id}`} id={r.id} version={r.version ?? 0} docNo={r.docNo ?? ""} />}
           {draft && canManage && r.id && <CancelDraft key={r.id} id={r.id} version={r.version ?? 0} docNo={r.docNo ?? ""} />}
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** Post a draft: the stock leaves the batches and the supplier gets a debit note. */
+function PostDraft({ id, version, docNo }: { id: string; version: number; docNo: string }) {
+  const post = usePostReturn();
+  const key = useIdempotencyKey();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-start gap-2 border-t border-line pt-4" data-testid="ret-post">
+      {error && <Callout tone="critical">{error}</Callout>}
+      <Button size="sm" onClick={() => setConfirming(true)} loading={post.isPending} data-testid="ret-post-submit">
+        Post return
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Post ${docNo}?`}
+        description="The stock leaves and a debit note is raised. A posted return can't be edited or deleted."
+        confirmLabel="Post return"
+        pending={post.isPending}
+        onConfirm={async () => {
+          setError(null);
+          try {
+            await post.mutateAsync({ id, version, idempotencyKey: key.get() });
+            key.reset();
+            toast.success(`Return ${docNo} posted.`);
+          } catch (e) {
+            setError(problemMessage(e, "Couldn't post the return."));
+          }
+          setConfirming(false);
+        }}
+      />
+    </div>
   );
 }
 

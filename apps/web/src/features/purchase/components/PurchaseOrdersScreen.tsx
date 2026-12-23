@@ -134,7 +134,7 @@ export function PurchaseOrdersScreen() {
           />
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="po-not-built">
-          Not built yet: sending an order by email or WhatsApp, editing a draft, and receiving goods against an order. See <Link href="/masters/suppliers/" className="underline">Suppliers</Link> for each supplier&rsquo;s agreed rates.
+          Not built yet: sending an order by email or WhatsApp, and editing a draft. See <Link href="/masters/suppliers/" className="underline">Suppliers</Link> for each supplier&rsquo;s agreed rates.
         </p>
       </ListPage>
 

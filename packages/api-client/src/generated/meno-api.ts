@@ -15911,6 +15911,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-returns/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a draft purchase return
+         * @description Needs returns.purchase.manage and If-Match. In one transaction the stock leaves the batches, a debit note is raised with the GST the supplier billed for each batch, and its voucher is posted. Send an Idempotency-Key (UUID) to repeat safely.
+         */
+        post: operations["post_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase/price-analysis/items": {
         parameters: {
             query?: never;
@@ -18258,6 +18278,26 @@ export interface paths {
          * @description Needs returns.sales.manage and If-Match. Only a draft; the reason is kept and the quantities it held become returnable again.
          */
         post: operations["cancel_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-returns/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a draft sales return
+         * @description Needs returns.sales.manage and If-Match. Every line must be inspected. In one transaction the saleable lines go back to their batches, a credit note is raised with the chosen settlement and its voucher is posted. Send an Idempotency-Key (UUID) to repeat safely.
+         */
+        post: operations["post_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -40560,6 +40600,7 @@ export interface components {
             notesMaxLength?: number;
             reasons?: components["schemas"]["SalesReturnReasonOption"][];
             restockStates?: string[];
+            settleModes?: components["schemas"]["SalesReturnSettleOption"][];
             statuses?: string[];
         };
         SalesReturnPage: {
@@ -40574,6 +40615,10 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        SalesReturnPostRequest: {
+            /** @description REFUND, ADJUST_OUTSTANDING or CARRY_FORWARD */
+            settleMode: string;
         };
         SalesReturnReasonOption: {
             code?: string;
@@ -40601,6 +40646,10 @@ export interface components {
             tax?: string;
             taxable?: string;
             total?: string;
+        };
+        SalesReturnSettleOption: {
+            code?: string;
+            label?: string;
         };
         SalesReturnSummary: {
             /** Format: uuid */
@@ -81039,6 +81088,67 @@ export interface operations {
             };
         };
     };
+    post_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description RETURNS_NOT_POSTABLE, RETURNS_APPROVAL_PENDING, INVENTORY_INSUFFICIENT_STOCK, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_* */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description RETURNS_BATCH_NOT_BOUGHT, RETURNS_NO_FINANCIAL_YEAR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+        };
+    };
     items_2: {
         parameters: {
             query?: {
@@ -85568,6 +85678,80 @@ export interface operations {
             };
             /** @description RETURNS_SALES_NOT_CANCELLABLE, COMMON_VERSION_CONFLICT */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+        };
+    };
+    post_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReturnPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Posted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_SETTLE_MODE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_NOT_POSTABLE, RETURNS_APPROVAL_PENDING, RETURNS_SALES_INVOICE_NOT_POSTED, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_* */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_INSPECTION_PENDING, RETURNS_BATCH_UNKNOWN, RETURNS_SETTLE_NEEDS_CUSTOMER, RETURNS_CREDIT_NOTE_TOO_LATE, RETURNS_NO_FINANCIAL_YEAR */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
