@@ -194,7 +194,8 @@ public enum AuditEntity {
     SALES_TARGET("Sales target"),
     SUB_STOCKIST("Sub-stockist"),
     SUB_STOCKIST_SALE("Sub-stockist sale"),
-    SUB_STOCKIST_SETTLEMENT("Sub-stockist settlement");
+    SUB_STOCKIST_SETTLEMENT("Sub-stockist settlement"),
+    API_KEY("API key");
 
     private final String label;
 

@@ -1169,3 +1169,9 @@ export type TrainingCertificate = S["TrainingCertificate"];
 export type TrainingStaffRow = S["TrainingStaffRow"];
 export type SsoSettings = S["SsoSettings"];
 export type SsoNewScimToken = S["SsoNewScimToken"];
+
+// API keys (ADM-12)
+export type ApiKey = S["ApiKey"];
+export type ApiKeyList = S["ApiKeyList"];
+export type ApiKeyScope = S["ApiKeyScope"];
+export type ApiKeySecret = S["ApiKeySecret"];

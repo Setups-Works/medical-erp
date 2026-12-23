@@ -565,6 +565,7 @@ meno:
     rules:
       login: { method: POST, path: /api/v1/auth/login, capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
       platform-login: { method: POST, path: /api/v1/platform/auth/login, capacity: "${MENO_RATE_LIMIT_PLATFORM_LOGIN:5}", window: PT1M }
+      api-token: { method: POST, path: /api/v1/oauth/token, capacity: "${MENO_RATE_LIMIT_API_TOKEN:30}", window: PT1M }
       refresh: { method: POST, path: /api/v1/auth/refresh, capacity: "${MENO_RATE_LIMIT_REFRESH:30}", window: PT1M }
       signup: { method: POST, path: /api/v1/auth/signup, capacity: "${MENO_RATE_LIMIT_SIGNUP:5}", window: PT10M }
       verify-email: { method: POST, path: /api/v1/auth/verify-email, capacity: "${MENO_RATE_LIMIT_VERIFY:10}", window: PT10M }

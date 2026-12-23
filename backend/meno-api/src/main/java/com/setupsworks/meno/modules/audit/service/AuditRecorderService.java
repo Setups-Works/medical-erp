@@ -12,10 +12,13 @@ import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.audit.domain.AuditMasker;
 import com.setupsworks.meno.modules.audit.repository.AuditLogStore;
+import com.setupsworks.meno.security.JwtTokenService;
 import com.setupsworks.meno.security.TenantContext;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -49,7 +52,7 @@ class AuditRecorderService implements AuditRecorder {
         UUID tenantId = e.tenantId() != null ? e.tenantId() : TenantContext.requireTenantId();
         UUID userId = e.userId() != null ? e.userId() : TenantContext.userId().orElse(null);
         store.insert(new AuditLogStore.Row(Uuids.v7(), tenantId, userId, e.action().name(), e.entityType().name(),
-                e.entityId(), truncate(e.summary(), 300), toJson(e.before()), toJson(e.after()), clientIp(),
+                e.entityId(), summary(e), toJson(e.before()), toJson(e.after()), clientIp(),
                 clock.instant()));
     }
 
@@ -71,7 +74,7 @@ class AuditRecorderService implements AuditRecorder {
             }
             rows.add(new AuditLogStore.Row(Uuids.v7(), e.tenantId() != null ? e.tenantId() : currentTenant,
                     e.userId() != null ? e.userId() : currentUser, e.action().name(), e.entityType().name(),
-                    e.entityId(), truncate(e.summary(), 300), toJson(e.before()), toJson(e.after()), ip, at));
+                    e.entityId(), summary(e), toJson(e.before()), toJson(e.after()), ip, at));
         }
         store.insertAll(rows);
     }
@@ -82,6 +85,17 @@ class AuditRecorderService implements AuditRecorder {
         }
         Map<String, Object> map = json.convertValue(values, MAP);
         return json.writeValueAsString(AuditMasker.mask(map));
+    }
+
+    /** What an API key did carries the key's name, since the person beside it only made the key (ADM-12). */
+    private static String summary(AuditEvent e) {
+        String key = SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken jwt
+                ? jwt.getToken().getClaimAsString(JwtTokenService.CLAIM_API_CLIENT_NAME) : null;
+        if (key == null) {
+            return truncate(e.summary(), 300);
+        }
+        String suffix = " (API key " + key + ")";
+        return truncate(e.summary(), 300 - suffix.length()) + suffix;
     }
 
     private static String clientIp() {

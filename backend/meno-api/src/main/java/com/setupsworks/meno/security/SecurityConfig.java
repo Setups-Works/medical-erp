@@ -45,7 +45,7 @@ class SecurityConfig {
     @Bean
     @org.springframework.core.annotation.Order(2)
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, AccountantAccessGate accountantGate, TenantPolicyGate policyGate,
+            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, ApiClientGate apiClients, AccountantAccessGate accountantGate, TenantPolicyGate policyGate,
             org.springframework.core.env.Environment env,
             org.springframework.context.ApplicationEventPublisher events) throws Exception {
         // Metrics (Hub #137) are open only when they live on a separate management port, which is never published
@@ -67,6 +67,8 @@ class SecurityConfig {
                         // Single sign-on (PLT-33): nobody is signed in until the identity provider answers.
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/sso/*/start", "/api/v1/auth/sso/oidc/callback", "/api/v1/auth/sso/saml/*/metadata").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/signup/options").permitAll()
+                        // API keys (ADM-12): the key id and secret in the request are the sign-in.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/oauth/token").permitAll()
                         // Accept invitation (PLT-06): the invitee has no account yet; the link token is the key.
                         .requestMatchers(HttpMethod.GET, "/api/v1/invitations/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/invitations/*/accept").permitAll()
@@ -103,8 +105,10 @@ class SecurityConfig {
                 .addFilterAfter(new TenantStatusFilter(tenantStatus), TenantContextFilter.class)
                 // A support session may only read, and only while the owner's grant is active (PLT-15).
                 .addFilterAfter(new SupportSessionFilter(supportGate), TenantStatusFilter.class)
+                // An API key opens only the paths of its scopes, at its own pace, while it is valid (ADM-12).
+                .addFilterAfter(new ApiClientFilter(apiClients, clock), SupportSessionFilter.class)
                 // An external accountant may only read, only while the access is open, and every read is recorded (PLT-27).
-                .addFilterAfter(new AccountantAccessFilter(accountantGate), SupportSessionFilter.class)
+                .addFilterAfter(new AccountantAccessFilter(accountantGate), ApiClientFilter.class)
                 // The business's own policies: a passkey-only role must register one, bills only from a registered counter device (PLT-35).
                 .addFilterAfter(new PolicyFilter(policyGate, clock), AccountantAccessFilter.class)
                 // Per user / per tenant ceilings need the verified token, so they sit after TenantContextFilter.
