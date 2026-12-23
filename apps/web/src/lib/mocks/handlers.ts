@@ -15909,6 +15909,13 @@ export const builtHandlers = [
   http.get(`${API}/whatsapp-connection`, () => HttpResponse.json({ connected: false, enabled: false, language: "en", accepted: 0, delivered: 0, read: 0, failed: 0 })),
   http.get(`${API}/crm/invoice-shares/settings`, () => HttpResponse.json({})),
   http.post(`${API}/crm/invoice-shares`, () => HttpResponse.json({ sent: false, reason: "WhatsApp is not connected." })),
+  http.get(`${API}/gst/returns/summary`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", months: [{ period: "2026-12", outputTax: "50.00", inputCredit: "20.00", cashPayable: "30.00" }] })),
+  http.get(`${API}/gst/returns/gstr1/export`, () => new HttpResponse("{}", { headers: { "Content-Type": "application/json" } })),
+  http.get(`${API}/gst/returns/gstr1`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", sections: [{ code: "B2CS", label: "Sales to consumers", documents: 2, taxable: "1000.00", igst: "0.00", cgst: "25.00", sgst: "25.00", cess: "0.00" }], issues: ["INV-2: a line has no HSN code."] })),
+  http.get(`${API}/gst/returns/gstr3b`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", rows: [{ code: "3.1(a)", label: "Outward taxable supplies", taxable: "1000.00", igst: "0.00", cgst: "25.00", sgst: "25.00", cess: "0.00" }], outputTax: "50.00", inputCredit: "20.00", cashPayable: "30.00" })),
+  http.get(`${API}/gst/returns/itc`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", items: [{ invoiceId: "p1", note: false, invoiceNo: "S-1", date: "2026-12-05", gstin: "33ABCDE1234F1Z5", supplier: "Acme", taxable: "400.00", tax: "20.00", eligible: true }], available: "20.00", blocked: "0.00" })),
+  http.get(`${API}/gst/returns/reconciliation`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", imported: false, matched: 0, mismatched: 0, onlyPortal: 0, onlyBooks: 0, items: [] })),
+  http.post(`${API}/gst/returns/reconciliation`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", imported: true, matched: 1, mismatched: 0, onlyPortal: 0, onlyBooks: 0, items: [{ status: "MATCHED", supplier: "Acme", invoiceNo: "S-1", booksTax: "5.00", portalTax: "5.00" }] })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

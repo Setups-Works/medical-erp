@@ -1038,3 +1038,6 @@ export type TradeQuoteLine = S["TradeQuoteLine"];
 export type TradeOrderDetail = S["TradeOrderDetail"];
 export type TradeOrderSummary = S["TradeOrderSummary"];
 export type TradeOrderRequest = S["TradeOrderRequest"];
+export type GstCompany = S["GstCompany"];
+export type GstSummary = S["GstSummary"];
+export type Gstr2bLine = S["Gstr2bLine"];

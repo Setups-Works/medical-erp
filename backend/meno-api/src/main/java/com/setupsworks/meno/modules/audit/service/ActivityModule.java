@@ -25,7 +25,7 @@ public enum ActivityModule {
     CATALOGUE("Medicine catalogue", EnumSet.of(AuditEntity.ITEM, AuditEntity.MANUFACTURER,
             AuditEntity.ITEM_CATEGORY, AuditEntity.STORAGE_CONDITION, AuditEntity.SALT, AuditEntity.COMPOSITION,
             AuditEntity.BRAND, AuditEntity.SCHEDULE_RULE)),
-    PARTIES("Suppliers and customers", EnumSet.of(AuditEntity.SUPPLIER, AuditEntity.CUSTOMER, AuditEntity.CUSTOMER_OCCASION, AuditEntity.FESTIVAL, AuditEntity.CRM_MESSAGE_SETTING, AuditEntity.FOLLOW_UP, AuditEntity.WHATSAPP_CAMPAIGN, AuditEntity.COMPLAINT, AuditEntity.MEMBERSHIP_PLAN, AuditEntity.MEMBERSHIP, AuditEntity.CUSTOMER_SEGMENT, AuditEntity.LOYALTY_ENTRY, AuditEntity.LOYALTY_PROGRAM, AuditEntity.PARTY_REGISTRATION, AuditEntity.CUSTOMER_GROUP, AuditEntity.PRICE_LIST, AuditEntity.PRICE_RULE, AuditEntity.COMPANY_DISCOUNT, AuditEntity.CUSTOMER_CREDIT,
+    PARTIES("Suppliers and customers", EnumSet.of(AuditEntity.SUPPLIER, AuditEntity.CUSTOMER, AuditEntity.GST_RETURN, AuditEntity.CUSTOMER_OCCASION, AuditEntity.FESTIVAL, AuditEntity.CRM_MESSAGE_SETTING, AuditEntity.FOLLOW_UP, AuditEntity.WHATSAPP_CAMPAIGN, AuditEntity.COMPLAINT, AuditEntity.MEMBERSHIP_PLAN, AuditEntity.MEMBERSHIP, AuditEntity.CUSTOMER_SEGMENT, AuditEntity.LOYALTY_ENTRY, AuditEntity.LOYALTY_PROGRAM, AuditEntity.PARTY_REGISTRATION, AuditEntity.CUSTOMER_GROUP, AuditEntity.PRICE_LIST, AuditEntity.PRICE_RULE, AuditEntity.COMPANY_DISCOUNT, AuditEntity.CUSTOMER_CREDIT,
             AuditEntity.SUPPLIER_PRICE, AuditEntity.RATE_CONTRACT)),
     DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.AGENT, AuditEntity.TRANSPORTER,
             AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE, AuditEntity.SALES_ROUTE,

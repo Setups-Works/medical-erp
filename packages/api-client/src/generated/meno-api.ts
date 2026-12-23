@@ -6997,6 +6997,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gst/returns/filings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a filing */
+        post: operations["recordGstFiling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/returns/gstr1": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GSTR-1 */
+        get: operations["getGstr1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/returns/gstr1/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GSTR-1 file */
+        get: operations["exportGstr1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/returns/gstr3b": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GSTR-3B */
+        get: operations["getGstr3b"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/returns/gstr3b/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GSTR-3B file */
+        get: operations["exportGstr3b"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/returns/itc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ITC register */
+        get: operations["getItcRegister"];
+        /** Take or block credit */
+        put: operations["setItcEligibility"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/returns/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GSTR-2B reconciliation */
+        get: operations["getReconciliation"];
+        put?: never;
+        /** Import GSTR-2B */
+        post: operations["importGstr2b"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/returns/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GST summary */
+        get: operations["getGstSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gst/validation/invoices": {
         parameters: {
             query?: never;
@@ -26194,6 +26332,31 @@ export interface components {
             /** Format: uuid */
             taxRateId?: string;
         };
+        GstCompany: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            gstin?: string;
+        };
+        GstFilingRequest: {
+            /** Format: uuid */
+            companyId?: string;
+            period?: string;
+            returnType?: string;
+            /** Format: date */
+            filedOn?: string;
+            arn?: string;
+        };
+        GstMonth: {
+            period?: string;
+            outputTax?: string;
+            inputCredit?: string;
+            cashPayable?: string;
+            /** Format: date */
+            gstr1Filed?: string;
+            /** Format: date */
+            gstr3bFiled?: string;
+        };
         GstRegistration: {
             gstin?: string;
             /** Format: uuid */
@@ -26209,6 +26372,24 @@ export interface components {
         };
         GstRegistrationList: {
             items?: components["schemas"]["GstRegistration"][];
+        };
+        GstSection: {
+            code?: string;
+            label?: string;
+            /** Format: int64 */
+            documents?: number;
+            taxable?: string;
+            igst?: string;
+            cgst?: string;
+            sgst?: string;
+            cess?: string;
+        };
+        GstSummary: {
+            companies?: components["schemas"]["GstCompany"][];
+            /** Format: uuid */
+            companyId?: string;
+            gstin?: string;
+            months?: components["schemas"]["GstMonth"][];
         };
         GstinView: {
             address?: components["schemas"]["Address"];
@@ -26229,6 +26410,47 @@ export interface components {
             stateCode?: string;
             status?: string;
             tradeName?: string;
+        };
+        Gstr1: {
+            period?: string;
+            companies?: components["schemas"]["GstCompany"][];
+            /** Format: uuid */
+            companyId?: string;
+            gstin?: string;
+            sections?: components["schemas"]["GstSection"][];
+            issues?: string[];
+        };
+        Gstr2bImportRequest: {
+            lines?: components["schemas"]["Gstr2bLine"][];
+        };
+        Gstr2bLine: {
+            gstin?: string;
+            name?: string;
+            invoiceNo?: string;
+            /** Format: date */
+            invoiceDate?: string;
+            taxable?: string;
+            tax?: string;
+        };
+        Gstr3b: {
+            period?: string;
+            companies?: components["schemas"]["GstCompany"][];
+            /** Format: uuid */
+            companyId?: string;
+            gstin?: string;
+            rows?: components["schemas"]["Gstr3bRow"][];
+            outputTax?: string;
+            inputCredit?: string;
+            cashPayable?: string;
+        };
+        Gstr3bRow: {
+            code?: string;
+            label?: string;
+            taxable?: string;
+            igst?: string;
+            cgst?: string;
+            sgst?: string;
+            cess?: string;
         };
         HaltRequest: {
             reason: string;
@@ -27331,6 +27553,34 @@ export interface components {
             emailed?: boolean;
             key?: string;
             licence?: components["schemas"]["SoldLicense"];
+        };
+        ItcBlockRequest: {
+            /** Format: uuid */
+            invoiceId?: string;
+            reason?: string;
+        };
+        ItcRegister: {
+            period?: string;
+            companies?: components["schemas"]["GstCompany"][];
+            /** Format: uuid */
+            companyId?: string;
+            items?: components["schemas"]["ItcRow"][];
+            available?: string;
+            blocked?: string;
+        };
+        ItcRow: {
+            /** Format: uuid */
+            invoiceId?: string;
+            note?: boolean;
+            invoiceNo?: string;
+            /** Format: date */
+            date?: string;
+            gstin?: string;
+            supplier?: string;
+            taxable?: string;
+            tax?: string;
+            eligible?: boolean;
+            reason?: string;
         };
         ItemBarcodes: {
             /** Format: uuid */
@@ -32321,6 +32571,22 @@ export interface components {
             /** Format: int32 */
             validRows?: number;
         };
+        Reconciliation: {
+            period?: string;
+            companies?: components["schemas"]["GstCompany"][];
+            /** Format: uuid */
+            companyId?: string;
+            imported?: boolean;
+            /** Format: int64 */
+            matched?: number;
+            /** Format: int64 */
+            mismatched?: number;
+            /** Format: int64 */
+            onlyPortal?: number;
+            /** Format: int64 */
+            onlyBooks?: number;
+            items?: components["schemas"]["ReconciliationRow"][];
+        };
         ReconciliationPage: {
             items?: components["schemas"]["DriftLine"][];
             /** Format: int32 */
@@ -32332,6 +32598,14 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        ReconciliationRow: {
+            status?: string;
+            gstin?: string;
+            supplier?: string;
+            invoiceNo?: string;
+            booksTax?: string;
+            portalTax?: string;
         };
         ReconciliationRun: {
             /** Format: int32 */
@@ -54119,6 +54393,246 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GstRegistrationList"];
+                };
+            };
+        };
+    };
+    recordGstFiling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GstFilingRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstSummary"];
+                };
+            };
+        };
+    };
+    getGstr1: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1"];
+                };
+            };
+        };
+    };
+    exportGstr1: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+                format?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1"];
+                };
+            };
+        };
+    };
+    getGstr3b: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr3b"];
+                };
+            };
+        };
+    };
+    exportGstr3b: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr3b"];
+                };
+            };
+        };
+    };
+    getItcRegister: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItcRegister"];
+                };
+            };
+        };
+    };
+    setItcEligibility: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItcBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItcRegister"];
+                };
+            };
+        };
+    };
+    getReconciliation: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
+                };
+            };
+        };
+    };
+    importGstr2b: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Gstr2bImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
+                };
+            };
+        };
+    };
+    getGstSummary: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstSummary"];
                 };
             };
         };
