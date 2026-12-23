@@ -8919,6 +8919,75 @@ paths:
       summary: Change the loyalty rules
       tags:
       - CRM
+  /api/v1/crm/memberships:
+    get:
+      operationId: getMemberships
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipBook"
+          description: Success
+      summary: Plans and members
+      tags:
+      - CRM
+    post:
+      operationId: addMembership
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MembershipRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipBook"
+          description: Success
+      summary: Add a member
+      tags:
+      - CRM
+  /api/v1/crm/memberships/plans:
+    post:
+      operationId: saveMembershipPlan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MembershipPlanRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipBook"
+          description: Success
+      summary: Create or change a plan
+      tags:
+      - CRM
+  /api/v1/crm/memberships/{id}/cancel:
+    post:
+      operationId: cancelMembership
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipBook"
+          description: Success
+      summary: Cancel a membership
+      tags:
+      - CRM
   /api/v1/crm/segments:
     get:
       operationId: listCustomerSegments
@@ -60957,6 +61026,99 @@ components:
           type: string
           maxLength: 10
           minLength: 0
+    Membership:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        customer:
+          type: string
+        planName:
+          type: string
+        fee:
+          type: string
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+        status:
+          type: string
+    MembershipBook:
+      type: object
+      properties:
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/MembershipPlan"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/Membership"
+    MembershipPlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        fee:
+          type: string
+        validityDays:
+          type: integer
+          format: int32
+        discountPercent:
+          type: string
+        freeDelivery:
+          type: boolean
+        active:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    MembershipPlanRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        fee:
+          type: string
+        validityDays:
+          type: integer
+          format: int32
+        discountPercent:
+          type: string
+        freeDelivery:
+          type: boolean
+        active:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    MembershipRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        planId:
+          type: string
+          format: uuid
+        startsOn:
+          type: string
+          format: date
     MergeResult:
       type: object
       properties:
