@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { BranchSettingsView } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, Field, PageHeader, Pagination, Select, Skeleton } from "@meno/ui";
 import { FormSheet } from "@/components/FormSheet";
@@ -19,12 +20,18 @@ const ANY = "ANY";
  */
 export function BranchesScreen() {
   const permissions = usePermissions();
+  const router = useRouter();
   const canView = permissions.has("tenancy.branch.view");
   const canManage = permissions.has("tenancy.branch.manage");
   const denied = !permissions.isPending && !permissions.isError && !canView;
   const [firm, setFirm] = useState(ANY);
   const [page, setPage] = useState(0);
   const [adding, setAdding] = useState(false);
+  // "Create branch" in the sidebar menu arrives as ?new=1.
+  const wantsNew = useSearchParams().get("new") === "1";
+  useEffect(() => {
+    if (wantsNew && canManage) setAdding(true);
+  }, [wantsNew, canManage]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [licencesId, setLicencesId] = useState<string | null>(null);
   const options = useBranchOptions(canView);
@@ -35,6 +42,12 @@ export function BranchesScreen() {
   const firms = options.data?.firms ?? [];
 
   useEffect(() => setPage(0), [firm]);
+
+  // Drops ?new=1 so the menu can open the form again.
+  const closeNew = () => {
+    setAdding(false);
+    if (wantsNew) router.replace("/admin/branches/");
+  };
 
   const header = (
     <PageHeader
@@ -66,8 +79,8 @@ export function BranchesScreen() {
         </div>
       )}
 
-      <FormSheet open={adding && !!options.data} title="Add branch" onClose={() => setAdding(false)}>
-        {options.data && <BranchForm options={options.data} defaultCompanyId={firm === ANY ? undefined : firm} onDone={() => setAdding(false)} />}
+      <FormSheet open={adding && !!options.data} title="Add branch" onClose={closeNew}>
+        {options.data && <BranchForm options={options.data} defaultCompanyId={firm === ANY ? undefined : firm} onDone={closeNew} />}
       </FormSheet>
       <FormSheet open={editing !== undefined && !!options.data} title="Edit branch" onClose={() => setEditingId(null)}>
         {options.data && editing && <BranchForm branch={editing} options={options.data} onDone={() => setEditingId(null)} />}

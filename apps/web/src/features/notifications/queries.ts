@@ -16,6 +16,9 @@ export const useNotifications = (unread: boolean, page: number) =>
     placeholderData: keepPreviousData,
   });
 
+/** How many I haven't read, for the bell in the top bar. Checked every minute. */
+export const useUnreadCount = () => useQuery({ queryKey: k.unread, queryFn: () => api.get("/api/v1/notifications/unread-count"), refetchInterval: 60_000 });
+
 /** Marking read changes the list, the unread filter and the count, so everything under "notifications" is refreshed (not the rules). */
 function useRefreshInbox() {
   const qc = useQueryClient();

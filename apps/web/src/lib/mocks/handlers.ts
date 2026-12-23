@@ -1294,6 +1294,9 @@ const mockSegments: Record<string, unknown>[] = [];
 const mockMemberships: { plans: Record<string, unknown>[]; members: Record<string, unknown>[] } = { plans: [], members: [] };
 const mockComplaints: Record<string, unknown>[] = [];
 const mockFollowUps: Record<string, unknown>[] = [];
+let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined };
+const mockRegisters: Record<string, Record<string, unknown>[]> = { "tax-sections": [], "tax-deductions": [], assets: [], loans: [] };
+const mockPlanning: { routes: Record<string, unknown>[]; trips: Record<string, unknown>[] } = { routes: [], trips: [] };
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -7656,6 +7659,27 @@ const HOME_LANDING: { permission: string | null; route: string }[] = [
   { permission: null, route: "/dashboard" },
 ];
 const homeHandlers = [
+  http.get(
+    `${API}/dashboard/home/overview`,
+    withAuth(({ user }) => {
+      if (mockSwitch("meno.mock.home", "error")) return problem(500, "HTTP_500", "Server error.");
+      const has = permissionsOf(user);
+      const empty = mockSwitch("meno.mock.home", "empty");
+      const amount = (v: string) => (empty ? "0.00" : v);
+      const kpis = [
+        { key: "SALES", value: amount("18450.00"), change: empty ? undefined : "12.5", code: "TODAY_SALES" },
+        { key: "PURCHASES", value: amount("9200.00"), change: empty ? undefined : "-3.0", code: "TODAY_PURCHASES" },
+        { key: "MARGIN_PCT", value: empty ? undefined : "21.4", change: empty ? undefined : "1.2", code: "GROSS_MARGIN" },
+        { key: "COLLECTED", value: amount("15300.00"), change: empty ? undefined : "8.0", code: "CASH_COLLECTION" },
+        { key: "RECEIVABLES", value: amount("62400.00"), code: "RECEIVABLES" },
+        { key: "PAYABLES", value: amount("84200.00"), code: "PAYABLES" },
+      ].filter((k) => HOME_WIDGETS.some((w) => w.code === k.code && has.includes(w.permission)));
+      const seesSales = kpis.some((k) => k.key === "SALES");
+      const days = seesSales ? Array.from({ length: 7 }, (_, i) => ({ date: new Date(Date.now() - (6 - i) * 86_400_000).toISOString().slice(0, 10), sales: amount(`${12000 + i * 900}.00`), purchases: amount(`${7000 + i * 400}.00`) })) : [];
+      const modes = seesSales && !empty ? [{ paymentMode: "UPI", total: "11070.00", sharePct: "60" }, { paymentMode: "Cash", total: "7380.00", sharePct: "40" }] : [];
+      return HttpResponse.json({ from: today(), to: today(), kpis, days, paymentModes: modes, paymentTotal: seesSales ? amount("18450.00") : undefined });
+    }),
+  ),
   http.get(
     `${API}/dashboard/home`,
     withAuth(({ user }) => {
@@ -16058,6 +16082,46 @@ export const builtHandlers = [
   http.get(`${API}/gst/gstr9/export`, () => new HttpResponse("Table", { headers: { "Content-Type": "text/csv" } })),
   http.get(`${API}/gst/gstr9`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", rows: [{ code: "4A", label: "Supplies to consumers", taxable: "1000.00", igst: "0.00", cgst: "25.00", sgst: "25.00", cess: "0.00" }], hsn: [] })),
   http.get(`${API}/compliance/schedule-x`, () => HttpResponse.json({ missing: 1, copies: [{ prescriptionId: "x1", rxNumber: "RX-9", rxDate: "2026-12-01", doctorName: "Dr Rao" }], receipts: [] })),
+  http.get(`${API}/payment-gateway`, () => HttpResponse.json(mockGateway)),
+  http.put(`${API}/payment-gateway`, async ({ request }) => {
+    const body = (await request.json()) as { keyId: string; enabled: boolean };
+    mockGateway = { connected: true, enabled: body.enabled, keyId: body.keyId };
+    return HttpResponse.json(mockGateway);
+  }),
+  http.post(`${API}/payment-gateway/test`, () => HttpResponse.json({ ...mockGateway, lastOkAt: "2026-12-23T10:00:00Z" })),
+  http.get(`${API}/compliance/controlled-stock/export`, () => new HttpResponse("Date", { headers: { "Content-Type": "text/csv" } })),
+  http.get(`${API}/compliance/controlled-stock`, () => HttpResponse.json({ schedules: ["H1", "X"], truncated: false, items: [{ date: "2026-12-05", branch: "Main", item: "Alpraz 0.5", schedule: "H1", batchNo: "B1", type: "PURCHASE", docNo: "PI-1", inward: "10", balance: "10" }] })),
+  ...["tax-sections", "tax-deductions", "assets", "loans"].flatMap((name) => [
+    http.get(`${API}/accounting/${name}`, withAuth(() => HttpResponse.json(mockRegisters[name]))),
+    http.post(`${API}/accounting/${name}`, withAuth(async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      const section = mockRegisters["tax-sections"]?.find((s) => s.id === body.sectionId);
+      const extra = name === "assets" ? { bookValue: body.cost, schedule: [{ fyYear: 2025, depreciation: "100.00", closing: "900.00", booked: false }] }
+        : name === "loans" ? { outstanding: body.principal, schedule: [{ number: 1, dueDate: body.loanDate, emi: "100.00", interest: "10.00", paid: false }] }
+        : name === "tax-deductions" ? { kind: section?.kind, code: section?.code, ledgerName: "Party", tax: "10.00" } : {};
+      mockRegisters[name]?.push({ ...body, ...extra });
+      return HttpResponse.json(mockRegisters[name]);
+    })),
+  ]),
+  http.post(`${API}/accounting/assets/:id/depreciation/:year`, withAuth(({ params }) => {
+    const asset = mockRegisters.assets?.find((a) => a.id === params.id);
+    (asset?.schedule as { booked: boolean }[] | undefined)?.forEach((y) => (y.booked = true));
+    return HttpResponse.json(mockRegisters.assets);
+  })),
+  http.post(`${API}/accounting/loans/:id/instalments/:number`, withAuth(({ params }) => {
+    const loan = mockRegisters.loans?.find((l) => l.id === params.id);
+    (loan?.schedule as { paid: boolean }[] | undefined)?.forEach((i) => (i.paid = true));
+    return HttpResponse.json(mockRegisters.loans);
+  })),
+  http.get(`${API}/reports/cash-forecast`, withAuth(() => HttpResponse.json({ asOn: "2026-12-23", weeks: [{ from: "2026-12-23", to: "2026-12-29", receipts: "1000.00", chequesIn: "0.00", payments: "400.00", chequesOut: "0.00", expenses: "100.00", net: "500.00", running: "500.00" }], notes: ["Overdue amounts are counted in the first week."] }))),
+  http.get(`${API}/wholesale-planning/routes`, withAuth(() => HttpResponse.json(mockPlanning.routes.length ? mockPlanning.routes : [{ id: "00000000-0000-4000-8000-000000000001", name: "North beat", days: [1], retailers: [] }]))),
+  http.get(`${API}/wholesale-planning/trips`, withAuth(() => HttpResponse.json({ trips: mockPlanning.trips, waiting: [{ id: "00000000-0000-4000-8000-000000000002", docNo: "DC/1", customerName: "City Medicals" }] }))),
+  http.post(`${API}/wholesale-planning/trips`, withAuth(async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    mockPlanning.trips.push({ ...body, routeName: "North beat", status: "PLANNED", challans: [{ id: "c", docNo: "DC/1", customerName: "City Medicals" }], pickList: [{ itemName: "Paracetamol 500", qty: "10" }] });
+    return HttpResponse.json({ trips: mockPlanning.trips, waiting: [] });
+  })),
+  http.get(`${API}/wholesale-planning/scheme-claims`, withAuth(() => HttpResponse.json({ given: [{ manufacturerId: "00000000-0000-4000-8000-000000000003", manufacturerName: "Acme Labs", freeQty: "5", value: "250.00" }], claims: [] }))),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

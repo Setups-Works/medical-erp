@@ -526,9 +526,19 @@ All tenant tables with RLS. `gst_filing_status` (company, period, return: filed 
 
 Also: `salesman` gains `unique (id, tenant_id)`; permissions `sales.target.view`, `sales.target.manage` (OWNER, BRANCH_MANAGER).
 
+`payment_gateway_connection` (V202612300600): one payment provider per business, secret sealed, last test result.
+
 ## Sub-stockists (WHS-18, `V202612300400`, owned by `sales`)
 
 - `sub_stockist(id, tenant_id, party_id unique per tenant, start_date, commission_percent 0..100 null, territory, notes, active, audit columns, version)`: one of the tenant's retailers who resells onwards. RLS.
 - `sub_stockist_sale(id, tenant_id, sub_stockist_id, doc_date, sold_to, reference, notes, total, status POSTED|CANCELLED, cancel_reason, cancelled_at, idempotency_key unique, audit columns, version)` + `sub_stockist_sale_line(id, tenant_id, sale_id, line_no, item_id, batch_no, qty, free_qty, rate, amount)`: the secondary sales they report. No stock of ours moves. RLS.
 - `sub_stockist_settlement(id, tenant_id, sub_stockist_id, period_from, period_to, secondary_value, commission_percent, commission_amount, claims_count, claims_credited, credit_note_no, credit_note_date, notes, status SETTLED|CANCELLED, cancel_reason, idempotency_key unique, audit columns, version)`: figures as settled; credit note required when there is commission. RLS.
 - What a sub-stockist holds is never stored: posted wholesale bills to them less their posted returns (both from `start_date`) less their posted secondary sales.
+
+## Finance registers (ACX-04, ACX-05, ACX-06)
+
+`tax_section`, `tax_deduction`, `fixed_asset`, `fixed_asset_depreciation`, `loan`, `loan_instalment` (V202612300900): tenant tables with RLS; each money entry posts a voucher.
+
+## Wholesale planning (WHS-11, WHS-12, WHS-14)
+
+`route_visit_day`, `delivery_trip`, `delivery_trip_challan`, `scheme_claim` (V202612301000): tenant tables with RLS.

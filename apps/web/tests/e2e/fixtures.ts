@@ -26,6 +26,8 @@ export async function signUpThroughForm(page: Page, owner = OWNER) {
   await page.getByRole("checkbox").check();
   await page.getByTestId("signup-submit").click();
   await expect(page).toHaveURL(/\/verify\/$/);
+  // The mock business has two branches: answer the branch picker so it does not cover the page under test.
+  await page.evaluate(() => localStorage.setItem("meno.activeBranch", "all"));
 }
 
 export async function signIn(page: Page, identifier: string, password = OWNER.password) {
@@ -35,7 +37,7 @@ export async function signIn(page: Page, identifier: string, password = OWNER.pa
   await page.getByTestId("login-password").press("Enter");
 }
 
-/** Sign out from the app shell's user menu (top bar). `everywhere` = "Sign out of all devices". */
+/** Sign out from the app shell's user menu (sidebar foot; top bar on a phone). `everywhere` = "Sign out of all devices". */
 export async function signOut(page: Page, everywhere = false) {
   await page.getByTestId("user-menu").click();
   await page.getByTestId(everywhere ? "sign-out-all" : "sign-out").click();

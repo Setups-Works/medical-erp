@@ -1,5 +1,6 @@
 "use client";
 
+import { setActiveBranch } from "@/stores/activeBranch";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AcceptInvitationRequest, SignupRequest } from "@meno/api-client";
 import { signChallenge } from "@/features/platform/webauthn";
@@ -53,6 +54,8 @@ export function useLogout() {
     onSettled: () => {
       sessionStore.set(null);
       qc.clear();
+      // The next sign-in asks which branch again.
+      setActiveBranch(undefined);
     },
   });
 }
@@ -65,6 +68,8 @@ export function useLogoutAll() {
     onSettled: () => {
       sessionStore.set(null);
       qc.clear();
+      // The next sign-in asks which branch again.
+      setActiveBranch(undefined);
     },
   });
 }

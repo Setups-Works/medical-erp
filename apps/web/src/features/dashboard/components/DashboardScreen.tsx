@@ -1,42 +1,66 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { Badge, Button, Callout, Card, Icon, PageHeader, Progress, Skeleton, formatDate, formatMoney } from "@meno/ui";
-import { buildMenu, canOpen } from "@/config/nav";
-import { landingPath } from "@/features/auth/utils";
-import { useChecklist } from "@/features/onboarding/queries";
-import { progress, todayIso } from "@/features/onboarding/utils";
+import { useEffect, useState } from "react";
+import type { HomeWidget } from "@meno/api-client";
+import { Button, Callout, Kbd, PageHeader, Segmented, formatDayLong, formatMoney } from "@meno/ui";
+import { locate } from "@/config/nav";
+import { useActiveBranch } from "@/features/branches/useActiveBranch";
+import { EXPIRY_PERMISSION, LOWSTOCK_VIEW } from "@/features/inventory/utils";
+import { todayIso } from "@/features/onboarding/utils";
+import { SALES_INVOICE_PERMISSION } from "@/features/sales/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSessionUser } from "@/lib/session";
-import { groupWidgets, insightText, redirectTarget, widgetValue } from "../home";
-import { useHomeDashboard } from "../queries";
+import { arrangeWidgets, redirectTarget, widgetValue } from "../home";
+import { PERIODS } from "../overview";
+import { useHomeDashboard, useHomeOverview } from "../queries";
+import { DashCard } from "./DashCard";
+import { DashboardSkeleton } from "./DashboardSkeleton";
 import { KpiGrid } from "./KpiGrid";
 import { KpiTile } from "./KpiTile";
-
-const ONBOARDING_VIEW = "tenancy.onboarding.view";
+import { MeterRow } from "./MeterRow";
+import { BranchesCard } from "./home/BranchesCard";
+import { ComplianceCard } from "./home/ComplianceCard";
+import { DailySalesCard } from "./home/DailySalesCard";
+import { InsightsCard } from "./home/InsightsCard";
+import { LowStockCard } from "./home/LowStockCard";
+import { NearExpiryCard } from "./home/NearExpiryCard";
+import { OverviewStrip } from "./home/OverviewStrip";
+import { PeriodModesCard } from "./home/PeriodModesCard";
+import { PendingApprovalsCard } from "./home/PendingApprovalsCard";
+import { RecentBillsCard } from "./home/RecentBillsCard";
+import { SetupCard } from "./home/SetupCard";
 
 const LANDED_KEY = "meno.landed";
+const POS = locate("/sales/pos");
+
+const greeting = () => {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+};
 
 /**
  * Home dashboard (/dashboard): RPT-01 the owner's day, DSH-08 the widget library, DSH-01 role-based landing and ANX-05
- * highlights. Everything comes from GET /api/v1/dashboard/home: the API sends only the widgets this person's permissions
- * allow and the route they land on (configuration, not code). The first time per sign-in, a person whose landing is
- * elsewhere (the counter, the stock or finance dashboard) is moved there; the menu's Dashboard item still comes here.
+ * highlights, laid out like docs/design/mockups/dashboard-demo.html. The period strip, the daily chart and the payment modes
+ * come from GET /api/v1/dashboard/home/overview for the chosen period and branch; the rest from GET /api/v1/dashboard/home: the
+ * API sends only the widgets this person's permissions allow and the route they land on (configuration, not code). Each
+ * card below reads its own endpoint and shows only with its permission. The first time per sign-in, a person whose landing
+ * is elsewhere (the counter, the stock or finance dashboard) is moved there; the menu's Dashboard item still comes here.
  */
 export function DashboardScreen() {
   const user = useSessionUser();
-  const permissions = usePermissions();
+  const { has } = usePermissions();
   const router = useRouter();
   const home = useHomeDashboard();
+  const { items: branches, branch } = useActiveBranch();
+  const [period, setPeriod] = useState<string>("TODAY");
+  const overview = useHomeOverview(branch?.id, period);
+  const shown = PERIODS.find((p) => p.value === period) ?? PERIODS[0];
+  const kpis = overview.data?.kpis ?? [];
+  const days = overview.data?.days ?? [];
   const firstName = user?.fullName?.split(" ")[0];
-  const ready = useMemo(
-    () => buildMenu(null, permissions.has).flatMap((g) => g.sections.flatMap((s) => s.items)).filter((i) => i.route !== "/dashboard" && canOpen(i, permissions.has)),
-    [permissions],
-  );
   const landing = home.data?.landing;
   useEffect(() => {
     if (!landing) return;
@@ -45,128 +69,109 @@ export function DashboardScreen() {
     if (target) router.replace(target);
   }, [landing, router]);
 
-  const groups = groupWidgets(home.data?.widgets ?? []);
-  const insights = home.data?.insights ?? [];
+  // The Branches card shows branch performance, so its list widget is left out for people who get that card.
+  const { headline, more, lists } = arrangeWidgets((home.data?.widgets ?? []).filter((w) => !(w.code === "BRANCH_PERFORMANCE" && has("reporting.branch.view"))));
+  const place = branch?.name ?? (branches.length > 1 ? "All branches" : branches[0]?.name);
 
   return (
     <div data-testid="dashboard">
-      <PageHeader eyebrow={formatDate(todayIso())} title={firstName ? `Hello, ${firstName}` : "Hello"} description="Your pharmacy at a glance." />
+      <PageHeader
+        eyebrow={[formatDayLong(todayIso()), place].filter(Boolean).join(" · ")}
+        title={firstName ? `${greeting()}, ${firstName}` : greeting()}
+        actions={
+          <>
+            {has("purchase.invoice.create") && (
+              <Link href="/purchase/invoices/new/" className="inline-flex h-[34px] items-center rounded-ctl bg-raised px-3.5 text-[13px] font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-hover hover:text-ink">
+                New purchase
+              </Link>
+            )}
+            {POS?.permission && has(POS.permission) && (
+              <Link href="/sales/pos/" className="inline-flex h-[34px] items-center gap-1.5 rounded-ctl bg-accent px-3.5 text-[13px] font-medium text-paper hover:opacity-90">
+                New bill
+                {POS.shortcut && <Kbd className="hidden text-paper opacity-80 shadow-none lg:inline-flex">{POS.shortcut}</Kbd>}
+              </Link>
+            )}
+          </>
+        }
+      />
       {home.isError && (
-        <Callout tone="critical" className="mb-3" action={<Button variant="outline" size="sm" onClick={() => void home.refetch()}>Try again</Button>}>
+        <Callout tone="critical" className="mb-4" action={<Button variant="outline" size="sm" onClick={() => void home.refetch()}>Try again</Button>}>
           {problemMessage(home.error, "Couldn’t load the dashboard.")}
         </Callout>
       )}
-      {insights.length > 0 && (
-        <Card className="mb-3 flex flex-col gap-2" data-testid="dashboard-insights">
-          <h2 className="text-[15px] font-medium text-ink">Worth a look</h2>
-          <ul className="flex flex-col gap-1.5">
-            {insights.map((i, n) => (
-              <li key={`${i.code}-${n}`} className="flex items-start gap-2 text-[13.5px] text-ink-2" data-testid={`insight-${i.code}`}>
-                <Badge tint={i.tone === "GOOD" ? "green" : i.tone === "WARN" ? "amber" : "slate"}>{i.tone === "GOOD" ? "Good" : i.tone === "WARN" ? "Watch" : "Note"}</Badge>
-                <Link href={`${i.route}/`} className="min-w-0 flex-1 underline-offset-2 hover:underline">
-                  {insightText(i)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
       {home.isPending && (
-        <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true" aria-label="Loading">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-[92px] rounded-card" />
-          ))}
+        <div className="mb-4" aria-busy="true" aria-label="Loading">
+          <DashboardSkeleton tiles={6} />
         </div>
       )}
-      {groups.map(({ group, widgets }) => (
-        <section key={group} className="mb-4" aria-labelledby={`group-${group}`} data-testid={`group-${group}`}>
-          <h2 id={`group-${group}`} className="mb-2 text-[13px] font-medium text-ink-3">{group}</h2>
-          <KpiGrid>
-            {widgets.map((w) =>
-              w.kind === "LIST" ? (
-                <Card key={w.code} className="flex h-full flex-col gap-2" data-testid={`tile-${w.code}`}>
-                  <Link href={`${w.route}/`} className="text-[13px] font-medium text-ink-3 hover:text-ink">{w.label}</Link>
-                  {(w.rows ?? []).length ? (
-                    <ol className="flex flex-col gap-1 text-[13.5px]">
-                      {(w.rows ?? []).map((r) => (
-                        <li key={r.label} className="flex justify-between gap-2">
-                          <span className="min-w-0 truncate text-ink-2">{r.label}</span>
-                          <span className="font-mono tabular-nums text-ink">{w.code === "BRANCH_PERFORMANCE" ? formatMoney(r.value) : r.value}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="text-[13.5px] text-ink-3">Nothing yet.</p>
-                  )}
-                </Card>
-              ) : (
-                <WidgetTile key={w.code} code={w.code ?? ""} title={w.label ?? ""} value={widgetValue(w)} reason={w.reason} route={w.route} />
-              ),
-            )}
-          </KpiGrid>
-        </section>
-      ))}
-      <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {permissions.has(ONBOARDING_VIEW) && <SetupCard />}
-        <Card className="flex flex-col gap-3">
-          <h2 className="text-[15px] font-medium text-ink">Open now</h2>
-          {permissions.isPending ? (
-            <Skeleton className="h-16" />
-          ) : ready.length ? (
-            <ul className="flex flex-col gap-1" data-testid="dashboard-ready">
-              {ready.map((i) => (
-                <li key={i.route}>
-                  <Link href={`${i.route}/`} className="flex h-9 items-center gap-2 rounded-ctl px-2 text-[13.5px] text-ink-2 hover:bg-hover hover:text-ink">
-                    <span className="flex-1">{i.label}</span>
-                    <span className="text-[12px] text-ink-4">{i.group}</span>
-                    <Icon name="arrow-right" className="text-ink-4" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-[13.5px] text-ink-3">Nothing else is open to you yet. Your owner can give you access from Users & Roles.</p>
-          )}
-        </Card>
+      <div className="mb-4">
+        <Segmented aria-label="Period" value={period} onValueChange={setPeriod} options={PERIODS.map((p) => ({ value: p.value, label: p.label }))} />
       </div>
+      {overview.isError && !home.isError && (
+        <Callout tone="critical" className="mb-4" action={<Button variant="outline" size="sm" onClick={() => void overview.refetch()}>Try again</Button>}>
+          {problemMessage(overview.error, "Couldn’t load the figures.")}
+        </Callout>
+      )}
+      {kpis.length > 0 ? (
+        <div className="mb-4" aria-busy={overview.isPlaceholderData}>
+          <OverviewStrip kpis={kpis} versus={shown.versus} label={shown.label} />
+        </div>
+      ) : (
+        // Someone with none of the period figures (a stock keeper, a counter operator) gets their own at the top.
+        headline.length > 0 &&
+        !overview.isPending && (
+          <div className="mb-4">
+            <Strip widgets={headline} label="Today" testId="home-headline" />
+          </div>
+        )
+      )}
+      <div className="grid gap-4 lg:grid-cols-12">
+        {days.length > 0 && <DailySalesCard days={days} className="lg:col-span-8" />}
+        {overview.data?.paymentTotal != null && <PeriodModesCard modes={overview.data.paymentModes ?? []} total={overview.data.paymentTotal} note={shown.label.toLowerCase()} className="lg:col-span-4" />}
+        {has(EXPIRY_PERMISSION) && <NearExpiryCard className="lg:col-span-6" />}
+        {has(LOWSTOCK_VIEW) && <LowStockCard className="lg:col-span-6" />}
+        {has(SALES_INVOICE_PERMISSION) && <RecentBillsCard className="lg:col-span-8" />}
+        {has("reporting.branch.view") && <BranchesCard className="lg:col-span-4" />}
+        {has("approval.request.view") && <PendingApprovalsCard className="lg:col-span-6" />}
+        {has("compliance.licence.view") && <ComplianceCard className="lg:col-span-6" />}
+        {lists.map((w) => (
+          <DashCard key={w.code} title={w.label ?? ""} href={`${w.route}/`} linkLabel="View all" className="lg:col-span-6" data-testid={`tile-${w.code}`}>
+            {(w.rows ?? []).length ? (
+              <ol>
+                {(w.rows ?? []).map((r) => (
+                  <MeterRow key={r.label} label={r.label} value={w.code === "BRANCH_PERFORMANCE" ? formatMoney(r.value) : r.value} />
+                ))}
+              </ol>
+            ) : (
+              <p className="text-[13.5px] text-ink-3">Nothing yet.</p>
+            )}
+          </DashCard>
+        ))}
+        <InsightsCard insights={home.data?.insights ?? []} className="lg:col-span-6" />
+      </div>
+      {more.length > 0 && (
+        <div className="mt-4">
+          <Strip widgets={more} label="More figures" testId="home-more" className="sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]" />
+        </div>
+      )}
+      {has("tenancy.onboarding.view") && (
+        <div className="mt-4">
+          <SetupCard />
+        </div>
+      )}
     </div>
   );
 }
 
-/** A widget tile that links to the screen that explains the figure. */
-function WidgetTile({ code, title, value, reason, route }: { code: string; title: string; value: string | null; reason?: string | null; route?: string }) {
-  const tile = <KpiTile id={code} title={title} value={value} reason={reason} />;
-  return route ? (
-    <Link href={`${route}/`} className="block h-full rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      {tile}
-    </Link>
-  ) : (
-    tile
-  );
-}
-
-/** Set-up progress until go-live. Hidden once live, and for people who can't see onboarding. */
-function SetupCard() {
-  const checklist = useChecklist();
-  if (checklist.isPending) return <Skeleton className="h-[148px] rounded-card" />;
-  if (checklist.isError || !checklist.data || checklist.data.live) return null;
-  const { done, total } = progress(checklist.data);
+/** One strip of figures; each opens the screen that explains it. */
+function Strip({ widgets, label, testId, className }: { widgets: HomeWidget[]; label: string; testId: string; className?: string }) {
   return (
-    <Card className="flex flex-col gap-3" data-testid="dashboard-setup">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-medium text-ink">Finish setting up</h2>
-        <span className="font-mono text-[12.5px] text-ink-3 tabular-nums">
-          {done}/{total}
-        </span>
-      </div>
-      <Progress value={done} max={Math.max(total, 1)} label="Required set-up steps done" />
-      <p className="text-[13.5px] text-ink-3">Billing opens after go-live. Pick up where you left off.</p>
-      <div>
-        <Link href={landingPath(checklist.data)} className="inline-flex h-8 items-center gap-1.5 rounded-ctl bg-ink px-3 text-[13px] font-medium text-paper hover:opacity-90">
-          Continue set-up
-          <Icon name="arrow-right" />
-        </Link>
-      </div>
-    </Card>
+    <section aria-label={label} data-testid={testId}>
+      <KpiGrid className={className}>
+        {widgets.map((w) => (
+          <KpiTile key={w.code} id={w.code ?? ""} title={w.label ?? ""} value={widgetValue(w)} reason={w.reason} href={w.route ? `${w.route}/` : undefined} />
+        ))}
+      </KpiGrid>
+    </section>
   );
 }

@@ -51,6 +51,10 @@ export const keys = {
   invoiceShare: ["crm", "invoice-share"] as const,
   gstReturns: (kind: string, period: string, companyId: string) => ["gst", "returns", kind, period, companyId] as const,
   scheduleX: ["compliance", "schedule-x"] as const,
+  paymentGateway: ["integrations", "payment-gateway"] as const,
+  controlledStock: (from: string, to: string, schedule: string) => ["compliance", "controlled-stock", from, to, schedule] as const,
+  financeRegisters: (name?: string) => (name ? (["finance-registers", name] as const) : (["finance-registers"] as const)),
+  wholesalePlanning: (name?: string) => (name ? (["wholesale-planning", name] as const) : (["wholesale-planning"] as const)),
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,
@@ -482,6 +486,7 @@ export const keys = {
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,
   homeDashboard: ["home-dashboard"] as const,
+  homeOverview: (branchId: string, period: string) => ["home-overview", branchId, period] as const,
   partyRegistrations: {
     all: ["party-registrations"] as const,
     options: ["party-registrations", "options"] as const,

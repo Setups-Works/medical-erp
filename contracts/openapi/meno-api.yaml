@@ -75,6 +75,8 @@ tags:
   name: Racks
 - description: Scans of a supplier's or customer's licences.
   name: Party licences
+- description: "TDS and TCS sections, fixed assets and loans."
+  name: Finance registers
 - description: "Prepare the data of an e-way bill for a posted invoice above the limit,\
     \ export the portal's bulk-upload file and record the number the portal gave.\
     \ MENO never generates or cancels a bill on the portal. Every change sends If-Match\
@@ -552,6 +554,8 @@ tags:
     \ and interest debit notes on overdue invoices. Both are off until their setting\
     \ is on; a posted document is only reversed."
   name: Party adjustments
+- description: Expected receipts and payments by week.
+  name: Cash-flow forecast
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
 - description: "Net sales, profit and growth by group."
@@ -810,6 +814,69 @@ paths:
       summary: What the accountant looked at
       tags:
       - Accountant access
+  /api/v1/accounting/assets:
+    get:
+      operationId: listFixedAssets
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FixedAsset"
+          description: OK
+      summary: Fixed assets with their depreciation schedules
+      tags:
+      - Finance registers
+    post:
+      operationId: addFixedAsset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FixedAssetRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FixedAsset"
+          description: OK
+      summary: Add an asset and post its purchase
+      tags:
+      - Finance registers
+  /api/v1/accounting/assets/{id}/depreciation/{fyYear}:
+    post:
+      operationId: bookDepreciation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: fyYear
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FixedAsset"
+          description: OK
+      summary: Book one financial year's depreciation
+      tags:
+      - Finance registers
   /api/v1/accounting/bank-book:
     get:
       description: Needs accounting.books.view. Ledgers under the Bank accounts group.
@@ -1795,6 +1862,69 @@ paths:
       summary: Set or clear a ledger's opening balance
       tags:
       - Books
+  /api/v1/accounting/loans:
+    get:
+      operationId: listLoans
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Loan"
+          description: OK
+      summary: Loans with their instalment schedules
+      tags:
+      - Finance registers
+    post:
+      operationId: addLoan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoanRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Loan"
+          description: OK
+      summary: Add a loan and post the money received
+      tags:
+      - Finance registers
+  /api/v1/accounting/loans/{id}/instalments/{number}:
+    post:
+      operationId: payLoanInstalment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: number
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Loan"
+          description: OK
+      summary: Pay the next instalment
+      tags:
+      - Finance registers
   /api/v1/accounting/opening-balance-check:
     get:
       description: "Adds the opening balances of suppliers, customers and retailers\
@@ -2092,6 +2222,76 @@ paths:
       summary: Remove a coming rule of your own
       tags:
       - Posting rules
+  /api/v1/accounting/tax-deductions:
+    get:
+      operationId: listTaxDeductions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxDeduction"
+          description: OK
+      summary: Latest TDS and TCS deductions
+      tags:
+      - Finance registers
+    post:
+      operationId: addTaxDeduction
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxDeductionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxDeduction"
+          description: OK
+      summary: Work out and post a deduction
+      tags:
+      - Finance registers
+  /api/v1/accounting/tax-sections:
+    get:
+      operationId: listTaxSections
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxSection"
+          description: OK
+      summary: TDS and TCS sections
+      tags:
+      - Finance registers
+    post:
+      operationId: addTaxSection
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxSectionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxSection"
+          description: OK
+      summary: Add a section and its rate from a date
+      tags:
+      - Finance registers
   /api/v1/accounting/trial-balance:
     get:
       operationId: trialBalance
@@ -3464,6 +3664,10 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - TAX_SECTION
+          - TAX_DEDUCTION
+          - FIXED_ASSET
+          - LOAN
           - SCHEDULE_X_COPY
           - GST_RETURN
           - CUSTOMER_OCCASION
@@ -3778,6 +3982,10 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - TAX_SECTION
+          - TAX_DEDUCTION
+          - FIXED_ASSET
+          - LOAN
           - SCHEDULE_X_COPY
           - GST_RETURN
           - CUSTOMER_OCCASION
@@ -8091,6 +8299,67 @@ paths:
       summary: End a ceiling price
       tags:
       - Ceiling prices
+  /api/v1/compliance/controlled-stock:
+    get:
+      operationId: getControlledStock
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlledStock"
+          description: OK
+      tags:
+      - Statutory registers
+  /api/v1/compliance/controlled-stock/export:
+    get:
+      operationId: exportControlledStock
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: OK
+      tags:
+      - Statutory registers
   /api/v1/compliance/prescription-gate/check:
     post:
       description: "A medicine needs a prescription when its own prescription flag\
@@ -11854,6 +12123,55 @@ paths:
           description: Not signed in
       summary: "Home dashboard: the widgets this person may see, where they land and\
         \ plain-language highlights"
+      tags:
+      - Home dashboard
+  /api/v1/dashboard/home/overview:
+    get:
+      description: "period is TODAY (default), YESTERDAY, DAYS_7, DAYS_30 or FY. No\
+        \ branchId is every branch. Each figure needs the permission of the matching\
+        \ widget and is left out without it. Receivables and payables are business-wide\
+        \ balances as of now. Money is 2 dp decimal text."
+      operationId: overview_3
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: period
+        required: false
+        schema:
+          type: string
+          default: TODAY
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeOverview"
+          description: The overview
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeOverview"
+          description: Unknown period (REPORTING_PERIOD_INVALID)
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeOverview"
+          description: Not signed in
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeOverview"
+          description: Not a branch this person may use (REPORTING_BRANCH_NOT_FOUND)
+      summary: "Home overview for one period and branch: headline figures, the last\
+        \ 7 days and payment modes"
       tags:
       - Home dashboard
   /api/v1/dashboard/inventory:
@@ -22917,6 +23235,47 @@ paths:
       summary: Remove a link
       tags:
       - Party role links
+  /api/v1/payment-gateway:
+    get:
+      operationId: getPaymentGateway
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentGateway"
+          description: OK
+      tags:
+      - Integrations
+    put:
+      operationId: connectPaymentGateway
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentGatewayRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentGateway"
+          description: OK
+      tags:
+      - Integrations
+  /api/v1/payment-gateway/test:
+    post:
+      operationId: testPaymentGateway
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentGateway"
+          description: OK
+      tags:
+      - Integrations
   /api/v1/period-locks:
     get:
       description: "Needs tenancy.periodlock.view. companyId and status (LOCKED, UNLOCKED,\
@@ -31769,6 +32128,28 @@ paths:
           description: OK
       tags:
       - Analytics reports
+  /api/v1/reports/cash-forecast:
+    get:
+      description: Needs accounting.books.view.
+      operationId: getCashForecast
+      parameters:
+      - in: query
+        name: weeks
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 8
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashForecast"
+          description: OK
+      summary: Cash-flow forecast
+      tags:
+      - Cash-flow forecast
   /api/v1/reports/commissions:
     get:
       operationId: getCommissionReport
@@ -46971,6 +47352,216 @@ paths:
       summary: "Change a template's category, status or refusal reason"
       tags:
       - WhatsApp usage
+  /api/v1/wholesale-planning/routes:
+    get:
+      operationId: listRoutePlans
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutePlan"
+          description: Success
+      summary: Routes
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/routes/{id}/days:
+    put:
+      operationId: setRouteDays
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RouteDaysRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutePlan"
+          description: Success
+      summary: Visit days
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/routes/{id}/retailers/{customerId}:
+    put:
+      operationId: addRouteRetailer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutePlan"
+          description: Success
+      summary: Add retailer
+      tags:
+      - Wholesale planning
+    delete:
+      operationId: removeRouteRetailer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutePlan"
+          description: Success
+      summary: Remove retailer
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/scheme-claims:
+    get:
+      operationId: getSchemeClaims
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeClaimPage"
+          description: Success
+      summary: Claims
+      tags:
+      - Wholesale planning
+    post:
+      operationId: addSchemeClaim
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemeClaimRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeClaimPage"
+          description: Success
+      summary: Record claim
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/scheme-claims/{id}/settle:
+    post:
+      operationId: settleSchemeClaim
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemeSettleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeClaimPage"
+          description: Success
+      summary: Settle claim
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/trips:
+    get:
+      operationId: getDeliveryPlan
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryPlan"
+          description: Success
+      summary: Plan
+      tags:
+      - Wholesale planning
+    post:
+      operationId: addDeliveryTrip
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTripRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryPlan"
+          description: Success
+      summary: Plan trip
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/trips/{id}/cancel:
+    post:
+      operationId: cancelDeliveryTrip
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryPlan"
+          description: Success
+      summary: Cancel trip
+      tags:
+      - Wholesale planning
   /api/v1/wholesale/invoices/options:
     get:
       operationId: wholesaleInvoiceOptions
@@ -50451,6 +51042,43 @@ components:
       - id
       - moneyId
       - type
+    CashForecast:
+      type: object
+      properties:
+        asOn:
+          type: string
+          format: date
+        notes:
+          type: array
+          items:
+            type: string
+        weeks:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashForecastWeek"
+    CashForecastWeek:
+      type: object
+      properties:
+        chequesIn:
+          type: string
+        chequesOut:
+          type: string
+        expenses:
+          type: string
+        from:
+          type: string
+          format: date
+        net:
+          type: string
+        payments:
+          type: string
+        receipts:
+          type: string
+        running:
+          type: string
+        to:
+          type: string
+          format: date
     CashShiftBranch:
       type: object
       properties:
@@ -53038,6 +53666,49 @@ components:
           minLength: 0
       required:
       - status
+    ControlledStock:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ControlledStockRow"
+        schedules:
+          type: array
+          items:
+            type: string
+        to:
+          type: string
+          format: date
+        truncated:
+          type: boolean
+    ControlledStockRow:
+      type: object
+      properties:
+        balance:
+          type: number
+        batchNo:
+          type: string
+        branch:
+          type: string
+        date:
+          type: string
+          format: date
+        docNo:
+          type: string
+        inward:
+          type: number
+        item:
+          type: string
+        outward:
+          type: number
+        schedule:
+          type: string
+        type:
+          type: string
     ConversionUnit:
       type: object
       properties:
@@ -56407,6 +57078,17 @@ components:
       - branchId
       - customerName
       - phone
+    DeliveryPlan:
+      type: object
+      properties:
+        trips:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryTrip"
+        waiting:
+          type: array
+          items:
+            $ref: "#/components/schemas/TripChallan"
     DeliveryRider:
       type: object
       properties:
@@ -56466,6 +57148,65 @@ components:
           minLength: 1
       required:
       - status
+    DeliveryTrip:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        routeName:
+          type: string
+        vehicleNo:
+          type: string
+        driver:
+          type: string
+        status:
+          type: string
+        challans:
+          type: array
+          items:
+            $ref: "#/components/schemas/TripChallan"
+        pickList:
+          type: array
+          items:
+            $ref: "#/components/schemas/TripPickLine"
+    DeliveryTripRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        routeId:
+          type: string
+          format: uuid
+        vehicleNo:
+          type: string
+        driver:
+          type: string
+        challanIds:
+          type: array
+          items:
+            type: string
+    DepreciationYear:
+      type: object
+      properties:
+        booked:
+          type: boolean
+        closing:
+          type: string
+        depreciation:
+          type: string
+        fyYear:
+          type: integer
+          format: int32
+        opening:
+          type: string
     DesktopRelease:
       type: object
       properties:
@@ -59366,6 +60107,56 @@ components:
         version:
           type: integer
           format: int64
+    FixedAsset:
+      type: object
+      properties:
+        assetClass:
+          type: string
+        bookValue:
+          type: string
+        cost:
+          type: string
+        id:
+          type: string
+          format: uuid
+        method:
+          type: string
+        name:
+          type: string
+        purchaseDate:
+          type: string
+          format: date
+        ratePct:
+          type: string
+        salvage:
+          type: string
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/DepreciationYear"
+    FixedAssetRequest:
+      type: object
+      properties:
+        assetClass:
+          type: string
+        cost:
+          type: string
+        id:
+          type: string
+          format: uuid
+        method:
+          type: string
+        name:
+          type: string
+        paidFrom:
+          type: string
+        purchaseDate:
+          type: string
+          format: date
+        ratePct:
+          type: string
+        salvage:
+          type: string
     FlagList:
       type: object
       properties:
@@ -61403,6 +62194,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HomeWidget"
+    HomeDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        purchases:
+          type: string
+        sales:
+          type: string
     HomeInsight:
       type: object
       properties:
@@ -61415,6 +62216,47 @@ components:
         route:
           type: string
         tone:
+          type: string
+    HomeKpi:
+      type: object
+      properties:
+        change:
+          type: string
+        key:
+          type: string
+        value:
+          type: string
+    HomeOverview:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeDay"
+        from:
+          type: string
+          format: date
+        kpis:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeKpi"
+        paymentModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomePaymentMode"
+        paymentTotal:
+          type: string
+        to:
+          type: string
+          format: date
+    HomePaymentMode:
+      type: object
+      properties:
+        paymentMode:
+          type: string
+        sharePct:
+          type: string
+        total:
           type: string
     HomeWidget:
       type: object
@@ -64391,6 +65233,73 @@ components:
           type: string
         qtyChange:
           type: string
+    Loan:
+      type: object
+      properties:
+        annualRatePct:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lender:
+          type: string
+        loanDate:
+          type: string
+          format: date
+        months:
+          type: integer
+          format: int32
+        outstanding:
+          type: string
+        principal:
+          type: string
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/LoanInstalment"
+        secured:
+          type: boolean
+    LoanInstalment:
+      type: object
+      properties:
+        balance:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        emi:
+          type: string
+        interest:
+          type: string
+        number:
+          type: integer
+          format: int32
+        paid:
+          type: boolean
+        principal:
+          type: string
+    LoanRequest:
+      type: object
+      properties:
+        account:
+          type: string
+        annualRatePct:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lender:
+          type: string
+        loanDate:
+          type: string
+          format: date
+        months:
+          type: integer
+          format: int32
+        principal:
+          type: string
+        secured:
+          type: boolean
     LocationLine:
       type: object
       properties:
@@ -68286,6 +69195,36 @@ components:
         trendDays:
           type: integer
           format: int32
+    PaymentGateway:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        enabled:
+          type: boolean
+        keyId:
+          type: string
+        lastError:
+          type: string
+        lastOkAt:
+          type: string
+          format: date-time
+    PaymentGatewayRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        keyId:
+          type: string
+          minLength: 1
+          pattern: "rzp_(test|live)_[A-Za-z0-9]{6,40}"
+        keySecret:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - keyId
+      - keySecret
     PendingBankChange:
       type: object
       properties:
@@ -75335,6 +76274,37 @@ components:
           type: string
         label:
           type: string
+    RouteDaysRequest:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            type: integer
+    RoutePlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        days:
+          type: array
+          items:
+            type: integer
+        retailers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RouteRetailer"
+    RouteRetailer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     RowError:
       type: object
       properties:
@@ -77543,6 +78513,64 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScheduleXReceipt"
+    SchemeClaim:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        claimed:
+          type: string
+        received:
+          type: string
+        difference:
+          type: string
+        reference:
+          type: string
+        status:
+          type: string
+    SchemeClaimPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        given:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchemeGiven"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchemeClaim"
+    SchemeClaimRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        claimed:
+          type: string
     SchemeEvaluateLine:
       type: object
       properties:
@@ -77615,6 +78643,18 @@ components:
           type: string
         spend:
           type: string
+    SchemeGiven:
+      type: object
+      properties:
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        freeQty:
+          type: string
+        value:
+          type: string
     SchemeLineResult:
       type: object
       properties:
@@ -77632,6 +78672,13 @@ components:
         schemeName:
           type: string
         schemePct:
+          type: string
+    SchemeSettleRequest:
+      type: object
+      properties:
+        received:
+          type: string
+        reference:
           type: string
     SchemeValueResult:
       type: object
@@ -82533,6 +83580,42 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SupportTicket"
+    TaxDeduction:
+      type: object
+      properties:
+        amount:
+          type: string
+        code:
+          type: string
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        ledgerName:
+          type: string
+        tax:
+          type: string
+    TaxDeductionRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        ledgerId:
+          type: string
+          format: uuid
+        sectionId:
+          type: string
+          format: uuid
     TaxRate:
       type: object
       properties:
@@ -82597,6 +83680,44 @@ components:
         totalPages:
           type: integer
           format: int32
+    TaxSection:
+      type: object
+      properties:
+        code:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        ratePct:
+          type: string
+        threshold:
+          type: string
+    TaxSectionRequest:
+      type: object
+      properties:
+        code:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        ratePct:
+          type: string
+        threshold:
+          type: string
     TeamInvitation:
       type: object
       properties:
@@ -83605,6 +84726,23 @@ components:
         kind:
           type: string
         name:
+          type: string
+    TripChallan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        customerName:
+          type: string
+    TripPickLine:
+      type: object
+      properties:
+        itemName:
+          type: string
+        qty:
           type: string
     TrustAnswer:
       type: object

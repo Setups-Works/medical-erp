@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Badge, Callout, Card, DataTable, DatePicker, Field, PageHeader, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
 import type { TrialRow } from "@meno/api-client";
 import { problemMessage } from "@/lib/problem";
+import { StatementActions } from "@/features/finalAccounts/components/StatementActions";
 import { useTrialBalance } from "../booksQueries";
 import { BooksGate } from "./BooksGate";
 
@@ -29,6 +30,7 @@ export function TrialBalanceScreen() {
           </Field>
           {d && <Badge tint={d.balanced ? "green" : "red"}><span data-testid="trial-state">{d.balanced ? "Balanced" : "Does not balance"}</span></Badge>}
         </Card>
+        <StatementActions name="trial-balance.csv" rows={d && [["Code", "Ledger", "Kind", "Debit", "Credit"], ...(d.rows ?? []).map((r) => [r.code ?? "", r.name ?? "", r.kind ?? "", r.debit ?? "", r.credit ?? ""])]} />
         {trial.isError && <Callout tone="critical">{problemMessage(trial.error, "Couldn't load the trial balance.")}</Callout>}
         <DataTable label="Trial balance" rows={d?.rows ?? []} getKey={(r) => r.id ?? ""} columns={columns} loading={trial.isPending} emptyTitle="Nothing is posted on or before this day." data-testid="trial-table" />
         {d && d.rows && d.rows.length > 0 && (

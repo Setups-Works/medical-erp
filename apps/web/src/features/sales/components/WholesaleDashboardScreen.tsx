@@ -70,7 +70,7 @@ export function WholesaleDashboardScreen() {
   const orderStatuses = data.orderStatuses ?? [];
   const dispatchStages = data.dispatchStages ?? [];
   return (
-    <div className="flex flex-col gap-6" data-testid="wholesale-dashboard">
+    <div className="flex flex-col gap-4" data-testid="wholesale-dashboard">
       {header}
       <Callout tone="info">Sales are from saved wholesale bills, before returns. Receivables are what customers owe after receipts and credit notes. Dispatch shows &ldquo;not available&rdquo; until the Challans and Dispatch pages are built.</Callout>
       <KpiGrid>
@@ -78,7 +78,7 @@ export function WholesaleDashboardScreen() {
           <KpiTile key={tile.key} id={tile.key ?? ""} title={TITLES[tile.key ?? ""] ?? tile.key ?? ""} value={tile.status === "READY" && tile.value != null ? (MONEY.has(tile.key ?? "") ? formatMoney(tile.value) : tile.value) : null} reason={tile.reason} />
         ))}
       </KpiGrid>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         {data.showReceivables && data.receivables && <WholesaleReceivablesCard receivables={data.receivables} />}
         {data.showCreditBreaches && data.creditBreaches && <WholesaleCreditBreachesCard breaches={data.creditBreaches} />}
         <WholesaleSalesmanCard rows={data.salesmen ?? []} />
@@ -89,7 +89,7 @@ export function WholesaleDashboardScreen() {
         id="top-customers"
         title="Top customers this month"
         emptyTitle="No wholesale sales this month."
-        rows={customers.map((c) => ({ key: `${c.partyId ?? ""}-${c.name}`, label: c.name ?? "", note: c.invoices === 1 ? "1 bill" : `${c.invoices} bills`, value: formatMoney(c.total) }))}
+        rows={customers.map((c) => ({ key: `${c.partyId ?? ""}-${c.name}`, label: c.name ?? "", note: c.invoices === 1 ? "1 bill" : `${c.invoices} bills`, value: formatMoney(c.total), amount: c.total }))}
       />
     </div>
   );

@@ -8,7 +8,8 @@ import { DashboardError } from "./DashboardError";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { KpiGrid } from "./KpiGrid";
 import { KpiTile } from "./KpiTile";
-import { TopList } from "./TopList";
+import { SplitCard } from "./SplitCard";
+import { SalesTrendChartCard } from "./home/SalesTrendChartCard";
 
 const PERMISSION = "finance.reports.view";
 
@@ -81,7 +82,7 @@ export function FinanceDashboardScreen() {
   const { from, to } = dashboard.data;
   const modes = dashboard.data.salesByPaymentMode ?? [];
   return (
-    <div className="flex flex-col gap-6" data-testid="finance-dashboard">
+    <div className="flex flex-col gap-4" data-testid="finance-dashboard">
       {header}
       <Callout tone="info">
         {from && to ? `${formatDate(from)} to ${formatDate(to)}. ` : ""}Figures are from saved bills, before returns. Cash and bank are as the books stand. Payables are what you owe suppliers. GST payable is an estimate for this month after input credit. Receivables are what customers owe you after receipts.
@@ -91,12 +92,16 @@ export function FinanceDashboardScreen() {
           <KpiTile key={tile.key} id={tile.key ?? ""} title={TITLES[tile.key ?? ""] ?? tile.key ?? ""} value={tile.status === "READY" && tile.value != null ? formatMoney(tile.value) : null} reason={tile.reason} href={DRILL_DOWN[tile.key ?? ""]} />
         ))}
       </KpiGrid>
-      <TopList
+      <div className="grid gap-4 lg:grid-cols-12">
+      {permissions.has("reporting.salesregister.view") && <SalesTrendChartCard className="lg:col-span-8" />}
+      <SplitCard
+        className="lg:col-span-4"
         id="payment-modes"
         title="Sales this month by payment mode"
         emptyTitle="No sales this month."
-        rows={modes.map((m) => ({ key: m.paymentMode ?? "", label: m.paymentMode ?? "Not recorded", note: m.invoices === 1 ? "1 bill" : `${m.invoices} bills`, value: formatMoney(m.total) }))}
+        rows={modes.map((m) => ({ key: m.paymentMode ?? "", label: m.paymentMode ?? "Not recorded", note: m.invoices === 1 ? "1 bill" : `${m.invoices} bills`, value: formatMoney(m.total), amount: m.total ?? "0" }))}
       />
+      </div>
     </div>
   );
 }

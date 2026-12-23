@@ -80,10 +80,13 @@ Rules:
 | Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` | `accounting.books.view` |
 | Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` | `accounting.books.view` |
 | Masters | Posting Rules | /finance/posting-rules | B | ACX-17 | Accounts masters |  | `accounting.posting.view` |
-| Masters | TDS / TCS Sections | /finance/tds-sections | B | ACX-06 | Accounts masters |  |  |
+| Masters | TDS / TCS Sections | /finance/tds-sections | B | ACX-06 | Accounts masters |  | `accounting.books.view` |
 | Wholesale | Distributor Orders | /wholesale/distributor-orders | B | MKT-03 |  |  | `purchase.order.view` |
 | Wholesale | Order Processing | /wholesale/orders/processing | W | WHS-02 |  |  | `sales.order.view` |
 | Wholesale | Retailer Orders | /wholesale/retailer-orders | W | WHS-01, WHS-10 |  |  | `sales.order.view` |
+| Wholesale | Scheme Claims | /wholesale/scheme-claims | W | WHS-14 |  |  | `returns.claim.view` |
+| Wholesale | Delivery Planning | /wholesale/delivery-planning | W | WHS-12 |  |  | `sales.challan.view` |
+| Wholesale | Routes | /wholesale/routes | W | WHS-11 |  |  | `sales.challan.view` |
 | Wholesale | Wholesale Invoice | /wholesale/invoices/[id] | W | WHS-03, WHS-06, WHS-15, WHS-16, DOC-06 |  |  | `sales.invoice.view` |
 | Wholesale | Bulk Billing | /wholesale/billing | W | WHS-03, WHS-06, WHS-07 |  | `G W` | `sales.invoice.create` |
 | Wholesale | Distributor Pricing | /wholesale/pricing | W | PRC-02, PRC-03, PRC-11 |  |  | `pricing.rule.view` |
@@ -109,10 +112,14 @@ Rules:
 | Finance | Trial Balance | /finance/trial-balance | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
 | Finance | Journal Entries | /finance/journal | B | ACX-01 |  | `G J` | `accounting.journal.view` |
 | Finance | Contra Entries | /finance/contra | B | ACX-01 |  |  | `accounting.journal.view` |
-| Finance | Fixed Assets | /finance/assets | B | ACX-04 |  |  |  |
-| Finance | Loans | /finance/loans | B | ACX-05 |  |  |  |
-| Finance | Bank Reconciliation | /finance/bank-reconciliation | B | ACC-07 |  |  |  |
-| Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  |  |
+| Finance | Fixed Assets | /finance/assets | B | ACX-04 |  |  | `accounting.books.view` |
+| Finance | Loans | /finance/loans | B | ACX-05 |  |  | `accounting.books.view` |
+| Finance | Bank Reconciliation | /finance/bank-reconciliation | B | ACC-07 |  |  | `accounting.books.view` |
+| Finance | Cash-flow Forecast | /finance/cash-forecast | B | ACX-18 |  |  | `accounting.books.view` |
+| Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  | `accounting.books.view` |
+| Finance | Profit & Loss | /finance/profit-and-loss | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
+| Finance | Balance Sheet | /finance/balance-sheet | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
+| Finance | Cash Flow | /finance/cash-flow | B | ACX-12 |  |  | `reporting.cashflow.view` |
 | CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, SEC-17 |  |  | `compliance.prescription.view` |
 | CRM & Engagement | CRM Dashboard | /crm | B | CRM-03 |  |  | `crm.dashboard.view` |
 | CRM & Engagement | Customer History | /crm/customers | B | CRM-01 |  |  | `party.customer.view` |
@@ -161,6 +168,7 @@ Rules:
 | GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  | `sales.invoice.view` |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
 | GST & Compliance | Schedule X Records | /compliance/registers/x | R | CMP-02 |  |  | `compliance.register.view` |
+| GST & Compliance | Controlled Stock Register | /compliance/controlled-stock | R | CMP-10 |  |  | `compliance.register.view` |
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  | `compliance.audit.view` |
 | GST & Compliance | Restricted Alerts | /compliance/alerts | R | CMP-09 |  |  | `compliance.alerts.view` |
 | GST & Compliance | Destruction Register | /compliance/destruction | R | CMP-14 |  |  | `compliance.destruction.view` |
@@ -204,7 +212,7 @@ Rules:
 | Administration | License | /admin/license | B | LIC-09 |  |  | `subscription.license.view` |
 | Administration | Tenant Health | /admin/health | B | PLT-40 |  |  | `tenancy.health.view` |
 
-Sidebar look: see DESIGN_LANGUAGE §5 (48 px icon rail expanding to a 264 px panel; group headings 11.5 px uppercase `text-ink-4`; items 13.5 px; active item `bg-hover` + 500 weight). One lucide icon per group: Dashboard `LayoutDashboard`, Sales `Receipt`, Purchase `ShoppingCart`, Inventory `Boxes`, Masters `Database`, Wholesale `Truck`, Finance `Landmark`, CRM & Engagement `HeartHandshake`, Reports `BarChart3`, GST & Compliance `ShieldCheck`, Administration `Settings2`. The Dashboard group shows only the dashboards the user's role may see (ROLES_AND_DASHBOARDS.md).
+Sidebar look: see DESIGN_LANGUAGE §5 (56 px icon rail expanding to a 256 px panel; groups 13.5 px sentence case; items 13 px on a hairline guide; active item raised with a ring, 500 weight and an accent marker). One lucide icon per group: Dashboard `LayoutDashboard`, Sales `Receipt`, Purchase `ShoppingCart`, Inventory `Boxes`, Masters `Database`, Wholesale `Truck`, Finance `Landmark`, CRM & Engagement `HeartHandshake`, Reports `BarChart3`, GST & Compliance `ShieldCheck`, Administration `Settings2`. The Dashboard group shows only the dashboards the user's role may see (ROLES_AND_DASHBOARDS.md).
 
 
 ## Platform sidebar (MENO staff, ADR-0020)
