@@ -10953,7 +10953,7 @@ const salesOrderHandlers = [
   ),
   http.get(
     `${API}/sales-orders/sources`,
-    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.view") ? HttpResponse.json(SALES_ORDER_SOURCES.map((s) => ({ ...s, incoming: s.code === "PHONE" || s.code === "WHATSAPP" }))) : denied())),
+    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.view") ? HttpResponse.json(SALES_ORDER_SOURCES.map((s) => ({ ...s, incoming: s.code === "PHONE" || s.code === "WHATSAPP" })).concat({ code: "MENO", label: "Sent from MENO", incoming: true })) : denied())),
   ),
   http.get(
     `${API}/sales-orders/customer-terms/:customerId/rate`,
@@ -10986,7 +10986,7 @@ const salesOrderHandlers = [
       if (status && !SALES_ORDER_STATUSES.includes(status)) return invalid("SALES_ORDER_STATUS_INVALID", "Choose Draft, Confirmed or Cancelled.");
       const source = p.get("source");
       if (source && !SALES_ORDER_SOURCES.some((s) => s.code === source)) return invalid("SALES_ORDER_SOURCE_INVALID", "Choose how the order came in.");
-      const wanted = source ? [source] : p.get("incoming") === "true" ? ["PHONE", "WHATSAPP"] : null;
+      const wanted = source ? [source] : p.get("incoming") === "true" ? ["PHONE", "WHATSAPP", "MENO"] : null;
       const from = p.get("from");
       const to = p.get("to");
       if (from && to && from > to) return invalid("SALES_ORDER_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
@@ -15572,6 +15572,190 @@ const creditHandlers = [
     }),
   ),
 ];
+// ---- online ordering (trade, MKT-03): one synthetic distributor. The code K7QM-2XRA-9TBD links it; its first medicine matches ours
+// by name, the second has to be matched, the third has no rate. sessionStorage "meno.mock.trade" = "down" (the distributor takes no
+// orders: an order stays WAITING) or "changed" (the next order answers 409, the price changed).
+type MockTradeOrder = Record<string, unknown> & { id: string; status: string; purchaseOrderStatus: string; lines: unknown[] };
+const TRADE_LINK = "00000000-0000-4000-8000-00000000d001";
+const onlineState = { distributors: [] as Record<string, unknown>[], retailers: [] as Record<string, unknown>[], orders: [] as MockTradeOrder[], matches: {} as Record<string, { itemId: string; name: string; matchedBy: string }>, keys: {} as Record<string, string> };
+const tradeFlag = (name: string) => {
+  try {
+    return sessionStorage.getItem("meno.mock.trade") === name;
+  } catch {
+    return false;
+  }
+};
+const TRADE_ITEMS = [
+  { distributorItemId: "00000000-0000-4000-8000-00000000d101", code: "D-101", name: "Amoxycillin 500 Capsule", manufacturer: "Demo Remedies", packLabel: "strip of 10", hsnCode: "30041030", gstRate: "5", rate: "80.0000", discountPct: "10", discountName: "Festive offer", netRate: "72.0000", freeScheme: "10 + 1 free", stockQty: "40", inStock: true },
+  { distributorItemId: "00000000-0000-4000-8000-00000000d102", code: "D-102", name: "Amoxy Plus 625", manufacturer: "Sample Labs", packLabel: "strip of 6", hsnCode: "30041030", gstRate: "5", rate: "150.0000", discountPct: "0", netRate: "150.0000", stockQty: "5", inStock: true },
+  { distributorItemId: "00000000-0000-4000-8000-00000000d103", code: "D-103", name: "Amoxy Drops", manufacturer: "Sample Labs", packLabel: "bottle of 10", discountPct: "0", stockQty: "0", inStock: false },
+];
+const tradeItem = (t: (typeof TRADE_ITEMS)[number]) => {
+  const own = mockItems().find((i) => i.name === t.name);
+  return { ...t, match: onlineState.matches[t.distributorItemId] ?? (own && { itemId: own.id, name: own.name, matchedBy: "NAME", hsnDiffers: true, gstDiffers: true }) };
+};
+const tradeQuote = (lines: { distributorItemId: string; qty: string }[]) => {
+  const out = lines.map((l) => {
+    const t = TRADE_ITEMS.find((i) => i.distributorItemId === l.distributorItemId)!;
+    const item = tradeItem(t);
+    const free = t.freeScheme ? d(l.qty).div(10).floor() : d(0);
+    return { item, qty: l.qty, freeQty: free.toString(), amount: t.netRate && fixed(d(l.qty).times(t.netRate), 4), shortOfStock: d(l.qty).plus(free).gt(t.stockQty), problem: !t.rate ? "NO_RATE" : item.match ? undefined : "NOT_MATCHED" };
+  });
+  return { quoteRef: JSON.stringify(lines).length.toString(16).padStart(64, "0"), lines: out, total: fixed(out.reduce((sum, l) => sum.plus(l.problem ? 0 : (l.amount ?? 0)), d(0)), 4), offers: ["Big order: 2% off on \u20b950000 or more"] };
+};
+const tradeManage = (user: MockUser) => permissionsOf(user).includes("purchase.order.manage");
+const tradeLink = (user: MockUser) => permissionsOf(user).includes("trade.connection.manage");
+const onlineOrderHandlers = [
+  http.get(
+    `${API}/trade-connections`,
+    withAuth(({ user, tenant }) => {
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      return HttpResponse.json({ distributors: onlineState.distributors, retailers: tradeLink(user) ? onlineState.retailers : [], branches: tradeLink(user) ? orderBranches(tenant).map((b) => ({ id: b.id, name: b.name })) : [], inviteDays: 7 });
+    }),
+  ),
+  http.post(
+    `${API}/trade-connections/invites`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (!tradeLink(user)) return denied();
+      const b = (await request.json()) as { customerId: string; branchId: string; showStockQty: boolean };
+      const c = MOCK_CUSTOMERS.find((x) => x.id === b.customerId);
+      if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (onlineState.retailers.some((r) => r.customerId === c.id && r.status !== "ENDED")) return problem(409, "TRADE_CUSTOMER_LINKED", `${c.name} already has an open code or a link. End it first to make a new one.`);
+      const row = { id: crypto.randomUUID(), customerId: c.id, customerName: c.name, branchId: b.branchId, branchName: orderBranches(tenant).find((x) => x.id === b.branchId)?.name, showStockQty: b.showStockQty, status: "INVITED", codeExpiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), version: 0 };
+      onlineState.retailers.unshift(row);
+      return HttpResponse.json({ id: row.id, code: "ABCD-EFGH-JKMN", expiresAt: row.codeExpiresAt, customerName: c.name }, { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/trade-connections/join`,
+    withAuth(async ({ user, request }) => {
+      if (!tradeLink(user)) return denied();
+      const b = (await request.json()) as { code: string; supplierId: string };
+      if (b.code.toUpperCase().replace(/[^A-Z0-9]/g, "") !== "K7QM2XRA9TBD" || onlineState.distributors.length) return problem(422, "TRADE_CODE_INVALID", "This code isn't right, was already used or has expired. Ask the distributor for a new one.", { field: "code" });
+      const row = { id: TRADE_LINK, name: "Sample Wholesale Pharma", supplierId: b.supplierId, supplierName: MOCK_SUPPLIERS.find((x) => x.id === b.supplierId)?.name, status: "ACTIVE", joinedAt: new Date().toISOString(), version: 1 };
+      onlineState.distributors.push(row);
+      return HttpResponse.json(row);
+    }),
+  ),
+  http.put(
+    `${API}/trade-connections/:id/stock-view`,
+    withAuth(async ({ user, params, request }) => {
+      if (!tradeLink(user)) return denied();
+      const row = onlineState.retailers.find((x) => x.id === params.id);
+      if (!row) return problem(404, "TRADE_LINK_NOT_FOUND", "This link doesn't exist.");
+      Object.assign(row, (await request.json()) as object, { version: Number(row.version) + 1 });
+      return HttpResponse.json(row);
+    }),
+  ),
+  http.post(
+    `${API}/trade-connections/:id/end`,
+    withAuth(({ user, params }) => {
+      if (!tradeLink(user)) return denied();
+      const row = [...onlineState.distributors, ...onlineState.retailers].find((x) => x.id === params.id);
+      if (!row) return problem(404, "TRADE_LINK_NOT_FOUND", "This link doesn't exist.");
+      Object.assign(row, { status: "ENDED", endedAt: new Date().toISOString(), version: Number(row.version) + 1 });
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.get(
+    `${API}/distributor-orders/connections/:connectionId/items`,
+    withAuth(({ user, request }) => {
+      if (!tradeManage(user)) return denied();
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      return HttpResponse.json({ items: TRADE_ITEMS.filter((i) => i.name.toLowerCase().includes(q)).map(tradeItem), offers: [] });
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders/connections/:connectionId/matches`,
+    withAuth(async ({ user, request }) => {
+      if (!tradeManage(user)) return denied();
+      const b = (await request.json()) as { distributorItemId: string; itemId?: string };
+      const t = TRADE_ITEMS.find((i) => i.distributorItemId === b.distributorItemId);
+      if (!t) return problem(404, "TRADE_ITEM_NOT_FOUND", "The distributor no longer sells this medicine.");
+      onlineState.matches[t.distributorItemId] = { itemId: b.itemId ?? crypto.randomUUID(), name: mockItems().find((i) => i.id === b.itemId)?.name ?? t.name, matchedBy: b.itemId ? "PERSON" : "ADDED" };
+      return HttpResponse.json(tradeItem(t));
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders/connections/:connectionId/quote`,
+    withAuth(async ({ user, request }) => (tradeManage(user) ? HttpResponse.json(tradeQuote(((await request.json()) as { lines: { distributorItemId: string; qty: string }[] }).lines)) : denied())),
+  ),
+  http.get(
+    `${API}/distributor-orders`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      return HttpResponse.json(pageOf(onlineState.orders.filter((o) => !p.get("status") || o.status === p.get("status")).map(({ lines, ...o }) => ({ ...o, lineCount: lines.length })), p));
+    }),
+  ),
+  http.get(
+    `${API}/distributor-orders/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const o = onlineState.orders.find((x) => x.id === params.id);
+      return o ? HttpResponse.json(o) : problem(404, "TRADE_ORDER_NOT_FOUND", "This order doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders`,
+    withAuth(async ({ user, request }) => {
+      if (!tradeManage(user)) return denied();
+      const key = request.headers.get("Idempotency-Key") ?? "";
+      const earlier = onlineState.orders.find((o) => o.id === onlineState.keys[key]);
+      if (earlier) return HttpResponse.json(earlier, { status: 201 });
+      if (tradeFlag("changed")) {
+        sessionStorage.removeItem("meno.mock.trade");
+        return problem(409, "TRADE_RATE_CHANGED", "A rate, scheme or medicine changed since you looked. Check the new prices and order again.");
+      }
+      const b = (await request.json()) as { connectionId: string; notes?: string; expectedDate?: string; lines: { distributorItemId: string; qty: string }[] };
+      const quote = tradeQuote(b.lines);
+      const n = String(onlineState.orders.length + 1).padStart(5, "0");
+      const down = tradeFlag("down");
+      const order: MockTradeOrder = {
+        id: crypto.randomUUID(),
+        connectionId: b.connectionId,
+        distributorName: "Sample Wholesale Pharma",
+        purchaseOrderId: crypto.randomUUID(),
+        purchaseOrderNo: `PO/26-27/${n}`,
+        purchaseOrderStatus: "ISSUED",
+        salesOrderNo: down ? undefined : `SO/26-27/${n}`,
+        status: down ? "WAITING" : "SENT",
+        waitingFor: down ? "DISTRIBUTOR" : undefined,
+        notes: b.notes,
+        expectedDate: b.expectedDate,
+        total: quote.total,
+        createdAt: new Date().toISOString(),
+        lines: quote.lines.map((l) => ({ itemId: l.item.match?.itemId, itemName: l.item.match?.name, distributorCode: l.item.code, distributorItemName: l.item.name, hsnCode: l.item.hsnCode, gstRate: l.item.gstRate, qty: l.qty, freeQty: l.freeQty, rate: l.item.rate, discountPct: l.item.discountPct, netRate: l.item.netRate, amount: l.amount })),
+      };
+      onlineState.orders.unshift(order);
+      onlineState.keys[key] = order.id;
+      return HttpResponse.json(order, { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders/:id/send`,
+    withAuth(({ user, params }) => {
+      if (!tradeManage(user)) return denied();
+      const o = onlineState.orders.find((x) => x.id === params.id);
+      if (!o) return problem(404, "TRADE_ORDER_NOT_FOUND", "This order doesn't exist.");
+      if (o.status === "WAITING" && !tradeFlag("down")) Object.assign(o, { status: "SENT", waitingFor: undefined, salesOrderNo: String(o.purchaseOrderNo).replace("PO", "SO"), sentAt: new Date().toISOString() });
+      return HttpResponse.json(o);
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders/:id/withdraw`,
+    withAuth(async ({ user, params, request }) => {
+      if (!tradeManage(user)) return denied();
+      const o = onlineState.orders.find((x) => x.id === params.id);
+      if (!o) return problem(404, "TRADE_ORDER_NOT_FOUND", "This order doesn't exist.");
+      if (o.status === "ACCEPTED") return problem(409, "TRADE_ORDER_ACCEPTED", "They already confirmed this order. Ask them to cancel it.");
+      const { reason } = (await request.json()) as { reason: string };
+      Object.assign(o, { status: o.status === "REFUSED" ? "REFUSED" : "WITHDRAWN", waitingFor: undefined, reason, purchaseOrderStatus: "CANCELLED", answeredAt: new Date().toISOString() });
+      return HttpResponse.json(o);
+    }),
+  ),
+];
+
 export const builtHandlers = [
   ...posHandlers,
   ...purchaseImportHandlers,
@@ -16232,6 +16416,7 @@ export const builtHandlers = [
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...salesOrderHandlers,
+  ...onlineOrderHandlers,
   ...challanHandlers,
   ...dispatchCheckHandlers,
   ...grnCheckHandlers,

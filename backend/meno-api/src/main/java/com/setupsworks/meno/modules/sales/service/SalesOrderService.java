@@ -30,6 +30,8 @@ import com.setupsworks.meno.modules.party.api.CreditGate;
 import com.setupsworks.meno.modules.party.api.CustomerLookup;
 import com.setupsworks.meno.modules.party.api.PartyDiscounts;
 import com.setupsworks.meno.modules.party.api.CustomerLookup.CustomerRef;
+import com.setupsworks.meno.modules.sales.api.RetailerOrdering;
+import com.setupsworks.meno.modules.sales.api.SalesOrderAnswered;
 import com.setupsworks.meno.modules.sales.domain.SalesOrderRules;
 import com.setupsworks.meno.modules.sales.domain.SalesOrderStatus;
 import com.setupsworks.meno.modules.sales.repository.SalesOrderStore;
@@ -43,6 +45,7 @@ import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -104,12 +107,15 @@ public class SalesOrderService {
     private final AuditRecorder audit;
     private final SalesOrderProperties properties;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     SalesOrderService(StockReservations reservations, SalesOrderStore store, CustomerLookup customers, CreditGate credit, CustomerDues dues, PartyDiscounts discounts,
             CustomerPriceList customerPriceLists, PriceListRates priceRates, DistributorRateService distributorRates,
             LookupLists lookups, CatalogFacade catalog,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, SalesOrderProperties properties, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, SalesOrderProperties properties, Clock clock,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.reservations = reservations;
         this.store = store;
         this.customers = customers;
@@ -261,7 +267,8 @@ public class SalesOrderService {
                 usable.stream().map(b -> new BranchOption(b.id(), b.name(), b.code(), b.headOffice())).toList(),
                 properties.maxLines(), SalesOrderRules.NOTES_MAX, SalesOrderRules.REASON_MAX,
                 Arrays.stream(SalesOrderStatus.values()).map(Enum::name).toList(),
-                lookups.options(SOURCE_LIST).stream().map(o -> new SourceOption(o.code(), o.label())).toList());
+                // An order sent from MENO is made by the retailer's own order, never typed here.
+                lookups.options(SOURCE_LIST).stream().filter(o -> !RetailerOrdering.SOURCE.equals(o.code())).map(o -> new SourceOption(o.code(), o.label())).toList());
     }
 
     // ------------------------------------------------------------------ writes
@@ -270,6 +277,15 @@ public class SalesOrderService {
     public Created create(NewOrder cmd, UUID idempotencyKey) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
+        if (cmd.source() != null && RetailerOrdering.SOURCE.equalsIgnoreCase(cmd.source().trim())) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "SALES_ORDER_SOURCE_INVALID",
+                    "Choose how the order came in.").setProperty("field", "source");
+        }
+        return insert(tenantId, cmd, idempotencyKey, () -> branch(tenantId, cmd.branchId()));
+    }
+
+    /** Every rule of a new order except who may make it and where, which the caller decides. */
+    Created insert(UUID tenantId, NewOrder cmd, UUID idempotencyKey, java.util.function.Supplier<UUID> branchOf) {
         UUID userId = TenantContext.userId().orElse(null);
         if (idempotencyKey != null) {
             Header earlier = store.findByIdempotencyKey(tenantId, idempotencyKey).orElse(null);
@@ -282,7 +298,7 @@ public class SalesOrderService {
         String source = source(cmd.source());
         checkDiscountCap(tenantId, customer.id(), lines);
         checkItems(cmd.lines());
-        UUID branchId = branch(tenantId, cmd.branchId());
+        UUID branchId = branchOf.get();
         LocalDate docDate = LocalDate.now(clock);
         SalesOrderRules.checkExpectedDate(cmd.expectedDate(), docDate);
         UUID fyId = years.forBranchOn(branchId, docDate).orElseThrow(() -> new MenoException(
@@ -346,6 +362,7 @@ public class SalesOrderService {
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
                 "Confirmed sales order " + order.docNo()).before(statusSnapshot(order.status(), null, null))
                 .after(statusSnapshot(after.status(), after.confirmedAt(), null)));
+        events.publishEvent(new SalesOrderAnswered(tenantId, id, true, null));
         return after;
     }
 
@@ -373,7 +390,21 @@ public class SalesOrderService {
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
                 "Cancelled sales order " + order.docNo()).before(statusSnapshot(order.status(), null, null))
                 .after(statusSnapshot(after.status(), null, reason)));
+        events.publishEvent(new SalesOrderAnswered(tenantId, id, false, reason));
         return after;
+    }
+
+    /** Cancels a draft the retailer took back (MKT-03); false when it is no longer a draft. */
+    boolean withdraw(UUID tenantId, UUID id, String reason) {
+        Header order = find(tenantId, id, true);
+        if (!status(order.status()).canConfirm()) {
+            return false;
+        }
+        store.markCancelled(tenantId, id, reason, null, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
+                "The retailer withdrew sales order " + order.docNo()).before(statusSnapshot(order.status(), null, null))
+                .after(statusSnapshot(SalesOrderStatus.CANCELLED.name(), null, reason)));
+        return true;
     }
 
     /** The customer's credit position and discount terms, for the new-order screen. Needs sales.order.manage. */

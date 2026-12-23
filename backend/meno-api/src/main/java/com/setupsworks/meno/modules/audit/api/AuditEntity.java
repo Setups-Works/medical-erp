@@ -165,7 +165,10 @@ public enum AuditEntity {
     EXPORT_JOB("Export"),
     EXPORT_SCHEDULE("Export schedule"),
     REPORT("Report"),
-    SERVICE_ITEM("Service");
+    SERVICE_ITEM("Service"),
+    TRADE_CONNECTION("Online ordering link"),
+    TRADE_ITEM_MATCH("Distributor medicine match"),
+    TRADE_ORDER("Distributor order");
 
     private final String label;
 

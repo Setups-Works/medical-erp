@@ -25,6 +25,7 @@ import com.setupsworks.meno.modules.catalog.api.CatalogFacade.ItemRef;
 import com.setupsworks.meno.modules.identity.api.BranchAccess;
 import com.setupsworks.meno.modules.party.api.SupplierLookup;
 import com.setupsworks.meno.modules.party.api.SupplierLookup.SupplierRef;
+import com.setupsworks.meno.modules.purchase.api.PurchaseOrderCancelling;
 import com.setupsworks.meno.modules.purchase.domain.PurchaseOrderRules;
 import com.setupsworks.meno.modules.purchase.domain.PurchaseOrderStatus;
 import com.setupsworks.meno.modules.purchase.repository.PurchaseOrderStore;
@@ -36,6 +37,7 @@ import com.setupsworks.meno.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -71,6 +73,7 @@ public class PurchaseOrderService {
     /** The number series document type (a platform list row added by V202612031600). */
     static final String DOC_TYPE = "PO";
     static final int MIN_SEARCH = 2;
+    static final String APPROVAL_REQUIRED = "PURCHASE_ORDER_APPROVAL_REQUIRED";
 
     private final PurchaseOrderStore store;
     private final SupplierLookup suppliers;
@@ -84,10 +87,13 @@ public class PurchaseOrderService {
     private final AuditRecorder audit;
     private final PurchaseOrderProperties properties;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     PurchaseOrderService(PurchaseOrderStore store, SupplierLookup suppliers, CatalogFacade catalog,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, PurchaseOrderProperties properties, Clock clock, ApprovalGate approvals) {
+            PermissionChecker permissions, AuditRecorder audit, PurchaseOrderProperties properties, Clock clock, ApprovalGate approvals,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.approvals = approvals;
         this.store = store;
         this.suppliers = suppliers;
@@ -258,7 +264,7 @@ public class PurchaseOrderService {
         ApprovalGate.Result gate = approvals.check("PURCHASE", id, order.docNo(), order.branchId(), order.subtotal(),
                 "Purchase order " + order.docNo() + " to " + order.supplierName() + ", ₹" + order.subtotal().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(), userId);
         if (gate.outcome() == ApprovalGate.Outcome.PENDING) {
-            throw new MenoException(HttpStatus.CONFLICT, "PURCHASE_ORDER_APPROVAL_REQUIRED",
+            throw new MenoException(HttpStatus.CONFLICT, APPROVAL_REQUIRED,
                     "This order is above the approval limit. It was sent for approval and can be issued once it is approved.");
         }
         store.markIssued(tenantId, id, userId, clock.instant());
@@ -287,6 +293,8 @@ public class PurchaseOrderService {
                     .setProperty("field", "reason");
         }
         UUID userId = TenantContext.userId().orElse(null);
+        // A listener may refuse (an order already sent to a distributor online is withdrawn there first, MKT-03).
+        events.publishEvent(new PurchaseOrderCancelling(tenantId, id));
         store.markCancelled(tenantId, id, reason, userId, clock.instant());
         OrderDetail after = detail(tenantId, find(tenantId, id, false));
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PURCHASE_ORDER, id,

@@ -81,7 +81,7 @@ Rules:
 | Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` | `accounting.books.view` |
 | Masters | Posting Rules | /finance/posting-rules | B | ACX-17 | Accounts masters |  | `accounting.posting.view` |
 | Masters | TDS / TCS Sections | /finance/tds-sections | B | ACX-06 | Accounts masters |  |  |
-| Wholesale | Distributor Orders | /wholesale/distributor-orders | B | MKT-03 |  |  |  |
+| Wholesale | Distributor Orders | /wholesale/distributor-orders | B | MKT-03 |  |  | `purchase.order.view` |
 | Wholesale | Order Processing | /wholesale/orders/processing | W | WHS-02 |  |  | `sales.order.view` |
 | Wholesale | Retailer Orders | /wholesale/retailer-orders | W | WHS-01, WHS-10 |  |  | `sales.order.view` |
 | Wholesale | Wholesale Invoice | /wholesale/invoices/[id] | W | WHS-03, WHS-06, WHS-15, WHS-16, DOC-06 |  |  | `sales.invoice.view` |

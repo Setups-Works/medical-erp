@@ -830,4 +830,15 @@ export const keys = {
     one: (id: string) => ["customer-claims", "one", id] as const,
     options: ["customer-claims", "options"] as const,
   },
+  // online ordering (trade /api/v1/trade-connections and /api/v1/distributor-orders, MKT-03)
+  trade: {
+    all: ["trade"] as const,
+    connections: ["trade", "connections"] as const,
+    ordersAll: ["trade", "orders"] as const,
+    orders: (status: string | undefined, page: number) => ["trade", "orders", "list", status, page] as const,
+    order: (id: string) => ["trade", "orders", "one", id] as const,
+    items: (connectionId: string, q: string) => ["trade", "items", connectionId, q] as const,
+    quote: (connectionId: string, lines: { distributorItemId: string; qty: string }[]) => ["trade", "quote", connectionId, lines] as const,
+    quotesAll: ["trade", "quote"] as const,
+  },
 };

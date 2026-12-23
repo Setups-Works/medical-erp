@@ -374,7 +374,7 @@ public class TradeSchemeService {
                 r.freeQty(), r.validFrom(), r.validTo(), r.active(), r.notes());
     }
 
-    private static Scheme scheme(Row r) {
+    static Scheme scheme(Row r) {
         return new Scheme(r.id(), r.name(), r.kind(), r.itemId(), r.partyId(), r.minSpend(), r.discountPct(),
                 r.freeItemId(), r.freeQty(), r.validFrom(), r.validTo(), r.active());
     }
