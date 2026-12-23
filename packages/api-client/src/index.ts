@@ -980,3 +980,4 @@ export type TenantBill = S["TenantBill"];
 export type RetentionOverview = S["RetentionOverview"];
 export type RetentionPolicy = S["RetentionPolicy"];
 export type DeletionRequest = S["DeletionRequest"];
+export type TrustCentre = S["TrustCentre"];

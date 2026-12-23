@@ -339,6 +339,51 @@ meno:
         - If you follow this policy in good faith, we will not take legal action against you or ask the police to, for the research you report to us.
         - If a third party starts action against you for research that followed this policy, we will say that you acted in good faith.
     # Public accessibility statement (PLT-42). Honest defaults: partly conforming, not audited. Raise these only when true.
+    trust:
+      reviewed-on: ${MENO_TRUST_REVIEWED_ON:}
+      contact-email: ${MENO_TRUST_CONTACT:}
+      whitepaper:
+        - title: Separation between businesses
+          text: Every business-owned row carries its business identifier, and the database enforces it with row-level security. The business is taken from the signed-in token, never from the request.
+        - title: Signing in
+          text: Passwords are stored hashed with Argon2id. Refresh tokens are stored hashed and rotated on every use; a reused token ends every session from that sign-in. Repeated failures lock the account.
+        - title: Access inside a business
+          text: Each action checks a permission, and people can be limited to their branches.
+        - title: Records and audit
+          text: Posted bills, purchases and vouchers are reversed, never edited. Changes are written to a tamper-evident audit log.
+        - title: Protection at the edge
+          text: Sign-in and other sensitive calls are rate limited, and request sizes are capped.
+      vapt:
+        done: ${MENO_TRUST_VAPT_DONE:false}
+        tested-on: ${MENO_TRUST_VAPT_DATE:}
+        tester: ${MENO_TRUST_VAPT_TESTER:}
+        summary: ${MENO_TRUST_VAPT_SUMMARY:}
+      dpa:
+        - title: Status of this template
+          text: A draft for discussion. It has not been reviewed by a lawyer and binds nobody until both sides sign an agreed version.
+        - title: Roles
+          text: Your business is the data fiduciary for the personal data you record. MENO processes it on your instructions, only to provide the service.
+        - title: Security
+          text: MENO applies the measures described in the security overview and keeps access limited to people who need it.
+        - title: Sub-processors
+          text: MENO uses the sub-processors listed here and will give notice before adding one.
+        - title: Breaches
+          text: MENO will tell you without undue delay about a personal data breach affecting your data, with what is known.
+        - title: Return and deletion
+          text: You can export your data. After the agreement ends it is deleted, except records the law requires to be kept.
+      sub-processors:
+        - name: Microsoft Azure
+          purpose: Hosting, database and file storage
+          location: ${MENO_TRUST_HOSTING_REGION:To be confirmed for your deployment}
+      answers:
+        - question: Is one business's data visible to another?
+          answer: No. Row-level security in the database backs the checks in the application.
+        - question: Are passwords stored in readable form?
+          answer: No. They are hashed with Argon2id.
+        - question: Has an independent penetration test been done?
+          answer: See the VAPT summary on this page.
+        - question: Do you hold ISO 27001 or SOC 2 certification?
+          answer: No certification is claimed.
     accessibility:
       standard: WCAG 2.1
       level: AA

@@ -11555,6 +11555,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/trust-centre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The trust centre */
+        get: operations["getTrustCentre"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-debit-notes": {
         parameters: {
             query?: never;
@@ -34423,6 +34440,36 @@ export interface components {
             id?: string;
             kind?: string;
             name?: string;
+        };
+        TrustAnswer: {
+            question?: string;
+            answer?: string;
+        };
+        TrustCentre: {
+            /** Format: date */
+            reviewedOn?: string;
+            contactEmail?: string;
+            whitepaper?: components["schemas"]["TrustSection"][];
+            vapt?: components["schemas"]["TrustVapt"];
+            dpa?: components["schemas"]["TrustSection"][];
+            subProcessors?: components["schemas"]["TrustSubProcessor"][];
+            answers?: components["schemas"]["TrustAnswer"][];
+        };
+        TrustSection: {
+            title?: string;
+            text?: string;
+        };
+        TrustSubProcessor: {
+            name?: string;
+            purpose?: string;
+            location?: string;
+        };
+        TrustVapt: {
+            done?: boolean;
+            /** Format: date */
+            testedOn?: string;
+            tester?: string;
+            summary?: string;
         };
         Unit: {
             active?: boolean;
@@ -62517,6 +62564,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusPage"];
+                };
+            };
+        };
+    };
+    getTrustCentre: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustCentre"];
                 };
             };
         };

@@ -26750,6 +26750,19 @@ paths:
       summary: "Service status, incidents and planned maintenance"
       tags:
       - Status page
+  /api/v1/public/trust-centre:
+    get:
+      operationId: getTrustCentre
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrustCentre"
+          description: Success
+      summary: The trust centre
+      tags:
+      - Trust centre
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -75560,6 +75573,67 @@ components:
         kind:
           type: string
         name:
+          type: string
+    TrustAnswer:
+      type: object
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+    TrustCentre:
+      type: object
+      properties:
+        reviewedOn:
+          type: string
+          format: date
+        contactEmail:
+          type: string
+        whitepaper:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrustSection"
+        vapt:
+          $ref: "#/components/schemas/TrustVapt"
+        dpa:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrustSection"
+        subProcessors:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrustSubProcessor"
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrustAnswer"
+    TrustSection:
+      type: object
+      properties:
+        title:
+          type: string
+        text:
+          type: string
+    TrustSubProcessor:
+      type: object
+      properties:
+        name:
+          type: string
+        purpose:
+          type: string
+        location:
+          type: string
+    TrustVapt:
+      type: object
+      properties:
+        done:
+          type: boolean
+        testedOn:
+          type: string
+          format: date
+        tester:
+          type: string
+        summary:
           type: string
     Unit:
       type: object
