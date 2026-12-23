@@ -5347,15 +5347,55 @@ export interface paths {
         };
         /**
          * Customer receipts (page envelope with totals)
-         * @description Newest receipt date first. status is RECORDED, CLEARED or REVERSED; q searches the number, the reference and the cheque number (2+ characters); from / to (yyyy-MM-dd, inclusive) filter on the receipt date. totals count the filter WITHOUT its status, so the tabs always show every status; paid and onAccount leave reversed receipts out. Money is text with 4 decimals.
+         * @description A field collector (payment.collection.record only) sees the receipts they recorded. Newest receipt date first. status is RECORDED, CLEARED or REVERSED; q searches the number, the reference and the cheque number (2+ characters); from / to (yyyy-MM-dd, inclusive) filter on the receipt date. totals count the filter WITHOUT its status, so the tabs always show every status; paid and onAccount leave reversed receipts out. Money is text with 4 decimals.
          */
         get: operations["listCustomerReceipts"];
         put?: never;
         /**
          * Record a receipt to a customer
-         * @description Needs payment.customer.manage. Idempotency-Key (8-64 of letters, digits . _ : -) is required: a retry with the same key and content returns the original payment (201 with Idempotent-Replayed: true); the same key with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and each allocation are text with up to 4 decimals above 0; the allocations add up to at most the amount, the rest stays on account. Each allocation must be a POSTED bill of this customer and branch with at least that much still open (the same maths as the Customer outstanding page). A recorded payment cannot be edited: reverse it. The number comes from the branch's RCT series.
+         * @description Needs payment.customer.manage, or payment.collection.record for one of the collector's own customers and branches. Idempotency-Key (8-64 of letters, digits . _ : -) is required: a retry with the same key and content returns the original payment (201 with Idempotent-Replayed: true); the same key with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and each allocation are text with up to 4 decimals above 0; the allocations add up to at most the amount, the rest stays on account. Each allocation must be a POSTED bill of this customer and branch with at least that much still open (the same maths as the Customer outstanding page). A recorded payment cannot be edited: reverse it. The number comes from the branch's RCT series.
          */
         post: operations["recordCustomerReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-receipts/collect/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The field collector's own customers (MOB-03)
+         * @description Needs payment.collection.record or payment.customer.manage. The customers of the salesman linked to the login; empty when the login isn't linked (office staff search all customers instead).
+         */
+        get: operations["collectionCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-receipts/collect/customers/{customerId}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's open invoices at one branch (MOB-03)
+         * @description Needs payment.collection.record (own customers and branches only) or payment.customer.manage. Oldest due first.
+         */
+        get: operations["collectionInvoices"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5371,7 +5411,7 @@ export interface paths {
         };
         /**
          * What the Record payment form offers
-         * @description The tenant's active payment modes (from the document masters, never a fixed list), its branches, the limits and whether the master marks cheque modes. Needs payment.customer.view or .manage.
+         * @description The tenant's active payment modes (from the document masters, never a fixed list), its branches, the limits and whether the master marks cheque modes. Needs payment.customer.view, .manage or payment.collection.record (their own branches).
          */
         get: operations["customerReceiptOptions"];
         put?: never;
@@ -25984,6 +26024,14 @@ export interface components {
         CollectionCancelRequest: {
             reason: string;
         };
+        /** @description A customer the signed-in field collector may take money from */
+        CollectionCustomer: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            phone?: string;
+            route?: string;
+        };
         CollectionEntryRequest: {
             amount: string;
             /** Format: date */
@@ -25992,6 +26040,19 @@ export interface components {
             lineId: string;
             note?: string;
             reference?: string;
+        };
+        /** @description An open posted invoice; money is text with 4 decimals */
+        CollectionInvoice: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: date */
+            dueDate?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            open?: string;
         };
         CollectionOpenInvoice: {
             /** Format: uuid */
@@ -27707,6 +27768,7 @@ export interface components {
         };
         CustomerReceiptOptions: {
             branches?: components["schemas"]["CustomerReceiptBranch"][];
+            businessName?: string;
             chequeModesConfigured?: boolean;
             countPdcBeforeClearance?: boolean;
             limits?: components["schemas"]["CustomerReceiptLimits"];
@@ -56904,6 +56966,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerReceiptDetail"];
+                };
+            };
+        };
+    };
+    collectionCustomers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Customers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionCustomer"][];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionCustomer"][];
+                };
+            };
+        };
+    };
+    collectionInvoices: {
+        parameters: {
+            query: {
+                branchId: string;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Open invoices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionInvoice"][];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionInvoice"][];
+                };
+            };
+            /** @description RECEIPT_SUPPLIER_NOT_FOUND, RECEIPT_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionInvoice"][];
                 };
             };
         };

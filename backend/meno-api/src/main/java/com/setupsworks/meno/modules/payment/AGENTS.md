@@ -59,6 +59,8 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Customer receipts (/finance/receipts, ACC-01)
 
+- Field collection (MOB-03, `/wholesale/collect`, V202612303700): `payment.collection.record` may read options, record, and read its own receipts; without `payment.customer.manage` it is held to `payment.api.CollectorScope` (implemented by `fieldsales`): own salesman's customers, own branches, no older than `meno.fieldsales.late-days`. `GET /customer-receipts/collect/customers[/{id}/invoices?branchId=]`. Never clear, reverse or bounce. Test: `FieldCollectionIntegrationTest`.
+
 - `/api/v1/customer-receipts`: the twin of supplier payments (idempotent create, clear, reverse; `payment.customer.view` / `.manage`; number series type RCT; same `meno.payment.*` settings).
 - Allocations are checked against `payment.api.CustomerOpenInvoices`, implemented in reporting from the Customer outstanding maths, so payment holds no second copy of it.
 - Money paid when a bill is made is not a receipt row: reporting reads it from the books (`accounting.api.SaleOwed`).

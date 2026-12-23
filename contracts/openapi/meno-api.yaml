@@ -11805,11 +11805,13 @@ paths:
       - Customer groups
   /api/v1/customer-receipts:
     get:
-      description: "Newest receipt date first. status is RECORDED, CLEARED or REVERSED;\
-        \ q searches the number, the reference and the cheque number (2+ characters);\
-        \ from / to (yyyy-MM-dd, inclusive) filter on the receipt date. totals count\
-        \ the filter WITHOUT its status, so the tabs always show every status; paid\
-        \ and onAccount leave reversed receipts out. Money is text with 4 decimals."
+      description: "A field collector (payment.collection.record only) sees the receipts\
+        \ they recorded. Newest receipt date first. status is RECORDED, CLEARED or\
+        \ REVERSED; q searches the number, the reference and the cheque number (2+\
+        \ characters); from / to (yyyy-MM-dd, inclusive) filter on the receipt date.\
+        \ totals count the filter WITHOUT its status, so the tabs always show every\
+        \ status; paid and onAccount leave reversed receipts out. Money is text with\
+        \ 4 decimals."
       operationId: listCustomerReceipts
       parameters:
       - in: query
@@ -11886,15 +11888,17 @@ paths:
       tags:
       - Customer receipts
     post:
-      description: "Needs payment.customer.manage. Idempotency-Key (8-64 of letters,\
-        \ digits . _ : -) is required: a retry with the same key and content returns\
-        \ the original payment (201 with Idempotent-Replayed: true); the same key\
-        \ with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and each\
-        \ allocation are text with up to 4 decimals above 0; the allocations add up\
-        \ to at most the amount, the rest stays on account. Each allocation must be\
-        \ a POSTED bill of this customer and branch with at least that much still\
-        \ open (the same maths as the Customer outstanding page). A recorded payment\
-        \ cannot be edited: reverse it. The number comes from the branch's RCT series. "
+      description: "Needs payment.customer.manage, or payment.collection.record for\
+        \ one of the collector's own customers and branches. Idempotency-Key (8-64\
+        \ of letters, digits . _ : -) is required: a retry with the same key and content\
+        \ returns the original payment (201 with Idempotent-Replayed: true); the same\
+        \ key with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and\
+        \ each allocation are text with up to 4 decimals above 0; the allocations\
+        \ add up to at most the amount, the rest stays on account. Each allocation\
+        \ must be a POSTED bill of this customer and branch with at least that much\
+        \ still open (the same maths as the Customer outstanding page). A recorded\
+        \ payment cannot be edited: reverse it. The number comes from the branch's\
+        \ RCT series. "
       operationId: recordCustomerReceipt
       parameters:
       - in: header
@@ -11952,11 +11956,84 @@ paths:
       summary: Record a receipt to a customer
       tags:
       - Customer receipts
+  /api/v1/customer-receipts/collect/customers:
+    get:
+      description: Needs payment.collection.record or payment.customer.manage. The
+        customers of the salesman linked to the login; empty when the login isn't
+        linked (office staff search all customers instead).
+      operationId: collectionCustomers
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CollectionCustomer"
+          description: Customers
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CollectionCustomer"
+          description: COMMON_PERMISSION_DENIED
+      summary: The field collector's own customers (MOB-03)
+      tags:
+      - Customer receipts
+  /api/v1/customer-receipts/collect/customers/{customerId}/invoices:
+    get:
+      description: Needs payment.collection.record (own customers and branches only)
+        or payment.customer.manage. Oldest due first.
+      operationId: collectionInvoices
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CollectionInvoice"
+          description: Open invoices
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CollectionInvoice"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CollectionInvoice"
+          description: "RECEIPT_SUPPLIER_NOT_FOUND, RECEIPT_BRANCH_NOT_FOUND"
+      summary: A customer's open invoices at one branch (MOB-03)
+      tags:
+      - Customer receipts
   /api/v1/customer-receipts/options:
     get:
       description: "The tenant's active payment modes (from the document masters,\
         \ never a fixed list), its branches, the limits and whether the master marks\
-        \ cheque modes. Needs payment.customer.view or .manage."
+        \ cheque modes. Needs payment.customer.view, .manage or payment.collection.record\
+        \ (their own branches)."
       operationId: customerReceiptOptions
       responses:
         "200":
@@ -58034,6 +58111,19 @@ components:
           minLength: 1
       required:
       - reason
+    CollectionCustomer:
+      type: object
+      description: A customer the signed-in field collector may take money from
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        route:
+          type: string
     CollectionEntryRequest:
       type: object
       properties:
@@ -58058,6 +58148,26 @@ components:
       - amount
       - collectedOn
       - lineId
+    CollectionInvoice:
+      type: object
+      description: An open posted invoice; money is text with 4 decimals
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        invoiceId:
+          type: string
+          format: uuid
+        open:
+          type: string
     CollectionOpenInvoice:
       type: object
       properties:
@@ -61449,6 +61559,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CustomerReceiptBranch"
+        businessName:
+          type: string
         chequeModesConfigured:
           type: boolean
         countPdcBeforeClearance:
