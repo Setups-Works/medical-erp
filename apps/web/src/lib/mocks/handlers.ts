@@ -15639,6 +15639,9 @@ export const builtHandlers = [
   http.get(`${API}/compliance/audit`, () => HttpResponse.json({ items: [{ at: "2026-12-20T05:00:00Z", user: "Asha", action: "UPDATE", record: "LICENCE", summary: "Changed a drug licence" }] })),
   http.get(`${API}/accounting/integrations/tally/masters`, () => new HttpResponse("<ENVELOPE/>", { headers: { "Content-Type": "application/xml" } })),
   http.get(`${API}/accounting/integrations/zoho`, () => HttpResponse.json({ connected: false, enabled: false, synced: 0 })),
+  http.get(`${API}/whatsapp-connection`, () => HttpResponse.json({ connected: false, enabled: false, language: "en", accepted: 0, delivered: 0, read: 0, failed: 0 })),
+  http.get(`${API}/crm/invoice-shares/settings`, () => HttpResponse.json({})),
+  http.post(`${API}/crm/invoice-shares`, () => HttpResponse.json({ sent: false, reason: "WhatsApp is not connected." })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

@@ -28,9 +28,18 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
         }
     }
 
+    private WhatsAppCloudService cloud;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setCloud(WhatsAppCloudService cloud) {
+        this.cloud = cloud;
+    }
+
+    /** A business's own connection comes first; otherwise the server's local provider. */
     @Override
     public boolean enabled() {
-        return !provider.equals("none");
+        return !provider.equals("none") || (cloud != null
+                && com.setupsworks.meno.security.TenantContext.tenantId().map(cloud::connected).orElse(false));
     }
 
     private java.util.List<com.setupsworks.meno.modules.notification.api.OutboundPolicy> policies = java.util.List.of();
@@ -62,7 +71,14 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
             return;
         }
         try {
-            log.info("[local WhatsApp] to {} ({}): {}", masked(message.to()), message.template(), message.logText());
+            var tenant = com.setupsworks.meno.security.TenantContext.tenantId().orElse(null);
+            var connection = cloud == null || tenant == null ? java.util.Optional.<WhatsAppCloudService.Connection>empty()
+                    : cloud.connection(tenant).filter(WhatsAppCloudService.Connection::enabled);
+            if (connection.isPresent()) {
+                cloud.send(tenant, connection.get(), message.to(), message.template(), message.parameters());
+            } else {
+                log.info("[local WhatsApp] to {} ({}): {}", masked(message.to()), message.template(), message.logText());
+            }
             usage.record(message, decision, true, null);
         } catch (RuntimeException e) {
             usage.record(message, decision, false, "The provider could not send it.");

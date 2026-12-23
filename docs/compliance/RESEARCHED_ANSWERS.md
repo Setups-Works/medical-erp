@@ -828,3 +828,6 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 ## Tally XML import and Zoho Books API (ACC-10, INT-03, INT-15), researched 2026-12-23
 - Tally: ENVELOPE / Import Data, `All Masters` and `Vouchers`, `ALLLEDGERENTRIES.LIST` with `ISDEEMEDPOSITIVE` Yes and a negative amount for a debit, `REMOTEID` against duplicates. https://help.tallysolutions.com/?p=149474 . Confidence B (not yet imported into a real Tally).
 - Zoho Books v3 journals: `line_items[].account_id / amount / debit_or_credit`. https://www.zoho.com/books/api/v3/journals . Confidence B. India endpoints (accounts.zoho.in, zohoapis.in) are configuration, confidence C: the sync ships OFF per business.
+
+## WhatsApp Business Cloud API (NTF-03, ENG-01), 2026-12-23
+- `POST graph.facebook.com/{version}/{phone-number-id}/messages` with a template; status webhooks signed `X-Hub-Signature-256`; verification with `hub.verify_token` / `hub.challenge`. https://developers.facebook.com/docs/whatsapp/cloud-api . Confidence B (from established knowledge, not tried against a live account). Version and country code are configuration; each business's connection is OFF until switched on.

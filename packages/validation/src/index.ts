@@ -140,3 +140,4 @@ export * from "./followUp";
 export * from "./refill";
 export * from "./greeting";
 export * from "./zoho";
+export * from "./whatsappConnection";
