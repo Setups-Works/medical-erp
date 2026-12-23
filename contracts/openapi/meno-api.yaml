@@ -8874,6 +8874,37 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/crm/campaigns:
+    get:
+      operationId: listCampaigns
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignBook"
+          description: Success
+      summary: WhatsApp campaigns
+      tags:
+      - CRM
+    post:
+      operationId: sendCampaign
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignBook"
+          description: Success
+      summary: Send a campaign
+      tags:
+      - CRM
   /api/v1/crm/complaints:
     get:
       operationId: getComplaints
@@ -47919,6 +47950,50 @@ components:
           $ref: "#/components/schemas/Subscription"
         usage:
           $ref: "#/components/schemas/Usage"
+    Campaign:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        template:
+          type: string
+        at:
+          type: string
+          format: date-time
+        sent:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        notSent:
+          type: integer
+          format: int64
+    CampaignBook:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Campaign"
+    CampaignRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        template:
+          type: string
+        segmentId:
+          type: string
+          format: uuid
     CaptureRequest:
       type: object
       properties:

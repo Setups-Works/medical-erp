@@ -135,3 +135,4 @@ export * from "./loyalty";
 export * from "./segment";
 export * from "./membership";
 export * from "./complaint";
+export * from "./campaign";
