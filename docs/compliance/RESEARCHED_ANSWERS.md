@@ -803,3 +803,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: no Indian statute fixes an RPO, RTO or backup design for a pharmacy ERP; CERT-In's April 2022 directions require logs kept 180 days and incident reporting in 6 hours, and the DPDP Act 2023 s.8(5) requires reasonable safeguards against data breach. The targets used are the product's own tiers (ENTERPRISE_READINESS.md section 1). For ransomware resistance the checks follow the common guidance (CISA #StopRansomware: offline or immutable, encrypted copies with separate credentials, tested restores) and ISO/IEC 27001:2022 A.8.13 (information backup): a copy must be encrypted, locked (immutable) for at least 7 more days, protected from deletion and written with credentials that cannot reach the live system; a restore drill is due every 31 days. These numbers are settings, not code.
 - Source: CERT-In directions 28-04-2022; DPDP Act 2023 s.8; CISA #StopRansomware Guide; ISO/IEC 27001:2022 A.8.13; general reading. Date 2026-12-25. Confidence C (design choices, configuration). Nothing waits on sign-off.
+
+## TDS on commission (RPT-21), checked 23-12-2026
+- Secondary sources (CAclubindia, TaxGuru, India Briefing) and the Income Tax Department's section 393 page: commission or brokerage other than insurance was section 194H and is section 393(1) from 1 April 2026; 2% with a ₹20,000 yearly threshold. Who must deduct differs between sources. Confidence **B** for rate and threshold, **C** for who deducts.
+- Built as settings. TDS is **off** (rate 0) until the business sets it. It does not apply to salaried salesmen (that is salary TDS).
+- https://www.incometaxindia.gov.in/w/section-393-6 · https://www.caclubindia.com/articles/tds-on-commission-for-fy-202627-56052.asp

@@ -97,6 +97,8 @@ tags:
   name: HSN summary
 - description: Headline purchase numbers for the purchase dashboard.
   name: Purchase dashboard
+- description: "Public: security overview, VAPT status, DPA template and sub-processors."
+  name: Trust centre
 - description: "Billing points of a branch, each with an optional default printer\
     \ profile."
   name: Counters
@@ -163,6 +165,8 @@ tags:
   name: Cheque management
 - description: "Value of the stock as on a date, by branch or by medicine."
   name: Stock valuation
+- description: MENO staff only.
+  name: Keys and secrets
 - description: Money headline numbers for the owner and the accountant.
   name: Financial dashboard
 - description: "The widget library (permission-aware), the landing route and the highlights."
@@ -3184,6 +3188,7 @@ paths:
           - BRANCH
           - BOOKS
           - SETTINGS
+          - SUPPORT_TICKET
           - ONBOARDING
           - ITEM
           - MANUFACTURER
@@ -3207,6 +3212,9 @@ paths:
           - SUPPLIER
           - PURCHASE_INBOX
           - CUSTOMER
+          - DELIVERY_ORDER
+          - RETENTION_POLICY
+          - DATA_DELETION_REQUEST
           - PARTY_REGISTRATION
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
@@ -3470,6 +3478,7 @@ paths:
           - BRANCH
           - BOOKS
           - SETTINGS
+          - SUPPORT_TICKET
           - ONBOARDING
           - ITEM
           - MANUFACTURER
@@ -3493,6 +3502,9 @@ paths:
           - SUPPLIER
           - PURCHASE_INBOX
           - CUSTOMER
+          - DELIVERY_ORDER
+          - RETENTION_POLICY
+          - DATA_DELETION_REQUEST
           - PARTY_REGISTRATION
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
@@ -5107,8 +5119,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Branding"
-          description: Success
-      summary: Logo, colour, domain and footers
+          description: OK
       tags:
       - Branding
     put:
@@ -5125,8 +5136,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Branding"
-          description: Success
-      summary: Change the branding
+          description: OK
       tags:
       - Branding
   /api/v1/brands:
@@ -8176,7 +8186,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RetentionOverview"
-          description: Success
+          description: OK
       summary: Retention periods and deletion requests
       tags:
       - Data retention
@@ -8184,8 +8194,8 @@ paths:
     put:
       operationId: saveRetentionPolicy
       parameters:
-      - name: code
-        in: path
+      - in: path
+        name: code
         required: true
         schema:
           type: string
@@ -8197,7 +8207,7 @@ paths:
         required: true
       responses:
         "204":
-          description: Success
+          description: No Content
       summary: Set a record type's period and legal hold
       tags:
       - Data retention
@@ -8212,7 +8222,7 @@ paths:
         required: true
       responses:
         "201":
-          description: Success
+          description: Created
       summary: Record a patient's deletion request
       tags:
       - Data retention
@@ -8220,11 +8230,12 @@ paths:
     post:
       operationId: decideDeletionRequest
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -8233,7 +8244,7 @@ paths:
         required: true
       responses:
         "204":
-          description: Success
+          description: No Content
       summary: Complete or refuse a deletion request
       tags:
       - Data retention
@@ -11140,6 +11151,7 @@ paths:
       - Data residency
   /api/v1/data-residency/backups:
     get:
+      description: Needs data.exit.manage.
       operationId: getBackupStatus
       responses:
         "200":
@@ -11147,7 +11159,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BackupStatus"
-          description: Success
+          description: OK
       summary: When MENO's backups last ran
       tags:
       - Data residency
@@ -11317,7 +11329,7 @@ paths:
               schema:
                 type: string
                 format: byte
-          description: Success
+          description: OK
       summary: Download everything the business holds (ZIP)
       tags:
       - Data residency
@@ -22214,8 +22226,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KeyInventory"
-          description: Success
-      summary: Key versions, rotation and secrets
+          description: OK
       tags:
       - Keys and secrets
   /api/v1/platform/license-invoices/{invoiceId}/credit-note:
@@ -22254,16 +22265,18 @@ paths:
     post:
       operationId: recordPlatformPayment
       parameters:
-      - name: invoiceId
-        in: path
+      - in: path
+        name: invoiceId
         required: true
         schema:
           type: string
-      - name: Idempotency-Key
-        in: header
+          format: uuid
+      - in: header
+        name: Idempotency-Key
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -22271,12 +22284,12 @@ paths:
               $ref: "#/components/schemas/PlatformPaymentRequest"
         required: true
       responses:
-        "201":
+        "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlatformPayment"
-          description: Success
+          description: OK
       summary: Record a payment received against an invoice
       tags:
       - Platform billing
@@ -25508,38 +25521,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportTickets"
-          description: Success
-      summary: Every open ticket, for MENO staff
+          description: OK
       tags:
       - Support desk
   /api/v1/platform/support/tickets/{id}:
     get:
       operationId: getSupportQueueTicket
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportThread"
-          description: Success
-      summary: A ticket, for MENO staff
+          description: OK
       tags:
       - Support desk
   /api/v1/platform/support/tickets/{id}/messages:
     post:
       operationId: answerSupportTicket
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -25552,8 +25565,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportThread"
-          description: Success
-      summary: Answer or resolve
+          description: OK
       tags:
       - Support desk
   /api/v1/pos/bills:
@@ -26888,7 +26900,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TrustCentre"
-          description: Success
+          description: OK
+      security: []
       summary: The trust centre
       tags:
       - Trust centre
@@ -29584,6 +29597,130 @@ paths:
       summary: Download the branch comparison as a CSV file
       tags:
       - Branch dashboard
+  /api/v1/reports/cash-flow:
+    get:
+      operationId: getCashFlowReport
+      parameters:
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsReport"
+          description: Success
+      summary: CashFlow report
+      tags:
+      - Analytics reports
+  /api/v1/reports/cash-flow/export:
+    get:
+      operationId: exportCashFlowReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the CashFlow report
+      tags:
+      - Analytics reports
+  /api/v1/reports/commissions:
+    get:
+      operationId: getCommissionReport
+      parameters:
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsReport"
+          description: Success
+      summary: Commission report
+      tags:
+      - Analytics reports
+  /api/v1/reports/commissions/export:
+    get:
+      operationId: exportCommissionReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the Commission report
+      tags:
+      - Analytics reports
   /api/v1/reports/discounts/export/items:
     get:
       description: The same filters as GET /api/v1/reports/discounts/items (no paging).
@@ -30084,6 +30221,68 @@ paths:
       summary: Download the group register (CSV)
       tags:
       - Group register
+  /api/v1/reports/gst:
+    get:
+      operationId: getGstReport
+      parameters:
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsReport"
+          description: Success
+      summary: Gst report
+      tags:
+      - Analytics reports
+  /api/v1/reports/gst/export:
+    get:
+      operationId: exportGstReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the Gst report
+      tags:
+      - Analytics reports
   /api/v1/reports/manufacturers:
     get:
       description: "Needs reporting.manufacturer.view. from / to default to the last\
@@ -31056,6 +31255,68 @@ paths:
       summary: "What was bought from a supplier, item by item (page envelope)"
       tags:
       - Purchase register
+  /api/v1/reports/retention:
+    get:
+      operationId: getRetentionReport
+      parameters:
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsReport"
+          description: Success
+      summary: Retention report
+      tags:
+      - Analytics reports
+  /api/v1/reports/retention/export:
+    get:
+      operationId: exportRetentionReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the Retention report
+      tags:
+      - Analytics reports
   /api/v1/reports/sales/batches:
     get:
       description: "Posted invoices only, lines that name a batch only; a batch is\
@@ -33742,19 +34003,19 @@ paths:
     get:
       operationId: getDeliveryBoard
       parameters:
-      - name: branchId
-        in: query
+      - in: query
+        name: branchId
         required: false
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeliveryBoard"
-          description: Success
-      summary: Branches, riders and orders
+          description: OK
       tags:
       - Home delivery
   /api/v1/sales/delivery/orders:
@@ -33768,19 +34029,19 @@ paths:
         required: true
       responses:
         "201":
-          description: Success
-      summary: Take a delivery order
+          description: Created
       tags:
       - Home delivery
   /api/v1/sales/delivery/orders/{id}/status:
     post:
       operationId: moveDeliveryOrder
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -33789,8 +34050,7 @@ paths:
         required: true
       responses:
         "204":
-          description: Success
-      summary: Assign or update an order
+          description: No Content
       tags:
       - Home delivery
   /api/v1/sales/delivery/riders:
@@ -33804,19 +34064,19 @@ paths:
         required: true
       responses:
         "201":
-          description: Success
-      summary: Add a rider
+          description: Created
       tags:
       - Home delivery
   /api/v1/sales/delivery/riders/{id}:
     put:
       operationId: setDeliveryRiderActive
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -33825,19 +34085,19 @@ paths:
         required: true
       responses:
         "204":
-          description: Success
-      summary: Switch a rider on or off
+          description: No Content
       tags:
       - Home delivery
   /api/v1/sales/delivery/settlements:
     post:
       operationId: settleDeliveryCash
       parameters:
-      - name: Idempotency-Key
-        in: header
+      - in: header
+        name: Idempotency-Key
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -33846,8 +34106,7 @@ paths:
         required: true
       responses:
         "201":
-          description: Success
-      summary: Take the cash a rider holds
+          description: Created
       tags:
       - Home delivery
   /api/v1/sales/held-bills:
@@ -34806,8 +35065,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SandboxStatus"
-          description: Success
-      summary: The practice copy
+          description: OK
       tags:
       - Sandbox
     post:
@@ -34824,8 +35082,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SandboxStatus"
-          description: Success
-      summary: Create the practice copy
+          description: OK
       tags:
       - Sandbox
   /api/v1/security-centre:
@@ -39563,8 +39820,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TenantBills"
-          description: Success
-      summary: MENO's invoices to this business, with payments
+          description: OK
+      summary: "MENO's invoices to this business, with payments"
       tags:
       - Platform billing
   /api/v1/subscription/trial:
@@ -41418,8 +41675,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HelpCentre"
-          description: Success
-      summary: Help articles and support targets
+          description: OK
       tags:
       - Support desk
   /api/v1/support/tickets:
@@ -41431,8 +41687,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportTickets"
-          description: Success
-      summary: My tickets
+          description: OK
       tags:
       - Support desk
     post:
@@ -41449,57 +41704,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportThread"
-          description: Success
-      summary: Open a ticket
+          description: OK
       tags:
       - Support desk
   /api/v1/support/tickets/{id}:
     get:
       operationId: getSupportTicket
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportThread"
-          description: Success
-      summary: A ticket with its messages
+          description: OK
       tags:
       - Support desk
   /api/v1/support/tickets/{id}/escalate:
     post:
       operationId: escalateSupportTicket
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportThread"
-          description: Success
-      summary: Escalate an overdue ticket
+          description: OK
       tags:
       - Support desk
   /api/v1/support/tickets/{id}/messages:
     post:
       operationId: replySupportTicket
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -41512,19 +41767,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportThread"
-          description: Success
-      summary: Reply
+          description: OK
       tags:
       - Support desk
   /api/v1/support/tickets/{id}/rating:
     post:
       operationId: rateSupportTicket
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -41537,8 +41792,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportThread"
-          description: Success
-      summary: Rate a resolved ticket
+          description: OK
       tags:
       - Support desk
   /api/v1/sync/counters:
@@ -44270,6 +44524,31 @@ components:
           type: boolean
       required:
       - enabled
+    AnalyticsReport:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        note:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportFigure"
     ApprovalDecisionRequest:
       type: object
       properties:
@@ -44694,12 +44973,12 @@ components:
     BackupRunSummary:
       type: object
       properties:
+        copiedOffsite:
+          type: boolean
         finishedAt:
           type: string
           format: date-time
         succeeded:
-          type: boolean
-        copiedOffsite:
           type: boolean
     BackupStatus:
       type: object
@@ -46148,29 +46427,39 @@ components:
     Branding:
       type: object
       properties:
-        logo:
-          type: string
         accent:
           type: string
         customDomain:
           type: string
         emailFooter:
+          type: string
+        logo:
           type: string
         whatsappFooter:
           type: string
     BrandingRequest:
       type: object
       properties:
-        logo:
-          type: string
         accent:
           type: string
+          maxLength: 7
+          minLength: 0
         customDomain:
           type: string
+          maxLength: 253
+          minLength: 0
         emailFooter:
           type: string
+          maxLength: 500
+          minLength: 0
+        logo:
+          type: string
+          maxLength: 280000
+          minLength: 0
         whatsappFooter:
           type: string
+          maxLength: 200
+          minLength: 0
     BreakGlassAccountRequest:
       type: object
       properties:
@@ -51867,6 +52156,8 @@ components:
           type: boolean
         note:
           type: string
+          maxLength: 500
+          minLength: 0
     DeletionOpenRequest:
       type: object
       properties:
@@ -51875,27 +52166,29 @@ components:
           format: uuid
         note:
           type: string
+          maxLength: 500
+          minLength: 0
       required:
       - customerId
     DeletionRequest:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
         customerId:
           type: string
           format: uuid
         customerName:
           type: string
+        decisionNote:
+          type: string
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
         requestedOn:
           type: string
           format: date
-        note:
-          type: string
         status:
-          type: string
-        decisionNote:
           type: string
     DeliveryBoard:
       type: object
@@ -51904,14 +52197,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DeliveryBranch"
-        riders:
-          type: array
-          items:
-            $ref: "#/components/schemas/DeliveryRider"
         orders:
           type: array
           items:
             $ref: "#/components/schemas/DeliveryOrder"
+        riders:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryRider"
     DeliveryBranch:
       type: object
       properties:
@@ -52268,58 +52561,68 @@ components:
     DeliveryOrder:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
-        number:
-          type: integer
-          format: int64
-        billNo:
-          type: string
-        customerName:
-          type: string
-        phone:
-          type: string
         address:
           type: string
         amount:
           type: string
+        billNo:
+          type: string
         cashOnDelivery:
           type: boolean
-        status:
+        createdAt:
+          type: string
+          format: date-time
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+        number:
+          type: integer
+          format: int64
+        phone:
           type: string
         riderId:
           type: string
           format: uuid
         riderName:
           type: string
-        note:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
         settled:
           type: boolean
+        status:
+          type: string
     DeliveryOrderRequest:
       type: object
       properties:
+        address:
+          type: string
+          maxLength: 500
+          minLength: 0
+        amount:
+          type: string
+          pattern: "[0-9]{1,13}(\\.[0-9]{1,2})?"
+        billNo:
+          type: string
+          maxLength: 40
+          minLength: 0
         branchId:
           type: string
           format: uuid
-        billNo:
-          type: string
-        customerName:
-          type: string
-        phone:
-          type: string
-        address:
-          type: string
-        amount:
-          type: string
         cashOnDelivery:
           type: boolean
+        customerName:
+          type: string
+          maxLength: 200
+          minLength: 0
         note:
           type: string
+          maxLength: 300
+          minLength: 0
+        phone:
+          type: string
+          pattern: "[6-9][0-9]{9}"
       required:
       - address
       - branchId
@@ -52328,16 +52631,16 @@ components:
     DeliveryRider:
       type: object
       properties:
+        active:
+          type: boolean
+        cashHeld:
+          type: string
         id:
           type: string
           format: uuid
         name:
           type: string
         phone:
-          type: string
-        active:
-          type: boolean
-        cashHeld:
           type: string
     DeliveryRiderRequest:
       type: object
@@ -52347,8 +52650,11 @@ components:
           format: uuid
         name:
           type: string
+          maxLength: 100
+          minLength: 0
         phone:
           type: string
+          pattern: "[6-9][0-9]{9}"
       required:
       - branchId
       - name
@@ -52361,22 +52667,24 @@ components:
     DeliverySettlementRequest:
       type: object
       properties:
+        amount:
+          type: string
+          pattern: "[0-9]{1,13}(\\.[0-9]{1,4})?"
         riderId:
           type: string
           format: uuid
-        amount:
-          type: string
       required:
       - amount
       - riderId
     DeliveryStatusRequest:
       type: object
       properties:
-        status:
-          type: string
         riderId:
           type: string
           format: uuid
+        status:
+          type: string
+          minLength: 1
       required:
       - status
     DesktopRelease:
@@ -56527,13 +56835,13 @@ components:
     HelpArticle:
       type: object
       properties:
-        slug:
+        body:
           type: string
         category:
           type: string
-        title:
+        slug:
           type: string
-        body:
+        title:
           type: string
     HelpCallRequestBody:
       type: object
@@ -59078,13 +59386,13 @@ components:
     KeyInventory:
       type: object
       properties:
-        rotationDays:
-          type: integer
-          format: int32
         rings:
           type: array
           items:
             $ref: "#/components/schemas/KeyRing"
+        rotationDays:
+          type: integer
+          format: int32
         rotations:
           type: array
           items:
@@ -59096,14 +59404,14 @@ components:
     KeyRing:
       type: object
       properties:
-        name:
-          type: string
         activeKeyId:
           type: string
         keyIds:
           type: array
           items:
             type: string
+        name:
+          type: string
     KeyRotationResult:
       type: object
       properties:
@@ -64100,6 +64408,8 @@ components:
     PlatformPayment:
       type: object
       properties:
+        amount:
+          type: string
         id:
           type: string
           format: uuid
@@ -64109,20 +64419,21 @@ components:
         paidOn:
           type: string
           format: date
-        amount:
-          type: string
         reference:
           type: string
     PlatformPaymentRequest:
       type: object
       properties:
+        amount:
+          type: string
+          pattern: "[0-9]{1,13}(\\.[0-9]{1,2})?"
         paidOn:
           type: string
           format: date
-        amount:
-          type: string
         reference:
           type: string
+          maxLength: 100
+          minLength: 0
       required:
       - amount
       - paidOn
@@ -68729,6 +69040,13 @@ components:
           type: boolean
         supportsSearch:
           type: boolean
+    ReportFigure:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: string
     ReportRequest:
       type: object
       properties:
@@ -68969,26 +69287,28 @@ components:
       properties:
         code:
           type: string
+        keepYears:
+          type: integer
+          format: int32
         label:
           type: string
         legalBasis:
           type: string
-        sourceUrl:
-          type: string
+        legalHold:
+          type: boolean
         minimumYears:
           type: integer
           format: int32
-        keepYears:
-          type: integer
-          format: int32
-        legalHold:
-          type: boolean
+        sourceUrl:
+          type: string
     RetentionPolicyRequest:
       type: object
       properties:
         keepYears:
           type: integer
           format: int32
+          maximum: 30
+          minimum: 1
         legalHold:
           type: boolean
     RetentionRule:
@@ -71234,26 +71554,39 @@ components:
     SandboxRequest:
       type: object
       properties:
-        email:
-          type: string
-        mobile:
-          type: string
-        password:
-          type: string
         acceptedTermsVersion:
           type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        mobile:
+          type: string
+          minLength: 1
+          pattern: "[6-9][0-9]{9}"
+        password:
+          type: string
+          maxLength: 128
+          minLength: 0
+      required:
+      - acceptedTermsVersion
+      - email
+      - mobile
+      - password
     SandboxStatus:
       type: object
       properties:
-        practiceCopy:
-          type: boolean
+        createdAt:
+          type: string
+          format: date-time
         exists:
           type: boolean
         ownerEmail:
           type: string
-        createdAt:
-          type: string
-          format: date-time
+        practiceCopy:
+          type: boolean
     SavePolicyRequest:
       type: object
       properties:
@@ -71480,12 +71813,12 @@ components:
     SecretState:
       type: object
       properties:
+        configured:
+          type: boolean
         name:
           type: string
         variable:
           type: string
-        configured:
-          type: boolean
     SecurityAlert:
       type: object
       properties:
@@ -75625,8 +75958,6 @@ components:
     SupportMessage:
       type: object
       properties:
-        fromStaff:
-          type: boolean
         authorName:
           type: string
         body:
@@ -75634,32 +75965,40 @@ components:
         createdAt:
           type: string
           format: date-time
+        fromStaff:
+          type: boolean
     SupportPriority:
       type: object
       properties:
-        priority:
-          type: string
         label:
           type: string
-        responseHours:
+        priority:
+          type: string
+        resolveHours:
           type: integer
           format: int32
-        resolveHours:
+        responseHours:
           type: integer
           format: int32
     SupportRatingRequest:
       type: object
       properties:
+        comment:
+          type: string
+          maxLength: 500
+          minLength: 0
         rating:
           type: integer
           format: int32
-        comment:
-          type: string
+          maximum: 5
+          minimum: 1
     SupportReplyRequest:
       type: object
       properties:
         body:
           type: string
+          maxLength: 4000
+          minLength: 0
         resolve:
           type: boolean
       required:
@@ -75667,57 +76006,62 @@ components:
     SupportThread:
       type: object
       properties:
-        ticket:
-          $ref: "#/components/schemas/SupportTicket"
         messages:
           type: array
           items:
             $ref: "#/components/schemas/SupportMessage"
+        ticket:
+          $ref: "#/components/schemas/SupportTicket"
     SupportTicket:
       type: object
       properties:
+        businessName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        escalated:
+          type: boolean
+        firstResponseAt:
+          type: string
+          format: date-time
         id:
           type: string
           format: uuid
         number:
           type: integer
           format: int64
-        businessName:
-          type: string
-        subject:
-          type: string
+        overdue:
+          type: boolean
         priority:
           type: string
-        status:
-          type: string
-        createdAt:
+        rating:
+          type: integer
+          format: int32
+        resolveBy:
           type: string
           format: date-time
         respondBy:
           type: string
           format: date-time
-        resolveBy:
+        status:
           type: string
-          format: date-time
-        firstResponseAt:
+        subject:
           type: string
-          format: date-time
-        overdue:
-          type: boolean
-        escalated:
-          type: boolean
-        rating:
-          type: integer
-          format: int32
     SupportTicketRequest:
       type: object
       properties:
-        subject:
-          type: string
-        priority:
-          type: string
         body:
           type: string
+          maxLength: 4000
+          minLength: 0
+        priority:
+          type: string
+          minLength: 1
+        subject:
+          type: string
+          maxLength: 150
+          minLength: 0
       required:
       - body
       - priority
@@ -75929,18 +76273,18 @@ components:
     TenantBill:
       type: object
       properties:
+        due:
+          type: string
         invoice:
           $ref: "#/components/schemas/LicenseInvoice"
         paid:
-          type: string
-        due:
-          type: string
-        status:
           type: string
         payments:
           type: array
           items:
             $ref: "#/components/schemas/PlatformPayment"
+        status:
+          type: string
     TenantBills:
       type: object
       properties:
@@ -76354,63 +76698,63 @@ components:
     TrustAnswer:
       type: object
       properties:
-        question:
-          type: string
         answer:
+          type: string
+        question:
           type: string
     TrustCentre:
       type: object
       properties:
-        reviewedOn:
-          type: string
-          format: date
-        contactEmail:
-          type: string
-        whitepaper:
-          type: array
-          items:
-            $ref: "#/components/schemas/TrustSection"
-        vapt:
-          $ref: "#/components/schemas/TrustVapt"
-        dpa:
-          type: array
-          items:
-            $ref: "#/components/schemas/TrustSection"
-        subProcessors:
-          type: array
-          items:
-            $ref: "#/components/schemas/TrustSubProcessor"
         answers:
           type: array
           items:
             $ref: "#/components/schemas/TrustAnswer"
+        contactEmail:
+          type: string
+        dpa:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrustSection"
+        reviewedOn:
+          type: string
+          format: date
+        subProcessors:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrustSubProcessor"
+        vapt:
+          $ref: "#/components/schemas/TrustVapt"
+        whitepaper:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrustSection"
     TrustSection:
       type: object
       properties:
-        title:
-          type: string
         text:
+          type: string
+        title:
           type: string
     TrustSubProcessor:
       type: object
       properties:
+        location:
+          type: string
         name:
           type: string
         purpose:
-          type: string
-        location:
           type: string
     TrustVapt:
       type: object
       properties:
         done:
           type: boolean
+        summary:
+          type: string
         testedOn:
           type: string
           format: date
         tester:
-          type: string
-        summary:
           type: string
     Unit:
       type: object
@@ -76778,19 +77122,19 @@ components:
     VaultRotation:
       type: object
       properties:
-        vault:
-          type: string
-        lastAt:
-          type: string
-          format: date-time
         businesses:
           type: integer
           format: int32
         dueAt:
           type: string
           format: date-time
+        lastAt:
+          type: string
+          format: date-time
         overdue:
           type: boolean
+        vault:
+          type: string
     VaultStatus:
       type: object
       properties:

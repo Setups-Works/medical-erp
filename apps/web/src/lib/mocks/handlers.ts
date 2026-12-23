@@ -15545,6 +15545,10 @@ export const builtHandlers = [
     mockSandbox = { practiceCopy: false, exists: true, ownerEmail: body.email };
     return HttpResponse.json(mockSandbox);
   }),
+  ...["gst", "cash-flow", "commissions", "retention"].flatMap((kind) => [
+    http.get(`${API}/reports/${kind}`, () => HttpResponse.json({ from: "2026-07-01", to: "2026-12-23", note: "Mock figures.", columns: ["Name", "Value"], rows: [[`${kind} row`, "100.00"]], totals: [{ label: "Total", value: "100.00" }] })),
+    http.get(`${API}/reports/${kind}/export`, () => new HttpResponse("Name,Value", { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="${kind}.csv"` } })),
+  ]),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

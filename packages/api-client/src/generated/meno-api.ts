@@ -2148,9 +2148,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Logo, colour, domain and footers */
         get: operations["getBranding"];
-        /** Change the branding */
         put: operations["saveBranding"];
         post?: never;
         delete?: never;
@@ -4610,7 +4608,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** When MENO's backups last ran */
+        /**
+         * When MENO's backups last ran
+         * @description Needs data.exit.manage.
+         */
         get: operations["getBackupStatus"];
         put?: never;
         post?: never;
@@ -9467,7 +9468,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Key versions, rotation and secrets */
         get: operations["getKeyInventory"];
         put?: never;
         post?: never;
@@ -10988,7 +10988,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every open ticket, for MENO staff */
         get: operations["listSupportQueue"];
         put?: never;
         post?: never;
@@ -11005,7 +11004,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A ticket, for MENO staff */
         get: operations["getSupportQueueTicket"];
         put?: never;
         post?: never;
@@ -11024,7 +11022,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer or resolve */
         post: operations["answerSupportTicket"];
         delete?: never;
         options?: never;
@@ -12796,6 +12793,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/cash-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CashFlow report */
+        get: operations["getCashFlowReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/cash-flow/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the CashFlow report */
+        get: operations["exportCashFlowReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/commissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Commission report */
+        get: operations["getCommissionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/commissions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the Commission report */
+        get: operations["exportCommissionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/discounts/export/items": {
         parameters: {
             query?: never;
@@ -12953,6 +13018,40 @@ export interface paths {
         };
         /** Download the group register (CSV) */
         get: operations["export_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/gst": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gst report */
+        get: operations["getGstReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/gst/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the Gst report */
+        get: operations["exportGstReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13312,6 +13411,40 @@ export interface paths {
          * @description Posted invoices only, biggest taxable value first.
          */
         get: operations["items_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retention report */
+        get: operations["getRetentionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/retention/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the Retention report */
+        get: operations["exportRetentionReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14323,7 +14456,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Branches, riders and orders */
         get: operations["getDeliveryBoard"];
         put?: never;
         post?: never;
@@ -14342,7 +14474,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Take a delivery order */
         post: operations["createDeliveryOrder"];
         delete?: never;
         options?: never;
@@ -14359,7 +14490,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Assign or update an order */
         post: operations["moveDeliveryOrder"];
         delete?: never;
         options?: never;
@@ -14376,7 +14506,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a rider */
         post: operations["addDeliveryRider"];
         delete?: never;
         options?: never;
@@ -14392,7 +14521,6 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Switch a rider on or off */
         put: operations["setDeliveryRiderActive"];
         post?: never;
         delete?: never;
@@ -14410,7 +14538,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Take the cash a rider holds */
         post: operations["settleDeliveryCash"];
         delete?: never;
         options?: never;
@@ -14780,10 +14907,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The practice copy */
         get: operations["getSandbox"];
         put?: never;
-        /** Create the practice copy */
         post: operations["createSandbox"];
         delete?: never;
         options?: never;
@@ -17176,7 +17301,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Help articles and support targets */
         get: operations["getHelpCentre"];
         put?: never;
         post?: never;
@@ -17193,10 +17317,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My tickets */
         get: operations["listSupportTickets"];
         put?: never;
-        /** Open a ticket */
         post: operations["openSupportTicket"];
         delete?: never;
         options?: never;
@@ -17211,7 +17333,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A ticket with its messages */
         get: operations["getSupportTicket"];
         put?: never;
         post?: never;
@@ -17230,7 +17351,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Escalate an overdue ticket */
         post: operations["escalateSupportTicket"];
         delete?: never;
         options?: never;
@@ -17247,7 +17367,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reply */
         post: operations["replySupportTicket"];
         delete?: never;
         options?: never;
@@ -17264,7 +17383,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rate a resolved ticket */
         post: operations["rateSupportTicket"];
         delete?: never;
         options?: never;
@@ -18416,6 +18534,16 @@ export interface components {
         AlertSwitchRequest: {
             enabled: boolean;
         };
+        AnalyticsReport: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            note?: string;
+            columns?: string[];
+            rows?: string[][];
+            totals?: components["schemas"]["ReportFigure"][];
+        };
         ApprovalDecisionRequest: {
             approve: boolean;
             note?: string;
@@ -18648,10 +18776,10 @@ export interface components {
             url?: string;
         };
         BackupRunSummary: {
+            copiedOffsite?: boolean;
             /** Format: date-time */
             finishedAt?: string;
             succeeded?: boolean;
-            copiedOffsite?: boolean;
         };
         BackupStatus: {
             /** Format: date-time */
@@ -19376,17 +19504,17 @@ export interface components {
             name: string;
         };
         Branding: {
-            logo?: string;
             accent?: string;
             customDomain?: string;
             emailFooter?: string;
+            logo?: string;
             whatsappFooter?: string;
         };
         BrandingRequest: {
-            logo?: string;
             accent?: string;
             customDomain?: string;
             emailFooter?: string;
+            logo?: string;
             whatsappFooter?: string;
         };
         BreakGlassAccountRequest: {
@@ -22350,20 +22478,20 @@ export interface components {
         };
         DeletionRequest: {
             /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
             customerId?: string;
             customerName?: string;
+            decisionNote?: string;
+            /** Format: uuid */
+            id?: string;
+            note?: string;
             /** Format: date */
             requestedOn?: string;
-            note?: string;
             status?: string;
-            decisionNote?: string;
         };
         DeliveryBoard: {
             branches?: components["schemas"]["DeliveryBranch"][];
-            riders?: components["schemas"]["DeliveryRider"][];
             orders?: components["schemas"]["DeliveryOrder"][];
+            riders?: components["schemas"]["DeliveryRider"][];
         };
         DeliveryBranch: {
             /** Format: uuid */
@@ -22564,43 +22692,43 @@ export interface components {
             version?: number;
         };
         DeliveryOrder: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: int64 */
-            number?: number;
-            billNo?: string;
-            customerName?: string;
-            phone?: string;
             address?: string;
             amount?: string;
+            billNo?: string;
             cashOnDelivery?: boolean;
-            status?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            customerName?: string;
+            /** Format: uuid */
+            id?: string;
+            note?: string;
+            /** Format: int64 */
+            number?: number;
+            phone?: string;
             /** Format: uuid */
             riderId?: string;
             riderName?: string;
-            note?: string;
-            /** Format: date-time */
-            createdAt?: string;
             settled?: boolean;
+            status?: string;
         };
         DeliveryOrderRequest: {
-            /** Format: uuid */
-            branchId: string;
-            billNo?: string;
-            customerName: string;
-            phone: string;
             address: string;
             amount?: string;
+            billNo?: string;
+            /** Format: uuid */
+            branchId: string;
             cashOnDelivery?: boolean;
+            customerName: string;
             note?: string;
+            phone: string;
         };
         DeliveryRider: {
+            active?: boolean;
+            cashHeld?: string;
             /** Format: uuid */
             id?: string;
             name?: string;
             phone?: string;
-            active?: boolean;
-            cashHeld?: string;
         };
         DeliveryRiderRequest: {
             /** Format: uuid */
@@ -22612,14 +22740,14 @@ export interface components {
             active?: boolean;
         };
         DeliverySettlementRequest: {
+            amount: string;
             /** Format: uuid */
             riderId: string;
-            amount: string;
         };
         DeliveryStatusRequest: {
-            status: string;
             /** Format: uuid */
             riderId?: string;
+            status: string;
         };
         DesktopRelease: {
             appVersion?: string;
@@ -24745,10 +24873,10 @@ export interface components {
             openCount?: number;
         };
         HelpArticle: {
-            slug?: string;
-            category?: string;
-            title?: string;
             body?: string;
+            category?: string;
+            slug?: string;
+            title?: string;
         };
         HelpCallRequestBody: {
             language?: string;
@@ -25985,16 +26113,16 @@ export interface components {
             text?: string;
         };
         KeyInventory: {
+            rings?: components["schemas"]["KeyRing"][];
             /** Format: int32 */
             rotationDays?: number;
-            rings?: components["schemas"]["KeyRing"][];
             rotations?: components["schemas"]["VaultRotation"][];
             secrets?: components["schemas"]["SecretState"][];
         };
         KeyRing: {
-            name?: string;
             activeKeyId?: string;
             keyIds?: string[];
+            name?: string;
         };
         KeyRotationResult: {
             /** Format: int32 */
@@ -28486,19 +28614,19 @@ export interface components {
             signature: string;
         };
         PlatformPayment: {
+            amount?: string;
             /** Format: uuid */
             id?: string;
             /** Format: uuid */
             invoiceId?: string;
             /** Format: date */
             paidOn?: string;
-            amount?: string;
             reference?: string;
         };
         PlatformPaymentRequest: {
+            amount: string;
             /** Format: date */
             paidOn: string;
-            amount: string;
             reference: string;
         };
         PlatformPlanShare: {
@@ -30894,6 +31022,10 @@ export interface components {
             supportsDateRange?: boolean;
             supportsSearch?: boolean;
         };
+        ReportFigure: {
+            label?: string;
+            value?: string;
+        };
         ReportRequest: {
             reference: string;
             /** Format: date-time */
@@ -31021,14 +31153,14 @@ export interface components {
         };
         RetentionPolicy: {
             code?: string;
-            label?: string;
-            legalBasis?: string;
-            sourceUrl?: string;
-            /** Format: int32 */
-            minimumYears?: number;
             /** Format: int32 */
             keepYears?: number;
+            label?: string;
+            legalBasis?: string;
             legalHold?: boolean;
+            /** Format: int32 */
+            minimumYears?: number;
+            sourceUrl?: string;
         };
         RetentionPolicyRequest: {
             /** Format: int32 */
@@ -32241,17 +32373,18 @@ export interface components {
             status?: string;
         };
         SandboxRequest: {
-            email?: string;
-            mobile?: string;
-            password?: string;
-            acceptedTermsVersion?: string;
+            acceptedTermsVersion: string;
+            /** Format: email */
+            email: string;
+            mobile: string;
+            password: string;
         };
         SandboxStatus: {
-            practiceCopy?: boolean;
-            exists?: boolean;
-            ownerEmail?: string;
             /** Format: date-time */
             createdAt?: string;
+            exists?: boolean;
+            ownerEmail?: string;
+            practiceCopy?: boolean;
         };
         SavePolicyRequest: {
             alertNewDevice?: boolean;
@@ -32366,9 +32499,9 @@ export interface components {
             spend?: string;
         };
         SecretState: {
+            configured?: boolean;
             name?: string;
             variable?: string;
-            configured?: boolean;
         };
         SecurityAlert: {
             /** Format: date-time */
@@ -34611,59 +34744,59 @@ export interface components {
             version?: number;
         };
         SupportMessage: {
-            fromStaff?: boolean;
             authorName?: string;
             body?: string;
             /** Format: date-time */
             createdAt?: string;
+            fromStaff?: boolean;
         };
         SupportPriority: {
-            priority?: string;
             label?: string;
-            /** Format: int32 */
-            responseHours?: number;
+            priority?: string;
             /** Format: int32 */
             resolveHours?: number;
+            /** Format: int32 */
+            responseHours?: number;
         };
         SupportRatingRequest: {
+            comment?: string;
             /** Format: int32 */
             rating?: number;
-            comment?: string;
         };
         SupportReplyRequest: {
             body: string;
             resolve?: boolean;
         };
         SupportThread: {
-            ticket?: components["schemas"]["SupportTicket"];
             messages?: components["schemas"]["SupportMessage"][];
+            ticket?: components["schemas"]["SupportTicket"];
         };
         SupportTicket: {
+            businessName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            escalated?: boolean;
+            /** Format: date-time */
+            firstResponseAt?: string;
             /** Format: uuid */
             id?: string;
             /** Format: int64 */
             number?: number;
-            businessName?: string;
-            subject?: string;
+            overdue?: boolean;
             priority?: string;
-            status?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            respondBy?: string;
+            /** Format: int32 */
+            rating?: number;
             /** Format: date-time */
             resolveBy?: string;
             /** Format: date-time */
-            firstResponseAt?: string;
-            overdue?: boolean;
-            escalated?: boolean;
-            /** Format: int32 */
-            rating?: number;
+            respondBy?: string;
+            status?: string;
+            subject?: string;
         };
         SupportTicketRequest: {
-            subject: string;
-            priority: string;
             body: string;
+            priority: string;
+            subject: string;
         };
         SupportTickets: {
             items?: components["schemas"]["SupportTicket"][];
@@ -34764,11 +34897,11 @@ export interface components {
             templates?: components["schemas"]["TemplateView"][];
         };
         TenantBill: {
+            due?: string;
             invoice?: components["schemas"]["LicenseInvoice"];
             paid?: string;
-            due?: string;
-            status?: string;
             payments?: components["schemas"]["PlatformPayment"][];
+            status?: string;
         };
         TenantBills: {
             items?: components["schemas"]["TenantBill"][];
@@ -34979,34 +35112,34 @@ export interface components {
             name?: string;
         };
         TrustAnswer: {
-            question?: string;
             answer?: string;
+            question?: string;
         };
         TrustCentre: {
+            answers?: components["schemas"]["TrustAnswer"][];
+            contactEmail?: string;
+            dpa?: components["schemas"]["TrustSection"][];
             /** Format: date */
             reviewedOn?: string;
-            contactEmail?: string;
-            whitepaper?: components["schemas"]["TrustSection"][];
-            vapt?: components["schemas"]["TrustVapt"];
-            dpa?: components["schemas"]["TrustSection"][];
             subProcessors?: components["schemas"]["TrustSubProcessor"][];
-            answers?: components["schemas"]["TrustAnswer"][];
+            vapt?: components["schemas"]["TrustVapt"];
+            whitepaper?: components["schemas"]["TrustSection"][];
         };
         TrustSection: {
-            title?: string;
             text?: string;
+            title?: string;
         };
         TrustSubProcessor: {
+            location?: string;
             name?: string;
             purpose?: string;
-            location?: string;
         };
         TrustVapt: {
             done?: boolean;
+            summary?: string;
             /** Format: date */
             testedOn?: string;
             tester?: string;
-            summary?: string;
         };
         Unit: {
             active?: boolean;
@@ -35192,14 +35325,14 @@ export interface components {
             legalHold?: boolean;
         };
         VaultRotation: {
-            vault?: string;
-            /** Format: date-time */
-            lastAt?: string;
             /** Format: int32 */
             businesses?: number;
             /** Format: date-time */
             dueAt?: string;
+            /** Format: date-time */
+            lastAt?: string;
             overdue?: boolean;
+            vault?: string;
         };
         VaultStatus: {
             activeKeyId?: string;
@@ -38179,7 +38312,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -38228,7 +38361,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -39986,7 +40119,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -40010,7 +40143,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -43057,7 +43190,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -43083,7 +43216,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description No Content */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -43105,7 +43238,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -43129,7 +43262,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description No Content */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -46063,7 +46196,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -46243,7 +46376,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -57981,7 +58114,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -58037,8 +58170,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
-            201: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -61824,7 +61957,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -61846,7 +61979,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -61872,7 +62005,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -63296,7 +63429,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -65848,6 +65981,102 @@ export interface operations {
             };
         };
     };
+    getCashFlowReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReport"];
+                };
+            };
+        };
+    };
+    exportCashFlowReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    getCommissionReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReport"];
+                };
+            };
+        };
+    };
+    exportCommissionReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
     exportDiscountItems: {
         parameters: {
             query?: {
@@ -66154,6 +66383,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getGstReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReport"];
+                };
+            };
+        };
+    };
+    exportGstReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
             };
         };
     };
@@ -66830,6 +67107,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierItemPage"];
+                };
+            };
+        };
+    };
+    getRetentionReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReport"];
+                };
+            };
+        };
+    };
+    exportRetentionReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };
@@ -68995,7 +69320,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -69019,7 +69344,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -69043,7 +69368,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description No Content */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -69065,7 +69390,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -69089,7 +69414,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description No Content */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -69113,7 +69438,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -70025,7 +70350,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -70049,7 +70374,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -74254,7 +74579,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -76146,7 +76471,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -76166,7 +76491,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -76190,7 +76515,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -76212,7 +76537,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -76234,7 +76559,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -76260,7 +76585,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -76286,7 +76611,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
