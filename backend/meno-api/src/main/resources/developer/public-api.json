@@ -3177,6 +3177,119 @@
           "oauth2" : [ "ipbills.read" ]
         } ]
       }
+    },
+    "/api/v1/online-orders/intake" : {
+      "post" : {
+        "operationId" : "sendOnlineOrder",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OnlineIntakeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OnlineTaken"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Send an order",
+        "security" : [ {
+          "oauth2" : [ "onlineorders.write" ]
+        } ],
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "description" : "Send a new UUID for each write. Repeating the call with the same one gives the first answer again.",
+          "schema" : {
+            "type" : "string",
+            "minLength" : 8,
+            "maxLength" : 100
+          }
+        } ]
+      }
+    },
+    "/api/v1/online-orders/intake/{externalRef}" : {
+      "get" : {
+        "operationId" : "getSentOnlineOrder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "externalRef",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "channel",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OnlineTaken"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The status of an order you sent",
+        "security" : [ {
+          "oauth2" : [ "onlineorders.read" ]
+        } ]
+      }
+    },
+    "/api/v1/online-orders/stock-feed" : {
+      "get" : {
+        "operationId" : "getOnlineStockFeed",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "channel",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OnlineStockFeed"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Available quantity of the items listed for a channel",
+        "security" : [ {
+          "oauth2" : [ "onlineorders.read" ]
+        } ]
+      }
     }
   },
   "webhooks" : {
@@ -3386,6 +3499,113 @@
             }
           }
         }
+      },
+      "OnlineStockFeed" : {
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OnlineStockLine"
+            }
+          }
+        }
+      },
+      "OnlineStockLine" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "number"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OnlineTaken" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "replayed" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OnlineIntakeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "channel" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "customerName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "customerPhone" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "externalRef" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OnlineIntakeLine"
+            },
+            "minItems" : 1
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "channel", "customerName", "externalRef", "lines" ]
+      },
+      "OnlineIntakeLine" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "qty" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0,
+            "maximum" : 100000
+          },
+          "sku" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "qty" ]
       },
       "HospitalStatement" : {
         "type" : "object",
@@ -7731,7 +7951,9 @@
               "payments.read" : "Read customer payments",
               "eprescriptions.write" : "Send prescriptions",
               "hospital.write" : "Send admissions and ward indents",
-              "ipbills.read" : "Read IP bills"
+              "ipbills.read" : "Read IP bills",
+              "onlineorders.write" : "Send online orders",
+              "onlineorders.read" : "Follow online orders and stock"
             }
           }
         }

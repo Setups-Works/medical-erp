@@ -16,6 +16,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Sales","label":"Sales Invoices","route":"/sales/invoices","edition":"B","features":["WHS-03","POS-10","GST-02"],"shortcut":"G I","permission":"sales.invoice.view","live":true},
   {"group":"Sales","label":"Dosage Labels","route":"/sales/labels","edition":"B","features":["INV-21"],"permission":"sales.invoice.print","live":true},
   {"group":"Sales","label":"Sales Orders","route":"/sales/orders","edition":"W","features":["WHS-01","WHS-02","DOC-01"],"shortcut":"G O","permission":"sales.order.view","live":true},
+  {"group":"Sales","label":"Online Orders","route":"/orders/online","edition":"R","features":["OMN-02","OMN-03","OMN-04","INT-06"],"permission":"online.order.view","live":true},
   {"group":"Sales","label":"Cash Register","route":"/sales/cash-register","edition":"R","features":["POS-14"],"permission":"sales.shift.view","live":true},
   {"group":"Sales","label":"Home Delivery","route":"/delivery","edition":"R","features":["DLV-01","POS-18"],"permission":"sales.delivery.view","live":true},
   {"group":"Sales","label":"Fleet and riders","route":"/delivery/fleet","edition":"B","features":["DLV-03"],"permission":"sales.fleet.view","live":true},

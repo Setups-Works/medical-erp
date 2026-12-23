@@ -567,3 +567,6 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 `features/integrations` (overview, GSP card), `features/hospital` (`/admin/integrations/hospital`, `/prescriptions`); the e-way list offers "Send to GST provider" when an e-way address is saved.
 ## Fleet and riders (DLV-03)
 `/delivery/fleet` is `features/delivery` `FleetScreen` (one tab per list), `FleetForms` (four forms in the shared `FleetSheet`), `RiderPerformancePanel`; words and paper states in `fleet.ts`. `/delivery` asks for the PIN code and shows the area's charge to put on the bill.
+
+## Online orders (OMN-02..04, INT-06)
+`features/onlineOrders`: `/orders/online` (staff) and `/shop` (public, `portalApi`, no sign-in attached; `shopQueries.ts`).
