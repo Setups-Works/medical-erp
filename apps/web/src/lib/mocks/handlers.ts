@@ -15496,6 +15496,16 @@ export const builtHandlers = [
     }),
   ),
   http.put(`${API}/compliance/retention/policies/:code`, () => new HttpResponse(null, { status: 204 })),
+  http.get(`${API}/public/trust-centre`, () =>
+    HttpResponse.json({
+      contactEmail: "",
+      whitepaper: [{ title: "Separation between businesses", text: "Row-level security." }],
+      vapt: { done: false },
+      dpa: [{ title: "Status of this template", text: "A draft for discussion." }],
+      subProcessors: [{ name: "Microsoft Azure", purpose: "Hosting", location: "To be confirmed" }],
+      answers: [{ question: "Are passwords stored in readable form?", answer: "No." }],
+    }),
+  ),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

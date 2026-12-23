@@ -8,6 +8,8 @@ export const keys = {
   health: { report: ["health", "report"] as const },
   // public accessibility statement (/accessibility, PLT-42)
   accessibility: { statement: ["accessibility", "statement"] as const },
+  // public trust centre (/trust, SEC-18)
+  trustCentre: ["trust-centre"] as const,
   // public responsible-disclosure policy (/security/disclosure, SEC-16)
   disclosure: { policy: ["disclosure", "policy"] as const },
   // public service status and the in-app banner (/status, ADM-16)
