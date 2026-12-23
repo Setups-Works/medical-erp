@@ -6751,6 +6751,42 @@ const branchCloneHandlers = [
   http.get(`${API}/branch-clone/history`, withAuth(() => HttpResponse.json({ items: cloneRuns, page: 0, size: 10, totalItems: cloneRuns.length, totalPages: cloneRuns.length ? 1 : 0 }))),
 ];
 
+// ---- Customer feedback (ENG-02): in memory.
+let fbSettings = { enabled: false, template: undefined as string | undefined, linkDays: 30, question: "How was your visit?" };
+const fbRows = [{ id: "fb-1", invoiceId: "inv-fb-1", billNo: "INV/26-27/000123", customerName: "Ravi", branchName: "Main shop", rating: 2, comment: "Long wait at the counter", submittedAt: "2026-12-22T10:00:00Z", status: "NEW", staffNote: undefined as string | undefined, version: 1 }];
+const fbForms = new Map<string, boolean>();
+const feedbackHandlers = [
+  http.get(`${API}/crm/feedback/settings`, withAuth(({ user }) => (permissionsOf(user).includes("crm.feedback.view") ? HttpResponse.json(fbSettings) : denied()))),
+  http.put(`${API}/crm/feedback/settings`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.feedback.manage")) return denied();
+    fbSettings = { ...fbSettings, ...((await request.json()) as Partial<typeof fbSettings>) };
+    return HttpResponse.json(fbSettings);
+  })),
+  http.put(`${API}/crm/feedback/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("crm.feedback.manage")) return denied();
+    const row = fbRows.find((r) => r.id === params.id);
+    if (!row) return HttpResponse.json({ code: "CRM_FEEDBACK_NOT_FOUND", detail: "We couldn’t find that feedback." }, { status: 404 });
+    const b = (await request.json()) as { status: string; staffNote?: string };
+    Object.assign(row, { status: b.status, staffNote: b.staffNote, version: row.version + 1 });
+    return HttpResponse.json(row);
+  })),
+  http.get(`${API}/crm/feedback`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.feedback.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const max = u.searchParams.get("maxRating");
+    const items = fbRows.filter((r) => (!status || r.status === status) && (!max || r.rating <= Number(max)));
+    return HttpResponse.json({ summary: { sent: 3, received: 1, average: "2.0", byRating: [0, 1, 0, 0, 0] }, items, page: 0, size: 20, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+  http.get(`${API}/public/feedback/:token`, ({ params }) => (params.token === "0".repeat(32)
+    ? HttpResponse.json({ code: "CRM_FEEDBACK_LINK_NOT_FOUND", detail: "This link isn’t valid." }, { status: 404 })
+    : HttpResponse.json({ businessName: "E2E Medicals", billNo: "INV/26-27/000123", billDate: "2026-12-22", question: fbSettings.question, submitted: fbForms.get(String(params.token)) ?? false }))),
+  http.post(`${API}/public/feedback/:token`, ({ params }) => {
+    fbForms.set(String(params.token), true);
+    return HttpResponse.json({ businessName: "E2E Medicals", billNo: "INV/26-27/000123", billDate: "2026-12-22", question: fbSettings.question, submitted: true });
+  }),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -17256,6 +17292,7 @@ export const builtHandlers = [
   ...fraudHandlers,
   ...securityPolicyHandlers,
   ...dataResidencyHandlers,
+  ...feedbackHandlers,
   ...centralControlHandlers,
   ...customFieldHandlers,
   ...branchCloneHandlers,

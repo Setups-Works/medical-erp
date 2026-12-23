@@ -3794,6 +3794,8 @@ paths:
           - CUSTOMER_OCCASION
           - FESTIVAL
           - CRM_MESSAGE_SETTING
+          - CUSTOMER_FEEDBACK
+          - FEEDBACK_SETTING
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -4119,6 +4121,8 @@ paths:
           - CUSTOMER_OCCASION
           - FESTIVAL
           - CRM_MESSAGE_SETTING
+          - CUSTOMER_FEEDBACK
+          - FEEDBACK_SETTING
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -9595,6 +9599,115 @@ paths:
           description: OK
       tags:
       - CRM
+  /api/v1/crm/feedback:
+    get:
+      description: Needs crm.feedback.view.
+      operationId: listFeedback
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: maxRating
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackPage"
+          description: OK
+      summary: "Feedback received, with the summary"
+      tags:
+      - Customer feedback
+  /api/v1/crm/feedback/settings:
+    get:
+      description: Needs crm.feedback.view.
+      operationId: getFeedbackSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackSettings"
+          description: OK
+      summary: Whether bills carry a feedback link
+      tags:
+      - Customer feedback
+    put:
+      description: Needs crm.feedback.manage.
+      operationId: saveFeedbackSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackSettings"
+          description: OK
+      summary: Switch feedback links on or off
+      tags:
+      - Customer feedback
+  /api/v1/crm/feedback/{id}:
+    put:
+      description: Needs crm.feedback.manage; If-Match = version.
+      operationId: followUpFeedback
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackFollowUp"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackRow"
+          description: OK
+      summary: "Mark feedback seen or resolved, with a note"
+      tags:
+      - Customer feedback
   /api/v1/crm/follow-ups:
     get:
       operationId: listFollowUps
@@ -29960,6 +30073,53 @@ paths:
       summary: The accessibility statement
       tags:
       - Accessibility statement
+  /api/v1/public/feedback/{token}:
+    get:
+      description: "Public. 404 unknown, 410 closed."
+      operationId: getPublicFeedbackForm
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicFeedbackForm"
+          description: OK
+      security: []
+      summary: The form behind the link on a bill
+      tags:
+      - Customer feedback
+    post:
+      description: Public. The same answer again is accepted; another is refused.
+      operationId: sendPublicFeedback
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublicFeedbackAnswer"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicFeedbackForm"
+          description: OK
+      security: []
+      summary: Send feedback once
+      tags:
+      - Customer feedback
   /api/v1/public/invoice-verification/{token}:
     get:
       description: "404 SALES_VERIFICATION_NOT_FOUND for an unknown, malformed or\
@@ -60955,6 +61115,92 @@ components:
           type: string
         soldValue:
           type: string
+    FeedbackFollowUp:
+      type: object
+      properties:
+        staffNote:
+          type: string
+        status:
+          type: string
+    FeedbackPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedbackRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/FeedbackSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    FeedbackRow:
+      type: object
+      properties:
+        billNo:
+          type: string
+        branchName:
+          type: string
+        comment:
+          type: string
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        rating:
+          type: integer
+          format: int32
+        staffNote:
+          type: string
+        status:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    FeedbackSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        linkDays:
+          type: integer
+          format: int32
+        question:
+          type: string
+        template:
+          type: string
+    FeedbackSummary:
+      type: object
+      properties:
+        average:
+          type: string
+        byRating:
+          type: array
+          items:
+            type: integer
+            format: int64
+        received:
+          type: integer
+          format: int64
+        sent:
+          type: integer
+          format: int64
     Festival:
       type: object
       properties:
@@ -74946,6 +75192,28 @@ components:
         uncostedLines:
           type: integer
           format: int64
+    PublicFeedbackAnswer:
+      type: object
+      properties:
+        comment:
+          type: string
+        rating:
+          type: integer
+          format: int32
+    PublicFeedbackForm:
+      type: object
+      properties:
+        billDate:
+          type: string
+          format: date
+        billNo:
+          type: string
+        businessName:
+          type: string
+        question:
+          type: string
+        submitted:
+          type: boolean
     PurchaseDashboard:
       type: object
       properties:
