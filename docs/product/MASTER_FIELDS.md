@@ -166,7 +166,7 @@ Same tabs as the supplier. Differences only:
 | Data | Used by | Source | Feature |
 |---|---|---|---|
 | PIN code → state, district, city | addresses | India Post PIN directory (open data) loaded as reference data, yearly refresh ⚠ licence check | **New PLT-22** |
-| IFSC → bank, branch | bank accounts | RBI IFSC list (open data), monthly refresh ⚠ | **New PLT-22** |
+| IFSC → bank, branch | bank accounts | RBI IFSC list (open data), monthly refresh ⚠; codes missing from it are looked up at ifsc.razorpay.com (ADR-0027) | **New PLT-22** |
 | GSTIN verification | Fetch button | GSP / GST API provider ⚠ cost and terms; candidate and spec in [GSTIN_FETCH.md](GSTIN_FETCH.md) | **New PTY-15**, INT-17 |
 | Party type, group, transporter, agent, terms, MSME category, GST registration type | parties | configuration masters | **New PTY-16, PTY-26, PTY-28** |
 
