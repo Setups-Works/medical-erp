@@ -7,7 +7,7 @@ import type { LicenseInvoice, SoldLicense } from "@meno/api-client";
 import { Button, Callout, Checkbox, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney } from "@meno/ui";
 import { licenseInvoiceForm, type LicenseInvoiceValues } from "@meno/validation";
 import { useSignupOptions } from "@/features/auth/queries";
-import { problemMessage } from "@/lib/problem";
+import { applyApiError, problemMessage } from "@/lib/problem";
 import { useCreditNote, useLicenseInvoices, useRaiseInvoice } from "../licenseInvoiceQueries";
 import { LicenseInvoiceDocument } from "./LicenseInvoiceDocument";
 import { PrintOnly } from "./PrintOnly";
@@ -20,17 +20,19 @@ function RaiseForm({ licence, onDone }: { licence: SoldLicense; onDone: () => vo
   const [requestKey] = useState(() => crypto.randomUUID());
   const form = useForm<LicenseInvoiceValues>({ resolver: zodResolver(licenseInvoiceForm), defaultValues: { amount: "", buyerAddress: "", buyerGstin: licence.buyerGstin ?? "", buyerStateCode: "", sendEmail: true } });
   const errors = form.formState.errors;
+  const [error, setError] = useState<string | null>(null);
   const submit = form.handleSubmit(async (v) => {
+    setError(null);
     try {
       await raise.mutateAsync({ v, key: requestKey });
       onDone();
-    } catch {
-      /* shown from raise.error */
+    } catch (e) {
+      setError(applyApiError(e, form.setError));
     }
   });
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3" data-testid="license-invoice-form">
-      {raise.isError && <Callout tone="critical">{problemMessage(raise.error, "Couldn't raise the invoice.")}</Callout>}
+      {error && <Callout tone="critical">{error}</Callout>}
       <Field label="Amount before GST" error={errors.amount?.message}>
         <Input inputMode="decimal" {...form.register("amount")} />
       </Field>

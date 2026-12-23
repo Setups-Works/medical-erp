@@ -130,24 +130,24 @@ public class LicenseConsoleService {
         if (replay.isPresent()) {
             return new Issued(view(require(replay.get())), null, false);
         }
-        String name = text(in.buyerName(), 1, 200, "Enter the buyer's name.");
-        String gstin = optional(in.buyerGstin() == null ? null : in.buyerGstin().toUpperCase(java.util.Locale.ROOT),
+        String name = text("buyerName", in.buyerName(), 1, 200, "Enter the buyer's name.");
+        String gstin = optional("buyerGstin", in.buyerGstin() == null ? null : in.buyerGstin().toUpperCase(java.util.Locale.ROOT),
                 GSTIN, "Enter a 15-character GSTIN, or leave it empty.");
-        String mail = optional(in.buyerEmail(), EMAIL, "Enter a valid email address.");
-        String phone = optional(in.buyerPhone(), PHONE, "Enter a 10-digit mobile number.");
-        String notes = in.notes() == null || in.notes().isBlank() ? null : text(in.notes(), 1, 500,
+        String mail = optional("buyerEmail", in.buyerEmail(), EMAIL, "Enter a valid email address.");
+        String phone = optional("buyerPhone", in.buyerPhone(), PHONE, "Enter a 10-digit mobile number.");
+        String notes = in.notes() == null || in.notes().isBlank() ? null : text("notes", in.notes(), 1, 500,
                 "Notes can be up to 500 characters.");
         if (mail == null) {
-            throw bad("SUBSCRIPTION_LICENSE_BUYER_INVALID", "Enter the buyer's email address.");
+            throw at("buyerEmail", bad("SUBSCRIPTION_LICENSE_BUYER_INVALID", "Enter the buyer's email address."));
         }
         PlanRow plan = plan(in.planId());
         LocalDate starts = in.startsAt() == null ? LocalDate.now(clock) : in.startsAt();
         if (in.trial() && in.expiresAt() == null) {
-            throw bad("SUBSCRIPTION_DATES_INVALID", "Enter the date the trial ends.");
+            throw at("expiresAt", bad("SUBSCRIPTION_DATES_INVALID", "Enter the date the trial ends."));
         }
         LocalDate ends = in.expiresAt() == null ? starts.plusMonths(plan.durationMonths()) : in.expiresAt();
         if (ends.isBefore(starts) || ends.isBefore(LocalDate.now(clock))) {
-            throw bad("SUBSCRIPTION_DATES_INVALID", "The end date can't be before the start date or today.");
+            throw at("expiresAt", bad("SUBSCRIPTION_DATES_INVALID", "The end date can't be before the start date or today."));
         }
         String key = LicenseKeyCodec.generate(random);
         var parsed = LicenseKeyCodec.parse(key);
@@ -156,9 +156,9 @@ public class LicenseConsoleService {
         UUID staff = access.requireUserId();
         licenses.insert(new LicenseStore.NewLicense(id, hasher.hash(parsed.canonical()),
                 LicenseKeyCodec.last4(parsed.canonical()), plan.id(), name, plan.edition(),
-                limit(in.maxUsers(), plan.maxUsers()), limit(in.maxBranches(), plan.maxBranches()),
-                limit(in.maxDevices(), plan.maxDevices()),
-                limit(in.maxInvoicesPerMonth(), plan.maxInvoicesPerMonth()), plan.features(), plan.graceDays(),
+                limit("maxUsers", in.maxUsers(), plan.maxUsers()), limit("maxBranches", in.maxBranches(), plan.maxBranches()),
+                limit("maxDevices", in.maxDevices(), plan.maxDevices()),
+                limit("maxInvoicesPerMonth", in.maxInvoicesPerMonth(), plan.maxInvoicesPerMonth()), plan.features(), plan.graceDays(),
                 in.trial(), starts, ends), staff, now);
         console.describe(id, new LicenseConsoleStore.Buyer(name, gstin, mail, phone, notes), idempotencyKey);
         String summary = "Issued " + plan.code() + " to " + name + ", " + starts + " to " + ends;
@@ -188,7 +188,7 @@ public class LicenseConsoleService {
     public Detail extend(UUID id, long version, LocalDate expiresAt, String reason) {
         var r = begin(id, version, "LICENSE_CHANGE");
         if (expiresAt == null || !expiresAt.isAfter(r.expiresAt()) || expiresAt.isBefore(LocalDate.now(clock))) {
-            throw bad("SUBSCRIPTION_DATES_INVALID", "Pick a date after the current end date.");
+            throw at("expiresAt", bad("SUBSCRIPTION_DATES_INVALID", "Pick a date after the current end date."));
         }
         return save(with(r, r.status(), expiresAt, r.tenantId()), null, "EXTENDED",
                 "Extended from " + r.expiresAt() + " to " + expiresAt, reason);
@@ -257,7 +257,7 @@ public class LicenseConsoleService {
             throw new MenoException(HttpStatus.NOT_FOUND, "PLATFORM_TENANT_NOT_FOUND", "This business doesn't exist.");
         }
         if (tenantId.equals(r.tenantId()) || console.tenantHasLiveLicense(tenantId)) {
-            throw conflict("That business already has a license.");
+            throw at("tenantId", conflict("That business already has a license."));
         }
         endSubscription(r.tenantId());
         return save(with(r, r.status(), r.expiresAt(), tenantId), null, "TRANSFERRED",
@@ -280,7 +280,7 @@ public class LicenseConsoleService {
     }
 
     private Detail save(LicenseConsoleStore.Row next, byte[] newHash, String type, String what, String rawReason) {
-        String reason = text(rawReason, 3, 300, "Give a reason of 3 to 300 characters.");
+        String reason = text("reason", rawReason, 3, 300, "Give a reason of 3 to 300 characters.");
         Instant now = clock.instant();
         UUID staff = access.requireUserId();
         if (!console.update(next, newHash, staff, now)) {
@@ -343,11 +343,11 @@ public class LicenseConsoleService {
     private PlanRow plan(UUID id) {
         PlanRow p = id == null ? null : plans.find(id).orElse(null);
         if (p == null) {
-            throw bad("SUBSCRIPTION_PLAN_REQUIRED", "Choose a plan.");
+            throw at("planId", bad("SUBSCRIPTION_PLAN_REQUIRED", "Choose a plan."));
         }
         if (!onSale(p, LocalDate.now(clock))) {
-            throw new MenoException(HttpStatus.CONFLICT, "SUBSCRIPTION_PLAN_NOT_ON_SALE",
-                    "This plan isn't on sale today. Choose another plan.");
+            throw at("planId", new MenoException(HttpStatus.CONFLICT, "SUBSCRIPTION_PLAN_NOT_ON_SALE",
+                    "This plan isn't on sale today. Choose another plan."));
         }
         return p;
     }
@@ -356,30 +356,35 @@ public class LicenseConsoleService {
         return p.active() && !today.isBefore(p.validFrom()) && (p.validTo() == null || !today.isAfter(p.validTo()));
     }
 
-    private static Integer limit(Integer override, Integer fromPlan) {
+    private static Integer limit(String field, Integer override, Integer fromPlan) {
         if (override != null && (override < 1 || override > 1_000_000)) {
-            throw bad("SUBSCRIPTION_LICENSE_LIMIT_INVALID", "A limit must be between 1 and 1,000,000.");
+            throw at(field, bad("SUBSCRIPTION_LICENSE_LIMIT_INVALID", "A limit must be between 1 and 1,000,000."));
         }
         return override == null ? fromPlan : override;
     }
 
-    private static String text(String raw, int min, int max, String message) {
+    private static String text(String field, String raw, int min, int max, String message) {
         String v = raw == null ? "" : raw.trim();
         if (v.length() < min || v.length() > max || CONTROL.matcher(v).find()) {
-            throw bad("SUBSCRIPTION_LICENSE_TEXT_INVALID", message);
+            throw at(field, bad("SUBSCRIPTION_LICENSE_TEXT_INVALID", message));
         }
         return v;
     }
 
-    private static String optional(String raw, Pattern rule, String message) {
+    private static String optional(String field, String raw, Pattern rule, String message) {
         String v = raw == null ? "" : raw.trim();
         if (v.isEmpty()) {
             return null;
         }
         if (v.length() > 254 || !rule.matcher(v).matches()) {
-            throw bad("SUBSCRIPTION_LICENSE_BUYER_INVALID", message);
+            throw at(field, bad("SUBSCRIPTION_LICENSE_BUYER_INVALID", message));
         }
         return v;
+    }
+
+    /** Names the field an error belongs to, so the screen shows it beside that field. */
+    static MenoException at(String field, MenoException e) {
+        return e.setProperty("errors", List.of(java.util.Map.of("field", field, "message", e.getMessage())));
     }
 
     private static String cut(String s) {

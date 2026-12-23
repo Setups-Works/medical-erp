@@ -87,23 +87,24 @@ public class LicenseInvoiceService {
     @Transactional
     public ProfileView saveProfile(Profile in) {
         access.require(BILLING);
-        String gstin = gstin(in.gstin());
+        String gstin = gstin("gstin", in.gstin());
         if (gstin == null || invoices.stateName(Gstin.stateCode(gstin), today()).isEmpty()) {
-            throw bad("Enter MENO's 15-character GSTIN.");
+            throw bad("gstin", "Enter MENO's 15-character GSTIN.");
         }
         BigDecimal rate = in.gstRate();
         if (rate == null || rate.signum() < 0 || rate.compareTo(BigDecimal.valueOf(100)) > 0 || rate.scale() > 2) {
-            throw bad("Enter the GST rate as a percentage with up to 2 decimals.");
+            throw bad("gstRate", "Enter the GST rate as a percentage with up to 2 decimals.");
         }
-        String sac = text(in.sacCode(), 6, 8, "Enter the 6 to 8 digit service code (SAC).");
-        String inv = prefix(in.invoicePrefix());
-        String cn = prefix(in.creditPrefix());
+        String sac = text("sacCode", in.sacCode(), 6, 8, "Enter the 6 to 8 digit service code (SAC).");
+        String inv = prefix("invoicePrefix", in.invoicePrefix());
+        String cn = prefix("creditPrefix", in.creditPrefix());
         if (!sac.matches("[0-9]+") || inv.equals(cn)) {
-            throw bad("The service code is digits only, and the two prefixes must differ.");
+            throw bad(sac.matches("[0-9]+") ? "creditPrefix" : "sacCode",
+                    "The service code is digits only, and the two prefixes must differ.");
         }
         var profile = new Profile(in.effectiveFrom() == null ? today() : in.effectiveFrom(),
-                text(in.legalName(), 1, 200, "Enter the legal name."),
-                text(in.address(), 5, 500, "Enter the address."), gstin, sac, rate, inv, cn);
+                text("legalName", in.legalName(), 1, 200, "Enter the legal name."),
+                text("address", in.address(), 5, 500, "Enter the address."), gstin, sac, rate, inv, cn);
         UUID staff = access.requireUserId();
         invoices.addProfile(Uuids.v7(), profile, staff, clock.instant());
         changes.record("BILLING_PROFILE_SET", staff.toString(),
@@ -138,16 +139,16 @@ public class LicenseInvoiceService {
         BigDecimal amount = in.amount();
         if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2
                 || amount.precision() - amount.scale() > 12) {
-            throw bad("Enter an amount above zero with up to 2 decimals.");
+            throw bad("amount", "Enter an amount above zero with up to 2 decimals.");
         }
         amount = amount.setScale(2, RoundingMode.UNNECESSARY);
-        String buyerGstin = in.buyerGstin() == null || in.buyerGstin().isBlank() ? null : gstin(in.buyerGstin());
-        String address = text(in.buyerAddress(), 5, 500, "Enter the buyer's address.");
+        String buyerGstin = in.buyerGstin() == null || in.buyerGstin().isBlank() ? null : gstin("buyerGstin", in.buyerGstin());
+        String address = text("buyerAddress", in.buyerAddress(), 5, 500, "Enter the buyer's address.");
         var supply = PlaceOfSupply.determine(Gstin.stateCode(p.gstin()), buyerGstin, in.buyerStateCode());
         String stateName = invoices.stateName(supply.supplyState(), today)
-                .orElseThrow(() -> bad("Choose the buyer's state."));
+                .orElseThrow(() -> bad("buyerStateCode", "Choose the buyer's state."));
         if (buyerGstin == null && (in.buyerStateCode() == null || in.buyerStateCode().isBlank())) {
-            throw bad("Choose the buyer's state.");
+            throw bad("buyerStateCode", "Choose the buyer's state.");
         }
         var tax = GstCalculator.line(new GstCalculator.LineInput(amount, BigDecimal.ONE, null, null, p.gstRate()),
                 GstCalculator.PriceMode.EXCLUSIVE, supply.intraState(), GstCalculator.SplitRounding.CGST_FIRST);
@@ -177,7 +178,7 @@ public class LicenseInvoiceService {
         if (invoices.creditFor(invoiceId).isPresent()) {
             throw conflict("This invoice already has a credit note.");
         }
-        String reason = text(rawReason, 3, 300, "Give a reason of 3 to 300 characters.");
+        String reason = text("reason", rawReason, 3, 300, "Give a reason of 3 to 300 characters.");
         privileged.require("LICENSE_CHANGE", o.licenseId(), o.buyerName());
         LocalDate today = today();
         Profile p = invoices.profile(today).orElseThrow(() -> conflict("MENO's billing details are missing."));
@@ -242,32 +243,33 @@ public class LicenseInvoiceService {
         return v.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
-    private static String gstin(String raw) {
+    private static String gstin(String field, String raw) {
         String v = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
         if (!Gstin.hasValidCheckCharacter(v)) {
-            throw bad("That GSTIN isn't valid. Check each character.");
+            throw bad(field, "That GSTIN isn't valid. Check each character.");
         }
         return v;
     }
 
-    private static String prefix(String raw) {
+    private static String prefix(String field, String raw) {
         String v = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
         if (!v.matches("[A-Z0-9]{1,4}")) {
-            throw bad("A prefix is 1 to 4 letters or digits.");
+            throw bad(field, "A prefix is 1 to 4 letters or digits.");
         }
         return v;
     }
 
-    private static String text(String raw, int min, int max, String message) {
+    private static String text(String field, String raw, int min, int max, String message) {
         String v = raw == null ? "" : raw.trim();
         if (v.length() < min || v.length() > max || v.chars().anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r')) {
-            throw bad(message);
+            throw bad(field, message);
         }
         return v;
     }
 
-    private static MenoException bad(String message) {
-        return new MenoException(HttpStatus.BAD_REQUEST, "SUBSCRIPTION_INVOICE_INVALID", message);
+    private static MenoException bad(String field, String message) {
+        return LicenseConsoleService.at(field,
+                new MenoException(HttpStatus.BAD_REQUEST, "SUBSCRIPTION_INVOICE_INVALID", message));
     }
 
     private static MenoException conflict(String message) {

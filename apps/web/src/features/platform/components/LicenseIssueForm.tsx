@@ -5,7 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Textarea } from "@meno/ui";
 import { licenseIssueForm, type LicenseIssueValues } from "@meno/validation";
-import { problemMessage } from "@/lib/problem";
+import { applyApiError } from "@/lib/problem";
 import { useIssueLicense } from "../licenseQueries";
 import { LicenseKeyNotice } from "./LicenseKeyNotice";
 
@@ -44,7 +44,7 @@ export function LicenseIssueForm({ plans, onDone }: { plans: PlanOption[]; onDon
         },
       });
     } catch (e) {
-      setError(problemMessage(e, "Couldn't issue the license."));
+      setError(applyApiError(e, form.setError));
     }
   });
 
