@@ -21,10 +21,14 @@ test.describe("app shell", () => {
 
     await menu.getByRole("button", { name: "Sales" }).click();
     await expect(menu.getByRole("link", { name: "Quotations" })).toHaveAttribute("href", "/sales/quotations/");
-    // Fixed Assets has no screen yet, so it stands for the rest.
     await menu.getByRole("button", { name: "Finance" }).click();
-    await expect(menu.locator("[aria-disabled=true]", { hasText: "Fixed Assets" })).toContainText("Soon");
-    await expect(menu.getByRole("link", { name: "Fixed Assets" })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Fixed Assets" })).toHaveAttribute("href", "/finance/assets/");
+    // Rows without a screen yet say so and can't be opened. Fewer are left with every page, so none is named here.
+    await menu.getByRole("button", { name: "CRM & Engagement" }).click();
+    for (const row of await menu.locator("[aria-disabled=true]").all()) {
+      await expect(row).toContainText("Soon");
+      await expect(row).not.toHaveAttribute("href");
+    }
   });
 
   test("remembers open groups and the collapsed rail across reloads", async ({ page, isMobile }) => {

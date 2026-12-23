@@ -58,7 +58,7 @@ class NotificationChoiceIntegrationTest {
     void everyoneGetsEverythingUntilItIsSwitchedOff() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "choiceown", "items-terms");
         call(get(URL + "/mine"), owner.bearer(), null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.alerts.length()").value(7))
+                .andExpect(jsonPath("$.alerts.length()").value(8))
                 .andExpect(jsonPath("$.alerts[0].enabled").value(true));
         assertThat(send(owner, owner.userId(), "LOW_STOCK")).isNotNull();
 

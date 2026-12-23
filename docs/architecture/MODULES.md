@@ -27,7 +27,7 @@ Base-plan names are kept as **sub-domains** inside fewer, larger modules so begi
 | `returns` | sales_return, purchase_return, expiry_return, credit_note, debit_note | returns | `ReturnsFacade` | `ReturnPosted` | sales, purchase, inventory, taxation | 4 |
 | `compliance` | schedule_register_entry, prescription, doctor, pharmacist, banned_drug | — (new) | `ComplianceGuard.checkSale` | — | catalog, files, tenancy, audit | 4 |
 | `payment` | payment, receipt, allocation, payment_mode | payments | `PaymentFacade` | `PaymentRecorded` | party | 4 |
-| `accounting` | ledger_account, voucher, voucher_entry, expense, day_close | accounting | `LedgerFacade.balance` | — | party | 5 |
+| `accounting` | ledger_account, voucher, voucher_entry, expense, day_close, advance_tax_plan, advance_tax_payment | accounting | `LedgerFacade.balance` | — | approval, audit, imports, notification, party, payment, purchase, returns, sales, taxation, tenancy | 5 |
 | `taxation` | tax_rate, hsn_tax, einvoice_request, gstr_export | taxation | `EInvoiceService` (the GST maths is `common.gst.GstCalculator`) | — | catalog, party, purchase (read-only, invoice validation GST-11) | 3 |
 | `reporting` | read models / SQL views only | reports | `/api/v1/reports/*` | — | everything (read-only) | 3+ |
 | `assistant` | ai_setting, ai_conversation, ai_message, ai_usage_daily, ai_document(+chunk, pgvector) | — (new, P7) | `/api/v1/assistant/*`, `AssistantTool` registry (AI_ASSISTANT.md) | — | tenancy, identity, audit, subscription, integrations, files, and the `api` packages of sales, inventory, pricing, catalog, reporting (read-only) | 7 |

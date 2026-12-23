@@ -523,3 +523,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 - Amounts without a connection are an estimate and say so. `netRate` / `freeScheme` sent with a line are what the customer was shown.
 - `RequireSession` shows `offline` content for the pages in `lib/offlinePage.ts` when the session restore got no answer (`api.isUnreachable`, not `navigator.onLine`, which is often wrong), and asks again unless a visit is open. `public/field-sw.js` (production only) lets the page open then; it must never cache `/api`.
 - Mock flags (`meno.mock.field`): `changed`, `unlinked`.
+
+## Income-tax overview (`/dashboard/income-tax`, ACX-10)
+`features/incomeTax`. All amounts due and statuses come from the API; the screen only picks which date to call out (`nextToPay`). Never show a worked-out tax or interest. The payment id is made once per open dialog, so a retry is not a second payment.

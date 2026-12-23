@@ -40,7 +40,7 @@ public enum ActivityModule {
             AuditEntity.BATCH, AuditEntity.BATCH_CATEGORY)),
     DATA("Imports and files", EnumSet.of(AuditEntity.FILE, AuditEntity.IMPORT_JOB, AuditEntity.BULK_UPDATE_JOB,
             AuditEntity.IMPORT_TEMPLATE_JOB)),
-    ACCOUNTS("Accounts", EnumSet.of(AuditEntity.VOUCHER, AuditEntity.LEDGER, AuditEntity.POSTING_RULE, AuditEntity.CHEQUE, AuditEntity.RATE_NOTE, AuditEntity.JOURNAL, AuditEntity.COMMISSION_VOUCHER, AuditEntity.FINANCIAL_YEAR, AuditEntity.COLLECTION_SHEET)),
+    ACCOUNTS("Accounts", EnumSet.of(AuditEntity.VOUCHER, AuditEntity.LEDGER, AuditEntity.POSTING_RULE, AuditEntity.CHEQUE, AuditEntity.RATE_NOTE, AuditEntity.JOURNAL, AuditEntity.COMMISSION_VOUCHER, AuditEntity.FINANCIAL_YEAR, AuditEntity.ADVANCE_TAX, AuditEntity.COLLECTION_SHEET)),
     DEVICES("Devices and counters", EnumSet.of(AuditEntity.DEVICE, AuditEntity.PRINTER_PROFILE,
             AuditEntity.COUNTER)),
     OTHER("Other", EnumSet.noneOf(AuditEntity.class));

@@ -35,6 +35,9 @@ tags:
 - description: Suggestions to move non-moving or short-expiry stock to branches that
     sell it or to the warehouse.
   name: Stock reallocation
+- description: "Turnover and profit of the books in a tax year, and advance tax out\
+    \ of the business's own estimate."
+  name: Income-tax overview
 - description: "How sales went: item-wise first."
   name: Sales reports
 - description: "Which system ledger each part of a sale, purchase, return and interest\
@@ -1319,6 +1322,103 @@ paths:
         \ sheet and the group register for a period"
       tags:
       - Books of account
+  /api/v1/accounting/income-tax:
+    get:
+      description: "Needs accounting.incometax.view. taxYear is the year it starts\
+        \ in (default: the current one); pan defaults to the main company's. 400 INCOME_TAX_YEAR_INVALID,\
+        \ 404 INCOME_TAX_PAN_NOT_FOUND."
+      operationId: getIncomeTaxOverview
+      parameters:
+      - in: query
+        name: pan
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: taxYear
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeTaxOverview"
+          description: OK
+      summary: "Turnover, profit and the advance-tax schedule of a tax year"
+      tags:
+      - Income-tax overview
+  /api/v1/accounting/income-tax/estimate:
+    put:
+      description: Needs accounting.incometax.manage. If-Match = the estimate's version
+        when one exists. 409 INCOME_TAX_CHANGED.
+      operationId: saveAdvanceTaxEstimate
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdvanceTaxEstimateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeTaxOverview"
+          description: OK
+      summary: Save the estimated income tax of a PAN's tax year
+      tags:
+      - Income-tax overview
+  /api/v1/accounting/income-tax/payments:
+    post:
+      description: "Needs accounting.incometax.manage. A record for this page: it\
+        \ posts no voucher. 409 INCOME_TAX_PAYMENT_ID_USED."
+      operationId: addAdvanceTaxPayment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdvanceTaxPaymentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeTaxOverview"
+          description: OK
+      summary: Record advance tax paid
+      tags:
+      - Income-tax overview
+  /api/v1/accounting/income-tax/payments/{id}:
+    delete:
+      description: Needs accounting.incometax.manage. Audited. 404 INCOME_TAX_PAYMENT_NOT_FOUND.
+      operationId: removeAdvanceTaxPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeTaxOverview"
+          description: OK
+      summary: Remove a recorded payment
+      tags:
+      - Income-tax overview
   /api/v1/accounting/integrations/tally/masters:
     get:
       operationId: exportTallyMasters
@@ -3732,6 +3832,7 @@ paths:
           - EXPORT_SCHEDULE
           - REPORT
           - SERVICE_ITEM
+          - ADVANCE_TAX
           - FIELD_VISIT
           - SALESMAN_LOGIN
           - TRADE_CONNECTION
@@ -4055,6 +4156,7 @@ paths:
           - EXPORT_SCHEDULE
           - REPORT
           - SERVICE_ITEM
+          - ADVANCE_TAX
           - FIELD_VISIT
           - SALESMAN_LOGIN
           - TRADE_CONNECTION
@@ -49151,6 +49253,108 @@ components:
         version:
           type: integer
           format: int64
+    AdvanceTaxEstimate:
+      type: object
+      properties:
+        estimatedTax:
+          type: string
+        payable:
+          type: string
+        scheme:
+          type: string
+        taxDeducted:
+          type: string
+        version:
+          type: integer
+          format: int64
+    AdvanceTaxEstimateRequest:
+      type: object
+      description: "taxDeducted: tax others deduct or collect (TDS, TCS) in the year"
+      properties:
+        estimatedTax:
+          type: string
+          pattern: "^\\d{1,14}(\\.\\d{1,2})?$"
+        pan:
+          type: string
+          pattern: "^[A-Z]{5}[0-9]{4}[A-Z]$"
+        scheme:
+          type: string
+          pattern: ^(REGULAR|PRESUMPTIVE)$
+        taxDeducted:
+          type: string
+          pattern: "^\\d{1,14}(\\.\\d{1,2})?$"
+        taxYear:
+          type: integer
+          format: int32
+      required:
+      - estimatedTax
+      - pan
+      - scheme
+      - taxYear
+    AdvanceTaxInstalment:
+      type: object
+      description: "target: to have paid in all by dueOn; toPay: what is missing from\
+        \ it now. Amounts and status only when there is an estimate that needs advance\
+        \ tax."
+      properties:
+        dueOn:
+          type: string
+          format: date
+        percent:
+          type: string
+        status:
+          type: string
+          enum:
+          - PAID
+          - PAID_LATE
+          - OVERDUE
+          - DUE
+        target:
+          type: string
+        toPay:
+          type: string
+    AdvanceTaxPayment:
+      type: object
+      properties:
+        amount:
+          type: string
+        challanNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        paidOn:
+          type: string
+          format: date
+    AdvanceTaxPaymentRequest:
+      type: object
+      description: "id: made by the client; sending the same payment again stores\
+        \ it once"
+      properties:
+        amount:
+          type: string
+          pattern: "^\\d{1,14}(\\.\\d{1,2})?$"
+        challanNo:
+          type: string
+          pattern: "^[A-Za-z0-9/-]{0,40}$"
+        id:
+          type: string
+          format: uuid
+        paidOn:
+          type: string
+          format: date
+        pan:
+          type: string
+          pattern: "^[A-Z]{5}[0-9]{4}[A-Z]$"
+        taxYear:
+          type: integer
+          format: int32
+      required:
+      - amount
+      - id
+      - paidOn
+      - pan
+      - taxYear
     AgentCommissionCustomer:
       type: object
       properties:
@@ -64450,6 +64654,80 @@ components:
       - severity
       - status
       - title
+    IncomeTaxBooks:
+      type: object
+      description: "turnover: sales before GST, less returns"
+      properties:
+        from:
+          type: string
+          format: date
+        profit:
+          type: string
+        to:
+          type: string
+          format: date
+        turnover:
+          type: string
+    IncomeTaxOverview:
+      type: object
+      description: "taxYear: the year it starts in. needed: null without an estimate,\
+        \ else whether advance tax is payable at all."
+      properties:
+        books:
+          $ref: "#/components/schemas/IncomeTaxBooks"
+        canManage:
+          type: boolean
+        currentTaxYear:
+          type: integer
+          format: int32
+        estimate:
+          $ref: "#/components/schemas/AdvanceTaxEstimate"
+        firstTaxYear:
+          type: integer
+          format: int32
+        instalments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdvanceTaxInstalment"
+        law:
+          type: string
+        minimumTax:
+          type: string
+        needed:
+          type: boolean
+        paid:
+          type: string
+        pan:
+          type: string
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdvanceTaxPayment"
+        taxYear:
+          type: integer
+          format: int32
+        taxpayers:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncomeTaxpayer"
+        today:
+          type: string
+          format: date
+        yearBefore:
+          $ref: "#/components/schemas/IncomeTaxBooks"
+        yearEnd:
+          type: string
+          format: date
+        yearStart:
+          type: string
+          format: date
+    IncomeTaxpayer:
+      type: object
+      properties:
+        names:
+          type: string
+        pan:
+          type: string
     IndentBranchOption:
       type: object
       properties:

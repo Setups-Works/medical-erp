@@ -75,3 +75,9 @@ The `/finance/cash-book` and `/finance/day-book` routes (ACC-06) are screens onl
 - A salesman's base is worked out by the server; an agent's sales and percent are typed (there is no agent master). TDS follows the yearly threshold (`accounting.api.Tds`).
 - PTY-28: an agent of the master (`agentId`) is worked out by the server like a salesman, using each customer's own percent; typed figures remain for someone not on the master (supersedes "there is no agent master" above). With several percents the voucher stores the effective one. Overlap and the TDS total match on the payee id as well as the name.
 - `/api/v1/accounting/integrations`: Tally XML (ledgers, vouchers) and Zoho Books sync (vouchers as journals, off until switched on; secrets sealed, part of key rotation).
+
+## Income-tax overview (ACX-10)
+- `IncomeTaxService`: `/api/v1/accounting/income-tax` (`accounting.incometax.view` / `.manage`). Profit must stay equal to `FinalAccountsService` for the same days (tested). Turnover is the Sales Accounts group and its subgroups.
+- MENO never works out the income tax or interest: the estimate is typed. Dates, shares and the minimum come from `advance_tax_rule` / `advance_tax_instalment` (R-37), never from code; the arithmetic is in `AdvanceTaxSchedule`.
+- Kept per PAN, since firms can share one. The books figures are the whole business.
+- `AdvanceTaxAlertSource` feeds the alert rule `ADVANCE_TAX_DUE`; that is why accounting may use `notification::api`.

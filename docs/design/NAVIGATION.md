@@ -17,6 +17,7 @@ Rules:
 | Dashboard | Wholesale dashboard | /dashboard/wholesale | W | DSH-03 |  |  | `sales.wholesale.view` |
 | Dashboard | Inventory dashboard | /dashboard/inventory | B | DSH-04 |  |  | `inventory.dashboard.view` |
 | Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  | `finance.reports.view` |
+| Dashboard | Income-tax overview | /dashboard/income-tax | B | ACX-10 |  |  | `accounting.incometax.view` |
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10, RPT-10 |  |  | `reporting.branch.view` |
 | Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` | `compliance.prescription.link` |

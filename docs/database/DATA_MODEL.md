@@ -569,3 +569,13 @@ Owned by `fieldsales`, tenant tables with RLS. Routes, visit days, `salesman` an
 - `field_visit(id made on the phone, tenant_id, salesman_id, customer_id, visited_at, visit_date (IST, CHECK), outcome, notes, taken_offline, sales_order_id null, audit columns, version)`: `sales_order_id` is set exactly when `outcome = 'ORDER'` (CHECK). The order is a DRAFT `sales_order` with source `VISIT`.
 
 Also: `lookup_option` list `visit_outcome`; role `SALES_REP`; permissions `fieldsales.visit.manage`, `fieldsales.team.view`, `fieldsales.team.manage`; a `dashboard_landing` row.
+
+## Income-tax overview (ACX-10, `V202612301500`)
+
+Owned by `accounting`. Turnover and profit are read from the vouchers and stock; nothing is stored for them.
+
+- `advance_tax_rule(effective_from, year_start_month, minimum_tax, law)` and `advance_tax_instalment` (scheme, date, cumulative percent): shared reference data, effective-dated. A change in the law is a new row.
+- `advance_tax_plan(tenant_id, pan, tax_year, scheme, estimated_tax, tax_deducted, audit columns, version)`: the estimate the owner typed; one per PAN and year. RLS.
+- `advance_tax_payment(id made by the client, tenant_id, pan, tax_year, paid_on, amount, challan_no, audit columns)`: a record only, it posts no voucher. RLS.
+
+Also: permissions `accounting.incometax.view`, `accounting.incometax.manage` (OWNER, ACCOUNTANT); alert rule type `ADVANCE_TAX_DUE`.

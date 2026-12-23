@@ -8,6 +8,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Dashboard","label":"Wholesale dashboard","route":"/dashboard/wholesale","edition":"W","features":["DSH-03"],"permission":"sales.wholesale.view","live":true},
   {"group":"Dashboard","label":"Inventory dashboard","route":"/dashboard/inventory","edition":"B","features":["DSH-04"],"permission":"inventory.dashboard.view","live":true},
   {"group":"Dashboard","label":"Financial dashboard","route":"/dashboard/finance","edition":"B","features":["DSH-05","ACX-13"],"permission":"finance.reports.view","live":true},
+  {"group":"Dashboard","label":"Income-tax overview","route":"/dashboard/income-tax","edition":"B","features":["ACX-10"],"permission":"accounting.incometax.view","live":true},
   {"group":"Dashboard","label":"Branch dashboard","route":"/dashboard/branches","edition":"B","features":["DSH-06","MKT-10","RPT-10"],"permission":"reporting.branch.view","live":true},
   {"group":"Dashboard","label":"Activity timeline","route":"/activity","edition":"B","features":["DSH-07"],"permission":"audit.activity.view","live":true},
   {"group":"Sales","label":"POS Billing","route":"/sales/pos","edition":"R","features":["POS-01","POS-02","POS-03","POS-07","POS-09","POS-10","POS-15"],"shortcut":"G P","permission":"compliance.prescription.link","live":true},

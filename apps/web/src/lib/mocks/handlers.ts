@@ -5987,6 +5987,63 @@ const finalAccountsHandlers = [
   })),
 ];
 
+// ---- income-tax overview (ACX-10): the books figures are fixed; the estimate and payments are kept per page load. "Today" is 23 Dec 2026.
+const TAX_PAN = "ABCDE1234F";
+const mockIncomeTax: Record<number, { estimate?: { scheme: string; estimatedTax: string; taxDeducted: string; version: number }; payments: { id: string; paidOn: string; amount: string; challanNo?: string }[] }> = {};
+const atLeast0 = (x: ReturnType<typeof d>) => (x.lt(0) ? d(0) : x);
+const incomeTaxView = (taxYear: number, canManage: boolean) => {
+  const today = "2026-12-23";
+  const { estimate, payments } = (mockIncomeTax[taxYear] ??= { payments: [] });
+  const payable = estimate && atLeast0(d(estimate.estimatedTax).minus(estimate.taxDeducted));
+  const needed = payable?.gte(10000);
+  const paidBy = (day: string) => payments.filter((p) => p.paidOn <= day).reduce((sum, p) => sum.plus(p.amount), d(0));
+  const dates: [string, number][] = estimate?.scheme === "PRESUMPTIVE" ? [[`${taxYear + 1}-03-15`, 100]] : [[`${taxYear}-06-15`, 15], [`${taxYear}-09-15`, 45], [`${taxYear}-12-15`, 75], [`${taxYear + 1}-03-15`, 100]];
+  const paid = paidBy("9999-12-31");
+  const now = taxYear === 2026;
+  return {
+    today, taxpayers: [{ pan: TAX_PAN, names: "Test Medicals" }], pan: TAX_PAN, taxYear, firstTaxYear: 2016, currentTaxYear: 2026, yearStart: `${taxYear}-04-01`, yearEnd: `${taxYear + 1}-03-31`,
+    books: { from: `${taxYear}-04-01`, to: now ? today : `${taxYear + 1}-03-31`, turnover: now ? "1200000.00" : "0.00", profit: now ? "180000.00" : "0.00" },
+    yearBefore: { from: `${taxYear - 1}-04-01`, to: now ? "2025-12-23" : `${taxYear}-03-31`, turnover: now ? "1000000.00" : "0.00", profit: now ? "200000.00" : "0.00" },
+    estimate: estimate && { ...estimate, payable: payable?.toFixed(2) }, needed, minimumTax: "10000.00", law: taxYear >= 2026 ? "Income-tax Act 2025, sections 404 and 408" : "Income-tax Act 1961, sections 208 and 211",
+    instalments: dates.map(([dueOn, percent]) => {
+      if (!payable || !needed) return { dueOn, percent: String(percent) };
+      const target = payable.times(percent).div(100);
+      const toPay = atLeast0(target.minus(paid));
+      return { dueOn, percent: String(percent), target: target.toFixed(2), toPay: toPay.toFixed(2), status: toPay.isZero() ? (paidBy(dueOn).gte(target) ? "PAID" : "PAID_LATE") : dueOn < today ? "OVERDUE" : "DUE" };
+    }),
+    payments, paid: paid.toFixed(2), canManage,
+  };
+};
+const incomeTaxHandlers = [
+  http.get(`${API}/accounting/income-tax`, withAuth(({ user, request }) => {
+    const can = permissionsOf(user);
+    if (!can.includes("accounting.incometax.view")) return denied();
+    return HttpResponse.json(incomeTaxView(Number(new URL(request.url).searchParams.get("taxYear") ?? 2026), can.includes("accounting.incometax.manage")));
+  })),
+  http.put(`${API}/accounting/income-tax/estimate`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.incometax.manage")) return denied();
+    const b = (await request.json()) as { taxYear: number; scheme: string; estimatedTax: string; taxDeducted?: string };
+    const year = (mockIncomeTax[b.taxYear] ??= { payments: [] });
+    if (year.estimate && request.headers.get("If-Match") !== `"${year.estimate.version}"`) return problem(409, "INCOME_TAX_CHANGED", "Someone else changed this estimate. Reload to see it.");
+    year.estimate = { scheme: b.scheme, estimatedTax: d(b.estimatedTax).toFixed(2), taxDeducted: d(b.taxDeducted ?? "0").toFixed(2), version: (year.estimate?.version ?? -1) + 1 };
+    return HttpResponse.json(incomeTaxView(b.taxYear, true));
+  })),
+  http.post(`${API}/accounting/income-tax/payments`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.incometax.manage")) return denied();
+    const b = (await request.json()) as { id: string; taxYear: number; paidOn: string; amount: string; challanNo?: string };
+    const year = (mockIncomeTax[b.taxYear] ??= { payments: [] });
+    if (!year.payments.some((p) => p.id === b.id)) year.payments.push({ id: b.id, paidOn: b.paidOn, amount: d(b.amount).toFixed(2), challanNo: b.challanNo });
+    return HttpResponse.json(incomeTaxView(b.taxYear, true));
+  })),
+  http.delete(`${API}/accounting/income-tax/payments/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.incometax.manage")) return denied();
+    const entry = Object.entries(mockIncomeTax).find(([, y]) => y.payments.some((p) => p.id === params.id));
+    if (!entry) return problem(404, "INCOME_TAX_PAYMENT_NOT_FOUND", "We couldn't find this payment.");
+    entry[1].payments = entry[1].payments.filter((p) => p.id !== params.id);
+    return HttpResponse.json(incomeTaxView(Number(entry[0]), true));
+  })),
+];
+
 // ---- customer-wise sales (RPT-02, ANX-03): fixed customers; the status filter and the paging are the API's.
 const CUSTOMER_SALES = [
   { customerId: "c1", name: "Ravi Medicals", bills: 3, sales: "300.00", previousSales: "100.00", changePct: "200.00", sharePct: "46.15", averageBill: "100.00", status: "GROWING" },
@@ -7002,6 +7059,7 @@ const RULE_TYPES: MockRuleType[] = [
   { code: "NEAR_EXPIRY", label: "Near expiry", description: "A batch with stock is about to expire.", thresholdUnit: "DAYS", minValue: 1, maxValue: 365, defaultThreshold: 90 },
   { code: "CREDIT_OVERDUE", label: "Credit overdue", description: "A customer's credit bill is past its due date.", thresholdUnit: "DAYS", minValue: 1, maxValue: 365, defaultThreshold: 1 },
   { code: "LICENCE_EXPIRY", label: "Licence expiry", description: "A drug licence or FSSAI licence is about to expire.", thresholdUnit: "DAYS", minValue: 1, maxValue: 365, defaultThreshold: 30 },
+  { code: "ADVANCE_TAX_DUE", label: "Advance tax due", description: "An advance-tax date is near and something is still to pay by your estimate.", thresholdUnit: "DAYS", minValue: 1, maxValue: 60, defaultThreshold: 15 },
   { code: "DEVICE_NOT_SYNCED", label: "Device not synced", description: "A counter device has not synced for a while.", thresholdUnit: "HOURS", minValue: 1, maxValue: 720, defaultThreshold: 24 },
 ];
 const mockNotices: MockNotice[] = [];
@@ -17120,6 +17178,7 @@ export const builtHandlers = [
   ...stockRequestHandlers,
   ...smsHandlers,
   ...finalAccountsHandlers,
+  ...incomeTaxHandlers,
   ...customerSalesHandlers,
   ...salesPerformanceHandlers,
   ...manufacturerReportHandlers,
