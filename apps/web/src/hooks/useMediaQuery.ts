@@ -17,3 +17,6 @@ export function useMediaQuery(query: string): boolean {
 
 /** Counter PCs are 1280 px and wider (DESIGN_LANGUAGE §5): there the open sidebar pushes the page instead of covering it. */
 export const WIDE = "(min-width: 1280px)";
+
+/** Under 768 px the sidebar is hidden and opens from the top bar. */
+export const PHONE = "(max-width: 767px)";

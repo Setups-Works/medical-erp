@@ -1,10 +1,15 @@
 "use client";
 
-import { isApiError, type RetailTile } from "@meno/api-client";
-import { Button, Callout, Card, PageHeader, Skeleton } from "@meno/ui";
+import { isApiError } from "@meno/api-client";
+import { Button, Callout, PageHeader, Skeleton } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRetailDashboard } from "../queries";
-import { sortTiles, tileTitle, tileView } from "../utils";
+import { SALES_INVOICE_PERMISSION, sortTiles, tileTitle, tileView } from "../utils";
+import { KpiGrid } from "@/features/dashboard/components/KpiGrid";
+import { KpiTile } from "@/features/dashboard/components/KpiTile";
+import { PaymentModesCard } from "@/features/dashboard/components/home/PaymentModesCard";
+import { RecentBillsCard } from "@/features/dashboard/components/home/RecentBillsCard";
+import { SalesTrendChartCard } from "@/features/dashboard/components/home/SalesTrendChartCard";
 
 const PERMISSION = "sales.dashboard.view";
 
@@ -60,37 +65,22 @@ export function RetailDashboardScreen() {
 
   const tiles = sortTiles(dashboard.data.tiles ?? []);
   return (
-    <div className="flex flex-col gap-6" data-testid="retail-dashboard">
+    <div className="flex flex-col gap-4" data-testid="retail-dashboard">
       {header}
-      <Callout tone="info">Figures appear here once counter billing, payment modes and sales returns are built.</Callout>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" data-testid="retail-tiles">
-        {tiles.map((tile) => (
-          <li key={tile.key ?? tileTitle(tile.key)} className="min-w-0">
-            <Tile tile={tile} />
-          </li>
-        ))}
-      </ul>
+      {tiles.some((t) => tileView(t).kind !== "value") && <Callout tone="info">Some figures appear here once counter billing, payment modes and sales returns are built.</Callout>}
+      <div data-testid="retail-tiles">
+        <KpiGrid>
+          {tiles.map((tile) => {
+            const view = tileView(tile);
+            return <KpiTile key={tile.key ?? tileTitle(tile.key)} id={tile.key ?? "unknown"} title={tileTitle(tile.key)} value={view.kind === "value" ? view.value : null} reason={view.kind === "value" ? undefined : view.reason} />;
+          })}
+        </KpiGrid>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-12">
+        {permissions.has("reporting.salesregister.view") && <SalesTrendChartCard className="lg:col-span-8" />}
+        {permissions.has("finance.reports.view") && <PaymentModesCard className="lg:col-span-4" />}
+        {permissions.has(SALES_INVOICE_PERMISSION) && <RecentBillsCard className="lg:col-span-12" />}
+      </div>
     </div>
-  );
-}
-
-function Tile({ tile }: { tile: RetailTile }) {
-  const view = tileView(tile);
-  return (
-    <Card className="flex h-full flex-col gap-2" data-testid={`tile-${tile.key ?? "unknown"}`}>
-      <h2 className="text-[13px] font-medium text-ink-3">{tileTitle(tile.key)}</h2>
-      {view.kind === "value" ? (
-        <p className="break-words text-[24px] font-medium tabular-nums text-ink" data-testid="tile-value">
-          {view.value}
-        </p>
-      ) : (
-        <>
-          <p className="text-[15px] text-ink-3" data-testid="tile-unavailable">
-            Not available yet
-          </p>
-          {view.reason && <p className="text-[12.5px] text-ink-3" data-testid="tile-reason">{view.reason}</p>}
-        </>
-      )}
-    </Card>
   );
 }

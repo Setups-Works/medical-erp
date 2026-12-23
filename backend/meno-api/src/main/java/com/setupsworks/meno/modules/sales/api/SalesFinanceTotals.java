@@ -19,6 +19,13 @@ public interface SalesFinanceTotals {
     /** Dates are inclusive, on the invoice date, all branches. */
     Totals totals(UUID tenantId, LocalDate from, LocalDate to);
 
+    /** The same, for one branch; a null branch is every branch. */
+    Totals totals(UUID tenantId, UUID branchId, LocalDate from, LocalDate to);
+
+    List<ModeTotal> byPaymentMode(UUID tenantId, UUID branchId, LocalDate from, LocalDate to);
+
+    DayFigures dayFigures(UUID tenantId, UUID branchId, LocalDate from, LocalDate to);
+
     /** Biggest total first. */
     List<ModeTotal> byPaymentMode(UUID tenantId, LocalDate from, LocalDate to);
 

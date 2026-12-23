@@ -20,3 +20,12 @@ export const useBranchDashboard = (from: string, to: string) =>
  * Open to everyone signed in; the API leaves out what the person's permissions don't allow. Refreshed every minute.
  */
 export const useHomeDashboard = () => useQuery({ queryKey: keys.homeDashboard, queryFn: () => api.get("/api/v1/dashboard/home"), refetchInterval: 60_000 });
+
+/** The home figures for one period and branch (no branch = every branch the person may use). The last answer stays while the next loads. */
+export const useHomeOverview = (branchId: string | undefined, period: string) =>
+  useQuery({
+    queryKey: keys.homeOverview(branchId ?? "", period),
+    queryFn: () => api.get("/api/v1/dashboard/home/overview", { query: { branchId, period } }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });

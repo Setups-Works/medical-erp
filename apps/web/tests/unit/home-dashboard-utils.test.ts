@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HomeInsight, HomeWidget } from "@meno/api-client";
-import { groupWidgets, insightText, redirectTarget, widgetValue } from "@/features/dashboard/home";
+import { arrangeWidgets, insightText, redirectTarget, widgetValue } from "@/features/dashboard/home";
 import { matchPages, permissionOf, step } from "@/features/search/utils";
 import type { NavItemSpec } from "@/config/nav";
 
@@ -29,9 +29,14 @@ describe("widgets", () => {
   it("has no figure when not available", () => {
     expect(widgetValue(w({ status: "NOT_AVAILABLE", value: undefined }))).toBeNull();
   });
-  it("groups in the order sent", () => {
-    const g = groupWidgets([w({ code: "A", group: "Sales" }), w({ code: "B", group: "Stock" }), w({ code: "C", group: "Sales" })]);
-    expect(g.map((x) => [x.group, x.widgets.map((y) => y.code)])).toEqual([["Sales", ["A", "C"]], ["Stock", ["B"]]]);
+  it("puts the six headline figures first in the demo's order and loses no widget", () => {
+    const g = arrangeWidgets([w({ code: "INVOICES", kind: "COUNT" }), w({ code: "PAYABLES", kind: "MONEY" }), w({ code: "FAST_MOVING", kind: "LIST" }), w({ code: "TODAY_SALES", kind: "MONEY" })]);
+    expect([g.headline, g.more, g.lists].map((l) => l.map((x) => x.code))).toEqual([["TODAY_SALES", "PAYABLES"], ["INVOICES"], ["FAST_MOVING"]]);
+  });
+  it("moves the other figures to the top for someone with none of the six", () => {
+    const g = arrangeWidgets([w({ code: "LOW_STOCK", kind: "COUNT" })]);
+    expect(g.headline.map((x) => x.code)).toEqual(["LOW_STOCK"]);
+    expect(g.more).toEqual([]);
   });
 });
 

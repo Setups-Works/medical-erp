@@ -88,7 +88,7 @@ export function BranchDashboardScreen() {
   const total = data.total;
   const chosen = branchMetric(metric);
   return (
-    <div className="flex flex-col gap-6" data-testid="branch-dashboard">
+    <div className="flex flex-col gap-4" data-testid="branch-dashboard">
       {header}
       {filters}
       <Callout tone="info">
@@ -105,17 +105,17 @@ export function BranchDashboardScreen() {
           {formatCount(total?.uncostedBills ?? 0)} {total?.uncostedBills === 1 ? "bill has" : "bills have"} no known stock cost, so {total?.uncostedBills === 1 ? "it is" : "they are"} left out of margin.
         </Callout>
       )}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <Segmented aria-label="Compare branches by" value={metric} onValueChange={(v) => setMetric(v as BranchMetric)} options={BRANCH_METRICS.map((m) => ({ value: m.value, label: m.label }))} />
         <TopList
           id="branch-ranking"
           title={`Branches by ${chosen.label.toLowerCase()}`}
           emptyTitle="No branches to compare."
-          rows={rankBranches(rows, metric).map((r) => ({ key: r.branchId ?? "", label: r.name ?? "", note: chosen.note(r), value: chosen.read(r) == null ? "Not known" : formatMoney(chosen.read(r)) }))}
+          rows={rankBranches(rows, metric).map((r) => ({ key: r.branchId ?? "", label: r.name ?? "", note: chosen.note(r), value: chosen.read(r) == null ? "Not known" : formatMoney(chosen.read(r)), amount: chosen.read(r) ?? "0" }))}
         />
       </div>
       <section aria-label="Branch comparison" className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-medium text-ink">Branch comparison</h2>
+        <h2 className="text-[13.5px] font-medium text-ink">Branch comparison</h2>
         <DataList items={rows} getKey={(r) => r.branchId ?? ""} columns={COLUMNS} stacked={stacked} emptyTitle="No branches to compare." data-testid="branch-table" />
       </section>
     </div>

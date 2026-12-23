@@ -60,6 +60,17 @@ export function formatDateLong(value: string | null | undefined): string {
   return format(parseISO(value), "d MMMM yyyy");
 }
 
+/** "Tuesday, 24 November": the day at the top of a dashboard. Accepts yyyy-MM-dd. */
+export function formatDayLong(value: string | null | undefined): string {
+  if (!value) return "";
+  return format(parseISO(value), "EEEE, d MMMM");
+}
+
+/** Short weekday of an ISO date, e.g. "Tue". For chart labels. */
+export function formatWeekday(value: string): string {
+  return format(parseISO(value), "EEE");
+}
+
 /** Today as yyyy-MM-dd in a given IANA time zone (e.g. the tenant's), whatever the browser's zone is. */
 export function isoDateInZone(timeZone: string, now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
