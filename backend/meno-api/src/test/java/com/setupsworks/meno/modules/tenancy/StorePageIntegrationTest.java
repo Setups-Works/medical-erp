@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.tenancy;
 
+import java.util.UUID;
+import com.setupsworks.meno.security.TenantContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -36,12 +39,16 @@ class StorePageIntegrationTest {
 
     private static final String PAGE = "/api/v1/branches/{id}/store-page";
 
+    @Autowired
+    JdbcTemplate jdbc;
+
     @Test
     void publishesABranchPage() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "sta", "hd-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "stb", "hd-terms");
-        String branch = JsonPath.read(body(call(get("/api/v1/branches"), a, null)), "$.items[0].id");
-        String other = JsonPath.read(body(call(get("/api/v1/branches"), b, null)), "$.items[0].id");
+        // A new business has no branch yet.
+        String branch = branch(a);
+        String other = branch(b);
         String slug = "shop-" + branch;
         String form = "{\"slug\":\"" + slug + "\",\"published\":%s,\"about\":\"Open late\",\"whatsapp\":\"+919876543210\",\"hours\":[{\"day\":1,\"opens\":\"09:00\",\"closes\":\"%s\"},{\"day\":1,\"opens\":\"17:00\",\"closes\":\"21:00\"}]}";
 
@@ -59,6 +66,22 @@ class StorePageIntegrationTest {
         call(put(PAGE, branch).header("If-Match", "\"2\""), b, form.formatted("true", "13:00")).andExpect(status().isNotFound());
         call(put(PAGE, other).header("If-Match", "\"0\""), b, form.formatted("true", "13:00")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("TENANCY_STORE_ADDRESS_TAKEN"));
+    }
+
+    private String branch(SignedUp who) {
+        UUID company = UUID.randomUUID();
+        UUID branch = UUID.randomUUID();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> {
+            jdbc.update("""
+                    insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city, state_code, created_at, updated_at)
+                    values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai', '33', now(), now())""",
+                    company, who.tenantId());
+            return jdbc.update("""
+                    insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city, state_code, created_at, updated_at)
+                    values (?, ?, ?, 'Main shop', 'MAIN', true, '1 Test Street', '600001', 'Chennai', '33', now(), now())""",
+                    branch, who.tenantId(), company);
+        });
+        return branch.toString();
     }
 
     private ResultActions call(MockHttpServletRequestBuilder request, SignedUp who, String json) throws Exception {
