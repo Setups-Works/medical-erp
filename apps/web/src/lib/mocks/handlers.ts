@@ -15633,6 +15633,7 @@ export const builtHandlers = [
     mockFollowUps.push({ ...((await request.json()) as Record<string, unknown>), done: false });
     return HttpResponse.json({ items: mockFollowUps });
   }),
+  http.get(`${API}/crm/refills`, () => HttpResponse.json({ connected: false, daysBefore: 3, automatic: false, items: [{ partyId: "c1", customer: "Lakshmi", dueDate: "2026-12-30", medicines: 2, consent: true }] })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

@@ -9154,6 +9154,50 @@ paths:
           description: OK
       tags:
       - CRM
+  /api/v1/crm/refills:
+    get:
+      operationId: getRefills
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefillBook"
+          description: Success
+      summary: Refills due
+      tags:
+      - CRM
+    put:
+      operationId: updateRefillSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefillSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefillBook"
+          description: Success
+      summary: Change refill reminder settings
+      tags:
+      - CRM
+  /api/v1/crm/refills/send:
+    post:
+      operationId: sendRefillReminders
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefillBook"
+          description: Success
+      summary: Send the reminders due now
+      tags:
+      - CRM
   /api/v1/crm/segments:
     get:
       operationId: listCustomerSegments
@@ -70147,6 +70191,50 @@ components:
         total:
           type: integer
           format: int32
+    RefillBook:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        template:
+          type: string
+        daysBefore:
+          type: integer
+          format: int32
+        automatic:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RefillDue"
+    RefillDue:
+      type: object
+      properties:
+        partyId:
+          type: string
+          format: uuid
+        customer:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        medicines:
+          type: integer
+          format: int64
+        consent:
+          type: boolean
+        lastStatus:
+          type: string
+    RefillSettingsRequest:
+      type: object
+      properties:
+        template:
+          type: string
+        daysBefore:
+          type: integer
+          format: int32
+        automatic:
+          type: boolean
     RegisterEntry:
       type: object
       properties:

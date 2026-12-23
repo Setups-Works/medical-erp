@@ -3879,6 +3879,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/refills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Refills due */
+        get: operations["getRefills"];
+        /** Change refill reminder settings */
+        put: operations["updateRefillSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/refills/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the reminders due now */
+        post: operations["sendRefillReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/segments": {
         parameters: {
             query?: never;
@@ -31612,6 +31647,31 @@ export interface components {
             /** Format: int32 */
             total?: number;
         };
+        RefillBook: {
+            connected?: boolean;
+            template?: string;
+            /** Format: int32 */
+            daysBefore?: number;
+            automatic?: boolean;
+            items?: components["schemas"]["RefillDue"][];
+        };
+        RefillDue: {
+            /** Format: uuid */
+            partyId?: string;
+            customer?: string;
+            /** Format: date */
+            dueDate?: string;
+            /** Format: int64 */
+            medicines?: number;
+            consent?: boolean;
+            lastStatus?: string;
+        };
+        RefillSettingsRequest: {
+            template?: string;
+            /** Format: int32 */
+            daysBefore?: number;
+            automatic?: boolean;
+        };
         RegisterEntry: {
             /** Format: uuid */
             branchId?: string;
@@ -45486,6 +45546,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MembershipBook"];
+                };
+            };
+        };
+    };
+    getRefills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefillBook"];
+                };
+            };
+        };
+    };
+    updateRefillSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefillSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefillBook"];
+                };
+            };
+        };
+    };
+    sendRefillReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefillBook"];
                 };
             };
         };
