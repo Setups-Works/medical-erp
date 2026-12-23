@@ -25,6 +25,12 @@ export const keys = {
     thread: (staff: boolean, id: string) => ["support", "thread", staff, id] as const,
   },
   delivery: (branchId: string) => ["sales", "delivery", branchId] as const,
+  fleet: {
+    all: ["sales", "delivery", "fleet"] as const,
+    one: (branchId: string) => ["sales", "delivery", "fleet", branchId] as const,
+    performance: (branchId: string, from: string, to: string) => ["sales", "delivery", "fleet", branchId, "performance", from, to] as const,
+    quote: (branchId: string, pincode: string, amount: string) => ["sales", "delivery", "fleet", branchId, "quote", pincode, amount] as const,
+  },
   backups: ["admin", "backups"] as const,
   branding: ["admin", "branding"] as const,
   sandbox: ["admin", "sandbox"] as const,
@@ -932,6 +938,8 @@ export const keys = {
     all: ["developer"] as const,
     apiKeys: ["developer", "api-keys"] as const,
     webhooks: ["developer", "webhooks"] as const,
+    publicApi: ["developer", "public-api"] as const,
+    allMessages: (webhookId: string, event: string, status: string, page: number) => ["developer", "webhooks", "all", webhookId, event, status, page] as const,
     webhookMessages: (id: string, status: string, page: number) => ["developer", "webhooks", id, status, page] as const,
   },
 };

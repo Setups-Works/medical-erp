@@ -4,6 +4,7 @@
  * now). Mode "missing" uses only the proposed ones.
  */
 import { API_SCOPES } from "./apiScopes";
+import { PUBLIC_API } from "./publicApi";
 import { MOCK_LESSONS } from "./training";
 import { fixTargets, publicStatus, publishedCredits } from "./platformSecurity";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
@@ -8434,6 +8435,15 @@ const whView = ({ messages, ...h }: WhHook) => ({ ...h, lastDeliveredAt: message
 const whMissing = () => problem(404, "DEVELOPER_WEBHOOK_NOT_FOUND", "Webhook not found.");
 const whManage = (user: { id: string }, id: unknown) => (permissionsOf(user as Parameters<typeof permissionsOf>[0]).includes("developer.webhook.manage") ? (whHooks.find((h) => h.id === id) ?? whMissing()) : denied());
 const webhookHandlers = [
+  http.get(`${API}/developer/openapi`, withAuth(({ user }) => (permissionsOf(user).includes("developer.key.view") ? HttpResponse.json(PUBLIC_API) : denied()))),
+  http.get(`${API}/webhooks/messages`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("developer.webhook.view")) return denied();
+    const query = new URL(request.url).searchParams;
+    const wanted = (name: string, value: string) => !query.get(name) || query.get(name) === value;
+    const rows = whHooks.flatMap((h) => h.messages.map((m) => ({ ...m, webhookId: h.id }))).filter((m) => wanted("webhookId", m.webhookId) && wanted("event", m.event) && wanted("status", m.status)).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+    whHooks.flatMap((h) => h.messages).filter((m) => m.status === "WAITING").forEach((m) => Object.assign(m, { status: "DELIVERED", attempts: 1, lastAttemptAt: new Date().toISOString(), answerStatus: 200 }));
+    return HttpResponse.json({ items: rows.slice(0, 25), page: 0, size: 25, totalItems: rows.length, totalPages: Math.ceil(rows.length / 25) });
+  })),
   http.get(`${API}/webhooks`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("developer.webhook.view")) return denied();
     return HttpResponse.json({ items: whHooks.map(whView), events: WH_EVENTS, canManage: permissionsOf(user).includes("developer.webhook.manage"), ready: true, maxEndpoints: 10, tries: 7, keepDays: 30 });
@@ -8489,6 +8499,38 @@ const webhookHandlers = [
     if (!message) return problem(404, "DEVELOPER_MESSAGE_NOT_FOUND", "This message is no longer kept.");
     Object.assign(message, { status: "WAITING", attempts: 0, problem: undefined });
     return HttpResponse.json(message);
+  })),
+];
+// ---- fleet (/delivery/fleet, DLV-03), kept in memory
+type FleetRow = { id: string; name: string; active: boolean; version: number } & Record<string, unknown>;
+const fleetRows: Record<string, FleetRow[]> = {
+  riders: [{ id: "r-1", name: "Sample Rider", phone: "9876543210", shiftId: "s-1", vehicleId: "v-1", licenceUntil: "2027-01-10", onShift: true, active: true, version: 0 }],
+  vehicles: [{ id: "v-1", name: "Red scooter", kind: "SCOOTER", registrationNo: "TN09AB1234", insuranceUntil: "2026-11-30", pollutionUntil: "2027-08-31", active: true, version: 0 }],
+  shifts: [{ id: "s-1", name: "Day", startsAt: "09:00", endsAt: "18:00", days: [1, 2, 3, 4, 5, 6], active: true, version: 0 }],
+  zones: [{ id: "z-1", name: "Near the shop", pincodes: ["600001", "600002"], charge: "20.00", freeFrom: "500.00", active: true, version: 0 }],
+};
+const fleetHandlers = [
+  http.get(`${API}/sales/fleet`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.fleet.view")) return denied();
+    const none = !new URL(request.url).searchParams.get("branchId");
+    return HttpResponse.json({ branches: [{ id: "b-1", name: "Main" }], vehicleKinds: [{ code: "SCOOTER", label: "Scooter or motorcycle" }, { code: "CYCLE", label: "Bicycle" }], today: "2026-12-23", canManage: permissionsOf(user).includes("sales.fleet.manage"), ...(none ? { riders: [], vehicles: [], shifts: [], zones: [] } : fleetRows) });
+  })),
+  http.get(`${API}/sales/fleet/performance`, withAuth(() => HttpResponse.json([{ riderId: "r-1", name: "Sample Rider", delivered: 38, failed: 2, averageMinutes: 24, cashCollected: "9450.00", cashHeld: "250.00" }]))),
+  http.get(`${API}/sales/delivery/quote`, withAuth(({ request }) => {
+    const zone = fleetRows.zones?.find((z) => (z.pincodes as string[]).includes(new URL(request.url).searchParams.get("pincode") ?? ""));
+    return HttpResponse.json(zone ? { zoneName: zone.name, charge: zone.charge, freeFrom: zone.freeFrom } : {});
+  })),
+  http.post(`${API}/sales/fleet/:kind`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("sales.fleet.manage")) return denied();
+    fleetRows[String(params.kind)]?.push({ ...((await request.json()) as FleetRow), id: crypto.randomUUID(), version: 0 });
+    return new HttpResponse(null, { status: 201 });
+  })),
+  http.put(`${API}/sales/fleet/:kind/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("sales.fleet.manage")) return denied();
+    const row = fleetRows[String(params.kind)]?.find((r) => r.id === params.id);
+    if (!row) return problem(404, "SALES_FLEET_NOT_FOUND", "That fleet record was not found.");
+    Object.assign(row, await request.json(), { version: row.version + 1 });
+    return new HttpResponse(null, { status: 204 });
   })),
 ];
 const shortcutHandlers = [
@@ -17842,6 +17884,7 @@ export const builtHandlers = [
   ...salesPerformanceHandlers,
   ...trainingHandlers,
   ...apiKeyHandlers,
+  ...fleetHandlers,
   ...webhookHandlers,
   ...intelligenceHandlers,
   ...manufacturerReportHandlers,

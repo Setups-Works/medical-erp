@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
-/** Tables of V202612302900 (payers, admissions, indents, admission bills, claims, received prescriptions). */
+/** Tables of V202612303100 (payers, admissions, indents, admission bills, claims, received prescriptions). */
 @Repository
 public class HospitalStore {
 

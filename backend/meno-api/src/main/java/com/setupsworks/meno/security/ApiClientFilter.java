@@ -20,18 +20,20 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Keeps an API key's token (ADM-12) to what the business allowed: the key must still be valid, the call must come from an
- * allowed address, stay under the key's own ceiling and be one of the paths of its scopes. Every call is counted. A
- * person's token passes straight through.
+ * allowed address, stay under the key's own ceiling and be one of the paths of its scopes. A write with an
+ * {@code Idempotency-Key} happens once ({@link ApiIdempotency}). Every call is counted. A person's token passes straight through.
  */
 class ApiClientFilter extends OncePerRequestFilter {
 
     private static final Duration WINDOW = Duration.ofMinutes(1);
 
     private final ApiClientGate gate;
+    private final ApiIdempotency idempotency;
     private final FixedWindowCounter counter;
 
-    ApiClientFilter(ApiClientGate gate, Clock clock) {
+    ApiClientFilter(ApiClientGate gate, ApiIdempotency idempotency, Clock clock) {
         this.gate = gate;
+        this.idempotency = idempotency;
         this.counter = new FixedWindowCounter(clock);
     }
 
@@ -78,7 +80,14 @@ class ApiClientFilter extends OncePerRequestFilter {
             refuse(response, 403, "API_SCOPE_MISSING", "This API key isn't allowed to make this call.");
             return;
         }
-        chain.doFilter(request, response);
+        if (!ApiIdempotency.applies(request)) {
+            chain.doFilter(request, response);
+            return;
+        }
+        ApiIdempotency.Refusal no = idempotency.handle(key.tenantId(), key.id(), request, response, chain);
+        if (no != null) {
+            refuse(response, no.status(), no.code(), no.detail());
+        }
     }
 
     private static void refuse(HttpServletResponse response, int status, String code, String detail) throws IOException {

@@ -10,7 +10,7 @@ import com.setupsworks.meno.common.crypto.SensitiveFieldCipher.Sealed;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** The business's GSP / IRP account (gsp_connection, V202612302900). */
+/** The business's GSP / IRP account (gsp_connection, V202612303100). */
 @Repository
 public class GspStore {
 

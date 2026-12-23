@@ -3,6 +3,8 @@ package com.setupsworks.meno.modules.developer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -44,6 +46,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureMockMvc
 class ApiKeyIntegrationTest {
 
+    private static final String CUSTOMERS = "/api/v1/customers";
     private static final String URL = "/api/v1/api-keys";
     private static final String KEY = "/api/v1/api-keys/{id}";
     private static final String RENEW = "/api/v1/api-keys/{id}/renew";
@@ -109,6 +112,36 @@ class ApiKeyIntegrationTest {
         mvc.perform(post(TOKEN).contentType(MediaType.APPLICATION_FORM_URLENCODED).param("grant_type", "client_credentials")
                 .param("client_id", JsonPath.<String>read(far, "$.key.clientId")).param("client_secret", JsonPath.<String>read(far, "$.secret")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("unauthorized_client"));
+    }
+
+    @Test
+    void aRepeatedWriteHappensOnce() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "keyd", "items-terms");
+        String made = call(post(URL), a.bearer(), "{\"name\":\"Shop\",\"scopes\":[\"customers.write\",\"customers.read\"]}").andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String bearer = token(JsonPath.read(made, "$.key.clientId"), JsonPath.read(made, "$.secret"));
+        String customer = customer("Sample Traders");
+        String key = UUID.randomUUID().toString();
+        String first = call(post(CUSTOMERS).header("Idempotency-Key", key), bearer, customer).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        call(post(CUSTOMERS).header("Idempotency-Key", key), bearer, customer).andExpect(status().isCreated())
+                .andExpect(header().string("Idempotent-Replayed", "true")).andExpect(content().string(first));
+        call(post(CUSTOMERS).header("Idempotency-Key", key), bearer, customer("Other Traders")).andExpect(status().is(422)).andExpect(jsonPath("$.code").value("API_IDEMPOTENCY_KEY_REUSED"));
+        call(post(CUSTOMERS).header("Idempotency-Key", "short"), bearer, customer).andExpect(status().isBadRequest());
+        // A refused call leaves the key free.
+        String again = UUID.randomUUID().toString();
+        call(post(CUSTOMERS).header("Idempotency-Key", again), bearer, "{\"name\":\"\"}").andExpect(status().isBadRequest());
+        call(post(CUSTOMERS).header("Idempotency-Key", again), bearer, customer("Third Traders")).andExpect(status().isCreated());
+        call(get(CUSTOMERS), bearer, null).andExpect(jsonPath("$.totalItems").value(2));
+
+        call(get("/api/v1/developer/openapi"), a.bearer(), null).andExpect(status().isOk()).andExpect(jsonPath("$.paths['/api/v1/items'].post").exists());
+        call(get("/api/v1/developer/openapi"), staffBearer(a, "BILLING_OPERATOR"), null).andExpect(status().isForbidden());
+    }
+
+    private static String customer(String name) {
+        return """
+                {"name":"%s","kind":"RETAILER","registrationType":"UNREGISTERED",
+                 "contacts":[{"type":"PRIMARY","person":"Sample Person","email":"shop@example.test","mobile":"9876543210"}],
+                 "addresses":[{"type":"BILLING","line1":"1 Example Street","pincode":"600001","stateCode":"33","city":"Example City"}],
+                 "licences":[{"kind":"DRUG","form":"20B","number":"DL-%s","validTo":"2030-12-31"}]}""".formatted(name, name.substring(0, 3).toUpperCase(java.util.Locale.ROOT));
     }
 
     private String token(String clientId, String secret) throws Exception {

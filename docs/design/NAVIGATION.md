@@ -27,6 +27,7 @@ Rules:
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` | `sales.order.view` |
 | Sales | Cash Register | /sales/cash-register | R | POS-14 |  |  | `sales.shift.view` |
 | Sales | Home Delivery | /delivery | R | DLV-01, POS-18 |  |  | `sales.delivery.view` |
+| Sales | Fleet and riders | /delivery/fleet | B | DLV-03 |  |  | `sales.fleet.view` |
 | Sales | Counter Closing | /sales/counter-closing | R | POS-14 |  |  | `sales.shift.view` |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  | `sales.quotation.view` |
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  | `sales.challan.view` |
@@ -221,6 +222,7 @@ Rules:
 | Administration | Staff Training | /help/training | B | ADM-13 |  |  | `all` |
 | Administration | API Keys | /admin/api-keys | B | ADM-12, INT-05 |  |  | `developer.key.view` |
 | Administration | Webhooks | /admin/webhooks | B | ADM-12, INT-05 |  |  | `developer.webhook.view` |
+| Administration | Developer Portal | /developers | B | INT-16, ADM-12 |  |  | `developer.key.view` |
 | Administration | Data Retention | /admin/retention | B | ADM-09, CMP-07 |  |  | `compliance.retention.view` |
 | Administration | Billing & Invoices | /admin/billing | B | ADM-10 |  |  | `subscription.billing.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  | `notification.whatsapp.manage` |

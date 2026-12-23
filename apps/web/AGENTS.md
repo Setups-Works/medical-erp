@@ -548,6 +548,7 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 ## API keys (ADM-12)
 `/admin/api-keys` is `features/developer`: `ApiKeysScreen` (table), `ApiKeyForm` (new and change), `ApiKeySheet` (use, example calls, renew, revoke) and `SecretNotice` (a secret, shown once; never keep it in the query cache or storage).
 `/admin/webhooks` is in the same folder: `WebhooksScreen`, `WebhookForm`, `WebhookSheet` (test, new secret, remove) and `WebhookMessages` (what was sent; read again every 5 s while something waits).
+`/developers` is `DeveloperPortalScreen` with one component per tab (`PortalStart`, `PortalCalls`, `PortalMessages`, `PortalPractice`). `openApi.ts` turns the public OpenAPI document into calls and fields; don't list calls by hand.
 
 ## Staff training (ADM-13)
 `/help/training` is `features/training`: `MyLessons` (cards, progress, `CertificateCard`), `LessonSheet` (steps, quiz, marks from the server) and `StaffProgress` (`identity.user.view`). `CertificatePrint` prints through `PrintOnly` and stays in English. Lesson text comes from the API and is not in the phrase book.
@@ -564,3 +565,5 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 
 ## Integrations (ADM-01, INT-01..14)
 `features/integrations` (overview, GSP card), `features/hospital` (`/admin/integrations/hospital`, `/prescriptions`); the e-way list offers "Send to GST provider" when an e-way address is saved.
+## Fleet and riders (DLV-03)
+`/delivery/fleet` is `features/delivery` `FleetScreen` (one tab per list), `FleetForms` (four forms in the shared `FleetSheet`), `RiderPerformancePanel`; words and paper states in `fleet.ts`. `/delivery` asks for the PIN code and shows the area's charge to put on the bill.

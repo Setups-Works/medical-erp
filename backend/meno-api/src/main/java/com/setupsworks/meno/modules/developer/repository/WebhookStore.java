@@ -146,17 +146,18 @@ public class WebhookStore {
     private static final String DELIVERY = "select id, tenant_id, endpoint_id, event_type, record_id, status, attempts, "
             + "next_attempt_at, last_attempt_at, answer_status, problem, occurred_at from webhook_delivery ";
 
-    public List<Delivery> deliveries(UUID tenantId, UUID endpointId, String status, int limit, int offset) {
-        return jdbc.query(DELIVERY + """
-                where tenant_id = ? and endpoint_id = ? and (?::text is null or status = ?)
-                 order by occurred_at desc, id desc limit ? offset ?""", WebhookStore::delivery, tenantId, endpointId, status,
-                status, limit, offset);
+    /** {@code endpointId}, {@code event} and {@code status} may be null: all of them. */
+    public List<Delivery> deliveries(UUID tenantId, UUID endpointId, String event, String status, int limit, int offset) {
+        return jdbc.query(DELIVERY + WANTED + " order by occurred_at desc, id desc limit ? offset ?", WebhookStore::delivery,
+                tenantId, endpointId, endpointId, event, event, status, status, limit, offset);
     }
 
-    public long countDeliveries(UUID tenantId, UUID endpointId, String status) {
-        Long n = jdbc.queryForObject("""
-                select count(*) from webhook_delivery where tenant_id = ? and endpoint_id = ? and (?::text is null or status = ?)""",
-                Long.class, tenantId, endpointId, status, status);
+    private static final String WANTED = "where tenant_id = ? and (?::uuid is null or endpoint_id = ?) "
+            + "and (?::text is null or event_type = ?) and (?::text is null or status = ?)";
+
+    public long countDeliveries(UUID tenantId, UUID endpointId, String event, String status) {
+        Long n = jdbc.queryForObject("select count(*) from webhook_delivery " + WANTED, Long.class, tenantId, endpointId,
+                endpointId, event, event, status, status);
         return n == null ? 0 : n;
     }
 

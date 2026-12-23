@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import type { PublicApi } from "./openApi";
 
 export type ApiKeyBody = { name: string; scopes: string[]; requestsPerMinute: number; allowedIps: string[]; expiresOn?: string };
 
@@ -37,3 +38,14 @@ export const useRenewWebhook = () => useWrite((id: string) => api.post("/api/v1/
 export const useDeleteWebhook = () => useWrite((id: string) => api.delete("/api/v1/webhooks/{id}", { params: { id } }));
 export const useTestWebhook = () => useWrite((id: string) => api.post("/api/v1/webhooks/{id}/test", { params: { id } }));
 export const useResendMessage = () => useWrite(({ id, messageId }: { id: string; messageId: string }) => api.post("/api/v1/webhooks/{id}/messages/{messageId}/again", { params: { id, messageId } }));
+
+/** The description changes only with a new version of MENO. */
+export const usePublicApi = (enabled: boolean) => useQuery({ queryKey: keys.developer.publicApi, queryFn: async () => (await api.get("/api/v1/developer/openapi")) as PublicApi, enabled, staleTime: Infinity });
+export type MessageFilters = { webhookId: string; event: string; status: MessageStatus | "" };
+export const useAllMessages = (filters: MessageFilters, page: number) =>
+  useQuery({
+    queryKey: keys.developer.allMessages(filters.webhookId, filters.event, filters.status, page),
+    queryFn: () => api.get("/api/v1/webhooks/messages", { query: { webhookId: filters.webhookId || undefined, event: filters.event || undefined, status: filters.status || undefined, page, size: 25 } }),
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) => (q.state.data?.items?.some((m) => m.status === "WAITING") ? WAITING_REFRESH_MS : false),
+  });
