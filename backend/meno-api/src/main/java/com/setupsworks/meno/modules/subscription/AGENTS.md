@@ -66,3 +66,7 @@ The catalogue also carries `usage` (users, branches, devices, bills this month f
 - An activated licence's `tenant_subscription` follows it; a transfer ends the old business's plan today. Suspending or revoking does not yet restrict the business (restricted mode, LIC-06, not built).
 - LIC-11: `GET|PUT /api/v1/platform/billing-profile` (`platform.billing.manage` to save), `GET|POST …/licenses/{id}/invoices`, `POST …/license-invoices/{id}/credit-note`. Rate, SAC and MENO's details are effective-dated rows staff type (no defaults: no row, no invoice; R-36). Numbers are gapless per financial year; invoices are insert-only and reversed by a full credit note. PDF is the browser's print.
 - Not built: the signed certificate (LIC-04), e-invoice (IRN) for MENO's own invoices, part credit notes, the business's own view of these invoices (ADM-10, `/admin/billing`).
+
+## Billing & invoices (ADM-10, `/admin/billing`)
+- `GET /api/v1/subscription/invoices` (`subscription.billing.view`): the business's `platform_invoice` rows (RLS `tenant_read`) with payments and balance.
+- `POST /api/v1/platform/license-invoices/{id}/payments` (`platform.billing.manage`, `Idempotency-Key`): money MENO received; never more than what is due. Online collection is not built.

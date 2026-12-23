@@ -109,6 +109,54 @@ public class LicenseInvoiceStore {
                 new MapSqlParameterSource("id", licenseId), LicenseInvoiceStore::row);
     }
 
+    public List<Invoice> byTenant(UUID tenantId) {
+        return jdbc.query("select * from platform_invoice where tenant_id = :id order by created_at desc, id desc",
+                new MapSqlParameterSource("id", tenantId), LicenseInvoiceStore::row);
+    }
+
+    @io.swagger.v3.oas.annotations.media.Schema(name = "PlatformPayment")
+    public record Payment(UUID id, UUID invoiceId, LocalDate paidOn,
+            @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING) @io.swagger.v3.oas.annotations.media.Schema(type = "string") java.math.BigDecimal amount,
+            String reference) {
+    }
+
+    public List<Payment> payments(UUID tenantId) {
+        return jdbc.query("select * from platform_invoice_payment where tenant_id = :id order by paid_on, created_at",
+                new MapSqlParameterSource("id", tenantId), LicenseInvoiceStore::payment);
+    }
+
+    public java.math.BigDecimal paid(UUID invoiceId) {
+        return jdbc.queryForObject("select coalesce(sum(amount), 0) from platform_invoice_payment where invoice_id = :id",
+                new MapSqlParameterSource("id", invoiceId), java.math.BigDecimal.class);
+    }
+
+    public Optional<Payment> paymentByKey(UUID key) {
+        return jdbc.query("select * from platform_invoice_payment where idempotency_key = :k",
+                new MapSqlParameterSource("k", key), LicenseInvoiceStore::payment).stream().findFirst();
+    }
+
+    /** Locks the invoice so two payments cannot both pass the balance check. */
+    public void lockInvoice(UUID id) {
+        jdbc.queryForList("select id from platform_invoice where id = :id for update",
+                new MapSqlParameterSource("id", id), UUID.class);
+    }
+
+    public void insertPayment(Payment p, UUID tenantId, UUID key, UUID by, Instant now) {
+        jdbc.update("""
+                insert into platform_invoice_payment (id, invoice_id, tenant_id, paid_on, amount, reference,
+                    idempotency_key, created_by, created_at)
+                values (:id, :invoice, :tenant, :on, :amount, :reference, :key, :by, :at)""",
+                new MapSqlParameterSource("id", p.id()).addValue("invoice", p.invoiceId())
+                        .addValue("tenant", tenantId, Types.OTHER).addValue("on", Date.valueOf(p.paidOn()))
+                        .addValue("amount", p.amount()).addValue("reference", p.reference()).addValue("key", key)
+                        .addValue("by", by).addValue("at", Timestamp.from(now)));
+    }
+
+    private static Payment payment(ResultSet rs, int n) throws SQLException {
+        return new Payment(rs.getObject("id", UUID.class), rs.getObject("invoice_id", UUID.class),
+                rs.getDate("paid_on").toLocalDate(), rs.getBigDecimal("amount"), rs.getString("reference"));
+    }
+
     public Optional<Invoice> find(UUID id) {
         return one("id", id);
     }

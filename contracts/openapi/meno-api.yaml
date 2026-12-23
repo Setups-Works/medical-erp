@@ -22108,6 +22108,36 @@ paths:
       summary: Reverse an invoice with a full credit note
       tags:
       - Platform license invoices
+  /api/v1/platform/license-invoices/{invoiceId}/payments:
+    post:
+      operationId: recordPlatformPayment
+      parameters:
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformPaymentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformPayment"
+          description: Success
+      summary: Record a payment received against an invoice
+      tags:
+      - Platform billing
   /api/v1/platform/licenses:
     get:
       operationId: listLicenses
@@ -39169,6 +39199,19 @@ paths:
       summary: "The plan page: current plan, usage, trial rule and the plans on offer"
       tags:
       - Subscription
+  /api/v1/subscription/invoices:
+    get:
+      operationId: listTenantBills
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantBills"
+          description: Success
+      summary: MENO's invoices to this business, with payments
+      tags:
+      - Platform billing
   /api/v1/subscription/trial:
     post:
       description: "Needs subscription.plan.manage. The plan must be on sale and match\
@@ -63296,6 +63339,36 @@ components:
       - clientDataJSON
       - credentialId
       - signature
+    PlatformPayment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        paidOn:
+          type: string
+          format: date
+        amount:
+          type: string
+        reference:
+          type: string
+    PlatformPaymentRequest:
+      type: object
+      properties:
+        paidOn:
+          type: string
+          format: date
+        amount:
+          type: string
+        reference:
+          type: string
+      required:
+      - amount
+      - paidOn
+      - reference
     PlatformPlanShare:
       type: object
       properties:
@@ -74918,6 +74991,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TemplateView"
+    TenantBill:
+      type: object
+      properties:
+        invoice:
+          $ref: "#/components/schemas/LicenseInvoice"
+        paid:
+          type: string
+        due:
+          type: string
+        status:
+          type: string
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformPayment"
+    TenantBills:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantBill"
     TenantHealthReport:
       type: object
       properties:

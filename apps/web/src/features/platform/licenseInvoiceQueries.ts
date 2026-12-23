@@ -32,6 +32,13 @@ export function useRaiseInvoice(licenseId: string) {
   });
 }
 
+export function useRecordPayment() {
+  return useMutation({
+    mutationFn: ({ invoiceId, key, ...body }: { invoiceId: string; paidOn: string; amount: string; reference: string; key: string }) =>
+      platformApi.post("/api/v1/platform/license-invoices/{invoiceId}/payments", { params: { invoiceId }, body, idempotencyKey: key }),
+  });
+}
+
 export function useCreditNote(licenseId: string) {
   const qc = useQueryClient();
   return useMutation({

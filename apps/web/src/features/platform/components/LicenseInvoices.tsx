@@ -4,11 +4,11 @@ import { useCallback, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { LicenseInvoice, SoldLicense } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney } from "@meno/ui";
 import { licenseInvoiceForm, type LicenseInvoiceValues } from "@meno/validation";
 import { useSignupOptions } from "@/features/auth/queries";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useCreditNote, useLicenseInvoices, useRaiseInvoice } from "../licenseInvoiceQueries";
+import { useCreditNote, useLicenseInvoices, useRaiseInvoice, useRecordPayment } from "../licenseInvoiceQueries";
 import { LicenseInvoiceDocument } from "./LicenseInvoiceDocument";
 import { PrintOnly } from "./PrintOnly";
 
@@ -88,12 +88,47 @@ function CreditForm({ licenceId, invoice, onDone }: { licenceId: string; invoice
   );
 }
 
+function PaymentForm({ invoice, onDone }: { invoice: LicenseInvoice; onDone: () => void }) {
+  const record = useRecordPayment();
+  const [requestKey] = useState(() => crypto.randomUUID());
+  const [v, setV] = useState({ paidOn: "", amount: "", reference: "" });
+  const ready = v.paidOn !== "" && /^[0-9]{1,13}(\.[0-9]{1,2})?$/.test(v.amount) && v.reference.trim() !== "";
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (ready) void record.mutateAsync({ invoiceId: invoice.id ?? "", ...v, key: requestKey }).then(onDone, () => undefined);
+  };
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-2" data-testid="payment-form">
+      <p className="text-[13px] text-ink">{`Payment received for ${invoice.number}`}</p>
+      {record.isError && <Callout tone="critical">{problemMessage(record.error, "Couldn't record the payment.")}</Callout>}
+      <Field label="Received on">
+        <DatePicker value={v.paidOn} onChange={(paidOn) => setV({ ...v, paidOn })} />
+      </Field>
+      <Field label="Amount received">
+        <Input inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
+      </Field>
+      <Field label="Reference" hint="Bank or UPI reference.">
+        <Input maxLength={100} value={v.reference} onChange={(e) => setV({ ...v, reference: e.target.value })} />
+      </Field>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" loading={record.isPending} disabled={!ready}>
+          Record payment
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** LIC-11: the invoices of one license. */
 export function LicenseInvoices({ licence, canManage }: { licence: SoldLicense; canManage: boolean }) {
   const invoices = useLicenseInvoices(licence.id ?? "");
   const [raising, setRaising] = useState(false);
   const [crediting, setCrediting] = useState<LicenseInvoice | null>(null);
   const [printing, setPrinting] = useState<LicenseInvoice | null>(null);
+  const [paying, setPaying] = useState<LicenseInvoice | null>(null);
   const printed = useCallback(() => setPrinting(null), []);
   const list = invoices.data?.items ?? [];
   const credited = new Set(list.map((i) => i.originalId).filter(Boolean));
@@ -117,6 +152,11 @@ export function LicenseInvoices({ licence, canManage }: { licence: SoldLicense; 
                 Credit note
               </Button>
             )}
+            {canManage && i.kind === "INVOICE" && !credited.has(i.id) && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setPaying(i)} aria-label={`Record payment for ${i.number}`}>
+                Payment
+              </Button>
+            )}
           </li>
         ))}
       </ul>
@@ -129,6 +169,7 @@ export function LicenseInvoices({ licence, canManage }: { licence: SoldLicense; 
       )}
       {raising && <RaiseForm licence={licence} onDone={() => setRaising(false)} />}
       {crediting && <CreditForm licenceId={licence.id ?? ""} invoice={crediting} onDone={() => setCrediting(null)} />}
+      {paying && <PaymentForm invoice={paying} onDone={() => setPaying(null)} />}
       {printing && (
         <PrintOnly onDone={printed}>
           <LicenseInvoiceDocument invoice={printing} />

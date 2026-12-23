@@ -9354,6 +9354,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/license-invoices/{invoiceId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a payment received against an invoice */
+        post: operations["recordPlatformPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/licenses": {
         parameters: {
             query?: never;
@@ -16211,6 +16228,23 @@ export interface paths {
          * @description Needs subscription.plan.view. ETag = the subscription version (absent while the business has no plan).
          */
         get: operations["get_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscription/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** MENO's invoices to this business, with payments */
+        get: operations["listTenantBills"];
         put?: never;
         post?: never;
         delete?: never;
@@ -27884,6 +27918,22 @@ export interface components {
             credentialId: string;
             signature: string;
         };
+        PlatformPayment: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            /** Format: date */
+            paidOn?: string;
+            amount?: string;
+            reference?: string;
+        };
+        PlatformPaymentRequest: {
+            /** Format: date */
+            paidOn: string;
+            amount: string;
+            reference: string;
+        };
         PlatformPlanShare: {
             /** Format: int64 */
             businesses?: number;
@@ -34049,6 +34099,16 @@ export interface components {
         TemplatesOverview: {
             recentJobs?: components["schemas"]["RecentJobView"][];
             templates?: components["schemas"]["TemplateView"][];
+        };
+        TenantBill: {
+            invoice?: components["schemas"]["LicenseInvoice"];
+            paid?: string;
+            due?: string;
+            status?: string;
+            payments?: components["schemas"]["PlatformPayment"][];
+        };
+        TenantBills: {
+            items?: components["schemas"]["TenantBill"][];
         };
         TenantHealthReport: {
             /** Format: date-time */
@@ -57063,6 +57123,34 @@ export interface operations {
             };
         };
     };
+    recordPlatformPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformPayment"];
+                };
+            };
+        };
+    };
     listLicenses: {
         parameters: {
             query?: {
@@ -72986,6 +73074,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubscriptionCatalogue"];
+                };
+            };
+        };
+    };
+    listTenantBills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantBills"];
                 };
             };
         };
