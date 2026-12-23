@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useImperativeHandle, useRef } from "react";
-import type { PosQuote } from "@meno/api-client";
+import type { PosQuote, PosLastRate } from "@meno/api-client";
 import type { PosLineColumn } from "@meno/validation";
 import { Badge, Button, Checkbox, Icon, Input, Select, cn, formatMoney } from "@meno/ui";
 import { canSellLoose, needsFefoReason, nextBatch, overStock, validPct, validQty, type CartLine } from "../cart";
@@ -19,6 +19,8 @@ type Props = {
   onRemove: (key: string) => void;
   onFocusLine: (key: string) => void;
   onStep: (key: string, by: 1 | -1) => void;
+  /** MKT-05: the chosen customer's last price, by medicine id. */
+  lastRates?: Map<string, PosLastRate>;
   /** Enter, Esc, or up from the first line: back to the search box. */
   onLeave: () => void;
 };
@@ -32,7 +34,7 @@ const optional = "hidden lg:table-cell";
 const head = "sticky top-0 z-[1] bg-raised px-2 py-2.5 font-medium";
 
 /** The bill's lines as a keyboard grid: arrows move between batch, quantity and discount; Alt + arrows change the batch. */
-export const PosLineGrid = forwardRef<PosLineGridHandle, Props>(function PosLineGrid({ lines, priced, current, visibleLineColumns, looseAllowed, onChange, onRemove, onFocusLine, onStep, onLeave }, ref) {
+export const PosLineGrid = forwardRef<PosLineGridHandle, Props>(function PosLineGrid({ lines, priced, current, visibleLineColumns, looseAllowed, onChange, onRemove, onFocusLine, onStep, onLeave, lastRates }, ref) {
   const table = useRef<HTMLTableElement>(null);
   const visible = new Set(visibleLineColumns.filter((column) => OPTIONAL.has(column)));
   const shown = (column: PosLineColumn) => visible.has(column);
@@ -128,6 +130,7 @@ export const PosLineGrid = forwardRef<PosLineGridHandle, Props>(function PosLine
                   <small className="block text-[12px] text-ink-3 lg:truncate">{[line.item.composition, line.item.packLabel || "Pack not recorded"].filter(Boolean).join(" · ")}</small>
                   {shown("MANUFACTURER") && line.item.manufacturerName && <small className="hidden truncate text-[12px] text-ink-3 lg:block">{line.item.manufacturerName}</small>}
                   {shown("HSN") && line.item.hsnCode && <small className="hidden font-mono text-[11px] text-ink-3 lg:block">HSN {line.item.hsnCode}</small>}
+                  {lastRates?.get(line.item.id ?? "") && <small className="block text-[12px] text-ink-3" data-testid="pos-last-rate">{lastRate(lastRates.get(line.item.id ?? "")!)}</small>}
                   {line.bundle && <small className="block text-[12px] text-ink-3" data-testid="pos-line-kit">{`In ${line.bundle}`}</small>}
                   <span className="lg:hidden">{remove("-ml-1.5")}</span>
                 </td>
@@ -212,6 +215,9 @@ export const PosLineGrid = forwardRef<PosLineGridHandle, Props>(function PosLine
     </section>
   );
 });
+
+const lastRate = (r: PosLastRate) =>
+  `Last: ${formatMoney(r.rate)}${/[1-9]/.test(r.discountPct ?? "") ? ` less ${r.discountPct}%` : ""} · ${r.docDate?.split("-").reverse().join("-")}`;
 
 const money = (value?: string | null) => (value == null ? "—" : formatMoney(value));
 

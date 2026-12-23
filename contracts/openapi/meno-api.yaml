@@ -26209,6 +26209,66 @@ paths:
       summary: "Post a counter bill: invoice, payments and stock in one transaction"
       tags:
       - Counter billing
+  /api/v1/pos/customers/{partyId}/last-bill:
+    get:
+      operationId: posLastBill
+      parameters:
+      - in: path
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosLastBill"
+          description: The lines; empty when the customer has no bill
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosLastBill"
+          description: SALES_POS_CUSTOMER_NOT_FOUND
+      summary: "A customer's last bill with today's stock, to bill it again"
+      tags:
+      - Counter billing
+  /api/v1/pos/customers/{partyId}/last-rates:
+    get:
+      operationId: posLastRates
+      parameters:
+      - in: path
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosLastRates"
+          description: One entry per medicine the customer has bought
+      summary: What a customer last paid for each medicine
+      tags:
+      - Counter billing
   /api/v1/pos/items:
     get:
       description: "By name, brand, generic name, salt, manufacturer, code or barcode."
@@ -26241,6 +26301,38 @@ paths:
                 $ref: "#/components/schemas/PosItems"
           description: SALES_POS_SEARCH_TOO_SHORT
       summary: "Medicines with their sellable batches, first expiry first"
+      tags:
+      - Counter billing
+  /api/v1/pos/items/{itemId}/substitutes:
+    get:
+      operationId: posSubstitutes
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosItems"
+          description: Up to 20 medicines
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosItems"
+          description: SALES_POS_ITEM_NOT_FOUND
+      summary: "Medicines with the same salts, strength and form, in stock first"
       tags:
       - Counter billing
   /api/v1/pos/offline-bills:
@@ -66495,6 +66587,56 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosItem"
+    PosLastBill:
+      type: object
+      properties:
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosLastLine"
+    PosLastLine:
+      type: object
+      properties:
+        discountPct:
+          type: string
+        item:
+          $ref: "#/components/schemas/PosItem"
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        looseQty:
+          type: string
+        qty:
+          type: string
+    PosLastRate:
+      type: object
+      properties:
+        discountPct:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        rate:
+          type: string
+    PosLastRates:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosLastRate"
     PosLineRequest:
       type: object
       properties:

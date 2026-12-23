@@ -1,4 +1,4 @@
-import type { HeldBillDetail, HeldBillHoldRequest, HeldBillLine, PosBillRequest, PosItem } from "@meno/api-client";
+import type { HeldBillDetail, HeldBillHoldRequest, HeldBillLine, PosBillRequest, PosItem, PosLastBill } from "@meno/api-client";
 
 export type PosBatchRef = NonNullable<PosItem["batches"]>[number];
 
@@ -105,6 +105,15 @@ export function heldToCart(held: HeldBillLine, item: PosItem | undefined, looseS
     discountPct: held.discountPct && scaled(held.discountPct) > 0n ? held.discountPct : "",
     fefoReason: "",
   };
+}
+
+/** POS-17: a line of the customer's last bill on today's stock and price; null when the medicine has none. Discounts are not carried over. */
+export function repeatLine(last: NonNullable<PosLastBill["lines"]>[number], looseSale: boolean): CartLine | null {
+  const item = last.item;
+  const batch = item?.batches?.[0];
+  if (!item || !batch) return null;
+  const loose = Boolean(last.looseQty) && looseSale && canSellLoose(item);
+  return { key: crypto.randomUUID(), item, batch, qty: loose ? last.looseQty! : unscaled(scaled(last.qty)), loose, discountPct: "", fefoReason: "" };
 }
 
 /** What the person must know after a recall: another batch was taken, free quantity is not billed here, and the notes. */

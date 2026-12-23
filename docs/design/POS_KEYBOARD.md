@@ -8,6 +8,7 @@
 | `F4` | Doctor & prescription | Mandatory dialog for H1/X items |
 | `F6` | Hold bill | |
 | `F7` | Recall held bill | |
+| `Alt+R` | Repeat the customer's last bill | Needs a chosen customer and an empty bill (POS-17) |
 | `F8` | Bill discount | Limited by role |
 | `F9` | Payment panel | Split payments |
 | `F10` | Save & print | Idempotent: double press never creates two bills |

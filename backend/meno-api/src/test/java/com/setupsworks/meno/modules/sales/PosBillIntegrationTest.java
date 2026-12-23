@@ -302,6 +302,37 @@ class PosBillIntegrationTest {
         send(accountant, BILLS, body, UUID.randomUUID()).andExpect(status().isForbidden());
     }
 
+    @Test
+    void aCustomersLastBillAndRatesAndSubstitutesBelongToOneBusiness() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "poslast", "pos-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "poslastother", "pos-terms");
+        Shop shop = shop(owner);
+        shop(other);
+        String customer = JsonPath.read(send(owner.bearer(), "/api/v1/customers", """
+                {"name":"Repeat Retail","kind":"RETAILER","registrationType":"UNREGISTERED",
+                 "contacts":[{"type":"PRIMARY","person":"Primary Person","mobile":"9876500011"}],
+                 "addresses":[{"type":"BILLING","line1":"1 Example Street","pincode":"400001","stateCode":"27",
+                               "city":"Example City"}],
+                 "licences":[{"kind":"FSSAI","number":"12345678901234","validTo":"2030-03-31"}]}""", null)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        String lastBill = "/api/v1/pos/customers/" + customer + "/last-bill";
+        String lastRates = "/api/v1/pos/customers/" + customer + "/last-rates?itemId=" + shop.item();
+        get(owner.bearer(), lastBill).andExpect(status().isOk()).andExpect(jsonPath("$.lines.length()").value(0));
+
+        send(owner.bearer(), BILLS, "{\"partyId\":\"" + customer + "\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"2\"")
+                + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"224\"}]}", UUID.randomUUID())
+                .andExpect(status().isCreated());
+        get(owner.bearer(), lastBill).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines[0].qty").value("2"))
+                .andExpect(jsonPath("$.lines[0].item.batches[0].batchNo").value("EARLY"));
+        get(owner.bearer(), lastRates).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].rate").value("112.00"));
+        get(owner.bearer(), ITEMS + "/" + shop.item() + "/substitutes").andExpect(status().isOk());
+
+        get(other.bearer(), lastBill).andExpect(status().isNotFound());
+        get(other.bearer(), lastRates).andExpect(status().isNotFound());
+        get(other.bearer(), ITEMS + "/" + shop.item() + "/substitutes").andExpect(status().isNotFound());
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private void refused(SignedUp who, String body, String code) throws Exception {
