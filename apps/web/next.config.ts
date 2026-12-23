@@ -12,6 +12,8 @@ const config: NextConfig = {
   output: isBuild ? "export" : undefined,
   distDir,
   trailingSlash: true,
+  // On Vercel the slash redirect would run before the /api rewrite (vercel.json), and meno-api has no slash routes.
+  skipTrailingSlashRedirect: true,
   images: { unoptimized: true },
   reactStrictMode: true,
   transpilePackages: ["@meno/ui", "@meno/validation", "@meno/api-client", "@meno/billing-engine"],
