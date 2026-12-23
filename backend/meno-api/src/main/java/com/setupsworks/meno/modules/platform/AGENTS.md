@@ -104,3 +104,7 @@ Automatic halt of a desktop rollout on crash rate (needs crash reports from the 
 
 ## Trust centre (SEC-18, `/trust`)
 - Public `GET /api/v1/public/trust-centre` returns `meno.platform.trust.*`. Claim only what is built. `vapt.done` stays false until a real test; no certification is claimed.
+
+## Keys and secrets (SEC-03, SEC-04, `/platform/keys`)
+- `GET /api/v1/platform/keys` (`platform.security.view`): key ids per keyring, last rotation per vault with the due date (`meno.security.rotation-days`, default 365), and which secrets are set. Never a value.
+- SEC-03 is still open: data keys are per value, not per tenant, the wrapping keys come from the environment (not a Key Vault call), and rotation is started by hand.

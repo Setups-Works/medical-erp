@@ -9460,6 +9460,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Key versions, rotation and secrets */
+        get: operations["getKeyInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/license-invoices/{invoiceId}/credit-note": {
         parameters: {
             query?: never;
@@ -25967,6 +25984,18 @@ export interface components {
             name?: string;
             text?: string;
         };
+        KeyInventory: {
+            /** Format: int32 */
+            rotationDays?: number;
+            rings?: components["schemas"]["KeyRing"][];
+            rotations?: components["schemas"]["VaultRotation"][];
+            secrets?: components["schemas"]["SecretState"][];
+        };
+        KeyRing: {
+            name?: string;
+            activeKeyId?: string;
+            keyIds?: string[];
+        };
         KeyRotationResult: {
             /** Format: int32 */
             failed?: number;
@@ -32336,6 +32365,11 @@ export interface components {
             schemeName?: string;
             spend?: string;
         };
+        SecretState: {
+            name?: string;
+            variable?: string;
+            configured?: boolean;
+        };
         SecurityAlert: {
             /** Format: date-time */
             at?: string;
@@ -35156,6 +35190,16 @@ export interface components {
         };
         VaultPolicy: {
             legalHold?: boolean;
+        };
+        VaultRotation: {
+            vault?: string;
+            /** Format: date-time */
+            lastAt?: string;
+            /** Format: int32 */
+            businesses?: number;
+            /** Format: date-time */
+            dueAt?: string;
+            overdue?: boolean;
         };
         VaultStatus: {
             activeKeyId?: string;
@@ -57924,6 +57968,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformDashboard"];
+                };
+            };
+        };
+    };
+    getKeyInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyInventory"];
                 };
             };
         };

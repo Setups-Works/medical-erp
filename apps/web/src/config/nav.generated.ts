@@ -186,5 +186,5 @@ export const PLATFORM_ITEMS: readonly NavItemSpec[] = [
   {"group":"Operations","label":"Reliability","route":"/platform/reliability","edition":"B","features":["PLT-41","PLT-43","SEC-15"],"permission":"platform.reliability.view","live":true},
   {"group":"Security","label":"Security assurance","route":"/platform/security","edition":"B","features":["PLT-44","SEC-07","SEC-08","SEC-10","SEC-14"],"permission":"platform.security.view","live":true},
   {"group":"Security","label":"Privileged access","route":"/platform/privileged-access","edition":"B","features":["SEC-06"],"permission":"platform.privileged.view","live":true},
-  {"group":"Security","label":"Keys & secrets","route":"/platform/keys","edition":"B","features":["SEC-03","SEC-04"],"live":false},
+  {"group":"Security","label":"Keys & secrets","route":"/platform/keys","edition":"B","features":["SEC-03","SEC-04"],"permission":"platform.security.view","live":true},
 ];

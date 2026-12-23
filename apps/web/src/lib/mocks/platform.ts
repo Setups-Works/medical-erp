@@ -85,6 +85,14 @@ export const platformHandlers = [
     const { password: _p, ...staff } = STAFF;
     return HttpResponse.json(staff);
   }),
+  http.get(`${API}/platform/keys`, () =>
+    HttpResponse.json({
+      rotationDays: 365,
+      rings: [{ name: "Business bank accounts", activeKeyId: "k1", keyIds: ["k1"] }],
+      rotations: [],
+      secrets: [{ name: "Database password", variable: "MENO_DB_PASSWORD", configured: true }],
+    }),
+  ),
   http.get(`${API}/platform/reference-data`, ({ request }) => {
     if (!staffToken(request)) return new HttpResponse(null, { status: 401 });
     return HttpResponse.json({ items: load().datasets.map(view) });
