@@ -10,3 +10,4 @@ export { type TieBreak, allocateBillDiscount, landedCost, largestRemainder, loos
 export { allocatePayment, changeDue, creditCheck, interestCompoundMonthly, interestSimple, tds } from "./accounting";
 export { expiryStatus, reorder } from "./inventory";
 export { type BillSection, type CombinedLine, combinedBill } from "./combined";
+export { type CounterBillInput, type CounterLine, type CounterLineInput, counterBill, counterLine } from "./counter";

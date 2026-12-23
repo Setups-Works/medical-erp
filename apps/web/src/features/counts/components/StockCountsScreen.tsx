@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -12,6 +12,8 @@ import { FormSheet } from "@/components/FormSheet";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
+import { CountScanner } from "./CountScanner";
+import { addOne } from "../scan";
 import { COUNT_PAGE_SIZE, useCancelCount, useCount, useCountOptions, useCounts, useEnterCounts, usePostCount, useStartCount } from "../queries";
 
 const ANY = "ANY";
@@ -154,6 +156,20 @@ function CountSheet({ id, canManage, canPost }: { id: string; canManage: boolean
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | undefined>();
+  const [scanned, setScanned] = useState<string | null>(null);
+  // What the boxes hold right now, so two scans before the next render still add 2.
+  const boxes = useRef<Record<string, string>>({});
+  useEffect(() => {
+    boxes.current = Object.fromEntries((q.data?.lines ?? []).map((l) => [l.id ?? "", typed[l.id ?? ""] ?? l.countedQty ?? ""]));
+  }, [q.data, typed]);
+  const scanAdd = useCallback((lineId: string) => {
+    const next = addOne(boxes.current[lineId]);
+    boxes.current[lineId] = next;
+    setTyped((t) => ({ ...t, [lineId]: next }));
+    setScanned(lineId);
+    document.getElementById(`count-line-${lineId}`)?.scrollIntoView({ block: "nearest" });
+    return next;
+  }, []);
   const c = q.data;
   if (q.isError) return <Callout tone="critical">{problemMessage(q.error, "Couldn’t open this count.")}</Callout>;
   if (!c) return <Skeleton className="h-48" />;
@@ -191,9 +207,10 @@ function CountSheet({ id, canManage, canPost }: { id: string; canManage: boolean
       {c.cancelReason && <Callout tone="warning">{`Cancelled: ${c.cancelReason}`}</Callout>}
       {error && <Callout tone="critical" data-testid="count-detail-error">{error}</Callout>}
       <p className="text-[13px] text-ink" data-testid="count-summary">{`${c.counted ?? 0} of ${c.lines?.length ?? 0} counted · ${c.differences ?? 0} differ · difference in value ₹${c.totalVarianceValue}`}</p>
+      {open && canManage && <CountScanner lines={c.lines ?? []} onAdd={scanAdd} />}
       <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="count-lines">
         {(c.lines ?? []).map((l) => (
-          <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_5rem_6rem] items-center gap-x-3 gap-y-1 px-3 py-2 text-[13px]" data-testid="count-line">
+          <li key={l.id} id={`count-line-${l.id}`} className={`grid grid-cols-[minmax(0,1fr)_5rem_6rem] items-center gap-x-3 gap-y-1 px-3 py-2 text-[13px] ${scanned === l.id ? "bg-hover" : ""}`} data-testid="count-line">
             <span className="min-w-0">
               <span className="block text-ink">{l.itemName}</span>
               <span className="font-mono text-[12px] text-ink-3">{`${l.batchNo} · exp ${l.expiry ? formatDate(l.expiry) : "–"}`}</span>

@@ -28,7 +28,7 @@ export function useEndOtherSessions() {
 }
 
 /** The registration this desktop app remembers; null in a browser or when not linked. */
-export const useThisDevice = () => useQuery({ queryKey: keys.thisDevice, queryFn: async () => (await deviceBridge()?.device.get()) ?? null });
+export const useThisDevice = () => useQuery({ queryKey: keys.thisDevice, queryFn: async () => (await deviceBridge()?.device.get()) ?? null, networkMode: "always" });
 
 export function useLinkThisDevice() {
   const qc = useQueryClient();

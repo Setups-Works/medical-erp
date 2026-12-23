@@ -220,6 +220,9 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "SALES_REP"]) ROLE_PERMISSIONS[ro
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "fieldsales.team.view"];
 ROLE_PERMISSIONS.OWNER?.push("fieldsales.team.manage");
 
+// field collection (MOB-03, V202612303700)
+for (const role of ["OWNER", "ACCOUNTANT", "SALES_REP"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "payment.collection.record"];
+
 // sub-stockists (WHS-18, V202612300400): owner, branch manager and accountant.
 for (const role of ["OWNER", "BRANCH_MANAGER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.substockist.manage", "sales.substockist.view"];
 
@@ -373,7 +376,7 @@ export const PERMISSION_MODULES = [
   },
   { code: "notification", label: "Notifications", permissions: [["notification.email.manage", "Switch email notifications on or off and choose what is emailed"], ["notification.email.view", "See the email notification settings"], ["notification.rule.manage", "Switch alert rules on or off and set their thresholds"], ["notification.rule.view", "See the alert rules"]] },
   { code: "subscription", label: "Plan and license", permissions: [["subscription.license.activate", "Activate the license key the business bought"], ["subscription.license.view", "See the business's license: plan, dates and limits"], ["subscription.plan.view", "See the plan, its limits and the plans on offer"], ["subscription.plan.manage", "Choose the business's plan (start a trial)"]] },
-  { code: "payment", label: "Payments", permissions: [["payment.customer.manage", "Record receipts from customers, mark cheques cleared and reverse a receipt"], ["payment.customer.view", "See money received from customers"], ["payment.bank.manage", "Add, rename and switch off the business's bank accounts"], ["payment.bank.view", "See the business's bank accounts (last four digits only)"]] },
+  { code: "payment", label: "Payments", permissions: [["payment.customer.manage", "Record receipts from customers, mark cheques cleared and reverse a receipt"], ["payment.customer.view", "See money received from customers"], ["payment.collection.record", "Collect money from your own customers: record a receipt and share it (no clearing or reversing)"], ["payment.bank.manage", "Add, rename and switch off the business's bank accounts"], ["payment.bank.view", "See the business's bank accounts (last four digits only)"]] },
   { code: "payment", label: "Payments", permissions: [["payment.bank.manage", "Add, rename and switch off the business's bank accounts"], ["payment.bank.view", "See the business's bank accounts (last four digits only)"], ["payment.collection.manage", "Tag bills to a collector, note collections and close collection sheets"], ["payment.collection.view", "See collection sheets and the assigned-vs-collected report"], ["payment.supplier.manage", "Record payments to suppliers, mark cheques cleared and reverse a payment"], ["payment.supplier.view", "See payments made to suppliers"]] },
   { code: "finance", label: "Accounts and finance", permissions: [["finance.reports.view", "See the financial dashboard"], ["accounting.incometax.view", "See the income-tax overview"], ["accounting.incometax.manage", "Change the tax estimate and record advance tax paid"]] },
   { code: "trade", label: "Online ordering", permissions: [["trade.connection.manage", "Invite retailers, join distributors and end online ordering links"]] },

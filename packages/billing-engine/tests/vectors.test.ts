@@ -37,6 +37,7 @@ const FNS: Record<string, (input: never) => unknown> = {
   reorder: engine.reorder,
   expiryStatus: engine.expiryStatus,
   combinedBill: engine.combinedBill,
+  counterBill: engine.counterBill,
 };
 
 function run(c: Case): unknown {

@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isApiError } from "@meno/api-client";
 import { Badge, Button, Callout, Card, EmptyState, Icon, PageHeader, Skeleton } from "@meno/ui";
+import { MovementsTab } from "@/features/inventory/components/StockItemSheet";
+import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistoryPage } from "../queries";
 import { HISTORY_LIMIT, beforeAfterRows, dayHeading, groupByDay, timeText, type HistoryEntry } from "../historyUtils";
@@ -12,25 +14,18 @@ import { itemHref } from "../utils";
 
 const LIST = "/masters/items/";
 
-/** What this page cannot show yet, and the build it waits for: nothing here is a number, only the plain reason. */
-const NOT_BUILT: { title: string; needs: string }[] = [
-  { title: "Price changes", needs: "Needs the pricing masters (price lists, MRP and rate revisions)." },
-  { title: "Purchases", needs: "Needs purchase entry (goods received and purchase bills)." },
-  { title: "Sales", needs: "Needs billing (counter and wholesale invoices)." },
-  { title: "Stock adjustments", needs: "Needs the inventory ledger (batches, stock movements and adjustments)." },
-];
-
 /**
  * Medicine history (/masters/items/[id]/history, CAT-19 + PRC-09), served at /masters/items/history?id= because the static
  * export can't pre-render ids (ADR-0003). Shows the latest 100 changes to the medicine's own record, grouped by day, each
- * with an expandable before to after table. Price, purchase, sale and stock-adjustment history do not exist yet and are
- * listed as "Not built yet". Needs catalog.item.view (the API answers 403 otherwise). Esc goes back to the details.
+ * with an expandable before to after table, then the stock movements (inventory.stock.view). A history of price
+ * revisions does not exist yet and the page says so. Needs catalog.item.view (the API answers 403 otherwise). Esc goes back to the details.
  */
 export function MedicineHistoryScreen() {
   const id = useSearchParams().get("id") ?? "";
   const router = useRouter();
   const item = useItem(id);
   const history = useItemHistoryPage(id, HISTORY_LIMIT);
+  const permissions = usePermissions();
   const back = id ? itemHref(id) : LIST;
 
   useEffect(() => {
@@ -145,7 +140,13 @@ export function MedicineHistoryScreen() {
           )}
         </div>
       )}
-      <NotBuilt />
+      {permissions.has("inventory.stock.view") && (
+        <Card className="flex flex-col gap-3" data-testid="history-stock">
+          <h2 className="text-[13.5px] font-medium text-ink">Purchases, sales and stock adjustments</h2>
+          <MovementsTab itemId={id} active />
+        </Card>
+      )}
+      <p className="text-[12.5px] text-ink-3" data-testid="history-not-built">A history of price revisions is not built yet.</p>
     </div>
   );
 }
@@ -212,25 +213,5 @@ function Entry({ entry }: { entry: HistoryEntry }) {
         </>
       )}
     </li>
-  );
-}
-
-function NotBuilt() {
-  return (
-    <Card className="flex flex-col gap-3" data-testid="history-not-built">
-      <div className="flex items-center gap-2">
-        <h2 className="text-[13.5px] font-medium text-ink">More history</h2>
-        <Badge tint="slate">Not built yet</Badge>
-      </div>
-      <p className="text-[13px] text-ink-3">These appear here once the screens that record them are built. Until then nothing is shown, so no number here is a guess.</p>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {NOT_BUILT.map((n) => (
-          <li key={n.title} className="min-w-0">
-            <p className="text-[13px] font-medium text-ink">{n.title}</p>
-            <p className="text-[12.5px] text-ink-3">{n.needs}</p>
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }

@@ -59,6 +59,25 @@ class SaleStockService implements SaleStock {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Batch> allSellable(UUID tenantId, UUID branchId, LocalDate lastBlockedDate, int limit) {
+        return jdbc.query("""
+                select b.id, b.item_id, b.batch_no, b.expiry_date, b.mrp, b.selling_rate, s.qty,
+                       coalesce(b.landed_cost, b.purchase_rate) as unit_cost
+                  from batch b join stock_balance s on s.batch_id = b.id and s.tenant_id = b.tenant_id
+                 where b.tenant_id = :tenantId and b.branch_id = :branchId
+                   and b.status = 'ACTIVE' and s.qty > 0 and b.expiry_date > :blocked
+                 order by b.item_id, b.expiry_date, b.batch_no, b.id
+                 limit :limit""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("branchId", branchId)
+                        .addValue("blocked", lastBlockedDate).addValue("limit", limit),
+                (rs, n) -> new Batch(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
+                        rs.getString("batch_no"), rs.getObject("expiry_date", LocalDate.class),
+                        rs.getBigDecimal("mrp"), rs.getBigDecimal("selling_rate"), rs.getBigDecimal("qty"),
+                        rs.getBigDecimal("unit_cost")));
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void sell(UUID tenantId, UUID branchId, UUID invoiceId, List<Take> takes, UUID userId) {
         Timestamp now = Timestamp.from(clock.instant());

@@ -226,6 +226,12 @@ public class PosBillService {
             this(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, null, null, null, null);
         }
 
+        /** A bill priced offline got no offers at the counter, so it gets none when it is posted (DSK-02). */
+        public NewBill withoutOffers() {
+            return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, walkIn,
+                    doctorId, services, safetyConfirmed, null, false);
+        }
+
         NewBill withLines(List<NewLine> next) {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct, next, payments, walkIn,
                     doctorId, services, safetyConfirmed, couponCode, withOffers);
@@ -555,20 +561,29 @@ public class PosBillService {
 
     @Transactional
     public PosBill post(NewBill bill, UUID idempotencyKey) {
-        return post(bill, idempotencyKey, now(), true);
+        return post(bill, idempotencyKey, now(), true, null);
     }
 
     /** A bill issued offline earlier is dated that day: its number, financial year and offers follow that moment. */
     @Transactional
     public PosBill post(NewBill bill, UUID idempotencyKey, Instant issuedAt) {
-        return post(bill, idempotencyKey, LocalDateTime.ofInstant(issuedAt, INDIA), false);
+        return post(bill, idempotencyKey, LocalDateTime.ofInstant(issuedAt, INDIA), false, null);
+    }
+
+    /**
+     * As {@link #post(NewBill, UUID, Instant)}, refused with {@code SALES_POS_OFFLINE_TOTAL_MISMATCH} when the server
+     * does not come to the total the counter took from the customer.
+     */
+    @Transactional
+    public PosBill post(NewBill bill, UUID idempotencyKey, Instant issuedAt, BigDecimal counterTotal) {
+        return post(bill, idempotencyKey, LocalDateTime.ofInstant(issuedAt, INDIA), false, counterTotal);
     }
 
     /**
      * {@code atCounter} false: the medicines were already handed over offline, so nobody can confirm a safety warning or
      * ask the patient's name any more. What was missed goes in the audit entry instead of blocking the bill.
      */
-    private PosBill post(NewBill bill, UUID idempotencyKey, LocalDateTime issuedAt, boolean atCounter) {
+    private PosBill post(NewBill bill, UUID idempotencyKey, LocalDateTime issuedAt, boolean atCounter, BigDecimal counterTotal) {
         LocalDate docDate = issuedAt.toLocalDate();
         permissions.require(CREATE);
         UUID tenantId = TenantContext.requireTenantId();
@@ -594,6 +609,11 @@ public class PosBillService {
             throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_COUPON_NOT_USED", priced.offers().couponProblem()).setProperty("field", "couponCode");
         }
         PosMaths.Totals t = priced.totals();
+        if (counterTotal != null && counterTotal.compareTo(t.grandTotal()) != 0) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_OFFLINE_TOTAL_MISMATCH",
+                    "The counter billed ₹" + amount(counterTotal) + " offline but the server comes to ₹" + amount(t.grandTotal())
+                            + ". Check the prices and GST rates before posting it.");
+        }
         List<UUID> billed = priced.lines().stream().map(l -> l.item().id()).distinct().toList();
         prescriptions.enforce(branchId, billed, bill.prescriptionId());
         List<String> missed = new ArrayList<>();
