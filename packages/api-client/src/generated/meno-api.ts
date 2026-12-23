@@ -3736,6 +3736,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer segments */
+        get: operations["listCustomerSegments"];
+        put?: never;
+        /** Create or change a segment */
+        post: operations["saveCustomerSegment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/segments/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customers in a segment */
+        get: operations["listSegmentMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-fields": {
         parameters: {
             query?: never;
@@ -22423,6 +22458,41 @@ export interface components {
             topShare?: string;
             walkInSales?: string;
         };
+        CustomerSegment: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int32 */
+            withinDays?: number;
+            /** Format: int32 */
+            minBills?: number;
+            minSpend?: string;
+            /** Format: int32 */
+            inactiveDays?: number;
+            scheduleCode?: string;
+            active?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        CustomerSegmentList: {
+            items?: components["schemas"]["CustomerSegment"][];
+        };
+        CustomerSegmentRequest: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int32 */
+            withinDays?: number;
+            /** Format: int32 */
+            minBills?: number;
+            minSpend?: string;
+            /** Format: int32 */
+            inactiveDays?: number;
+            scheduleCode?: string;
+            active?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
         CustomerSummary: {
             active?: boolean;
             code?: string;
@@ -32975,6 +33045,19 @@ export interface components {
             label?: string;
             /** Format: int32 */
             patchDays?: number;
+        };
+        SegmentMember: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            bills?: number;
+            spend?: string;
+            /** Format: date */
+            lastBill?: string;
+        };
+        SegmentMemberList: {
+            items?: components["schemas"]["SegmentMember"][];
         };
         SeriesBranchOption: {
             code?: string;
@@ -44239,6 +44322,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoyaltyProgram"];
+                };
+            };
+        };
+    };
+    listCustomerSegments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSegmentList"];
+                };
+            };
+        };
+    };
+    saveCustomerSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerSegmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSegment"];
+                };
+            };
+        };
+    };
+    listSegmentMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SegmentMemberList"];
                 };
             };
         };

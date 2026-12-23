@@ -114,6 +114,7 @@ Rules:
 | CRM & Engagement | Stock Requests | /crm/stock-requests | R | CRM-11 |  |  | `crm.stockrequest.view` |
 | CRM & Engagement | Reminders | /crm/reminders | B | PTY-09, ACC-09 |  |  |  |
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  | `crm.loyalty.view` |
+| CRM & Engagement | Segments | /crm/segments | B | CRM-10 |  |  | `crm.segment.view` |
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  |  |
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  | `all` |
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |

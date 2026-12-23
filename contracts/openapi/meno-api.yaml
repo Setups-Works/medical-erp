@@ -8919,6 +8919,56 @@ paths:
       summary: Change the loyalty rules
       tags:
       - CRM
+  /api/v1/crm/segments:
+    get:
+      operationId: listCustomerSegments
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSegmentList"
+          description: Success
+      summary: Customer segments
+      tags:
+      - CRM
+    post:
+      operationId: saveCustomerSegment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerSegmentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSegment"
+          description: Success
+      summary: Create or change a segment
+      tags:
+      - CRM
+  /api/v1/crm/segments/{id}/members:
+    get:
+      operationId: listSegmentMembers
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentMemberList"
+          description: Success
+      summary: Customers in a segment
+      tags:
+      - CRM
   /api/v1/custom-fields:
     get:
       description: Needs customfield.field.view.
@@ -51996,6 +52046,65 @@ components:
           type: string
         walkInSales:
           type: string
+    CustomerSegment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        withinDays:
+          type: integer
+          format: int32
+        minBills:
+          type: integer
+          format: int32
+        minSpend:
+          type: string
+        inactiveDays:
+          type: integer
+          format: int32
+        scheduleCode:
+          type: string
+        active:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    CustomerSegmentList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerSegment"
+    CustomerSegmentRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        withinDays:
+          type: integer
+          format: int32
+        minBills:
+          type: integer
+          format: int32
+        minSpend:
+          type: string
+        inactiveDays:
+          type: integer
+          format: int32
+        scheduleCode:
+          type: string
+        active:
+          type: boolean
+        version:
+          type: integer
+          format: int64
     CustomerSummary:
       type: object
       properties:
@@ -72603,6 +72712,29 @@ components:
         patchDays:
           type: integer
           format: int32
+    SegmentMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        spend:
+          type: string
+        lastBill:
+          type: string
+          format: date
+    SegmentMemberList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SegmentMember"
     SeriesBranchOption:
       type: object
       properties:
