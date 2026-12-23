@@ -3796,6 +3796,8 @@ paths:
           - CRM_MESSAGE_SETTING
           - CUSTOMER_FEEDBACK
           - FEEDBACK_SETTING
+          - DOSE_PLAN
+          - DOSE_SETTING
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -4123,6 +4125,8 @@ paths:
           - CRM_MESSAGE_SETTING
           - CUSTOMER_FEEDBACK
           - FEEDBACK_SETTING
+          - DOSE_PLAN
+          - DOSE_SETTING
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -9599,6 +9603,190 @@ paths:
           description: OK
       tags:
       - CRM
+  /api/v1/crm/dose-reminders:
+    get:
+      description: Needs crm.dose.view.
+      operationId: listDosePlans
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DosePlanPage"
+          description: OK
+      summary: Dose reminders
+      tags:
+      - Dose reminders
+    post:
+      description: Needs crm.dose.manage. The id makes a retry safe.
+      operationId: createDosePlan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DosePlanRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DosePlan"
+          description: Created
+      summary: Set up a reminder with the patient's consent
+      tags:
+      - Dose reminders
+  /api/v1/crm/dose-reminders/settings:
+    get:
+      description: Needs crm.dose.view.
+      operationId: getDoseSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoseSettings"
+          description: OK
+      summary: Whether dose reminders are sent
+      tags:
+      - Dose reminders
+    put:
+      description: Needs crm.dose.manage.
+      operationId: saveDoseSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoseSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoseSettings"
+          description: OK
+      summary: Switch dose reminders on or off
+      tags:
+      - Dose reminders
+  /api/v1/crm/dose-reminders/suggestions:
+    get:
+      description: Needs crm.dose.manage.
+      operationId: suggestDoseMedicines
+      parameters:
+      - in: query
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+          description: OK
+      summary: Medicines on this customer's recent bills
+      tags:
+      - Dose reminders
+  /api/v1/crm/dose-reminders/{id}:
+    put:
+      description: Needs crm.dose.manage; If-Match = version.
+      operationId: changeDosePlan
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DosePlanChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DosePlan"
+          description: OK
+      summary: "Change, pause or resume a reminder"
+      tags:
+      - Dose reminders
+  /api/v1/crm/dose-reminders/{id}/messages:
+    get:
+      description: Needs crm.dose.view.
+      operationId: listDoseMessages
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DoseMessage"
+          description: OK
+      summary: What was sent for a reminder
+      tags:
+      - Dose reminders
+  /api/v1/crm/dose-reminders/{id}/withdraw:
+    post:
+      description: Needs crm.dose.manage. Stops the reminders and erases the medicine
+        name.
+      operationId: withdrawDoseConsent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DosePlan"
+          description: OK
+      summary: The patient says stop
+      tags:
+      - Dose reminders
   /api/v1/crm/feedback:
     get:
       description: Needs crm.feedback.view.
@@ -59784,6 +59972,139 @@ components:
       required:
       - active
       - name
+    DoseMessage:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        status:
+          type: string
+    DosePlan:
+      type: object
+      properties:
+        active:
+          type: boolean
+        consentAt:
+          type: string
+          format: date-time
+        consentGivenBy:
+          type: string
+        endDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lastSentAt:
+          type: string
+          format: date-time
+        medicine:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        patientName:
+          type: string
+        startDate:
+          type: string
+          format: date
+        times:
+          type: array
+          items:
+            type: string
+        version:
+          type: integer
+          format: int64
+        whatsappConsent:
+          type: boolean
+        withdrawnAt:
+          type: string
+          format: date-time
+    DosePlanChange:
+      type: object
+      properties:
+        active:
+          type: boolean
+        endDate:
+          type: string
+          format: date
+        medicine:
+          type: string
+        times:
+          type: array
+          items:
+            type: string
+    DosePlanPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DosePlan"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DosePlanRequest:
+      type: object
+      properties:
+        consent:
+          type: boolean
+        consentGivenBy:
+          type: string
+        endDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        medicine:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        startDate:
+          type: string
+          format: date
+        times:
+          type: array
+          items:
+            type: string
+    DoseSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        nameMedicine:
+          type: boolean
+        sealingReady:
+          type: boolean
+        template:
+          type: string
+        whatsappConnected:
+          type: boolean
+    DoseSettingsRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        nameMedicine:
+          type: boolean
+        template:
+          type: string
+          maxLength: 80
+          minLength: 0
     DriftLine:
       type: object
       properties:

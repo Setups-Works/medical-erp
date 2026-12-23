@@ -6787,6 +6787,49 @@ const feedbackHandlers = [
   }),
 ];
 
+// ---- Dose reminders (NTF-06): in memory.
+let doseSettings = { enabled: false, template: undefined as string | undefined, nameMedicine: false, sealingReady: true, whatsappConnected: false };
+type DoseRow = { id: string; partyId: string; patientName: string; medicine?: string; times: string[]; startDate: string; endDate: string; consentGivenBy: string; consentAt: string; withdrawnAt?: string; active: boolean; whatsappConsent: boolean; version: number };
+const doseRows: DoseRow[] = [{ id: "dose-1", partyId: "cust-dose", patientName: "Meena", medicine: "Metformin 500", times: ["08:00", "20:00"], startDate: "2026-12-01", endDate: "2027-03-01", consentGivenBy: "PATIENT", consentAt: "2026-12-01T05:00:00Z", active: true, whatsappConsent: true, version: 0 }];
+const doseHandlers = [
+  http.get(`${API}/crm/dose-reminders/settings`, withAuth(({ user }) => (permissionsOf(user).includes("crm.dose.view") ? HttpResponse.json(doseSettings) : denied()))),
+  http.put(`${API}/crm/dose-reminders/settings`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.dose.manage")) return denied();
+    doseSettings = { ...doseSettings, ...((await request.json()) as Partial<typeof doseSettings>) };
+    return HttpResponse.json(doseSettings);
+  })),
+  http.get(`${API}/crm/dose-reminders/suggestions`, withAuth(() => HttpResponse.json(["Amlodipine 5"]))),
+  http.get(`${API}/crm/dose-reminders/:id/messages`, withAuth(() => HttpResponse.json([{ at: "2026-12-22T02:30:00Z", status: "SENT" }]))),
+  http.post(`${API}/crm/dose-reminders/:id/withdraw`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("crm.dose.manage")) return denied();
+    const row = doseRows.find((r) => r.id === params.id);
+    if (!row) return HttpResponse.json({ code: "CRM_DOSE_NOT_FOUND", detail: "We couldn’t find that reminder." }, { status: 404 });
+    Object.assign(row, { active: false, medicine: undefined, withdrawnAt: new Date().toISOString(), version: row.version + 1 });
+    return HttpResponse.json(row);
+  })),
+  http.put(`${API}/crm/dose-reminders/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("crm.dose.manage")) return denied();
+    const row = doseRows.find((r) => r.id === params.id);
+    if (!row) return HttpResponse.json({ code: "CRM_DOSE_NOT_FOUND", detail: "We couldn’t find that reminder." }, { status: 404 });
+    Object.assign(row, await request.json(), { version: row.version + 1 });
+    return HttpResponse.json(row);
+  })),
+  http.get(`${API}/crm/dose-reminders`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.dose.view")) return denied();
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    const items = doseRows.filter((r) => r.patientName.toLowerCase().includes(q));
+    return HttpResponse.json({ items, page: 0, size: 20, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+  http.post(`${API}/crm/dose-reminders`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.dose.manage")) return denied();
+    const b = (await request.json()) as DoseRow & { consent: boolean };
+    if (!b.consent) return HttpResponse.json({ code: "CRM_DOSE_CONSENT_REQUIRED", detail: "Reminders need the patient's yes.", field: "consent" }, { status: 422 });
+    const row = { ...b, patientName: "New patient", consentAt: new Date().toISOString(), startDate: b.startDate ?? "2026-12-23", active: true, whatsappConsent: true, version: 0 };
+    doseRows.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -17293,6 +17336,7 @@ export const builtHandlers = [
   ...securityPolicyHandlers,
   ...dataResidencyHandlers,
   ...feedbackHandlers,
+  ...doseHandlers,
   ...centralControlHandlers,
   ...customFieldHandlers,
   ...branchCloneHandlers,
