@@ -9,12 +9,15 @@ export const APPROVAL_PAGE_SIZE = 25;
 /** Approval types, the rules and what the person may do (decide, change rules). */
 export const useApprovalOptions = () => useQuery({ queryKey: keys.approvals.options, queryFn: () => api.get("/api/v1/approvals/options"), staleTime: 60_000 });
 
-export const useApprovals = (type: string, status: string, q: string, page: number, enabled: boolean) =>
+/** `pollMs` reads the list again on a timer; `background` also while the tab is hidden (the phone overview's alerts). */
+export const useApprovals = (type: string, status: string, q: string, page: number, enabled: boolean, pollMs?: number, background = false) =>
   useQuery({
     queryKey: keys.approvals.list(type, status, q, page),
     queryFn: () => api.get("/api/v1/approvals", { query: { type: type || undefined, status: status || undefined, q: q || undefined, page, size: APPROVAL_PAGE_SIZE } }),
     enabled,
     placeholderData: keepPreviousData,
+    refetchInterval: pollMs ?? false,
+    refetchIntervalInBackground: background,
   });
 
 export const useApproval = (id: string) => useQuery({ queryKey: keys.approvals.detail(id), queryFn: () => api.get("/api/v1/approvals/{id}", { params: { id } }), enabled: Boolean(id) });

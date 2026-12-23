@@ -9,11 +9,13 @@ export const NOTIFICATION_PAGE_SIZE = 25;
 const k = keys.notifications;
 
 /** My notifications, newest first (NTF-01). Needs only a signed-in person. */
-export const useNotifications = (unread: boolean, page: number) =>
+export const useNotifications = (unread: boolean, page: number, pollMs?: number, background = false) =>
   useQuery({
     queryKey: k.list(unread, page),
     queryFn: () => api.get("/api/v1/notifications", { query: { unread, page, size: NOTIFICATION_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
+    refetchInterval: pollMs ?? false,
+    refetchIntervalInBackground: background,
   });
 
 /** How many I haven't read, for the bell in the top bar. Checked every minute. */

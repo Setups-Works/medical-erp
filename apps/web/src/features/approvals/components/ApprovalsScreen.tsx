@@ -18,7 +18,7 @@ const ANY = "ANY";
 /** Setting changes (ADM-19) have no value, a discount is a percent, everything else is money. */
 const isSetting = (type: string | undefined) => (type ?? "").startsWith("SETTING_");
 /** What a request's value means: rupees for a document, a percent for a discount, units for a stock adjustment; a setting change has none. */
-const valueText = (r: { type?: string; amount?: string }) => (isSetting(r.type) ? "" : r.type === "DISCOUNT" ? `${r.amount}%` : r.type === "STOCK_ADJUSTMENT" ? `${r.amount} units` : `₹${r.amount}`);
+export const valueText = (r: { type?: string; amount?: string }) => (isSetting(r.type) ? "" : r.type === "DISCOUNT" ? `${r.amount}%` : r.type === "STOCK_ADJUSTMENT" ? `${r.amount} units` : `₹${r.amount}`);
 const STATUS: Record<string, { label: string; tint: Tint }> = {
   PENDING: { label: "Waiting for a decision", tint: "amber" },
   APPROVED: { label: "Approved", tint: "green" },
@@ -168,8 +168,8 @@ function RuleCard({ rule, canManage }: { rule: ApprovalRuleView; canManage: bool
   );
 }
 
-/** One request: what it is, who asked, and the choices open to this person. */
-function ApprovalDetail({ id }: { id: string }) {
+/** One request (also the phone overview, MOB-01): what it is, who asked, and the choices open to this person. */
+export function ApprovalDetail({ id }: { id: string }) {
   const q = useApproval(id);
   const approve = useApprove();
   const reject = useRejectApproval();

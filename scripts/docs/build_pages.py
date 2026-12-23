@@ -442,7 +442,7 @@ sec("R. Desktop and mobile app screens", "Screens that live in the Electron desk
  ("Local backup", "desktop:/backup", "Emergency export of offline data", "DSK-06", "OW"),
  ("Menu bar", "desktop:/menu", "File, Edit, View, Go, New, Window, Help", "NAV-03", ALL),
  ("Offline license", "desktop:/license", "Cached certificate status and device activation", "LIC-07", "OW"),
- ("Owner app", "mobile:/owner", "Dashboard, approvals, alerts", "MOB-01", "OW"),
+ ("Owner overview", "/dashboard/owner", "Phone-first: headline figures, approve or reject requests, alerts (ADR-0029)", "MOB-01", "OW"),
  ("Collection app", "mobile:/collections", "Record payments against invoices, share receipts", "MOB-03", "SR"),
  ("Stock count app", "mobile:/stock-count", "Camera barcode scan for physical counts", "MOB-05", "IM"),
  ("Quick billing app", "mobile:/quick-bill", "Small-shop billing with Bluetooth printer", "MOB-06", "BO"),
