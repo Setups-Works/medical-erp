@@ -8,6 +8,8 @@ test.describe("POS customer sale check", () => {
     await page.goto("/sales/pos/");
     const box = page.getByTestId("pos-customer");
 
+    // The picker is folded away until it is asked for (F3 on the counter PC).
+    await box.getByTestId("pos-customer-open").click();
     await box.getByTestId("pos-customer-picker-search").fill("placeholder");
     await box.getByTestId("pos-customer-picker-results").getByRole("button").first().click();
     await expect(box.getByTestId("pos-customer-name")).toContainText("Placeholder Chemists");
@@ -15,6 +17,7 @@ test.describe("POS customer sale check", () => {
 
     await box.getByTestId("pos-customer-clear").click();
     await expect(box.getByTestId("pos-customer-warning")).toHaveCount(0);
+    await box.getByTestId("pos-customer-open").click();
     await box.getByTestId("pos-customer-picker-search").fill("example");
     await box.getByTestId("pos-customer-picker-results").getByRole("button", { name: /Example Medicals/ }).click();
     await expect(box.getByTestId("pos-customer-name")).toContainText("Example Medicals");

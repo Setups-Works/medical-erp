@@ -114,3 +114,5 @@ Table `pharmacist` (V202612171200, RLS), `PharmacistController` -> `PharmacistSe
 ## Data retention and deletion requests (ADM-09, CMP-07, `/admin/retention`)
 - `GET/PUT/POST /api/v1/compliance/retention` (`compliance.retention.view` / `.manage`). Minimum years come from `retention_rule`; a business may only keep longer, and may put a legal hold on a type.
 - Nothing is deleted automatically. Completing a deletion request removes the health profile and consent (`withdrawConsent`); bills and registers stay for their period. R-09 / R-23.
+
+- `DispensingFactsService` implements `sales.api.DispensingFacts` (CMP-13): allergy families are matched here from the encrypted patient profile, and only the medicine names leave the module.

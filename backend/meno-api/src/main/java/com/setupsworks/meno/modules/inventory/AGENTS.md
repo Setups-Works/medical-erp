@@ -176,3 +176,5 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Stock journal (IJX-02, `/inventory/stock-journal`, BE #1638)
 - `stock_journal` + `stock_journal_line` (V202612271000); `/api/v1/stock-journals` (`inventory.journal.view|manage`); movements `JOURNAL_OUT` / `JOURNAL_IN`; number series `SJ`; codes `INVENTORY_JOURNAL_*`.
 - A made batch never expires after the earliest batch used; the cost taken is shared over what is made by MRP value (`JournalCosting`). Reversal only while the made stock is still there.
+
+- `inventory_movement.reason` (INV-18, `V202612281000`): why the counter passed over an earlier-expiry batch. Set on insert only; the ledger stays insert-only.

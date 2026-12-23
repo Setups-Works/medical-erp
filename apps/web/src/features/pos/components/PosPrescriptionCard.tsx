@@ -55,7 +55,7 @@ export function PosPrescriptionCard({ prescriptionId, onChange, branchId, itemId
                 </>
               ) : (
                 <>
-                  <span className="block truncate text-[13.5px] font-medium text-ink" data-testid="pos-doctor">{missing ? "Prescription required" : doctor?.name || "No doctor"}</span>
+                  <span className="block truncate text-[13.5px] font-medium text-ink" data-testid="pos-doctor">{doctor?.name || (missing ? "Prescription required" : "No doctor")}</span>
                   <span className="block text-[12px] text-ink-3">{missing ? "This bill has prescription-only medicines" : doctor ? "No prescription added" : "Add a doctor or a prescription"}</span>
                 </>
               )}

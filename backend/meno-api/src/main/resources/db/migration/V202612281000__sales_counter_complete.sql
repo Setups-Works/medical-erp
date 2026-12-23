@@ -1,5 +1,5 @@
 -- Counter billing, the rest of /sales/pos (Hub #1298 / #1299): POS-05, POS-23, POS-24, POS-26, POS-30, MKT-07, CMP-13,
--- CAT-21, GST-01, INV-18. Rules and sources: docs/compliance/RESEARCHED_ANSWERS.md (R-34, R-54, R-69..R-71).
+-- CAT-21, GST-01, INV-18. Rules and sources: docs/compliance/RESEARCHED_ANSWERS.md (R-34, R-54, R-74..R-76).
 
 -- ---------- settings (rule 13) ----------
 insert into lookup_option (list_code, code, label, sort_order) values

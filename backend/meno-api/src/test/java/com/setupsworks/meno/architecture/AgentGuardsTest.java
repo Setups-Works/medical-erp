@@ -84,6 +84,7 @@ class AgentGuardsTest {
             Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"),
             Map.entry("notification.service.AlertEvaluationService", "raises notices and remembers which findings were delivered (alert_delivery); no business record changes"),
             Map.entry("notification.service.NotificationCentreService", "personal inbox state (read marks) and system notices, no business data"),
+            Map.entry("crm.service.RefillService", "its only business write, the message settings, is audited by MessageSettingService; sent reminders are kept in crm_message_log"),
             Map.entry("reporting.service.ReportCentreService", "a person's own favourites, recent reports and saved filters, not business data"));
 
     /** Controller base paths without a tenant (public or MENO staff), with why. */
