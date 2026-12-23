@@ -580,6 +580,8 @@ tags:
   name: Distributor pricing
 - description: The prescribing doctors a pharmacy records.
   name: Doctors
+- description: "What the counter bills without stock: checks, injections, delivery."
+  name: Counter services
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
 - description: "Who owes what, grouped."
@@ -3394,6 +3396,7 @@ paths:
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
+          - SERVICE_ITEM
       - in: query
         name: module
         required: false
@@ -3693,6 +3696,7 @@ paths:
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
+          - SERVICE_ITEM
       - in: query
         name: entityId
         required: false
@@ -8907,19 +8911,19 @@ paths:
     get:
       operationId: getCustomerBenefits
       parameters:
-      - name: partyId
-        in: path
+      - in: path
+        name: partyId
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerBenefits"
-          description: Success
-      summary: What the counter may give a customer
+          description: OK
       tags:
       - CRM
   /api/v1/crm/dashboard:
@@ -18336,6 +18340,41 @@ paths:
       summary: "Mark a medicine discontinued, or change the date, reason or replacement"
       tags:
       - Medicines
+  /api/v1/items/{id}/drug-reference:
+    get:
+      description: "US label sections for a pharmacist to read. available=false: no\
+        \ provider is set up or it did not answer. Reference only; it never fills\
+        \ a field or decides a sale."
+      operationId: getItemDrugReference
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugReferencePanel"
+          description: One entry per salt; leaflet is null when the source has none
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugReferencePanel"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugReferencePanel"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: "Drug reference of a medicine, salt by salt (CAT-21)"
+      tags:
+      - Medicines
   /api/v1/items/{id}/history:
     get:
       description: "Only this medicine's entries, with the values that changed. Needs\
@@ -26228,6 +26267,35 @@ paths:
       summary: "Post a counter bill: invoice, payments and stock in one transaction"
       tags:
       - Counter billing
+  /api/v1/pos/conversions:
+    post:
+      description: "Needs sales.bill.convert. The cheapest in stock per line, never\
+        \ above MRP. Medicines that need a prescription are left out unless the business\
+        \ allows it. Changes nothing: send convertedFromItemId on the line to bill\
+        \ the switch."
+      operationId: posConversions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PosConvertRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosConversions"
+          description: One entry per line that can switch
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosConversions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Lower-price medicines with the same salts for the lines of a bill (POS-23)
+      tags:
+      - Counter billing
   /api/v1/pos/customers/{partyId}/last-bill:
     get:
       operationId: posLastBill
@@ -26288,9 +26356,33 @@ paths:
       summary: What a customer last paid for each medicine
       tags:
       - Counter billing
+  /api/v1/pos/doctors:
+    get:
+      description: "Active doctors by name, registration number, clinic or phone;\
+        \ up to 10."
+      operationId: posDoctors
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosDoctors"
+          description: The doctors
+      summary: Doctors for the bill (POS-05)
+      tags:
+      - Counter billing
   /api/v1/pos/items:
     get:
-      description: "By name, brand, generic name, salt, manufacturer, code or barcode."
+      description: "By name, brand, generic name, salt, manufacturer, code or barcode.\
+        \ similar=true: nothing matched as typed, these names look alike."
       operationId: posItems
       parameters:
       - in: query
@@ -26312,7 +26404,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PosItems"
-          description: Up to 10 medicines
+          description: Up to 20 medicines
         "400":
           content:
             application/json:
@@ -26351,7 +26443,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/PosItems"
           description: SALES_POS_ITEM_NOT_FOUND
-      summary: "Medicines with the same salts, strength and form, in stock first"
+      summary: "Medicines with the same salts, strength and form: in stock first,\
+        \ then by early expiry and margin"
       tags:
       - Counter billing
   /api/v1/pos/offline-bills:
@@ -26493,6 +26586,68 @@ paths:
                 $ref: "#/components/schemas/PosQuote"
           description: "SALES_POS_* (batch, stock, discount, tax or MRP rule)"
       summary: Price a bill without saving it
+      tags:
+      - Counter billing
+  /api/v1/pos/repeat-walk-ins:
+    get:
+      operationId: posRepeatWalkIns
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosRepeatWalkIns"
+          description: "Up to 50, most visits first"
+      summary: "Walk-in mobiles with two or more bills, to save as customers (POS-30)"
+      tags:
+      - Counter billing
+  /api/v1/pos/safety:
+    post:
+      description: "Allergies on the customer's record, the same salt twice, and interactions\
+        \ when the drug reference is on. Each key must be sent back in safetyConfirmed\
+        \ to bill."
+      operationId: posSafety
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PosSafetyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Safety"
+          description: The warnings; empty when switched off
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Safety"
+          description: SALES_POS_CUSTOMER_NOT_FOUND
+      summary: Patient safety warnings for the medicines on a bill (CMP-13)
+      tags:
+      - Counter billing
+  /api/v1/pos/unknown-barcode:
+    get:
+      operationId: posUnknownBarcode
+      parameters:
+      - in: query
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "[0-9A-Za-z.\\-]{6,50}"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Found"
+          description: "A switched-off medicine of the business, else matches from\
+            \ the medicine reference"
+      summary: What is known about a barcode the counter can't find (CAT-22)
       tags:
       - Counter billing
   /api/v1/prescriptions:
@@ -36118,6 +36273,96 @@ paths:
       summary: Remove one of your passkeys
       tags:
       - Passkeys
+  /api/v1/service-items:
+    get:
+      description: active=true needs sales.bill.create; all of them needs sales.service.manage.
+      operationId: listServiceItems
+      parameters:
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+          default: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemList"
+          description: The services
+      summary: "The services, by name"
+      tags:
+      - Counter services
+    post:
+      operationId: createServiceItem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceItemRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: Added
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: SALES_SERVICE_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: SALES_SERVICE_NAME_TAKEN
+      summary: Add a service
+      tags:
+      - Counter services
+  /api/v1/service-items/{id}:
+    put:
+      description: Bills already made keep what they were billed with.
+      operationId: updateServiceItem
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceItemUpdate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: Changed
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: SALES_SERVICE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: "SALES_SERVICE_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+      summary: Change a service or switch it off
+      tags:
+      - Counter services
   /api/v1/settings:
     get:
       description: "version covers every setting: send it back in If-Match when saving."
@@ -51545,22 +51790,22 @@ components:
     CustomerBenefits:
       type: object
       properties:
-        planName:
-          type: string
         discountPercent:
           type: string
         freeDelivery:
           type: boolean
         loyaltyEnabled:
           type: boolean
-        points:
-          type: integer
-          format: int64
-        pointValue:
-          type: string
         minRedeemPoints:
           type: integer
           format: int32
+        planName:
+          type: string
+        pointValue:
+          type: string
+        points:
+          type: integer
+          format: int64
     CustomerBounces:
       type: object
       properties:
@@ -54222,6 +54467,54 @@ components:
           type: string
         name:
           type: string
+    DetailCounter:
+      type: object
+      properties:
+        address:
+          type: string
+        age:
+          type: integer
+          format: int32
+        doctorName:
+          type: string
+        gender:
+          type: string
+        mobile:
+          type: string
+        placeOfSupply:
+          type: string
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/DetailService"
+        servicesTotal:
+          type: string
+    DetailService:
+      type: object
+      properties:
+        cgst:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        lineTotal:
+          type: string
+        name:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        sacCode:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
     Details:
       type: object
       properties:
@@ -54879,6 +55172,18 @@ components:
         totalPages:
           type: integer
           format: int32
+    DoctorRef:
+      type: object
+      properties:
+        clinic:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        regNo:
+          type: string
     DoctorRequest:
       type: object
       properties:
@@ -55093,6 +55398,53 @@ components:
         startedAt:
           type: string
           format: date-time
+    DrugLeaflet:
+      type: object
+      properties:
+        boxedWarning:
+          type: string
+        contraindications:
+          type: string
+        dosage:
+          type: string
+        effectiveDate:
+          type: string
+        genericNames:
+          type: array
+          items:
+            type: string
+        indications:
+          type: string
+        interactions:
+          type: string
+        pregnancy:
+          type: string
+        setId:
+          type: string
+        storage:
+          type: string
+        warnings:
+          type: string
+    DrugReferencePanel:
+      type: object
+      properties:
+        available:
+          type: boolean
+        salts:
+          type: array
+          items:
+            $ref: "#/components/schemas/DrugSalt"
+        source:
+          type: string
+    DrugSalt:
+      type: object
+      properties:
+        leaflet:
+          $ref: "#/components/schemas/DrugLeaflet"
+        salt:
+          type: string
+        usName:
+          type: string
     DrugSchedule:
       type: object
       properties:
@@ -56818,6 +57170,20 @@ components:
           minLength: 0
       required:
       - email
+    Found:
+      type: object
+      properties:
+        inactiveItemId:
+          type: string
+          format: uuid
+        inactiveItemName:
+          type: string
+        referenceAvailable:
+          type: boolean
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Suggestion"
     FraudAlert:
       type: object
       properties:
@@ -66505,6 +66871,8 @@ components:
           type: string
         rate:
           type: string
+        suggestedDiscountPct:
+          type: string
     PosBill:
       type: object
       properties:
@@ -66540,6 +66908,9 @@ components:
           type: string
           maxLength: 200
           minLength: 0
+        doctorId:
+          type: string
+          format: uuid
         lines:
           type: array
           items:
@@ -66558,6 +66929,20 @@ components:
         prescriptionId:
           type: string
           format: uuid
+        safetyConfirmed:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+            minLength: 0
+          maxItems: 200
+          minItems: 0
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosServiceRequest"
+          maxItems: 100
+          minItems: 0
         walkIn:
           $ref: "#/components/schemas/PosWalkInRequest"
       required:
@@ -66587,6 +66972,84 @@ components:
           $ref: "#/components/schemas/PosItem"
         qty:
           type: string
+    PosConversion:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        fromItemId:
+          type: string
+          format: uuid
+        fromName:
+          type: string
+        item:
+          $ref: "#/components/schemas/PosItem"
+        line:
+          type: integer
+          format: int32
+        looseQty:
+          type: string
+        marginPct:
+          type: string
+        qty:
+          type: string
+        saving:
+          type: string
+    PosConversions:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosConversion"
+        prescriptionOnly:
+          type: array
+          items:
+            type: string
+        totalSaving:
+          type: string
+    PosConvertLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        looseQty:
+          type: string
+          maxLength: 10
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - batchId
+      - itemId
+    PosConvertRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosConvertLine"
+          maxItems: 100
+          minItems: 0
+      required:
+      - lines
+    PosDoctors:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DoctorRef"
     PosItem:
       type: object
       properties:
@@ -66613,6 +67076,8 @@ components:
           format: uuid
         manufacturerName:
           type: string
+        marginPct:
+          type: string
         name:
           type: string
         packLabel:
@@ -66632,6 +67097,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosItem"
+        similar:
+          type: boolean
     PosLastBill:
       type: object
       properties:
@@ -66686,6 +67153,9 @@ components:
       type: object
       properties:
         batchId:
+          type: string
+          format: uuid
+        convertedFromItemId:
           type: string
           format: uuid
         discountPct:
@@ -66772,6 +67242,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosOption"
+        confirmSafety:
+          type: boolean
+        convert:
+          type: boolean
         fefoOverride:
           type: boolean
         genders:
@@ -66780,7 +67254,11 @@ components:
             $ref: "#/components/schemas/PosOption"
         looseSale:
           type: boolean
+        manageServices:
+          type: boolean
         maxDiscountPct:
+          type: string
+        safetyMode:
           type: string
         tenders:
           type: array
@@ -66809,12 +67287,90 @@ components:
     PosQuote:
       type: object
       properties:
+        interState:
+          type: boolean
         lines:
           type: array
           items:
             $ref: "#/components/schemas/PosLineView"
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosServiceView"
         totals:
           $ref: "#/components/schemas/PosTotals"
+    PosRepeatWalkIn:
+      type: object
+      properties:
+        lastVisit:
+          type: string
+          format: date
+        mobile:
+          type: string
+        name:
+          type: string
+        total:
+          type: string
+        visits:
+          type: integer
+          format: int64
+    PosRepeatWalkIns:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosRepeatWalkIn"
+    PosSafetyRequest:
+      type: object
+      properties:
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 0
+        partyId:
+          type: string
+          format: uuid
+      required:
+      - itemIds
+    PosServiceRequest:
+      type: object
+      properties:
+        qty:
+          type: string
+          maxLength: 14
+          minLength: 0
+        serviceId:
+          type: string
+          format: uuid
+      required:
+      - qty
+      - serviceId
+    PosServiceView:
+      type: object
+      properties:
+        gst:
+          type: string
+        gstRate:
+          type: string
+        name:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        sacCode:
+          type: string
+        serviceId:
+          type: string
+          format: uuid
+        taxable:
+          type: string
+        total:
+          type: string
     PosTotals:
       type: object
       properties:
@@ -66831,6 +67387,8 @@ components:
         itemDiscount:
           type: string
         roundOff:
+          type: string
+        services:
           type: string
         sgst:
           type: string
@@ -68720,6 +69278,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/QuotationPaymentRequest"
+        safetyConfirmed:
+          type: array
+          description: Keys of the safety warnings confirmed for this bill (CMP-13)
+          items:
+            type: string
     QuotationConverted:
       type: object
       properties:
@@ -71876,6 +72439,15 @@ components:
       - enabled
       - threshold
       - windowMinutes
+    Safety:
+      type: object
+      properties:
+        interactionsChecked:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Warning"
     SalesCreditNoteAction:
       type: object
       properties:
@@ -72138,6 +72710,8 @@ components:
           type: string
         compositionScheme:
           type: boolean
+        counter:
+          $ref: "#/components/schemas/DetailCounter"
         createdByName:
           type: string
         customer:
@@ -74199,6 +74773,72 @@ components:
           format: date
         status:
           type: string
+    ServiceItemList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceItemView"
+    ServiceItemRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        gstExempt:
+          type: boolean
+        gstRate:
+          type: string
+          maxLength: 6
+          minLength: 0
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        rate:
+          type: string
+          maxLength: 11
+          minLength: 0
+        sacCode:
+          type: string
+          pattern: "99[0-9]{4}"
+      required:
+      - name
+      - rate
+      - sacCode
+    ServiceItemUpdate:
+      type: object
+      properties:
+        service:
+          $ref: "#/components/schemas/ServiceItemRequest"
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - service
+      - version
+    ServiceItemView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        gstExempt:
+          type: boolean
+        gstRate:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        rate:
+          type: string
+        sacCode:
+          type: string
+        version:
+          type: integer
+          format: int64
     SettingGroup:
       type: object
       properties:
@@ -76920,6 +77560,19 @@ components:
           format: uuid
         name:
           type: string
+    Suggestion:
+      type: object
+      properties:
+        composition:
+          type: string
+        manufacturer:
+          type: string
+        name:
+          type: string
+        packaging:
+          type: string
+        referenceId:
+          type: string
     Summary:
       type: object
       properties:
@@ -79369,6 +80022,28 @@ components:
         defaultOutWarehouseId:
           type: string
           format: uuid
+    Warning:
+      type: object
+      properties:
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+          - ALLERGY
+          - DUPLICATE
+          - INTERACTION
+        medicines:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
     WhatsAppCap:
       type: object
       properties:

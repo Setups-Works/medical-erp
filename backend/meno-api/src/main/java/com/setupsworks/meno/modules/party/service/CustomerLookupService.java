@@ -34,4 +34,14 @@ class CustomerLookupService implements CustomerLookup {
     public boolean isRetail(UUID tenantId, UUID id) {
         return queries.findById(tenantId, id).map(d -> "CUSTOMER".equals(d.row().type())).orElse(false);
     }
+
+    /** The first two digits of a GSTIN are its state; without one, the state on the customer's own record. */
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<TaxPlace> taxPlace(UUID tenantId, UUID id) {
+        return queries.findById(tenantId, id).map(d -> {
+            String gstin = d.row().gstin();
+            return new TaxPlace(gstin, gstin != null && gstin.length() > 2 ? gstin.substring(0, 2) : d.row().stateCode());
+        });
+    }
 }

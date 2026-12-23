@@ -11,6 +11,8 @@ import com.setupsworks.meno.modules.catalog.domain.ItemFieldRules;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService.BarcodeView;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService.ItemBarcodes;
+import com.setupsworks.meno.modules.catalog.service.DrugReferenceService;
+import com.setupsworks.meno.modules.catalog.service.DrugReferenceService.DrugReferencePanel;
 import com.setupsworks.meno.modules.catalog.service.ItemAddService;
 import com.setupsworks.meno.modules.catalog.service.ItemAddService.AddOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemAddService.HsnTax;
@@ -88,10 +90,12 @@ class ItemController {
     private final ItemAddService adds;
     private final ItemProfileService profiles;
     private final BarcodeService barcodes;
+    private final DrugReferenceService drugReference;
 
     ItemController(ItemListService service, ItemEditService edits, ItemHistoryService history,
             ItemMergeService merges, ItemExportService exports, ItemSubstituteService substituteService,
-            ItemAddService adds, ItemProfileService profiles, BarcodeService barcodes) {
+            ItemAddService adds, ItemProfileService profiles, BarcodeService barcodes,
+            DrugReferenceService drugReference) {
         this.service = service;
         this.edits = edits;
         this.history = history;
@@ -101,6 +105,7 @@ class ItemController {
         this.adds = adds;
         this.profiles = profiles;
         this.barcodes = barcodes;
+        this.drugReference = drugReference;
     }
 
     @Operation(summary = "Lists for the Add medicine form: manufacturers, dosage forms, schedules, departments, natures, "
@@ -365,6 +370,17 @@ class ItemController {
     @GetMapping("/{id}/substitutes")
     ItemSubstitutes getItemSubstitutes(@PathVariable UUID id) {
         return substituteService.substitutes(id);
+    }
+
+    @Operation(summary = "Drug reference of a medicine, salt by salt (CAT-21)",
+            description = "US label sections for a pharmacist to read. available=false: no provider is set up or it did "
+                    + "not answer. Reference only; it never fills a field or decides a sale.")
+    @ApiResponse(responseCode = "200", description = "One entry per salt; leaflet is null when the source has none")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @GetMapping("/{id}/drug-reference")
+    DrugReferencePanel getItemDrugReference(@PathVariable UUID id) {
+        return drugReference.panel(id);
     }
 
     @Operation(summary = "Change a medicine (whole set of details)",

@@ -258,7 +258,7 @@ public class QuotationService {
 
     /** Posts a POS bill from the quotation (today's price, tax and stock) with the given payments and closes the quotation. */
     @Transactional
-    public Converted convert(UUID id, List<PosBillService.NewPayment> payments, UUID billKey, String ifMatch) {
+    public Converted convert(UUID id, List<PosBillService.NewPayment> payments, List<String> safetyConfirmed, UUID billKey, String ifMatch) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Header h = find(tenantId, id, true);
@@ -276,7 +276,7 @@ public class QuotationService {
         List<NewLine> lines = store.lines(tenantId, id).stream().map(l -> new NewLine(l.itemId(), orNull(l.qty()), orNull(l.looseQty()), orNull(l.discountPct()))).toList();
         PosBillService.NewBill bill = new PosBillService.NewBill(h.branchId(), h.partyId(), h.partyId() == null ? h.customerName() : null, null, orNull(h.billDiscountPct()),
                 lines.stream().map(l -> new PosBillService.NewLine(l.itemId(), null, l.qty(), l.looseQty(), l.discountPct(), null)).toList(), payments);
-        PosBillService.PosBill posted = pos.post(pos.withEarliestBatches(bill), billKey);
+        PosBillService.PosBill posted = pos.post(pos.withEarliestBatches(bill).withSafetyConfirmed(safetyConfirmed), billKey);
         store.markConverted(tenantId, id, posted.id(), posted.docNo(), TenantContext.userId().orElse(null), clock.instant());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.QUOTATION, id, "Converted quotation " + h.docNo() + " to bill " + posted.docNo()));
         boolean changed = new BigDecimal(posted.grandTotal()).compareTo(h.grandTotal()) != 0;

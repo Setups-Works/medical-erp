@@ -15,6 +15,7 @@ import com.setupsworks.meno.modules.sales.service.RefusedBillRecorder;
 import com.setupsworks.meno.modules.sales.service.PosBillService.NewBill;
 import com.setupsworks.meno.modules.sales.service.PosBillService.NewLine;
 import com.setupsworks.meno.modules.sales.service.PosBillService.NewPayment;
+import com.setupsworks.meno.modules.sales.service.PosBillService.NewService;
 import com.setupsworks.meno.modules.sales.service.PosBillService.PosBill;
 import com.setupsworks.meno.modules.sales.service.PosBillService.PosItems;
 import com.setupsworks.meno.modules.sales.service.PosBillService.PosOptions;
@@ -24,7 +25,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -56,7 +56,7 @@ class PosController {
     }
 
     record PosLineRequest(@NotNull UUID itemId, @NotNull UUID batchId, @Size(max = 14) String qty,
-            @Size(max = 10) String looseQty, @Size(max = 6) String discountPct, @Size(max = 200) String fefoReason) {
+            @Size(max = 10) String looseQty, @Size(max = 6) String discountPct, @Size(max = 200) String fefoReason, UUID convertedFromItemId) {
     }
 
     record PosPaymentRequest(@NotNull @Size(max = 10) String tender, @NotNull @Size(max = 14) String amount,
@@ -67,18 +67,23 @@ class PosController {
             @Size(max = 300) String address, boolean consent) {
     }
 
+    record PosServiceRequest(@NotNull UUID serviceId, @NotNull @Size(max = 14) String qty) {
+    }
+
     record PosBillRequest(UUID branchId, UUID partyId, @Size(max = 200) String customerName, UUID prescriptionId,
-            @Size(max = 6) String billDiscountPct, @NotEmpty @Size(max = 100) List<@Valid PosLineRequest> lines,
-            @Size(max = 10) List<@Valid PosPaymentRequest> payments, @Valid PosWalkInRequest walkIn) {
+            @Size(max = 6) String billDiscountPct, @NotNull @Size(max = 100) List<@Valid PosLineRequest> lines,
+            @Size(max = 10) List<@Valid PosPaymentRequest> payments, @Valid PosWalkInRequest walkIn, UUID doctorId,
+            @Size(max = 100) List<@Valid PosServiceRequest> services, @Size(max = 200) List<@Size(max = 200) String> safetyConfirmed) {
 
         NewBill toBill() {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct,
                     lines.stream().map(l -> new NewLine(l.itemId(), l.batchId(), l.qty(), l.looseQty(),
-                            l.discountPct(), l.fefoReason())).toList(),
+                            l.discountPct(), l.fefoReason(), l.convertedFromItemId())).toList(),
                     payments == null ? List.of()
                             : payments.stream().map(p -> new NewPayment(p.tender(), p.amount(), p.reference()))
                                     .toList(),
-                    walkIn == null ? null : new WalkIn(walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(), walkIn.consent()));
+                    walkIn == null ? null : new WalkIn(walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(), walkIn.consent()),
+                    doctorId, services == null ? List.of() : services.stream().map(s -> new NewService(s.serviceId(), s.qty())).toList(), safetyConfirmed);
         }
     }
 
@@ -90,15 +95,15 @@ class PosController {
     }
 
     @Operation(summary = "Medicines with their sellable batches, first expiry first",
-            description = "By name, brand, generic name, salt, manufacturer, code or barcode.")
-    @ApiResponse(responseCode = "200", description = "Up to 10 medicines")
+            description = "By name, brand, generic name, salt, manufacturer, code or barcode. similar=true: nothing matched as typed, these names look alike.")
+    @ApiResponse(responseCode = "200", description = "Up to 20 medicines")
     @ApiResponse(responseCode = "400", description = "SALES_POS_SEARCH_TOO_SHORT")
     @GetMapping("/items")
     PosItems posItems(@RequestParam @Size(max = 100) String q, @RequestParam(required = false) UUID branchId) {
         return service.search(branchId, q);
     }
 
-    @Operation(summary = "Medicines with the same salts, strength and form, in stock first")
+    @Operation(summary = "Medicines with the same salts, strength and form: in stock first, then by early expiry and margin")
     @ApiResponse(responseCode = "200", description = "Up to 20 medicines")
     @ApiResponse(responseCode = "404", description = "SALES_POS_ITEM_NOT_FOUND")
     @GetMapping("/items/{itemId}/substitutes")

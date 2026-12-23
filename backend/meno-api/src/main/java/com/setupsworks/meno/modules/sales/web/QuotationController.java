@@ -60,7 +60,8 @@ class QuotationController {
     }
 
     @Schema(name = "QuotationConvertRequest")
-    record ConvertRequest(List<PaymentRequest> payments) {
+    record ConvertRequest(List<PaymentRequest> payments,
+            @Schema(description = "Keys of the safety warnings confirmed for this bill (CMP-13)") List<String> safetyConfirmed) {
     }
 
     private final QuotationService service;
@@ -131,6 +132,6 @@ class QuotationController {
     Converted convert(@PathVariable UUID id, @RequestBody ConvertRequest body, @RequestHeader(name = "If-Match", required = false) String ifMatch,
             @RequestHeader(name = "Idempotency-Key", required = false) UUID key) {
         List<PosBillService.NewPayment> payments = body.payments() == null ? List.of() : body.payments().stream().map(p -> new PosBillService.NewPayment(p.tender(), p.amount(), p.reference())).toList();
-        return service.convert(id, payments, key, ifMatch);
+        return service.convert(id, payments, body.safetyConfirmed(), key, ifMatch);
     }
 }

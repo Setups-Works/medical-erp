@@ -28,7 +28,11 @@ class BillingItemQueries implements BillingItems {
              where i.tenant_id = :tenantId and i.is_active
             """;
 
+    /** How alike a typed word and a name must be: one or two wrong letters in a medicine name still pass. */
+    private static final double LEAST_SIMILARITY = 0.45;
+
     private final NamedParameterJdbcTemplate jdbc;
+    private volatile Boolean trigrams;
 
     BillingItemQueries(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -54,6 +58,30 @@ class BillingItemQueries implements BillingItems {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Item> searchSimilar(UUID tenantId, String text, int limit) {
+        if (!trigrams()) {
+            return List.of();
+        }
+        return jdbc.query(SELECT + """
+                  and word_similarity(:q, i.search_text) >= :least
+                 order by word_similarity(:q, lower(i.name)) desc, word_similarity(:q, i.search_text) desc, lower(i.name), i.id
+                 limit :limit""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("q", text.toLowerCase(Locale.ROOT))
+                        .addValue("least", LEAST_SIMILARITY).addValue("limit", limit),
+                BillingItemQueries::item);
+    }
+
+    /** pg_trgm may not be allowed on the server (V202611301000): then there is no fuzzy search, never an error. */
+    private boolean trigrams() {
+        if (trigrams == null) {
+            trigrams = jdbc.queryForObject("select exists (select 1 from pg_extension where extname = 'pg_trgm')",
+                    new MapSqlParameterSource(), Boolean.class);
+        }
+        return trigrams;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Item> find(UUID tenantId, Collection<UUID> itemIds) {
         if (itemIds.isEmpty()) {
             return List.of();
@@ -73,6 +101,16 @@ class BillingItemQueries implements BillingItems {
                  limit :limit""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("item", itemId).addValue("limit", limit).addValue("q", ""),
                 BillingItemQueries::item);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean sameMedicine(UUID tenantId, UUID itemId, UUID otherId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (select 1 from item a join item b on b.tenant_id = a.tenant_id and b.id = :other and b.is_active
+                                  and b.composition_key = a.composition_key and lower(b.dosage_form) = lower(a.dosage_form)
+                                where a.tenant_id = :tenantId and a.id = :item and a.is_active and a.id <> b.id)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("item", itemId).addValue("other", otherId), Boolean.class));
     }
 
     @Override

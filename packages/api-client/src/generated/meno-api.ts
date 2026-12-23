@@ -3720,7 +3720,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What the counter may give a customer */
         get: operations["getCustomerBenefits"];
         put?: never;
         post?: never;
@@ -7614,6 +7613,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/drug-reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drug reference of a medicine, salt by salt (CAT-21)
+         * @description US label sections for a pharmacist to read. available=false: no provider is set up or it did not answer. Reference only; it never fills a field or decides a sale.
+         */
+        get: operations["getItemDrugReference"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{id}/history": {
         parameters: {
             query?: never;
@@ -11371,6 +11390,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lower-price medicines with the same salts for the lines of a bill (POS-23)
+         * @description Needs sales.bill.convert. The cheapest in stock per line, never above MRP. Medicines that need a prescription are left out unless the business allows it. Changes nothing: send convertedFromItemId on the line to bill the switch.
+         */
+        post: operations["posConversions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/customers/{partyId}/last-bill": {
         parameters: {
             query?: never;
@@ -11405,6 +11444,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/doctors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Doctors for the bill (POS-05)
+         * @description Active doctors by name, registration number, clinic or phone; up to 10.
+         */
+        get: operations["posDoctors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/items": {
         parameters: {
             query?: never;
@@ -11414,7 +11473,7 @@ export interface paths {
         };
         /**
          * Medicines with their sellable batches, first expiry first
-         * @description By name, brand, generic name, salt, manufacturer, code or barcode.
+         * @description By name, brand, generic name, salt, manufacturer, code or barcode. similar=true: nothing matched as typed, these names look alike.
          */
         get: operations["posItems"];
         put?: never;
@@ -11432,7 +11491,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Medicines with the same salts, strength and form, in stock first */
+        /** Medicines with the same salts, strength and form: in stock first, then by early expiry and margin */
         get: operations["posSubstitutes"];
         put?: never;
         post?: never;
@@ -11528,6 +11587,60 @@ export interface paths {
         put?: never;
         /** Price a bill without saving it */
         post: operations["posQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/repeat-walk-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Walk-in mobiles with two or more bills, to save as customers (POS-30) */
+        get: operations["posRepeatWalkIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Patient safety warnings for the medicines on a bill (CMP-13)
+         * @description Allergies on the customer's record, the same salt twice, and interactions when the drug reference is on. Each key must be sent back in safetyConfirmed to bill.
+         */
+        post: operations["posSafety"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/unknown-barcode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is known about a barcode the counter can't find (CAT-22) */
+        get: operations["posUnknownBarcode"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15531,6 +15644,47 @@ export interface paths {
          * @description Needs security.passkey.manage.
          */
         delete: operations["removePasskey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/service-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The services, by name
+         * @description active=true needs sales.bill.create; all of them needs sales.service.manage.
+         */
+        get: operations["listServiceItems"];
+        put?: never;
+        /** Add a service */
+        post: operations["createServiceItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/service-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a service or switch it off
+         * @description Bills already made keep what they were billed with.
+         */
+        put: operations["updateServiceItem"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -22091,15 +22245,15 @@ export interface components {
             target?: string;
         };
         CustomerBenefits: {
-            planName?: string;
             discountPercent?: string;
             freeDelivery?: boolean;
             loyaltyEnabled?: boolean;
-            /** Format: int64 */
-            points?: number;
-            pointValue?: string;
             /** Format: int32 */
             minRedeemPoints?: number;
+            planName?: string;
+            pointValue?: string;
+            /** Format: int64 */
+            points?: number;
         };
         CustomerBounces: {
             /** Format: int32 */
@@ -23560,6 +23714,31 @@ export interface components {
             designation?: string;
             name?: string;
         };
+        DetailCounter: {
+            address?: string;
+            /** Format: int32 */
+            age?: number;
+            doctorName?: string;
+            gender?: string;
+            mobile?: string;
+            placeOfSupply?: string;
+            services?: components["schemas"]["DetailService"][];
+            servicesTotal?: string;
+        };
+        DetailService: {
+            cgst?: string;
+            gstRate?: string;
+            igst?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            lineTotal?: string;
+            name?: string;
+            qty?: string;
+            rate?: string;
+            sacCode?: string;
+            sgst?: string;
+            taxable?: string;
+        };
         Details: {
             addressLine1?: string;
             addressLine2?: string;
@@ -23906,6 +24085,13 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        DoctorRef: {
+            clinic?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            regNo?: string;
+        };
         DoctorRequest: {
             active?: boolean;
             city?: string;
@@ -23992,6 +24178,29 @@ export interface components {
             passed?: boolean;
             /** Format: date-time */
             startedAt?: string;
+        };
+        DrugLeaflet: {
+            boxedWarning?: string;
+            contraindications?: string;
+            dosage?: string;
+            effectiveDate?: string;
+            genericNames?: string[];
+            indications?: string;
+            interactions?: string;
+            pregnancy?: string;
+            setId?: string;
+            storage?: string;
+            warnings?: string;
+        };
+        DrugReferencePanel: {
+            available?: boolean;
+            salts?: components["schemas"]["DrugSalt"][];
+            source?: string;
+        };
+        DrugSalt: {
+            leaflet?: components["schemas"]["DrugLeaflet"];
+            salt?: string;
+            usName?: string;
         };
         DrugSchedule: {
             code?: string;
@@ -24852,6 +25061,13 @@ export interface components {
         ForgotPasswordRequest: {
             /** Format: email */
             email: string;
+        };
+        Found: {
+            /** Format: uuid */
+            inactiveItemId?: string;
+            inactiveItemName?: string;
+            referenceAvailable?: boolean;
+            suggestions?: components["schemas"]["Suggestion"][];
         };
         FraudAlert: {
             canWork?: boolean;
@@ -29719,6 +29935,7 @@ export interface components {
             mrp?: string;
             onHandQty?: string;
             rate?: string;
+            suggestedDiscountPct?: string;
         };
         PosBill: {
             changeDue?: string;
@@ -29737,12 +29954,16 @@ export interface components {
             /** Format: uuid */
             branchId?: string;
             customerName?: string;
+            /** Format: uuid */
+            doctorId?: string;
             lines: components["schemas"]["PosLineRequest"][];
             /** Format: uuid */
             partyId?: string;
             payments?: components["schemas"]["PosPaymentRequest"][];
             /** Format: uuid */
             prescriptionId?: string;
+            safetyConfirmed?: string[];
+            services?: components["schemas"]["PosServiceRequest"][];
             walkIn?: components["schemas"]["PosWalkInRequest"];
         };
         PosBundle: {
@@ -29758,6 +29979,41 @@ export interface components {
             item?: components["schemas"]["PosItem"];
             qty?: string;
         };
+        PosConversion: {
+            /** Format: uuid */
+            batchId?: string;
+            /** Format: uuid */
+            fromItemId?: string;
+            fromName?: string;
+            item?: components["schemas"]["PosItem"];
+            /** Format: int32 */
+            line?: number;
+            looseQty?: string;
+            marginPct?: string;
+            qty?: string;
+            saving?: string;
+        };
+        PosConversions: {
+            items?: components["schemas"]["PosConversion"][];
+            prescriptionOnly?: string[];
+            totalSaving?: string;
+        };
+        PosConvertLine: {
+            /** Format: uuid */
+            batchId: string;
+            /** Format: uuid */
+            itemId: string;
+            looseQty?: string;
+            qty?: string;
+        };
+        PosConvertRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            lines: components["schemas"]["PosConvertLine"][];
+        };
+        PosDoctors: {
+            items?: components["schemas"]["DoctorRef"][];
+        };
         PosItem: {
             barcodeMatch?: boolean;
             batches?: components["schemas"]["PosBatch"][];
@@ -29770,6 +30026,7 @@ export interface components {
             /** Format: uuid */
             id?: string;
             manufacturerName?: string;
+            marginPct?: string;
             name?: string;
             packLabel?: string;
             schedule?: string;
@@ -29778,6 +30035,7 @@ export interface components {
         PosItems: {
             bundles?: components["schemas"]["PosBundle"][];
             items?: components["schemas"]["PosItem"][];
+            similar?: boolean;
         };
         PosLastBill: {
             /** Format: date */
@@ -29809,6 +30067,8 @@ export interface components {
         PosLineRequest: {
             /** Format: uuid */
             batchId: string;
+            /** Format: uuid */
+            convertedFromItemId?: string;
             discountPct?: string;
             fefoReason?: string;
             /** Format: uuid */
@@ -29848,10 +30108,14 @@ export interface components {
         };
         PosOptions: {
             branches?: components["schemas"]["PosOption"][];
+            confirmSafety?: boolean;
+            convert?: boolean;
             fefoOverride?: boolean;
             genders?: components["schemas"]["PosOption"][];
             looseSale?: boolean;
+            manageServices?: boolean;
             maxDiscountPct?: string;
+            safetyMode?: string;
             tenders?: components["schemas"]["PosOption"][];
             upiId?: string;
         };
@@ -29861,8 +30125,44 @@ export interface components {
             tender: string;
         };
         PosQuote: {
+            interState?: boolean;
             lines?: components["schemas"]["PosLineView"][];
+            services?: components["schemas"]["PosServiceView"][];
             totals?: components["schemas"]["PosTotals"];
+        };
+        PosRepeatWalkIn: {
+            /** Format: date */
+            lastVisit?: string;
+            mobile?: string;
+            name?: string;
+            total?: string;
+            /** Format: int64 */
+            visits?: number;
+        };
+        PosRepeatWalkIns: {
+            items?: components["schemas"]["PosRepeatWalkIn"][];
+        };
+        PosSafetyRequest: {
+            itemIds: string[];
+            /** Format: uuid */
+            partyId?: string;
+        };
+        PosServiceRequest: {
+            qty: string;
+            /** Format: uuid */
+            serviceId: string;
+        };
+        PosServiceView: {
+            gst?: string;
+            gstRate?: string;
+            name?: string;
+            qty?: string;
+            rate?: string;
+            sacCode?: string;
+            /** Format: uuid */
+            serviceId?: string;
+            taxable?: string;
+            total?: string;
         };
         PosTotals: {
             billDiscount?: string;
@@ -29872,6 +30172,7 @@ export interface components {
             igst?: string;
             itemDiscount?: string;
             roundOff?: string;
+            services?: string;
             sgst?: string;
             subTotal?: string;
             taxable?: string;
@@ -30848,6 +31149,8 @@ export interface components {
         };
         QuotationConvertRequest: {
             payments?: components["schemas"]["QuotationPaymentRequest"][];
+            /** @description Keys of the safety warnings confirmed for this bill (CMP-13) */
+            safetyConfirmed?: string[];
         };
         QuotationConverted: {
             grandTotal?: string;
@@ -32501,6 +32804,10 @@ export interface components {
             /** Format: int32 */
             windowMinutes: number;
         };
+        Safety: {
+            interactionsChecked?: boolean;
+            warnings?: components["schemas"]["Warning"][];
+        };
         SalesCreditNoteAction: {
             available?: boolean;
             /** @enum {string} */
@@ -32644,6 +32951,7 @@ export interface components {
             companyId?: string;
             companyName?: string;
             compositionScheme?: boolean;
+            counter?: components["schemas"]["DetailCounter"];
             createdByName?: string;
             customer?: components["schemas"]["SalesInvoiceDetailCustomer"];
             /** Format: date */
@@ -33757,6 +34065,34 @@ export interface components {
             /** Format: date */
             startDate?: string;
             status?: string;
+        };
+        ServiceItemList: {
+            items?: components["schemas"]["ServiceItemView"][];
+        };
+        ServiceItemRequest: {
+            active?: boolean;
+            gstExempt?: boolean;
+            gstRate?: string;
+            name: string;
+            rate: string;
+            sacCode: string;
+        };
+        ServiceItemUpdate: {
+            service: components["schemas"]["ServiceItemRequest"];
+            /** Format: int64 */
+            version: number;
+        };
+        ServiceItemView: {
+            active?: boolean;
+            gstExempt?: boolean;
+            gstRate?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            rate?: string;
+            sacCode?: string;
+            /** Format: int64 */
+            version?: number;
         };
         SettingGroup: {
             code?: string;
@@ -35221,6 +35557,13 @@ export interface components {
             id?: string;
             name?: string;
         };
+        Suggestion: {
+            composition?: string;
+            manufacturer?: string;
+            name?: string;
+            packaging?: string;
+            referenceId?: string;
+        };
         Summary: {
             /** Format: int64 */
             checked?: number;
@@ -36500,6 +36843,14 @@ export interface components {
             defaultInWarehouseId?: string;
             /** Format: uuid */
             defaultOutWarehouseId?: string;
+        };
+        Warning: {
+            itemIds?: string[];
+            key?: string;
+            /** @enum {string} */
+            kind?: "ALLERGY" | "DUPLICATE" | "INTERACTION";
+            medicines?: string[];
+            message?: string;
         };
         WhatsAppCap: {
             /** Format: int32 */
@@ -39481,7 +39832,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -39530,7 +39881,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -45063,7 +45414,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -54837,6 +55188,46 @@ export interface operations {
             };
         };
     };
+    getItemDrugReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per salt; leaflet is null when the source has none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugReferencePanel"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugReferencePanel"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugReferencePanel"];
+                };
+            };
+        };
+    };
     getItemHistory: {
         parameters: {
             query?: {
@@ -63884,6 +64275,39 @@ export interface operations {
             };
         };
     };
+    posConversions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosConvertRequest"];
+            };
+        };
+        responses: {
+            /** @description One entry per line that can switch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosConversions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosConversions"];
+                };
+            };
+        };
+    };
     posLastBill: {
         parameters: {
             query?: {
@@ -63941,6 +64365,28 @@ export interface operations {
             };
         };
     };
+    posDoctors: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The doctors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosDoctors"];
+                };
+            };
+        };
+    };
     posItems: {
         parameters: {
             query: {
@@ -63953,7 +64399,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Up to 10 medicines */
+            /** @description Up to 20 medicines */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -64161,6 +64607,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PosQuote"];
+                };
+            };
+        };
+    };
+    posRepeatWalkIns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 50, most visits first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosRepeatWalkIns"];
+                };
+            };
+        };
+    };
+    posSafety: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosSafetyRequest"];
+            };
+        };
+        responses: {
+            /** @description The warnings; empty when switched off */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Safety"];
+                };
+            };
+            /** @description SALES_POS_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Safety"];
+                };
+            };
+        };
+    };
+    posUnknownBarcode: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A switched-off medicine of the business, else matches from the medicine reference */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"];
                 };
             };
         };
@@ -72619,6 +73140,114 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listServiceItems: {
+        parameters: {
+            query?: {
+                active?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The services */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceItemList"];
+                };
+            };
+        };
+    };
+    createServiceItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceItemView"];
+                };
+            };
+            /** @description SALES_SERVICE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceItemView"];
+                };
+            };
+            /** @description SALES_SERVICE_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceItemView"];
+                };
+            };
+        };
+    };
+    updateServiceItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceItemView"];
+                };
+            };
+            /** @description SALES_SERVICE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceItemView"];
+                };
+            };
+            /** @description SALES_SERVICE_NAME_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceItemView"];
+                };
             };
         };
     };

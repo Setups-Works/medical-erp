@@ -155,8 +155,12 @@ class OpenFdaAdapter implements DrugLabelReference {
         List<String> manufacturers = strings(f.get("manufacturer_name"));
         return new Label(setId, strings(f.get("brand_name")), strings(f.get("generic_name")),
                 manufacturers.isEmpty() ? null : manufacturers.get(0), strings(f.get("route")),
-                first(r, "purpose"), first(r, "indications_and_usage"), first(r, "warnings"),
-                text(r, "effective_time"), source(), now);
+                first(r, "purpose"), first(r, "indications_and_usage"), firstOf(r, "warnings", "warnings_and_cautions"),
+                text(r, "effective_time"), source(), now,
+                new Leaflet(first(r, "boxed_warning"), first(r, "dosage_and_administration"),
+                        first(r, "contraindications"), first(r, "drug_interactions"),
+                        firstOf(r, "pregnancy", "pregnancy_or_breast_feeding"),
+                        firstOf(r, "storage_and_handling", "how_supplied")));
     }
 
     /** Leaflet sections arrive as arrays of paragraphs; keep the first, cut to a readable length. */
@@ -167,6 +171,11 @@ class OpenFdaAdapter implements DrugLabelReference {
         }
         String s = parts.get(0);
         return s.length() > MAX_TEXT ? s.substring(0, MAX_TEXT) : s;
+    }
+
+    private static String firstOf(JsonNode r, String field, String other) {
+        String s = first(r, field);
+        return s == null ? first(r, other) : s;
     }
 
     /** What is sent to the provider: letters, digits, spaces and a few name characters; no quotes or control chars. */
