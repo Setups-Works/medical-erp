@@ -45,6 +45,7 @@ export const keys = {
   followUps: ["crm", "follow-ups"] as const,
   refills: ["crm", "refills"] as const,
   greetings: ["crm", "greetings"] as const,
+  complianceActivity: (from: string, to: string) => ["compliance", "activity", from, to] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,
