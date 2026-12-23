@@ -146,6 +146,7 @@ export * from "./trade";
 export * from "./marketplace";
 export * from "./portal";
 export * from "./fieldSales";
+export * from "./incomeTax";
 export * from "./gstReturn";
 export * from "./gstExtras";
 export * from "./salesTarget";

@@ -286,7 +286,11 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 - Built 2026-12-23 (researched, decided by the AI): SAC, rate and MENO's GST details are effective-dated data staff enter, with no default, so nothing is invoiced until they do. Place of supply: GSTIN state, else the buyer's state on the invoice (R-54). A re-check of official pages on that day could not load them; confidence is unchanged.
 
 ### R-37 Advance tax — confidence B
-- Advance-tax instalments (non-presumptive taxpayers): 15 % by 15 June, 45 % by 15 September, 75 % by 15 December, 100 % by 15 March; presumptive (44AD) taxpayers pay 100 % by 15 March. Store as reminder schedule configuration; CA to confirm under the Income Tax Act 2025 numbering.
+- **Tax years from 1-4-2026: Income-tax Act 2025.** Section 404: advance tax is payable when the tax for the year, after tax deducted or collected, is Rs 10,000 or more. Section 408(1): 15 % by 15 June, 45 % by 15 September, 75 % by 15 December, 100 % by 15 March. Section 408(2): presumptive taxpayers (section 58) pay 100 % by 15 March. Section 408(3): what is paid up to 31 March counts as advance tax of that year.
+- **Earlier years: Income-tax Act 1961**, sections 208 and 211: the same minimum, dates and shares.
+- Not taken over in MENO: the exemption for resident senior citizens without business income (section 403; a pharmacy has business income) and interest on late payment (sections 424 and 425, formerly 234B and 234C), so MENO shows no interest amount.
+- Sources (23-12-2026): [Section 408](https://www.incometaxindia.gov.in/w/section-408-6), [Section 404](https://www.incometaxindia.gov.in/w/section-404-6) and the [department's FAQ on advance tax](https://www.incometaxindia.gov.in/documents/d/guest/faq-on-advance-tax), seen only through search results because the site refused automated reading; [Taxguru](https://taxguru.in/income-tax/advance-tax-income-tax-act-2025-liability-due-dates-interest.html) (read); [Taxmann](https://www.taxmann.com/post/blog/advance-tax-income-tax-act-2025). They agree, but the primary text was not read, so the confidence stays B.
+- Built 23-12-2026 (researched, decided by the AI) as effective-dated rows in `advance_tax_rule` and `advance_tax_instalment`. MENO never works out the income tax: the owner enters their accountant's estimate.
 
 ## Proposed team decisions (Nitheesh accepts or changes; no outside source can decide these)
 

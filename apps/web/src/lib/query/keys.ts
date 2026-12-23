@@ -458,6 +458,7 @@ export const keys = {
   exportCentre: { all: ["export-centre"] as const, options: ["export-centre", "options"] as const, fields: ["export-centre", "fields"] as const, schedules: ["export-centre", "schedules"] as const, jobs: (filter: Record<string, string | undefined>, page: number) => ["export-centre", "jobs", filter, page] as const },
   stockRequests: { all: ["stock-requests"] as const, options: ["stock-requests", "options"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["stock-requests", "list", filter, page] as const },
   sms: { all: ["sms"] as const },
+  incomeTax: { all: ["income-tax"] as const, one: (pan: string | undefined, taxYear: number | undefined) => ["income-tax", pan, taxYear] as const },
   finalAccounts: { all: ["final-accounts"] as const, one: (from: string, to: string) => ["final-accounts", from, to] as const },
   customerSales: { all: ["customer-sales"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["customer-sales", filter, page] as const },
   manufacturerReport: { all: ["manufacturer-report"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["manufacturer-report", filter, page] as const },
