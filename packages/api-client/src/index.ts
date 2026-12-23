@@ -1175,3 +1175,7 @@ export type ApiKey = S["ApiKey"];
 export type ApiKeyList = S["ApiKeyList"];
 export type ApiKeyScope = S["ApiKeyScope"];
 export type ApiKeySecret = S["ApiKeySecret"];
+export type Webhook = S["Webhook"];
+export type WebhookList = S["WebhookList"];
+export type WebhookSecret = S["WebhookSecret"];
+export type WebhookMessage = S["WebhookMessage"];

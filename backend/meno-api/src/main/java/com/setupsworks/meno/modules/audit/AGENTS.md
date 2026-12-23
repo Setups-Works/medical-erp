@@ -50,7 +50,7 @@ briefly, which is the price of a linear chain. Rows from before the migration ha
   `X-Meno-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "t.body">`. The secret is derived (not stored) from the audit key,
   endpoint id and `secret_version`, shown once on create / rotate. A new stream starts at the chain's end. Backoff 30 s
   doubling to 1 h; off after 25 failures in a row. Addresses: https only and public (no loopback, private, link-local,
-  CGNAT, unique-local), checked when saved and before every delivery, redirects never followed (`StreamUrlGuard`);
+  CGNAT, unique-local), checked when saved and before every delivery, redirects never followed (`common.web.PublicUrlGuard`);
   `meno.audit.stream.allow-insecure` lifts that for local development and tests only.
 - Errors: `AUDIT_STREAM_URL_INVALID` (400), `AUDIT_STREAM_LABEL_TAKEN` (409), `AUDIT_STREAM_NOT_FOUND` (404),
   `AUDIT_STREAM_NOT_CONFIGURED` (503, no key).

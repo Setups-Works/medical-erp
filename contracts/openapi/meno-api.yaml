@@ -126,6 +126,8 @@ tags:
     \ rack it goes on. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT, OVER, UNEXPECTED.\
     \ Quantities are decimal text with 3 decimals."
   name: GRN checks
+- description: Messages MENO sends to another program when something happens.
+  name: Webhooks
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
 - description: Open a staff invitation link and join the business.
@@ -4322,6 +4324,7 @@ paths:
           - SUB_STOCKIST_SALE
           - SUB_STOCKIST_SETTLEMENT
           - API_KEY
+          - WEBHOOK
       - in: query
         name: module
         required: false
@@ -4657,6 +4660,7 @@ paths:
           - SUB_STOCKIST_SALE
           - SUB_STOCKIST_SETTLEMENT
           - API_KEY
+          - WEBHOOK
       - in: query
         name: entityId
         required: false
@@ -50140,6 +50144,239 @@ paths:
       summary: Change a warehouse (whole set of values)
       tags:
       - Warehouses
+  /api/v1/webhooks:
+    get:
+      operationId: listWebhooks
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookList"
+          description: OK
+      summary: "Webhooks, and the things MENO can send"
+      tags:
+      - Webhooks
+    post:
+      description: The signing secret is in this answer only.
+      operationId: createWebhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSecret"
+          description: Added
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSecret"
+          description: "DEVELOPER_WEBHOOK_URL_INVALID, DEVELOPER_EVENT_UNKNOWN"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSecret"
+          description: "DEVELOPER_WEBHOOK_NAME_TAKEN, DEVELOPER_WEBHOOK_LIMIT"
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSecret"
+          description: SECURITY_VAULT_NOT_CONFIGURED
+      summary: Add a webhook
+      tags:
+      - Webhooks
+  /api/v1/webhooks/{id}:
+    delete:
+      operationId: deleteWebhook
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove a webhook and its messages
+      tags:
+      - Webhooks
+    put:
+      operationId: updateWebhook
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Webhook"
+          description: Changed
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Webhook"
+          description: "COMMON_VERSION_CONFLICT, DEVELOPER_WEBHOOK_NAME_TAKEN"
+      summary: "Change a webhook, or switch it off or on"
+      tags:
+      - Webhooks
+  /api/v1/webhooks/{id}/messages:
+    get:
+      operationId: listWebhookMessages
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - WAITING
+          - DELIVERED
+          - FAILED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 10000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookMessagePage"
+          description: OK
+      summary: "What was sent, newest first"
+      tags:
+      - Webhooks
+  /api/v1/webhooks/{id}/messages/{messageId}/again:
+    post:
+      operationId: resendWebhookMessage
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: messageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookMessage"
+          description: On its way
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookMessage"
+          description: DEVELOPER_MESSAGE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookMessage"
+          description: DEVELOPER_WEBHOOK_OFF
+      summary: Send a message once more
+      tags:
+      - Webhooks
+  /api/v1/webhooks/{id}/renew:
+    post:
+      operationId: renewWebhookSecret
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSecret"
+          description: OK
+      summary: Make a new signing secret; the old one stops at once
+      tags:
+      - Webhooks
+  /api/v1/webhooks/{id}/test:
+    post:
+      operationId: testWebhook
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookMessage"
+          description: On its way
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookMessage"
+          description: DEVELOPER_WEBHOOK_OFF
+      summary: Send a test message
+      tags:
+      - Webhooks
   /api/v1/whatsapp-connection:
     get:
       operationId: getWhatsAppConnection
@@ -91898,6 +92135,158 @@ components:
         defaultOutWarehouseId:
           type: string
           format: uuid
+    Webhook:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        enabled:
+          type: boolean
+        events:
+          type: array
+          items:
+            type: string
+        failed:
+          type: integer
+          format: int64
+        id:
+          type: string
+          format: uuid
+        lastDeliveredAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        secretHint:
+          type: string
+        stoppedReason:
+          type: string
+        url:
+          type: string
+        version:
+          type: integer
+          format: int64
+        waiting:
+          type: integer
+          format: int64
+    WebhookEventType:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        label:
+          type: string
+        path:
+          type: string
+    WebhookList:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookEventType"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Webhook"
+        keepDays:
+          type: integer
+          format: int32
+        maxEndpoints:
+          type: integer
+          format: int32
+        ready:
+          type: boolean
+        tries:
+          type: integer
+          format: int32
+    WebhookMessage:
+      type: object
+      properties:
+        answerStatus:
+          type: integer
+          format: int32
+        attempts:
+          type: integer
+          format: int32
+        event:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lastAttemptAt:
+          type: string
+          format: date-time
+        nextAttemptAt:
+          type: string
+          format: date-time
+        occurredAt:
+          type: string
+          format: date-time
+        problem:
+          type: string
+        recordId:
+          type: string
+          format: uuid
+        status:
+          type: string
+    WebhookMessagePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookMessage"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    WebhookRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        events:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+            minLength: 0
+          maxItems: 50
+          minItems: 0
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        url:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - events
+      - name
+      - url
+    WebhookSecret:
+      type: object
+      properties:
+        secret:
+          type: string
+        webhook:
+          $ref: "#/components/schemas/Webhook"
     WhatsAppCap:
       type: object
       properties:

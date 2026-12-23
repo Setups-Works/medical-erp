@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -17,3 +17,23 @@ export const useCreateApiKey = () => useWrite((body: ApiKeyBody) => api.post("/a
 export const useChangeApiKey = () => useWrite(({ id, version, body }: { id: string; version: number; body: ApiKeyBody }) => api.put("/api/v1/api-keys/{id}", { params: { id }, body, ifMatch: version }));
 export const useRenewApiKey = () => useWrite((id: string) => api.post("/api/v1/api-keys/{id}/renew", { params: { id } }));
 export const useRevokeApiKey = () => useWrite((id: string) => api.post("/api/v1/api-keys/{id}/revoke", { params: { id } }));
+
+export type WebhookBody = { name: string; url: string; events: string[]; enabled: boolean };
+export type MessageStatus = "WAITING" | "DELIVERED" | "FAILED";
+/** Messages go out within seconds, so the list is read again this often while some are waiting. */
+const WAITING_REFRESH_MS = 5_000;
+
+export const useWebhooks = (enabled: boolean) => useQuery({ queryKey: keys.developer.webhooks, queryFn: () => api.get("/api/v1/webhooks"), enabled });
+export const useWebhookMessages = (id: string, status: MessageStatus | "", page: number) =>
+  useQuery({
+    queryKey: keys.developer.webhookMessages(id, status, page),
+    queryFn: () => api.get("/api/v1/webhooks/{id}/messages", { params: { id }, query: { status: status || undefined, page, size: 10 } }),
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) => (q.state.data?.items?.some((m) => m.status === "WAITING") ? WAITING_REFRESH_MS : false),
+  });
+export const useCreateWebhook = () => useWrite((body: WebhookBody) => api.post("/api/v1/webhooks", { body }));
+export const useChangeWebhook = () => useWrite(({ id, version, body }: { id: string; version: number; body: WebhookBody }) => api.put("/api/v1/webhooks/{id}", { params: { id }, body, ifMatch: version }));
+export const useRenewWebhook = () => useWrite((id: string) => api.post("/api/v1/webhooks/{id}/renew", { params: { id } }));
+export const useDeleteWebhook = () => useWrite((id: string) => api.delete("/api/v1/webhooks/{id}", { params: { id } }));
+export const useTestWebhook = () => useWrite((id: string) => api.post("/api/v1/webhooks/{id}/test", { params: { id } }));
+export const useResendMessage = () => useWrite(({ id, messageId }: { id: string; messageId: string }) => api.post("/api/v1/webhooks/{id}/messages/{messageId}/again", { params: { id, messageId } }));
