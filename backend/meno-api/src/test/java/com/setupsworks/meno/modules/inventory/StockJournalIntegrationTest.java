@@ -173,9 +173,9 @@ class StockJournalIntegrationTest {
 
     /** The owner sets the series up through the real endpoint (PLT-05), like a pharmacy would. */
     private String series(SignedUp owner, UUID branch, UUID fy, String prefix, String docType) throws Exception {
-        String res = call(post("/api/v1/number-series").contentType(JSON).content(
+        String res = mvc.perform(post("/api/v1/number-series").header("Authorization", owner.bearer()).contentType(JSON).content(
                 "{\"branchId\":\"%s\",\"docType\":\"%s\",\"fyId\":\"%s\",\"prefix\":\"%s\",\"padding\":4}"
-                        .formatted(branch, docType, fy, prefix)), owner)
+                        .formatted(branch, docType, fy, prefix)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(res, "$.id");
     }
