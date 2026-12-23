@@ -3736,6 +3736,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plans and members */
+        get: operations["getMemberships"];
+        put?: never;
+        /** Add a member */
+        post: operations["addMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/memberships/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create or change a plan */
+        post: operations["saveMembershipPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/memberships/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a membership */
+        post: operations["cancelMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/segments": {
         parameters: {
             query?: never;
@@ -26973,6 +27025,60 @@ export interface components {
             items?: components["schemas"]["MeasurementJson"][];
             source?: string;
         };
+        Membership: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partyId?: string;
+            customer?: string;
+            planName?: string;
+            fee?: string;
+            /** Format: date */
+            startsOn?: string;
+            /** Format: date */
+            endsOn?: string;
+            status?: string;
+        };
+        MembershipBook: {
+            plans?: components["schemas"]["MembershipPlan"][];
+            members?: components["schemas"]["Membership"][];
+        };
+        MembershipPlan: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            fee?: string;
+            /** Format: int32 */
+            validityDays?: number;
+            discountPercent?: string;
+            freeDelivery?: boolean;
+            active?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        MembershipPlanRequest: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            fee?: string;
+            /** Format: int32 */
+            validityDays?: number;
+            discountPercent?: string;
+            freeDelivery?: boolean;
+            active?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        MembershipRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partyId?: string;
+            /** Format: uuid */
+            planId?: string;
+            /** Format: date */
+            startsOn?: string;
+        };
         MergeResult: {
             item?: components["schemas"]["ItemDetail"];
             /** Format: uuid */
@@ -44322,6 +44428,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoyaltyProgram"];
+                };
+            };
+        };
+    };
+    getMemberships: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipBook"];
+                };
+            };
+        };
+    };
+    addMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipBook"];
+                };
+            };
+        };
+    };
+    saveMembershipPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipBook"];
+                };
+            };
+        };
+    };
+    cancelMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipBook"];
                 };
             };
         };

@@ -105,6 +105,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"CRM & Engagement","label":"Stock Requests","route":"/crm/stock-requests","edition":"R","features":["CRM-11"],"permission":"crm.stockrequest.view","live":true},
   {"group":"CRM & Engagement","label":"Reminders","route":"/crm/reminders","edition":"B","features":["PTY-09","ACC-09"],"live":false},
   {"group":"CRM & Engagement","label":"Loyalty","route":"/crm/loyalty","edition":"R","features":["PTY-08"],"permission":"crm.loyalty.view","live":true},
+  {"group":"CRM & Engagement","label":"Memberships","route":"/crm/memberships","edition":"R","features":["CRM-08"],"permission":"crm.membership.view","live":true},
   {"group":"CRM & Engagement","label":"Segments","route":"/crm/segments","edition":"B","features":["CRM-10"],"permission":"crm.segment.view","live":true},
   {"group":"CRM & Engagement","label":"Complaints","route":"/crm/complaints","edition":"B","features":["CRM-02"],"live":false},
   {"group":"CRM & Engagement","label":"Notifications","route":"/notifications","edition":"B","features":["NTF-01","NTF-05","ENG-01"],"permission":"all","live":true},
