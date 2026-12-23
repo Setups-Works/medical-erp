@@ -7257,6 +7257,54 @@ paths:
       summary: Choices for the profile form
       tags:
       - Company profile
+  /api/v1/compliance/audit:
+    get:
+      operationId: getComplianceActivity
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceActivityList"
+          description: Success
+      summary: Compliance activity
+      tags:
+      - Compliance
+  /api/v1/compliance/audit/pack:
+    get:
+      operationId: downloadInspectionPack
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceActivityList"
+          description: Success
+      summary: Inspection pack ZIP
+      tags:
+      - Compliance
   /api/v1/compliance/banned-drugs:
     get:
       description: "Newest notice first. Filters (all optional): q (2+ characters\
@@ -50635,6 +50683,27 @@ components:
           type: string
         label:
           type: string
+    ComplianceActivity:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        user:
+          type: string
+        action:
+          type: string
+        record:
+          type: string
+        summary:
+          type: string
+    ComplianceActivityList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComplianceActivity"
     Composition:
       type: object
       properties:

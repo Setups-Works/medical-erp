@@ -3099,6 +3099,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compliance/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compliance activity */
+        get: operations["getComplianceActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/audit/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspection pack ZIP */
+        get: operations["downloadInspectionPack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compliance/banned-drugs": {
         parameters: {
             query?: never;
@@ -21720,6 +21754,17 @@ export interface components {
         ComplaintType: {
             code?: string;
             label?: string;
+        };
+        ComplianceActivity: {
+            /** Format: date-time */
+            at?: string;
+            user?: string;
+            action?: string;
+            record?: string;
+            summary?: string;
+        };
+        ComplianceActivityList: {
+            items?: components["schemas"]["ComplianceActivity"][];
         };
         Composition: {
             active?: boolean;
@@ -43711,6 +43756,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyProfileOptions"];
+                };
+            };
+        };
+    };
+    getComplianceActivity: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplianceActivityList"];
+                };
+            };
+        };
+    };
+    downloadInspectionPack: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplianceActivityList"];
                 };
             };
         };
