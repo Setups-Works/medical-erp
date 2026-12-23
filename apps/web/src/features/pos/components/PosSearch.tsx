@@ -35,10 +35,14 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
   const [text, setText] = useState("");
   const [index, setIndex] = useState(0);
   const [scanned, setScanned] = useState("");
+  /** Enter was pressed before the answer for the typed name arrived: pick when it does. */
+  const [waitingEnter, setWaitingEnter] = useState(false);
   const debounced = useDebouncedValue(text, 120);
   const q = scanned || (text.trim() ? debounced : "");
   const results = usePosItems(branchId, q);
   const searching = q.trim().length >= 2;
+  // What is listed may still answer the previous name: nothing may be billed from it.
+  const stale = searching && (results.isPlaceholderData || (!scanned && debounced !== text));
   const items = searching ? (results.data?.items ?? []) : [];
   const kits = searching ? (results.data?.bundles ?? []) : [];
   const choices: Choice[] = [...kits.map((kit) => ({ kind: "kit" as const, kit })), ...items.map((item) => ({ kind: "item" as const, item }))];
@@ -52,10 +56,11 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
     setText("");
     setScanned("");
     setIndex(-1);
+    setWaitingEnter(false);
   };
   const sellable = (c: Choice) => (c.kind === "kit" ? Boolean(c.kit.sellable) : (c.item.batches ?? []).length > 0);
   const pick = (c: Choice | undefined) => {
-    if (!c) return;
+    if (!c || stale) return;
     if (!sellable(c)) {
       if (c.kind === "item") {
         reset();
@@ -76,6 +81,13 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
     else if (choices.length === 0 || similar) queueMicrotask(() => { reset(); onUnknownBarcode(scanned); });
   }
 
+  if (waitingEnter && !stale && results.data && !results.isFetching) {
+    queueMicrotask(() => {
+      setWaitingEnter(false);
+      pick(choices[active]);
+    });
+  }
+
   const open = searching && (results.isError || results.data !== undefined);
   return (
     <div className="relative border-b border-line px-4 py-2.5 sm:px-5">
@@ -92,12 +104,13 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
             setText(e.currentTarget.value);
             setScanned("");
             setIndex(-1);
+            setWaitingEnter(false);
           }}
           onScan={(code) => {
             setText("");
             setScanned(code);
           }}
-          onSubmitText={() => pick(choices[active])}
+          onSubmitText={() => (stale || (searching && results.isFetching && !results.data) ? setWaitingEnter(true) : pick(choices[active]))}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               if (e.altKey) return;
@@ -106,7 +119,7 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
               if (choices.length > 0) setIndex(active < 0 ? (by === 1 ? 0 : choices.length - 1) : (active + by + choices.length) % choices.length);
               else if (!e.currentTarget.value) onIntoLines(by);
             } else if (e.key === "F1") {
-              const at = choices[active];
+              const at = stale ? undefined : choices[active];
               if (at?.kind !== "item") return;
               e.preventDefault();
               onInfo(at.item);
@@ -136,7 +149,7 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
                       type="button"
                       tabIndex={-1}
                       aria-current={i === active}
-                      disabled={c.kind === "kit" && !sellable(c)}
+                      disabled={stale || (c.kind === "kit" && !sellable(c))}
                       ref={(el) => { if (i === active && index >= 0) el?.scrollIntoView({ block: "nearest" }); }}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => pick(c)}
