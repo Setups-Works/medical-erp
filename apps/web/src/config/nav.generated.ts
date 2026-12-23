@@ -180,7 +180,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Help & Support","route":"/help","edition":"B","features":["ADM-11","ADM-17"],"permission":"tenancy.support.use","live":true},
   {"group":"Administration","label":"Data Retention","route":"/admin/retention","edition":"B","features":["ADM-09","CMP-07"],"permission":"compliance.retention.view","live":true},
   {"group":"Administration","label":"Billing & Invoices","route":"/admin/billing","edition":"B","features":["ADM-10"],"permission":"subscription.billing.view","live":true},
-  {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"live":false},
+  {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"permission":"notification.whatsapp.manage","live":true},
   {"group":"Administration","label":"SMS Integration","route":"/admin/integrations/sms","edition":"B","features":["NTF-04"],"permission":"notification.sms.view","live":true},
   {"group":"Administration","label":"Subscriptions","route":"/admin/subscription","edition":"B","features":["PLT-14"],"permission":"subscription.plan.view","live":true},
   {"group":"Administration","label":"License","route":"/admin/license","edition":"B","features":["LIC-09"],"permission":"subscription.license.view","live":true},
