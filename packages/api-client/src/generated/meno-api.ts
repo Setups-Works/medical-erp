@@ -306,6 +306,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/commission-vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vouchers and payees */
+        get: operations["getCommissionVouchers"];
+        put?: never;
+        /** Post a commission voucher */
+        post: operations["postCommissionVoucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/commission-vouchers/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a commission voucher */
+        post: operations["cancelCommissionVoucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/day-book": {
         parameters: {
             query?: never;
@@ -20799,6 +20834,56 @@ export interface components {
             taxable?: string;
             total?: string;
         };
+        CommissionCancelRequest: {
+            reason?: string;
+        };
+        CommissionPayee: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            percent?: string;
+        };
+        CommissionVoucher: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            number?: number;
+            payeeType?: string;
+            payeeName?: string;
+            /** Format: date */
+            date?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            baseAmount?: string;
+            percent?: string;
+            commission?: string;
+            tdsPercent?: string;
+            tdsAmount?: string;
+            payable?: string;
+            status?: string;
+        };
+        CommissionVoucherRequest: {
+            /** Format: uuid */
+            id?: string;
+            payeeType?: string;
+            /** Format: uuid */
+            salesmanId?: string;
+            agentName?: string;
+            /** Format: date */
+            date?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            baseAmount?: string;
+            percent?: string;
+        };
+        CommissionVouchers: {
+            items?: components["schemas"]["CommissionVoucher"][];
+            payees?: components["schemas"]["CommissionPayee"][];
+        };
         CompanyDiscount: {
             active?: boolean;
             discountPct?: string;
@@ -36196,6 +36281,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Chart"];
+                };
+            };
+        };
+    };
+    getCommissionVouchers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionVouchers"];
+                };
+            };
+        };
+    };
+    postCommissionVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommissionVoucherRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionVoucher"];
+                };
+            };
+        };
+    };
+    cancelCommissionVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommissionCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionVoucher"];
                 };
             };
         };

@@ -991,3 +991,5 @@ export type SandboxStatus = S["SandboxStatus"];
 export type KeyInventory = S["KeyInventory"];
 export type AnalyticsReport = S["AnalyticsReport"];
 export type LicenseHistory = S["LicenseHistory"];
+export type CommissionVoucher = S["CommissionVoucher"];
+export type CommissionVouchers = S["CommissionVouchers"];
