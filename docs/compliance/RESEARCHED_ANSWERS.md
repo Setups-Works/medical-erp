@@ -339,6 +339,7 @@ Each proposal follows common practice seen in the five products and MENO's own r
 
 ### R-49 Distributor marketplace — proposed
 - Post-pilot (P7), only after MKT-03 ERP-to-ERP ordering works with real distributors; needs commercial agreements, not just software.
+- Built 2026-12-23 (decided by the AI; a product decision, no tax or drug-law rule is involved and no outside source was needed): distributors on MENO are live; the others are compared by the price list they send or the agreed rate contract, which needs no partner agreement. The best offer is the lowest cost per pack received, free packs included, after offers known to be short of stock. A price list counts for `meno.purchase.offers.valid-days` (7) unless it states a date. ⚠ stays: a live connector to a distributor's own system needs that distributor's agreement and API.
 
 ### R-50 GST rate change roll-over — proposed (CA to confirm)
 - Tax follows the **time of supply**: invoices dated on or after the effective date use the new rate, whatever the purchase rate was. Drafts and open orders are re-priced on that date; stock bought at the old rate keeps its cost; MRP re-stickering prompts are shown where the label MRP changes. This matches how the September 2025 change was applied.

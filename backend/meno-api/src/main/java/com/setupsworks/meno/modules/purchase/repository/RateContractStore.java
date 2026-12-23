@@ -67,6 +67,18 @@ public class RateContractStore {
                         .addValue("items", itemIds).addValue("on", Date.valueOf(on)), ROW);
     }
 
+    /** The contracts of these medicines that cover {@code on}, with every active supplier. */
+    public List<Contract> validForItems(UUID tenantId, Collection<UUID> itemIds, LocalDate on) {
+        if (itemIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(SELECT + """
+                \s and c.item_id in (:items) and c.valid_from <= :on and (c.valid_to is null or c.valid_to >= :on)
+                 and exists (select 1 from party p where p.tenant_id = c.tenant_id and p.id = c.party_id and p.is_active)
+                 order by c.valid_from desc, c.id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("items", itemIds).addValue("on", Date.valueOf(on)), ROW);
+    }
+
     /** Takes a per-supplier-and-medicine lock so two saves cannot both pass the overlap check. */
     public void lockPair(UUID tenantId, UUID supplierId, UUID itemId) {
         jdbc.queryForList("select pg_advisory_xact_lock(hashtextextended(:key, 0))",

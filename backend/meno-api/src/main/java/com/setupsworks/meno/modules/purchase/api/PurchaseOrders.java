@@ -2,6 +2,7 @@ package com.setupsworks.meno.modules.purchase.api;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -18,6 +19,9 @@ public interface PurchaseOrders {
     }
 
     Ref create(UUID supplierId, UUID branchId, LocalDate expectedDate, String notes, List<Line> lines, UUID key);
+
+    /** The order an earlier {@link #create} with this key made. */
+    Optional<Ref> placed(UUID key);
 
     Ref get(UUID orderId);
 

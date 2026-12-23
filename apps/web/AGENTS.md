@@ -509,3 +509,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 ## Sub-stockists (WHS-18)
 
 `features/subStockists` renders `/wholesale/sub-stockists`: list, then one sub-stockist's tabs (stock held, their sales, sent, claims, settlements). Claims are raised on `/wholesale/claims`; supplies are wholesale bills. Permissions `sales.substockist.view` / `.manage`.
+
+## Distributor marketplace (`/purchase/marketplace`, PUR-18)
+`features/trade/components/Marketplace*`. The basket is priced by `POST /marketplace/compare` on every change and can be placed only when the prices shown are for exactly that basket. The Idempotency-Key lives in `MarketplaceCompare`: every edit resets it, a partial failure keeps it so a retry can't order twice. Price list files are read in the browser with `purchase/importUtils` and `pdfTable`. Mock flags (`meno.mock.trade`): `changed`, `fail`.

@@ -42,6 +42,7 @@ Rules:
 | Purchase | Purchase Inbox | /purchase/inbox | B | PUR-21 |  |  | `purchase.inbox.manage` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
 | Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
+| Purchase | Distributor Marketplace | /purchase/marketplace | B | PUR-18 |  |  | `purchase.order.manage` |
 | Purchase | Price Analysis | /purchase/price-analysis | B | PUR-09, PUR-15 |  |  | `purchase.supplierprice.view` |
 | Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` | `inventory.stock.view` |
 | Inventory | Stock Movements | /inventory/movements | B | INV-02, RPT-04 |  |  | `inventory.stock.view` |
