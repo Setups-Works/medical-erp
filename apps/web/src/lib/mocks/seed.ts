@@ -278,6 +278,7 @@ ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "reporting.branch.v
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "notification.email.manage", "notification.email.view"];
 // customer groups and opening balances (PTY-12, PTY-10, V202612101300).
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "party.group.manage", "party.group.view"];
+ROLE_PERMISSIONS.AUDITOR = [...(ROLE_PERMISSIONS.AUDITOR ?? []), "reporting.cashflow.view"];
 ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "party.group.view", "party.opening.manage"];
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "party.opening.manage", "accounting.opening.view", "accounting.opening.manage", "accounting.books.view", "accounting.ledger.manage", "party.interest.manage", "party.rolelink.manage", "accounting.adjustment.view", "accounting.adjustment.manage"];
 ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "accounting.opening.view", "accounting.opening.manage", "accounting.books.view", "accounting.ledger.manage"];

@@ -112,7 +112,10 @@ Rules:
 | Finance | Fixed Assets | /finance/assets | B | ACX-04 |  |  |  |
 | Finance | Loans | /finance/loans | B | ACX-05 |  |  |  |
 | Finance | Bank Reconciliation | /finance/bank-reconciliation | B | ACC-07 |  |  |  |
-| Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  |  |
+| Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  | `accounting.books.view` |
+| Finance | Profit & Loss | /finance/profit-and-loss | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
+| Finance | Balance Sheet | /finance/balance-sheet | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
+| Finance | Cash Flow | /finance/cash-flow | B | ACX-12 |  |  | `reporting.cashflow.view` |
 | CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, SEC-17 |  |  | `compliance.prescription.view` |
 | CRM & Engagement | CRM Dashboard | /crm | B | CRM-03 |  |  | `crm.dashboard.view` |
 | CRM & Engagement | Customer History | /crm/customers | B | CRM-01 |  |  | `party.customer.view` |
