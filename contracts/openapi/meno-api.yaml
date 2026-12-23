@@ -47333,6 +47333,216 @@ paths:
       summary: "Change a template's category, status or refusal reason"
       tags:
       - WhatsApp usage
+  /api/v1/wholesale-planning/routes:
+    get:
+      operationId: listRoutePlans
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutePlan"
+          description: Success
+      summary: Routes
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/routes/{id}/days:
+    put:
+      operationId: setRouteDays
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RouteDaysRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutePlan"
+          description: Success
+      summary: Visit days
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/routes/{id}/retailers/{customerId}:
+    put:
+      operationId: addRouteRetailer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutePlan"
+          description: Success
+      summary: Add retailer
+      tags:
+      - Wholesale planning
+    delete:
+      operationId: removeRouteRetailer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutePlan"
+          description: Success
+      summary: Remove retailer
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/scheme-claims:
+    get:
+      operationId: getSchemeClaims
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeClaimPage"
+          description: Success
+      summary: Claims
+      tags:
+      - Wholesale planning
+    post:
+      operationId: addSchemeClaim
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemeClaimRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeClaimPage"
+          description: Success
+      summary: Record claim
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/scheme-claims/{id}/settle:
+    post:
+      operationId: settleSchemeClaim
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemeSettleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeClaimPage"
+          description: Success
+      summary: Settle claim
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/trips:
+    get:
+      operationId: getDeliveryPlan
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryPlan"
+          description: Success
+      summary: Plan
+      tags:
+      - Wholesale planning
+    post:
+      operationId: addDeliveryTrip
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTripRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryPlan"
+          description: Success
+      summary: Plan trip
+      tags:
+      - Wholesale planning
+  /api/v1/wholesale-planning/trips/{id}/cancel:
+    post:
+      operationId: cancelDeliveryTrip
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryPlan"
+          description: Success
+      summary: Cancel trip
+      tags:
+      - Wholesale planning
   /api/v1/wholesale/invoices/options:
     get:
       operationId: wholesaleInvoiceOptions
@@ -56849,6 +57059,17 @@ components:
       - branchId
       - customerName
       - phone
+    DeliveryPlan:
+      type: object
+      properties:
+        trips:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryTrip"
+        waiting:
+          type: array
+          items:
+            $ref: "#/components/schemas/TripChallan"
     DeliveryRider:
       type: object
       properties:
@@ -56908,6 +57129,51 @@ components:
           minLength: 1
       required:
       - status
+    DeliveryTrip:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        routeName:
+          type: string
+        vehicleNo:
+          type: string
+        driver:
+          type: string
+        status:
+          type: string
+        challans:
+          type: array
+          items:
+            $ref: "#/components/schemas/TripChallan"
+        pickList:
+          type: array
+          items:
+            $ref: "#/components/schemas/TripPickLine"
+    DeliveryTripRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        routeId:
+          type: string
+          format: uuid
+        vehicleNo:
+          type: string
+        driver:
+          type: string
+        challanIds:
+          type: array
+          items:
+            type: string
     DepreciationYear:
       type: object
       properties:
@@ -75989,6 +76255,37 @@ components:
           type: string
         label:
           type: string
+    RouteDaysRequest:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            type: integer
+    RoutePlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        days:
+          type: array
+          items:
+            type: integer
+        retailers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RouteRetailer"
+    RouteRetailer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     RowError:
       type: object
       properties:
@@ -78197,6 +78494,64 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScheduleXReceipt"
+    SchemeClaim:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        claimed:
+          type: string
+        received:
+          type: string
+        difference:
+          type: string
+        reference:
+          type: string
+        status:
+          type: string
+    SchemeClaimPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        given:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchemeGiven"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchemeClaim"
+    SchemeClaimRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        claimed:
+          type: string
     SchemeEvaluateLine:
       type: object
       properties:
@@ -78269,6 +78624,18 @@ components:
           type: string
         spend:
           type: string
+    SchemeGiven:
+      type: object
+      properties:
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        freeQty:
+          type: string
+        value:
+          type: string
     SchemeLineResult:
       type: object
       properties:
@@ -78286,6 +78653,13 @@ components:
         schemeName:
           type: string
         schemePct:
+          type: string
+    SchemeSettleRequest:
+      type: object
+      properties:
+        received:
+          type: string
+        reference:
           type: string
     SchemeValueResult:
       type: object
@@ -84333,6 +84707,23 @@ components:
         kind:
           type: string
         name:
+          type: string
+    TripChallan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        customerName:
+          type: string
+    TripPickLine:
+      type: object
+      properties:
+        itemName:
+          type: string
+        qty:
           type: string
     TrustAnswer:
       type: object
