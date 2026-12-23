@@ -21581,6 +21581,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Webhooks, and the things MENO can send */
+        get: operations["listWebhooks"];
+        put?: never;
+        /**
+         * Add a webhook
+         * @description The signing secret is in this answer only.
+         */
+        post: operations["createWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a webhook, or switch it off or on */
+        put: operations["updateWebhook"];
+        post?: never;
+        /** Remove a webhook and its messages */
+        delete: operations["deleteWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What was sent, newest first */
+        get: operations["listWebhookMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/{id}/messages/{messageId}/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a message once more */
+        post: operations["resendWebhookMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/{id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a new signing secret; the old one stops at once */
+        post: operations["renewWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test message */
+        post: operations["testWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/whatsapp-connection": {
         parameters: {
             query?: never;
@@ -43019,6 +43126,84 @@ export interface components {
             /** Format: uuid */
             defaultOutWarehouseId?: string;
         };
+        Webhook: {
+            /** Format: date-time */
+            createdAt?: string;
+            enabled?: boolean;
+            events?: string[];
+            /** Format: int64 */
+            failed?: number;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            lastDeliveredAt?: string;
+            name?: string;
+            secretHint?: string;
+            stoppedReason?: string;
+            url?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            waiting?: number;
+        };
+        WebhookEventType: {
+            code?: string;
+            description?: string;
+            label?: string;
+            path?: string;
+        };
+        WebhookList: {
+            canManage?: boolean;
+            events?: components["schemas"]["WebhookEventType"][];
+            items?: components["schemas"]["Webhook"][];
+            /** Format: int32 */
+            keepDays?: number;
+            /** Format: int32 */
+            maxEndpoints?: number;
+            ready?: boolean;
+            /** Format: int32 */
+            tries?: number;
+        };
+        WebhookMessage: {
+            /** Format: int32 */
+            answerStatus?: number;
+            /** Format: int32 */
+            attempts?: number;
+            event?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            lastAttemptAt?: string;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            problem?: string;
+            /** Format: uuid */
+            recordId?: string;
+            status?: string;
+        };
+        WebhookMessagePage: {
+            items?: components["schemas"]["WebhookMessage"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        WebhookRequest: {
+            enabled?: boolean;
+            events: string[];
+            name: string;
+            url: string;
+        };
+        WebhookSecret: {
+            secret?: string;
+            webhook?: components["schemas"]["Webhook"];
+        };
         WhatsAppCap: {
             /** Format: int32 */
             alertPercent?: number;
@@ -46941,7 +47126,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -46990,7 +47175,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -92591,6 +92776,254 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Warehouse"];
+                };
+            };
+        };
+    };
+    listWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookList"];
+                };
+            };
+        };
+    };
+    createWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            /** @description DEVELOPER_WEBHOOK_URL_INVALID, DEVELOPER_EVENT_UNKNOWN */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            /** @description DEVELOPER_WEBHOOK_NAME_TAKEN, DEVELOPER_WEBHOOK_LIMIT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            /** @description SECURITY_VAULT_NOT_CONFIGURED */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+        };
+    };
+    updateWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, DEVELOPER_WEBHOOK_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+        };
+    };
+    deleteWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listWebhookMessages: {
+        parameters: {
+            query?: {
+                status?: "WAITING" | "DELIVERED" | "FAILED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookMessagePage"];
+                };
+            };
+        };
+    };
+    resendWebhookMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description On its way */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookMessage"];
+                };
+            };
+            /** @description DEVELOPER_MESSAGE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookMessage"];
+                };
+            };
+            /** @description DEVELOPER_WEBHOOK_OFF */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookMessage"];
+                };
+            };
+        };
+    };
+    renewWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+        };
+    };
+    testWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description On its way */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookMessage"];
+                };
+            };
+            /** @description DEVELOPER_WEBHOOK_OFF */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookMessage"];
                 };
             };
         };

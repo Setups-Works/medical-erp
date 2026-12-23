@@ -1,4 +1,4 @@
-/** The scopes seeded by V202612302600, for the mocks (ADM-12). */
+/** The scopes seeded by V202612302600, and V202612302700, for the mocks (ADM-12). */
 export const API_SCOPES = [
   {
     "code": "items.read",
@@ -325,6 +325,18 @@ export const API_SCOPES = [
         "path": "/api/v1/purchase-invoices/*",
         "summary": "One purchase bill"
       }
+    ]
+  },
+  {
+    "code": "payments.read",
+    "label": "Read customer payments",
+    "description": "Receipts and the bills they pay.",
+    "permissions": ["payment.customer.view"],
+    "writes": false,
+    "personalData": true,
+    "endpoints": [
+      { "method": "GET", "path": "/api/v1/customer-receipts", "summary": "List customer receipts" },
+      { "method": "GET", "path": "/api/v1/customer-receipts/*", "summary": "One receipt" }
     ]
   }
 ];

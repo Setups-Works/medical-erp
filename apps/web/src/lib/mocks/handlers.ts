@@ -8325,6 +8325,80 @@ const apiKeyHandlers = [
     return HttpResponse.json(key);
   })),
 ];
+// ---- webhooks (/admin/webhooks, ADM-12). A test or a resend is "received" the next time the list is read.
+type WhMessage = { id: string; event: string; recordId?: string; status: string; attempts: number; occurredAt: string; lastAttemptAt?: string; answerStatus?: number; problem?: string };
+type WhHook = { id: string; name: string; url: string; events: string[]; enabled: boolean; stoppedReason?: string; secretHint: string; createdAt: string; version: number; messages: WhMessage[] };
+let whHooks: WhHook[] = [];
+const WH_EVENTS = [
+  { code: "bill.posted", label: "A sales bill was saved", description: "Counter bills and back-office invoices.", path: "/api/v1/sales/invoices/{id}" },
+  { code: "order.confirmed", label: "A sales order was confirmed", description: "The stock is now reserved for it.", path: "/api/v1/sales-orders/{id}" },
+  { code: "order.cancelled", label: "A sales order was cancelled", description: "It will not be supplied.", path: "/api/v1/sales-orders/{id}" },
+  { code: "purchase.posted", label: "A purchase bill was posted", description: "The goods are now in stock.", path: "/api/v1/purchase-invoices/{id}" },
+  { code: "purchase.reversed", label: "A purchase bill was reversed", description: "Its goods left the stock again.", path: "/api/v1/purchase-invoices/{id}" },
+  { code: "payment.received", label: "A customer paid", description: "A receipt was recorded.", path: "/api/v1/customer-receipts/{id}" },
+  { code: "payment.reversed", label: "A customer payment was reversed", description: "The receipt no longer counts.", path: "/api/v1/customer-receipts/{id}" },
+];
+const whView = ({ messages, ...h }: WhHook) => ({ ...h, lastDeliveredAt: messages.find((m) => m.status === "DELIVERED")?.lastAttemptAt, waiting: messages.filter((m) => m.status === "WAITING").length, failed: messages.filter((m) => m.status === "FAILED").length });
+const whMissing = () => problem(404, "DEVELOPER_WEBHOOK_NOT_FOUND", "Webhook not found.");
+const whManage = (user: { id: string }, id: unknown) => (permissionsOf(user as Parameters<typeof permissionsOf>[0]).includes("developer.webhook.manage") ? (whHooks.find((h) => h.id === id) ?? whMissing()) : denied());
+const webhookHandlers = [
+  http.get(`${API}/webhooks`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("developer.webhook.view")) return denied();
+    return HttpResponse.json({ items: whHooks.map(whView), events: WH_EVENTS, canManage: permissionsOf(user).includes("developer.webhook.manage"), ready: true, maxEndpoints: 10, tries: 7, keepDays: 30 });
+  })),
+  http.post(`${API}/webhooks`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("developer.webhook.manage")) return denied();
+    const b = (await request.json()) as { name: string; url: string; events: string[] };
+    if (!b.url.startsWith("https://")) return problem(400, "DEVELOPER_WEBHOOK_URL_INVALID", "Use an https address.");
+    if (whHooks.some((h) => h.name.toLowerCase() === b.name.toLowerCase())) return problem(409, "DEVELOPER_WEBHOOK_NAME_TAKEN", "You already have a webhook with that name.");
+    const now = new Date().toISOString();
+    const hook: WhHook = { ...b, id: crypto.randomUUID(), enabled: true, secretHint: "mock", createdAt: now, version: 0, messages: [{ id: crypto.randomUUID(), event: b.events[0] ?? "bill.posted", recordId: crypto.randomUUID(), status: "FAILED", attempts: 7, occurredAt: now, lastAttemptAt: now, answerStatus: 500, problem: "The program answered 500." }] };
+    whHooks = [...whHooks, hook];
+    return HttpResponse.json({ webhook: whView(hook), secret: "whsec_example-only-mock" }, { status: 201 });
+  })),
+  http.put(`${API}/webhooks/:id`, withAuth(async ({ user, params, request }) => {
+    const hook = whManage(user, params.id);
+    if (hook instanceof Response) return hook;
+    Object.assign(hook, { stoppedReason: undefined }, await request.json(), { version: hook.version + 1 });
+    return HttpResponse.json(whView(hook));
+  })),
+  http.post(`${API}/webhooks/:id/renew`, withAuth(({ user, params }) => {
+    const hook = whManage(user, params.id);
+    return hook instanceof Response ? hook : HttpResponse.json({ webhook: whView(hook), secret: "whsec_example-only-renewed" });
+  })),
+  http.delete(`${API}/webhooks/:id`, withAuth(({ user, params }) => {
+    const hook = whManage(user, params.id);
+    if (hook instanceof Response) return hook;
+    whHooks = whHooks.filter((h) => h !== hook);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.post(`${API}/webhooks/:id/test`, withAuth(({ user, params }) => {
+    const hook = whManage(user, params.id);
+    if (hook instanceof Response) return hook;
+    const message: WhMessage = { id: crypto.randomUUID(), event: "webhook.test", status: "WAITING", attempts: 0, occurredAt: new Date().toISOString() };
+    hook.messages.unshift(message);
+    return HttpResponse.json(message);
+  })),
+  http.get(`${API}/webhooks/:id/messages`, withAuth(({ user, params, request }) => {
+    if (!permissionsOf(user).includes("developer.webhook.view")) return denied();
+    const hook = whHooks.find((h) => h.id === params.id);
+    if (!hook) return whMissing();
+    const query = new URL(request.url).searchParams;
+    const page = Number(query.get("page") ?? 0);
+    const size = Number(query.get("size") ?? 25);
+    const rows = hook.messages.filter((m) => !query.get("status") || m.status === query.get("status")).map((m) => ({ ...m }));
+    hook.messages.filter((m) => m.status === "WAITING").forEach((m) => Object.assign(m, { status: "DELIVERED", attempts: 1, lastAttemptAt: new Date().toISOString(), answerStatus: 200 }));
+    return HttpResponse.json({ items: rows.slice(page * size, (page + 1) * size), page, size, totalItems: rows.length, totalPages: Math.ceil(rows.length / size) });
+  })),
+  http.post(`${API}/webhooks/:id/messages/:messageId/again`, withAuth(({ user, params }) => {
+    const hook = whManage(user, params.id);
+    if (hook instanceof Response) return hook;
+    const message = hook.messages.find((m) => m.id === params.messageId);
+    if (!message) return problem(404, "DEVELOPER_MESSAGE_NOT_FOUND", "This message is no longer kept.");
+    Object.assign(message, { status: "WAITING", attempts: 0, problem: undefined });
+    return HttpResponse.json(message);
+  })),
+];
 const shortcutHandlers = [
   http.get(`${API}/me/shortcuts`, withAuth(({ user }) => HttpResponse.json({ items: [...shortcutsOf(user.id)].map(([shortcutId, keys]) => ({ shortcutId, keys })).sort((a, b) => a.shortcutId.localeCompare(b.shortcutId)) }))),
   http.put(
@@ -17676,6 +17750,7 @@ export const builtHandlers = [
   ...salesPerformanceHandlers,
   ...trainingHandlers,
   ...apiKeyHandlers,
+  ...webhookHandlers,
   ...intelligenceHandlers,
   ...manufacturerReportHandlers,
   ...staffPerformanceHandlers,

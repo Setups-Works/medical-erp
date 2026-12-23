@@ -547,6 +547,7 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## API keys (ADM-12)
 `/admin/api-keys` is `features/developer`: `ApiKeysScreen` (table), `ApiKeyForm` (new and change), `ApiKeySheet` (use, example calls, renew, revoke) and `SecretNotice` (a secret, shown once; never keep it in the query cache or storage).
+`/admin/webhooks` is in the same folder: `WebhooksScreen`, `WebhookForm`, `WebhookSheet` (test, new secret, remove) and `WebhookMessages` (what was sent; read again every 5 s while something waits).
 
 ## Staff training (ADM-13)
 `/help/training` is `features/training`: `MyLessons` (cards, progress, `CertificateCard`), `LessonSheet` (steps, quiz, marks from the server) and `StaffProgress` (`identity.user.view`). `CertificatePrint` prints through `PrintOnly` and stays in English. Lesson text comes from the API and is not in the phrase book.

@@ -33,7 +33,7 @@ Base-plan names are kept as **sub-domains** inside fewer, larger modules so begi
 | `assistant` | ai_setting, ai_conversation, ai_message, ai_usage_daily, ai_document(+chunk, pgvector) | — (new, P7) | `/api/v1/assistant/*`, `AssistantTool` registry (AI_ASSISTANT.md) | — | tenancy, identity, audit, subscription, integrations, files, and the `api` packages of sales, inventory, pricing, catalog, reporting (read-only) | 7 |
 | `trade` | trade_connection, trade_item_map, trade_order(+line), portal_access, portal_session | — (new, MKT-03) | — | — | audit, catalog, identity, party, payment, purchase, sales, tenancy | 6 |
 | `fieldsales` | salesman_login, field_visit (routes and the salesman master belong to sales) | — (new, MOB-02) | — | — | audit, catalog, identity, party, sales, tenancy | 6 |
-| `developer` | api_client, api_client_usage, api_scope, api_scope_endpoint | — (new, ADM-12, ADR-0026) | — | — | audit | 7 |
+| `developer` | api_client, api_client_usage, api_scope, api_scope_endpoint, webhook_event_type, webhook_endpoint, webhook_delivery | — (new, ADM-12, ADR-0026) | — | SalePosted, SalesOrderAnswered, PurchasePosted, PurchaseReversed, CustomerReceiptRecorded, CustomerReceiptReversed | audit, sales, purchase, payment | 7 |
 
 ## Rules
 

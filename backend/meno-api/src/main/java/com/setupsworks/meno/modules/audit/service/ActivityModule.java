@@ -17,7 +17,7 @@ public enum ActivityModule {
     PEOPLE("People and access", EnumSet.of(AuditEntity.USER, AuditEntity.ROLE, AuditEntity.PERMISSION,
             AuditEntity.INVITATION)),
     SETUP("Business set-up", EnumSet.of(AuditEntity.BUSINESS, AuditEntity.COMPANY, AuditEntity.LICENCE,
-            AuditEntity.BRANCH, AuditEntity.BOOKS, AuditEntity.SETTINGS, AuditEntity.API_KEY, AuditEntity.ONBOARDING, AuditEntity.SUPPORT_TICKET,
+            AuditEntity.BRANCH, AuditEntity.BOOKS, AuditEntity.SETTINGS, AuditEntity.API_KEY, AuditEntity.WEBHOOK, AuditEntity.ONBOARDING, AuditEntity.SUPPORT_TICKET,
             AuditEntity.NUMBER_SERIES, AuditEntity.PRACTICE_SESSION, AuditEntity.CALL_REQUEST, AuditEntity.SUPPORT_ACCESS_GRANT,
             AuditEntity.ALERT_RULE, AuditEntity.PERIOD_LOCK, AuditEntity.EMAIL_SETTING, AuditEntity.SMS_SETTING, AuditEntity.SMS_TEMPLATE, AuditEntity.BANK_ACCOUNT, AuditEntity.LICENSE, AuditEntity.SUBSCRIPTION)),
     TAX("Tax and units", EnumSet.of(AuditEntity.UNIT, AuditEntity.UNIT_CONVERSION, AuditEntity.TAX_RATE, AuditEntity.HSN_TAX,

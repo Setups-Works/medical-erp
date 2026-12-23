@@ -1,18 +1,18 @@
-package com.setupsworks.meno.modules.audit.domain;
+package com.setupsworks.meno.common.web;
 
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
 
 /**
- * Where the audit stream may post (ADM-18). A business supplies the address, so it must not be able to point the server
+ * Where MENO may post on behalf of a business: the audit stream (ADM-18) and webhooks (ADM-12). A business supplies the address, so it must not be able to point the server
  * at its own network: https only, and every address the host resolves to must be public (no loopback, private,
  * link-local, carrier-grade NAT, unique-local or multicast). Checked when saved and again before each delivery, since
  * DNS can change. {@code allowInsecure} (local development and tests only) lifts both rules.
  */
-public final class StreamUrlGuard {
+public final class PublicUrlGuard {
 
-    private StreamUrlGuard() {
+    private PublicUrlGuard() {
     }
 
     /** @return null when the address is fine, otherwise a sentence for the person who typed it */
@@ -21,11 +21,11 @@ public final class StreamUrlGuard {
         try {
             uri = URI.create(url.trim());
         } catch (IllegalArgumentException e) {
-            return "Enter a full web address, like https://siem.example.com/hooks/meno.";
+            return "Enter a full web address, like https://tools.example.com/hooks/meno.";
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
         if (uri.getHost() == null || !(scheme.equals("https") || scheme.equals("http"))) {
-            return "Enter a full web address, like https://siem.example.com/hooks/meno.";
+            return "Enter a full web address, like https://tools.example.com/hooks/meno.";
         }
         if (uri.getUserInfo() != null) {
             return "Leave the user name and password out of the address.";
