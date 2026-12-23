@@ -15585,6 +15585,7 @@ export const builtHandlers = [
     mockMemberships.plans.push({ ...((await request.json()) as Record<string, unknown>), version: 0 });
     return HttpResponse.json(mockMemberships);
   }),
+  http.get(`${API}/crm/dashboard`, () => HttpResponse.json({ days: 90, activeCustomers: 12, refillsDue: 3, pointsEarned: 240, pointsRedeemed: 50, members: 2 })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

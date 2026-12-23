@@ -8854,6 +8854,26 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/crm/dashboard:
+    get:
+      operationId: getCrmDashboard
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrmDashboard"
+          description: Success
+      summary: CRM dashboard figures
+      tags:
+      - CRM
   /api/v1/crm/loyalty-entries:
     get:
       operationId: listLoyaltyEntries
@@ -50830,6 +50850,27 @@ components:
           minLength: 3
       required:
       - reason
+    CrmDashboard:
+      type: object
+      properties:
+        days:
+          type: integer
+          format: int32
+        activeCustomers:
+          type: integer
+          format: int64
+        refillsDue:
+          type: integer
+          format: int64
+        pointsEarned:
+          type: integer
+          format: int64
+        pointsRedeemed:
+          type: integer
+          format: int64
+        members:
+          type: integer
+          format: int64
     CustomFieldDef:
       type: object
       properties:
