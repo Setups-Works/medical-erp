@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
@@ -8,7 +7,7 @@ import { signUpThroughForm } from "./fixtures";
  * PerformanceBudgetIntegrationTest). Page first load is the navigation timing of the first screen; the POS keystroke is the time from a key press to the next painted frame in the POS search box.
  * A broken budget fails the test and so the build. The runner here is faster than the 4 GB counter PC the budgets are set for, so these catch regressions, not absolute numbers.
  */
-const budgets = (JSON.parse(readFileSync(resolve(__dirname, "../../../../contracts/performance/budgets.json"), "utf8")) as { budgets: { code: string; thresholdMs: number }[] }).budgets;
+const budgets = (JSON.parse(readFileSync(new URL("../../../../contracts/performance/budgets.json", import.meta.url), "utf8")) as { budgets: { code: string; thresholdMs: number }[] }).budgets;
 const budget = (code: string) => budgets.find((b) => b.code === code)?.thresholdMs ?? Number.NaN;
 
 test.describe("performance budgets", () => {

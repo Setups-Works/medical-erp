@@ -7,29 +7,48 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.UUID;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
+import com.setupsworks.meno.modules.notification.api.EmailSender;
+import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
+import com.setupsworks.meno.support.TestcontainersConfiguration;
 
-import com.setupsworks.meno.support.AbstractAuthIntegrationTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** CRM-02: complaints belong to one business (cross-tenant). */
-class ComplaintIntegrationTest extends AbstractAuthIntegrationTest {
+@Testcontainers(disabledWithoutDocker = true)
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "meno.security.jwt.allow-ephemeral-key=true",
+        "meno.auth.refresh-cookie-secure=false",
+        "meno.signup.terms-version=items-terms"
+})
+@AutoConfigureMockMvc
+class ComplaintIntegrationTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @MockitoBean
+    EmailSender emailSender;
 
     @Test
     void complaintsBelongToOneBusiness() throws Exception {
-        String a = bearer();
-        String b = bearer();
-        mvc.perform(post("/api/v1/crm/complaints").header("Authorization", "Bearer " + a)
+        SignedUp a = CrossTenantSupport.signUp(mvc, "complaint1", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "complaint2", "items-terms");
+        mvc.perform(post("/api/v1/crm/complaints").header("Authorization", a.bearer())
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"id":"%s","typeCode":"DAMAGED","complainant":"Ravi","details":"Broken strip","status":"OPEN",
                          "version":-1}""".formatted(UUID.randomUUID())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].number").value(1));
-        mvc.perform(get("/api/v1/crm/complaints").header("Authorization", "Bearer " + b))
+        mvc.perform(get("/api/v1/crm/complaints").header("Authorization", b.bearer()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
-    }
-
-    private String bearer() throws Exception {
-        var owner = register("crm." + UUID.randomUUID() + "@example.com", PASSWORD, "CRM-02 Medicals");
-        return body(login(owner.email(), PASSWORD).andReturn()).get("accessToken").asString();
     }
 }
