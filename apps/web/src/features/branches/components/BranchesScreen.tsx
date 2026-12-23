@@ -10,6 +10,7 @@ import { problemMessage } from "@/lib/problem";
 import { BRANCH_PAGE_SIZE, useBranchOptions, useBranches } from "../queries";
 import { BranchForm } from "./BranchForm";
 import { BranchLicencesForm } from "./BranchLicencesForm";
+import { StorePageForm } from "./StorePageForm";
 
 const ANY = "ANY";
 
@@ -34,11 +35,13 @@ export function BranchesScreen() {
   }, [wantsNew, canManage]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [licencesId, setLicencesId] = useState<string | null>(null);
+  const [storeId, setStoreId] = useState<string | null>(null);
   const options = useBranchOptions(canView);
   const branches = useBranches(firm === ANY ? undefined : firm, page, canView);
   const list = branches.data?.items ?? [];
   const editing = list.find((b) => b.id === editingId);
   const licencing = list.find((b) => b.id === licencesId);
+  const storing = list.find((b) => b.id === storeId);
   const firms = options.data?.firms ?? [];
 
   useEffect(() => setPage(0), [firm]);
@@ -88,6 +91,9 @@ export function BranchesScreen() {
       <FormSheet open={licencing !== undefined && !!options.data} title="Branch licences" onClose={() => setLicencesId(null)}>
         {options.data && licencing && <BranchLicencesForm branch={licencing} options={options.data} onDone={() => setLicencesId(null)} />}
       </FormSheet>
+      <FormSheet open={storing !== undefined} title="Store page" onClose={() => setStoreId(null)}>
+        {storing && <StorePageForm branch={storing} onDone={() => setStoreId(null)} />}
+      </FormSheet>
 
       {branches.isError || options.isError ? (
         <Callout
@@ -108,7 +114,7 @@ export function BranchesScreen() {
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="branch-list">
           {list.map((b) => (
             <li key={b.id} className="px-4 py-3" data-testid="branch-row">
-              <BranchRow branch={b} canManage={canManage} onEdit={() => setEditingId(b.id ?? null)} onLicences={() => setLicencesId(b.id ?? null)} />
+              <BranchRow branch={b} canManage={canManage} onEdit={() => setEditingId(b.id ?? null)} onLicences={() => setLicencesId(b.id ?? null)} onStorePage={() => setStoreId(b.id ?? null)} />
             </li>
           ))}
         </ul>
@@ -118,7 +124,7 @@ export function BranchesScreen() {
   );
 }
 
-function BranchRow({ branch, canManage, onEdit, onLicences }: { branch: BranchSettingsView; canManage: boolean; onEdit: () => void; onLicences: () => void }) {
+function BranchRow({ branch, canManage, onEdit, onLicences, onStorePage }: { branch: BranchSettingsView; canManage: boolean; onEdit: () => void; onLicences: () => void; onStorePage: () => void }) {
   const licences = branch.licences ?? [];
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
@@ -137,6 +143,9 @@ function BranchRow({ branch, canManage, onEdit, onLicences }: { branch: BranchSe
       </span>
       {canManage && (
         <span className="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={onStorePage} aria-label={`Store page of ${branch.name}`}>
+            Store page
+          </Button>
           <Button variant="ghost" size="sm" onClick={onLicences} aria-label={`Licences of ${branch.name}`}>
             Licences
           </Button>
