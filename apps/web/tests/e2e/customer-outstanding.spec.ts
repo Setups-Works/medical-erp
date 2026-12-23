@@ -21,7 +21,7 @@ test.describe("customer outstanding", () => {
     await page.getByTestId("customer-outstanding-link").click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Outstanding for Example Medicals" })).toBeVisible();
-    await expect(page.getByTestId("outstanding-receipts-banner")).toContainText("Receipts from customers are not recorded yet");
+    await expect(page.getByTestId("outstanding-receipts-banner")).toContainText("money paid when the bill was made");
     const figures = page.getByTestId("outstanding-figures");
     await expect(figures).toContainText("₹3,750.00"); // invoiced
     await expect(figures).toContainText("₹300.00"); // credit notes

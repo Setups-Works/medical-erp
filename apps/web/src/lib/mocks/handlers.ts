@@ -3,6 +3,7 @@
  * real API). `proposedHandlers` serve endpoints that only exist in contracts/openapi/proposed/auth.yaml (none right
  * now). Mode "missing" uses only the proposed ones.
  */
+import { fixTargets, publicStatus, publishedCredits } from "./platformSecurity";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@meno/validation";
@@ -33,8 +34,12 @@ import {
   TERMS_VERSION,
 } from "./seed";
 import { platformHandlers } from "./platform";
+import { platformPrivilegedHandlers } from "./platformPrivileged";
+import { platformReliabilityHandlers } from "./platformReliability";
 import { platformCustomerHandlers } from "./platformCustomers";
+import { platformOnboardingHandlers } from "./platformOnboarding";
 import { platformPlanHandlers } from "./platformPlans";
+import { platformLicenseHandlers } from "./platformLicenses";
 import { platformReleaseHandlers } from "./platformReleases";
 import { platformSecurityHandlers } from "./platformSecurity";
 
@@ -61,6 +66,10 @@ const mockSupplierBank: Record<string, { id?: string; holderName: string; ifsc: 
 const mockBankOthers: Record<string, { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; upiId?: string; primary: boolean; updatedAt: string; version: number }[]> = {};
 const bankView = (k: string) => ({ account: mockSupplierBank[k] ? { ...mockSupplierBank[k], id: mockSupplierBank[k]!.id ?? "main", primary: true } : null, others: mockBankOthers[k] ?? [], pending: mockBankPending[k], approvalRequired: true, maxAccounts: 3 });
 
+const mockSessions = [
+  { id: "0192f3a4-5000-7000-8000-000000000001", device: "This browser", ip: "127.0.0.1", signedInAt: "2026-12-20T09:00:00Z", lastUsedAt: "2026-12-22T09:00:00Z", current: true },
+  { id: "0192f3a4-5000-7000-8000-000000000002", device: "Old counter PC", ip: "127.0.0.1", signedInAt: "2026-12-01T09:00:00Z", lastUsedAt: "2026-12-10T09:00:00Z", current: false },
+];
 const API = "*/api/v1";
 
 function problem(status: number, code: string, detail: string, extra: Record<string, unknown> = {}) {
@@ -673,9 +682,502 @@ const permissionsOf = (u: MockUser) => {
   const noHeld = mockSwitch("meno.mock.heldbills", "noaccess");
   const heldViewOnly = mockSwitch("meno.mock.heldbills", "viewonly");
   const noLicense = mockSwitch("meno.mock.license", "noaccess"); // e2e: a person who isn't the owner
-  return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHelp && p.startsWith("tenancy.help.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
+  const noHealth = mockSwitch("meno.mock.health", "noaccess"); // e2e: a person with no tenant health permission
+  return all.filter((p) => !(noHealth && p === "tenancy.health.view") && !(noPractice && p.startsWith("tenancy.practice.")) && !(noHelp && p.startsWith("tenancy.help.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
 };
 const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
+// ---- chain indents (PUR-20): an in-memory outlet / head-office flow with the same rules as the API.
+type MockIndentLine = { id: string; lineNo: number; itemId: string; itemName: string; qty: string; fulfilment?: string; qtyFulfilled?: string; declinedReason?: string; purchaseOrder?: { id: string; docNo: string; status: string }; stockTransfer?: { id: string; docNo: string; status: string } };
+type MockIndent = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; neededBy?: string; source: string; status: string; notes?: string; cancelReason?: string; version: number; lines: MockIndentLine[] };
+const INDENT_BRANCHES = [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN", headOffice: true }, { id: "00000000-0000-4000-8000-0000000000c2", name: "Outlet A", code: "OUTA", headOffice: false }];
+const INDENT_ITEMS = [{ id: "00000000-0000-4000-8000-0000000000d1", name: "Paracetamol 500", onHand: "40" }, { id: "00000000-0000-4000-8000-0000000000d2", name: "Cetirizine 10", onHand: "0" }];
+const mockIndents: MockIndent[] = [];
+let indentSeq = 0;
+const indentSummary = (i: MockIndent) => ({ id: i.id, branchId: i.branchId, branchName: i.branchName, docNo: i.docNo, docDate: i.docDate, neededBy: i.neededBy, source: i.source, status: i.status, lines: i.lines.length, handledLines: i.lines.filter((l) => l.fulfilment).length });
+const indentRefresh = (i: MockIndent) => {
+  const handled = i.lines.filter((l) => l.fulfilment).length;
+  if (i.status === "SUBMITTED" || i.status === "PARTIAL") i.status = handled === 0 ? "SUBMITTED" : handled < i.lines.length ? "PARTIAL" : i.lines.some((l) => l.fulfilment === "PURCHASE" || l.fulfilment === "TRANSFER") ? "FULFILLED" : "CLOSED";
+  i.version += 1;
+};
+const indentBody = (i: MockIndent) => ({ ...i, lines: i.lines });
+const indentHandlers = [
+  http.get(`${API}/indents/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("purchase.indent.view")) return denied();
+    const c = p.includes("purchase.indent.consolidate");
+    return HttpResponse.json({ branches: INDENT_BRANCHES, warehouses: c ? INDENT_BRANCHES : [], canManage: p.includes("purchase.indent.manage"), canConsolidate: c, maxLines: 200, notesMaxLength: 300, statuses: ["DRAFT", "SUBMITTED", "PARTIAL", "FULFILLED", "CLOSED", "CANCELLED"] });
+  })),
+  http.get(`${API}/indents/outlet-status`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("purchase.indent.view")) return denied();
+    const by = new Map<string, { branchId: string; branchName: string; byStatus: Record<string, number>; total: number }>();
+    for (const i of mockIndents) {
+      const o = by.get(i.branchId) ?? { branchId: i.branchId, branchName: i.branchName, byStatus: {}, total: 0 };
+      o.byStatus[i.status] = (o.byStatus[i.status] ?? 0) + 1;
+      o.total += 1;
+      by.set(i.branchId, o);
+    }
+    return HttpResponse.json([...by.values()]);
+  })),
+  http.get(`${API}/indents/suggestions`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    return HttpResponse.json({ branchId: INDENT_BRANCHES[1]!.id, cutShort: false, items: [{ itemId: INDENT_ITEMS[0]!.id, itemName: INDENT_ITEMS[0]!.name, onHand: "4", minQty: "10", maxQty: "50", alreadyAsked: "0", qty: "46" }] });
+  })),
+  http.get(`${API}/indents/consolidation`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.consolidate")) return denied();
+    const warehouse = new URL(request.url).searchParams.get("warehouseBranchId");
+    const open = mockIndents.filter((i) => i.status === "SUBMITTED" || i.status === "PARTIAL");
+    const items = INDENT_ITEMS.map((it) => {
+      const outlets = open.flatMap((i) => i.lines.filter((l) => !l.fulfilment && l.itemId === it.id).map((l) => ({ lineId: l.id, indentId: i.id, indentNo: i.docNo, branchId: i.branchId, branchName: i.branchName, neededBy: i.neededBy, qty: l.qty })));
+      return { itemId: it.id, itemName: it.name, totalQty: String(outlets.reduce((n, o) => n + Number(o.qty), 0)), onHand: warehouse ? it.onHand : undefined, outlets };
+    }).filter((i) => i.outlets.length > 0);
+    return HttpResponse.json({ warehouseBranchId: warehouse ?? undefined, items });
+  })),
+  http.get(`${API}/indents`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    const rows = (mockSwitch("meno.mock.indents", "empty") ? [] : mockIndents).filter((i) => (!status || i.status === status) && (!q || i.docNo.toLowerCase().includes(q))).slice().reverse();
+    return HttpResponse.json({ items: rows.map(indentSummary), page: 0, size: 20, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/indents/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("purchase.indent.view")) return denied();
+    const i = mockIndents.find((x) => x.id === params.id);
+    return i ? HttpResponse.json(indentBody(i), { headers: { ETag: `"${i.version}"` } }) : problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+  })),
+  http.post(`${API}/indents`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    const b = (await request.json()) as { branchId?: string; neededBy?: string; notes?: string; source?: string; lines?: { itemId: string; qty: string }[] };
+    if (!b.lines?.length) return problem(400, "PURCHASE_INDENT_LINES_REQUIRED", "Add at least one medicine to the indent.");
+    const branch = INDENT_BRANCHES.find((x) => x.id === b.branchId) ?? INDENT_BRANCHES[1]!;
+    const indent: MockIndent = { id: crypto.randomUUID(), branchId: branch.id, branchName: branch.name, docNo: `IND/${String(++indentSeq).padStart(4, "0")}`, docDate: new Date().toISOString().slice(0, 10), neededBy: b.neededBy, source: b.source ?? "MANUAL", status: "DRAFT", notes: b.notes, version: 0, lines: b.lines.map((l, n) => ({ id: crypto.randomUUID(), lineNo: n + 1, itemId: l.itemId, itemName: INDENT_ITEMS.find((x) => x.id === l.itemId)?.name ?? "Medicine", qty: l.qty })) };
+    mockIndents.push(indent);
+    return HttpResponse.json(indentBody(indent), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.put(`${API}/indents/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    const i = mockIndents.find((x) => x.id === params.id);
+    if (!i) return problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+    if (i.status !== "DRAFT") return problem(409, "PURCHASE_INDENT_NOT_DRAFT", "Only a draft can be changed.");
+    const b = (await request.json()) as { neededBy?: string; notes?: string; lines?: { itemId: string; qty: string }[] };
+    i.neededBy = b.neededBy;
+    i.notes = b.notes;
+    i.lines = (b.lines ?? []).map((l, n) => ({ id: crypto.randomUUID(), lineNo: n + 1, itemId: l.itemId, itemName: INDENT_ITEMS.find((x) => x.id === l.itemId)?.name ?? "Medicine", qty: l.qty }));
+    i.version += 1;
+    return HttpResponse.json(indentBody(i), { headers: { ETag: `"${i.version}"` } });
+  })),
+  http.post(`${API}/indents/:id/submit`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    const i = mockIndents.find((x) => x.id === params.id);
+    if (!i) return problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+    i.status = "SUBMITTED";
+    i.version += 1;
+    return HttpResponse.json(indentBody(i), { headers: { ETag: `"${i.version}"` } });
+  })),
+  http.post(`${API}/indents/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.manage")) return denied();
+    const i = mockIndents.find((x) => x.id === params.id);
+    if (!i) return problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "PURCHASE_INDENT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    i.status = "CANCELLED";
+    i.cancelReason = reason;
+    i.version += 1;
+    return HttpResponse.json(indentBody(i));
+  })),
+  http.post(`${API}/indents/consolidation/purchase-order`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.consolidate")) return denied();
+    const b = (await request.json()) as { lineIds: string[] };
+    const po = { id: crypto.randomUUID(), docNo: `PO/${String(++indentSeq).padStart(4, "0")}`, status: "DRAFT" };
+    const touched = new Set<string>();
+    for (const i of mockIndents) for (const l of i.lines) if (b.lineIds.includes(l.id) && !l.fulfilment) { l.fulfilment = "PURCHASE"; l.qtyFulfilled = l.qty; l.purchaseOrder = po; touched.add(i.id); }
+    mockIndents.filter((i) => touched.has(i.id)).forEach(indentRefresh);
+    return HttpResponse.json({ purchaseOrderId: po.id, purchaseOrderNo: po.docNo, lines: b.lineIds.length, indentIds: [...touched] });
+  })),
+  http.post(`${API}/indents/consolidation/transfer`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.consolidate")) return denied();
+    const b = (await request.json()) as { indentId: string; lines: { lineId: string; qty?: string }[] };
+    const i = mockIndents.find((x) => x.id === b.indentId);
+    if (!i) return problem(404, "PURCHASE_INDENT_NOT_FOUND", "This indent doesn't exist.");
+    const tr = { id: crypto.randomUUID(), docNo: `STF/${String(++indentSeq).padStart(4, "0")}`, status: "IN_TRANSIT" };
+    mockTransfers.set(tr.id, tr);
+    for (const l of i.lines) { const w = b.lines.find((x) => x.lineId === l.id); if (w && !l.fulfilment) { l.fulfilment = "TRANSFER"; l.qtyFulfilled = w.qty || l.qty; l.stockTransfer = tr; } }
+    indentRefresh(i);
+    return HttpResponse.json({ stockTransferId: tr.id, stockTransferNo: tr.docNo, lines: b.lines.length });
+  })),
+  http.post(`${API}/indents/lines/:lineId/decline`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("purchase.indent.consolidate")) return denied();
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "PURCHASE_INDENT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    const i = mockIndents.find((x) => x.lines.some((l) => l.id === params.lineId));
+    const l = i?.lines.find((x) => x.id === params.lineId);
+    if (!i || !l || l.fulfilment) return problem(409, "PURCHASE_INDENT_LINE_NOT_OPEN", "One of these lines was already handled.");
+    l.fulfilment = "DECLINED";
+    l.declinedReason = reason;
+    indentRefresh(i);
+    return HttpResponse.json(indentBody(i));
+  })),
+];
+const mockTransfers = new Map<string, { id: string; docNo: string; status: string }>();
+
+// ---- party self-registration links (PTY-33): staff make a link, the party submits (no sign-in), staff approve or reject.
+type MockRegistration = { id: string; token: string; recipientName: string; recipientEmail?: string; kind?: string; note?: string; status: string; createdAt: string; submittedAt?: string; submitted?: Record<string, unknown> & { name?: string; gstin?: string }; rejectReason?: string; partyId?: string; version: number };
+const mockRegistrations: MockRegistration[] = [];
+const regSummary = (r: MockRegistration) => ({ id: r.id, recipientName: r.recipientName, recipientEmail: r.recipientEmail, kind: r.kind, status: r.status, expiresAt: "2027-01-05T00:00:00Z", createdAt: r.createdAt, submittedAt: r.submittedAt, submittedName: r.submitted?.name, submittedGstin: r.submitted?.gstin });
+const regDetail = (r: MockRegistration) => ({ ...regSummary(r), note: r.note, rejectReason: r.rejectReason, partyId: r.partyId, submitted: r.submitted, version: r.version });
+const registrationHandlers = [
+  http.get(`${API}/party-registrations/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("party.registration.view")) return denied();
+    return HttpResponse.json({ kinds: PARTY_OPTIONS.customerTypes, emailAvailable: false, ttlDays: 14, canManage: p.includes("party.registration.manage"), canApprove: p.includes("party.registration.manage") && p.includes("party.customer.create") });
+  })),
+  http.get(`${API}/party-registrations`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("party.registration.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    const all = mockSwitch("meno.mock.registrations", "empty") ? [] : mockRegistrations;
+    const rows = all.filter((r) => (!status || r.status === status) && (!q || `${r.recipientName} ${r.submitted?.name ?? ""} ${r.submitted?.gstin ?? ""}`.toLowerCase().includes(q))).slice().reverse();
+    const counts: Record<string, number> = {};
+    all.forEach((r) => { counts[r.status] = (counts[r.status] ?? 0) + 1; });
+    return HttpResponse.json({ items: rows.map(regSummary), counts, page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/party-registrations/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("party.registration.view")) return denied();
+    const r = mockRegistrations.find((x) => x.id === params.id);
+    return r ? HttpResponse.json(regDetail(r), { headers: { ETag: `"${r.version}"` } }) : problem(404, "PARTY_REGISTRATION_NOT_FOUND", "This registration link doesn't exist.");
+  })),
+  http.post(`${API}/party-registrations`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("party.registration.manage")) return denied();
+    const b = (await request.json()) as { recipientName?: string; recipientEmail?: string; kind?: string; note?: string };
+    if (!b.recipientName?.trim()) return problem(400, "PARTY_REGISTRATION_INVALID", "Enter who the link is for.");
+    const r: MockRegistration = { id: crypto.randomUUID(), token: `mock-token-${mockRegistrations.length + 1}-${"x".repeat(24)}`, recipientName: b.recipientName.trim(), recipientEmail: b.recipientEmail, kind: b.kind, note: b.note, status: "SENT", createdAt: new Date().toISOString(), version: 0 };
+    mockRegistrations.push(r);
+    return HttpResponse.json({ registration: regDetail(r), link: `http://localhost:3000/register/?token=${r.token}`, emailed: false }, { status: 201 });
+  })),
+  http.post(`${API}/party-registrations/:id/revoke`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("party.registration.manage")) return denied();
+    const r = mockRegistrations.find((x) => x.id === params.id);
+    if (!r) return problem(404, "PARTY_REGISTRATION_NOT_FOUND", "This registration link doesn't exist.");
+    r.status = "REVOKED";
+    r.version += 1;
+    return HttpResponse.json(regDetail(r));
+  })),
+  http.post(`${API}/party-registrations/:id/approve`, withAuth(({ user, params }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("party.registration.manage") || !p.includes("party.customer.create")) return denied();
+    const r = mockRegistrations.find((x) => x.id === params.id);
+    if (!r) return problem(404, "PARTY_REGISTRATION_NOT_FOUND", "This registration link doesn't exist.");
+    if (r.status !== "PENDING") return problem(409, "PARTY_REGISTRATION_NOT_PENDING", "Only a submitted registration can be approved.");
+    r.status = "APPROVED";
+    r.partyId = "00000000-0000-4000-8000-000000000b03";
+    r.version += 1;
+    return HttpResponse.json(regDetail(r));
+  })),
+  http.post(`${API}/party-registrations/:id/reject`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("party.registration.manage")) return denied();
+    const r = mockRegistrations.find((x) => x.id === params.id);
+    if (!r) return problem(404, "PARTY_REGISTRATION_NOT_FOUND", "This registration link doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "PARTY_REGISTRATION_INVALID", "Give a reason of 3 to 200 characters.");
+    r.status = "REJECTED";
+    r.rejectReason = reason;
+    r.version += 1;
+    return HttpResponse.json(regDetail(r));
+  })),
+  http.get(`${API}/public/party-registration/:token`, ({ params }) => {
+    const r = mockRegistrations.find((x) => x.token === params.token && x.status === "SENT");
+    if (!r) return problem(404, "PARTY_REGISTRATION_LINK_INVALID", "This link doesn't work any more. Ask for a new one.");
+    return HttpResponse.json({ business: "Demo Pharmacy", recipientName: r.recipientName, kind: r.kind, expiresAt: "2027-01-05T00:00:00Z", options: { ...PARTY_OPTIONS, states: STATES.map((s) => ({ code: s.code, name: s.name })) } });
+  }),
+  http.post(`${API}/public/party-registration/:token`, async ({ params, request }) => {
+    const r = mockRegistrations.find((x) => x.token === params.token && x.status === "SENT");
+    if (!r) return problem(404, "PARTY_REGISTRATION_LINK_INVALID", "This link doesn't work any more. Ask for a new one.");
+    r.submitted = (await request.json()) as MockRegistration["submitted"];
+    r.status = "PENDING";
+    r.submittedAt = new Date().toISOString();
+    r.version += 1;
+    return new HttpResponse(null, { status: 204 });
+  }),
+];
+
+// ---- approval workflows (PLT-19): one purchase request waiting, a rule, and the decisions with the API's own rules.
+type MockApproval = { id: string; type: string; typeLabel: string; entityNo: string; summary: string; amount: string; status: string; requestedBy: string; requestedAt: string; decidedBy?: string; decisionNote?: string; version: number };
+const mockApprovals: MockApproval[] = [{ id: "00000000-0000-4000-8000-0000000000e2", type: "STOCK_ADJUSTMENT", typeLabel: "Stock adjustment", entityNo: "ADJ/26-27/000001", summary: "Stock adjustment ADJ/26-27/000001: Damage, 1 batch, 4 units", amount: "4.00", status: "PENDING", requestedBy: "Staff", requestedAt: "2026-12-22T10:00:00Z", version: 0 }, { id: "00000000-0000-4000-8000-0000000000e1", type: "PURCHASE", typeLabel: "Purchase above a value", entityNo: "PO/0001", summary: "Purchase order PO/0001 to Test Wholesaler, ₹2000.00", amount: "2000.00", status: "PENDING", requestedBy: "Asha (purchaser)", requestedAt: "2026-12-21T10:00:00Z", version: 0 }];
+const mockApprovalRules = [
+  { type: "PURCHASE", label: "Purchase above a value", amountBased: true, enabled: true, threshold: "1000.00", allowSelfApproval: false, version: 0 },
+  { type: "SETTING_PRICE", label: "Price lists", amountBased: false, enabled: false, threshold: "0.00", allowSelfApproval: false, version: 0 },
+];
+const approvalBody = (a: MockApproval) => ({ ...a, canDecide: a.status === "PENDING" });
+const approvalHandlers = [
+  http.get(`${API}/approvals/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("approval.request.view")) return denied();
+    return HttpResponse.json({ types: [{ code: "PURCHASE", label: "Purchase above a value", amountBased: true }, { code: "DISCOUNT", label: "Discount above the limit", amountBased: false }, { code: "STOCK_ADJUSTMENT", label: "Stock adjustment", amountBased: false }, { code: "CREDIT_OVERRIDE", label: "Credit limit override", amountBased: false }, { code: "RETURN", label: "Return above a value", amountBased: true }, { code: "SETTING_PRICE", label: "Price lists", amountBased: false }], rules: mockApprovalRules, canDecide: p.includes("approval.request.decide"), canManageRules: p.includes("approval.rule.manage") });
+  })),
+  http.put(`${API}/approvals/rules/:type`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("approval.rule.manage")) return denied();
+    const rule = mockApprovalRules.find((r) => r.type === params.type);
+    if (!rule) return problem(404, "APPROVAL_TYPE_NOT_FOUND", "There is no such approval.");
+    const b = (await request.json()) as { enabled?: boolean; threshold?: string; allowSelfApproval?: boolean };
+    if (!/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/.test(b.threshold ?? "")) return problem(400, "APPROVAL_THRESHOLD_INVALID", "Enter an amount of 0 or more, with up to 2 decimals.");
+    Object.assign(rule, { enabled: Boolean(b.enabled), threshold: b.threshold, allowSelfApproval: Boolean(b.allowSelfApproval), version: rule.version + 1 });
+    return HttpResponse.json(rule);
+  })),
+  http.get(`${API}/approvals`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("approval.request.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    const all = mockSwitch("meno.mock.approvals", "empty") ? [] : mockApprovals;
+    const type = (p.get("type") ?? "").toUpperCase();
+    const rows = all.filter((a) => (!type || a.type === type) && (!status || a.status === status) && (!q || a.summary.toLowerCase().includes(q))).slice().sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"));
+    const counts: Record<string, number> = {};
+    all.forEach((a) => { counts[a.status] = (counts[a.status] ?? 0) + 1; });
+    return HttpResponse.json({ items: rows, counts, page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.post(`${API}/credit/customers/:id/override-requests`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("approval.credit.request")) return denied();
+    const b = (await request.json()) as { amount?: string; note?: string };
+    if (!/^\d{1,12}(\.\d{1,2})?$/.test(b.amount ?? "") || Number(b.amount) <= 0) return invalid("PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID", "Enter the bill amount you need, above 0, with up to 2 decimals.");
+    return HttpResponse.json({ requestId: newId() }, { status: 201 });
+  })),
+  http.post(`${API}/approvals/discount`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("approval.discount.request")) return denied();
+    const b = (await request.json()) as { billKey?: string; percent?: string };
+    const n = Number(b.percent);
+    if (!(n > 0 && n <= 100)) return problem(400, "APPROVAL_DISCOUNT_INVALID", "Enter a discount above 0 and up to 100, with up to 2 decimals.");
+    const a: MockApproval = { id: crypto.randomUUID(), type: "DISCOUNT", typeLabel: "Discount above the limit", entityNo: "", summary: `Discount of ${n}% on a counter bill`, amount: n.toFixed(2), status: "PENDING", requestedBy: "You", requestedAt: new Date().toISOString(), version: 0 };
+    mockApprovals.push(a);
+    return HttpResponse.json(approvalBody(a), { headers: { ETag: `"0"` } });
+  })),
+  http.get(`${API}/approvals/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("approval.request.view")) return denied();
+    const a = mockApprovals.find((x) => x.id === params.id);
+    return a ? HttpResponse.json(approvalBody(a), { headers: { ETag: `"${a.version}"` } }) : problem(404, "APPROVAL_NOT_FOUND", "This request doesn't exist.");
+  })),
+  ...(["approve", "reject", "cancel"] as const).map((verb) => http.post(`${API}/approvals/:id/${verb}`, withAuth(async ({ user, params, request }) => {
+    const perms = permissionsOf(user);
+    if (verb !== "cancel" && !perms.includes("approval.request.decide")) return denied();
+    const a = mockApprovals.find((x) => x.id === params.id);
+    if (!a) return problem(404, "APPROVAL_NOT_FOUND", "This request doesn't exist.");
+    if (a.status !== "PENDING") return problem(409, "APPROVAL_NOT_PENDING", "This request is already decided.");
+    const note = (((await request.json()) as { note?: string }).note ?? "").trim();
+    if (verb === "reject" && note.length < 3) return problem(400, "APPROVAL_NOTE_REQUIRED", "Give a reason of 3 to 200 characters.");
+    a.status = verb === "approve" ? "APPROVED" : verb === "reject" ? "REJECTED" : "CANCELLED";
+    a.decisionNote = note || undefined;
+    a.decidedBy = "You";
+    a.version += 1;
+    return HttpResponse.json(approvalBody(a), { headers: { ETag: `"${a.version}"` } });
+  }))),
+];
+
+// ---- stock transfers (INV-08): list, send, receive, cancel and the challan facts, with the API's own rules.
+type MockTransfer = { id: string; docNo: string; fromBranchId: string; fromBranchName: string; toBranchId: string; toBranchName: string; docDate: string; status: string; notes?: string; cancelReason?: string; version: number; lines: { lineNo: number; itemId: string; itemName: string; hsn: string; batchNo: string; expiry: string; mrp: string; qty: string; value: string }[] };
+const TRANSFER_BRANCHES = [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }, { id: "00000000-0000-4000-8000-0000000000c2", name: "Outlet A", code: "OUTA" }];
+const mockStockTransfers: MockTransfer[] = [];
+const transferSummary = (t: MockTransfer) => ({ id: t.id, fromBranchId: t.fromBranchId, fromBranchName: t.fromBranchName, toBranchId: t.toBranchId, toBranchName: t.toBranchName, docNo: t.docNo, docDate: t.docDate, status: t.status, lines: t.lines.length });
+const transferDetail = (t: MockTransfer) => ({ ...t, from: { branchName: t.fromBranchName, legalName: "Demo Pharmacy", gstin: "33AAAAA0000A1Z5", address: "1 Test Street, Chennai, 600001", stateCode: "33" }, to: { branchName: t.toBranchName, legalName: "Demo Pharmacy", gstin: "33AAAAA0000A1Z5", address: "2 Test Street, Chennai, 600001", stateCode: "33" }, totalValue: t.lines.reduce((n, l) => n + Number(l.value), 0).toFixed(2), supply: "SAME_REGISTRATION", taxInvoiceNeeded: false });
+const stockTransferHandlers = [
+  http.get(`${API}/stock-transfers/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("inventory.transfer.view")) return denied();
+    return HttpResponse.json({ fromBranches: TRANSFER_BRANCHES, toBranches: TRANSFER_BRANCHES, maxLines: 200, canManage: p.includes("inventory.transfer.manage") });
+  })),
+  http.get(`${API}/stock-transfers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    const rows = (mockSwitch("meno.mock.transfers", "empty") ? [] : mockStockTransfers).filter((t) => !status || t.status === status).slice().reverse();
+    return HttpResponse.json({ items: rows.map(transferSummary), page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/stock-transfers/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.view")) return denied();
+    const t = mockStockTransfers.find((x) => x.id === params.id);
+    // A transfer sent from an indent (its own mock) answers with just what the indent screen needs.
+    const sent = mockTransfers.get(String(params.id));
+    if (!t && sent) return HttpResponse.json({ ...sent, version: sent.status === "IN_TRANSIT" ? 0 : 1 });
+    return t ? HttpResponse.json(transferDetail(t), { headers: { ETag: `"${t.version}"` } }) : problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+  })),
+  http.post(`${API}/stock-transfers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const b = (await request.json()) as { fromBranchId?: string; toBranchId?: string; notes?: string; lines?: { itemId: string; qty: string }[] };
+    if (!b.fromBranchId || !b.toBranchId || b.fromBranchId === b.toBranchId) return problem(400, "INVENTORY_TRANSFER_BRANCHES_INVALID", "Choose two different branches: one to send from and one to send to.");
+    if (!b.lines?.length) return problem(400, "INVENTORY_TRANSFER_LINES_REQUIRED", "Add at least one medicine to send.");
+    const from = TRANSFER_BRANCHES.find((x) => x.id === b.fromBranchId) ?? TRANSFER_BRANCHES[0]!;
+    const to = TRANSFER_BRANCHES.find((x) => x.id === b.toBranchId) ?? TRANSFER_BRANCHES[1]!;
+    const t: MockTransfer = { id: crypto.randomUUID(), docNo: `STF/${String(mockStockTransfers.length + 1).padStart(4, "0")}`, fromBranchId: from.id, fromBranchName: from.name, toBranchId: to.id, toBranchName: to.name, docDate: new Date().toISOString().slice(0, 10), status: "IN_TRANSIT", notes: b.notes, version: 0, lines: b.lines.map((l, n) => ({ lineNo: n + 1, itemId: l.itemId, itemName: "Paracetamol 500", hsn: "30049099", batchNo: "B-1", expiry: "2027-12-31", mrp: "50.0000", qty: l.qty, value: (Number(l.qty) * 30).toFixed(2) })) };
+    mockStockTransfers.push(t);
+    return HttpResponse.json(transferDetail(t), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.post(`${API}/stock-transfers/:id/receive`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const full = mockStockTransfers.find((x) => x.id === params.id);
+    const sent = mockTransfers.get(String(params.id));
+    const t = full ?? sent;
+    if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+    if (t.status !== "IN_TRANSIT") return problem(409, "INVENTORY_TRANSFER_NOT_IN_TRANSIT", "This transfer is already received or cancelled.");
+    t.status = "RECEIVED";
+    if (full) full.version += 1;
+    return HttpResponse.json(full ? transferDetail(full) : { ...t, version: 1 });
+  })),
+  http.post(`${API}/stock-transfers/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const t = mockStockTransfers.find((x) => x.id === params.id);
+    if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "INVENTORY_TRANSFER_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    t.status = "CANCELLED";
+    t.cancelReason = reason;
+    t.version += 1;
+    return HttpResponse.json(transferDetail(t));
+  })),
+];
+
+// ---- stock vouchers (IJX-01): post inward / outward, list, reverse, with the API's own rules.
+type MockVoucher = { id: string; docNo: string; docDate: string; direction: string; reasonCode: string; reasonLabel: string; branchId: string; branchName: string; partyName?: string; reference?: string; notes?: string; status: string; reverseReason?: string; version: number; lines: { lineNo: number; itemId: string; itemName: string; batchId: string; batchNo: string; expiry: string; mrp: string; unitCost: string; qty: string }[] };
+const VOUCHER_REASONS = { IN: [{ code: "SAMPLE_RECEIVED", label: "Samples received" }, { code: "FREE_GOODS", label: "Free goods from a company" }, { code: "SCHEME_BONUS", label: "Scheme bonus stock" }], OUT: [{ code: "SAMPLE_GIVEN", label: "Samples given" }, { code: "OWN_USE", label: "Own use" }, { code: "DONATION", label: "Donation" }] };
+const mockVouchers: MockVoucher[] = [];
+const voucherSummary = (v: MockVoucher) => ({ id: v.id, docNo: v.docNo, docDate: v.docDate, direction: v.direction, reasonCode: v.reasonCode, reasonLabel: v.reasonLabel, branchId: v.branchId, branchName: v.branchName, partyName: v.partyName, status: v.status, lines: v.lines.length });
+const voucherHandlers = [
+  // ---- stock journal (IJX-02): an empty list and the form's options.
+  http.get(`${API}/stock-journals/options`, withAuth(() => HttpResponse.json({ branches: [{ id: "b1", name: "Main branch", code: "HO" }], maxLines: 100, canManage: true }))),
+  http.get(`${API}/stock-journals`, withAuth(() => HttpResponse.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 }))),
+  http.get(`${API}/stock-vouchers/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("inventory.voucher.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }], inReasons: VOUCHER_REASONS.IN, outReasons: VOUCHER_REASONS.OUT, maxLines: 200, canManage: p.includes("inventory.voucher.manage") });
+  })),
+  http.get(`${API}/stock-vouchers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.voucher.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const dir = p.get("direction");
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    const rows = (mockSwitch("meno.mock.vouchers", "empty") ? [] : mockVouchers).filter((v) => (!dir || v.direction === dir) && (!status || v.status === status) && (!q || `${v.docNo} ${v.partyName ?? ""} ${v.reference ?? ""}`.toLowerCase().includes(q))).slice().reverse();
+    return HttpResponse.json({ items: rows.map(voucherSummary), page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/stock-vouchers/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.voucher.view")) return denied();
+    const v = mockVouchers.find((x) => x.id === params.id);
+    return v ? HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } }) : problem(404, "INVENTORY_VOUCHER_NOT_FOUND", "This voucher doesn't exist.");
+  })),
+  http.post(`${API}/stock-vouchers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.voucher.manage")) return denied();
+    const b = (await request.json()) as { branchId: string; direction: string; reasonCode: string; partyName?: string; reference?: string; notes?: string; lines?: { itemId?: string; batchId?: string; batchNo?: string; expiry?: string; mrp?: string; unitCost?: string; qty: string }[] };
+    const reasons = b.direction === "IN" ? VOUCHER_REASONS.IN : VOUCHER_REASONS.OUT;
+    const reason = reasons.find((r) => r.code === b.reasonCode);
+    if (!reason) return problem(400, "INVENTORY_VOUCHER_REASON_INVALID", "Choose the reason from the list.");
+    if (!b.lines?.length) return problem(400, "INVENTORY_VOUCHER_LINES_REQUIRED", "Add at least one medicine.");
+    const v: MockVoucher = { id: crypto.randomUUID(), docNo: `SV/${String(mockVouchers.length + 1).padStart(4, "0")}`, docDate: new Date().toISOString().slice(0, 10), direction: b.direction, reasonCode: reason.code, reasonLabel: reason.label, branchId: b.branchId, branchName: "Main shop", partyName: b.partyName, reference: b.reference, notes: b.notes, status: "POSTED", version: 0,
+      lines: b.lines.map((l, n) => ({ lineNo: n + 1, itemId: l.itemId ?? crypto.randomUUID(), itemName: "Paracetamol 500", batchId: l.batchId ?? crypto.randomUUID(), batchNo: l.batchNo ?? "B-1", expiry: l.expiry ?? "2027-12-31", mrp: l.mrp ?? "50.0000", unitCost: l.unitCost ?? "0.0000", qty: l.qty })) };
+    mockVouchers.push(v);
+    return HttpResponse.json(v, { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.post(`${API}/stock-vouchers/:id/reverse`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.voucher.manage")) return denied();
+    const v = mockVouchers.find((x) => x.id === params.id);
+    if (!v) return problem(404, "INVENTORY_VOUCHER_NOT_FOUND", "This voucher doesn't exist.");
+    if (v.status !== "POSTED") return problem(409, "INVENTORY_VOUCHER_NOT_POSTED", "This voucher is already reversed.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "INVENTORY_VOUCHER_REASON_TEXT_INVALID", "Give a reason of 3 to 200 characters.");
+    v.status = "REVERSED";
+    v.reverseReason = reason;
+    v.version += 1;
+    return HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } });
+  })),
+];
+
+// ---- stock reallocation (INV-22): one short-expiry suggestion to a branch that sells it and one non-moving one to the warehouse.
+const reallocationHandlers = [
+  http.get(`${API}/stock-reallocation/suggestions`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.reallocation.view")) return denied();
+    const reason = new URL(request.url).searchParams.get("reason");
+    const all = mockSwitch("meno.mock.reallocation", "empty") ? [] : [
+      { id: "a:b:p", fromBranchId: "00000000-0000-4000-8000-0000000000c2", fromBranchName: "Outlet A", toBranchId: "00000000-0000-4000-8000-0000000000c1", toBranchName: "Main shop", toWarehouse: false, itemId: "00000000-0000-4000-8000-0000000000d1", itemName: "Paracetamol 500", reason: "SHORT_EXPIRY", qty: "85", onHandFrom: "100", onHandTo: "5", soldPerDayTo: "3.00", earliestExpiry: "2027-02-01", daysToExpiry: 40 },
+      { id: "a:h:c", fromBranchId: "00000000-0000-4000-8000-0000000000c2", fromBranchName: "Outlet A", toBranchId: "00000000-0000-4000-8000-0000000000c1", toBranchName: "Main shop", toWarehouse: true, itemId: "00000000-0000-4000-8000-0000000000d2", itemName: "Cetirizine 10", reason: "NON_MOVING", qty: "20", onHandFrom: "20", onHandTo: "0", soldPerDayTo: "0.00", earliestExpiry: "2028-01-01", daysToExpiry: 400 },
+    ];
+    const items = all.filter((x) => !reason || x.reason === reason);
+    return HttpResponse.json({ items, cutShort: false, shortExpiryDays: 90, nonMovingDays: 90, demandWindowDays: 30, coverDays: 30 });
+  })),
+];
+
+// ---- stock audit (INV-09): start, enter, post and cancel a count; the differences are worked out like the API.
+type MockCountLine = { id: string; lineNo: number; itemId: string; itemName: string; batchId: string; batchNo: string; expiry: string; systemQty: string; countedQty?: string; cost: number };
+type MockCount = { id: string; docNo: string; docDate: string; branchId: string; branchName: string; scope: string; status: string; notes?: string; cancelReason?: string; version: number; lines: MockCountLine[] };
+const mockCounts: MockCount[] = [];
+const countView = (c: MockCount) => {
+  const lines = c.lines.map((l) => {
+    const v = l.countedQty == null ? undefined : Number(l.countedQty) - Number(l.systemQty);
+    return { id: l.id, lineNo: l.lineNo, itemId: l.itemId, itemName: l.itemName, batchId: l.batchId, batchNo: l.batchNo, expiry: l.expiry, systemQty: l.systemQty, countedQty: l.countedQty, varianceQty: v == null ? undefined : String(v), varianceValue: v == null ? undefined : (v * l.cost).toFixed(2) };
+  });
+  const counted = lines.filter((l) => l.countedQty != null).length;
+  const differences = lines.filter((l) => l.varianceQty != null && l.varianceQty !== "0").length;
+  return { id: c.id, docNo: c.docNo, docDate: c.docDate, branchId: c.branchId, branchName: c.branchName, scope: c.scope, status: c.status, notes: c.notes, cancelReason: c.cancelReason, version: c.version, counted, differences, totalVarianceValue: lines.reduce((n, l) => n + Number(l.varianceValue ?? 0), 0).toFixed(2), lines };
+};
+const countHandlers = [
+  http.get(`${API}/stock-counts/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("inventory.count.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }], maxLines: 5000, maxItems: 200, canManage: p.includes("inventory.count.manage"), canPost: p.includes("inventory.count.post") });
+  })),
+  http.get(`${API}/stock-counts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.count.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    const rows = (mockSwitch("meno.mock.counts", "empty") ? [] : mockCounts).filter((c) => !status || c.status === status).slice().reverse().map(countView);
+    return HttpResponse.json({ items: rows.map((c) => ({ id: c.id, docNo: c.docNo, docDate: c.docDate, branchId: c.branchId, branchName: c.branchName, scope: c.scope, status: c.status, lines: c.lines.length, counted: c.counted, differences: c.differences })), page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
+  })),
+  http.get(`${API}/stock-counts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.count.view")) return denied();
+    const c = mockCounts.find((x) => x.id === params.id);
+    return c ? HttpResponse.json(countView(c), { headers: { ETag: `"${c.version}"` } }) : problem(404, "INVENTORY_COUNT_NOT_FOUND", "This count doesn't exist.");
+  })),
+  http.post(`${API}/stock-counts`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.count.manage")) return denied();
+    const b = (await request.json()) as { branchId?: string; scope?: string; itemIds?: string[]; notes?: string };
+    if (b.scope === "ITEMS" && !b.itemIds?.length) return problem(400, "INVENTORY_COUNT_ITEMS_INVALID", "Choose 1 to 200 medicines to count.");
+    const c: MockCount = { id: crypto.randomUUID(), docNo: `SC/${String(mockCounts.length + 1).padStart(4, "0")}`, docDate: new Date().toISOString().slice(0, 10), branchId: b.branchId ?? "", branchName: "Main shop", scope: b.scope ?? "ALL", status: "COUNTING", notes: b.notes, version: 0,
+      lines: [{ id: crypto.randomUUID(), lineNo: 1, itemId: crypto.randomUUID(), itemName: "Paracetamol 500", batchId: crypto.randomUUID(), batchNo: "B-1", expiry: "2027-12-31", systemQty: "10", cost: 30 }, { id: crypto.randomUUID(), lineNo: 2, itemId: crypto.randomUUID(), itemName: "Cetirizine 10", batchId: crypto.randomUUID(), batchNo: "B-2", expiry: "2027-06-30", systemQty: "20", cost: 4 }] };
+    mockCounts.push(c);
+    return HttpResponse.json(countView(c), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.put(`${API}/stock-counts/:id/entries`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.count.manage")) return denied();
+    const c = mockCounts.find((x) => x.id === params.id);
+    if (!c) return problem(404, "INVENTORY_COUNT_NOT_FOUND", "This count doesn't exist.");
+    if (c.status !== "COUNTING") return problem(409, "INVENTORY_COUNT_NOT_COUNTING", "This count is already closed.");
+    const b = (await request.json()) as { entries?: { lineId: string; countedQty: string }[] };
+    for (const e of b.entries ?? []) {
+      if (e.countedQty && !/^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/.test(e.countedQty)) return problem(400, "INVENTORY_COUNT_QTY_INVALID", "Enter 0 or more and below 100000, with up to 3 decimals.");
+      const l = c.lines.find((x) => x.id === e.lineId);
+      if (l) l.countedQty = e.countedQty === "" ? undefined : e.countedQty;
+    }
+    c.version += 1;
+    return HttpResponse.json(countView(c), { headers: { ETag: `"${c.version}"` } });
+  })),
+  http.post(`${API}/stock-counts/:id/post`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.count.post")) return denied();
+    const c = mockCounts.find((x) => x.id === params.id);
+    if (!c) return problem(404, "INVENTORY_COUNT_NOT_FOUND", "This count doesn't exist.");
+    if (c.status !== "COUNTING") return problem(409, "INVENTORY_COUNT_NOT_COUNTING", "This count is already closed.");
+    if (!c.lines.some((l) => l.countedQty != null)) return problem(422, "INVENTORY_COUNT_NOTHING_COUNTED", "Enter at least one counted quantity before posting.");
+    c.status = "POSTED";
+    c.version += 1;
+    return HttpResponse.json(countView(c), { headers: { ETag: `"${c.version}"` } });
+  })),
+  http.post(`${API}/stock-counts/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.count.manage")) return denied();
+    const c = mockCounts.find((x) => x.id === params.id);
+    if (!c) return problem(404, "INVENTORY_COUNT_NOT_FOUND", "This count doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "INVENTORY_COUNT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    c.status = "CANCELLED";
+    c.cancelReason = reason;
+    c.version += 1;
+    return HttpResponse.json(countView(c));
+  })),
+];
+
+const mockStatementSends: Record<string, Record<string, unknown>[]> = {};
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
 function staffView(t: MockTenant, u: MockUser, me: MockUser) {
   const all = coversAll(u.roles);
@@ -784,6 +1286,15 @@ function auditEntries(t: MockTenant) {
     }))
     .sort((a, b) => b.at.localeCompare(a.at));
 }
+const mockTickets: Record<string, unknown>[] = [];
+let mockSandbox: { practiceCopy: boolean; exists: boolean; ownerEmail?: string } = { practiceCopy: false, exists: false };
+const mockCommissions: Record<string, unknown>[] = [];
+let mockLoyalty = { enabled: false, pointsPerHundred: "0.00", pointValue: "0.00", minRedeemPoints: 0, version: -1 };
+const mockSegments: Record<string, unknown>[] = [];
+const mockMemberships: { plans: Record<string, unknown>[]; members: Record<string, unknown>[] } = { plans: [], members: [] };
+const mockComplaints: Record<string, unknown>[] = [];
+const mockFollowUps: Record<string, unknown>[] = [];
+let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
     `${API}/audit-events/options`,
@@ -1029,7 +1540,7 @@ let itemState: MockItem[] | null = null;
 const mockItems = () => (itemState ??= buildItems());
 type MockCompany = { id: string; name: string; manufacturer: boolean; marketer: boolean; gstin?: string; contactPerson?: string; phone?: string; email?: string; address?: string; active: boolean; updatedAt: string; version: number };
 // The manufacturer master of the dev session: the two synthetic makers plus any added on the fly or on the Manufacturers page.
-const mockCompanies: MockCompany[] = MOCK_MAKERS.map((m) => ({ ...m, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 }));
+const mockCompanies: MockCompany[] = MOCK_MAKERS.map((m) => ({ ...m, email: m.id.endsWith("a001") ? "orders@demo-remedies.example" : undefined, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 }));
 type MockHistory = { id: string; at: string; userName: string; action: string; actionLabel: string; summary: string; before: Record<string, unknown>; after: Record<string, unknown> };
 const itemHistory = new Map<string, MockHistory[]>();
 /**
@@ -1817,6 +2328,7 @@ const categoryHandlers = [
       if (ifMatchOf(request) !== row.version) return conflict();
       const checked = checkStorage(await body(request), row.id);
       if (checked instanceof Response) return checked;
+      if (row.active && !checked.active && mockWarehouseDefaults.some((d) => d.inId === row.id || d.outId === row.id)) return problem(409, "TENANCY_WAREHOUSE_IS_BRANCH_DEFAULT", "This is the branch's default warehouse. Choose another default in Warehouse settings first.");
       Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
     }),
@@ -1900,7 +2412,48 @@ function checkWarehouse(b: Json, exceptId: string | undefined, branchId: string 
   if (mockWarehouses.some((w) => w.id !== exceptId && w.branchId === branchId && w.name.toLowerCase() === name.toLowerCase())) return problem(409, "TENANCY_WAREHOUSE_NAME_TAKEN", "This branch already has a warehouse with this name.");
   return { code, name, coldRoom: b.coldRoom === true, active: b.active !== false };
 }
+/** A branch's default receiving / issuing warehouse (MKT-06 settings); version 0 until a row exists. */
+type MockWarehouseDefault = { branchId: string; inId?: string; outId?: string; updatedAt: string; version: number; saved: boolean };
+const mockWarehouseDefaults: MockWarehouseDefault[] = [];
+const settingFor = (branchId: string) => {
+  let d = mockWarehouseDefaults.find((x) => x.branchId === branchId);
+  if (!d) mockWarehouseDefaults.push((d = { branchId, updatedAt: new Date().toISOString(), version: 0, saved: false }));
+  return d;
+};
+const settingView = (b: { id: string; name: string; code: string }) => {
+  const d = settingFor(b.id);
+  return { branchId: b.id, branchName: b.name, branchCode: b.code, activeWarehouses: mockWarehouses.filter((w) => w.branchId === b.id && w.active).length, defaultInWarehouseId: d.inId, defaultOutWarehouseId: d.outId, updatedAt: d.updatedAt, version: d.version };
+};
 const warehouseHandlers = [
+  http.get(
+    `${API}/warehouse-settings`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("tenancy.warehousesetting.manage")) return denied();
+      seedWarehouseDemo();
+      return HttpResponse.json(mockBranches.map(settingView));
+    }),
+  ),
+  http.put(
+    `${API}/warehouse-settings/:branchId`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.warehousesetting.manage")) return denied();
+      const branch = mockBranches.find((x) => x.id === params.branchId);
+      if (!branch) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      const d = settingFor(branch.id);
+      if (ifMatchOf(request) !== d.version) return conflict();
+      const b = await body(request);
+      const inId = str(b.defaultInWarehouseId);
+      const outId = str(b.defaultOutWarehouseId);
+      const usable = (id?: string) => !id || mockWarehouses.some((w) => w.id === id && w.branchId === branch.id && w.active);
+      if (!usable(inId) || !usable(outId)) return problem(400, "TENANCY_DEFAULT_WAREHOUSE_INVALID", "Choose an active warehouse of this branch.");
+      if (inId !== d.inId || outId !== d.outId) {
+        // The first save creates the row at version 0; later saves raise it, as the API does.
+        Object.assign(d, { inId, outId, updatedAt: new Date().toISOString(), version: d.saved ? d.version + 1 : 0, saved: true });
+      }
+      return HttpResponse.json(settingView(branch), { headers: { ETag: `"${d.version}"` } });
+    }),
+  ),
   http.get(
     `${API}/warehouses`,
     withAuth(({ user, request }) => {
@@ -2903,7 +3456,7 @@ const gstHandlers = [
   ),
 ];
 // ---- customer list (PTY-02 / PTY-03): read-only until Add customer (P6); clearly synthetic, not real GSTINs
-type MockCustomer = { id: string; type: "CUSTOMER" | "RETAILER"; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
+type MockCustomer = { id: string; type: "CUSTOMER" | "RETAILER"; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
 const MOCK_CUSTOMERS: MockCustomer[] = [
   { id: "00000000-0000-4000-8000-000000000b01", type: "CUSTOMER", code: "CUS-001", name: "Sample Walk-in Customer", stateCode: "33", phone: "+919700000001", active: true },
   { id: "00000000-0000-4000-8000-000000000b02", type: "CUSTOMER", code: "CUS-002", name: "Demo Regular Customer", stateCode: "33", phone: "+919700000002", active: true },
@@ -2958,6 +3511,20 @@ const customerHandlers = [
     withAuth(({ tenant, params }) => {
       const type = mockLicenceScans[`${tenant.id}:${String(params.licenceId)}`];
       return type ? new HttpResponse("synthetic scan", { headers: { "Content-Type": type } }) : problem(404, "PARTY_LICENCE_SCAN_NOT_FOUND", "No scan has been uploaded for this licence.");
+    }),
+  ),
+  // Patient prescription history (CMP-08): open only with consent on record (the demo patient has it); a purpose is required.
+  http.get(
+    `${API}/customers/:id/prescription-history`,
+    withAuth(({ tenant, user, params, request }) => {
+      const p = permissionsOf(user);
+      if (!p.includes("compliance.patient.read") || !p.includes("compliance.prescription.view")) return denied();
+      const purpose = new URL(request.url).searchParams.get("purpose") ?? "";
+      if (!["DISPENSING", "CUSTOMER_REQUEST", "LEGAL_INSPECTION", "PHARMACY_AUDIT", "OTHER"].includes(purpose)) return problem(400, "COMPLIANCE_ACCESS_PURPOSE_INVALID", "Choose a purpose for viewing restricted prescription data.");
+      const consent = String(params.id) === PATIENT_DEMO || Boolean(mockCustomerHealth[`${tenant.id}:${String(params.id)}`]?.consentAt);
+      if (!consent) return HttpResponse.json({ consentRecorded: false, customerName: "Sample patient", items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
+      return HttpResponse.json({ consentRecorded: true, consentAt: "2026-12-01T10:00:00Z", consentVersion: "V1", customerName: "Sample patient", page: 0, size: 20, totalItems: 1, totalPages: 1,
+        items: [{ id: "00000000-0000-4000-8000-0000000000f2", rxDate: "2026-12-10", schedule: "H", rxNumber: "RX-1001", branchId: "00000000-0000-4000-8000-0000000000f3", invoiceNumber: "INV/26-27/000010", doctorName: "Dr Sample", medicines: [{ drugName: "Sample tablet", quantity: 10 }] }] });
     }),
   ),
   http.get(
@@ -3058,6 +3625,60 @@ const customerHandlers = [
     if (!permissionsOf(user).includes("party.reminder.manage")) return denied();
     delete mockReminders[`${tenant.id}:${String(params.id)}`];
     return new HttpResponse(null, { status: 204 });
+  })),
+  // Chain indents (PUR-20) and the transfer that fulfils them. sessionStorage "meno.mock.indents": "empty" (no indents).
+  ...indentHandlers,
+  ...registrationHandlers,
+  ...approvalHandlers,
+  ...stockTransferHandlers,
+  ...voucherHandlers,
+  ...reallocationHandlers,
+  ...countHandlers,
+  // Account statements (PTY-13): channels, PDF and sending. sessionStorage "meno.mock.statement": "optin" (WhatsApp opt-in recorded), "nomail" (no email on record).
+  http.get(`${API}/:kind/:id/statement/channels`, withAuth(({ user, params }) => {
+    if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");
+    if (!permissionsOf(user).includes("party.ledger.view")) return denied();
+    const may = permissionsOf(user).includes("party.statement.send");
+    const key = `${params.kind}:${params.id}`;
+    return HttpResponse.json({ email: may, whatsapp: may, hasEmail: !mockSwitch("meno.mock.statement", "nomail"), hasPhone: true, whatsappOptIn: mockSwitch("meno.mock.statement", "optin"), history: may ? (mockStatementSends[key] ?? []) : [] });
+  })),
+  http.get(`${API}/:kind/:id/statement`, withAuth(({ user, params, request }) => {
+    if (!["customers", "suppliers"].includes(String(params.kind))) return problem(404, "COMMON_NOT_FOUND", "Not found.");
+    if (!permissionsOf(user).includes("party.ledger.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    if (p.get("from") && p.get("to") && String(p.get("from")) > String(p.get("to"))) return problem(400, "PARTY_LEDGER_RANGE_INVALID", "The From date must be on or before the To date.");
+    return new HttpResponse("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF", { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="statement-${String(params.kind)}.pdf"` } });
+  })),
+  http.post(`${API}/:kind/:id/statement/send`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("party.statement.send")) return denied();
+    const b = (await request.json()) as { channel?: string; from?: string; to?: string };
+    if (b.channel !== "EMAIL" && b.channel !== "WHATSAPP") return problem(400, "STATEMENT_CHANNEL_INVALID", "Choose email or WhatsApp.");
+    if (b.channel === "EMAIL" && mockSwitch("meno.mock.statement", "nomail")) return problem(409, "STATEMENT_NO_EMAIL", "This party has no email address on record.");
+    if (b.channel === "WHATSAPP" && !mockSwitch("meno.mock.statement", "optin")) return problem(409, "STATEMENT_WHATSAPP_NO_CONSENT", "This party hasn't agreed to WhatsApp messages. Record that in its payment reminders first.");
+    const sent = { id: crypto.randomUUID(), channel: b.channel, from: b.from, to: b.to, closingAmount: "1000.0000", closingSide: "DR", recipient: b.channel === "EMAIL" ? "a***@example.test" : "******3210", status: "SENT", sentAt: new Date().toISOString() };
+    const key = `${params.kind}:${params.id}`;
+    mockStatementSends[key] = [sent, ...(mockStatementSends[key] ?? [])];
+    return HttpResponse.json(sent);
+  })),
+  // Finance ledgers (PTY-06): who owes the business and whom it owes, with ageing. sessionStorage "meno.mock.balances": "empty".
+  http.get(`${API}/finance/ledgers/:kind`, withAuth(({ user, params, request }) => {
+    if (!permissionsOf(user).includes("party.outstanding.view")) return denied();
+    const customers = params.kind === "customers";
+    const url = new URL(request.url);
+    const q = (url.searchParams.get("q") ?? "").toLowerCase();
+    const overdueOnly = url.searchParams.get("overdueOnly") === "true";
+    const labels = ["Not yet due", "1 to 30 days", "31 to 60 days", "61 to 90 days", "Over 90 days"];
+    const all = mockSwitch("meno.mock.balances", "empty") ? [] : customers
+      ? [{ id: "00000000-0000-4000-8000-0000000000a1", code: "CUS-0001", name: "Ravi Medicals", balance: "9000.0000", overdue: "9000.0000", notYetDue: "0.0000", buckets: ["0.0000", "0.0000", "0.0000", "0.0000", "9000.0000"] }, { id: "00000000-0000-4000-8000-0000000000a2", code: "CUS-0002", name: "Old Traders", balance: "500.0000", overdue: "400.0000", notYetDue: "100.0000", buckets: ["100.0000", "400.0000", "0.0000", "0.0000", "0.0000"] }]
+      : [{ id: "00000000-0000-4000-8000-0000000000b1", code: "SUP-0001", name: "Big Pharma", balance: "5000.0000", overdue: "0.0000", notYetDue: "5000.0000", buckets: ["5000.0000", "0.0000", "0.0000", "0.0000", "0.0000"] }];
+    const rows = all.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!overdueOnly || Number(r.overdue) > 0));
+    const sum = (f: (r: (typeof all)[number]) => number) => rows.reduce((n, r) => n + f(r), 0).toFixed(4);
+    return HttpResponse.json({
+      asOf: "2026-12-21", side: customers ? "DR" : "CR", items: rows, total: sum((r) => Number(r.balance)), overdue: sum((r) => Number(r.overdue)), parties: rows.length, cutShort: false,
+      ageing: rows.length ? labels.map((label, i) => ({ label, amount: sum((r) => Number(r.buckets[i])) })) : [],
+      notes: [customers ? "Customers who owe us money, largest first. Advances received from a customer are not listed." : "Suppliers we owe money to, largest first. Advances paid to a supplier are not listed."],
+      page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0,
+    });
   })),
   http.get(`${API}/reports/msme-payables`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("party.outstanding.view")) return denied();
@@ -3169,7 +3790,7 @@ const customerHandlers = [
   ),
 ];
 // ---- supplier list (PTY-01): read-only until Add supplier (P6); clearly synthetic suppliers, not real GSTINs
-type MockSupplier = { id: string; code?: string; name: string; printName?: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
+type MockSupplier = { id: string; code?: string; name: string; printName?: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
 const MOCK_SUPPLIERS: MockSupplier[] = [
   { id: "00000000-0000-4000-8000-000000000a01", code: "SUP-001", name: "Sample Distributors", gstin: "33AAAAA0000A1Z5", stateCode: "33", phone: "+919800000001", creditDays: 30, active: true },
   { id: "00000000-0000-4000-8000-000000000a02", code: "SUP-002", name: "Demo Pharma Traders", gstin: "33BBBBB1111B1Z5", stateCode: "33", phone: "+919800000002", creditDays: 15, active: true },
@@ -3212,7 +3833,7 @@ const stockMode = () => {
 };
 /** Block / recall / release done in this session (INV-20). */
 const BATCH_STORE_KEY = "meno.mock-batch-status.v1";
-type BatchOverride = { status: string; blockReason?: string; version: number };
+type BatchOverride = { status: string; blockReason?: string; version: number; categoryId?: string };
 const batchOverrides = (): Record<string, BatchOverride> => {
   try {
     return JSON.parse(sessionStorage.getItem(BATCH_STORE_KEY) ?? "{}") as Record<string, BatchOverride>;
@@ -3342,6 +3963,12 @@ const stockHandlers = [
 // E2E only: sessionStorage "meno.mock.batch" = "twin" adds the same batch in the second shop to the detail.
 const findBatch = (id: string) => stockItems().flatMap((i) => i.batches.map((b) => ({ i, b }))).find((x) => x.b.id === id);
 const batchMissing = () => problem(404, "INVENTORY_BATCH_NOT_FOUND", "This batch doesn't exist.");
+/** The category of a batch as the batch details answer carries it (synthetic categories, see the batch categories mocks below). */
+const batchCategoryFields = (categoryId: string | undefined) => {
+  seedBatchCategories();
+  const c = categoryId ? mockBatchCategories.find((x) => x.id === categoryId) : undefined;
+  return c ? { categoryId: c.id, categoryCode: c.code, categoryName: c.name } : {};
+};
 const batchDetail = (i: MockStockItem, b: MockBatch) => {
   const o = batchOverrides()[b.id];
   const version = o?.version ?? 0;
@@ -3349,6 +3976,7 @@ const batchDetail = (i: MockStockItem, b: MockBatch) => {
   const body = {
     ...batchView(b), itemId: i.id, itemCode: i.code, itemName: i.name, version,
     blockReason: o?.blockReason ?? (b.status === "BLOCKED" && !o ? "Seal damaged in transit" : undefined),
+    ...batchCategoryFields(o?.categoryId),
     elsewhere: twin ? [{ id: b.id, branchName: "Second shop", mrp: money(b.mrp), qty: "4.0000", status: b.status ?? "ACTIVE" }] : [],
   };
   return HttpResponse.json(body, { headers: { ETag: `"${version}"` } });
@@ -3414,6 +4042,60 @@ const batchDetailHandlers = [
       sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: { status, blockReason: status === "ACTIVE" ? undefined : reason, version: version + 1 } }));
       const next = findBatch(id);
       return next ? batchDetail(next.i, next.b) : batchMissing();
+    }),
+  ),
+  http.put(
+    `${API}/stock/batches/:id/category`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.batchcategory.manage")) return denied();
+      const id = String(params.id);
+      const found = findBatch(id);
+      if (!found) return batchMissing();
+      const { categoryId } = (await request.json()) as { categoryId?: string | null };
+      const existing = batchOverrides()[id];
+      const version = existing?.version ?? 0;
+      if (request.headers.get("If-Match") !== `"${version}"`) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this batch. Check it and try again.");
+      seedBatchCategories();
+      const category = categoryId ? mockBatchCategories.find((c) => c.id === categoryId) : undefined;
+      if (categoryId && !category) return problem(404, "INVENTORY_BATCH_CATEGORY_NOT_FOUND", "This batch category doesn't exist.");
+      if (category && !category.active && category.id !== existing?.categoryId) return problem(409, "INVENTORY_BATCH_CATEGORY_INACTIVE", "This batch category is inactive. Make it active first, or choose another.");
+      if ((existing?.categoryId ?? undefined) !== (categoryId ?? undefined)) {
+        const next: BatchOverride = { status: existing?.status ?? found.b.status ?? "ACTIVE", blockReason: existing?.blockReason, version: version + 1, categoryId: categoryId ?? undefined };
+        sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: next }));
+      }
+      const next = findBatch(id);
+      return next ? batchDetail(next.i, next.b) : batchMissing();
+    }),
+  ),
+  http.get(
+    `${API}/stock/by-category`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      seedBatchCategories();
+      const branchId = new URL(request.url).searchParams.get("branchId");
+      const held = stockItems()
+        .flatMap((i) => i.batches)
+        .filter((b) => b.qty > 0 && (!branchId || branchOf(b).id === branchId));
+      const overrides = batchOverrides();
+      const sum = (list: MockBatch[]) => ({
+        batchCount: list.length,
+        qty: list.reduce((n, b) => n + b.qty, 0).toFixed(4),
+        value: list.reduce((n, b) => n + b.qty * (b.landedCost ?? 0), 0).toFixed(4),
+        missingCostBatches: list.filter((b) => b.landedCost === undefined).length,
+      });
+      const rows = [...mockBatchCategories]
+        .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+        .map((c) => ({ categoryId: c.id, code: c.code, name: c.name, active: c.active, ...sum(held.filter((b) => overrides[b.id]?.categoryId === c.id)) }))
+        .filter((r) => r.active || r.batchCount > 0);
+      const none = { active: true, ...sum(held.filter((b) => !overrides[b.id]?.categoryId)) };
+      const all = [...rows, none];
+      return HttpResponse.json({
+        items: all,
+        totalBatches: all.reduce((n, r) => n + r.batchCount, 0),
+        totalQty: all.reduce((n, r) => n + Number(r.qty), 0).toFixed(4),
+        totalValue: all.reduce((n, r) => n + Number(r.value), 0).toFixed(4),
+      });
     }),
   ),
 ];
@@ -4124,6 +4806,1755 @@ function lowStockLines() {
     })
     .sort((a, b) => Number(b.state === "OUT") - Number(a.state === "OUT") || a.itemName.localeCompare(b.itemName));
 }
+// ---- non-moving stock (INV-13): fixed rows, filtered like the API.
+const NON_MOVING_ROWS = [
+  { itemId: "00000000-0000-4000-8000-0000000000d1", itemCode: "MED-9001", itemName: "Old Cough Syrup", branchId: MOCK_BRANCH_MAIN, classification: "DEAD", onHand: "40", value: "1200.00", daysHeld: 400, daysSinceLastSale: 260, soldInWindow: "0" },
+  { itemId: "00000000-0000-4000-8000-0000000000d2", itemCode: "MED-9002", itemName: "Slow Vitamin C", branchId: MOCK_BRANCH_MAIN, classification: "SLOW", onHand: "100", value: "800.00", daysHeld: 300, daysSinceLastSale: 5, soldInWindow: "45", daysOfCover: "200" },
+];
+const nonMovingHandlers = [
+  http.get(`${API}/stock/non-moving`, (info) => {
+    if (wantsCsv(info.request)) return undefined; // the CSV handler answers
+    return withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.nonmoving.view")) return denied();
+      if (mockSwitch("meno.mock.nonmoving", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const cls = p.get("class");
+      if (cls && cls !== "DEAD" && cls !== "SLOW") return invalid("INVENTORY_NONMOVING_CLASS_INVALID", "Class must be DEAD or SLOW.");
+      for (const [k, min, max] of [["deadDays", 30, 1095], ["coverDays", 30, 3650]] as const) {
+        const v = p.get(k);
+        if (v !== null && (Number(v) < min || Number(v) > max)) return invalid("INVENTORY_NONMOVING_THRESHOLD_INVALID", "Days without a sale: 30 to 1095. Days of cover: 30 to 3650.");
+      }
+      const branchId = p.get("branchId");
+      const base = (mockSwitch("meno.mock.nonmoving", "empty") ? [] : NON_MOVING_ROWS).filter((r) => (!q || `${r.itemName} ${r.itemCode}`.toLowerCase().includes(q)) && (!branchId || r.branchId === branchId));
+      const shown = base.filter((r) => !cls || r.classification === cls).map((r) => ({ ...r, branchName: MOCK_BRANCH_NAMES[r.branchId], nearestExpiry: "2027-12-31" }));
+      const total = (c: string) => ({ rows: base.filter((r) => r.classification === c).length, value: base.filter((r) => r.classification === c).reduce((n, r) => n + Number(r.value), 0).toFixed(2) });
+      return HttpResponse.json({ ...pageOf(shown, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), dead: total("DEAD"), slow: total("SLOW"), deadDays: Number(p.get("deadDays") ?? 180), slowWindowDays: 90, slowCoverDays: Number(p.get("coverDays") ?? 180) });
+    })(info);
+  }),
+];
+
+// ---- fast-moving stock (INV ANX-02): fixed ranking, filtered like the API.
+const FAST_ROWS = [
+  { rank: 1, itemId: "00000000-0000-4000-8000-0000000000e1", itemCode: "MED-8001", itemName: "Paracetamol 500", abc: "A", soldQty: "800", soldValue: "24000.00", share: "80.0", cumulativeShare: "80.0", opening: "1000", in: "200", out: "800", closing: "400" },
+  { rank: 2, itemId: "00000000-0000-4000-8000-0000000000e2", itemCode: "MED-8002", itemName: "Cetirizine 10", abc: "B", soldQty: "150", soldValue: "4500.00", share: "15.0", cumulativeShare: "95.0", opening: "300", in: "0", out: "150", closing: "150" },
+  { rank: 3, itemId: "00000000-0000-4000-8000-0000000000e3", itemCode: "MED-8003", itemName: "Zinc Tablets", abc: "C", soldQty: "50", soldValue: "1500.00", share: "5.0", cumulativeShare: "100.0", opening: "100", in: "0", out: "50", closing: "50" },
+];
+const fastMovingHandlers = [
+  http.get(`${API}/stock/fast-moving`, (info) => {
+    if (wantsCsv(info.request)) return undefined; // the CSV handler answers
+    return withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.fastmoving.view")) return denied();
+      if (mockSwitch("meno.mock.fastmoving", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const cls = p.get("class");
+      if (cls && !["A", "B", "C"].includes(cls)) return invalid("INVENTORY_ABC_CLASS_INVALID", "Class must be A, B or C.");
+      const from = p.get("from") ?? "2026-09-24";
+      const to = p.get("to") ?? "2026-12-22";
+      if (from > to) return invalid("INVENTORY_ABC_PERIOD_INVALID", "Pick a period that ends today or earlier, starts before it ends and is at most 366 days long.");
+      const base = (mockSwitch("meno.mock.fastmoving", "empty") ? [] : FAST_ROWS).filter((r) => !q || `${r.itemName} ${r.itemCode}`.toLowerCase().includes(q));
+      const shown = base.filter((r) => !cls || r.abc === cls);
+      const classes = ["A", "B", "C"].map((c) => ({ abc: c, items: base.filter((r) => r.abc === c).length, value: base.filter((r) => r.abc === c).reduce((n, r) => n + Number(r.soldValue), 0).toFixed(2) }));
+      return HttpResponse.json({ ...pageOf(shown, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), classes, flow: { openingValue: "40000.00", inValue: "6000.00", outValue: "30000.00", closingValue: "16000.00" }, from, to, by: p.get("by") ?? "VALUE", aPercent: 80, bPercent: 95 });
+    })(info);
+  }),
+];
+
+// ---- stock aging (INV-16): fixed rows, labels like the API's default edges.
+const AGING_LABELS = { INWARD: ["0 to 30 days", "31 to 60 days", "61 to 90 days", "91 to 180 days", "181 to 365 days", "Over 365 days"], EXPIRY: ["Expired", "Within 30 days", "31 to 60 days", "61 to 90 days", "91 to 180 days", "Beyond 180 days"] };
+const AGING_ROWS = [
+  { itemId: "00000000-0000-4000-8000-0000000000f1", itemCode: "MED-7001", itemName: "Paracetamol 500", qty: "15", value: "450.00", inward: [[0, "150.00"], [3, "300.00"]], expiry: [[1, "150.00"], [5, "300.00"]] },
+  { itemId: "00000000-0000-4000-8000-0000000000f2", itemCode: "MED-7002", itemName: "Cetirizine 10", qty: "4", value: "120.00", inward: [[5, "120.00"]], expiry: [[0, "120.00"]] },
+];
+const agingHandlers = [
+  http.get(`${API}/stock/aging`, (info) => {
+    if (wantsCsv(info.request)) return undefined; // the CSV handler answers
+    return withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.aging.view")) return denied();
+      if (mockSwitch("meno.mock.aging", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const basis = p.get("basis") ?? "INWARD";
+      if (basis !== "INWARD" && basis !== "EXPIRY") return invalid("INVENTORY_AGING_BASIS_INVALID", "Age by INWARD date or by EXPIRY.");
+      const rows = (mockSwitch("meno.mock.aging", "empty") ? [] : AGING_ROWS).filter((r) => !q || `${r.itemName} ${r.itemCode}`.toLowerCase().includes(q));
+      const key = basis === "INWARD" ? "inward" : "expiry";
+      const items = rows.map((r) => ({ itemId: r.itemId, itemCode: r.itemCode, itemName: r.itemName, qty: r.qty, value: r.value, cells: r[key].map(([index, value]) => ({ index, qty: "1", value })) }));
+      const buckets = AGING_LABELS[basis].map((label, index) => ({ index, label, qty: "1", value: rows.reduce((n, r) => n + Number(r[key].find(([i]) => i === index)?.[1] ?? 0), 0).toFixed(2), batches: rows.filter((r) => r[key].some(([i]) => i === index)).length }));
+      return HttpResponse.json({ ...pageOf(items, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), buckets, basis, asOn: "2026-12-22" });
+    })(info);
+  }),
+];
+
+// ---- stock reservation (INV-17): claims in memory; availability worked out like the API (on hand fixed at 20 per medicine).
+type MockReservation = { id: string; itemId: string; itemName: string; qty: number; sourceType: string; reference?: string; status: string; releaseReason?: string; version: number };
+const MOCK_ON_HAND = 20;
+const mockReservations: MockReservation[] = [{ id: "00000000-0000-4000-8000-0000000000a1", itemId: "00000000-0000-4000-8000-0000000000a9", itemName: "Paracetamol 500", qty: 11, sourceType: "HELD_BILL", reference: "Counter 1", status: "ACTIVE", version: 0 }];
+const reservedQtyOf = (itemId: string) => mockReservations.filter((c) => c.itemId === itemId && c.status === "ACTIVE").reduce((n, c) => n + c.qty, 0);
+const reservationView = (c: MockReservation) => {
+  const reserved = reservedQtyOf(c.itemId);
+  return { id: c.id, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", itemId: c.itemId, itemName: c.itemName, qty: String(c.qty), sourceType: c.sourceType, reference: c.reference, status: c.status, releaseReason: c.releaseReason,
+    onHand: String(MOCK_ON_HAND), reservedTotal: String(reserved), available: String(MOCK_ON_HAND - reserved), overReserved: MOCK_ON_HAND - reserved < 0, version: c.version };
+};
+const reservationHandlers = [
+  http.get(`${API}/stock-reservations/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("inventory.reservation.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop" }], sourceTypes: ["HELD_BILL", "SALES_ORDER", "MANUAL"], manualMaxDays: 90, textMaxLength: 200, canManage: p.includes("inventory.reservation.manage") });
+  })),
+  http.get(`${API}/stock-reservations/availability/:itemId`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.view")) return denied();
+    const reserved = reservedQtyOf(String(params.itemId));
+    return HttpResponse.json({ itemId: params.itemId, onHand: String(MOCK_ON_HAND), reserved: String(reserved), available: String(MOCK_ON_HAND - reserved), overReserved: MOCK_ON_HAND - reserved < 0, claims: 0 });
+  })),
+  http.get(`${API}/stock-reservations/availability`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.view")) return denied();
+    const items = [...new Set(mockReservations.filter((c) => c.status === "ACTIVE").map((c) => c.itemId))].map((id) => {
+      const c = mockReservations.find((x) => x.itemId === id)!;
+      const reserved = reservedQtyOf(id);
+      return { branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", itemId: id, itemName: c.itemName, onHand: String(MOCK_ON_HAND), reserved: String(reserved), available: String(MOCK_ON_HAND - reserved), overReserved: MOCK_ON_HAND - reserved < 0, claims: 1 };
+    });
+    const p = new URL(request.url).searchParams;
+    return HttpResponse.json(pageOf(items, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.get(`${API}/stock-reservations`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.view")) return denied();
+    if (mockSwitch("meno.mock.reservations", "error")) return problem(500, "HTTP_500", "Server error.");
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status") ?? "ACTIVE";
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = (mockSwitch("meno.mock.reservations", "empty") ? [] : mockReservations).filter((c) => (status === "ALL" || c.status === status) && (!p.get("sourceType") || c.sourceType === p.get("sourceType")) && (!q || `${c.itemName} ${c.reference ?? ""}`.toLowerCase().includes(q))).slice().reverse().map(reservationView);
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), activeCount: mockReservations.filter((c) => c.status === "ACTIVE").length });
+  })),
+  http.post(`${API}/stock-reservations`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.manage")) return denied();
+    const b = (await request.json()) as { itemId?: string; qty?: string; reference?: string };
+    const qty = Number(b.qty);
+    if (!b.qty || !(qty > 0)) return problem(400, "INVENTORY_RESERVATION_QTY_INVALID", "Enter a quantity above 0 with up to 4 decimals.");
+    const free = MOCK_ON_HAND - reservedQtyOf(b.itemId ?? "");
+    if (qty > free) return problem(409, "INVENTORY_RESERVATION_EXCEEDS_AVAILABLE", `Only ${Math.max(0, free)} is available to reserve.`);
+    const c: MockReservation = { id: crypto.randomUUID(), itemId: b.itemId ?? "", itemName: "Chosen medicine", qty, sourceType: "MANUAL", reference: b.reference || undefined, status: "ACTIVE", version: 0 };
+    mockReservations.push(c);
+    return HttpResponse.json(reservationView(c), { status: 201 });
+  })),
+  http.post(`${API}/stock-reservations/:id/release`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.reservation.manage")) return denied();
+    const c = mockReservations.find((x) => x.id === params.id);
+    if (!c) return problem(404, "INVENTORY_RESERVATION_NOT_FOUND", "This reservation doesn't exist.");
+    if (c.sourceType !== "MANUAL") return problem(409, "INVENTORY_RESERVATION_NOT_MANUAL", "This is held for an order or a held bill. Cancel the order or discard the bill to release it.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "INVENTORY_RESERVATION_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    c.status = "RELEASED";
+    c.releaseReason = reason;
+    c.version += 1;
+    return HttpResponse.json(reservationView(c));
+  })),
+];
+
+// ---- quotations (POS-19): in memory; priced at a flat 12% GST like the counter mock, converted into a bill number.
+type MockQuotation = { id: string; docNo: string; docDate: string; validUntil: string; customerName?: string; notes?: string; status: string; grandTotal: number; version: number; cancelReason?: string; convertedDocNo?: string; lines: { itemId: string; qty: string; discountPct?: string }[] };
+const mockQuotations: MockQuotation[] = [];
+const quotationView = (c: MockQuotation) => {
+  const total = c.grandTotal.toFixed(2);
+  const taxable = (c.grandTotal / 1.12).toFixed(2);
+  return { id: c.id, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", docNo: c.docNo, docDate: c.docDate, validUntil: c.validUntil, customerName: c.customerName, notes: c.notes, billDiscountPct: "0", status: c.status === "OPEN" && c.validUntil < "2026-12-22" ? "EXPIRED" : c.status,
+    subtotal: total, discount: "0.00", taxable, tax: (c.grandTotal - Number(taxable)).toFixed(2), roundOff: "0.00", grandTotal: total, convertedDocNo: c.convertedDocNo, cancelReason: c.cancelReason, version: c.version, lineCount: c.lines.length,
+    lines: c.lines.map((l, i) => ({ lineNo: i + 1, itemId: l.itemId, itemName: "Paracetamol 500", qty: l.qty, looseQty: "0", mrp: "112.00", rate: "100.00", discountPct: l.discountPct || "0", gstRate: "12", taxable: (Number(l.qty) * 100).toFixed(2), tax: (Number(l.qty) * 12).toFixed(2), total: (Number(l.qty) * 112).toFixed(2) })) };
+};
+const quotationHandlers = [
+  http.get(`${API}/sales/quotations/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("sales.quotation.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop" }], statuses: ["OPEN", "EXPIRED", "CONVERTED", "CANCELLED"], defaultValidityDays: 7, maxValidityDays: 90, maxLines: 100, notesMaxLength: 300, reasonMaxLength: 200, canManage: p.includes("sales.quotation.manage") });
+  })),
+  http.get(`${API}/sales/quotations/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.quotation.view")) return denied();
+    const c = mockQuotations.find((x) => x.id === params.id);
+    return c ? HttpResponse.json(quotationView(c), { headers: { ETag: `"${c.version}"` } }) : problem(404, "SALES_QUOTATION_NOT_FOUND", "This quotation doesn't exist.");
+  })),
+  http.get(`${API}/sales/quotations`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.quotation.view")) return denied();
+    if (mockSwitch("meno.mock.quotations", "error")) return problem(500, "HTTP_500", "Server error.");
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("SALES_QUOTATION_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const status = p.get("status");
+    const rows = (mockSwitch("meno.mock.quotations", "empty") ? [] : mockQuotations).map(quotationView).filter((c) => (!status || c.status === status) && (!q || `${c.docNo} ${c.customerName ?? ""}`.toLowerCase().includes(q))).reverse();
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/sales/quotations/:id/convert`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.quotation.manage")) return denied();
+    const c = mockQuotations.find((x) => x.id === params.id);
+    if (!c) return problem(404, "SALES_QUOTATION_NOT_FOUND", "This quotation doesn't exist.");
+    if (c.status !== "OPEN") return problem(409, "SALES_QUOTATION_NOT_OPEN", "Only an open quotation can be converted.");
+    c.status = "CONVERTED";
+    c.convertedDocNo = `INV/${String(mockQuotations.indexOf(c) + 1).padStart(6, "0")}`;
+    c.version += 1;
+    return HttpResponse.json({ quotation: quotationView(c), invoiceId: crypto.randomUUID(), invoiceNo: c.convertedDocNo, grandTotal: c.grandTotal.toFixed(2), priceChanged: false });
+  })),
+  http.post(`${API}/sales/quotations/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("sales.quotation.manage")) return denied();
+    const c = mockQuotations.find((x) => x.id === params.id);
+    if (!c) return problem(404, "SALES_QUOTATION_NOT_FOUND", "This quotation doesn't exist.");
+    const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
+    if (reason.length < 3) return problem(400, "SALES_QUOTATION_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    c.status = "CANCELLED";
+    c.cancelReason = reason;
+    c.version += 1;
+    return HttpResponse.json(quotationView(c));
+  })),
+  http.post(`${API}/sales/quotations`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.quotation.manage")) return denied();
+    const b = (await request.json()) as { customerName?: string; notes?: string; validUntil?: string; lines?: { itemId: string; qty: string; discountPct?: string }[] };
+    if (!b.lines?.length) return problem(400, "SALES_QUOTATION_LINES_REQUIRED", "Add at least one medicine to the quotation.");
+    const total = b.lines.reduce((n, l) => n + Number(l.qty) * 112, 0);
+    const c: MockQuotation = { id: crypto.randomUUID(), docNo: `QT/${String(mockQuotations.length + 1).padStart(6, "0")}`, docDate: "2026-12-22", validUntil: b.validUntil ?? "2026-12-29", customerName: b.customerName, notes: b.notes, status: "OPEN", grandTotal: total, version: 0, lines: b.lines };
+    mockQuotations.push(c);
+    return HttpResponse.json(quotationView(c), { status: 201, headers: { ETag: `"0"` } });
+  })),
+];
+
+// ---- counter closing (POS-14): in-memory shifts; the mock bills bring 348.00 of cash and 100.00 of UPI into every open shift.
+type MockShift = { id: string; status: string; openedAt: string; closedAt?: string; openingFloat: string; counts: { denomination: number; notes: number; amount: string }[]; countedCash?: string; variance?: string; closeNote?: string; version: number };
+const mockShifts: MockShift[] = [];
+const SHIFT_DENOMS = [2000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
+const SHIFT_CASH = 34800n;
+const shiftPaise = (v: string) => { const [r = "0", p = ""] = v.split("."); return BigInt(r) * 100n + BigInt((p + "00").slice(0, 2)); };
+const shiftMoney = (p: bigint) => `${p < 0n ? "-" : ""}${(p < 0n ? -p : p) / 100n}.${String((p < 0n ? -p : p) % 100n).padStart(2, "0")}`;
+const shiftReport = (m: MockShift) => {
+  const expected = shiftMoney(shiftPaise(m.openingFloat) + SHIFT_CASH);
+  return { id: m.id, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", status: m.status, openedAt: m.openedAt, closedAt: m.closedAt, openingFloat: m.openingFloat, bills: 2, salesTotal: "448.00", tenders: [{ tender: "CASH", label: "Cash", amount: "348.00" }, { tender: "UPI", label: "UPI", amount: "100.00" }],
+    cashSales: "348.00", expectedCash: expected, countedCash: m.countedCash, variance: m.variance, closeNote: m.closeNote, counts: m.counts, cashRefunds: "0.00", live: m.status === "OPEN", version: m.version };
+};
+const shiftHandlers = [
+  http.get(`${API}/sales/cash-shifts/options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("sales.shift.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop" }], denominations: SHIFT_DENOMS.map((value) => ({ value, label: `Rs ${value}` })), noteMaxLength: 200, canManage: p.includes("sales.shift.manage") });
+  })),
+  http.get(`${API}/sales/cash-shifts/current`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.shift.view")) return denied();
+    if (mockSwitch("meno.mock.shifts", "error")) return problem(500, "HTTP_500", "Server error.");
+    const open = mockShifts.find((m) => m.status === "OPEN");
+    return open ? HttpResponse.json(shiftReport(open), { headers: { ETag: `"${open.version}"` } }) : new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/sales/cash-shifts/:id/transactions`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.shift.view")) return denied();
+    if (!mockShifts.some((x) => x.id === params.id)) return problem(404, "SALES_SHIFT_NOT_FOUND", "This shift doesn't exist.");
+    const items = [{ invoiceId: "00000000-0000-4000-8000-0000000000c2", docNo: "INV/26-27/00002", postedAt: new Date().toISOString(), customerName: "Walk in", total: "224.00", cash: "124.00", paymentLabel: "Cash + UPI" }, { invoiceId: "00000000-0000-4000-8000-0000000000c1", docNo: "INV/26-27/00001", postedAt: new Date().toISOString(), customerName: "Walk in", total: "224.00", cash: "224.00", paymentLabel: "Cash" }];
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: 2, totalPages: 1 });
+  })),
+  http.get(`${API}/sales/cash-shifts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.shift.view")) return denied();
+    const m = mockShifts.find((x) => x.id === params.id);
+    return m ? HttpResponse.json(shiftReport(m), { headers: { ETag: `"${m.version}"` } }) : problem(404, "SALES_SHIFT_NOT_FOUND", "This shift doesn't exist.");
+  })),
+  http.get(`${API}/sales/cash-shifts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.shift.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const rows = mockShifts.filter((m) => !status || m.status === status).slice().reverse().map((m) => ({ ...shiftReport(m), expectedCash: shiftReport(m).expectedCash }));
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/sales/cash-shifts/:id/close`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("sales.shift.manage")) return denied();
+    const m = mockShifts.find((x) => x.id === params.id);
+    if (!m) return problem(404, "SALES_SHIFT_NOT_FOUND", "This shift doesn't exist.");
+    if (m.status !== "OPEN") return problem(409, "SALES_SHIFT_NOT_OPEN", "This shift is already closed.");
+    const b = (await request.json()) as { counts?: { denomination: number; count: number }[]; note?: string };
+    const counts = (b.counts ?? []).map((c) => ({ denomination: c.denomination, notes: c.count, amount: String(c.denomination * c.count) + ".00" }));
+    const counted = counts.reduce((n, c) => n + BigInt(c.denomination) * BigInt(c.notes) * 100n, 0n);
+    const variance = counted - (shiftPaise(m.openingFloat) + SHIFT_CASH);
+    if (variance !== 0n && !(b.note ?? "").trim()) return problem(422, "SALES_SHIFT_VARIANCE_NOTE_REQUIRED", "The cash doesn't match. Write a note to explain it.");
+    Object.assign(m, { status: "CLOSED", closedAt: new Date().toISOString(), counts, countedCash: shiftMoney(counted), variance: shiftMoney(variance), closeNote: b.note, version: m.version + 1 });
+    return HttpResponse.json(shiftReport(m));
+  })),
+  http.post(`${API}/sales/cash-shifts`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.shift.manage")) return denied();
+    const b = (await request.json()) as { openingFloat?: string };
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(b.openingFloat ?? "")) return problem(400, "SALES_SHIFT_FLOAT_INVALID", "Enter the opening cash, 0 or more, with up to 2 decimals.");
+    if (mockShifts.some((m) => m.status === "OPEN")) return problem(409, "SALES_SHIFT_ALREADY_OPEN", "This counter already has an open shift. Close it first.");
+    const m: MockShift = { id: crypto.randomUUID(), status: "OPEN", openedAt: new Date().toISOString(), openingFloat: b.openingFloat ?? "0", counts: [], version: 0 };
+    mockShifts.push(m);
+    return HttpResponse.json(shiftReport(m), { status: 201, headers: { ETag: `"0"` } });
+  })),
+];
+
+// ---- wholesale invoice (WHS-06 / WHS-15 / WHS-16 / DOC-06): one fixed posted invoice, dispatch and e-invoice kept in memory.
+const WHI_ID = "00000000-0000-4000-8000-0000000000b1";
+let whiDispatch: Record<string, unknown> | null = null;
+let whiIrn: { irn: string; ackNo: string; ackAt: string } | null = null;
+const whiView = (canDispatch: boolean, canEinvoice: boolean) => ({
+  invoice: { id: WHI_ID, docNo: "INV/26-27/000001", docDate: "2026-12-22", branchName: "Main shop", status: "POSTED", saleType: "WHOLESALE", customer: { name: "Gamma Medicals", gstin: "33ABCDE1234F1Z5" }, version: 1, lines: [], totals: { net: "840.00" } },
+  dispatch: whiDispatch ?? undefined,
+  charges: [{ kind: "FREIGHT", label: "Freight", amount: "100.00", gstRate: "12", gstAmount: "12.00" }],
+  einvoice: { applicable: true, enabled: true, provider: "TEST", irn: whiIrn?.irn, ackNo: whiIrn?.ackNo, ackAt: whiIrn?.ackAt, issuedBy: whiIrn ? "TEST" : undefined, canGenerate: !whiIrn && canEinvoice, reason: whiIrn ? "This invoice already has an IRN." : undefined },
+  combined: { sections: [
+    { section: "SALE", label: "Sales", sign: 1, documents: [{ docNo: "INV/26-27/000001", date: "2026-12-22", taxable: "500.00", tax: "60.00", total: "560.00" }], taxable: "500.00", tax: "60.00", total: "560.00" },
+    { section: "SALES_RETURN", label: "Less sales return", sign: -1, documents: [{ docNo: "CN/0001", date: "2026-12-22", taxable: "100.00", tax: "12.00", total: "112.00" }], taxable: "100.00", tax: "12.00", total: "112.00" },
+    { section: "BRK_EXP_RETURN", label: "Less breakage / expiry return", sign: -1, documents: [], taxable: "0.00", tax: "0.00", total: "0.00" },
+    { section: "REPLACEMENT", label: "Add replacement", sign: 1, documents: [], taxable: "100.00", tax: "12.00", total: "112.00" },
+  ], charges: "150.00", chargesGst: "18.00", other: "0.00", netPayable: "728.00" },
+  canDispatch,
+});
+const wholesaleInvoiceHandlers = [
+  http.get(`${API}/wholesale/invoices/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.invoice.view") ? HttpResponse.json({ chargeKinds: [{ code: "FREIGHT", label: "Freight" }, { code: "INSURANCE", label: "Insurance" }, { code: "PACKING", label: "Packing" }, { code: "OTHER", label: "Other charges" }], chargesGst: "HIGHEST_LINE_RATE" }) : denied()))),
+  http.get(`${API}/wholesale/invoices/:id`, withAuth(({ user, params }) => {
+    const p = permissionsOf(user);
+    if (!p.includes("sales.invoice.view")) return denied();
+    if (params.id !== WHI_ID) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+    return HttpResponse.json(whiView(p.includes("sales.invoice.dispatch"), p.includes("sales.invoice.einvoice")));
+  })),
+  http.put(`${API}/wholesale/invoices/:id/dispatch`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.invoice.dispatch")) return denied();
+    const b = (await request.json()) as Record<string, unknown>;
+    if (b.vehicleNo && !/^[A-Z0-9][A-Z0-9 -]{3,14}$/i.test(String(b.vehicleNo))) return problem(400, "SALES_CHALLAN_VEHICLE_INVALID", "Enter the vehicle number with letters and digits only, 4 to 15 characters.");
+    whiDispatch = { ...b, vehicleNo: b.vehicleNo ? String(b.vehicleNo).toUpperCase() : undefined, version: whiDispatch ? Number(whiDispatch.version) + 1 : 0 };
+    return HttpResponse.json(whiDispatch);
+  })),
+  http.post(`${API}/wholesale/invoices/:id/einvoice`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.invoice.einvoice")) return denied();
+    if (whiIrn) return problem(409, "EINVOICE_ALREADY_MADE", "This invoice already has an IRN.");
+    whiIrn = { irn: "a".repeat(64), ackNo: "123456789012", ackAt: new Date().toISOString() };
+    return HttpResponse.json(whiView(true, true).einvoice);
+  })),
+];
+
+// ---- distributor pricing (PRC-02 / PRC-03 / PRC-11): rules and discounts in memory, a rate check that follows them.
+type MockPriceRule = { id: string; priceListId: string; priceListName: string; scopeType: string; scopeId?: string; scopeName?: string; kind: string; pct: string; active: boolean; version: number };
+type MockCompanyDiscount = { id: string; manufacturerId: string; manufacturerName: string; priceListId?: string; priceListName?: string; discountPct: string; validFrom: string; validTo?: string; active: boolean; version: number };
+const mockPriceRules: MockPriceRule[] = [];
+const mockCompanyDiscounts: MockCompanyDiscount[] = [];
+const priceRuleView = (r: MockPriceRule) => ({ ...r, description: `${r.kind === "MRP_LESS_PCT" ? "MRP less " : "Cost plus "}${r.pct}%${r.scopeName ? ` for ${r.scopeName}` : ""}` });
+const distributorPricingHandlers = [
+  http.get(`${API}/price-rules`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const rows = mockPriceRules.filter((r) => (!p.get("priceListId") || r.priceListId === p.get("priceListId")) && (!status || (status === "ACTIVE") === r.active)).map(priceRuleView);
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/price-rules`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.manage")) return denied();
+    const b = (await request.json()) as { priceListId: string; scopeType: string; scopeId?: string; kind: string; pct: string };
+    if (!/^\d{1,4}(\.\d{1,4})?$/.test(b.pct) || (b.kind === "MRP_LESS_PCT" && Number(b.pct) >= 100)) return problem(400, "PRICING_RULE_PCT_INVALID", "Enter the percent below the MRP, 0 up to 99.9999.");
+    if (mockPriceRules.some((r) => r.active && r.priceListId === b.priceListId && r.scopeType === b.scopeType && r.scopeId === b.scopeId)) return problem(409, "PRICING_RULE_DUPLICATE", "This price list already has an active rule for that. Change it instead.");
+    const r: MockPriceRule = { id: crypto.randomUUID(), priceListId: b.priceListId, priceListName: "Retailer A", scopeType: b.scopeType, scopeId: b.scopeId, scopeName: b.scopeType === "ALL" ? undefined : "Chosen", kind: b.kind, pct: b.pct, active: true, version: 0 };
+    mockPriceRules.push(r);
+    return HttpResponse.json(priceRuleView(r), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.put(`${API}/price-rules/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.manage")) return denied();
+    const r = mockPriceRules.find((x) => x.id === params.id);
+    if (!r) return problem(404, "PRICING_RULE_NOT_FOUND", "This rule doesn't exist.");
+    const b = (await request.json()) as { kind: string; pct: string; active: boolean };
+    Object.assign(r, { kind: b.kind, pct: b.pct, active: b.active, version: r.version + 1 });
+    return HttpResponse.json(priceRuleView(r));
+  })),
+  http.get(`${API}/company-discounts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const rows = mockCompanyDiscounts.filter((d) => !status || (status === "ACTIVE") === d.active);
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/company-discounts`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.manage")) return denied();
+    const b = (await request.json()) as { manufacturerId: string; priceListId?: string; discountPct: string; validFrom?: string; validTo?: string };
+    if (!/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/.test(b.discountPct) || Number(b.discountPct) <= 0) return problem(400, "PRICING_DISCOUNT_INVALID", "Enter a discount above 0 up to 100, with up to 2 decimals.");
+    if (mockCompanyDiscounts.some((d) => d.active && d.manufacturerId === b.manufacturerId && d.priceListId === b.priceListId)) return problem(409, "PRICING_COMPANY_DISCOUNT_OVERLAP", "There is already a discount for this manufacturer and rate level in those dates.");
+    const d: MockCompanyDiscount = { id: crypto.randomUUID(), manufacturerId: b.manufacturerId, manufacturerName: "Acme Pharma", priceListId: b.priceListId, priceListName: b.priceListId ? "Retailer A" : undefined, discountPct: Number(b.discountPct).toFixed(2), validFrom: b.validFrom ?? "2026-12-22", validTo: b.validTo, active: true, version: 0 };
+    mockCompanyDiscounts.push(d);
+    return HttpResponse.json(d, { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.put(`${API}/company-discounts/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("pricing.rule.manage")) return denied();
+    const d = mockCompanyDiscounts.find((x) => x.id === params.id);
+    if (!d) return problem(404, "PRICING_COMPANY_DISCOUNT_NOT_FOUND", "This discount doesn't exist.");
+    const b = (await request.json()) as { discountPct: string; active: boolean };
+    Object.assign(d, { discountPct: Number(b.discountPct).toFixed(2), active: b.active, version: d.version + 1 });
+    return HttpResponse.json(d);
+  })),
+  http.get(`${API}/pricing/rate-check`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("pricing.rule.view")) return denied();
+    const rule = mockPriceRules.find((r) => r.active && r.scopeType === "ALL" && r.kind === "MRP_LESS_PCT");
+    const discount = mockCompanyDiscounts.find((d) => d.active);
+    return HttpResponse.json({ source: rule ? "MARGIN_RULE" : "NONE", ruleDescription: rule ? priceRuleView(rule).description : undefined, priceListName: "Retailer A", rate: rule ? String(100 - Number(rule.pct)) : undefined, mrp: "100", cost: "60", manufacturerName: "Acme Pharma", companyDiscountPct: discount ? String(Number(discount.discountPct)) : undefined });
+  })),
+];
+
+// ---- e-invoice management (WHS-06 / GST-06): two fixed invoices, one pending and one made; bulk makes the pending one.
+const eInvoiceRows = [
+  { id: "00000000-0000-4000-8000-0000000000d1", docNo: "INV/26-27/000001", docDate: "2026-12-20", customerName: "Gamma Medicals", buyerGstin: "33ABCDE1234F1Z5", grandTotal: "840.00", status: "PENDING" as string, irn: undefined as string | undefined },
+  { id: "00000000-0000-4000-8000-0000000000d2", docNo: "INV/26-27/000002", docDate: "2026-12-21", customerName: "Delta Medicals", buyerGstin: "33ABCDE1234F1Z5", grandTotal: "1200.00", status: "MADE", irn: "b".repeat(64) },
+];
+const eInvoiceHandlers = [
+  http.get(`${API}/gst/e-invoices`, withAuth(({ user, request }) => {
+    const perms = permissionsOf(user);
+    if (!perms.includes("sales.invoice.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    if (status && !["PENDING", "MADE", "NOT_REGISTERED", "ALL"].includes(status)) return invalid("EINVOICE_STATUS_INVALID", "Status must be PENDING, MADE, NOT_REGISTERED or ALL.");
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("EINVOICE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = eInvoiceRows.filter((r) => (!status || status === "ALL" || r.status === status) && (!q || `${r.docNo} ${r.customerName}`.toLowerCase().includes(q)));
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { pending: eInvoiceRows.filter((r) => r.status === "PENDING").length, made: eInvoiceRows.filter((r) => r.status === "MADE").length, notRegistered: 0, enabled: true, applicable: true, provider: "TEST", thresholdCrore: 5, turnoverCrore: 12, canMake: perms.includes("sales.invoice.einvoice") } });
+  })),
+  http.post(`${API}/gst/e-invoices/generate`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.invoice.einvoice")) return denied();
+    const b = (await request.json()) as { invoiceIds?: string[] };
+    if (!b.invoiceIds?.length) return invalid("EINVOICE_BULK_SIZE_INVALID", "Choose 1 to 50 invoices.");
+    const results = b.invoiceIds.map((id) => {
+      const r = eInvoiceRows.find((x) => x.id === id);
+      if (!r || r.status === "MADE") return { invoiceId: id, ok: false, code: "EINVOICE_ALREADY_MADE", message: "This invoice already has an IRN." };
+      r.status = "MADE";
+      r.irn = "c".repeat(64);
+      return { invoiceId: id, ok: true, irn: r.irn };
+    });
+    return HttpResponse.json({ results, made: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length });
+  })),
+];
+
+// ---- e-way bills (WHS-07): one invoice above the limit to prepare, one prepared bill; the portal's number is recorded by hand.
+type MockEway = { id: string; invoiceId: string; docNo: string; docDate: string; customerName: string; value: string; status: string; transportMode: string; vehicleType?: string; vehicleNo?: string; transporterGstin?: string; transporterName?: string; transDocNo?: string; transDocDate?: string; distanceKm: number; ewbNo?: string; generatedOn?: string; validUntil?: string; cancelReason?: string; version: number };
+const ewayInvoices = [
+  { id: "00000000-0000-4000-8000-0000000000e1", docNo: "INV/26-27/000010", docDate: "2026-12-20", customerName: "Gamma Medicals", buyerGstin: "33ABCDE1234F1Z5", value: "84000.00" },
+  { id: "00000000-0000-4000-8000-0000000000e2", docNo: "INV/26-27/000011", docDate: "2026-12-21", customerName: "Delta Medicals", buyerGstin: "33ABCDE1234F1Z5", value: "120000.00" },
+];
+const ewayBills: MockEway[] = [
+  { id: "00000000-0000-4000-8000-0000000000f2", invoiceId: ewayInvoices[1]!.id, docNo: ewayInvoices[1]!.docNo, docDate: ewayInvoices[1]!.docDate, customerName: "Delta Medicals", value: "120000.00", status: "PREPARED", transportMode: "ROAD", vehicleType: "REGULAR", vehicleNo: "TN09AB1234", transporterName: "Swift Roadways", distanceKm: 250, version: 0 },
+];
+const ewayLive = (invoiceId: string) => ewayBills.find((b) => b.invoiceId === invoiceId && b.status !== "CANCELLED");
+const ewayDetail = (b: MockEway) => ({ ...b, buyerGstin: "33ABCDE1234F1Z5", validityDays: Math.max(1, Math.ceil(b.distanceKm / (b.vehicleType === "ODC" ? 20 : 200))) });
+const ewayPartB = (b: Record<string, unknown>) => {
+  if (!b.transportMode) return invalid("EWAY_MODE_INVALID", "Choose the mode of transport.");
+  const km = Number(b.distanceKm);
+  if (!Number.isInteger(km) || km < 1 || km > 4000) return invalid("EWAY_DISTANCE_INVALID", "Enter the distance in km, from 1 to 4000.");
+  if (b.transportMode === "ROAD" && !b.vehicleNo && !b.transporterGstin) return invalid("EWAY_PART_B_REQUIRED", "By road, give the vehicle number or the transporter's GSTIN.");
+  if (b.transportMode !== "ROAD" && !b.transDocNo) return invalid("EWAY_PART_B_REQUIRED", "By rail, air or ship, give the transport document number and date.");
+  return null;
+};
+const ewayHandlers = [
+  http.get(`${API}/eway-bills/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.eway.view")) return denied();
+    return HttpResponse.json({ modes: [{ code: "ROAD", label: "Road" }, { code: "RAIL", label: "Rail" }, { code: "AIR", label: "Air" }, { code: "SHIP", label: "Ship" }], vehicleTypes: [{ code: "REGULAR", label: "Regular" }, { code: "ODC", label: "Over-dimensional cargo" }], threshold: "50000.00", today: stockDay(0), distanceMin: 1, distanceMax: 4000, reasonMaxLength: 200, bulkMax: 50, statuses: ["ALL", "TO_PREPARE", "PREPARED", "GENERATED", "CANCELLED"] });
+  })),
+  http.get(`${API}/eway-bills/readiness`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.eway.view")) return denied();
+    const inv = ewayInvoices.find((i) => i.id === new URL(request.url).searchParams.get("invoiceId"));
+    if (!inv) return problem(404, "EWAY_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+    return HttpResponse.json({ invoiceId: inv.id, docNo: inv.docNo, value: inv.value, aboveThreshold: true, hasLiveBill: Boolean(ewayLive(inv.id)), missing: [], canPrepare: !ewayLive(inv.id), threshold: "50000.00", vehicleHint: "TN09AB1234", transporterHint: "Swift Roadways" });
+  })),
+  http.get(`${API}/eway-bills/export`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    return new HttpResponse(JSON.stringify({ version: "1.0.0621", billLists: [] }), { headers: { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="eway-bills.json"' } });
+  })),
+  http.get(`${API}/eway-bills`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.eway.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status") || "ALL";
+    if (!["ALL", "TO_PREPARE", "PREPARED", "GENERATED", "CANCELLED"].includes(status)) return invalid("EWAY_STATUS_INVALID", "Choose to prepare, prepared, generated, cancelled or all.");
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("EWAY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const all = [
+      ...ewayInvoices.filter((i) => !ewayLive(i.id)).map((i) => ({ invoiceId: i.id, docNo: i.docNo, docDate: i.docDate, customerName: i.customerName, buyerGstin: i.buyerGstin, value: i.value, status: "TO_PREPARE", version: 0 } as Record<string, unknown>)),
+      ...ewayBills.map((b) => ({ invoiceId: b.invoiceId, docNo: b.docNo, docDate: b.docDate, customerName: b.customerName, buyerGstin: "33ABCDE1234F1Z5", value: b.value, billId: b.id, status: b.status, ewbNo: b.ewbNo, validUntil: b.validUntil, version: b.version })),
+    ];
+    const rows = all.filter((r) => (status === "ALL" ? r.status !== "CANCELLED" : r.status === status) && (!q || `${r.docNo} ${r.customerName}`.toLowerCase().includes(q)));
+    const count = (st: string) => all.filter((r) => r.status === st).length;
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { toPrepare: count("TO_PREPARE"), prepared: count("PREPARED"), generated: count("GENERATED"), cancelled: count("CANCELLED"), threshold: "50000.00" } });
+  })),
+  http.get(`${API}/eway-bills/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.eway.view")) return denied();
+    const b = ewayBills.find((x) => x.id === params.id);
+    return b ? HttpResponse.json(ewayDetail(b), { headers: { ETag: `"${b.version}"` } }) : problem(404, "EWAY_BILL_NOT_FOUND", "This e-way bill doesn't exist.");
+  })),
+  http.post(`${API}/eway-bills`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    const b = (await request.json()) as { invoiceId: string; partB: Record<string, unknown> };
+    const inv = ewayInvoices.find((i) => i.id === b.invoiceId);
+    if (!inv) return problem(404, "EWAY_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+    if (ewayLive(inv.id)) return problem(409, "EWAY_ALREADY_PREPARED", "This invoice already has an e-way bill. Open it, or cancel it first.");
+    const bad = ewayPartB(b.partB);
+    if (bad) return bad;
+    const bill = { id: `00000000-0000-4000-8000-00000000f${String(ewayBills.length + 10).padStart(3, "0")}`, invoiceId: inv.id, docNo: inv.docNo, docDate: inv.docDate, customerName: inv.customerName, value: inv.value, status: "PREPARED", ...b.partB, distanceKm: Number(b.partB.distanceKm), version: 0 } as MockEway;
+    ewayBills.push(bill);
+    return HttpResponse.json(ewayDetail(bill), { status: 201, headers: { ETag: '"0"' } });
+  })),
+  http.put(`${API}/eway-bills/:id`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    const b = ewayBills.find((x) => x.id === params.id);
+    if (!b) return problem(404, "EWAY_BILL_NOT_FOUND", "This e-way bill doesn't exist.");
+    const body = (await request.json()) as Record<string, unknown>;
+    const bad = ewayPartB(body);
+    if (bad) return bad;
+    if (b.status !== "PREPARED") return problem(409, "EWAY_NOT_PREPARED", "Only a prepared bill can be changed.");
+    if (ifMatchOf(request) !== b.version) return conflict();
+    Object.assign(b, body, { distanceKm: Number(body.distanceKm), version: b.version + 1 });
+    return HttpResponse.json(ewayDetail(b), { headers: { ETag: `"${b.version}"` } });
+  })),
+  http.post(`${API}/eway-bills/:id/generated`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    const b = ewayBills.find((x) => x.id === params.id);
+    if (!b) return problem(404, "EWAY_BILL_NOT_FOUND", "This e-way bill doesn't exist.");
+    const body = (await request.json()) as { ewbNo: string; generatedOn: string; validUntil: string };
+    if (!/^\d{12}$/.test(body.ewbNo)) return invalid("EWAY_NUMBER_INVALID", "The e-way bill number has 12 digits.");
+    if (b.status !== "PREPARED") return problem(409, "EWAY_NOT_PREPARED", "Only a prepared bill can be marked as generated.");
+    if (ifMatchOf(request) !== b.version) return conflict();
+    Object.assign(b, { status: "GENERATED", ewbNo: body.ewbNo, generatedOn: body.generatedOn, validUntil: body.validUntil, version: b.version + 1 });
+    return HttpResponse.json(ewayDetail(b), { headers: { ETag: `"${b.version}"` } });
+  })),
+  http.post(`${API}/eway-bills/:id/cancel`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.eway.manage")) return denied();
+    const b = ewayBills.find((x) => x.id === params.id);
+    if (!b) return problem(404, "EWAY_BILL_NOT_FOUND", "This e-way bill doesn't exist.");
+    const body = (await request.json()) as { reason?: string };
+    if (!body.reason?.trim()) return invalid("EWAY_REASON_INVALID", "Give a reason of up to 200 characters.");
+    if (b.status === "CANCELLED") return problem(409, "EWAY_NOT_PREPARED", "This bill is already cancelled.");
+    if (ifMatchOf(request) !== b.version) return conflict();
+    Object.assign(b, { status: "CANCELLED", cancelReason: body.reason.trim(), version: b.version + 1 });
+    return HttpResponse.json(ewayDetail(b), { headers: { ETag: `"${b.version}"` } });
+  })),
+];
+
+// ---- replacements (RET-07): Demo Regular Customer returned 10 of one medicine; one open promise already exists.
+type MockRpl = { id: string; docNo: string; docDate: string; customerId: string; customerName: string; status: string; notes?: string; cancelReason?: string; lines: { id: string; lineNo: number; returnId: string; returnNo: string; itemId: string; itemName: string; qtyDue: number; qtyReplaced: number }[]; supplies: { id: string; lineId: string; itemName: string; invoiceId: string; invoiceNo: string; qty: string; suppliedOn: string }[]; version: number };
+const RPL_CUSTOMER = "00000000-0000-4000-8000-0000000000c1";
+const rplReturn = { returnLineId: "00000000-0000-4000-8000-0000000000a1", returnId: "00000000-0000-4000-8000-0000000000a2", returnNo: "SR/26-27/000001", returnDate: "2026-12-18", itemId: "00000000-0000-4000-8000-0000000000a3", itemName: "Paracetamol 500", returned: 10 };
+const rplInvoices = [{ invoiceId: "00000000-0000-4000-8000-0000000000b1", invoiceNo: "INV/26-27/000020", invoiceDate: "2026-12-21", free: 4 }];
+const rpls: MockRpl[] = [{ id: "00000000-0000-4000-8000-0000000000b9", docNo: "RPL/26-27/000001", docDate: "2026-12-19", customerId: RPL_CUSTOMER, customerName: "Demo Regular Customer", status: "OPEN", lines: [{ id: "00000000-0000-4000-8000-0000000000ba", lineNo: 1, returnId: rplReturn.returnId, returnNo: rplReturn.returnNo, itemId: rplReturn.itemId, itemName: rplReturn.itemName, qtyDue: 4, qtyReplaced: 0 }], supplies: [], version: 0 }];
+const rplPromised = () => rpls.filter((r) => r.status !== "CANCELLED").reduce((n, r) => n + r.lines.reduce((m, l) => m + l.qtyDue, 0), 0);
+const rplDetail = (r: MockRpl) => {
+  const due = r.lines.reduce((n, l) => n + l.qtyDue, 0);
+  const done = r.lines.reduce((n, l) => n + l.qtyReplaced, 0);
+  return { id: r.id, branchId: "00000000-0000-4000-8000-0000000000d0", branchName: "Main shop", docNo: r.docNo, docDate: r.docDate, customerId: r.customerId, customerName: r.customerName, notes: r.notes, status: r.status, ageDays: 3, qtyDue: String(due), qtyReplaced: String(done), cancelReason: r.cancelReason,
+    lines: r.lines.map((l) => ({ ...l, qtyDue: String(l.qtyDue), qtyReplaced: String(l.qtyReplaced), remaining: String(l.qtyDue - l.qtyReplaced) })), supplies: r.supplies, version: r.version };
+};
+const rplHandlers = [
+  http.get(`${API}/replacements/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    return HttpResponse.json({ branches: [{ id: "00000000-0000-4000-8000-0000000000d0", name: "Main shop" }], statuses: ["OPEN", "FULFILLED", "CANCELLED"], maxLines: 50, notesMaxLength: 300, reasonMaxLength: 200, today: stockDay(0) });
+  })),
+  http.get(`${API}/replacements/return-lines`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    const available = rplReturn.returned - rplPromised();
+    return HttpResponse.json(available > 0 ? [{ ...rplReturn, branchId: "00000000-0000-4000-8000-0000000000d0", returned: String(rplReturn.returned), promised: String(rplPromised()), available: String(available) }] : []);
+  })),
+  http.get(`${API}/replacements/:id/invoices`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    const r = rpls.find((x) => x.id === params.id);
+    if (!r) return problem(404, "RETURNS_REPLACEMENT_NOT_FOUND", "This replacement doesn't exist.");
+    return HttpResponse.json(r.status === "OPEN" ? rplInvoices.filter((i) => i.free > 0).map((i) => ({ invoiceId: i.invoiceId, invoiceNo: i.invoiceNo, invoiceDate: i.invoiceDate, items: [{ itemId: rplReturn.itemId, itemName: rplReturn.itemName, free: String(i.free) }] })) : []);
+  })),
+  http.get(`${API}/replacements/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    const r = rpls.find((x) => x.id === params.id);
+    return r ? HttpResponse.json(rplDetail(r), { headers: { ETag: `"${r.version}"` } }) : problem(404, "RETURNS_REPLACEMENT_NOT_FOUND", "This replacement doesn't exist.");
+  })),
+  http.get(`${API}/replacements`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.replacement.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status") || "ALL";
+    if (!["ALL", "OPEN", "FULFILLED", "CANCELLED"].includes(status)) return invalid("RETURNS_REPLACEMENT_STATUS_INVALID", "Choose open, fulfilled, cancelled or all.");
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("RETURNS_REPLACEMENT_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = rpls.filter((r) => (status === "ALL" || r.status === status) && (!q || `${r.docNo} ${r.customerName} ${r.lines.map((l) => l.itemName).join(" ")}`.toLowerCase().includes(q)))
+      .map((r) => { const d = rplDetail(r); return { id: r.id, docNo: r.docNo, docDate: r.docDate, customerName: r.customerName, status: r.status, lines: r.lines.length, qtyDue: d.qtyDue, qtyReplaced: d.qtyReplaced, ageDays: 3, version: r.version }; });
+    const count = (st: string) => rpls.filter((r) => r.status === st).length;
+    const pending = rpls.filter((r) => r.status === "OPEN").reduce((n, r) => n + r.lines.reduce((m, l) => m + l.qtyDue - l.qtyReplaced, 0), 0);
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { open: count("OPEN"), fulfilled: count("FULFILLED"), cancelled: count("CANCELLED"), pendingQty: String(pending) } });
+  })),
+  http.post(`${API}/replacements`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.replacement.manage")) return denied();
+    const b = (await request.json()) as { customerId: string; notes?: string; lines: { returnLineId: string; qty: string }[] };
+    const line = b.lines?.[0];
+    if (!line) return invalid("RETURNS_REPLACEMENT_LINES_REQUIRED", "Choose at least one returned line to replace.");
+    const qty = Number(line.qty);
+    if (!(qty > 0)) return invalid("RETURNS_REPLACEMENT_QTY_INVALID", "Enter a quantity above 0 with up to 4 decimals.");
+    if (qty > rplReturn.returned - rplPromised()) return problem(422, "RETURNS_REPLACEMENT_QTY_EXCEEDS_RETURNED", `Only ${rplReturn.returned - rplPromised()} of ${rplReturn.itemName} on return ${rplReturn.returnNo} is left to replace.`);
+    const r: MockRpl = { id: `00000000-0000-4000-8000-00000000c${String(rpls.length + 10).padStart(3, "0")}`, docNo: `RPL/26-27/${String(rpls.length + 1).padStart(6, "0")}`, docDate: stockDay(0), customerId: b.customerId, customerName: "Demo Regular Customer", status: "OPEN", notes: b.notes,
+      lines: [{ id: `00000000-0000-4000-8000-00000000d${String(rpls.length + 10).padStart(3, "0")}`, lineNo: 1, returnId: rplReturn.returnId, returnNo: rplReturn.returnNo, itemId: rplReturn.itemId, itemName: rplReturn.itemName, qtyDue: qty, qtyReplaced: 0 }], supplies: [], version: 0 };
+    rpls.push(r);
+    return HttpResponse.json(rplDetail(r), { status: 201, headers: { ETag: '"0"' } });
+  })),
+  http.post(`${API}/replacements/:id/supplies`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("returns.replacement.manage")) return denied();
+    const r = rpls.find((x) => x.id === params.id);
+    if (!r) return problem(404, "RETURNS_REPLACEMENT_NOT_FOUND", "This replacement doesn't exist.");
+    if (r.status !== "OPEN") return problem(409, "RETURNS_REPLACEMENT_NOT_OPEN", "Only an open replacement can be changed.");
+    if (ifMatchOf(request) !== r.version) return conflict();
+    const b = (await request.json()) as { invoiceId: string; lines: { lineId: string; qty: string }[] };
+    const inv = rplInvoices.find((i) => i.invoiceId === b.invoiceId);
+    if (!inv) return problem(422, "RETURNS_REPLACEMENT_INVOICE_INVALID", "This must be a posted invoice of the same customer with replacement lines.");
+    for (const s of b.lines) {
+      const l = r.lines.find((x) => x.id === s.lineId);
+      const qty = Number(s.qty);
+      if (!l) return problem(422, "RETURNS_REPLACEMENT_LINE_NOT_FOUND", "This line is not on the replacement.");
+      if (qty > l.qtyDue - l.qtyReplaced) return problem(422, "RETURNS_REPLACEMENT_QTY_EXCEEDS_DUE", `Only ${l.qtyDue - l.qtyReplaced} of ${l.itemName} is still to replace.`);
+      if (qty > inv.free) return problem(422, "RETURNS_REPLACEMENT_QTY_EXCEEDS_INVOICE", `That invoice has only ${inv.free} of ${l.itemName} marked as replacement still free.`);
+      l.qtyReplaced += qty;
+      inv.free -= qty;
+      r.supplies.push({ id: `sup-${r.supplies.length + 1}`, lineId: l.id, itemName: l.itemName, invoiceId: inv.invoiceId, invoiceNo: inv.invoiceNo, qty: s.qty, suppliedOn: stockDay(0) });
+    }
+    if (r.lines.every((l) => l.qtyReplaced >= l.qtyDue)) r.status = "FULFILLED";
+    r.version += 1;
+    return HttpResponse.json(rplDetail(r), { headers: { ETag: `"${r.version}"` } });
+  })),
+  http.post(`${API}/replacements/:id/cancel`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("returns.replacement.manage")) return denied();
+    const r = rpls.find((x) => x.id === params.id);
+    if (!r) return problem(404, "RETURNS_REPLACEMENT_NOT_FOUND", "This replacement doesn't exist.");
+    if (r.status !== "OPEN") return problem(409, "RETURNS_REPLACEMENT_NOT_OPEN", "Only an open replacement can be changed.");
+    if (ifMatchOf(request) !== r.version) return conflict();
+    const b = (await request.json()) as { reason?: string };
+    if (!b.reason?.trim()) return invalid("RETURNS_REPLACEMENT_REASON_INVALID", "Say why, in up to 200 characters.");
+    if (r.supplies.length > 0) return problem(409, "RETURNS_REPLACEMENT_NOT_CANCELLABLE", "Goods have already been supplied against this replacement, so it can't be cancelled.");
+    Object.assign(r, { status: "CANCELLED", cancelReason: b.reason.trim(), version: r.version + 1 });
+    return HttpResponse.json(rplDetail(r), { headers: { ETag: `"${r.version}"` } });
+  })),
+];
+
+// ---- posting rules (ACX-17): one event with two roles; a rule added from today shows as current, a later one as upcoming.
+type MockPostingStep = { id: string; ledgerCode: string; ledgerName: string; effectiveFrom: string; own: boolean };
+const POSTING_TODAY = "2026-12-23";
+const POSTING_LEDGERS = [{ code: "SALES", name: "Sales", kind: "INCOME" }, { code: "SALES_RETURN", name: "Sales Return", kind: "INCOME" }, { code: "OUTPUT_CGST", name: "Output CGST", kind: "LIABILITY" }];
+const postingState: { own: Record<string, MockPostingStep[]> } = { own: {} };
+const postingView = () => ({
+  today: POSTING_TODAY,
+  ledgers: POSTING_LEDGERS,
+  events: [
+    { event: "SALE", label: "Sale", roles: [{ role: "SALES", label: "Sales (taxable value)", allowedKinds: ["INCOME"] }, { role: "OUTPUT_CGST", label: "Output CGST", allowedKinds: ["LIABILITY"] }].map((r) => {
+      const def = { id: undefined, ledgerCode: r.role, ledgerName: POSTING_LEDGERS.find((l) => l.code === r.role)?.name ?? r.role, effectiveFrom: "2000-01-01", own: false };
+      const mine = postingState.own[r.role] ?? [];
+      const now = [...mine.filter((m) => m.effectiveFrom <= POSTING_TODAY)].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).pop() ?? def;
+      return { ...r, current: now, upcoming: mine.filter((m) => m.effectiveFrom > POSTING_TODAY), history: [] };
+    }) },
+    { event: "RECEIPT", label: "Customer receipt", note: "Debits the cash or bank ledger of the payment mode. No ledger is chosen here.", roles: [] },
+  ],
+});
+const postingHandlers = [
+  http.get(`${API}/accounting/posting-rules`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.posting.view") ? HttpResponse.json(postingView()) : denied()))),
+  http.post(`${API}/accounting/posting-rules`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.posting.manage")) return denied();
+    const b = (await request.json()) as { event?: string; role?: string; ledgerCode?: string; effectiveFrom?: string };
+    const ledger = POSTING_LEDGERS.find((l) => l.code === b.ledgerCode);
+    if (!ledger) return invalid("ACCOUNTING_POSTING_LEDGER_INVALID", "Choose a ledger from the chart's list.");
+    if ((b.effectiveFrom ?? "") < POSTING_TODAY) return invalid("ACCOUNTING_POSTING_DATE_PAST", "A rule starts today or later; posted vouchers never change.");
+    const list = postingState.own[b.role ?? ""] ?? [];
+    if (list.some((x) => x.effectiveFrom === b.effectiveFrom)) return problem(409, "ACCOUNTING_POSTING_DATE_TAKEN", "There is already a rule for this part starting on that day.");
+    postingState.own[b.role ?? ""] = [...list, { id: newId(), ledgerCode: ledger.code, ledgerName: ledger.name, effectiveFrom: b.effectiveFrom ?? POSTING_TODAY, own: true }];
+    return HttpResponse.json(postingView());
+  })),
+  http.delete(`${API}/accounting/posting-rules/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.posting.manage")) return denied();
+    for (const role of Object.keys(postingState.own)) postingState.own[role] = (postingState.own[role] ?? []).filter((x) => x.id !== params.id);
+    return HttpResponse.json(postingView());
+  })),
+];
+
+// ---- cheque management (ACC-16): in-memory formats, one book of the mock bank account and its leaves.
+type MockLeaf = { id: string; no: number; status: string; payee?: string; amount?: string; chequeDate?: string; memo?: string; reason?: string; version: number };
+type MockChequeBook = { id: string; bankAccountId: string; formatId: string; fromNo: number; toNo: number; status: string; version: number; leaves: MockLeaf[] };
+const chequeState: { formats: { id: string; name: string; active: boolean; version: number; dateFormat: string }[]; books: MockChequeBook[]; keys: Record<string, string> } = {
+  formats: [{ id: "00000000-0000-4000-8000-0000000000f1", name: "Standard leaf, 203 x 89 mm", active: true, version: 0, dateFormat: "DDMMYYYY" }],
+  books: [],
+  keys: {},
+};
+const chequeNo = (n: number) => String(n).padStart(6, "0");
+const chequeFormatView = (f: (typeof chequeState.formats)[number]) => ({ id: f.id, name: f.name, widthMm: "203.00", heightMm: "89.00", dateX: "150.00", dateY: "10.00", payeeX: "30.00", payeeY: "28.00", wordsX: "30.00", wordsY: "40.00", amountX: "150.00", amountY: "38.00", crossingX: "20.00", crossingY: "8.00", dateFormat: f.dateFormat, active: f.active, version: f.version });
+const chequeLeafView = (b: MockChequeBook, l: MockLeaf) => ({ id: l.id, bookId: b.id, number: chequeNo(l.no), status: l.status, payee: l.payee, amount: l.amount, chequeDate: l.chequeDate, memo: l.memo, reason: l.reason, bankName: "HDFC Bank", accountLast4: "9012", version: l.version });
+const chequeBookView = (b: MockChequeBook) => {
+  const c = (s: string) => b.leaves.filter((l) => l.status === s).length;
+  const next = b.leaves.find((l) => l.status === "UNUSED");
+  return { id: b.id, bankAccountId: b.bankAccountId, bankName: "HDFC Bank", accountLast4: "9012", formatId: b.formatId, formatName: chequeState.formats.find((f) => f.id === b.formatId)?.name ?? "", fromNo: chequeNo(b.fromNo), toNo: chequeNo(b.toNo), leaves: b.leaves.length, unused: c("UNUSED"), issued: c("ISSUED"), cleared: c("CLEARED"), cancelled: c("CANCELLED"), voided: c("VOID"), nextLeaf: next ? chequeNo(next.no) : undefined, status: b.status, version: b.version };
+};
+const chequeBookDetail = (b: MockChequeBook) => ({ book: chequeBookView(b), format: chequeFormatView(chequeState.formats.find((f) => f.id === b.formatId) ?? chequeState.formats[0]!), leaves: b.leaves.map((l) => chequeLeafView(b, l)) });
+const findChequeLeaf = (id: string) => { for (const b of chequeState.books) { const l = b.leaves.find((x) => x.id === id); if (l) return { b, l }; } return null; };
+const chequeHandlers = [
+  http.get(`${API}/cheque-options`, withAuth(({ user }) => (permissionsOf(user).includes("payment.cheque.view") ? HttpResponse.json({ maxLeaves: 200, maxPostDatedDays: 365, maxAmount: "999999999.99", dateFormats: ["DDMMYYYY", "DD-MM-YYYY", "DD/MM/YYYY"], payeeMax: 100, reasonMax: 200 }) : denied()))),
+  http.get(`${API}/cheque-formats`, withAuth(({ user }) => (permissionsOf(user).includes("payment.cheque.view") ? HttpResponse.json(chequeState.formats.map(chequeFormatView)) : denied()))),
+  http.post(`${API}/cheque-formats`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const b = (await request.json()) as { name?: string; dateFormat?: string };
+    if (chequeState.formats.some((f) => f.name.toLowerCase() === (b.name ?? "").toLowerCase())) return problem(409, "CHEQUE_FORMAT_NAME_TAKEN", "There is already a format with this name.");
+    const f = { id: newId(), name: b.name ?? "", active: true, version: 0, dateFormat: b.dateFormat ?? "DDMMYYYY" };
+    chequeState.formats.push(f);
+    return HttpResponse.json(chequeFormatView(f), { status: 201 });
+  })),
+  http.put(`${API}/cheque-formats/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const f = chequeState.formats.find((x) => x.id === params.id);
+    if (!f) return problem(404, "CHEQUE_FORMAT_NOT_FOUND", "This format doesn't exist.");
+    const b = (await request.json()) as { name?: string; dateFormat?: string; active?: boolean };
+    f.name = b.name ?? f.name;
+    f.dateFormat = b.dateFormat ?? f.dateFormat;
+    f.active = b.active ?? f.active;
+    f.version += 1;
+    return HttpResponse.json(chequeFormatView(f));
+  })),
+  http.get(`${API}/cheque-books`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    return HttpResponse.json(chequeState.books.filter((b) => !status || status === "ALL" || b.status === status).map(chequeBookView));
+  })),
+  http.post(`${API}/cheque-books`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const b = (await request.json()) as { bankAccountId?: string; formatId?: string; fromNo?: number; toNo?: number };
+    if (!b.fromNo || !b.toNo || b.toNo < b.fromNo || b.toNo - b.fromNo + 1 > 200) return invalid("CHEQUE_BOOK_RANGE_INVALID", "A book has 1 to 200 leaves: the last number can't be below the first.");
+    if (chequeState.books.some((x) => x.bankAccountId === b.bankAccountId && x.fromNo <= (b.toNo ?? 0) && x.toNo >= (b.fromNo ?? 0))) return problem(409, "CHEQUE_BOOK_RANGE_TAKEN", "Some of these numbers are already in another cheque book of this account.");
+    const book: MockChequeBook = { id: newId(), bankAccountId: b.bankAccountId ?? "", formatId: b.formatId ?? "", fromNo: b.fromNo, toNo: b.toNo, status: "ACTIVE", version: 0, leaves: Array.from({ length: b.toNo - b.fromNo + 1 }, (_, i) => ({ id: newId(), no: (b.fromNo ?? 0) + i, status: "UNUSED", version: 0 })) };
+    chequeState.books.unshift(book);
+    return HttpResponse.json(chequeBookDetail(book), { status: 201 });
+  })),
+  http.get(`${API}/cheque-books/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.cheque.view")) return denied();
+    const b = chequeState.books.find((x) => x.id === params.id);
+    return b ? HttpResponse.json(chequeBookDetail(b)) : problem(404, "CHEQUE_BOOK_NOT_FOUND", "This cheque book doesn't exist.");
+  })),
+  http.post(`${API}/cheque-books/:id/close`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const b = chequeState.books.find((x) => x.id === params.id);
+    if (!b) return problem(404, "CHEQUE_BOOK_NOT_FOUND", "This cheque book doesn't exist.");
+    b.status = "CLOSED";
+    b.version += 1;
+    return HttpResponse.json(chequeBookDetail(b));
+  })),
+  http.post(`${API}/cheque-books/:id/issue`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+    const b = chequeState.books.find((x) => x.id === params.id);
+    if (!b) return problem(404, "CHEQUE_BOOK_NOT_FOUND", "This cheque book doesn't exist.");
+    const key = request.headers.get("Idempotency-Key");
+    const earlier = key ? chequeState.keys[key] : undefined;
+    if (earlier) { const hit = findChequeLeaf(earlier); if (hit) return HttpResponse.json(chequeLeafView(hit.b, hit.l)); }
+    const body = (await request.json()) as { payee?: string; amount?: string; chequeDate?: string; memo?: string };
+    if (!body.payee?.trim()) return invalid("CHEQUE_PAYEE_INVALID", "Enter the payee's name, up to 100 characters.");
+    if (!/^\d{1,13}(\.\d{1,2})?$/.test(body.amount ?? "") || Number(body.amount) <= 0) return invalid("CHEQUE_AMOUNT_INVALID", "Enter an amount above 0 with up to 2 decimals.");
+    const leaf = b.leaves.find((l) => l.status === "UNUSED");
+    if (!leaf) return problem(409, "CHEQUE_BOOK_FULL", "Every leaf of this book is used. Add a new cheque book.");
+    Object.assign(leaf, { status: "ISSUED", payee: body.payee.trim(), amount: Number(body.amount).toFixed(2), chequeDate: body.chequeDate, memo: body.memo, version: leaf.version + 1 });
+    if (key) chequeState.keys[key] = leaf.id;
+    return HttpResponse.json(chequeLeafView(b, leaf), { status: 201 });
+  })),
+  ...(["clear", "cancel", "void"] as const).map((action) =>
+    http.post(`${API}/cheque-leaves/:id/${action}`, withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("payment.cheque.manage")) return denied();
+      const hit = findChequeLeaf(String(params.id));
+      if (!hit) return problem(404, "CHEQUE_LEAF_NOT_FOUND", "This cheque leaf doesn't exist.");
+      const body = action === "clear" ? {} : ((await request.json()) as { reason?: string });
+      const from = action === "void" ? "UNUSED" : "ISSUED";
+      if (hit.l.status !== from) return problem(409, "CHEQUE_LEAF_STATE", "That can't be done to a leaf in this state.");
+      if (action !== "clear" && !(body as { reason?: string }).reason?.trim()) return invalid("CHEQUE_REASON_INVALID", "Say why, in up to 200 characters.");
+      hit.l.status = action === "clear" ? "CLEARED" : action === "cancel" ? "CANCELLED" : "VOID";
+      hit.l.reason = (body as { reason?: string }).reason?.trim();
+      hit.l.version += 1;
+      return HttpResponse.json(chequeLeafView(hit.b, hit.l));
+    })),
+  ),
+  http.get(`${API}/cheque-leaves/:id/print`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.cheque.view")) return denied();
+    const hit = findChequeLeaf(String(params.id));
+    if (!hit) return problem(404, "CHEQUE_LEAF_NOT_FOUND", "This cheque leaf doesn't exist.");
+    return HttpResponse.json({ leaf: chequeLeafView(hit.b, hit.l), format: chequeFormatView(chequeState.formats.find((f) => f.id === hit.b.formatId) ?? chequeState.formats[0]!), holderName: "Example Holder" });
+  })),
+  http.get(`${API}/cheques`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.cheque.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    const q = (p.get("q") ?? "").toLowerCase();
+    if (q && q.length < 2) return invalid("CHEQUE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const all = chequeState.books.flatMap((b) => b.leaves.filter((l) => l.status !== "UNUSED").map((l) => chequeLeafView(b, l)));
+    const rows = all.filter((r) => (!status || status === "ALL" || r.status === status) && (!q || `${r.payee} ${r.number} ${r.memo ?? ""}`.toLowerCase().includes(q)));
+    const issued = all.filter((r) => r.status === "ISSUED");
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), issued: issued.length, cleared: all.filter((r) => r.status === "CLEARED").length, cancelled: all.filter((r) => r.status === "CANCELLED").length, outstandingAmount: issued.reduce((s, r) => s + Number(r.amount), 0).toFixed(2) });
+  })),
+];
+
+// ---- rate-difference notes (ACC-15): one sales invoice with two GST rates and a supplier one; created notes stay in memory.
+type MockRateNote = { id: string; side: string; docNo: string; docDate: string; partyName: string; invoiceId: string; invoiceNo: string; settleMode?: string; notes: string; status: string; cancelReason?: string; version: number; lines: { gstRate: string; taxable: string; cgst: string; sgst: string; igst: string }[] };
+const RATE_INVOICES = [
+  { id: "00000000-0000-4000-8000-0000000000a1", side: "SALE", docNo: "INV/26-27/00001", docDate: "2026-12-10", partyName: "Asha Medicals", grandTotal: "1600.00", split: "CGST_SGST", buckets: [{ gstRate: "5", taxable: "1000.00" }, { gstRate: "12", taxable: "500.00" }] },
+  { id: "00000000-0000-4000-8000-0000000000a2", side: "PURCHASE", docNo: "PUR/26-27/00001", docDate: "2026-12-11", partyName: "Sample Distributors", grandTotal: "2360.00", split: "IGST", buckets: [{ gstRate: "18", taxable: "2000.00" }] },
+];
+const rateNotes: MockRateNote[] = [];
+const rateMoney = (v: number) => v.toFixed(2);
+const rateInvoiceView = (i: (typeof RATE_INVOICES)[number]) => ({ ...i, buckets: i.buckets.map((b) => { const noted = rateNotes.filter((n) => n.invoiceId === i.id && n.status === "POSTED").flatMap((n) => n.lines).filter((l) => Number(l.gstRate) === Number(b.gstRate)).reduce((s, l) => s + Number(l.taxable), 0); return { ...b, noted: rateMoney(noted), room: rateMoney(Number(b.taxable) - noted) }; }) });
+const rateNoteSummary = (n: MockRateNote) => { const tax = n.lines.reduce((s, l) => s + Number(l.cgst) + Number(l.sgst) + Number(l.igst), 0); const taxable = n.lines.reduce((s, l) => s + Number(l.taxable), 0); return { id: n.id, side: n.side, kind: n.side === "SALE" ? "CREDIT" : "DEBIT", docNo: n.docNo, docDate: n.docDate, partyName: n.partyName, invoiceId: n.invoiceId, invoiceNo: n.invoiceNo, taxable: rateMoney(taxable), tax: rateMoney(tax), grandTotal: rateMoney(taxable + tax), settleMode: n.settleMode, notes: n.notes, status: n.status, cancelReason: n.cancelReason, version: n.version }; };
+const rateNoteDetail = (n: MockRateNote) => ({ note: rateNoteSummary(n), lines: n.lines });
+const rateNoteHandlers = [
+  http.get(`${API}/rate-notes/options`, withAuth(({ user }) => (permissionsOf(user).includes("returns.ratenote.view") ? HttpResponse.json({ settleModes: [{ code: "REFUND", label: "Refund" }, { code: "ADJUST_OUTSTANDING", label: "Adjust against outstanding" }, { code: "CARRY_FORWARD", label: "Use on future bills" }], notesMax: 200, linesMax: 20 }) : denied()))),
+  http.get(`${API}/rate-notes/invoices`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.manage")) return denied();
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").toLowerCase();
+    if (q && q.length < 2) return invalid("RATE_NOTE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    return HttpResponse.json(RATE_INVOICES.filter((i) => i.side === p.get("side") && (!q || `${i.docNo} ${i.partyName}`.toLowerCase().includes(q))).map(rateInvoiceView));
+  })),
+  http.get(`${API}/rate-notes`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").toLowerCase();
+    if (q && q.length < 2) return invalid("RATE_NOTE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = rateNotes.filter((n) => (!p.get("side") || p.get("side") === "ALL" || n.side === p.get("side")) && (!p.get("status") || p.get("status") === "ALL" || n.status === p.get("status")) && (!q || `${n.docNo} ${n.partyName} ${n.invoiceNo}`.toLowerCase().includes(q))).map(rateNoteSummary);
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/rate-notes`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.manage")) return denied();
+    const b = (await request.json()) as { side?: string; invoiceId?: string; notes?: string; settleMode?: string; lines?: { gstRate: string; taxable: string }[] };
+    const inv = RATE_INVOICES.find((i) => i.id === b.invoiceId && i.side === b.side);
+    if (!inv) return problem(404, "RATE_NOTE_INVOICE_NOT_FOUND", "This invoice doesn't exist, isn't posted, or is at a branch you don't work at.");
+    if (!b.notes?.trim()) return invalid("RATE_NOTE_REASON_INVALID", "Say what the difference is for, in up to 200 characters.");
+    if (b.side === "SALE" && !b.settleMode) return invalid("RATE_NOTE_SETTLE_INVALID", "Choose how the customer is settled.");
+    const view = rateInvoiceView(inv);
+    const lines: MockRateNote["lines"] = [];
+    for (const l of b.lines ?? []) {
+      const bucket = view.buckets.find((x) => Number(x.gstRate) === Number(l.gstRate));
+      if (!bucket) return problem(422, "RATE_NOTE_RATE_NOT_ON_INVOICE", "This invoice has no line at that GST rate.");
+      if (!/^\d{1,13}(\.\d{1,2})?$/.test(l.taxable) || Number(l.taxable) <= 0) return invalid("RATE_NOTE_AMOUNT_INVALID", "Enter the price difference above 0, up to 2 decimals.");
+      if (Number(l.taxable) > Number(bucket.room)) return problem(422, "RATE_NOTE_EXCEEDS_INVOICE", `At ${bucket.gstRate}% only ${bucket.room} of the invoice's value is left to adjust.`);
+      const tax = Math.round(Number(l.taxable) * Number(l.gstRate)) / 100;
+      lines.push(inv.split === "IGST" ? { gstRate: l.gstRate, taxable: rateMoney(Number(l.taxable)), cgst: "0.00", sgst: "0.00", igst: rateMoney(tax) } : { gstRate: l.gstRate, taxable: rateMoney(Number(l.taxable)), cgst: rateMoney(tax / 2), sgst: rateMoney(tax / 2), igst: "0.00" });
+    }
+    if (lines.length === 0) return invalid("RATE_NOTE_LINES_REQUIRED", "Add 1 to 20 lines, one per GST rate.");
+    const n: MockRateNote = { id: newId(), side: inv.side, docNo: `${inv.side === "SALE" ? "RCN" : "RDN"}/26-27/${String(rateNotes.length + 1).padStart(5, "0")}`, docDate: "2026-12-23", partyName: inv.partyName, invoiceId: inv.id, invoiceNo: inv.docNo, settleMode: b.settleMode, notes: b.notes.trim(), status: "POSTED", version: 0, lines };
+    rateNotes.unshift(n);
+    return HttpResponse.json(rateNoteDetail(n), { status: 201 });
+  })),
+  http.get(`${API}/rate-notes/:side/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.view")) return denied();
+    const n = rateNotes.find((x) => x.id === params.id);
+    return n ? HttpResponse.json(rateNoteDetail(n)) : problem(404, "RATE_NOTE_NOT_FOUND", "This note doesn't exist.");
+  })),
+  http.post(`${API}/rate-notes/:side/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("returns.ratenote.manage")) return denied();
+    const n = rateNotes.find((x) => x.id === params.id);
+    if (!n) return problem(404, "RATE_NOTE_NOT_FOUND", "This note doesn't exist.");
+    if (n.status !== "POSTED") return problem(409, "RATE_NOTE_NOT_POSTED", "Only a posted note can be cancelled.");
+    const b = (await request.json()) as { reason?: string };
+    if (!b.reason?.trim()) return invalid("RATE_NOTE_REASON_INVALID", "Say why, in up to 200 characters.");
+    n.status = "CANCELLED";
+    n.cancelReason = b.reason.trim();
+    n.version += 1;
+    return HttpResponse.json(rateNoteDetail(n));
+  })),
+];
+
+// ---- period lock (PLT-23): one company; locks stay in memory.
+type MockPeriodLock = { id: string; companyId: string; companyName: string; fromDate: string; toDate: string; status: string; note?: string; lockedAt: string; unlockedAt?: string; unlockReason?: string; version: number };
+const LOCK_COMPANY = "00000000-0000-4000-8000-0000000000c0";
+const lockState: MockPeriodLock[] = [];
+const lockHandlers = [
+  http.get(`${API}/period-locks`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("tenancy.periodlock.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const status = p.get("status");
+    if (status && !["LOCKED", "UNLOCKED", "ALL"].includes(status)) return invalid("PERIOD_LOCK_STATUS_INVALID", "Status must be LOCKED, UNLOCKED or ALL.");
+    return HttpResponse.json({ today: "2026-12-23", maxDays: 366, companies: [{ id: LOCK_COMPANY, name: "Example Medicals" }], items: lockState.filter((l) => !status || status === "ALL" || l.status === status) });
+  })),
+  http.post(`${API}/period-locks`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("tenancy.periodlock.manage")) return denied();
+    const b = (await request.json()) as { companyId?: string; fromDate?: string; toDate?: string; note?: string };
+    if (b.companyId !== LOCK_COMPANY) return invalid("PERIOD_LOCK_COMPANY_INVALID", "Choose one of your companies.");
+    if (!b.fromDate || !b.toDate || b.fromDate > b.toDate) return invalid("PERIOD_LOCK_RANGE_INVALID", "Choose a first and a last day, the first not after the last.");
+    if (b.toDate > "2026-12-23") return invalid("PERIOD_LOCK_FUTURE", "You can lock up to today, not a future day.");
+    if (lockState.some((l) => l.status === "LOCKED" && l.fromDate <= (b.toDate ?? "") && l.toDate >= (b.fromDate ?? ""))) return problem(409, "PERIOD_LOCK_OVERLAP", "Part of this period is already locked for this company.");
+    const l: MockPeriodLock = { id: newId(), companyId: LOCK_COMPANY, companyName: "Example Medicals", fromDate: b.fromDate, toDate: b.toDate, status: "LOCKED", note: b.note, lockedAt: new Date().toISOString(), version: 0 };
+    lockState.unshift(l);
+    return HttpResponse.json(l, { status: 201 });
+  })),
+  http.post(`${API}/period-locks/:id/unlock`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("tenancy.periodlock.unlock")) return denied();
+    const l = lockState.find((x) => x.id === params.id);
+    if (!l) return problem(404, "PERIOD_LOCK_NOT_FOUND", "This lock doesn't exist.");
+    if (l.status !== "LOCKED") return problem(409, "PERIOD_LOCK_NOT_LOCKED", "This period is already unlocked.");
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? "").trim().length < 3) return invalid("PERIOD_LOCK_REASON_INVALID", "Say why it is unlocked, in 3 to 200 characters.");
+    Object.assign(l, { status: "UNLOCKED", unlockedAt: new Date().toISOString(), unlockReason: b.reason?.trim(), version: l.version + 1 });
+    return HttpResponse.json(l);
+  })),
+];
+
+// ---- journal vouchers (ACX-01): in-memory vouchers, ledgers and templates.
+type MockJournal = { id: string; kind: string; docNo: string; date: string; narration: string; reference?: string; amount: string; status: string; reverseReason?: string; version: number; lines: { ledgerId: string; side: string; amount: string }[] };
+const JL = { cash: "00000000-0000-4000-8000-0000000000b1", bank: "00000000-0000-4000-8000-0000000000b2", rent: "00000000-0000-4000-8000-0000000000b3", capital: "00000000-0000-4000-8000-0000000000b4" };
+const JOURNAL_LEDGERS = [{ id: JL.cash, code: "CASH", name: "Cash", kind: "ASSET", money: true }, { id: JL.bank, code: "BANK_DEFAULT", name: "Bank Account", kind: "ASSET", money: true }, { id: JL.rent, code: "RENT", name: "Rent", kind: "EXPENSE", money: false }, { id: JL.capital, code: "CAPITAL", name: "Capital", kind: "EQUITY", money: false }];
+const journalState: { vouchers: MockJournal[]; templates: { id: string; kind?: string; name: string; text: string; active: boolean; version: number }[] } = { vouchers: [], templates: [] };
+const journalPrefix: Record<string, string> = { JOURNAL: "JNL", CONTRA: "CTR", RECEIPT: "RVC", PAYMENT: "PVC" };
+const journalSummary = (v: MockJournal) => ({ id: v.id, kind: v.kind, docNo: v.docNo, date: v.date, branchName: "Main shop", narration: v.narration, reference: v.reference, amount: v.amount, lines: v.lines.length, status: v.status, version: v.version });
+const journalDetail = (v: MockJournal) => ({ voucher: journalSummary(v), reverseReason: v.reverseReason, lines: v.lines.map((l) => ({ ledgerId: l.ledgerId, ledgerName: JOURNAL_LEDGERS.find((x) => x.id === l.ledgerId)?.name ?? "", debit: l.side === "DR" ? l.amount : undefined, credit: l.side === "CR" ? l.amount : undefined })) });
+const journalHandlers = [
+  http.get(`${API}/accounting/journal/options`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.journal.view") ? HttpResponse.json({ kinds: ["JOURNAL", "CONTRA", "RECEIPT", "PAYMENT"], branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop" }], ledgers: JOURNAL_LEDGERS, templates: journalState.templates.filter((t) => t.active), linesMax: 200, narrationMax: 200, referenceMax: 60 }) : denied()))),
+  http.get(`${API}/accounting/journal/templates`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.journal.view") ? HttpResponse.json(journalState.templates) : denied()))),
+  http.post(`${API}/accounting/journal/templates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.manage")) return denied();
+    const b = (await request.json()) as { kind?: string; name?: string; text?: string };
+    if (!b.name?.trim()) return invalid("ACCOUNTING_TEMPLATE_NAME_INVALID", "Enter a name of up to 60 characters.");
+    if (!b.text?.trim()) return invalid("ACCOUNTING_TEMPLATE_TEXT_INVALID", "Write the narration, up to 200 characters, on one line.");
+    if (journalState.templates.some((t) => t.name.toLowerCase() === b.name?.trim().toLowerCase())) return problem(409, "ACCOUNTING_TEMPLATE_NAME_TAKEN", "There is already a template with this name.");
+    const t = { id: newId(), kind: b.kind, name: b.name.trim(), text: b.text.trim(), active: true, version: 0 };
+    journalState.templates.push(t);
+    return HttpResponse.json(t, { status: 201 });
+  })),
+  http.put(`${API}/accounting/journal/templates/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.manage")) return denied();
+    const t = journalState.templates.find((x) => x.id === params.id);
+    if (!t) return problem(404, "ACCOUNTING_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const b = (await request.json()) as { kind?: string; name?: string; text?: string; active?: boolean };
+    Object.assign(t, { kind: b.kind, name: b.name ?? t.name, text: b.text ?? t.text, active: b.active ?? t.active, version: t.version + 1 });
+    return HttpResponse.json(t);
+  })),
+  http.get(`${API}/accounting/journal`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").toLowerCase();
+    if (q && q.length < 2) return invalid("ACCOUNTING_JOURNAL_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const rows = journalState.vouchers.filter((v) => (!p.get("kind") || p.get("kind") === "ALL" || v.kind === p.get("kind")) && (!p.get("status") || p.get("status") === "ALL" || v.status === p.get("status")) && (!q || `${v.docNo} ${v.narration} ${v.reference ?? ""}`.toLowerCase().includes(q))).map(journalSummary);
+    return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/accounting/journal`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.manage")) return denied();
+    const b = (await request.json()) as { id?: string; kind?: string; date?: string; narration?: string; reference?: string; lines?: { ledgerId: string; side: string; amount: string }[] };
+    const earlier = journalState.vouchers.find((v) => v.id === b.id);
+    if (earlier) return HttpResponse.json(journalDetail(earlier));
+    if (!b.narration?.trim()) return invalid("ACCOUNTING_NARRATION_INVALID", "Write a narration of up to 200 characters, on one line.");
+    const lines = b.lines ?? [];
+    const dr = lines.filter((l) => l.side === "DR").reduce((s, l) => s + Number(l.amount), 0);
+    const cr = lines.filter((l) => l.side === "CR").reduce((s, l) => s + Number(l.amount), 0);
+    if (lines.length < 2) return invalid("ACCOUNTING_JOURNAL_LINES_INVALID", "A voucher has 2 to 200 lines.");
+    if (Math.abs(dr - cr) > 0.001) return problem(422, "ACCOUNTING_JOURNAL_UNBALANCED", `Debits ${dr.toFixed(2)} and credits ${cr.toFixed(2)} must be equal.`);
+    const v: MockJournal = { id: b.id ?? newId(), kind: b.kind ?? "JOURNAL", docNo: `${journalPrefix[b.kind ?? "JOURNAL"] ?? "JNL"}/26-27/${String(journalState.vouchers.length + 1).padStart(5, "0")}`, date: b.date ?? "2026-12-23", narration: b.narration.trim(), reference: b.reference, amount: dr.toFixed(2), status: "POSTED", version: 0, lines };
+    journalState.vouchers.unshift(v);
+    return HttpResponse.json(journalDetail(v), { status: 201 });
+  })),
+  http.get(`${API}/accounting/journal/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.journal.view")) return denied();
+    const v = journalState.vouchers.find((x) => x.id === params.id);
+    return v ? HttpResponse.json(journalDetail(v)) : problem(404, "ACCOUNTING_JOURNAL_NOT_FOUND", "This voucher doesn't exist.");
+  })),
+  http.post(`${API}/accounting/journal/:id/reverse`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.journal.manage")) return denied();
+    const v = journalState.vouchers.find((x) => x.id === params.id);
+    if (!v) return problem(404, "ACCOUNTING_JOURNAL_NOT_FOUND", "This voucher doesn't exist.");
+    if (v.status !== "POSTED") return problem(409, "ACCOUNTING_JOURNAL_ALREADY_REVERSED", "This voucher is already reversed.");
+    const b = (await request.json()) as { reason?: string };
+    if (!b.reason?.trim()) return invalid("ACCOUNTING_REVERSAL_REASON", "Say why it is reversed, in up to 200 characters.");
+    Object.assign(v, { status: "REVERSED", reverseReason: b.reason.trim(), version: v.version + 1 });
+    return HttpResponse.json(journalDetail(v));
+  })),
+];
+
+// ---- financial year closing (PLT-04): one company with an ended year; starting the next year and closing it work in memory.
+type MockYear = { id: string; startDate: string; endDate: string; status: string; version: number; closed?: { status: string; income: string; expense: string; netProfit: string; stockValue: string; ledgers: number; closedAt: string; reopenReason?: string } };
+const YEAR_COMPANY = "00000000-0000-4000-8000-0000000000c9";
+const yearState: MockYear[] = [{ id: "00000000-0000-4000-8000-0000000000y1".replace("y", "a"), startDate: "2025-04-01", endDate: "2026-03-31", status: "OPEN", version: 0 }];
+const yearView = (y: MockYear) => {
+  const next = yearState.find((x) => x.startDate > y.endDate);
+  const blocker = y.status !== "OPEN" ? undefined : !next ? "Start the next financial year first, so the balances have somewhere to carry forward to." : yearState.some((x) => x.endDate < y.startDate && x.status === "OPEN") ? "Close the earlier financial year first." : y.endDate >= "2026-12-23" ? `A year can be closed after its last day, ${y.endDate}.` : undefined;
+  return { id: y.id, companyId: YEAR_COMPANY, companyName: "Example Medicals", startDate: y.startDate, endDate: y.endDate, status: y.status, ended: y.endDate < "2026-12-23", hasNext: Boolean(next), canClose: y.status === "OPEN" && !blocker, closeBlocker: blocker, canReopen: y.status === "CLOSED" && !(next?.status === "CLOSED"), version: y.version, closing: y.closed };
+};
+const yearList = () => ({ today: "2026-12-23", items: [...yearState].sort((a, b) => b.startDate.localeCompare(a.startDate)).map(yearView), companies: [{ id: YEAR_COMPANY, name: "Example Medicals", canStartNext: yearState.length < 2, startNextBlocker: yearState.length < 2 ? undefined : "The next year can be started within 120 days of the current year's last day." }] });
+const yearDetail = (y: MockYear) => ({ year: yearView(y), ledgers: [{ ledgerId: "00000000-0000-4000-8000-0000000000b1", name: "Cash", kind: "ASSET", balance: "700.00", side: "DR", yearMovement: "700.00" }, { ledgerId: "00000000-0000-4000-8000-0000000000b2", name: "Sales", kind: "INCOME", balance: "1000.00", side: "CR", yearMovement: "-1000.00" }], stock: [{ itemId: "00000000-0000-4000-8000-0000000000b3", itemName: "Sample medicine", qty: "5.000", value: "40.00" }], stockLines: 1 });
+const yearHandlers = [
+  http.get(`${API}/year-closing/years`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.yearclose.view") ? HttpResponse.json(yearList()) : denied()))),
+  http.post(`${API}/year-closing/years`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("accounting.yearclose.manage")) return denied();
+    if (yearState.length >= 2) return problem(409, "YEAR_START_TOO_EARLY", "The next year can be started within 120 days of the current year's last day.");
+    const y: MockYear = { id: newId(), startDate: "2026-04-01", endDate: "2027-03-31", status: "OPEN", version: 0 };
+    yearState.push(y);
+    return HttpResponse.json({ year: yearView(y), seriesCopied: 0 }, { status: 201 });
+  })),
+  http.get(`${API}/year-closing/years/:id/closing`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.yearclose.view")) return denied();
+    const y = yearState.find((x) => x.id === params.id);
+    return y?.closed ? HttpResponse.json(yearDetail(y)) : problem(404, "YEAR_CLOSING_NOT_FOUND", "This year has not been closed.");
+  })),
+  http.post(`${API}/year-closing/years/:id/close`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.yearclose.manage")) return denied();
+    const y = yearState.find((x) => x.id === params.id);
+    if (!y) return problem(404, "YEAR_NOT_FOUND", "This financial year doesn't exist.");
+    const v = yearView(y);
+    if (!v.canClose) return problem(409, "YEAR_CLOSE_BLOCKED", v.closeBlocker ?? "This year can't be closed.");
+    Object.assign(y, { status: "CLOSED", version: y.version + 1, closed: { status: "CLOSED", income: "1000.00", expense: "300.00", netProfit: "700.00", stockValue: "40.00", ledgers: 2, closedAt: new Date().toISOString() } });
+    return HttpResponse.json(yearDetail(y));
+  })),
+  http.post(`${API}/year-closing/years/:id/reopen`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.yearclose.reopen")) return denied();
+    const y = yearState.find((x) => x.id === params.id);
+    if (!y || y.status !== "CLOSED") return problem(409, "YEAR_NOT_CLOSED", "This year is not closed.");
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? "").trim().length < 3) return invalid("YEAR_REOPEN_REASON_INVALID", "Say why it is reopened, in 3 to 200 characters.");
+    Object.assign(y, { status: "OPEN", version: y.version + 1, closed: { ...y.closed!, status: "REOPENED", reopenReason: b.reason?.trim() } });
+    return HttpResponse.json({ year: yearView(y), ledgers: [], stock: [], stockLines: 0 });
+  })),
+];
+
+// ---- stock destruction register (CMP-14): one approved write-off with two batches; recording and cancelling work in memory against its remaining quantities.
+type MockDestruction = { id: string; docNo: string; destroyedOn: string; reasonCode: string; methodCode: string; location: string; agency?: string; notes?: string; status: string; cancelReason?: string; version: number; lines: { adjustmentLineId: string; itemName: string; batchNo: string; qty: string }[]; witnesses: { name: string; designation?: string }[] };
+const DST_ADJ = "00000000-0000-4000-8000-0000000000d1";
+const DST_LINES = [{ lineId: "00000000-0000-4000-8000-0000000000d2", lineNo: 1, batchId: "00000000-0000-4000-8000-0000000000d4", itemName: "Sample medicine", batchNo: "B1", expiry: "2026-11-01", written: 4 }, { lineId: "00000000-0000-4000-8000-0000000000d3", lineNo: 2, batchId: "00000000-0000-4000-8000-0000000000d5", itemName: "Sample medicine", batchNo: "B2", expiry: "2026-12-01", written: 2 }];
+const destructions: MockDestruction[] = [];
+const dstQty = (n: number) => n.toFixed(3);
+const dstDone = (lineId: string) => destructions.filter((d) => d.status === "POSTED").flatMap((d) => d.lines).filter((l) => l.adjustmentLineId === lineId).reduce((s, l) => s + Number(l.qty), 0);
+const dstSummary = (d: MockDestruction) => ({ id: d.id, docNo: d.docNo, branchId: "00000000-0000-4000-8000-0000000000d6", branchName: "Main shop", destroyedOn: d.destroyedOn, adjustmentId: DST_ADJ, adjustmentNo: "ADJ/1", reasonCode: d.reasonCode, methodCode: d.methodCode, status: d.status, lineCount: d.lines.length, totalQty: dstQty(d.lines.reduce((s, l) => s + Number(l.qty), 0)), version: d.version });
+const dstDetail = (d: MockDestruction) => ({ ...dstSummary(d), reasonLabel: d.reasonCode === "EXPIRED" ? "Expired" : "Damaged", methodLabel: "Incineration", location: d.location, agency: d.agency, notes: d.notes, cancelReason: d.cancelReason, lines: d.lines.map((l, i) => ({ id: `${d.id}-${i}`, lineNo: i + 1, adjustmentLineId: l.adjustmentLineId, batchId: l.adjustmentLineId, itemName: l.itemName, batchNo: l.batchNo, expiry: "2026-11-01", qty: dstQty(Number(l.qty)) })), witnesses: d.witnesses });
+const destructionHandlers = [
+  http.get(`${API}/stock-destructions/options`, withAuth(({ user }) => (permissionsOf(user).includes("compliance.destruction.view") ? HttpResponse.json({ reasons: [{ code: "EXPIRED", label: "Expired" }, { code: "DAMAGED", label: "Damaged" }], methods: [{ code: "INCINERATION", label: "Incineration" }, { code: "AGENCY", label: "Handed to an authorised agency" }], minWitnesses: 2, maxWitnesses: 6 }) : denied()))),
+  http.get(`${API}/stock-destructions/candidates`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.manage")) return denied();
+    const lines = DST_LINES.map((l) => ({ lineId: l.lineId, lineNo: l.lineNo, batchId: l.batchId, itemName: l.itemName, batchNo: l.batchNo, expiry: l.expiry, writtenOff: dstQty(l.written), destroyed: dstQty(dstDone(l.lineId)), remaining: dstQty(l.written - dstDone(l.lineId)) })).filter((l) => Number(l.remaining) > 0);
+    return HttpResponse.json(lines.length ? [{ adjustmentId: DST_ADJ, adjustmentNo: "ADJ/1", branchId: "00000000-0000-4000-8000-0000000000d6", branchName: "Main shop", reasonCode: "DAMAGE", reasonLabel: "Damage", approvedOn: "2026-12-20", lines }] : []);
+  })),
+  http.get(`${API}/stock-destructions`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = destructions.filter((d) => (!status || d.status === status) && (!q || d.docNo.toLowerCase().includes(q) || d.lines.some((l) => l.batchNo.toLowerCase().includes(q)))).map(dstSummary).reverse();
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+  http.get(`${API}/stock-destructions/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.view")) return denied();
+    const d = destructions.find((x) => x.id === params.id);
+    return d ? HttpResponse.json(dstDetail(d)) : problem(404, "DESTRUCTION_NOT_FOUND", "This destruction record doesn't exist.");
+  })),
+  http.post(`${API}/stock-destructions`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.manage")) return denied();
+    const b = (await request.json()) as { destroyedOn: string; reasonCode: string; methodCode: string; location: string; agency?: string; notes?: string; lines: { adjustmentLineId: string; qty: string }[]; witnesses: { name: string; designation?: string }[] };
+    if (b.witnesses.length < 2) return invalid("DESTRUCTION_WITNESSES_INVALID", "Name 2 to 6 witnesses.");
+    for (const l of b.lines) {
+      const src = DST_LINES.find((x) => x.lineId === l.adjustmentLineId);
+      if (!src || Number(l.qty) > src.written - dstDone(src.lineId)) return problem(409, "DESTRUCTION_QTY_EXCEEDS", "That is more than is left to record as destroyed.");
+    }
+    const d: MockDestruction = { id: newId(), docNo: `DST/26-27/${String(destructions.length + 1).padStart(6, "0")}`, destroyedOn: b.destroyedOn, reasonCode: b.reasonCode, methodCode: b.methodCode, location: b.location, agency: b.agency, notes: b.notes, status: "POSTED", version: 0,
+      lines: b.lines.map((l) => { const src = DST_LINES.find((x) => x.lineId === l.adjustmentLineId)!; return { adjustmentLineId: l.adjustmentLineId, itemName: src.itemName, batchNo: src.batchNo, qty: l.qty }; }), witnesses: b.witnesses };
+    destructions.push(d);
+    return HttpResponse.json({ destruction: dstDetail(d), replayed: false }, { status: 201 });
+  })),
+  http.post(`${API}/stock-destructions/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("compliance.destruction.manage")) return denied();
+    const d = destructions.find((x) => x.id === params.id);
+    if (!d) return problem(404, "DESTRUCTION_NOT_FOUND", "This destruction record doesn't exist.");
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? "").trim().length < 3) return invalid("DESTRUCTION_CANCEL_REASON_INVALID", "Say why it is cancelled, in at least 3 characters.");
+    Object.assign(d, { status: "CANCELLED", cancelReason: b.reason?.trim(), version: d.version + 1 });
+    return HttpResponse.json(dstDetail(d));
+  })),
+];
+
+const PATIENT_DEMO = "00000000-0000-4000-8000-0000000000f1";
+// ---- drug licence register (CMP-05, PTY-04): fixed sample licences; the status buckets mirror the server (30-day window).
+const LIC_OWN = [
+  { id: "00000000-0000-4000-8000-0000000000c1", companyName: "Example Medicals", kind: "DRUG_WHOLESALE", kindLabel: "Drug wholesale licence", number: "DL-W-1", validTo: "2027-07-01", status: "VALID", daysLeft: 190 },
+  { id: "00000000-0000-4000-8000-0000000000c2", companyName: "Example Medicals", branchName: "Main shop", kind: "DRUG_RETAIL", kindLabel: "Drug retail licence", number: "DL-R-MAIN", validTo: "2027-01-02", status: "EXPIRING", daysLeft: 10 },
+  { id: "00000000-0000-4000-8000-0000000000c3", companyName: "Example Medicals", branchName: "Second shop", kind: "DRUG_RETAIL", kindLabel: "Drug retail licence", number: "DL-R-SEC", validTo: "2026-12-20", status: "EXPIRED", daysLeft: -3 },
+];
+const LIC_PARTY = [
+  { id: "00000000-0000-4000-8000-0000000000c4", partyId: "00000000-0000-4000-8000-0000000000c7", partyName: "Gamma Medicals", partyType: "RETAILER", kind: "DRUG", kindLabel: "Drug licence", form: "20", number: "DL-G-1", validTo: "2026-12-03", status: "EXPIRED", daysLeft: -20 },
+  { id: "00000000-0000-4000-8000-0000000000c5", partyId: "00000000-0000-4000-8000-0000000000c7", partyName: "Gamma Medicals", partyType: "RETAILER", kind: "DRUG", kindLabel: "Drug licence", form: "21", number: "DL-G-2", validTo: "2027-01-07", status: "EXPIRING", daysLeft: 15 },
+  { id: "00000000-0000-4000-8000-0000000000c6", partyId: "00000000-0000-4000-8000-0000000000c8", partyName: "Delta Pharma", partyType: "SUPPLIER", kind: "DRUG", kindLabel: "Drug licence", form: "20B", number: "DL-D-1", validTo: "2028-01-26", status: "VALID", daysLeft: 400 },
+];
+const licenceHandlers = [
+  http.get(`${API}/licence-register/own`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.licence.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    const items = LIC_OWN.filter((l) => !status || l.status === status);
+    return HttpResponse.json({ today: "2026-12-23", expiringDays: 30, expired: LIC_OWN.filter((l) => l.status === "EXPIRED").length, expiring: LIC_OWN.filter((l) => l.status === "EXPIRING").length, items });
+  })),
+  http.get(`${API}/licence-register/parties`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.licence.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = LIC_PARTY.filter((l) => (!status || l.status === status) && (!q || l.partyName.toLowerCase().includes(q) || l.number.toLowerCase().includes(q)));
+    return HttpResponse.json({ today: "2026-12-23", expiringDays: 30, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
+// ---- stock requests (CRM-11): requests are kept in memory; "Check now" tells every waiting customer (stock is taken to have arrived).
+type MockStockRequest = { id: string; branchId: string; branchName: string; customerId: string; customerName: string; itemId: string; itemName: string; qty: string; note?: string; status: string; shortBookFed: boolean; notifiedAt?: string; notifyChannel?: string; notifyStatus?: string; closeReason?: string; createdAt: string; version: number };
+const stockRequests: MockStockRequest[] = [];
+const SR_BRANCH = "00000000-0000-4000-8000-0000000000e1";
+const stockRequestHandlers = [
+  http.get(`${API}/stock-requests/options`, withAuth(({ user }) => (permissionsOf(user).includes("crm.stockrequest.view") ? HttpResponse.json({ branches: [{ id: SR_BRANCH, name: "Main shop" }] }) : denied()))),
+  http.get(`${API}/stock-requests`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = stockRequests.filter((r) => (!status || r.status === status) && (!q || r.itemName.toLowerCase().includes(q) || r.customerName.toLowerCase().includes(q))).reverse();
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, open: stockRequests.filter((r) => r.status === "OPEN").length, notified: stockRequests.filter((r) => r.status === "NOTIFIED").length });
+  })),
+  http.post(`${API}/stock-requests/check`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    let n = 0;
+    for (const r of stockRequests.filter((x) => x.status === "OPEN")) { Object.assign(r, { status: "NOTIFIED", notifiedAt: new Date().toISOString(), notifyChannel: "SMS", notifyStatus: "SENT", version: r.version + 1 }); n++; }
+    return HttpResponse.json({ notified: n, sent: n, notSent: 0 });
+  })),
+  http.post(`${API}/stock-requests`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    const b = (await request.json()) as { id: string; customerId: string; itemId: string; qty: string; note?: string };
+    if (stockRequests.some((r) => r.customerId === b.customerId && r.itemId === b.itemId && r.status === "OPEN")) return problem(409, "STOCK_REQUEST_DUPLICATE", "This customer is already waiting for that medicine at this branch.");
+    const r: MockStockRequest = { id: b.id, branchId: SR_BRANCH, branchName: "Main shop", customerId: b.customerId, customerName: "Example Medicals", itemId: b.itemId, itemName: "Amoxycillin 500 Capsule", qty: b.qty, note: b.note, status: "OPEN", shortBookFed: true, createdAt: new Date().toISOString(), version: 0 };
+    stockRequests.push(r);
+    return HttpResponse.json({ request: r, replayed: false }, { status: 201 });
+  })),
+  http.post(`${API}/stock-requests/:id/fulfil`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    const r = stockRequests.find((x) => x.id === params.id);
+    if (!r) return problem(404, "STOCK_REQUEST_NOT_FOUND", "This request doesn't exist.");
+    Object.assign(r, { status: "FULFILLED", version: r.version + 1 });
+    return HttpResponse.json(r);
+  })),
+  http.post(`${API}/stock-requests/:id/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("crm.stockrequest.manage")) return denied();
+    const r = stockRequests.find((x) => x.id === params.id);
+    if (!r) return problem(404, "STOCK_REQUEST_NOT_FOUND", "This request doesn't exist.");
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? "").trim().length < 3) return invalid("STOCK_REQUEST_REASON_INVALID", "Say why, in 3 to 200 characters.");
+    Object.assign(r, { status: "CANCELLED", closeReason: b.reason?.trim(), version: r.version + 1 });
+    return HttpResponse.json(r);
+  })),
+];
+
+// ---- SMS integration (NTF-04): settings, templates and a log in memory; no provider is connected, so a test says so until a template is live and the "transport" flag is on.
+type MockSmsTemplate = { id: string; purpose: string; purposeLabel: string; name: string; dltTemplateId: string; category: string; categoryLabel: string; body: string; variables: number; active: boolean; version: number };
+const smsState = { setting: { enabled: false, senderId: undefined as string | undefined, entityId: undefined as string | undefined, version: 0, lastStatus: undefined as string | undefined, lastError: undefined as string | undefined, lastSentAt: undefined as string | undefined }, templates: [] as MockSmsTemplate[], recent: [] as { id: string; purpose: string; sentTo: string; status: string; error?: string; createdAt: string }[] };
+const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder" }, { code: "TEST", label: "Test message" }];
+const SMS_CATEGORIES = [{ code: "TRANSACTIONAL", label: "Transactional" }, { code: "SERVICE_IMPLICIT", label: "Service (implicit consent)" }, { code: "SERVICE_EXPLICIT", label: "Service (explicit consent)" }, { code: "PROMOTIONAL", label: "Promotional" }];
+const smsView = () => ({ transportAvailable: true, setting: smsState.setting, templates: smsState.templates, recent: smsState.recent, purposes: SMS_PURPOSES, categories: SMS_CATEGORIES, variableMax: 30, bodyMax: 600 });
+const smsTemplateFrom = (b: { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean }, id: string, version: number): MockSmsTemplate => ({ id, purpose: b.purpose, purposeLabel: SMS_PURPOSES.find((p) => p.code === b.purpose)?.label ?? b.purpose, name: b.name, dltTemplateId: b.dltTemplateId, category: b.category, categoryLabel: SMS_CATEGORIES.find((c) => c.code === b.category)?.label ?? b.category, body: b.body, variables: b.body.split("{#var#}").length - 1, active: b.active !== false, version });
+const smsHandlers = [
+  http.get(`${API}/sms`, withAuth(({ user }) => (permissionsOf(user).includes("notification.sms.view") ? HttpResponse.json(smsView()) : denied()))),
+  http.put(`${API}/sms/settings`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { enabled: boolean; senderId?: string; entityId?: string };
+    if (b.enabled && (!b.senderId || !b.entityId)) return invalid("SMS_SETUP_INCOMPLETE", "Enter the sender header and the entity id before switching SMS on.");
+    if (b.enabled && !smsState.templates.some((t) => t.active)) return problem(409, "SMS_NO_TEMPLATE", "Register at least one template before switching SMS on.");
+    smsState.setting = { ...smsState.setting, enabled: b.enabled, senderId: b.senderId?.toUpperCase(), entityId: b.entityId, version: smsState.setting.version + 1 };
+    return HttpResponse.json(smsState.setting);
+  })),
+  http.post(`${API}/sms/templates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean };
+    if (smsState.templates.some((t) => t.dltTemplateId === b.dltTemplateId || (t.active && b.active !== false && t.purpose === b.purpose))) return problem(409, "SMS_TEMPLATE_DUPLICATE", "That DLT template id is already registered, or this purpose already has a live template.");
+    const t = smsTemplateFrom(b, newId(), 0);
+    smsState.templates.push(t);
+    return HttpResponse.json(t, { status: 201 });
+  })),
+  http.put(`${API}/sms/templates/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const i = smsState.templates.findIndex((t) => t.id === params.id);
+    if (i < 0) return problem(404, "SMS_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const b = (await request.json()) as { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean };
+    smsState.templates[i] = smsTemplateFrom(b, smsState.templates[i]!.id, smsState.templates[i]!.version + 1);
+    return HttpResponse.json(smsState.templates[i]);
+  })),
+  http.post(`${API}/sms/test`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.sms.manage")) return denied();
+    const b = (await request.json()) as { templateId: string; to: string };
+    const t = smsState.templates.find((x) => x.id === b.templateId);
+    if (!t) return problem(404, "SMS_TEMPLATE_NOT_FOUND", "This template doesn't exist.");
+    const ok = smsState.setting.enabled;
+    const error = ok ? undefined : "SMS is not set up for this purpose.";
+    smsState.recent.unshift({ id: newId(), purpose: t.purpose, sentTo: `******${b.to.slice(-4)}`, status: ok ? "SENT" : "FAILED", error, createdAt: new Date().toISOString() });
+    smsState.setting = { ...smsState.setting, lastStatus: ok ? "SENT" : "FAILED", lastError: error, lastSentAt: new Date().toISOString() };
+    return HttpResponse.json({ status: ok ? "SENT" : "FAILED", error });
+  })),
+];
+
+// ---- final accounts (ACX-07): fixed statements that balance; the period is echoed.
+const finalAccountsHandlers = [
+  http.get(`${API}/accounting/final-accounts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const u = new URL(request.url);
+    const from = u.searchParams.get("from") ?? "2026-04-01";
+    const to = u.searchParams.get("to") ?? "2026-12-23";
+    if (from > to) return problem(400, "FINAL_ACCOUNTS_RANGE_INVALID", "The start date must be on or before the end date.");
+    const L = (label: string, amount: string, ledgers: { id: string; code: string; name: string; amount: string }[] = []) => ({ label, amount, ledgers });
+    return HttpResponse.json({ from, to, openingStock: "40.00", closingStock: "40.00",
+      tradingDebit: { lines: [L("Opening stock", "40.00"), L("Purchase Accounts", "300.00", [{ id: "1", code: "PUR", name: "Purchases", amount: "300.00" }])], total: "340.00" },
+      tradingCredit: { lines: [L("Sales Accounts", "1000.00", [{ id: "2", code: "SAL", name: "Sales", amount: "1000.00" }]), L("Closing stock", "40.00")], total: "1040.00" },
+      grossProfit: "700.00", plDebit: { lines: [L("Indirect Expenses", "100.00", [{ id: "3", code: "RENT", name: "Rent", amount: "100.00" }])], total: "100.00" }, plCredit: { lines: [L("Gross profit", "700.00")], total: "700.00" }, netProfit: "600.00",
+      assets: { lines: [L("Cash-in-hand", "600.00"), L("Stock in hand", "40.00")], total: "640.00" }, liabilities: { lines: [L("Stock brought in before the books", "40.00"), L("Profit and loss account (profit so far)", "600.00")], total: "640.00" }, balanced: true,
+      groups: [{ name: "Sales Accounts", nature: "INCOME", credit: "1000.00", ledgers: 1 }, { name: "Cash-in-hand", nature: "ASSET", debit: "600.00", ledgers: 1 }],
+      notes: ["Stock is valued at the batches' landed cost from the stock movements, not from a ledger."] });
+  })),
+];
+
+// ---- customer-wise sales (RPT-02, ANX-03): fixed customers; the status filter and the paging are the API's.
+const CUSTOMER_SALES = [
+  { customerId: "c1", name: "Ravi Medicals", bills: 3, sales: "300.00", previousSales: "100.00", changePct: "200.00", sharePct: "46.15", averageBill: "100.00", status: "GROWING" },
+  { customerId: "c2", name: "Nila Clinic", bills: 1, sales: "250.00", previousSales: "0.00", sharePct: "38.46", averageBill: "250.00", status: "NEW" },
+  { customerId: "c3", name: "Meena Stores", bills: 1, sales: "100.00", previousSales: "500.00", changePct: "-80.00", sharePct: "15.38", averageBill: "100.00", status: "DECLINING" },
+  { customerId: "c4", name: "Sita Pharma", bills: 0, sales: "0.00", previousSales: "200.00", changePct: "-100.00", sharePct: "0", averageBill: "0.00", status: "DORMANT" },
+];
+const customerSalesHandlers = [
+  http.get(`${API}/reports/sales/customers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.salesregister.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = CUSTOMER_SALES.filter((r) => (!status || r.status === status) && (!q || r.name.toLowerCase().includes(q)));
+    const byStatus: Record<string, number> = { NEW: 1, GROWING: 1, STEADY: 0, DECLINING: 1, DORMANT: 1 };
+    return HttpResponse.json({ from: u.searchParams.get("from") ?? "2026-09-25", to: u.searchParams.get("to") ?? "2026-12-23", previousFrom: "2026-06-27", previousTo: "2026-09-24", summary: { customers: 3, sales: "700.00", walkInSales: "50.00", topShare: "100.00", byStatus }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, cutShort: false, growthPct: 20, declinePct: 20 });
+  })),
+];
+
+// ---- manufacturer-wise reports (RPT-20): fixed rows; search is the API's.
+const MANUFACTURER_ROWS = [
+  { manufacturerId: "m1", name: "Acme Pharma", bills: 1, soldQty: "7.00", soldAmount: "20.00", returnedQty: "1.00", returnedAmount: "10.00", returnRatePct: "50.00", netAmount: "10.00", stockQty: "13.00", stockValue: "65.00", expiredValue: "15.00", nearExpiryValue: "0.00", batches: 2 },
+  { manufacturerId: "m2", name: "Beta Labs", bills: 1, soldQty: "2.00", soldAmount: "10.00", returnedQty: "0.00", returnedAmount: "0.00", returnRatePct: "0.00", netAmount: "10.00", stockQty: "2.00", stockValue: "20.00", expiredValue: "0.00", nearExpiryValue: "20.00", batches: 1 },
+  { name: "No manufacturer", bills: 1, soldQty: "1.00", soldAmount: "10.00", returnedQty: "0.00", returnedAmount: "0.00", returnRatePct: "0.00", netAmount: "10.00", stockQty: "1.00", stockValue: "4.00", expiredValue: "0.00", nearExpiryValue: "0.00", batches: 1 },
+];
+const manufacturerReportHandlers = [
+  http.get(`${API}/reports/manufacturers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.manufacturer.view")) return denied();
+    const u = new URL(request.url);
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = MANUFACTURER_ROWS.filter((r) => !q || r.name.toLowerCase().includes(q));
+    return HttpResponse.json({ from: u.searchParams.get("from") ?? "2026-09-25", to: u.searchParams.get("to") ?? "2026-12-23", stockOn: "2026-12-23", nearExpiryDays: 90, totals: { soldAmount: "40.00", returnedAmount: "10.00", netAmount: "30.00", stockValue: "89.00", expiredValue: "15.00", nearExpiryValue: "20.00" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
+// ---- staff performance (ANX-08): fixed rows per view; search is the API's.
+const STAFF_ROWS: Record<string, { key?: string; name: string; bills: number; sales: string; averageBill: string; discount: string; discountPct?: string; returns: number; returned: string; cancelled: number; cancelledValue: string }[]> = {
+  USER: [{ key: "u2", name: "Staff Pharmacist", bills: 1, sales: "200.00", averageBill: "200.00", discount: "0.00", discountPct: "0.00", returns: 0, returned: "0.00", cancelled: 0, cancelledValue: "0.00" }, { key: "u1", name: "Owner", bills: 2, sales: "150.00", averageBill: "75.00", discount: "10.00", discountPct: "6.25", returns: 1, returned: "40.00", cancelled: 1, cancelledValue: "300.00" }],
+  SALESMAN: [{ key: "s2", name: "Bala", bills: 1, sales: "200.00", averageBill: "200.00", discount: "0.00", returns: 0, returned: "0.00", cancelled: 0, cancelledValue: "0.00" }, { key: "s1", name: "Arun", bills: 2, sales: "150.00", averageBill: "75.00", discount: "10.00", discountPct: "6.25", returns: 1, returned: "40.00", cancelled: 1, cancelledValue: "300.00" }],
+  BRANCH: [{ key: "b1", name: "Main shop", bills: 3, sales: "350.00", averageBill: "116.67", discount: "10.00", discountPct: "2.78", returns: 1, returned: "40.00", cancelled: 1, cancelledValue: "300.00" }],
+};
+const staffPerformanceHandlers = [
+  http.get(`${API}/reports/staff-performance/counters`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.staff.view") ? HttpResponse.json({ from: "2026-11-24", to: "2026-12-23", items: [{ shiftId: "sh1", branchName: "Main shop", cashierName: "Owner", openedAt: "2026-12-22T04:00:00Z", closedAt: "2026-12-22T12:00:00Z", bills: 3, sales: "350.00", averageBill: "116.67" }], page: 0, size: 25, totalItems: 1, totalPages: 1 }) : denied()))),
+  http.get(`${API}/reports/staff-performance`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.staff.view")) return denied();
+    const u = new URL(request.url);
+    const by = u.searchParams.get("by") ?? "USER";
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = (STAFF_ROWS[by] ?? []).filter((r) => !q || r.name.toLowerCase().includes(q));
+    return HttpResponse.json({ by, from: u.searchParams.get("from") ?? "2026-11-24", to: u.searchParams.get("to") ?? "2026-12-23", totals: { bills: 3, sales: "350.00", averageBill: "116.67", discount: "10.00", returned: "40.00", cancelledValue: "300.00" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
+// ---- salesman report (WHS-09): fixed rows; search and the active filter are the API's.
+const SALESMAN_ROWS = [
+  { salesmanId: "s2", code: "S2", name: "Bala", active: true, customers: 1, bills: 1, sales: "200.00", returned: "0.00", netSales: "200.00", commission: "0.00" },
+  { salesmanId: "s1", code: "S1", name: "Arun", active: true, commissionPercent: "5.00", customers: 1, bills: 2, sales: "150.00", returned: "40.00", netSales: "110.00", commission: "5.50" },
+  { name: "No salesman", active: true, customers: 0, bills: 1, sales: "30.00", returned: "0.00", netSales: "30.00", commission: "0.00" },
+  { salesmanId: "s3", code: "S3", name: "Chitra", active: false, commissionPercent: "10.00", customers: 0, bills: 0, sales: "0.00", returned: "0.00", netSales: "0.00", commission: "0.00" },
+];
+const salesmanReportHandlers = [
+  http.get(`${API}/reports/salesmen`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.salesman.view")) return denied();
+    const u = new URL(request.url);
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const activeOnly = u.searchParams.get("activeOnly") === "true";
+    const items = SALESMAN_ROWS.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!activeOnly || (r.active && r.salesmanId)));
+    return HttpResponse.json({ from: u.searchParams.get("from") ?? "2026-11-24", to: u.searchParams.get("to") ?? "2026-12-23", commissionOn: "TAXABLE", totals: { bills: 4, sales: "380.00", returned: "40.00", netSales: "340.00", commission: "5.50" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
+// ---- Export centre (RPT-11, ADM-07, SEC-11): in memory; the owner may export restricted data, so every job is READY at once, except the sources that say approval is needed for others.
+type MockExportJob = { id: string; kind: string; sourceCode?: string; sourceLabel: string; format: string; filters: Record<string, string>; status: string; dataClass: string; dataClassLabel: string; rowCount: number; fileName: string; sizeBytes: number; bulk: boolean; expiresAt: string; createdAt: string; createdBy: string; mine: boolean; canDownload: boolean; canRun: boolean; canCancel: boolean; version: number; message?: string };
+const EXPORT_CLASSES = [{ code: "PUBLIC", label: "Public", approvalRequired: false }, { code: "INTERNAL", label: "Internal", approvalRequired: false }, { code: "CONFIDENTIAL", label: "Confidential", approvalRequired: false }, { code: "RESTRICTED_FINANCIAL", label: "Restricted: financial", approvalRequired: true }, { code: "RESTRICTED_HEALTH", label: "Restricted: health", approvalRequired: true }];
+const EXPORT_SOURCES = [
+  { code: "sales-bills", label: "Bill-wise sales register", group: "Sales", master: false, params: ["from", "to", "branchId", "q"], dataClass: "RESTRICTED_HEALTH", approvalNeeded: false, allowed: true },
+  { code: "manufacturer-sales", label: "Manufacturer-wise sales and stock", group: "Sales", master: false, params: ["from", "to", "branchId", "q"], dataClass: "CONFIDENTIAL", approvalNeeded: false, allowed: true },
+  { code: "outstanding-customers", label: "Customer outstanding", group: "Money", master: false, params: ["asOf", "q"], dataClass: "RESTRICTED_FINANCIAL", approvalNeeded: false, allowed: true },
+  { code: "items", label: "Medicines (item master)", group: "Masters", master: true, params: ["q"], dataClass: "INTERNAL", approvalNeeded: false, allowed: true },
+];
+const exportJobs: MockExportJob[] = [];
+type MockExportSchedule = { id: string; name: string; sourceCode: string; sourceLabel: string; format: string; filters: Record<string, string>; period: string; frequency: string; runDay?: number; runHour: number; recipients: string[]; active: boolean; nextRunAt: string; lastStatus?: string; lastMessage?: string; createdBy: string; mine: boolean; version: number };
+const exportSchedules: MockExportSchedule[] = [];
+const exportCentreHandlers = [
+  http.get(`${API}/exports/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("reporting.export.view")) return denied();
+    return HttpResponse.json({ sources: EXPORT_SOURCES, formats: [{ code: "CSV", label: "CSV" }, { code: "XLSX", label: "Excel" }, { code: "PDF", label: "PDF" }], periods: [{ code: "DAY", label: "Yesterday" }, { code: "WEEK", label: "The last 7 days" }, { code: "MONTH_TO_DATE", label: "This month so far" }, { code: "PREVIOUS_MONTH", label: "The previous month" }],
+      frequencies: [{ code: "DAILY", label: "Every day" }, { code: "WEEKLY", label: "Every week" }, { code: "MONTHLY", label: "Every month" }], classes: EXPORT_CLASSES, canFull: permissionsOf(user).includes("reporting.export.full"), canSchedule: permissionsOf(user).includes("reporting.export.schedule"), canManage: true, emailReady: true });
+  })),
+  http.get(`${API}/exports/fields`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.export.view") ? HttpResponse.json([{ sourceCode: "sales-bills", sourceLabel: "Bill-wise sales register", column: "Doctor", dataClass: "RESTRICTED_HEALTH", dataClassLabel: "Restricted: health" }, { sourceCode: "outstanding-customers", sourceLabel: "Customer outstanding", column: "Owes us", dataClass: "RESTRICTED_FINANCIAL", dataClassLabel: "Restricted: financial" }]) : denied()))),
+  http.get(`${API}/exports/schedules`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.export.view") ? HttpResponse.json(exportSchedules) : denied()))),
+  http.post(`${API}/exports/schedules`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.schedule")) return denied();
+    const b = (await request.json()) as Omit<MockExportSchedule, "sourceLabel" | "nextRunAt" | "createdBy" | "mine" | "version">;
+    const source = EXPORT_SOURCES.find((s) => s.code === b.sourceCode);
+    if (!source) return problem(400, "EXPORT_SCHEDULE_INVALID", "Choose a report from the list.");
+    if (source.dataClass.startsWith("RESTRICTED")) return problem(422, "EXPORT_SCHEDULE_RESTRICTED", "This report has restricted data, which can’t be emailed on a schedule. Export it here instead.");
+    const s: MockExportSchedule = { ...b, active: b.active ?? true, sourceLabel: source.label, nextRunAt: new Date(Date.now() + 86_400_000).toISOString(), createdBy: "Owner", mine: true, version: 0 };
+    exportSchedules.push(s);
+    return HttpResponse.json(s, { status: 201 });
+  })),
+  http.put(`${API}/exports/schedules/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.schedule")) return denied();
+    const s = exportSchedules.find((x) => x.id === params.id);
+    if (!s) return problem(404, "EXPORT_SCHEDULE_NOT_FOUND", "We couldn’t find that schedule.");
+    Object.assign(s, (await request.json()) as object, { version: s.version + 1 });
+    return HttpResponse.json(s);
+  })),
+  http.delete(`${API}/exports/schedules/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("reporting.export.schedule")) return denied();
+    const i = exportSchedules.findIndex((x) => x.id === params.id);
+    if (i < 0) return problem(404, "EXPORT_SCHEDULE_NOT_FOUND", "We couldn’t find that schedule.");
+    exportSchedules.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/exports`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    const items = exportJobs.filter((j) => !status || j.status === status).slice().reverse();
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+  http.post(`${API}/exports`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.run")) return denied();
+    const b = (await request.json()) as { id: string; sourceCode?: string; format: string; filters: Record<string, string> };
+    const existing = exportJobs.find((j) => j.id === b.id);
+    if (existing) return HttpResponse.json(existing, { status: 201 });
+    const source = EXPORT_SOURCES.find((s) => s.code === b.sourceCode);
+    if (b.sourceCode && !source) return problem(400, "EXPORT_SOURCE_UNKNOWN", "Choose what to export from the list.");
+    const cls = EXPORT_CLASSES.find((c) => c.code === (source?.dataClass ?? "RESTRICTED_HEALTH"));
+    const ext = b.format.toLowerCase();
+    const job: MockExportJob = { id: b.id, kind: source ? (source.master ? "MASTER" : "REPORT") : "FULL", sourceCode: b.sourceCode, sourceLabel: source?.label ?? "Everything", format: b.format, filters: b.filters ?? {}, status: "READY", dataClass: cls?.code ?? "INTERNAL", dataClassLabel: cls?.label ?? "Internal",
+      rowCount: 3, fileName: `${b.sourceCode ?? "meno-everything"}-20261224.${ext === "xlsx" ? "xlsx" : ext}`, sizeBytes: 2048, bulk: false, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), createdAt: new Date().toISOString(), createdBy: "Owner", mine: true, canDownload: true, canRun: false, canCancel: false, version: 0 };
+    exportJobs.push(job);
+    return HttpResponse.json(job, { status: 201 });
+  })),
+  http.get(`${API}/exports/:id/file`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("reporting.export.view")) return denied();
+    const job = exportJobs.find((j) => j.id === params.id);
+    if (!job) return problem(404, "EXPORT_NOT_FOUND", "We couldn’t find that export.");
+    return new HttpResponse("Exported by Owner on 2026-12-24\r\n", { status: 200, headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="${job.fileName}"` } });
+  })),
+];
+
+// ---- Accountant (CA) access (PLT-27): in memory; status follows the dates.
+type MockAccountant = { id: string; fullName: string; email: string; status: string; endsAt: string; endsOn: string; invitedAt: string; note?: string; views: number; canResend: boolean; canExtend: boolean; canRevoke: boolean; version: number; lastViewAt?: string };
+const accountants: MockAccountant[] = [];
+const accountantAccessHandlers = [
+  http.get(`${API}/accountant-access/options`, withAuth(({ user }) => (permissionsOf(user).includes("identity.accountant.view") ? HttpResponse.json({ defaultDays: 90, maxDays: 366, emailReady: true, canManage: permissionsOf(user).includes("identity.accountant.manage"), scope: [{ code: "accounting.books.view", description: "See the books of account" }, { code: "reporting.sales.view", description: "See sales reports" }] }) : denied()))),
+  http.get(`${API}/accountant-access/:id/views`, withAuth(({ user }) => (permissionsOf(user).includes("identity.accountant.view") ? HttpResponse.json({ items: [{ id: "v1", at: new Date().toISOString(), method: "GET", path: "/api/v1/reports/sales/register" }], page: 0, size: 25, totalItems: 1, totalPages: 1 }) : denied()))),
+  http.get(`${API}/accountant-access`, withAuth(({ user }) => (permissionsOf(user).includes("identity.accountant.view") ? HttpResponse.json({ items: accountants.slice().reverse(), page: 0, size: 25, totalItems: accountants.length, totalPages: accountants.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/accountant-access`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const b = (await request.json()) as { id: string; fullName: string; email: string; endsOn: string; note?: string };
+    const found = accountants.find((a) => a.id === b.id);
+    if (found) return HttpResponse.json(found, { status: 201 });
+    if (accountants.some((a) => a.email === b.email && a.status !== "REVOKED")) return problem(409, "ACCOUNTANT_ACCESS_EXISTS", "This accountant already has access. Extend it instead.");
+    const a: MockAccountant = { id: b.id, fullName: b.fullName, email: b.email, status: "INVITED", endsAt: `${b.endsOn}T18:30:00Z`, endsOn: b.endsOn, invitedAt: new Date().toISOString(), note: b.note, views: 0, canResend: true, canExtend: true, canRevoke: true, version: 0 };
+    accountants.push(a);
+    return HttpResponse.json(a, { status: 201 });
+  })),
+  http.put(`${API}/accountant-access/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const a = accountants.find((x) => x.id === params.id);
+    if (!a) return problem(404, "ACCOUNTANT_ACCESS_NOT_FOUND", "We couldn’t find that accountant.");
+    const b = (await request.json()) as { endsOn: string };
+    Object.assign(a, { endsOn: b.endsOn, endsAt: `${b.endsOn}T18:30:00Z`, version: a.version + 1 });
+    return HttpResponse.json(a);
+  })),
+  http.post(`${API}/accountant-access/:id/revoke`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const a = accountants.find((x) => x.id === params.id);
+    if (!a) return problem(404, "ACCOUNTANT_ACCESS_NOT_FOUND", "We couldn’t find that accountant.");
+    Object.assign(a, { status: "REVOKED", canResend: false, canExtend: false, canRevoke: false, version: a.version + 1 });
+    return HttpResponse.json(a);
+  })),
+  http.post(`${API}/accountant-access/:id/resend`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const a = accountants.find((x) => x.id === params.id);
+    return a ? HttpResponse.json(a) : problem(404, "ACCOUNTANT_ACCESS_NOT_FOUND", "We couldn’t find that accountant.");
+  })),
+];
+
+// ---- Print designer (DOC-05): in memory; one document type.
+const PD_FIELDS = [["LOGO", "Logo"], ["HEADER_LINES", "Extra header lines"], ["DRUG_LICENCE", "Drug licence numbers"], ["BATCH_EXPIRY", "Batch and expiry on each line"], ["MRP", "MRP column"], ["DISCOUNT", "Discount column"], ["GST_RATE", "GST % column"], ["TAX_SUMMARY", "GST summary by rate"], ["TERMS", "Terms and conditions"], ["BANK_DETAILS", "Bank details (wholesale bills)"], ["DECLARATION", "Declaration"], ["PHARMACIST", "Pharmacist name and registration"], ["UPI_QR", "UPI payment QR"], ["VERIFY_QR", "Verification QR"]];
+type MockPrintDesign = { docType: string; fields: string[]; terms?: string; copies: number; copyLabels: string[]; hasLogo: boolean; saved: boolean; version?: number };
+let printDesign: MockPrintDesign = { docType: "SALES_INVOICE", fields: PD_FIELDS.map(([c]) => c as string), copies: 1, copyLabels: ["Original"], hasLogo: false, saved: false };
+const printDesignHandlers = [
+  http.get(`${API}/print-designs/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.printdesign.view") ? HttpResponse.json({ docTypes: [{ code: "SALES_INVOICE", label: "Sales invoice / bill", fields: PD_FIELDS.map(([code, label]) => ({ code, label, defaultOn: true })) }], maxCopies: 5, maxLabel: 40, maxTerms: 1000, maxLogoBytes: 524288, canManage: permissionsOf(user).includes("sales.printdesign.manage") }) : denied()))),
+  http.get(`${API}/print-designs/:docType/logo`, withAuth(({ user }) => (permissionsOf(user).includes("sales.printdesign.view") ? problem(404, "PRINT_LOGO_NOT_FOUND", "There is no logo.") : denied()))),
+  http.post(`${API}/print-designs/:docType/logo`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    printDesign = { ...printDesign, hasLogo: true, version: (printDesign.version ?? 0) + 1 };
+    return HttpResponse.json(printDesign);
+  })),
+  http.delete(`${API}/print-designs/:docType/logo`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    printDesign = { ...printDesign, hasLogo: false, version: (printDesign.version ?? 0) + 1 };
+    return HttpResponse.json(printDesign);
+  })),
+  http.get(`${API}/print-designs/:docType`, withAuth(({ user }) => (permissionsOf(user).includes("sales.printdesign.view") ? HttpResponse.json(printDesign) : denied()))),
+  http.put(`${API}/print-designs/:docType`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    const b = (await request.json()) as { fields: string[]; terms?: string; copies: number; copyLabels: string[] };
+    printDesign = { ...printDesign, ...b, saved: true, version: (printDesign.version ?? -1) + 1 };
+    return HttpResponse.json(printDesign);
+  })),
+  http.delete(`${API}/print-designs/:docType`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    printDesign = { docType: "SALES_INVOICE", fields: PD_FIELDS.map(([c]) => c as string), copies: 1, copyLabels: ["Original"], hasLogo: false, saved: false };
+    return HttpResponse.json(printDesign);
+  })),
+];
+
+// ---- WhatsApp usage and cost (NTF-08): in memory; two made-up messages so the tables have rows.
+type MockWaTemplate = { id: string; name: string; language: string; category: string; status: string; rejectionReason?: string; updatedAt: string; version: number };
+const waTemplates: MockWaTemplate[] = [];
+const waRates: { category: string; effectiveFrom: string; rate: string }[] = [];
+let waCap = { monthlyMessages: 0, monthlyCost: "0.00", alertPercent: 80, version: undefined as number | undefined };
+const WA_CATEGORIES = [{ code: "AUTHENTICATION", label: "Authentication" }, { code: "MARKETING", label: "Marketing" }, { code: "SERVICE", label: "Service" }, { code: "UTILITY", label: "Utility" }];
+const WA_STATUSES = ["APPROVED", "DRAFT", "PAUSED", "PENDING", "REJECTED"].map((code) => ({ code, label: code }));
+const waMessages = [
+  { id: "m1", branch: "Main shop", template: "invoice_ready", category: "UTILITY", to: "******3210", status: "SENT", cost: "0.12", sentAt: new Date().toISOString() },
+  { id: "m2", branch: "No branch", template: "promo_offer", category: "MARKETING", to: "******1111", status: "SENT", cost: "0.86", sentAt: new Date().toISOString() },
+];
+const whatsappUsageHandlers = [
+  http.get(`${API}/whatsapp-usage/messages`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json({ items: waMessages, page: 0, size: 25, totalItems: waMessages.length, totalPages: 1 }) : denied()))),
+  http.get(`${API}/whatsapp-usage/templates`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json(waTemplates) : denied()))),
+  http.post(`${API}/whatsapp-usage/templates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const b = (await request.json()) as Omit<MockWaTemplate, "updatedAt" | "version">;
+    const found = waTemplates.find((t) => t.id === b.id);
+    if (found) return HttpResponse.json(found, { status: 201 });
+    if (waTemplates.some((t) => t.name === b.name && t.language === b.language)) return problem(409, "WHATSAPP_TEMPLATE_EXISTS", "This template name and language is already on the list.");
+    const t = { ...b, updatedAt: new Date().toISOString(), version: 0 };
+    waTemplates.push(t);
+    return HttpResponse.json(t, { status: 201 });
+  })),
+  http.put(`${API}/whatsapp-usage/templates/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const t = waTemplates.find((x) => x.id === params.id);
+    if (!t) return problem(404, "WHATSAPP_TEMPLATE_NOT_FOUND", "We couldn’t find that template.");
+    const b = (await request.json()) as Partial<MockWaTemplate>;
+    Object.assign(t, { category: b.category ?? t.category, status: b.status ?? t.status, rejectionReason: b.rejectionReason, version: t.version + 1 });
+    return HttpResponse.json(t);
+  })),
+  http.delete(`${API}/whatsapp-usage/templates/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const i = waTemplates.findIndex((x) => x.id === params.id);
+    if (i < 0) return problem(404, "WHATSAPP_TEMPLATE_NOT_FOUND", "We couldn’t find that template.");
+    waTemplates.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/whatsapp-usage/rates`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json(waRates) : denied()))),
+  http.put(`${API}/whatsapp-usage/rates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const b = (await request.json()) as { category: string; rate: string; effectiveFrom: string };
+    const i = waRates.findIndex((r) => r.category === b.category && r.effectiveFrom === b.effectiveFrom);
+    const row = { category: b.category, effectiveFrom: b.effectiveFrom, rate: Number(b.rate).toFixed(4) };
+    if (i >= 0) waRates[i] = row; else waRates.push(row);
+    return HttpResponse.json(waRates);
+  })),
+  http.put(`${API}/whatsapp-usage/cap`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const b = (await request.json()) as { monthlyMessages: number; monthlyCost: string; alertPercent: number };
+    waCap = { monthlyMessages: b.monthlyMessages, monthlyCost: Number(b.monthlyCost).toFixed(2), alertPercent: b.alertPercent, version: (waCap.version ?? -1) + 1 };
+    return HttpResponse.json({ cap: waCap, usedMessages: 2, usedCost: "0.98", percentUsed: b.monthlyMessages ? Math.floor((2 * 100) / b.monthlyMessages) : 0, state: b.monthlyMessages ? "OK" : "NONE" });
+  })),
+  http.get(`${API}/whatsapp-usage`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.view")) return denied();
+    const month = new URL(request.url).searchParams.get("month") || new Date().toISOString().slice(0, 7);
+    const pct = waCap.monthlyMessages ? Math.floor((2 * 100) / waCap.monthlyMessages) : 0;
+    return HttpResponse.json({ month, providerOn: true, messages: 2, sent: 2, failed: 0, blocked: 0, cost: "0.98", ratesMissing: waRates.length === 0,
+      byCategory: [{ key: "MARKETING", label: "MARKETING", messages: 1, sent: 1, cost: "0.86" }, { key: "UTILITY", label: "UTILITY", messages: 1, sent: 1, cost: "0.12" }],
+      byBranch: [{ key: "", label: "No branch", messages: 1, sent: 1, cost: "0.86" }, { key: "b1", label: "Main shop", messages: 1, sent: 1, cost: "0.12" }],
+      byTemplate: [{ key: "invoice_ready", label: "invoice_ready", messages: 1, sent: 1, cost: "0.12" }, { key: "promo_offer", label: "promo_offer", messages: 1, sent: 1, cost: "0.86" }],
+      cap: { cap: waCap, usedMessages: 2, usedCost: "0.98", percentUsed: pct, state: waCap.monthlyMessages ? "OK" : "NONE" }, categories: WA_CATEGORIES, statuses: WA_STATUSES, canManage: permissionsOf(user).includes("notification.whatsapp.manage") });
+  })),
+];
+
+// ---- Owner daily digest (NTF-07): in memory.
+const DIGEST_SECTIONS = [["SALES", "Sales"], ["COLLECTIONS", "Collections"], ["PURCHASES", "Purchases"], ["CASH", "Cash and bank balance"], ["LOW_STOCK", "Low stock"], ["NEAR_EXPIRY", "Near expiry"], ["OVERDUE", "Overdue from customers"], ["EXCEPTIONS", "Exceptions"]];
+type MockDigest = { enabled: boolean; sendHour: number; sections: string[]; viaEmail: boolean; emailTo: string[]; viaWhatsapp: boolean; whatsappTo: string[]; saved: boolean; version?: number };
+let digest: MockDigest = { enabled: false, sendHour: 20, sections: DIGEST_SECTIONS.map(([c]) => c as string), viaEmail: true, emailTo: [], viaWhatsapp: false, whatsappTo: [], saved: false };
+const digestRuns: { id: string; day: string; trigger: string; channel: string; to: string; status: string; at: string }[] = [];
+const ownerDigestHandlers = [
+  http.get(`${API}/owner-digest/preview`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.digest.view") ? HttpResponse.json({ day: "2026-12-24", subject: "Daily digest: 24 Dec 2026", text: "Your day on 24 Dec 2026", lines: DIGEST_SECTIONS.map(([code, label]) => ({ code, label, value: code === "LOW_STOCK" || code === "NEAR_EXPIRY" || code === "EXCEPTIONS" ? "2" : "Rs 1000.00", available: true })) }) : denied()))),
+  http.get(`${API}/owner-digest/runs`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.digest.view") ? HttpResponse.json({ items: digestRuns.slice().reverse(), page: 0, size: 25, totalItems: digestRuns.length, totalPages: digestRuns.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/owner-digest/send`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("reporting.digest.manage")) return denied();
+    if (!digest.saved) return problem(409, "DIGEST_NOT_SET_UP", "Save the digest settings first.");
+    const runs = digest.emailTo.map((to, i) => ({ id: `r${digestRuns.length + i}`, day: "2026-12-24", trigger: "MANUAL", channel: "EMAIL", to: `${to[0]}***${to.slice(to.indexOf("@"))}`, status: "SENT", at: new Date().toISOString() }));
+    digestRuns.push(...runs);
+    return HttpResponse.json({ sent: runs.length, failed: 0, runs });
+  })),
+  http.get(`${API}/owner-digest`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.digest.view") ? HttpResponse.json({ ...digest, sectionOptions: DIGEST_SECTIONS.map(([code, label]) => ({ code, label })), emailReady: true, whatsappReady: true, canManage: permissionsOf(user).includes("reporting.digest.manage") }) : denied()))),
+  http.put(`${API}/owner-digest`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.digest.manage")) return denied();
+    const b = (await request.json()) as Omit<MockDigest, "saved" | "version">;
+    digest = { ...b, saved: true, version: (digest.version ?? -1) + 1 };
+    return HttpResponse.json({ ...digest, sectionOptions: DIGEST_SECTIONS.map(([code, label]) => ({ code, label })), emailReady: true, whatsappReady: true, canManage: true });
+  })),
+];
+
+// ---- Security centre (SEC-12, SEC-13): in memory.
+let secPolicy = { alertNewDevice: true, alertNewNetwork: true, stepUpRisky: false, saved: false, version: undefined as number | undefined, passkeysAvailable: true, canManage: true };
+let secSessions = [{ id: "s1", userId: "u1", userName: "Owner", device: "Mozilla/5.0 (test)", ip: "10.0.0.1", startedAt: new Date().toISOString(), lastUsedAt: new Date().toISOString(), canEnd: true }];
+const secEvents = [{ id: "e1", userName: "Owner", kind: "NEW_DEVICE", network: "10.0.0.0/24", device: "Mozilla/5.0 (test)", at: new Date().toISOString() }];
+const SEC_CHECKS = [["ADMIN_PASSKEYS", "Every owner and administrator has a passkey", 30, "Register a passkey for each owner and administrator (Security centre, Passkeys)."], ["STEP_UP", "A risky sign-in needs a passkey", 20, "Switch on the passkey check for sign-ins from a new device or network."], ["NEW_DEVICE_ALERTS", "You are told about a new device or network", 10, "Switch on the alerts for a new device and a new network."]] as const;
+const secCentre = (user: Parameters<typeof permissionsOf>[0]) => {
+  const checks = SEC_CHECKS.map(([code, label, weight, recommendation]) => ({ code, label, weight, recommendation, passed: code === "STEP_UP" ? secPolicy.stepUpRisky : code === "NEW_DEVICE_ALERTS" ? secPolicy.alertNewDevice && secPolicy.alertNewNetwork : secPasskeys.length > 0, detail: "" }));
+  const total = checks.reduce((n, c) => n + c.weight, 0);
+  const score = Math.round((checks.filter((c) => c.passed).reduce((n, c) => n + c.weight, 0) * 100) / total);
+  return { score, level: score >= 80 ? "GOOD" : score >= 50 ? "FAIR" : "POOR", checks, recommendations: checks.filter((c) => !c.passed).map((c) => c.recommendation),
+    coverage: { admins: 1, adminsWithPasskey: secPasskeys.length > 0 ? 1 : 0, users: 1, usersWithPasskey: secPasskeys.length > 0 ? 1 : 0, adminPercent: secPasskeys.length > 0 ? 100 : 0, userPercent: secPasskeys.length > 0 ? 100 : 0 },
+    admins: [{ id: "u1", name: "Owner", email: "owner@example.test", passkeys: secPasskeys.length }], sessions: secSessions, devices: [{ userName: "Owner", device: "Mozilla/5.0 (test)", firstSeen: new Date().toISOString(), lastSeen: new Date().toISOString() }], events: secEvents,
+    policy: { ...secPolicy, canManage: permissionsOf(user).includes("security.centre.manage") } };
+};
+const secPasskeys: { id: string; label: string; createdAt: string }[] = [];
+const securityCentreHandlers = [
+  http.get(`${API}/security-centre/events`, withAuth(({ user }) => (permissionsOf(user).includes("security.centre.view") ? HttpResponse.json({ items: secEvents, page: 0, size: 25, totalItems: secEvents.length, totalPages: 1 }) : denied()))),
+  http.get(`${API}/security-centre/policy`, withAuth(({ user }) => (permissionsOf(user).includes("security.centre.view") ? HttpResponse.json(secPolicy) : denied()))),
+  http.put(`${API}/security-centre/policy`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("security.centre.manage")) return denied();
+    const b = (await request.json()) as { alertNewDevice: boolean; alertNewNetwork: boolean; stepUpRisky: boolean };
+    secPolicy = { ...secPolicy, ...b, saved: true, version: (secPolicy.version ?? -1) + 1 };
+    return HttpResponse.json(secPolicy);
+  })),
+  http.delete(`${API}/security-centre/sessions/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("security.centre.manage")) return denied();
+    if (!secSessions.some((s) => s.id === params.id)) return problem(404, "SECURITY_SESSION_NOT_FOUND", "That session is already signed out or isn't yours to end.");
+    secSessions = secSessions.filter((s) => s.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/security-centre`, withAuth(({ user }) => (permissionsOf(user).includes("security.centre.view") ? HttpResponse.json(secCentre(user)) : denied()))),
+  http.get(`${API}/security/passkeys`, withAuth(({ user }) => (permissionsOf(user).includes("security.passkey.manage") ? HttpResponse.json({ configured: false, max: 5, items: secPasskeys }) : denied()))),
+  http.delete(`${API}/security/passkeys/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("security.passkey.manage")) return denied();
+    const i = secPasskeys.findIndex((k) => k.id === params.id);
+    if (i < 0) return problem(404, "PASSKEY_NOT_FOUND", "We couldn’t find that passkey.");
+    secPasskeys.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+];
+
+// ---- Fraud alerts (SEC-05): in memory; one alert to start with.
+const FRAUD_RULES_MOCK = [["VOID", "Cancelled bills", "One person cancelled many posted bills.", "COUNT", "5", false], ["AFTER_HOURS", "Bills after hours", "One person posted many bills outside the business hours (India time).", "COUNT", "3", true], ["CASH_SHORTFALL", "Cash shortfalls", "Counted cash was short of the expected cash at shift close, in total.", "AMOUNT", "500", false]] as const;
+const fraudRuleState: Record<string, { enabled: boolean; threshold: string; windowDays: number; openHour?: number; closeHour?: number; saved: boolean; version?: number }> = {};
+type MockFraudAlert = { id: string; rule: string; ruleLabel: string; userName: string; day: string; value: string; threshold: string; unit: string; windowDays: number; detail: string; status: string; createdAt: string; notes: number; version: number; canWork: boolean; decidedBy?: string };
+const fraudAlerts: MockFraudAlert[] = [{ id: "f1", rule: "VOID", ruleLabel: "Cancelled bills", userName: "Asha", day: "2026-12-24", value: "5", threshold: "5", unit: "COUNT", windowDays: 7, detail: "Cancelled bills: 5 times in 7 days (alert at 5).", status: "OPEN", createdAt: new Date().toISOString(), notes: 0, version: 0, canWork: true }];
+const fraudNotes: Record<string, { id: string; note: string; kind: string; at: string; by: string }[]> = { f1: [] };
+const fraudHandlers = [
+  http.get(`${API}/fraud-alerts/rules`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.fraud.view") ? HttpResponse.json(FRAUD_RULES_MOCK.map(([code, label, description, unit, threshold, usesHours]) => ({ code, label, description, unit, usesHours, enabled: true, threshold, windowDays: 7, openHour: usesHours ? 8 : undefined, closeHour: usesHours ? 22 : undefined, saved: false, ...fraudRuleState[code] }))) : denied()))),
+  http.put(`${API}/fraud-alerts/rules/:code`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.manage")) return denied();
+    const b = (await request.json()) as { enabled: boolean; threshold: string; windowDays: number; openHour?: number; closeHour?: number };
+    const code = String(params.code);
+    const rule = FRAUD_RULES_MOCK.find((r) => r[0] === code);
+    if (!rule) return problem(404, "FRAUD_RULE_NOT_FOUND", "We couldn’t find that rule.");
+    fraudRuleState[code] = { ...b, saved: true, version: (fraudRuleState[code]?.version ?? -1) + 1 };
+    return HttpResponse.json({ code, label: rule[1], description: rule[2], unit: rule[3], usesHours: rule[5], ...fraudRuleState[code] });
+  })),
+  http.post(`${API}/fraud-alerts/run`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.fraud.manage") ? HttpResponse.json({ day: "2026-12-24", rulesChecked: 3, raised: 0 }) : denied()))),
+  http.post(`${API}/fraud-alerts/:id/notes`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.manage")) return denied();
+    const a = fraudAlerts.find((x) => x.id === params.id);
+    if (!a) return problem(404, "FRAUD_ALERT_NOT_FOUND", "We couldn’t find that alert.");
+    const b = (await request.json()) as { note: string };
+    fraudNotes[a.id]?.push({ id: `n${Date.now()}`, note: b.note, kind: "NOTE", at: new Date().toISOString(), by: "Owner" });
+    a.notes += 1;
+    return HttpResponse.json({ alert: a, notes: fraudNotes[a.id] });
+  })),
+  http.post(`${API}/fraud-alerts/:id/status`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.manage")) return denied();
+    const a = fraudAlerts.find((x) => x.id === params.id);
+    if (!a) return problem(404, "FRAUD_ALERT_NOT_FOUND", "We couldn’t find that alert.");
+    const b = (await request.json()) as { status: string; note: string };
+    fraudNotes[a.id]?.push({ id: `n${Date.now()}`, note: `${b.status}: ${b.note}`, kind: "STATUS", at: new Date().toISOString(), by: "Owner" });
+    Object.assign(a, { status: b.status, notes: a.notes + 1, version: a.version + 1, canWork: b.status === "REVIEWING", decidedBy: b.status === "REVIEWING" ? undefined : "Owner" });
+    return HttpResponse.json({ alert: a, notes: fraudNotes[a.id] });
+  })),
+  http.get(`${API}/fraud-alerts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.view")) return denied();
+    const a = fraudAlerts.find((x) => x.id === params.id);
+    return a ? HttpResponse.json({ alert: a, notes: fraudNotes[a.id] }) : problem(404, "FRAUD_ALERT_NOT_FOUND", "We couldn’t find that alert.");
+  })),
+  http.get(`${API}/fraud-alerts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const rule = u.searchParams.get("rule");
+    const items = fraudAlerts.filter((a) => (!status || a.status === status) && (!rule || a.rule === rule));
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, openCount: fraudAlerts.filter((a) => a.status === "OPEN" || a.status === "REVIEWING").length });
+  })),
+];
+
+// ---- Security policies (PLT-35) and data protection (PLT-36): in memory.
+let tsPolicy = { minPasswordLength: 10, requireUpper: false, requireLower: false, requireDigit: false, requireSymbol: false, idleMinutes: 0, sessionMaxHours: 0, mfaRoles: [] as string[], mfaGraceDays: 7, bindCounterDevices: false, saved: false, version: undefined as number | undefined, standardMinLength: 10, roleOptions: [{ code: "OWNER", label: "Business owner" }, { code: "ADMIN", label: "Administrator" }], passkeysConfigured: true };
+const tsHistory: { id: string; vault: string; activeKeyId: string; rowsMoved: number; status: string; at: string; by: string }[] = [];
+let tsBehind = 2;
+const securityPolicyHandlers = [
+  http.get(`${API}/security-policy/data-protection`, withAuth(({ user }) => (permissionsOf(user).includes("security.policy.view") ? HttpResponse.json({ vaults: [{ vault: "PARTY_PAN", label: "PAN of customers and suppliers", ready: true, activeKeyId: "k2", behind: tsBehind }, { vault: "PAYMENT", label: "Bank account numbers", ready: true, activeKeyId: "p1", behind: 0 }], lastRotation: tsHistory[0]?.at, due: tsBehind > 0, intervalDays: 365, canUnmask: true, canRotate: permissionsOf(user).includes("security.keys.manage"), history: tsHistory }) : denied()))),
+  http.post(`${API}/security-policy/data-protection/rotate`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("security.keys.manage")) return denied();
+    const moved = tsBehind;
+    tsBehind = 0;
+    tsHistory.unshift({ id: `r${tsHistory.length}`, vault: "PARTY_PAN", activeKeyId: "k2", rowsMoved: moved, status: "DONE", at: new Date().toISOString(), by: "Owner" });
+    return HttpResponse.json({ rowsMoved: moved, failed: 0, runs: tsHistory.slice(0, 1) });
+  })),
+  http.get(`${API}/security-policy`, withAuth(({ user }) => (permissionsOf(user).includes("security.policy.view") ? HttpResponse.json({ ...tsPolicy, canManage: permissionsOf(user).includes("security.policy.manage") }) : denied()))),
+  http.put(`${API}/security-policy`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("security.policy.manage")) return denied();
+    const b = (await request.json()) as Partial<typeof tsPolicy>;
+    tsPolicy = { ...tsPolicy, ...b, saved: true, version: (tsPolicy.version ?? -1) + 1 };
+    return HttpResponse.json({ ...tsPolicy, canManage: true });
+  })),
+];
+
+// ---- Data residency and leaving MENO (PLT-37): in memory.
+type DrExit = { id: string; status: string; reason?: string; requestedAt: string; requestedBy: string; eraseAfter: string; coolingOff: boolean; exportName?: string; exportSize?: number; exportFiles?: number; exportRows?: number; exportedAt?: string; completedAt?: string; certificateNo?: string };
+let drExit: DrExit | null = null;
+const drRules = [
+  { code: "GST_RECORDS", label: "Tax invoices, purchase bills and GST records", legalBasis: "CGST Act 2017 s.36", years: 6, confidence: "B" },
+  { code: "BOOKS_OF_ACCOUNT", label: "Books of account and vouchers", legalBasis: "Companies Act 2013 s.128", years: 8, confidence: "B" },
+];
+const drStatus = (user: Parameters<typeof permissionsOf>[0]) => ({
+  locations: [{ key: "database", label: "Database", region: "centralindia", verdict: "IN_INDIA" }, { key: "backups", label: "Backups", region: "southindia", verdict: "IN_INDIA" }, { key: "files", label: "Files and attachments", region: "us-east-1", verdict: "OUTSIDE_INDIA" }],
+  residencyOk: false, provider: "Test cloud", indianRegions: ["centralindia", "southindia"], rules: drRules, erases: ["Customer health details"], exit: drExit, history: drExit ? [drExit] : [], confirmPhrase: "Demo Pharmacy", coolingOffDays: 30, canManage: permissionsOf(user).includes("data.exit.manage"),
+});
+const dataResidencyHandlers = [
+  http.get(`${API}/data-residency`, withAuth(({ user }) => (permissionsOf(user).includes("data.exit.view") ? HttpResponse.json(drStatus(user)) : denied()))),
+  http.post(`${API}/data-residency/exit`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("data.exit.manage")) return denied();
+    const b = (await request.json()) as { id: string; reason?: string };
+    if (drExit?.status === "REQUESTED") return HttpResponse.json({ code: "DATA_EXIT_OPEN", detail: "A request to leave is already open. Cancel it or finish it first." }, { status: 409 });
+    drExit = { id: b.id, status: "REQUESTED", reason: b.reason, requestedAt: new Date().toISOString(), requestedBy: "Owner", eraseAfter: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10), coolingOff: true };
+    return HttpResponse.json(drExit, { status: 201 });
+  })),
+  http.post(`${API}/data-residency/exit/:id/cancel`, withAuth(() => {
+    if (drExit) drExit = { ...drExit, status: "CANCELLED" };
+    return HttpResponse.json(drExit);
+  })),
+  http.post(`${API}/data-residency/exit/:id/export`, withAuth(() => {
+    if (drExit) drExit = { ...drExit, exportName: "meno-full-export.zip", exportSize: 20480, exportFiles: 12, exportRows: 340, exportedAt: new Date().toISOString() };
+    return HttpResponse.json(drExit);
+  })),
+  http.get(`${API}/data-residency/exit/:id/export`, withAuth(() => new HttpResponse("zip", { headers: { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="meno-full-export.zip"' } }))),
+  http.post(`${API}/data-residency/exit/:id/complete`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { confirm: string };
+    if (b.confirm !== "Demo Pharmacy") return HttpResponse.json({ code: "DATA_EXIT_CONFIRM", detail: "Type the business name exactly to confirm.", field: "confirm" }, { status: 400 });
+    if (drExit) drExit = { ...drExit, status: "COMPLETED", coolingOff: false, completedAt: new Date().toISOString(), certificateNo: "EXIT/2026/ABCD1234" };
+    return HttpResponse.json({ number: "EXIT/2026/ABCD1234" });
+  })),
+  http.get(`${API}/data-residency/exit/:id/certificate`, withAuth(() => HttpResponse.json({ number: "EXIT/2026/ABCD1234", businessName: "Demo Pharmacy", erased: [{ code: "CUSTOMER_HEALTH", label: "Customer health details", records: 3 }], kept: [{ label: "Tax invoices", ruleCode: "GST_RECORDS", ruleLabel: "GST", legalBasis: "CGST Act 2017 s.36", years: 6, records: 120, newest: "2026-12-01", keepUntil: "2032-12-01" }], usersClosed: 4, statement: "The data listed as erased was deleted." }))),
+  http.get(`${API}/data-residency/exit/:id/certificate.pdf`, withAuth(() => new HttpResponse("%PDF-", { headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="certificate.pdf"' } }))),
+];
+
+// ---- Head-office control (PLT-29): in memory.
+const ccEntities = [
+  { code: "ITEM", label: "Items, HSN and GST", description: "The medicine and product master with its HSN code and GST rate", records: 120 },
+  { code: "USER", label: "Users", description: "People who can sign in and their roles", records: 4 },
+];
+const ccOutlets = [{ id: "b-hq", name: "Head office", code: "HQ", headOffice: true, activeDevices: 0, overrides: 0 }, { id: "b-north", name: "North outlet", code: "NORTH", headOffice: false, activeDevices: 0, overrides: 0 }, { id: "b-south", name: "South outlet", code: "SOUTH", headOffice: false, activeDevices: 1, overrides: 0 }];
+let ccAllowed: Record<string, boolean> = {};
+const ccPushes: { id: string; entity: string; entityLabel: string; records: number; note?: string; by: string; at: string; outlets: { branchId: string; branchName: string; status: string }[] }[] = [];
+const ccOverrides: { id: string; branchId: string; branchName: string; entity: string; entityId: string; entityLabel: string; field: string; fieldLabel: string; value: string; by: string; at: string }[] = [];
+const ccFields = [{ entity: "ITEM", entityLabel: "Items, HSN and GST", field: "sellingPrice", label: "Selling price" }, { entity: "ITEM", entityLabel: "Items, HSN and GST", field: "rack", label: "Rack or shelf" }];
+const ccPolicy = () => ["ITEM"].map((e) => ({ entity: e, label: "Items, HSN and GST", fields: ccFields.filter((f) => f.entity === e).map((f) => ({ field: f.field, label: f.label, allowed: ccAllowed[`${e}.${f.field}`] ?? false })) }));
+const centralControlHandlers = [
+  http.get(`${API}/central-control/pushes`, withAuth(({ user }) => (permissionsOf(user).includes("central.control.view") ? HttpResponse.json({ items: ccPushes, page: 0, size: 10, totalItems: ccPushes.length, totalPages: ccPushes.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/central-control/pushes`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("central.control.manage")) return denied();
+    const b = (await request.json()) as { id: string; entity: string; note?: string };
+    const e = ccEntities.find((x) => x.code === b.entity);
+    if (!e) return HttpResponse.json({ code: "CENTRAL_INVALID", detail: "Choose what to push.", field: "entity" }, { status: 400 });
+    const row = { id: b.id, entity: e.code, entityLabel: e.label, records: e.records, note: b.note, by: "Owner", at: new Date().toISOString(), outlets: ccOutlets.filter((o) => !o.headOffice).map((o) => ({ branchId: o.id, branchName: o.name, status: o.activeDevices ? "PENDING" : "DELIVERED" })) };
+    ccPushes.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.put(`${API}/central-control/policy`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("central.control.manage")) return denied();
+    const b = (await request.json()) as { changes: { entity: string; field: string; allowed: boolean }[] };
+    b.changes.forEach((c) => { ccAllowed[`${c.entity}.${c.field}`] = c.allowed; });
+    ccAllowed = { ...ccAllowed };
+    for (let i = ccOverrides.length - 1; i >= 0; i--) {
+      const o = ccOverrides[i];
+      if (o && !ccAllowed[`${o.entity}.${o.field}`]) ccOverrides.splice(i, 1);
+    }
+    return HttpResponse.json(ccPolicy());
+  })),
+  http.get(`${API}/central-control/records`, withAuth(() => HttpResponse.json([{ id: "rec-1", label: "Paracetamol 500 mg" }, { id: "rec-2", label: "Amoxicillin 250 mg" }]))),
+  http.get(`${API}/central-control/overrides`, withAuth(() => HttpResponse.json(ccOverrides))),
+  http.post(`${API}/central-control/overrides`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { id: string; branchId: string; entity: string; entityId: string; field: string; value: string };
+    if (!ccAllowed[`${b.entity}.${b.field}`]) return HttpResponse.json({ code: "CENTRAL_OVERRIDE_NOT_ALLOWED", detail: "Head office has not allowed outlets to change this field." }, { status: 409 });
+    const f = ccFields.find((x) => x.entity === b.entity && x.field === b.field);
+    const row = { id: b.id, branchId: b.branchId, branchName: ccOutlets.find((o) => o.id === b.branchId)?.name ?? "", entity: b.entity, entityId: b.entityId, entityLabel: b.entityId === "rec-1" ? "Paracetamol 500 mg" : "Amoxicillin 250 mg", field: b.field, fieldLabel: f?.label ?? b.field, value: b.value, by: "Owner", at: new Date().toISOString() };
+    ccOverrides.unshift(row);
+    return HttpResponse.json(row);
+  })),
+  http.delete(`${API}/central-control/overrides/:id`, withAuth(({ params }) => {
+    const i = ccOverrides.findIndex((o) => o.id === params.id);
+    if (i >= 0) ccOverrides.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/central-control`, withAuth(({ user }) => (permissionsOf(user).includes("central.control.view")
+    ? HttpResponse.json({ entities: ccEntities.map((e) => ({ ...e, changedSincePush: !ccPushes.some((p) => p.entity === e.code), lastPush: ccPushes.find((p) => p.entity === e.code) ? { id: "x", at: new Date().toISOString(), by: "Owner", records: e.records, pendingOutlets: 1 } : undefined })), outlets: ccOutlets, policy: ccPolicy(), canManage: permissionsOf(user).includes("central.control.manage"), canOverride: permissionsOf(user).includes("central.override.set") })
+    : denied()))),
+];
+
+// ---- Custom fields (PLT-30): in memory.
+type CfDef = { id: string; target: string; targetLabel: string; key: string; label: string; type: string; options?: string[]; required: boolean; searchable: boolean; printable: boolean; active: boolean; sortOrder: number; version: number };
+const cfTargets = [{ code: "ITEM", label: "Items" }, { code: "PARTY", label: "Customers and suppliers" }, { code: "SALES_INVOICE", label: "Sales invoices" }];
+const cfDefs: CfDef[] = [];
+const cfValues: Record<string, string> = {};
+const customFieldHandlers = [
+  http.get(`${API}/custom-fields/options`, withAuth(() => HttpResponse.json({ targets: cfTargets, types: ["TEXT", "NUMBER", "DATE", "LIST"], maxChoices: 50, maxTextLength: 500 }))),
+  http.get(`${API}/custom-fields/values`, withAuth(({ request }) => {
+    const u = new URL(request.url);
+    const target = u.searchParams.get("target");
+    const recordId = u.searchParams.get("recordId");
+    return HttpResponse.json({ target, recordId, locked: false, fields: cfDefs.filter((d) => d.target === target && d.active).map((d) => ({ fieldId: d.id, key: d.key, label: d.label, type: d.type, options: d.options, required: d.required, printable: d.printable, value: cfValues[`${d.id}:${recordId}`] })) });
+  })),
+  http.put(`${API}/custom-fields/values`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { target: string; recordId: string; values: Record<string, string> };
+    for (const [fieldId, v] of Object.entries(b.values)) {
+      const d = cfDefs.find((x) => x.id === fieldId);
+      if (d?.required && !v.trim()) return HttpResponse.json({ code: "CUSTOM_FIELD_INVALID", detail: `${d.label} is required.`, field: d.key }, { status: 400 });
+      cfValues[`${fieldId}:${b.recordId}`] = v;
+    }
+    return HttpResponse.json({ target: b.target, recordId: b.recordId, locked: false, fields: [] });
+  })),
+  http.get(`${API}/custom-fields`, withAuth(({ request }) => {
+    const target = new URL(request.url).searchParams.get("target");
+    return HttpResponse.json(cfDefs.filter((d) => !target || d.target === target));
+  })),
+  http.post(`${API}/custom-fields`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as Omit<CfDef, "targetLabel" | "active" | "sortOrder" | "version">;
+    if (cfDefs.some((d) => d.target === b.target && d.key === b.key)) return HttpResponse.json({ code: "CUSTOM_FIELD_KEY_TAKEN", detail: "A field with this key already exists.", field: "key" }, { status: 409 });
+    const row: CfDef = { ...b, targetLabel: cfTargets.find((t) => t.code === b.target)?.label ?? b.target, active: true, sortOrder: cfDefs.length * 10, version: 0 };
+    cfDefs.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.put(`${API}/custom-fields/:id`, withAuth(async ({ params, request }) => {
+    const i = cfDefs.findIndex((d) => d.id === params.id);
+    const cur = cfDefs[i];
+    if (!cur) return HttpResponse.json({ code: "CUSTOM_FIELD_NOT_FOUND", detail: "We couldn’t find that field." }, { status: 404 });
+    const b = (await request.json()) as Partial<CfDef>;
+    cfDefs[i] = { ...cur, ...b, version: cur.version + 1 };
+    return HttpResponse.json(cfDefs[i]);
+  })),
+];
+
+// ---- Clone set-up (PLT-31): in memory.
+const cloneBranches = [{ id: "cb-north", name: "North shop", code: "NORTH", company: "First Co", headOffice: true }, { id: "cb-west", name: "West shop", code: "WEST", company: "First Co", headOffice: false }];
+const cloneKinds = [{ code: "RACKS", label: "Racks and shelves", description: "The rack codes, names and shelf notes." }, { code: "SERIES", label: "Number series", description: "The branch's own series with new prefixes." }];
+const cloneRuns: { id: string; sourceId: string; sourceName: string; targetId: string; targetName: string; results: { code: string; label: string; copied: number; skipped: number; note?: string }[]; copied: number; by: string; at: string }[] = [];
+const branchCloneHandlers = [
+  http.get(`${API}/branch-clone/options`, withAuth(({ user }) => (permissionsOf(user).includes("tenancy.clone.view") ? HttpResponse.json({ branches: cloneBranches, kinds: cloneKinds, alreadyShared: ["Settings", "Print templates", "Roles and permissions", "Items, parties, prices and other masters"] }) : denied()))),
+  http.get(`${API}/branch-clone/preview`, withAuth(() => HttpResponse.json({ kinds: cloneKinds.map((k) => ({ code: k.code, label: k.label, inSource: 3, inTarget: cloneRuns.length ? 3 : 0, action: cloneRuns.length ? "SKIP" : "COPY", reason: cloneRuns.length ? "The new branch already has some, so nothing is copied over them." : undefined })) }))),
+  http.post(`${API}/branch-clone`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("tenancy.clone.manage")) return denied();
+    const b = (await request.json()) as { id: string; sourceBranchId: string; targetBranchId: string; kinds: string[] };
+    if (b.sourceBranchId === b.targetBranchId) return HttpResponse.json({ code: "CLONE_INVALID", detail: "Choose a different branch to copy to.", field: "targetBranchId" }, { status: 400 });
+    const results = cloneKinds.filter((k) => b.kinds.includes(k.code)).map((k) => ({ code: k.code, label: k.label, copied: 3, skipped: 0 }));
+    const row = { id: b.id, sourceId: b.sourceBranchId, sourceName: cloneBranches.find((x) => x.id === b.sourceBranchId)?.name ?? "", targetId: b.targetBranchId, targetName: cloneBranches.find((x) => x.id === b.targetBranchId)?.name ?? "", results, copied: results.length * 3, by: "Owner", at: new Date().toISOString() };
+    cloneRuns.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.get(`${API}/branch-clone/history`, withAuth(() => HttpResponse.json({ items: cloneRuns, page: 0, size: 10, totalItems: cloneRuns.length, totalPages: cloneRuns.length ? 1 : 0 }))),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -4642,6 +7073,84 @@ const salesReportHandlers = [
   ),
 ];
 
+// ---- sales registers and trends (RPT-02, ANX-06, ANX-07). Empty unless sessionStorage "meno.mock.salesregister" is "sample" (or "error").
+const salesRegisterHandler = (path: string, sample: (p: URLSearchParams) => object[]) =>
+  http.get(
+    `${API}/reports/sales/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.salesregister.view")) return denied();
+      const mode = sessionStorage.getItem("meno.mock.salesregister");
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      return HttpResponse.json(pageOf(mode === "sample" ? sample(p) : [], p));
+    }),
+  );
+const MOCK_SALE_MONEY = { taxable: "350.0000", tax: "17.5000", total: "367.5000" };
+const salesRegisterHandlers = [
+  salesRegisterHandler("register", (p) => {
+    const by = p.get("by");
+    const label = by === "DAY" ? "2026-12-13" : by === "MONTH" ? "2026-12" : by === "CUSTOMER" ? "Ravi Medicals" : by === "DOCTOR" ? "Dr Anand" : by === "USER" ? "Owner" : "Main shop";
+    return [{ key: label, label, bills: 2, ...MOCK_SALE_MONEY }];
+  }),
+  salesRegisterHandler("bills", () => [{ invoiceId: "00000000-0000-4000-8000-0000000052a1", docNo: "INV-1", docDate: "2026-12-13", branchName: "Main shop", customerName: "Ravi Medicals", paymentMode: "Cash", ...MOCK_SALE_MONEY }]),
+  salesRegisterHandler("shifts", () => [{ shiftId: "00000000-0000-4000-8000-0000000052b1", branchName: "Main shop", cashierName: "Counter Kumar", openedAt: "2026-12-13T03:30:00Z", bills: 4, total: "1200.0000" }]),
+  salesRegisterHandler("returns", () => [{ id: "00000000-0000-4000-8000-0000000052c1", noteNo: "CN-1", noteDate: "2026-12-13", branchName: "Main shop", customerName: "Meena", ...MOCK_SALE_MONEY }]),
+  http.get(
+    `${API}/reports/sales/trends`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("reporting.salesregister.view")) return denied();
+      const sample = sessionStorage.getItem("meno.mock.salesregister") === "sample";
+      const months = sample ? [{ month: "2026-11", sales: "1000.0000", collected: "800.0000", purchases: "600.0000" }, { month: "2026-12", sales: "1500.0000", collected: "1400.0000", purchases: "900.0000" }] : [];
+      return HttpResponse.json({ months });
+    }),
+  ),
+];
+
+// ---- profit report (RPT-06, ANX-01). Empty unless sessionStorage "meno.mock.profit" is "sample".
+const profitHandler = (path: string, row: object) =>
+  http.get(
+    `${API}/reports/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.profit.view")) return denied();
+      return HttpResponse.json(pageOf(sessionStorage.getItem("meno.mock.profit") === "sample" ? [row] : [], new URL(request.url).searchParams));
+    }),
+  );
+const profitHandlers = [
+  profitHandler("profit", { key: "p1", label: "Paracetamol 500", qty: "10.0000", taxable: "350.0000", cost: "200.0000", margin: "150.0000", marginPct: "42.86", uncostedLines: 0 }),
+  profitHandler("profit/rates", { itemId: "00000000-0000-4000-8000-0000000053a1", itemName: "Paracetamol 500", soldQty: "10.0000", sellRate: "35.0000", boughtQty: "20.0000", buyRate: "20.0000", rateDifference: "15.0000", buyRateDrift: "1.0000", qtyDifference: "10.0000" }),
+];
+
+// ---- exception report (RPT-18) and group register (RPT-22). Empty unless sessionStorage "meno.mock.audits" is "sample".
+const auditHandler = (path: string, permission: string, row: object) =>
+  http.get(
+    `${API}/reports/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes(permission)) return denied();
+      return HttpResponse.json(pageOf(sessionStorage.getItem("meno.mock.audits") === "sample" ? [row] : [], new URL(request.url).searchParams));
+    }),
+  );
+const auditReportHandlers = [
+  auditHandler("payment-behaviour", "reporting.paybehaviour.view", { key: "c1", name: "Ravi Medicals", area: "Madurai", customers: 1, paid: "1500.0000", billsPaid: 3, billsPaidLate: 1, averageDays: 24, averageDelayDays: 3, previousDays: 20, trendDays: 4 }),
+  auditHandler("exceptions", "reporting.exceptions.view", { kind: "CANCELLED", at: "2026-12-13T10:00:00Z", userName: "Asha Kumar", branchName: "Main shop", docNo: "INV-1", detail: "Wrong medicine", amount: "168.0000" }),
+  auditHandler("exceptions/by-user", "reporting.exceptions.view", { day: "2026-12-13", userName: "Asha Kumar", kind: "CANCELLED", count: 1 }),
+  auditHandler("groups", "reporting.groups.view", { key: "g1", name: "Analgesics", qty: "10.0000", amount: "350.0000", margin: "150.0000", previousAmount: "300.0000", growthPct: "16.67" }),
+];
+
+// ---- outstanding by area / route / salesman (RPT-17). Empty unless sessionStorage "meno.mock.outstandinggroups" is "sample".
+const outstandingGroupHandlers = [
+  http.get(
+    `${API}/reports/outstanding/groups`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view")) return denied();
+      const sample = sessionStorage.getItem("meno.mock.outstandinggroups") === "sample";
+      return HttpResponse.json({ asOf: "2026-12-13", bucketLabels: ["Not due", "1-30", "31+"], items: sample ? [{ name: "Madurai", parties: 2, balance: "1500.0000", overdue: "500.0000", buckets: ["1000.0000", "500.0000", "0.0000"] }] : [], total: sample ? "1500.0000" : "0.0000", overdue: sample ? "500.0000" : "0.0000", cutShort: false });
+    }),
+  ),
+];
+
 // ---- Report downloads (RPT-16). Each export URL answers a small CSV for the person's permission; the inventory lists
 // answer the same file when asked for text/csv and otherwise fall through (returning nothing) to their JSON handlers.
 const CSV_HEADERS = (name: string) => ({ "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
@@ -4656,7 +7165,25 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reports/purchase/export/suppliers", permission: "reporting.purchase.export", name: "purchase-suppliers-20261213.csv", header: ["Supplier", "Invoices"], row: ["Sample Supplier", "2"] },
   { path: "/reports/sales/export/items", permission: "reporting.sales.export", name: "sales-items-20261213.csv", header: ["Medicine", "Quantity"], row: ["Paracetamol 500", "10.0000"] },
   { path: "/reports/discounts/export/items", permission: "reporting.discount.export", name: "discount-items-20261213.csv", header: ["Medicine", "Discount"], row: ["Paracetamol 500", "10.0000"] },
+  { path: "/reports/branches/export", permission: "reporting.branch.export", name: "branch-comparison-20261221.csv", header: ["Branch", "Sales"], row: ["Main shop", "168.00"] },
   { path: "/reports/discounts/export/users", permission: "reporting.discount.export", name: "discount-users-20261213.csv", header: ["User", "Discount"], row: ["Asha Kumar", "20.0000"] },
+  { path: "/reports/sales/export/register", permission: "reporting.salesregister.export", name: "sales-register-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/sales/export/bills", permission: "reporting.salesregister.export", name: "sales-bills-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/sales/export/shifts", permission: "reporting.salesregister.export", name: "sales-shifts-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/sales/export/returns", permission: "reporting.salesregister.export", name: "sales-returns-20261213.csv", header: ["Bills", "Total"], row: ["1", "10.0000"] },
+  { path: "/reports/exceptions/export", permission: "reporting.exceptions.export", name: "exceptions-20261213.csv", header: ["Exception"], row: ["x"] },
+  { path: "/reports/groups/export", permission: "reporting.groups.export", name: "group-register-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/payment-behaviour/export", permission: "reporting.paybehaviour.export", name: "payment-behaviour-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reorder/suggestions/export", permission: "purchase.reorder.view", name: "reorder-20261213.csv", header: ["Medicine"], row: ["x"] },
+  { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/salesmen/export", permission: "reporting.salesman.export", name: "salesman-commission-20261213.csv", header: ["Salesman", "Commission"], row: ["Arun", "5.50"] },
+  { path: "/reports/staff-performance/export", permission: "reporting.staff.export", name: "staff-performance-user-20261213.csv", header: ["Person", "Sales"], row: ["Owner", "150.00"] },
+  { path: "/reports/manufacturers/export", permission: "reporting.manufacturer.export", name: "manufacturer-wise-20261213.csv", header: ["Manufacturer", "Net sales"], row: ["Acme Pharma", "10.00"] },
+  { path: "/reports/sales/customers/export", permission: "reporting.salesregister.export", name: "sales-by-customer-performance-20261213.csv", header: ["Customer", "Sales"], row: ["Ravi Medicals", "300.00"] },
+  { path: "/finance/ledgers/customers/export", permission: "reporting.outstanding.export", name: "receivables-ageing-20261213.csv", header: ["Customer", "Owes us"], row: ["Example Medicals", "500.00"] },
+  { path: "/finance/ledgers/suppliers/export", permission: "reporting.outstanding.export", name: "payables-ageing-20261213.csv", header: ["Supplier", "We owe"], row: ["Sample Supplier", "250.00"] },
+  { path: "/reports/outstanding/groups/export", permission: "reporting.outstanding.export", name: "outstanding-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/sales/export/batches", permission: "reporting.batch.export", name: "sales-batches-20261213.csv", header: ["Medicine", "Batch"], row: ["Paracetamol 500", "PB-01"] },
   { path: "/reports/sales/export/batches/recipients", permission: "reporting.batch.export", name: "batch-recipients-20261213.csv", header: ["Invoice no", "Customer"], row: ["INV-1", "Ravi Medicals"] },
 ];
@@ -4667,6 +7194,9 @@ const STOCK_DOWNLOADS: { path: string; permission: string; name: string }[] = [
   { path: "/stock/expiry/suppliers", permission: "inventory.stock.view", name: "stock-expiry-suppliers-30-20261213.csv" },
   { path: "/stock/low-stock", permission: "inventory.lowstock.view", name: "low-stock-20261213.csv" },
   { path: "/stock/valuation", permission: "inventory.valuation.view", name: "stock-valuation-20261213.csv" },
+  { path: "/stock/non-moving", permission: "inventory.nonmoving.view", name: "non-moving-stock-20261213.csv" },
+  { path: "/stock/fast-moving", permission: "inventory.fastmoving.view", name: "fast-moving-stock-20261213.csv" },
+  { path: "/stock/aging", permission: "inventory.aging.view", name: "stock-aging-20261213.csv" },
 ];
 const reportExportHandlers = [
   ...EXPORTS.map((e) =>
@@ -4687,6 +7217,7 @@ const REPORT_TYPES: MockReportType[] = [
   { code: "PURCHASE_SUPPLIERS", group: "Purchase", label: "Supplier-wise purchase", description: "What you bought from each supplier.", route: "/reports/purchase/suppliers", permission: "reporting.purchase.view", supportsDateRange: true, supportsSearch: false },
   { code: "STOCK", group: "Stock", label: "Stock report", description: "Stock position by medicine and branch.", route: "/reports/stock", permission: "inventory.stock.view", supportsDateRange: false, supportsSearch: false },
   { code: "EXPIRY", group: "Stock", label: "Expiry report", description: "Batches that are expired or about to expire.", route: "/reports/expiry", permission: "inventory.stock.view", supportsDateRange: false, supportsSearch: false },
+  { code: "BRANCH_COMPARISON", group: "Sales", label: "Branch comparison", description: "Sales, margin, stock and expiry of each branch side by side.", route: "/reports/branches", permission: "reporting.branch.view", supportsDateRange: true, supportsSearch: false },
   { code: "AUDIT", group: "Administration", label: "Audit report", description: "Who changed what, and when.", route: "/reports/audit", permission: "audit.log.view", supportsDateRange: false, supportsSearch: false },
 ];
 type MockReportFilter = { id: string; userId: string; reportCode: string; name: string; from?: string; to?: string; search?: string };
@@ -4960,6 +7491,138 @@ const licenseState = (l: MockLicense | undefined) =>
   l
     ? { activated: true, licenseStatus: "ACTIVE", plan: { code: l.planCode, name: l.planName, edition: l.edition }, validFrom: l.validFrom, validUntil: l.validUntil, keyLast4: l.keyLast4, activatedAt: l.activatedAt, limits: { maxUsers: 5, maxBranches: 1, maxDevices: 2 }, features: ["OFFLINE_BILLING"], trial: false, graceDays: 15, version: l.version }
     : { activated: false, limits: {}, features: [], trial: false, graceDays: 0, version: 0 };
+// ---- the home dashboard (RPT-01, DSH-01, DSH-08, ANX-05): the same widget library and landing rules the API reads from
+// dashboard_widget / dashboard_landing. sessionStorage "meno.mock.home": "empty" (no insights, zeros), "error" (500).
+const HOME_WIDGETS: { code: string; group: string; label: string; kind: "MONEY" | "COUNT" | "LIST"; permission: string; route: string; value?: string }[] = [
+  { code: "TODAY_SALES", group: "Sales", label: "Today's sales", kind: "MONEY", permission: "reporting.sales.view", route: "/sales/invoices", value: "18450.00" },
+  { code: "NET_SALES", group: "Sales", label: "Net sales", kind: "MONEY", permission: "finance.reports.view", route: "/sales/credit-notes", value: "17900.00" },
+  { code: "INVOICES", group: "Sales", label: "Bills today", kind: "COUNT", permission: "sales.dashboard.view", route: "/sales/invoices", value: "42" },
+  { code: "GROSS_MARGIN", group: "Sales", label: "Gross margin", kind: "MONEY", permission: "reporting.margin.view", route: "/dashboard/branches", value: "3120.00" },
+  { code: "CASH_COLLECTION", group: "Money", label: "Collected today", kind: "MONEY", permission: "finance.reports.view", route: "/dashboard/finance", value: "15200.00" },
+  { code: "CREDIT_SALES", group: "Money", label: "Credit sales", kind: "MONEY", permission: "finance.reports.view", route: "/dashboard/finance", value: "3250.00" },
+  { code: "RECEIVABLES", group: "Money", label: "Receivables", kind: "MONEY", permission: "finance.reports.view", route: "/dashboard/finance", value: "84200.00" },
+  { code: "PAYABLES", group: "Money", label: "Payables", kind: "MONEY", permission: "finance.reports.view", route: "/dashboard/finance", value: "61000.00" },
+  { code: "TODAY_PURCHASES", group: "Purchase", label: "Today's purchases", kind: "MONEY", permission: "purchase.dashboard.view", route: "/purchase/invoices", value: "9800.00" },
+  { code: "LOW_STOCK", group: "Stock", label: "Low stock", kind: "COUNT", permission: "inventory.dashboard.view", route: "/inventory/low-stock", value: "7" },
+  { code: "NEAR_EXPIRY", group: "Stock", label: "Near expiry", kind: "COUNT", permission: "inventory.dashboard.view", route: "/inventory/expiry", value: "4" },
+  { code: "EXPIRED", group: "Stock", label: "Expired", kind: "COUNT", permission: "inventory.dashboard.view", route: "/inventory/expired", value: "1" },
+  { code: "FAST_MOVING", group: "Stock", label: "Fast-moving", kind: "LIST", permission: "reporting.sales.view", route: "/sales/invoices" },
+  { code: "SLOW_MOVING", group: "Stock", label: "Slow-moving", kind: "COUNT", permission: "inventory.dashboard.view", route: "/inventory/stock", value: "12" },
+  { code: "BRANCH_PERFORMANCE", group: "Branches", label: "Branch performance", kind: "LIST", permission: "reporting.branch.view", route: "/dashboard/branches" },
+];
+const HOME_LANDING: { permission: string | null; route: string }[] = [
+  { permission: "reporting.dashboard.view", route: "/dashboard" },
+  { permission: "sales.wholesale.view", route: "/dashboard/wholesale" },
+  { permission: "finance.reports.view", route: "/dashboard/finance" },
+  { permission: "inventory.dashboard.view", route: "/dashboard/inventory" },
+  { permission: "sales.invoice.create", route: "/sales/pos" },
+  { permission: "audit.log.view", route: "/reports/audit" },
+  { permission: null, route: "/dashboard" },
+];
+const homeHandlers = [
+  http.get(
+    `${API}/dashboard/home`,
+    withAuth(({ user }) => {
+      if (mockSwitch("meno.mock.home", "error")) return problem(500, "HTTP_500", "Server error.");
+      const has = permissionsOf(user);
+      const empty = mockSwitch("meno.mock.home", "empty");
+      const widgets = HOME_WIDGETS.filter((w) => has.includes(w.permission)).map((w) => ({
+        code: w.code,
+        group: w.group,
+        label: w.label,
+        kind: w.kind,
+        status: "READY",
+        value: w.kind === "LIST" ? undefined : empty ? (w.kind === "MONEY" ? "0.00" : "0") : w.value,
+        rows: w.code === "FAST_MOVING" ? (empty ? [] : [{ label: "Paracetamol 500", value: "240" }, { label: "Cetirizine 10", value: "130" }]) : w.code === "BRANCH_PERFORMANCE" ? (empty ? [] : [{ label: "Main shop", value: "182000.00" }, { label: "Second shop", value: "64000.00" }]) : undefined,
+        route: w.route,
+      }));
+      const insights = empty
+        ? []
+        : [
+            ...(has.includes("reporting.sales.view") ? [{ code: "SALES_TREND", tone: "WARN", route: "/sales/invoices", params: { changePct: "-32.5", now: "54000.00", before: "80000.00" } }, { code: "ITEM_TREND", tone: "WARN", route: "/sales/invoices", params: { item: "Paracetamol 500", changePct: "-41.0", now: "1200.00", before: "2034.00" } }] : []),
+            ...(has.includes("inventory.dashboard.view") ? [{ code: "NEAR_EXPIRY", tone: "WARN", route: "/inventory/expiry", params: { count: "4", value: "2300.00", days: "90" } }] : []),
+          ];
+      return HttpResponse.json({ date: today(), landing: (HOME_LANDING.find((r) => r.permission === null || has.includes(r.permission)) ?? { route: "/dashboard" }).route, widgets, insights });
+    }),
+  ),
+];
+
+// ---- the business's plan and trial (PLT-14). sessionStorage "meno.mock.plans": "paid" (already on a paid plan), "busy" (950 bills this month), "error" (500).
+// Trial length 14 days like the server default; the edition is the primary company's.
+type MockPlan = { id: string; code: string; name: string; edition: string; maxUsers?: number; maxBranches?: number; maxInvoicesPerMonth?: number; features: string[]; durationMonths: number; listPrice: string };
+const MOCK_PLANS: MockPlan[] = [
+  { id: "00000000-0000-4000-8000-000000000p01", code: "RETAIL_STARTER", name: "Retail Starter", edition: "RETAIL", maxUsers: 3, maxBranches: 1, maxInvoicesPerMonth: 1000, features: ["OFFLINE_BILLING"], durationMonths: 12, listPrice: "9999.00" },
+  { id: "00000000-0000-4000-8000-000000000p02", code: "BOTH_GROWTH", name: "Growth", edition: "BOTH", maxUsers: 10, maxBranches: 3, features: ["OFFLINE_BILLING"], durationMonths: 12, listPrice: "24999.00" },
+  { id: "00000000-0000-4000-8000-000000000p03", code: "BOTH_TINY", name: "Tiny", edition: "BOTH", maxUsers: 0, maxBranches: 1, features: [], durationMonths: 12, listPrice: "999.00" },
+  { id: "00000000-0000-4000-8000-000000000p04", code: "WHOLESALE_PRO", name: "Wholesale Pro", edition: "WHOLESALE", maxUsers: 25, features: ["OFFLINE_BILLING"], durationMonths: 12, listPrice: "49999.00" },
+];
+type MockSubscription = { planId: string; startsOn: string; endsOn: string; trial: boolean; version: number };
+const mockSubscriptions: Record<string, MockSubscription> = {};
+const planCatalogue = (tenantId: string, user: Parameters<typeof permissionsOf>[0]) => {
+  const sub = mockSubscriptions[tenantId] ?? (mockSwitch("meno.mock.plans", "paid") ? (mockSubscriptions[tenantId] = { planId: MOCK_PLANS[1]!.id, startsOn: today(), endsOn: addDays(today(), 364), trial: false, version: 0 }) : undefined);
+  const edition = mockFirms.find((f) => f.primary)?.edition ?? "BOTH";
+  const usage = { users: 1, branches: 0, devices: 1, invoicesThisMonth: mockSwitch("meno.mock.plans", "busy") ? 950 : 12 };
+  const cur = sub ? MOCK_PLANS.find((p) => p.id === sub.planId) : undefined;
+  const daysLeft = sub ? Math.max(0, Math.round((Date.parse(sub.endsOn) - Date.parse(today())) / 86_400_000)) : 0;
+  return {
+    current: sub && cur ? { planId: cur.id, planCode: cur.code, planName: cur.name, edition: cur.edition, maxUsers: cur.maxUsers, maxBranches: cur.maxBranches, maxInvoicesPerMonth: cur.maxInvoicesPerMonth, features: cur.features, trial: sub.trial, startsOn: sub.startsOn, endsOn: sub.endsOn, daysLeft, ended: sub.endsOn < today(), version: sub.version } : undefined,
+    usage,
+    meters: (["USERS", "BRANCHES", "DEVICES", "INVOICES"] as const).map((key) => {
+      const used = key === "USERS" ? usage.users : key === "BRANCHES" ? usage.branches : key === "DEVICES" ? usage.devices : usage.invoicesThisMonth;
+      const limit = key === "USERS" ? cur?.maxUsers : key === "BRANCHES" ? cur?.maxBranches : key === "INVOICES" ? cur?.maxInvoicesPerMonth : undefined;
+      const level = limit == null ? "OK" : used >= limit ? "REACHED" : used * 100 >= limit * 80 ? "WARN" : "OK";
+      return { key, used, limit, level, enforced: key === "USERS" || key === "BRANCHES" };
+    }),
+    trial: { enabled: true, days: 14 },
+    edition,
+    canManage: permissionsOf(user).includes("subscription.plan.manage"),
+    plans: MOCK_PLANS.map((p) => {
+      const isCurrent = sub?.planId === p.id;
+      const reason = isCurrent ? "This is your plan." : sub && !sub.trial ? "Your business already has a plan. Contact MENO to change it." : p.edition !== "BOTH" && p.edition !== edition ? `For ${p.edition === "RETAIL" ? "Retail" : "Wholesale"} businesses only.` : p.maxUsers != null && usage.users > p.maxUsers ? `Your business has ${usage.users} active users; this plan allows ${p.maxUsers}.` : undefined;
+      return { ...p, currency: "INR", current: isCurrent, selectable: !reason, reason };
+    }),
+  };
+};
+const planHandlers = [
+  http.get(
+    `${API}/subscription`,
+    withAuth(({ tenant, user }) => {
+      if (!permissionsOf(user).includes("subscription.plan.view")) return denied();
+      if (mockSwitch("meno.mock.plans", "error")) return problem(500, "HTTP_500", "Server error.");
+      const body = planCatalogue(tenant.id, user);
+      return HttpResponse.json(body, body.current ? { headers: { ETag: `"${body.current.version}"` } } : undefined);
+    }),
+  ),
+  http.post(
+    `${API}/subscription/trial`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("subscription.plan.manage")) return denied();
+      const planId = String((await body(request)).planId ?? "");
+      const plan = MOCK_PLANS.find((p) => p.id === planId);
+      if (!planId) return problem(400, "SUBSCRIPTION_PLAN_REQUIRED", "Choose a plan.");
+      if (!plan) return problem(404, "SUBSCRIPTION_PLAN_NOT_FOUND", "This plan doesn't exist.");
+      const existing = mockSubscriptions[tenant.id];
+      if (existing?.planId === planId) return HttpResponse.json(planCatalogue(tenant.id, user), { headers: { ETag: `"${existing.version}"` } });
+      if (existing && !existing.trial) return problem(409, "SUBSCRIPTION_ALREADY_ACTIVE", "Your business already has a plan. Contact MENO to change it.");
+      const view = planCatalogue(tenant.id, user);
+      const choice = view.plans.find((p) => p.id === planId);
+      if (choice && !choice.selectable) return problem(plan.edition !== "BOTH" && plan.edition !== view.edition ? 422 : 409, plan.edition !== "BOTH" && plan.edition !== view.edition ? "SUBSCRIPTION_EDITION_MISMATCH" : "SUBSCRIPTION_USAGE_OVER_LIMIT", choice.reason ?? "This plan can't be chosen.");
+      if (existing) {
+        const v = Number(request.headers.get("If-Match")?.replace(/"/g, ""));
+        if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+        if (v !== existing.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+        existing.planId = planId;
+        existing.version += 1;
+      } else {
+        mockSubscriptions[tenant.id] = { planId, startsOn: today(), endsOn: addDays(today(), 14), trial: true, version: 0 };
+      }
+      mark(tenant, "PLAN");
+      const after = planCatalogue(tenant.id, user);
+      return HttpResponse.json(after, { headers: { ETag: `"${after.current?.version ?? 0}"` } });
+    }),
+  ),
+];
+
 const licenseHandlers = [
   http.get(
     `${API}/license`,
@@ -5090,7 +7753,7 @@ const financeHandlers = [
       return HttpResponse.json({
         from: `${today.slice(0, 8)}01`,
         to: today,
-        tiles: [...["SALES_THIS_MONTH", "PURCHASES_THIS_MONTH", "GST_ON_SALES", "GST_ON_PURCHASES", "OPENING_DUE_TO_YOU", "OPENING_YOU_OWE"].map(ready), missing("CASH", "Needs the cash book (not built yet)."), missing("BANK", "Needs bank entries (not built yet)."), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."), missing("PAYABLES", "Needs payments made to suppliers (not built yet)."), missing("EXPENSES", "Needs expense entries (not built yet)."), missing("GST_LIABILITY", "Needs the GST set-off rules (not built yet).")],
+        tiles: [...["SALES_THIS_MONTH", "PURCHASES_THIS_MONTH", "GST_ON_SALES", "GST_ON_PURCHASES", "OPENING_DUE_TO_YOU", "OPENING_YOU_OWE", "EXPENSES", "CASH", "BANK", "PAYABLES", "GST_LIABILITY", "RECEIVABLES"].map(ready)],
         salesByPaymentMode: [],
       });
     }),
@@ -5169,6 +7832,69 @@ const reorderHandlers = [
 // ---- purchase import mapping (/purchase/import, PUR-04). Kept in memory per business and supplier.
 const mockImportMaps: Record<string, { columns: Record<string, string>; items: Record<string, string> }> = {};
 const IMPORT_FIELDS = [["supplierCode", "Supplier item code", true], ["itemName", "Item name", false], ["batchNo", "Batch number", true], ["expiry", "Expiry", true], ["qty", "Quantity", true], ["freeQty", "Free quantity", false], ["rate", "Rate", true], ["mrp", "MRP", true], ["discountPct", "Discount %", false]] as const;
+// ---------------------------------------------------------------- purchase inbox (PUR-21): one drafted and one waiting bill in memory
+type MockInboxBill = { id: string; sender: string; subject: string; receivedAt: string; fileName: string; hasFile: boolean; supplierId?: string; supplierName?: string; status: string; reasons: string[]; rateChanges: { itemId: string; itemName: string; oldRate: string; newRate: string }[]; invoiceNo?: string; invoiceDate?: string; purchaseInvoiceId?: string; version: number };
+const INBOX_BILLS: MockInboxBill[] = [
+  { id: "00000000-0000-4000-8000-000000c00001", sender: "billing@sample-distributor.test", subject: "Bill", receivedAt: "2026-01-12T06:30:00Z", fileName: "bill-101.csv", hasFile: true, status: "NEEDS_REVIEW", reasons: ["Choose the supplier: this sender is new."], rateChanges: [], version: 0 },
+  { id: "00000000-0000-4000-8000-000000c00002", sender: "accounts@demo-pharma.test", subject: "Invoice", receivedAt: "2026-01-11T06:30:00Z", fileName: "inv-7.pdf", hasFile: true, supplierName: "Demo Pharma", status: "DRAFTED", reasons: [], rateChanges: [{ itemId: "i1", itemName: "Sample Tablet", oldRate: "100", newRate: "110" }], invoiceNo: "DP-7", purchaseInvoiceId: "00000000-0000-4000-8000-000000c00009", version: 1 },
+];
+let inboxAddress: { branchId: string; token: number } | null = null;
+const inboxView = (tenantId: string) => ({
+  available: true,
+  ...(inboxAddress ? { address: `bills+mock${inboxAddress.token}@bills.example.test`, branchId: inboxAddress.branchId } : {}),
+  branches: [{ id: `${tenantId}-main`, name: "Main shop" }],
+  maxFileBytes: 5242880,
+});
+const inboxMay = (user: Parameters<typeof permissionsOf>[0]) => permissionsOf(user).includes("purchase.inbox.manage");
+const inboxHandlers = [
+  http.get(`${API}/purchase-inbox`, withAuth(({ tenant, user }) => (inboxMay(user) ? HttpResponse.json(inboxView(tenant.id)) : denied()))),
+  http.put(
+    `${API}/purchase-inbox`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!inboxMay(user)) return denied();
+      const b = await body(request);
+      inboxAddress = { branchId: String(b.branchId), token: (inboxAddress?.token ?? 0) + (b.newAddress || !inboxAddress ? 1 : 0) };
+      return HttpResponse.json(inboxView(tenant.id));
+    }),
+  ),
+  http.get(
+    `${API}/purchase-inbox/bills`,
+    withAuth(({ user, request }) => {
+      if (!inboxMay(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const status = p.get("status");
+      const page = pageOf(INBOX_BILLS.filter((b) => !status || b.status === status), p);
+      return HttpResponse.json({ ...page, needsReview: INBOX_BILLS.filter((b) => b.status === "NEEDS_REVIEW").length });
+    }),
+  ),
+  http.post(
+    `${API}/purchase-inbox/bills/:id/review`,
+    withAuth<{ id: string }>(async ({ user, params, request }) => {
+      const bill = INBOX_BILLS.find((b) => b.id === params.id);
+      if (!inboxMay(user) || !bill) return denied();
+      const b = await body(request);
+      bill.supplierId = String(b.supplierId);
+      bill.version += 1;
+      if (b.invoiceNo && b.invoiceDate) {
+        bill.status = "DRAFTED";
+        bill.reasons = [];
+        bill.invoiceNo = String(b.invoiceNo);
+        bill.purchaseInvoiceId = "00000000-0000-4000-8000-000000c00010";
+      } else bill.reasons = ["Enter the supplier's invoice number."];
+      return HttpResponse.json(bill);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-inbox/bills/:id/dismiss`,
+    withAuth<{ id: string }>(({ user, params }) => {
+      const bill = INBOX_BILLS.find((b) => b.id === params.id);
+      if (!inboxMay(user) || !bill) return denied();
+      bill.status = "DISMISSED";
+      bill.version += 1;
+      return HttpResponse.json(bill);
+    }),
+  ),
+];
 const importMapView = (tenantId: string, supplierId: string) => {
   const m = mockImportMaps[`${tenantId}:${supplierId}`];
   return {
@@ -5193,27 +7919,60 @@ const purchaseImportHandlers = [
     }),
   ),
 ];
-// ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
+// ---- wholesale dashboard (DSH-03). Same shape and rules as reporting WholesaleDashboardService. E2E / dev switches,
+// sessionStorage "meno.mock.wholesale" (comma separated): "empty" (a business with no sales or dues yet), "limited" (the
+// viewer lacks party.outstanding.view: receivables and credit breaches are left out), "dispatch" (the challan and
+// dispatch pages exist and give counts). Orders by status is real (Sales orders page, WHS-01); dispatch is NOT_AVAILABLE
+// by default, as on the real API today.
 const wholesaleHandlers = [
   http.get(
     `${API}/dashboard/wholesale`,
     withAuth(({ user }) => {
       if (!permissionsOf(user).includes("sales.wholesale.view")) return denied();
+      const empty = mockSwitch("meno.mock.wholesale", "empty");
+      const limited = mockSwitch("meno.mock.wholesale", "limited") || !permissionsOf(user).includes("party.outstanding.view");
+      const withDispatch = mockSwitch("meno.mock.wholesale", "dispatch");
       const ready = (key: string, value: string) => ({ key, status: "READY", value, reason: null });
       const missing = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", value: null, reason });
+      const orderStatuses = [{ code: "DRAFT", label: "Draft", count: 4 }, { code: "CONFIRMED", label: "Confirmed", count: 2 }, { code: "CANCELLED", label: "Cancelled", count: 0 }];
+      const dispatchStages = withDispatch ? [{ code: "TO_DISPATCH", label: "To dispatch", count: 3 }, { code: "DISPATCHED", label: "Dispatched", count: 1 }] : [];
+      const customer = "00000000-0000-4000-8000-000000000b03";
+      const receivables = empty ? { total: "0.0000", overdue: "0.0000", customers: 0, ageing: [], topDebtors: [] } : { total: "2580.0000", overdue: "200.0000", customers: 5, ageing: [{ label: "Not yet due", fromDays: null, toDays: null, amount: "2380.0000" }, { label: "1-30 days", fromDays: 1, toDays: 30, amount: "200.0000" }, { label: "31-60 days", fromDays: 31, toDays: 60, amount: "0.0000" }], topDebtors: [{ customerId: customer, name: "Ravi Medicals", outstanding: "1500.0000", overdue: "0.0000" }, { customerId: "00000000-0000-4000-8000-000000000b04", name: "Old Traders", outstanding: "200.0000", overdue: "200.0000" }] };
+      const creditBreaches = empty ? { overLimit: 0, nearLimit: 0, top: [] } : { overLimit: 1, nearLimit: 1, top: [{ customerId: customer, name: "Ravi Medicals", creditLimit: "1000.0000", outstanding: "1500.0000", overBy: "500.0000" }] };
       return HttpResponse.json({
-        tiles: [ready("SALES_TODAY", "0.00"), ready("BILLS_TODAY", "0"), ready("SALES_THIS_MONTH", "0.00"), missing("ORDERS_BY_STATUS", "Needs sales orders (not built yet)."), missing("DISPATCH", "Needs dispatch (not built yet)."), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."), missing("CREDIT_LIMIT_BREACHES", "Needs outstanding balances (not built yet)."), missing("SALESMAN_PERFORMANCE", "Bills don't record a salesman yet.")],
-        topCustomers: [],
+        tiles: [
+          ready("SALES_TODAY", empty ? "0.00" : "2400.00"),
+          ready("BILLS_TODAY", empty ? "0" : "4"),
+          ready("SALES_THIS_MONTH", empty ? "0.00" : "2400.00"),
+          ready("ORDERS_BY_STATUS", "6"),
+          withDispatch ? ready("DISPATCH", "4") : missing("DISPATCH", "Needs delivery challans and dispatch (the Challans page DOC-01 and the Dispatch page WHS-05 aren't built yet)."),
+          ...(limited ? [] : [ready("RECEIVABLES", empty ? "0.00" : "2580.00"), ready("CREDIT_LIMIT_BREACHES", empty ? "0" : "1")]),
+          ready("SALESMAN_PERFORMANCE", empty ? "0" : "2"),
+        ],
+        topCustomers: empty ? [] : [{ partyId: customer, name: "Ravi Medicals", invoices: 1, total: "1500.00" }],
+        showReceivables: !limited,
+        showCreditBreaches: !limited,
+        receivables: limited ? undefined : receivables,
+        creditBreaches: limited ? undefined : creditBreaches,
+        salesmen: empty ? [] : [{ kind: "SALESMAN", salesmanId: "00000000-0000-4000-8000-000000000d01", name: "Arun", invoices: 2, total: "1550.00", sharePct: "64.58" }, { kind: "UNASSIGNED", invoices: 1, total: "400.00", sharePct: "16.67" }],
+        orderStatuses,
+        dispatchStages,
       });
     }),
   ),
 ];
 // ---- customer groups and opening balances (PTY-12, PTY-10). Terms are kept per business and party id in memory.
-type MockCustomerGroup = { id: string; name: string; discountPct: string | null; maxDiscountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
+type MockCustomerGroup = { id: string; name: string; discountPct: string | null; maxDiscountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number; groupType?: string; priceListId?: string };
+type MockPriceList = { id: string; name: string; active: boolean; version: number; rates: Record<string, { name: string; rate: string }> };
+const PRICE_LIST_STORE = "meno.mock-price-lists.v1";
+const mockPriceLists = JSON.parse((typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(PRICE_LIST_STORE)) ?? "{}") as Record<string, MockPriceList[]>;
+const keepPriceLists = () => sessionStorage.setItem(PRICE_LIST_STORE, JSON.stringify(mockPriceLists));
+const GROUP_TYPES = [{ code: "INDIVIDUAL", label: "Individual" }, { code: "RETAILER", label: "Retailer" }, { code: "HOSPITAL", label: "Hospital" }, { code: "INSTITUTION", label: "Institution" }];
+const priceListView = (l: MockPriceList) => ({ id: l.id, name: l.name, active: l.active, items: Object.keys(l.rates).length, version: l.version });
 const mockCustomerGroups: Record<string, MockCustomerGroup[]> = {};
 const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number; discountPct?: string | null; maxDiscountPct?: string | null; cashDiscountPct?: string | null; specialDiscountPct?: string | null }> = {};
 const termsOf = (tenantId: string, partyId: string) => (mockTerms[`${tenantId}:${partyId}`] ??= { groupId: null, openingBalance: null, openingSide: null, version: 0 });
-const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
+const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, priceListName: (mockPriceLists[tenantId] ?? []).find((l) => l.id === g.priceListId)?.name, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
 const termsView = (tenantId: string, partyId: string) => {
   const t = termsOf(tenantId, partyId);
   const group = (mockCustomerGroups[tenantId] ?? []).find((g) => g.id === t.groupId);
@@ -5221,15 +7980,76 @@ const termsView = (tenantId: string, partyId: string) => {
 };
 const twoDp = (v?: string) => (v ? (v.includes(".") ? v.padEnd(v.indexOf(".") + 3, "0") : `${v}.00`) : null);
 const partyTermHandlers = [
+  http.get(`${API}/customer-groups/options`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("party.group.view") ? HttpResponse.json({ types: GROUP_TYPES, priceLists: (mockPriceLists[tenant.id] ?? []).filter((l) => l.active).map((l) => ({ id: l.id, name: l.name, active: true })) }) : denied()))),
+  http.get(`${API}/price-lists`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("pricing.pricelist.view") ? HttpResponse.json({ priceLists: (mockPriceLists[tenant.id] ?? []).map(priceListView) }) : denied()))),
+  http.post(
+    `${API}/price-lists`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.manage")) return denied();
+      const { name } = (await request.json()) as { name: string };
+      const rows = (mockPriceLists[tenant.id] ??= []);
+      if (rows.some((l) => l.name.toLowerCase() === name.toLowerCase())) return problem(409, "PRICING_PRICE_LIST_NAME_TAKEN", "You already have a price list with this name.");
+      const row: MockPriceList = { id: crypto.randomUUID(), name, active: true, version: 0, rates: {} };
+      rows.push(row);
+      keepPriceLists();
+      return HttpResponse.json(priceListView(row), { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/price-lists/:id`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.manage")) return denied();
+      const row = (mockPriceLists[tenant.id] ?? []).find((l) => l.id === params.id);
+      if (!row) return problem(404, "PRICING_PRICE_LIST_NOT_FOUND", "This price list doesn't exist.");
+      const b = (await request.json()) as { name: string; active: boolean };
+      Object.assign(row, { name: b.name, active: b.active, version: row.version + 1 });
+      keepPriceLists();
+      return HttpResponse.json(priceListView(row));
+    }),
+  ),
+  http.get(
+    `${API}/price-lists/:id/items`,
+    withAuth(({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.view")) return denied();
+      const row = (mockPriceLists[tenant.id] ?? []).find((l) => l.id === params.id);
+      if (!row) return problem(404, "PRICING_PRICE_LIST_NOT_FOUND", "This price list doesn't exist.");
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      const items = Object.entries(row.rates).filter(([, r]) => !q || r.name.toLowerCase().includes(q)).map(([itemId, r]) => ({ itemId, itemName: r.name, rate: r.rate }));
+      return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+    }),
+  ),
+  http.put(
+    `${API}/price-lists/:id/items/:itemId`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.manage")) return denied();
+      const row = (mockPriceLists[tenant.id] ?? []).find((l) => l.id === params.id);
+      if (!row) return problem(404, "PRICING_PRICE_LIST_NOT_FOUND", "This price list doesn't exist.");
+      const { rate } = (await request.json()) as { rate: string };
+      const id = String(params.itemId);
+      row.rates[id] = { name: mockItems().find((i) => i.id === id)?.name ?? "Medicine", rate: twoDp(rate) ?? rate };
+      keepPriceLists();
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.delete(
+    `${API}/price-lists/:id/items/:itemId`,
+    withAuth(({ tenant, user, params }) => {
+      if (!permissionsOf(user).includes("pricing.pricelist.manage")) return denied();
+      const row = (mockPriceLists[tenant.id] ?? []).find((l) => l.id === params.id);
+      if (row) delete row.rates[String(params.itemId)];
+      keepPriceLists();
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
   http.get(`${API}/customer-groups`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("party.group.view") ? HttpResponse.json({ groups: (mockCustomerGroups[tenant.id] ?? []).map((g) => groupView(tenant.id, g)) }) : denied()))),
   http.post(
     `${API}/customer-groups`,
     withAuth(async ({ tenant, user, request }) => {
       if (!permissionsOf(user).includes("party.group.manage")) return denied();
-      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
       const rows = (mockCustomerGroups[tenant.id] ??= []);
       if (rows.some((g) => g.name.toLowerCase() === b.name.toLowerCase())) return problem(409, "PARTY_GROUP_NAME_TAKEN", "You already have a group with this name.");
-      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0 };
+      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0, groupType: b.groupType, priceListId: b.priceListId };
       rows.push(row);
       return HttpResponse.json(groupView(tenant.id, row), { status: 201 });
     }),
@@ -5240,8 +8060,8 @@ const partyTermHandlers = [
       if (!permissionsOf(user).includes("party.group.manage")) return denied();
       const row = (mockCustomerGroups[tenant.id] ?? []).find((g) => g.id === params.id);
       if (!row) return problem(404, "PARTY_GROUP_NOT_FOUND", "This customer group doesn't exist.");
-      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
-      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: row.version + 1 });
+      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
+      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, groupType: b.groupType, priceListId: b.priceListId, version: row.version + 1 });
       return HttpResponse.json(groupView(tenant.id, row));
     }),
   ),
@@ -5377,7 +8197,7 @@ const mergedView = (id: string, active: boolean) => {
   return m ? { active: false, mergedIntoId: m.intoId, mergedIntoName: m.intoName } : { active };
 };
 const MOCK_CITIES: Record<string, string> = { "27": "Mumbai", "29": "Bengaluru", "32": "Kochi", "33": "Chennai", "36": "Hyderabad" };
-type MergeParty = { id: string; kind: string; code?: string; name: string; gstin?: string; city?: string; phone?: string; creditDays?: number; active: boolean };
+type MergeParty = { id: string; kind: string; code?: string; name: string; gstin?: string; city?: string; phone?: string; creditDays?: number; active: boolean; groupType?: string; priceListId?: string };
 function mergePartiesOf(user: MockUser, kind: string): MergeParty[] {
   const merged = mergedParties();
   const rows: MergeParty[] =
@@ -5555,6 +8375,17 @@ const partyAddHandlers = [
     PARTY_PROFILES.set(id, { ...profileOf(b), ...(b.gstin && gstStatusOf() !== "ACTIVE" ? { gstStatus: gstStatusOf(), gstLegalName: "Demo Pharma Private Limited", gstCheckedAt: new Date().toISOString() } : {}) });
     return HttpResponse.json({ id, type: "SUPPLIER", code, name: tidyName(String(b.name)), version: 0 }, { status: 201, headers: { ETag: '"0"', Location: `/api/v1/suppliers/${id}` } });
   })),
+  // POS-31: the counter corrects a customer. The mock keeps no versions, like its detail reply above.
+  http.put(`${API}/customers/:id/contact`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("party.customer.create")) return denied();
+    const c = MOCK_CUSTOMERS.find((m) => m.id === params.id);
+    if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+    const b = (await request.json()) as { name: string; mobile: string };
+    if (MOCK_CUSTOMERS.some((m) => m.id !== c.id && m.type === c.type && m.name.toLowerCase() === tidyName(b.name).toLowerCase())) return problem(409, "PARTY_CUSTOMER_NAME_TAKEN", "A customer with this name already exists.", { field: "name" });
+    c.name = tidyName(b.name);
+    c.phone = b.mobile;
+    return HttpResponse.json({ ...c, version: 0, profile: PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE }, { headers: { ETag: '"0"' } });
+  })),
   http.post(`${API}/customers`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("party.customer.create")) return denied();
     const b = await body(request);
@@ -5630,6 +8461,102 @@ const payDetail = (p: MockPayment) => ({
 const payHeaders = (p: MockPayment) => ({ ETag: `"${p.version}"` });
 const payIdem: Record<string, { hash: string; id: string }> = {};
 const payField = (field: string, message: string) => problem(400, "COMMON_VALIDATION_FAILED", message, { errors: [{ field, message }] });
+// ---- customer receipts (ACC-01): an in-memory list for the Receipts page; on-account only needs no invoice rows.
+type MockReceipt = { id: string; docNo: string; customerId: string; customerName: string; branchId: string; date: string; amount: string; modeCode: string; reference?: string; status: "RECORDED" | "REVERSED"; reason?: string; createdAt: string; version: number };
+const mockReceipts: MockReceipt[] = [];
+const receiptView = (r: MockReceipt) => ({
+  id: r.id, docNo: r.docNo, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], customerId: r.customerId, customerName: r.customerName, receiptDate: r.date,
+  amount: r.amount, allocated: "0.0000", onAccount: r.amount, modeCode: r.modeCode, modeLabel: PAY_MODES.find((m) => m.code === r.modeCode)?.name ?? r.modeCode,
+  reference: r.reference, pdc: false, pendingClearance: false, status: r.status, reversalReason: r.reason, createdAt: r.createdAt, updatedAt: r.createdAt, createdByName: "Sample Owner", allocations: [], version: r.version,
+});
+// ---- cheque bounce (ACC-14): one seeded cheque receipt (id ...c1); bouncing it reverses it and records the bounce.
+const MOCK_CHEQUE_RECEIPT = "00000000-0000-4000-8000-0000000000c1";
+const BOUNCE_REASONS = [["INSUFFICIENT_FUNDS", "Funds insufficient"], ["PAYMENT_STOPPED", "Payment stopped by the drawer"], ["ACCOUNT_CLOSED", "Account closed"], ["SIGNATURE_DIFFERS", "Signature differs"], ["STALE_OR_POST_DATED", "Stale or post-dated"], ["OTHER", "Other reason"]];
+let mockBounce: Record<string, unknown> | null = null;
+const chequeReceipt = () => ({
+  id: MOCK_CHEQUE_RECEIPT, docNo: "RCT000001", branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", customerId: "00000000-0000-4000-8000-0000000000c2", customerName: "Ravi Stores", receiptDate: LEDGER_TODAY,
+  amount: "200.0000", allocated: "200.0000", onAccount: "0.0000", modeCode: "CASH", modeLabel: "Cash", chequeNo: "004512", chequeDate: LEDGER_TODAY, chequeBank: "Sample Bank", pdc: false, pendingClearance: false,
+  status: mockBounce ? "REVERSED" : "RECORDED", reversalReason: mockBounce ? "Cheque bounced" : undefined, createdAt: `${LEDGER_TODAY}T10:00:00Z`, updatedAt: `${LEDGER_TODAY}T10:00:00Z`, createdByName: "Sample Owner", allocations: [], version: mockBounce ? 1 : 0,
+});
+const receiptTotal = (rows: MockReceipt[]) => paise4(rows.reduce((a, r) => a + payToPaise(r.amount), 0));
+// ---- branch dashboard (DSH-06): two fixed branches. sessionStorage "meno.mock.branchdashboard": "error" answers 500.
+const branchRow = (branchId: string | null, name: string, bills: number, sales: string, share: string, margin: string | null, marginPct: string | null, stockValue: string) => ({
+  branchId, name, headOffice: branchId === MOCK_BRANCH_MAIN, bills, sales, salesSharePct: share, margin, marginPct, uncostedBills: margin === null ? bills : 0,
+  stockValue, nearExpiryBatches: 1, nearExpiryValue: "120.00", expiredBatches: 0, expiredValue: "0.00",
+});
+const branchDashboardHandlers = [
+  http.get(`${API}/dashboard/branches`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.branch.view")) return denied();
+    if (mockSwitch("meno.mock.branchdashboard", "error")) return problem(500, "HTTP_500", "Server error.");
+    const p = new URL(request.url).searchParams;
+    return HttpResponse.json({
+      from: p.get("from") ?? `${LEDGER_TODAY.slice(0, 8)}01`, to: p.get("to") ?? LEDGER_TODAY, nearExpiryDays: 90, maxRangeDays: 366,
+      branches: [branchRow(MOCK_BRANCH_MAIN, "Main shop", 12, "8400.00", "80.00", "1900.00", "25.33", "54000.00"), branchRow(MOCK_BRANCH_ANNA, "Anna Nagar shop", 3, "2100.00", "20.00", null, null, "61000.00")],
+      total: branchRow(null, "All branches", 15, "10500.00", "100.00", "1900.00", "25.33", "115000.00"),
+    });
+  })),
+];
+const customerReceiptHandlers = [
+  http.get(`${API}/customer-receipts/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    return HttpResponse.json({ modes: PAY_MODES, chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }], limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true });
+  })),
+  http.get(`${API}/customer-receipts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const scope = mockReceipts.filter((r) => !p.get("customerId") || r.customerId === p.get("customerId"));
+    const rows = scope.filter((r) => !p.get("status") || r.status === p.get("status")).map(receiptView);
+    const live = scope.filter((r) => r.status !== "REVERSED");
+    return HttpResponse.json({ ...pageOf(rows, p), totals: { all: scope.length, recorded: live.length, cleared: 0, reversed: scope.length - live.length, paid: receiptTotal(live), onAccount: receiptTotal(live), pendingClearanceCount: 0, pendingClearanceAmount: "0.0000" } });
+  })),
+  http.get(`${API}/cheque-bounces/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    return HttpResponse.json({ reasons: BOUNCE_REASONS.map(([code, label]) => ({ code, label })), chargeEnabled: mockSwitch("meno.mock.bouncecharge", "on"), flagAfter: 1 });
+  })),
+  http.get(`${API}/cheque-bounces`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    const customerId = new URL(request.url).searchParams.get("customerId");
+    return HttpResponse.json({ customerId, customerName: "Ravi Stores", count: mockBounce ? 1 : 0, flagged: Boolean(mockBounce), items: mockBounce ? [mockBounce] : [] });
+  })),
+  http.get(`${API}/customer-receipts/:id/bounce`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    if (params.id !== MOCK_CHEQUE_RECEIPT) return problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
+    return mockBounce ? HttpResponse.json(mockBounce) : problem(404, "BOUNCE_NOT_FOUND", "This cheque has not been marked as bounced.");
+  })),
+  http.post(`${API}/customer-receipts/:id/bounce`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.manage")) return denied();
+    if (params.id !== MOCK_CHEQUE_RECEIPT) return problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
+    if (mockBounce) return problem(409, "BOUNCE_ALREADY_RECORDED", "This cheque has already been marked as bounced.");
+    const b = await body(request);
+    const reason = BOUNCE_REASONS.find(([code]) => code === b.reasonCode);
+    if (!reason) return problem(400, "COMMON_VALIDATION_FAILED", "Some request values are not valid.", { errors: [{ field: "reasonCode", message: "Choose the reason the bank gave." }] });
+    const charge = str(b.charge);
+    mockBounce = { id: newId(), receiptId: MOCK_CHEQUE_RECEIPT, receiptDocNo: "RCT000001", customerId: "00000000-0000-4000-8000-0000000000c2", customerName: "Ravi Stores", chequeNo: "004512", chequeBank: "Sample Bank", chequeDate: LEDGER_TODAY, amount: "200.00", bouncedOn: String(b.bouncedOn), reasonCode: reason[0], reasonLabel: reason[1], note: str(b.note), charge: charge ? paise4(payToPaise(charge)).slice(0, -2) : "0.00", chargeBilled: Boolean(charge), createdAt: new Date().toISOString() };
+    return HttpResponse.json(mockBounce, { status: 201 });
+  })),
+  http.get(`${API}/customer-receipts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    if (params.id === MOCK_CHEQUE_RECEIPT) return HttpResponse.json(chequeReceipt(), { headers: { ETag: `"${mockBounce ? 1 : 0}"` } });
+    const r = mockReceipts.find((x) => x.id === params.id);
+    return r ? HttpResponse.json(receiptView(r), { headers: { ETag: `"${r.version}"` } }) : problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
+  })),
+  http.post(`${API}/customer-receipts`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.manage")) return denied();
+    const b = await body(request);
+    const customer = customersFor(user).find((c) => c.id === b.customerId);
+    if (!customer) return problem(404, "RECEIPT_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+    const r: MockReceipt = { id: newId(), docNo: `RCT${String(mockReceipts.length + 1).padStart(6, "0")}`, customerId: customer.id, customerName: customer.name, branchId: String(b.branchId), date: String(b.receiptDate), amount: paise4(payToPaise(String(b.amount))), modeCode: String(b.modeCode), reference: str(b.reference), status: "RECORDED", createdAt: new Date().toISOString(), version: 0 };
+    mockReceipts.unshift(r);
+    return HttpResponse.json(receiptView(r), { status: 201, headers: { ETag: `"0"` } });
+  })),
+  http.post(`${API}/customer-receipts/:id/reverse`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.customer.manage")) return denied();
+    const r = mockReceipts.find((x) => x.id === params.id);
+    if (!r) return problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
+    Object.assign(r, { status: "REVERSED", reason: str((await body(request)).reason), version: r.version + 1 });
+    return HttpResponse.json(receiptView(r), { headers: { ETag: `"${r.version}"` } });
+  })),
+];
 const supplierPaymentHandlers = [
   http.get(`${API}/supplier-payments/options`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("payment.supplier.view")) return denied();
@@ -5864,7 +8791,7 @@ const supplierLedgerHandlers = [
   ),
 ];
 // ---- customer ledger (PTY-06, customer side): synthetic posted sales invoices (Dr) and credit notes (Cr) for a few of the sample
-// customers, same running balance as the API (whole paise). Receipts from customers are not recorded, so none appear.
+// customers, same running balance as the API (whole paise). The mock's sample customers have no receipts.
 // E2E / dev switches, sessionStorage "meno.mock.customerledger" (comma separated): "empty" (every ledger is empty), "many" (the
 // retailer gets 120 more older invoices, so there is a second page), "forbidden" (403), "error" (500), "notfound" (404),
 // "merged" (the customer reads as merged into Demo Regular Customer, with nothing to list); "sample" is the default.
@@ -5944,7 +8871,7 @@ const customerLedgerHandlers = [
         totals: { invoiced: paise4(invoiced), creditNotes: paise4(credited), outstanding: paise4(balance), outstandingSide: customerSideOf(balance) },
         branches,
         notes: [
-          "Receipts from customers are not recorded yet, so the balance is before receipts.",
+          "Receipts and money paid when the bill was made are included; reversed receipts are not.",
           ...(rec ? [] : ["No opening balance is recorded for this customer."]),
           ...(branchId ? ["The opening balance belongs to the customer, not to a branch, so a branch view leaves it out."] : []),
           "Every posted invoice made out to this customer counts as owed; bills with no customer on them are not listed. Credit notes settled by refund are left out.",
@@ -6117,7 +9044,7 @@ const customerOutstandingHandlers = [
         ageing: { buckets: labels.map(([label, fromDays, toDays], i) => ({ label, ...(fromDays == null ? {} : { fromDays }), ...(toDays == null ? {} : { toDays }), amount: paise4(sums[i]!) })), total: paise4(ageTotal) },
         branches,
         notes: [
-          "Receipts from customers are not recorded yet, so the outstanding is before receipts.",
+          "Receipts and money paid when the bill was made are taken off; reversed receipts are not counted.",
           ...(rec ? [] : ["No opening balance is recorded for this customer."]),
           ...(branchId ? ["The opening balance belongs to the customer, not to a branch, so a branch view leaves it out."] : []),
           ...(openingOpen > 0 ? ["The customer's opening balance has no date, so it counts as the oldest amount: it is not an invoice, and sits in the oldest age bucket until it is cleared."] : []),
@@ -6529,12 +9456,86 @@ const mockAttachments: Record<string, unknown>[] & { ownerId?: string }[] = [];
 const mockContracts: Record<string, string | number | undefined>[] = [];
 const paise = (n: number) => n.toFixed(2);
 // ---- the books (/finance/accounts, /finance/ledger, /finance/trial-balance): a made-up purchase of 1,008.00 on one supplier.
+const MOCK_BANK = "00000000-0000-4000-8000-0000000000b1";
+/** Two bank entries the bank hasn't cleared (ACX-08). */
+const mockBankEntries: { id: string; voucherId: string; date: string; voucherType: string; narration: string; ledgerId: string; ledgerName: string; receipt?: string; payment?: string; clearedOn?: string }[] = [
+  { id: "00000000-0000-4000-8000-0000000000b2", voucherId: "00000000-0000-4000-8000-0000000000d1", date: "2026-12-18", voucherType: "RECEIPT", narration: "Cheque from Ravi Medicals", ledgerId: MOCK_BANK, ledgerName: "Bank Account", receipt: "1000.00" },
+  { id: "00000000-0000-4000-8000-0000000000b3", voucherId: "00000000-0000-4000-8000-0000000000d1", date: "2026-12-20", voucherType: "PAYMENT", narration: "Rent", ledgerId: MOCK_BANK, ledgerName: "Bank Account", payment: "300.00" },
+];
+
 const mockLedgers: Record<string, unknown>[] = [
-  { id: "00000000-0000-4000-8000-0000000000c1", code: "PURCHASE", name: "Purchase", kind: "EXPENSE", system: true, supplier: false, balance: { amount: "900.00", side: "DR" } },
+  { id: "00000000-0000-4000-8000-0000000000c1", code: "PURCHASE", name: "Purchase", kind: "EXPENSE", system: true, supplier: false, balance: { amount: "900.00", side: "DR" }, systemCode: "PURCHASE" },
   { id: "00000000-0000-4000-8000-0000000000c2", code: "INPUT_CGST", name: "Input CGST", kind: "ASSET", system: true, supplier: false, balance: { amount: "54.00", side: "DR" } },
   { id: "00000000-0000-4000-8000-0000000000c3", code: "SUP-S1", name: "Sample Distributors", kind: "LIABILITY", system: false, supplier: true, balance: { amount: "1008.00", side: "CR" } },
 ];
+const mockChart = {
+  groups: [
+    { id: "00000000-0000-4000-8000-0000000000d1", name: "Current Assets", nature: "ASSET", affectsGrossProfit: false, system: true },
+    { id: "00000000-0000-4000-8000-0000000000d2", name: "Cash-in-hand", parentId: "00000000-0000-4000-8000-0000000000d1", nature: "ASSET", affectsGrossProfit: false, system: true },
+  ],
+  ledgers: [
+    { id: "00000000-0000-4000-8000-0000000000e1", code: "CASH", name: "Cash", kind: "ASSET", groupId: "00000000-0000-4000-8000-0000000000d2", system: true, party: false, openingAmount: "0.00", openingSide: undefined as string | undefined },
+    { id: "00000000-0000-4000-8000-0000000000e2", code: "PETTY_CASH", name: "Petty Cash", kind: "ASSET", groupId: "00000000-0000-4000-8000-0000000000d2", system: true, party: false, openingAmount: "0.00", openingSide: undefined as string | undefined },
+  ],
+};
+function renameInChart(rows: { id: string; name: string }[], id: string, name: string) {
+  const row = rows.find((r) => r.id === id);
+  if (!row) return problem(404, "ACCOUNTING_LEDGER_NOT_FOUND", "That ledger does not exist.");
+  if (rows.some((r) => r.id !== id && r.name.toLowerCase() === name.trim().toLowerCase())) return problem(409, "ACCOUNTING_LEDGER_NAME_TAKEN", "There is already one with this name.");
+  row.name = name.trim();
+  return HttpResponse.json(row);
+}
+const mockCashEntries: { id: string; type: string; date: string; accountId: string; account: string; moneyId: string; paidThrough: string; amount: string; narration?: string; reversed: boolean }[] = [];
+const mockEntryAccounts: Record<string, { id: string; name: string }[]> = { EXPENSE: [{ id: "00000000-0000-4000-8000-0000000000e1", name: "Rent" }], INCOME: [{ id: "00000000-0000-4000-8000-0000000000e2", name: "Discount Received" }] };
+const mockMoneyLedgers = [{ id: "00000000-0000-4000-8000-0000000000e3", name: "Cash" }];
+
 const booksHandlers = [
+  http.get(`${API}/accounting/cash-entries`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const url = new URL(request.url);
+    const type = url.searchParams.get("type") ?? "EXPENSE";
+    const from = url.searchParams.get("from") ?? "";
+    const to = url.searchParams.get("to") ?? "9999-12-31";
+    const items = mockCashEntries.filter((e) => e.type === type && e.date >= from && e.date <= to).reverse();
+    const total = items.filter((e) => !e.reversed).reduce((sum, e) => sum + Math.round(Number(e.amount) * 100), 0);
+    return HttpResponse.json({ from, to, items, total: (total / 100).toFixed(2), truncated: false, accounts: mockEntryAccounts[type], moneyLedgers: mockMoneyLedgers });
+  })),
+  http.post(`${API}/accounting/cash-entries`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const b = (await request.json()) as { id: string; type: string; date: string; accountId: string; moneyId: string; amount: string; narration?: string };
+    const row = { ...b, amount: Number(b.amount).toFixed(2), account: mockEntryAccounts[b.type]?.find((a) => a.id === b.accountId)?.name ?? "", paidThrough: mockMoneyLedgers[0]?.name ?? "", reversed: false };
+    if (!mockCashEntries.some((e) => e.id === b.id)) mockCashEntries.push(row);
+    return HttpResponse.json(row);
+  })),
+  http.post(`${API}/accounting/cash-entries/:id/reverse`, withAuth(async ({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const row = mockCashEntries.find((e) => e.id === params.id);
+    if (!row) return problem(404, "ACCOUNTING_ENTRY_NOT_FOUND", "That entry does not exist.");
+    row.reversed = true;
+    return HttpResponse.json(row);
+  })),
+  http.post(`${API}/accounting/ledger-groups`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const b = (await request.json()) as { parentId: string; name: string };
+    const parent = mockChart.groups.find((g) => g.id === b.parentId);
+    if (!parent) return problem(404, "ACCOUNTING_GROUP_NOT_FOUND", "That group does not exist.");
+    if (mockChart.groups.some((g) => g.name.toLowerCase() === b.name.trim().toLowerCase())) return problem(409, "ACCOUNTING_LEDGER_NAME_TAKEN", "There is already one with this name.");
+    const row = { ...parent, id: crypto.randomUUID(), name: b.name.trim(), parentId: parent.id, system: false };
+    mockChart.groups.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.put(`${API}/accounting/ledgers/:id/opening`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.opening.manage")) return denied();
+    const b = (await request.json()) as { amount: string; side?: string };
+    const row = mockChart.ledgers.find((l) => l.id === params.id);
+    if (!row) return problem(404, "ACCOUNTING_LEDGER_NOT_FOUND", "That ledger does not exist.");
+    row.openingAmount = b.amount.includes(".") ? b.amount : `${b.amount}.00`;
+    row.openingSide = b.side;
+    return HttpResponse.json(row);
+  })),
+  http.get(`${API}/accounting/chart`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json(mockChart) : denied()))),
+  http.put(`${API}/accounting/ledgers/:id`, withAuth(async ({ user, params, request }) => (permissionsOf(user).includes("accounting.ledger.manage") ? renameInChart(mockChart.ledgers, String(params.id), ((await request.json()) as { name: string }).name) : denied()))),
+  http.put(`${API}/accounting/ledger-groups/:id`, withAuth(async ({ user, params, request }) => (permissionsOf(user).includes("accounting.ledger.manage") ? renameInChart(mockChart.groups, String(params.id), ((await request.json()) as { name: string }).name) : denied()))),
   http.get(`${API}/accounting/ledgers`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("accounting.books.view")) return denied();
     const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
@@ -6542,10 +9543,11 @@ const booksHandlers = [
   })),
   http.post(`${API}/accounting/ledgers`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
-    const b = (await request.json()) as { name: string; kind: string; code?: string };
+    const b = (await request.json()) as { name: string; kind: string; code?: string; groupId?: string };
     if (mockLedgers.some((l) => String(l.name).toLowerCase() === b.name.trim().toLowerCase())) return problem(409, "ACCOUNTING_LEDGER_NAME_TAKEN", "There is already a ledger with this name.");
     const row = { id: crypto.randomUUID(), code: b.code || `L${String(mockLedgers.length + 1).padStart(4, "0")}`, name: b.name.trim(), kind: b.kind, system: false, supplier: false, balance: { amount: "0.00", side: null } };
     mockLedgers.push(row);
+    if (b.groupId) mockChart.ledgers.push({ id: row.id, code: row.code, name: row.name, kind: row.kind, groupId: b.groupId, system: false, party: false, openingAmount: "0.00", openingSide: undefined });
     return HttpResponse.json(row, { status: 201 });
   })),
   http.get(`${API}/accounting/ledgers/:id/entries`, withAuth(({ params }) => {
@@ -6554,6 +9556,47 @@ const booksHandlers = [
     const cr = l.name === "Sample Distributors";
     return HttpResponse.json({ id: l.id, code: l.code, name: l.name, kind: l.kind, from: "2026-12-01", to: "2026-12-18", opening: { amount: "0.00", side: null }, truncated: false, closing: l.balance,
       entries: [{ date: "2026-12-18", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", debit: cr ? null : (l.balance as { amount: string }).amount, credit: cr ? "1008.00" : null, running: l.balance }] });
+  })),
+  http.get(`${API}/accounting/vouchers/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    if (params.id !== "00000000-0000-4000-8000-0000000000d1") return problem(404, "ACCOUNTING_VOUCHER_NOT_FOUND", "This voucher doesn't exist.");
+    return HttpResponse.json({ id: params.id, date: "2026-12-18", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", sourceId: "00000000-0000-4000-8000-0000000000e1", total: "1008.00",
+      lines: [{ lineNo: 1, ledgerId: "00000000-0000-4000-8000-0000000000c1", ledgerCode: "PURCHASE", ledgerName: "Purchase", debit: "900.00" }, { lineNo: 2, ledgerId: "00000000-0000-4000-8000-0000000000c2", ledgerCode: "INPUT_CGST", ledgerName: "Input CGST", debit: "54.00" }, { lineNo: 3, ledgerId: "00000000-0000-4000-8000-0000000000c3", ledgerCode: "SUP-S1", ledgerName: "Sample Distributors", credit: "1008.00" }] });
+  })),
+  http.get(`${API}/accounting/cash-book`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json({ kind: "CASH", from: "2026-12-01", to: "2026-12-23", ledgers: ["Cash"], opening: { amount: "0.00", side: null }, totalReceipts: "1000.00", totalPayments: "300.00", closing: { amount: "700.00", side: "DR" }, truncated: false,
+    entries: [{ date: "2026-12-20", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "INCOME", narration: "Test", sourceType: "CASH_ENTRY", ledgerName: "Cash", receipt: "1000.00", counterName: "Sales", counterCount: 1, running: { amount: "1000.00", side: "DR" } },
+      { date: "2026-12-21", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "EXPENSE", narration: "Rent", sourceType: "CASH_ENTRY", ledgerName: "Cash", payment: "300.00", counterName: "Rent", counterCount: 1, running: { amount: "700.00", side: "DR" } }] }) : denied()))),
+  http.get(`${API}/accounting/bank-book`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json({ kind: "BANK", from: "2026-12-01", to: "2026-12-23", ledgers: ["Bank Account"], opening: { amount: "0.00", side: null }, totalReceipts: "0.00", totalPayments: "0.00", closing: { amount: "0.00", side: null }, truncated: false, entries: [] }) : denied()))),
+  http.get(`${API}/accounting/bank-dashboard`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const open = mockBankEntries.filter((e) => !e.clearedOn);
+    const sum = (rows: typeof mockBankEntries, k: "receipt" | "payment") => rows.reduce((t, e) => t + Number(e[k] ?? 0), 0);
+    const side = (n: number) => ({ amount: Math.abs(n).toFixed(2), side: n === 0 ? null : n > 0 ? "DR" : "CR" });
+    const book = side(sum(mockBankEntries, "receipt") - sum(mockBankEntries, "payment"));
+    const done = mockBankEntries.filter((e) => e.clearedOn);
+    const cleared = side(sum(done, "receipt") - sum(done, "payment"));
+    return HttpResponse.json({ asOn: "2026-12-23", totalBookBalance: book, totalClearedBalance: cleared, unreconciledCount: open.length, markMax: 200,
+      accounts: [{ ledgerId: MOCK_BANK, name: "Bank Account", bookBalance: book, clearedBalance: cleared, unreconciledCount: open.length, unreconciledReceipts: sum(open, "receipt").toFixed(2), unreconciledPayments: sum(open, "payment").toFixed(2), oldestUnreconciled: open[0]?.date }],
+      cheques: { issued: 2, issuedAmount: "4500.00", issuedCleared: 5, issuedCancelled: 1, received: 3, receivedAmount: "7200.00", postDated: 1, postDatedAmount: "2000.00", receivedCleared: 4 } });
+  })),
+  http.get(`${API}/accounting/bank-entries`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    return HttpResponse.json(pageOf(mockBankEntries.filter((e) => Boolean(e.clearedOn) === (p.get("cleared") === "true")), new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+  })),
+  http.post(`${API}/accounting/bank-entries/:action`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.bankclear.manage")) return denied();
+    const b = (await request.json()) as { entryIds: string[]; clearedOn?: string };
+    const rows = mockBankEntries.filter((e) => b.entryIds.includes(e.id));
+    if (params.action === "clear" && rows.some((e) => e.date > (b.clearedOn ?? ""))) return problem(400, "ACCOUNTING_CLEARED_ON_BEFORE_ENTRY", "The bank can't clear an entry before its own date.");
+    rows.forEach((e) => (e.clearedOn = params.action === "clear" ? b.clearedOn : undefined));
+    return HttpResponse.json(rows);
+  })),
+  http.get(`${API}/accounting/day-book`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const rows = [{ id: "00000000-0000-4000-8000-0000000000d1", date: "2026-12-20", voucherType: "INCOME", narration: "Test", sourceType: "CASH_ENTRY", total: "1000.00" }, { id: "00000000-0000-4000-8000-0000000000d2", date: "2026-12-21", voucherType: "EXPENSE", narration: "Rent", sourceType: "CASH_ENTRY", total: "300.00" }].filter((r) => !p.get("type") || r.voucherType === p.get("type"));
+    return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), from: "2026-12-01", to: "2026-12-23", types: ["EXPENSE", "INCOME"], totalAmount: rows.reduce((s, r) => s + Number(r.total), 0).toFixed(2) });
   })),
   http.get(`${API}/accounting/trial-balance`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("accounting.books.view")) return denied();
@@ -6657,7 +9700,7 @@ const purchaseInvoiceHandlers = [
 // "error" answers 500. All names and numbers are made up.
 const SALES_MAX_RANGE_DAYS = 366;
 const SALES_ACTION_REASONS: [string, string][] = [
-  ["REPRINT", "Reprinting needs the print layouts, which are not built yet."],
+  ["REPRINT", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."],
   ["SHARE", "Sharing an invoice is not built yet."],
   ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
 ];
@@ -6695,7 +9738,7 @@ const SAMPLE_SALES_INVOICES = Array.from({ length: 30 }, (_, k) => {
   };
 });
 const SALES_DETAIL_ACTION_REASONS: [string, string][] = [
-  ["REPRINT", "Reprinting needs the print layouts, which are not built yet."],
+  ["REPRINT", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."],
   ["SHARE_WHATSAPP", "Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."],
   ["SHARE_SMS", "Sharing by SMS needs an SMS provider, which is not set up yet."],
   ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
@@ -6748,10 +9791,106 @@ const salesInvoiceDetail = (row: (typeof SAMPLE_SALES_INVOICES)[number]) => {
     cancelReason: cancelled ? "Returned by the customer" : null,
     createdByName: "Sample Cashier",
     version: 0,
-    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: key === "REPRINT" && !cancelled, reason })),
   };
 };
+// Bill reprint: copies printed so far per invoice (in memory, a reload resets it). Copy 1 is the original, later ones are duplicates.
+const mockPrints = new Map<string, { copyNo: number; template: string; printedByName: string; printedAt: string }[]>();
+const mockPrintKeys = new Map<string, string>();
+const PRINT_TEMPLATES = [
+  { code: "THERMAL_2", name: "Thermal 2 inch", paperSize: "58_MM" },
+  { code: "THERMAL_3", name: "Thermal 3 inch", paperSize: "80_MM" },
+  { code: "A4", name: "A4 invoice", paperSize: "A4" },
+  { code: "A5", name: "A5 invoice", paperSize: "A5" },
+];
+const mockToken = (id: string) => id.replace(/[^0-9a-f]/g, "").padEnd(32, "0").slice(0, 32);
+const printCopy = (c: { copyNo: number; template: string; printedByName: string; printedAt: string }) => ({ ...c, duplicate: c.copyNo > 1 });
 const salesInvoiceHandlers = [
+  http.get(
+    `${API}/sales/invoices/:id/print`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("sales.invoice.print")) return denied();
+      const id = String(params.id);
+      const row = salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined;
+      if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+      if (row.status !== "POSTED") return problem(422, "SALES_PRINT_NOT_POSTED", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
+      const done = mockPrints.get(id) ?? [];
+      const detail = salesInvoiceDetail(row);
+      const byRate = { gstRate: "12.00", taxable: detail.totals.taxable, cgst: detail.totals.cgst, sgst: detail.totals.sgst, igst: "0.0000" };
+      return HttpResponse.json({
+        invoice: { ...detail, printTemplate: "A4", billOfSupply: false, compositionScheme: false, sellerDl: "TN-1234/20", buyerDl: null, pharmacistName: "Sample Pharmacist", pharmacistRegNo: "12345" },
+        letterhead: { companyName: "Sample Medicals", tradeName: "Sample Medicals", gstin: "33ABCDE1234F1Z5", companyAddress: "1 Example Street, Chennai, 600001", branchAddress: "1 Example Street, Chennai, 600001", branchPhone: "+919876543210" },
+        wording: { headerLines: "Open 8 am to 10 pm", terms: "Goods once sold are not taken back without the bill.", bankDetails: "Sample Bank, A/c 000111222", declaration: "We declare the particulars are true and correct." },
+        upiUri: `upi://pay?pa=shop%40samplebank&pn=Sample%20Medicals&am=${Number(detail.totals.net).toFixed(2)}&cu=INR&tr=${encodeURIComponent(row.docNo)}&tn=${encodeURIComponent(row.docNo)}`,
+        // Every fifth invoice carries the portal's answer, so the e-invoice block can be seen.
+        einvoice: row.id.endsWith("05") ? { irn: "a".repeat(64), ackNo: "112010000123", ackAt: "2026-12-05T05:30:00Z", signedQr: "signed.qr.payload.sample" } : null,
+        templates: PRINT_TEMPLATES,
+        suggestedTemplate: "A4",
+        verifyToken: done.length > 0 ? mockToken(id) : null,
+        printCount: done.length,
+        nextCopyNo: done.length + 1,
+        taxSummary: [byRate],
+        history: [...done].reverse().map(printCopy),
+      });
+    }),
+  ),
+  http.post(`${API}/sales/invoices/:id/label-prints`, () => new HttpResponse(null, { status: 204 })),
+  http.post(
+    `${API}/sales/invoices/:id/prints`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("sales.invoice.print")) return denied();
+      const id = String(params.id);
+      const row = salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined;
+      if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+      if (row.status !== "POSTED") return problem(422, "SALES_PRINT_NOT_POSTED", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
+      const b = await body(request);
+      const template = (str(b.template) ?? "").toUpperCase();
+      if (!PRINT_TEMPLATES.some((t) => t.code === template)) return problem(400, "SALES_PRINT_TEMPLATE_INVALID", "Choose one of the print layouts shown.", { field: "template" });
+      const key = request.headers.get("Idempotency-Key");
+      const done = mockPrints.get(id) ?? [];
+      const seen = key ? mockPrintKeys.get(key) : undefined;
+      if (seen) return HttpResponse.json({ copy: printCopy(done[Number(seen) - 1]!), verifyToken: mockToken(id), printCount: done.length, replayed: true });
+      const copy = { copyNo: done.length + 1, template, printedByName: user.fullName ?? "You", printedAt: new Date().toISOString() };
+      mockPrints.set(id, [...done, copy]);
+      if (key) mockPrintKeys.set(key, String(copy.copyNo));
+      return HttpResponse.json({ copy: printCopy(copy), verifyToken: mockToken(id), printCount: copy.copyNo, replayed: false }, { status: 201 });
+    }),
+  ),
+  http.get(`${API}/public/security-disclosure`, () =>
+    HttpResponse.json({
+      contactEmail: "security@sample.test",
+      securityTxtUrl: "https://app.sample.test/.well-known/security.txt",
+      acknowledgeDays: 3,
+      triageDays: 7,
+      fixTargets: fixTargets(),
+      scope: ["The MENO web app and API, with your own test account."],
+      outOfScope: ["Other people's data.", "Denial of service."],
+      howToReport: ["Say what you found, where, and how to repeat it."],
+      safeHarbour: false,
+      safeHarbourText: [],
+      hallOfFame: publishedCredits(),
+    }),
+  ),
+  http.get(`${API}/public/status`, () => HttpResponse.json(publicStatus())),
+  http.get(`${API}/public/accessibility`, () =>
+    HttpResponse.json({
+      standard: "WCAG 2.1",
+      level: "AA",
+      conformance: "PARTIAL",
+      independentlyAudited: false,
+      reviewedOn: "2026-12-01",
+      contactEmail: "access@sample.test",
+      responseDays: 5,
+      measures: ["Counter billing can be used with the keyboard alone.", "Form fields have visible labels."],
+      limitations: ["No independent audit with screen readers has been done yet."],
+    }),
+  ),
+  http.get(`${API}/public/invoice-verification/:token`, ({ params }) => {
+    const token = String(params.token);
+    const row = SAMPLE_SALES_INVOICES.find((i) => mockToken(i.id) === token);
+    if (!row) return problem(404, "SALES_VERIFICATION_NOT_FOUND", "We could not find an invoice for this code.");
+    return HttpResponse.json({ docNo: row.docNo, docDate: row.docDate, status: row.status, net: row.net, branchName: row.branchName, companyName: "Sample Medicals" });
+  }),
   http.get(
     `${API}/sales/invoices/:id`,
     withAuth(({ user, params }) => {
@@ -6785,7 +9924,7 @@ const salesInvoiceHandlers = [
       return HttpResponse.json({
         ...pageOf(all, p),
         summary: { invoiceCount: all.length, netTotal: net.toFixed(4), cancelledCount: all.filter((i) => i.status === "CANCELLED").length },
-        actions: SALES_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+        actions: SALES_ACTION_REASONS.map(([key, reason]) => ({ key, available: key === "REPRINT", reason })),
       });
     }),
   ),
@@ -7707,6 +10846,998 @@ const purchaseOrderHandlers = [
     }),
   ),
 ];
+// ---- sales orders (WHS-01): kept in sessionStorage per tenant so a reload keeps them. E2E only: sessionStorage
+// "meno.mock.salesorders" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409, no Sales order
+// series), "branches" (the person works at two branches), "conflict" (the next confirm / cancel answers 409, stale),
+// "overlimit" (the next confirm answers 422, over the credit limit).
+type MockSalesLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; qty: string; freeQty: string; rate: string; discountPct: string; amount: string };
+type MockSalesOrder = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; customerId: string; customerName: string; customerCode?: string; source: string; expectedDate?: string; status: "DRAFT" | "CONFIRMED" | "CANCELLED"; notes?: string; lines: MockSalesLine[]; subtotal: string; confirmedAt?: string; creditExposure?: string; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string };
+type SalesOrderStore = { orders: MockSalesOrder[]; counter: number; keys: Record<string, string> };
+const SALES_ORDER_KEY = "meno.mock-sales-orders.v1";
+const SALES_ORDER_SOURCES = [
+  { code: "PHONE", label: "Phone" },
+  { code: "WHATSAPP", label: "WhatsApp" },
+  { code: "VISIT", label: "Visit" },
+  { code: "OTHER", label: "Other" },
+];
+const SO_PATTERN_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
+const SO_PATTERN_RATE = /^(0|[1-9][0-9]{0,5})(\.[0-9]{1,4})?$/;
+const SO_PATTERN_DISCOUNT = /^(100(\.0{1,2})?|(0|[1-9][0-9]?)(\.[0-9]{1,2})?)$/;
+// The mock retailer "Example Medicals" has a 10 % discount cap and a 1,000 credit limit, so the cap and the credit check can be tried.
+const SO_TERMS: Record<string, { creditLimit: string | null; maxDiscountPct: string | null; discountPct: string | null }> = {
+  "00000000-0000-4000-8000-000000000b03": { creditLimit: "1000.0000", maxDiscountPct: "10.00", discountPct: "5.00" },
+};
+const salesOrderFlag = (name: string) => {
+  try {
+    return (sessionStorage.getItem("meno.mock.salesorders") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const salesOrderStores = (): Record<string, SalesOrderStore> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(SALES_ORDER_KEY) ?? "{}") as Record<string, SalesOrderStore>;
+  } catch {
+    return {};
+  }
+};
+const salesOrderStore = (t: MockTenant) => salesOrderStores()[t.id] ?? { orders: [], counter: 0, keys: {} };
+const saveSalesOrderStore = (t: MockTenant, store: SalesOrderStore) => sessionStorage.setItem(SALES_ORDER_KEY, JSON.stringify({ ...salesOrderStores(), [t.id]: store }));
+const findSalesOrder = (store: SalesOrderStore, id: string | readonly string[] | undefined) => store.orders.find((x) => x.id === id);
+const upsertSalesOrder = (store: SalesOrderStore, next: MockSalesOrder): SalesOrderStore => ({ ...store, orders: store.orders.map((x) => (x.id === next.id ? next : x)) });
+const salesOrderSummary = (o: MockSalesOrder) => ({ id: o.id, branchId: o.branchId, branchName: o.branchName, docNo: o.docNo, docDate: o.docDate, customerId: o.customerId, customerName: o.customerName, source: o.source, expectedDate: o.expectedDate, status: o.status, lineCount: o.lines.length, subtotal: o.subtotal, version: o.version });
+const salesOrderDetail = (o: MockSalesOrder) => ({
+  ...salesOrderSummary(o),
+  customer: { id: o.customerId, code: o.customerCode, name: o.customerName },
+  fyId: "00000000-0000-4000-8000-0000000000f1",
+  lines: o.lines,
+  notes: o.notes,
+  confirmedAt: o.confirmedAt,
+  creditExposure: o.creditExposure,
+  creditOverrideUsed: o.creditExposure ? false : undefined,
+  cancelledAt: o.cancelledAt,
+  cancelReason: o.cancelReason,
+  createdAt: o.createdAt,
+});
+const salesOrderReply = (o: MockSalesOrder, status = 200) => HttpResponse.json(salesOrderDetail(o), { status, headers: { ETag: `"${o.version}"` } });
+const salesOrderVersion = (request: Request) => {
+  const h = request.headers.get("If-Match");
+  return h === null ? null : Number(h.replace(/^W\//, "").replace(/"/g, ""));
+};
+type MockPending = { id: string; docNo: string; docDate: string; ageDays: number; branchId: string; branchName: string; customerName: string; lines: number; pendingLines: number; ordered: string; invoiced: string; pending: string; fulfilledPct: number; status: string; version: number };
+const mockPending: MockPending[] = [{ id: "00000000-0000-4000-8000-0000000000e1", docNo: "SO/26-27/00001", docDate: "2026-12-15", ageDays: 7, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", customerName: "Gamma Medicals", lines: 1, pendingLines: 1, ordered: "12", invoiced: "0", pending: "12", fulfilledPct: 0, status: "NOT_STARTED", version: 1 }];
+const SALES_ORDER_STATUSES = ["DRAFT", "CONFIRMED", "CANCELLED"];
+const salesOrderHandlers = [
+  http.get(
+    `${API}/sales-orders/options`,
+    withAuth(({ user, tenant }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      return HttpResponse.json({ branches: orderBranches(tenant), maxLines: ORDER_MAX_LINES, notesMaxLength: ORDER_NOTES_MAX, reasonMaxLength: ORDER_REASON_MAX, statuses: SALES_ORDER_STATUSES, sources: SALES_ORDER_SOURCES });
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders/pending`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("sales.order.view")) return denied();
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const rows = (salesOrderFlag("empty") ? [] : mockPending).filter((o) => o.status !== "DONE" && (!q || `${o.docNo} ${o.customerName}`.toLowerCase().includes(q)));
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), backorderLines: rows.reduce((n, o) => n + (o.pendingLines ?? 0), 0) });
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders/:id/pick-list`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("sales.order.fulfil")) return denied();
+      const o = mockPending.find((x) => x.id === params.id);
+      if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      return HttpResponse.json({ orderId: o.id, docNo: o.docNo, customerName: o.customerName, branchName: "Main shop", complete: false, lines: o.status === "DONE" ? [] : [{ orderLineId: "00000000-0000-4000-8000-0000000000f1", lineNo: 1, itemId: "00000000-0000-4000-8000-0000000000f2", itemName: "Amoxicillin 250", ordered: "12", invoiced: "0", pendingQty: "10", pendingFree: "2", pending: "12", shortfall: "6", allocations: [{ batchId: "00000000-0000-4000-8000-0000000000f3", batchNo: "AMX-1", expiryDate: "2027-12-31", onHand: "6", take: "6" }] }] });
+    }),
+  ),
+  http.post(
+    `${API}/sales-orders/:id/invoice`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("sales.order.fulfil")) return denied();
+      const o = mockPending.find((x) => x.id === params.id);
+      if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      const b = (await request.json()) as { lines?: unknown[] };
+      if (!b.lines?.length) return problem(400, "SALES_ORDER_INVOICE_LINES_REQUIRED", "Choose at least one line and batch to invoice.");
+      o.status = "PARTIAL";
+      o.invoiced = "6";
+      o.pending = "6";
+      return HttpResponse.json({ invoiceId: crypto.randomUUID(), invoiceNo: "INV/26-27/00001", grandTotal: "456.00", remaining: "6", fulfilled: false });
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders/sources`,
+    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.view") ? HttpResponse.json(SALES_ORDER_SOURCES.map((s) => ({ ...s, incoming: s.code === "PHONE" || s.code === "WHATSAPP" })).concat({ code: "MENO", label: "Sent from MENO", incoming: true })) : denied())),
+  ),
+  http.get(
+    `${API}/sales-orders/customer-terms/:customerId/rate`,
+    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.manage") ? HttpResponse.json({}) : denied())),
+  ),
+  http.get(
+    `${API}/sales-orders/customer-terms/:customerId`,
+    withAuth(({ user, tenant, params }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      const c = MOCK_CUSTOMERS.find((m) => m.id === params.customerId);
+      if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const terms = SO_TERMS[c.id] ?? { creditLimit: null, maxDiscountPct: null, discountPct: null };
+      const open = salesOrderStore(tenant)
+        .orders.filter((o) => o.customerId === c.id && o.status === "CONFIRMED")
+        .reduce((sum, o) => sum.plus(o.subtotal), d(0));
+      const available = terms.creditLimit ? fixed(d(terms.creditLimit).minus(open), 4) : undefined;
+      return HttpResponse.json({ customerId: c.id, name: c.name, creditLimit: terms.creditLimit ?? undefined, outstanding: "0.0000", openOrders: fixed(open, 4), available, discountPct: terms.discountPct ?? undefined, maxDiscountPct: terms.maxDiscountPct ?? undefined });
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders`,
+    withAuth(({ user, tenant, request }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !SALES_ORDER_STATUSES.includes(status)) return invalid("SALES_ORDER_STATUS_INVALID", "Choose Draft, Confirmed or Cancelled.");
+      const source = p.get("source");
+      if (source && !SALES_ORDER_SOURCES.some((s) => s.code === source)) return invalid("SALES_ORDER_SOURCE_INVALID", "Choose how the order came in.");
+      const wanted = source ? [source] : p.get("incoming") === "true" ? ["PHONE", "WHATSAPP", "MENO"] : null;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("SALES_ORDER_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = salesOrderStore(tenant)
+        .orders.filter((o) => (!status || o.status === status) && (!wanted || wanted.includes(o.source)) && (!p.get("customerId") || o.customerId === p.get("customerId")) && (!p.get("branchId") || o.branchId === p.get("branchId")) && (!q || `${o.docNo} ${o.customerName}`.toLowerCase().includes(q)) && (!from || o.docDate >= from) && (!to || o.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
+        .map(salesOrderSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/sales-orders/:id`,
+    withAuth(({ user, tenant, params }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.view")) return denied();
+      const o = findSalesOrder(salesOrderStore(tenant), params.id);
+      return o ? salesOrderReply(o) : problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/sales-orders`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      const store = salesOrderStore(tenant);
+      const key = request.headers.get("Idempotency-Key");
+      const replay = key ? store.orders.find((o) => o.id === store.keys[key]) : undefined;
+      if (replay) return salesOrderReply(replay, 200);
+      const b = (await request.json()) as { customerId?: string; branchId?: string; source?: string; expectedDate?: string; notes?: string; lines?: { itemId?: string; qty?: string; freeQty?: string; rate?: string; discountPct?: string }[] };
+      const lines = b.lines ?? [];
+      if (lines.length === 0) return problem(400, "SALES_ORDER_LINES_REQUIRED", "Add at least one medicine to the order.", { field: "lines" });
+      if (lines.length > ORDER_MAX_LINES) return problem(400, "SALES_ORDER_TOO_MANY_LINES", `An order can have at most ${ORDER_MAX_LINES} medicines. Split it into two orders.`, { field: "lines" });
+      if (!SALES_ORDER_SOURCES.some((s) => s.code === b.source)) return problem(400, "SALES_ORDER_SOURCE_INVALID", "Choose how the order came in.", { field: "source" });
+      const seen = new Set<string>();
+      for (const [i, l] of lines.entries()) {
+        if (!SO_PATTERN_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "SALES_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
+        if (l.freeQty && !SO_PATTERN_QTY.test(l.freeQty)) return problem(400, "SALES_ORDER_FREE_QTY_INVALID", "Enter a free quantity of 0 or more and below 100000, with up to 3 decimals.", { field: `lines[${i}].freeQty` });
+        if (!SO_PATTERN_RATE.test(l.rate ?? "")) return problem(400, "SALES_ORDER_RATE_INVALID", "Enter a rate of 0 or more and below 1000000, with up to 4 decimals.", { field: `lines[${i}].rate` });
+        if (l.discountPct && !SO_PATTERN_DISCOUNT.test(l.discountPct)) return problem(400, "SALES_ORDER_DISCOUNT_INVALID", "Enter a discount from 0 to 100 %, with up to 2 decimals.", { field: `lines[${i}].discountPct` });
+        if (!l.itemId || seen.has(l.itemId)) return problem(422, "SALES_ORDER_DUPLICATE_ITEM", "This medicine is already on the order. Change its quantity instead.", { field: `lines[${i}].itemId` });
+        seen.add(l.itemId);
+      }
+      const branches = orderBranches(tenant);
+      const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
+      if (b.branchId && !branch) return problem(400, "SALES_ORDER_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
+      if (!branch) return problem(400, "SALES_ORDER_BRANCH_REQUIRED", "Choose the branch this order is for.", { field: "branchId" });
+      const docDate = today();
+      if (b.expectedDate && b.expectedDate < docDate) return problem(400, "SALES_ORDER_EXPECTED_DATE_INVALID", "The expected date can't be before the order date.", { field: "expectedDate" });
+      if ((b.notes ?? "").length > ORDER_NOTES_MAX) return problem(400, "COMMON_VALIDATION_FAILED", "Check the notes.", { errors: [{ field: "notes", code: "Size", message: `Notes can be at most ${ORDER_NOTES_MAX} characters.` }] });
+      const customer = MOCK_CUSTOMERS.find((m) => m.id === b.customerId);
+      if (!customer) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (!customer.active) return problem(422, "SALES_ORDER_CUSTOMER_INACTIVE", `${customer.name} is not active, so you can't take an order from them.`);
+      const cap = SO_TERMS[customer.id]?.maxDiscountPct;
+      const built: MockSalesLine[] = [];
+      for (const [i, l] of lines.entries()) {
+        const item = mockItems().find((x) => x.id === l.itemId);
+        const field = `lines[${i}].itemId`;
+        if (!item) return problem(404, "SALES_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+        if (!item.active) return problem(422, "SALES_ORDER_ITEM_INACTIVE", `${item.name} is not active, so it can't be ordered.`, { field });
+        if (item.discontinuedAt) return problem(422, "CATALOG_ITEM_DISCONTINUED", `${item.name} is discontinued, so it can't be ordered.`, { field });
+        const discount = d(l.discountPct || "0");
+        if (cap && discount.gt(d(cap))) return problem(422, "SALES_ORDER_DISCOUNT_ABOVE_CAP", `${customer.name}'s discount can't go above ${cap} %.`, { field: `lines[${i}].discountPct` });
+        const amount = d(l.qty ?? "0").times(d(l.rate ?? "0")).times(d(100).minus(discount)).div(100);
+        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, qty: fixed(d(l.qty ?? "0"), 3), freeQty: fixed(d(l.freeQty || "0"), 3), rate: fixed(d(l.rate ?? "0"), 4), discountPct: fixed(discount, 2), amount: fixed(amount, 4) });
+      }
+      if (salesOrderFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Sales order series for this branch and financial year.");
+      const counter = store.counter + 1;
+      const order: MockSalesOrder = {
+        id: newId(),
+        branchId: branch.id,
+        branchName: branch.name,
+        docNo: `SO/${orderYear(docDate)}/${String(counter).padStart(5, "0")}`,
+        docDate,
+        customerId: customer.id,
+        customerName: customer.name,
+        customerCode: customer.code,
+        source: b.source ?? "OTHER",
+        expectedDate: b.expectedDate || undefined,
+        status: "DRAFT",
+        notes: (b.notes ?? "").trim() || undefined,
+        lines: built,
+        subtotal: fixed(built.reduce((sum, l) => sum.plus(l.amount), d(0)), 4),
+        version: 0,
+        createdAt: new Date().toISOString(),
+      };
+      saveSalesOrderStore(tenant, { orders: [...store.orders, order], counter, keys: key ? { ...store.keys, [key]: order.id } : store.keys });
+      return salesOrderReply(order, 201);
+    }),
+  ),
+  http.post(
+    `${API}/sales-orders/:id/confirm`,
+    withAuth(({ user, tenant, request, params }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      const store = salesOrderStore(tenant);
+      const o = findSalesOrder(store, params.id);
+      if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      const v = salesOrderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (salesOrderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status !== "DRAFT") return problem(409, "SALES_ORDER_NOT_DRAFT", `Only a draft order can be confirmed. This one is ${o.status.toLowerCase()}.`);
+      const limit = SO_TERMS[o.customerId]?.creditLimit;
+      const others = store.orders.filter((x) => x.customerId === o.customerId && x.status === "CONFIRMED").reduce((sum, x) => sum.plus(x.subtotal), d(0));
+      if (salesOrderFlag("overlimit") || (limit && others.plus(o.subtotal).gt(d(limit)))) return problem(422, "SALES_CREDIT_LIMIT_EXCEEDED", `${o.customerName} is over their credit limit. Collect a payment or ask the owner for an override.`);
+      const next: MockSalesOrder = { ...o, status: "CONFIRMED", confirmedAt: new Date().toISOString(), creditExposure: fixed(others.plus(o.subtotal), 4), version: o.version + 1 };
+      saveSalesOrderStore(tenant, upsertSalesOrder(store, next));
+      return salesOrderReply(next);
+    }),
+  ),
+  http.post(
+    `${API}/sales-orders/:id/cancel`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (salesOrderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      const store = salesOrderStore(tenant);
+      const o = findSalesOrder(store, params.id);
+      if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      const v = salesOrderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (salesOrderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status === "CANCELLED") return problem(409, "SALES_ORDER_NOT_CANCELLABLE", "This order is already cancelled.");
+      const reason = String(((await request.json()) as { reason?: string }).reason ?? "").trim();
+      if (!reason || reason.length > ORDER_REASON_MAX) return problem(400, "SALES_ORDER_REASON_INVALID", `Say why you are cancelling, in up to ${ORDER_REASON_MAX} characters.`, { field: "reason" });
+      const next: MockSalesOrder = { ...o, status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelReason: reason, version: o.version + 1 };
+      saveSalesOrderStore(tenant, upsertSalesOrder(store, next));
+      return salesOrderReply(next);
+    }),
+  ),
+];
+// ---- delivery challans (DOC-01, WHS-05): per tenant in sessionStorage, packed from the confirmed mock sales orders. E2E only:
+// sessionStorage "meno.mock.challans" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409),
+// "conflict" (the next dispatch / lr / deliver / cancel answers 409, stale).
+type MockChallanLine = { lineNo: number; orderLineId: string; itemId: string; itemName: string; itemCode?: string; qty: string; freeQty: string };
+type MockChallan = { cases?: { weightKg?: string; note?: string; lines: { lineNo: number; qty: string }[] }[]; id: string; branchId: string; branchName: string; docNo: string; docDate: string; orderId: string; orderNo: string; customerId: string; customerName: string; status: "PACKED" | "DISPATCHED" | "DELIVERED" | "CANCELLED"; parcels: number; notes?: string; transporterId?: string; transporterName?: string; vehicleNo?: string; lrNo?: string; lrDate?: string; packedAt: string; dispatchedAt?: string; deliveredAt?: string; receivedBy?: string; cancelledAt?: string; cancelReason?: string; lines: MockChallanLine[]; version: number };
+type ChallanStore = { challans: MockChallan[]; counter: number; keys: Record<string, string> };
+const CHALLAN_KEY = "meno.mock-challans.v1";
+const CHALLAN_STATUSES = ["PACKED", "DISPATCHED", "DELIVERED", "CANCELLED"];
+const challanFlag = (name: string) => {
+  try {
+    return (sessionStorage.getItem("meno.mock.challans") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const challanStores = (): Record<string, ChallanStore> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(CHALLAN_KEY) ?? "{}") as Record<string, ChallanStore>;
+  } catch {
+    return {};
+  }
+};
+const challanStore = (t: MockTenant) => challanStores()[t.id] ?? { challans: [], counter: 0, keys: {} };
+const saveChallanStore = (t: MockTenant, store: ChallanStore) => sessionStorage.setItem(CHALLAN_KEY, JSON.stringify({ ...challanStores(), [t.id]: store }));
+const challanSummary = (c: MockChallan) => ({ id: c.id, branchId: c.branchId, branchName: c.branchName, docNo: c.docNo, docDate: c.docDate, orderId: c.orderId, orderNo: c.orderNo, customerId: c.customerId, customerName: c.customerName, status: c.status, parcels: c.parcels, lineCount: c.lines.length, transporterName: c.transporterName, vehicleNo: c.vehicleNo, lrNo: c.lrNo, dispatchedAt: c.dispatchedAt, deliveredAt: c.deliveredAt, version: c.version });
+const challanDetail = (c: MockChallan) => ({ ...challanSummary(c), customer: { id: c.customerId, name: c.customerName }, fyId: "00000000-0000-4000-8000-0000000000f1", notes: c.notes, transporterId: c.transporterId, lrDate: c.lrDate, packedAt: c.packedAt, receivedBy: c.receivedBy, cancelledAt: c.cancelledAt, cancelReason: c.cancelReason, lines: c.lines });
+const challanReply = (c: MockChallan, status = 200) => HttpResponse.json(challanDetail(c), { status, headers: { ETag: `"${c.version}"` } });
+/** What is left of each line of an order: ordered minus what live (not cancelled) challans took. */
+const challanLeft = (orders: MockSalesOrder[], challans: MockChallan[], orderId: string) => {
+  const o = orders.find((x) => x.id === orderId);
+  if (!o) return null;
+  const live = challans.filter((c) => c.orderId === orderId && c.status !== "CANCELLED");
+  return {
+    order: o,
+    lines: o.lines.map((l) => {
+      const taken = live.flatMap((c) => c.lines).filter((x) => x.orderLineId === `${o.id}-${l.lineNo}`);
+      const packed = taken.reduce((sum, x) => sum.plus(x.qty), d(0));
+      const packedFree = taken.reduce((sum, x) => sum.plus(x.freeQty), d(0));
+      return { orderLineId: `${o.id}-${l.lineNo}`, lineNo: l.lineNo, itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, ordered: l.qty, orderedFree: l.freeQty, packed: fixed(packed, 3), packedFree: fixed(packedFree, 3), left: fixed(d(l.qty).minus(packed), 3), leftFree: fixed(d(l.freeQty).minus(packedFree), 3) };
+    }),
+  };
+};
+
+// ---- dispatch checking (WHS-19): one check per packed mock challan, per tenant in sessionStorage. E2E only: the scanned
+// code matches the first word of a medicine's name (or its item code); batch "BAD" is a batch the branch doesn't hold.
+type MockScan = { id: string; itemId: string; itemName: string; itemCode?: string; batchNo: string; qty: string; scannedBy: string; scannedByName: string; scannedAt: string };
+type MockCheck = { id: string; challanId: string; status: "OPEN" | "COMPLETED"; startedAt: string; completedAt?: string; version: number; scans: MockScan[] };
+const CHECK_KEY = "meno.mock-dispatch-checks.v1";
+const checkStores = (): Record<string, MockCheck[]> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(CHECK_KEY) ?? "{}") as Record<string, MockCheck[]>;
+  } catch {
+    return {};
+  }
+};
+const checkList = (t: MockTenant) => checkStores()[t.id] ?? [];
+const saveChecks = (t: MockTenant, list: MockCheck[]) => sessionStorage.setItem(CHECK_KEY, JSON.stringify({ ...checkStores(), [t.id]: list }));
+const num = (v: string) => Number.parseFloat(v);
+const q3 = (n: number) => n.toFixed(3);
+const checkDetail = (c: MockCheck, ch: MockChallan) => {
+  const rows: { itemId: string; itemCode?: string; itemName: string; expected: number; scanned: number; outcome: string }[] = ch.lines.map((l) => {
+    const expected = num(l.qty) + num(l.freeQty);
+    const scanned = c.scans.filter((s) => s.itemId === l.itemId).reduce((a, s) => a + num(s.qty), 0);
+    return { itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, expected, scanned, outcome: scanned === expected ? "MATCH" : scanned < expected ? "SHORT" : "OVER" };
+  });
+  for (const s of c.scans) if (!ch.lines.some((l) => l.itemId === s.itemId) && !rows.some((r) => r.itemId === s.itemId)) rows.push({ itemId: s.itemId, itemCode: s.itemCode, itemName: s.itemName, expected: 0, scanned: c.scans.filter((x) => x.itemId === s.itemId).reduce((a, x) => a + num(x.qty), 0), outcome: "UNEXPECTED" });
+  return {
+    id: c.id, challanId: c.challanId, challanNo: ch.docNo, challanStatus: ch.status, customerName: ch.customerName, status: c.status, startedAt: c.startedAt, completedAt: c.completedAt, version: c.version,
+    allMatch: rows.length > 0 && rows.every((r) => r.outcome === "MATCH"),
+    checkers: [...new Set(c.scans.map((s) => s.scannedByName))],
+    rows: rows.map((r) => ({ ...r, expected: q3(r.expected), scanned: q3(r.scanned) })),
+    scans: c.scans.map((s) => ({ ...s, qty: q3(num(s.qty)) })),
+  };
+};
+const checkReply = (c: MockCheck, ch: MockChallan, status = 200) => HttpResponse.json(checkDetail(c, ch), { status, headers: { ETag: `"${c.version}"` } });
+const dispatchCheckHandlers = [
+  http.get(
+    `${API}/dispatch-checks/by-challan/:challanId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.view")) return denied();
+      const c = checkList(tenant).find((x) => x.challanId === params.challanId);
+      const ch = challanStore(tenant).challans.find((x) => x.id === params.challanId);
+      if (c && ch) return checkReply(c, ch);
+      return problem(404, "SALES_DISPATCH_CHECK_NOT_FOUND", "Nobody has started checking this challan.");
+    }),
+  ),
+  http.post(
+    `${API}/dispatch-checks/by-challan/:challanId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.manage")) return denied();
+      const ch = challanStore(tenant).challans.find((x) => x.id === params.challanId);
+      if (!ch) return problem(404, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist.");
+      const list = checkList(tenant);
+      const c = list.find((x) => x.challanId === ch.id) ?? { id: `chk-${ch.id}`, challanId: ch.id, status: "OPEN" as const, startedAt: new Date().toISOString(), version: 0, scans: [] };
+      if (!list.includes(c)) saveChecks(tenant, [...list, c]);
+      return checkReply(c, ch, 201);
+    }),
+  ),
+  http.post(
+    `${API}/dispatch-checks/:id/scans`,
+    withAuth(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.manage")) return denied();
+      const list = checkList(tenant);
+      const c = list.find((x) => x.id === params.id);
+      const ch = c && challanStore(tenant).challans.find((x) => x.id === c.challanId);
+      if (!c || !ch) return problem(404, "SALES_DISPATCH_CHECK_NOT_FOUND", "This dispatch check doesn't exist.");
+      if (c.status !== "OPEN") return problem(409, "SALES_DISPATCH_CHECK_CLOSED", "This check is already completed.");
+      const body = (await request.json()) as { code: string; batchNo: string; qty?: string };
+      const wanted = body.code.trim().toLowerCase();
+      const line = ch.lines.find((l) => (l.itemCode ?? "").toLowerCase() === wanted || (l.itemName.split(" ")[0] ?? "").toLowerCase() === wanted);
+      if (!line) return problem(404, "SALES_DISPATCH_CHECK_ITEM_NOT_FOUND", "No medicine has this barcode or code.");
+      if (body.batchNo.toUpperCase() === "BAD") return problem(422, "SALES_DISPATCH_CHECK_BATCH_UNKNOWN", `${line.itemName} has no batch ${body.batchNo} at this branch. Check the batch number on the strip.`);
+      const scan: MockScan = { id: `scan-${c.scans.length + 1}-${Date.now()}`, itemId: line.itemId, itemName: line.itemName, itemCode: line.itemCode, batchNo: body.batchNo, qty: body.qty || "1", scannedBy: user.id, scannedByName: user.fullName ?? "Owner", scannedAt: new Date().toISOString() };
+      const next = { ...c, scans: [...c.scans, scan], version: c.version + 1 };
+      saveChecks(tenant, list.map((x) => (x.id === c.id ? next : x)));
+      const detail = checkDetail(next, ch);
+      const row = detail.rows.find((r) => r.itemId === line.itemId);
+      const outcome = row?.outcome ?? "MATCH";
+      return HttpResponse.json({ check: detail, scan: detail.scans.at(-1), outcome, message: outcome === "MATCH" ? `${line.itemName} matches the challan (${row?.scanned}).` : `${line.itemName}: ${row?.scanned} of ${row?.expected} scanned so far.` });
+    }),
+  ),
+  http.delete(
+    `${API}/dispatch-checks/:id/scans/:scanId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.manage")) return denied();
+      const list = checkList(tenant);
+      const c = list.find((x) => x.id === params.id);
+      const ch = c && challanStore(tenant).challans.find((x) => x.id === c.challanId);
+      if (!c || !ch) return problem(404, "SALES_DISPATCH_CHECK_NOT_FOUND", "This dispatch check doesn't exist.");
+      const next = { ...c, scans: c.scans.filter((s) => s.id !== params.scanId), version: c.version + 1 };
+      saveChecks(tenant, list.map((x) => (x.id === c.id ? next : x)));
+      return checkReply(next, ch);
+    }),
+  ),
+  http.post(
+    `${API}/dispatch-checks/:id/complete`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.dispatch-check.manage")) return denied();
+      const list = checkList(tenant);
+      const c = list.find((x) => x.id === params.id);
+      const ch = c && challanStore(tenant).challans.find((x) => x.id === c.challanId);
+      if (!c || !ch) return problem(404, "SALES_DISPATCH_CHECK_NOT_FOUND", "This dispatch check doesn't exist.");
+      if (!checkDetail(c, ch).allMatch) return problem(422, "SALES_DISPATCH_CHECK_MISMATCH", "Some medicines don't match the challan. Fix the shortages and extras before completing.");
+      const next = { ...c, status: "COMPLETED" as const, completedAt: new Date().toISOString(), version: c.version + 1 };
+      saveChecks(tenant, list.map((x) => (x.id === c.id ? next : x)));
+      return checkReply(next, ch);
+    }),
+  ),
+];
+
+// ---- GRN check-in (WHS-19, inward half): one check per mock goods received note, per tenant in sessionStorage. E2E only:
+// the scanned code matches the first word of a medicine's name (or its item code); racks "A-1" and "B-2" are active, any
+// other rack code is refused. Pieces to shelve per medicine + batch = received + free - damaged.
+type MockGrnScan = { id: string; itemId: string; itemName: string; itemCode?: string; batchNo: string; qty: string; rackId: string; rackCode: string; scannedBy: string; scannedByName: string; scannedAt: string };
+type MockGrnCheck = { id: string; receiptId: string; status: "OPEN" | "COMPLETED"; startedAt: string; completedAt?: string; version: number; scans: MockGrnScan[] };
+const GRN_CHECK_KEY = "meno.mock-grn-checks.v1";
+const GRN_CHECK_RACKS = [{ id: "rack-a1", code: "A-1", name: "Rack A-1" }, { id: "rack-b2", code: "B-2", name: "Rack B-2" }];
+const grnCheckStores = (): Record<string, MockGrnCheck[]> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(GRN_CHECK_KEY) ?? "{}") as Record<string, MockGrnCheck[]>;
+  } catch {
+    return {};
+  }
+};
+const grnCheckList = (t: MockTenant) => grnCheckStores()[t.id] ?? [];
+const saveGrnChecks = (t: MockTenant, list: MockGrnCheck[]) => sessionStorage.setItem(GRN_CHECK_KEY, JSON.stringify({ ...grnCheckStores(), [t.id]: list }));
+const grnCheckDetail = (c: MockGrnCheck, n: MockGrn) => {
+  const keyOf = (itemId: string, batch: string) => `${itemId}|${batch.trim().toUpperCase()}`;
+  const rows: { itemId: string; itemCode?: string; itemName: string; batchNo: string; expected: bigint; scanned: bigint; outcome: string; racks: string[] }[] = [];
+  const scannedOf = (k: string) => c.scans.filter((s) => keyOf(s.itemId, s.batchNo) === k);
+  for (const l of n.lines) {
+    const toShelve = grnMilli(l.receivedQty) + grnMilli(l.freeQty) - grnMilli(l.damagedQty);
+    const k = keyOf(l.itemId, l.batchNo);
+    const mine = scannedOf(k);
+    if (toShelve <= 0n && mine.length === 0) continue;
+    const scanned = mine.reduce((a, s) => a + grnMilli(s.qty), 0n);
+    rows.push({ itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, batchNo: l.batchNo, expected: toShelve < 0n ? 0n : toShelve, scanned, outcome: scanned === toShelve ? "MATCH" : scanned < toShelve ? "SHORT" : "OVER", racks: [...new Set(mine.map((s) => s.rackCode))] });
+  }
+  for (const s of c.scans) {
+    const k = keyOf(s.itemId, s.batchNo);
+    if (rows.some((r) => keyOf(r.itemId, r.batchNo) === k)) continue;
+    const mine = scannedOf(k);
+    rows.push({ itemId: s.itemId, itemCode: s.itemCode, itemName: s.itemName, batchNo: s.batchNo, expected: 0n, scanned: mine.reduce((a, x) => a + grnMilli(x.qty), 0n), outcome: "UNEXPECTED", racks: [...new Set(mine.map((x) => x.rackCode))] });
+  }
+  return {
+    id: c.id, receiptId: c.receiptId, receiptNo: n.docNo, receiptStatus: n.status, supplierName: n.supplierName, status: c.status, startedAt: c.startedAt, completedAt: c.completedAt, version: c.version,
+    allMatch: rows.length > 0 && rows.every((r) => r.outcome === "MATCH"),
+    checkers: [...new Set(c.scans.map((s) => s.scannedByName))],
+    rows: rows.map((r) => ({ ...r, expected: grnQty(r.expected), scanned: grnQty(r.scanned) })),
+    scans: c.scans.map((s) => ({ ...s, qty: grnQty(grnMilli(s.qty)) })),
+    racks: c.status === "OPEN" ? GRN_CHECK_RACKS : [],
+  };
+};
+const grnCheckReply = (c: MockGrnCheck, n: MockGrn, status = 200) => HttpResponse.json(grnCheckDetail(c, n), { status, headers: { ETag: `"${c.version}"` } });
+const grnCheckOf = (t: MockTenant, id: string) => {
+  const c = grnCheckList(t).find((x) => x.id === id);
+  const n = c && grnStore(t).notes.find((x) => x.id === c.receiptId);
+  return c && n ? { c, n } : null;
+};
+// ---------------------------------------------------------------- stock and sales statement (inventory /api/v1/stock-statements, WHS-17)
+// Local dev only: the figures are made up from each synthetic medicine's position in the list (the same for every month),
+// but the sums hold: closing = opening + purchase - purchase return - sales - free + sales return + other.
+const stmtRows = () =>
+  mockItems().map((item, i) => {
+    const opening = 40 + ((i * 7) % 60);
+    const purchase = i % 3 === 0 ? 0 : 30 + ((i * 5) % 40);
+    const purchaseReturn = i % 5 === 0 ? 2 + (i % 4) : 0;
+    const free = i % 4 === 0 ? 2 : 0;
+    const sales = 10 + ((i * 3) % 25);
+    const salesReturn = i % 6 === 0 ? 1 : 0;
+    const other = i % 7 === 0 ? -1 : 0;
+    const closing = opening + purchase - purchaseReturn - sales - free + salesReturn + other;
+    return { item, opening, purchase, purchaseReturn, sales, salesReturn, free, other, closing };
+  });
+const stmtQty = (n: number) => `${n < 0 ? "-" : ""}${Math.abs(n)}.0000`;
+const stmtHandlers = [
+  http.get(
+    `${API}/stock-statements`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.statement.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const currentMonth = stockDay(0).slice(0, 7);
+      const month = p.get("month") ?? currentMonth;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > currentMonth) return invalid("INVENTORY_STATEMENT_MONTH_INVALID", "Pick this month or an earlier one: a statement can't cover the future.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const maker = p.get("manufacturerId");
+      if (maker && !mockCompanies.some((c) => c.id === maker)) return problem(404, "INVENTORY_STATEMENT_COMPANY_NOT_FOUND", "This company doesn't exist.");
+      const rows = stmtRows()
+        .filter((r) => (!maker || r.item.manufacturerId === maker) && (!q || `${r.item.name} ${r.item.code ?? ""}`.toLowerCase().includes(q)))
+        .sort((a, b) => a.item.manufacturerName.localeCompare(b.item.manufacturerName) || a.item.name.localeCompare(b.item.name));
+      const view = (r: (typeof rows)[number]) => ({ itemId: r.item.id, itemCode: r.item.code, itemName: r.item.name, manufacturerId: r.item.manufacturerId, manufacturerName: r.item.manufacturerName, opening: stmtQty(r.opening), purchase: stmtQty(r.purchase), purchaseReturn: stmtQty(r.purchaseReturn), sales: stmtQty(r.sales), salesReturn: stmtQty(r.salesReturn), free: stmtQty(r.free), other: stmtQty(r.other), closing: stmtQty(r.closing) });
+      if (wantsCsv(request)) {
+        const lines = ["Company,Medicine code,Medicine,Opening,Purchase,Purchase return,Sales,Sales return,Free,Other movements,Closing", ...rows.map((r) => { const v = view(r); return [v.manufacturerName, v.itemCode ?? "", v.itemName, v.opening, v.purchase, v.purchaseReturn, v.sales, v.salesReturn, v.free, v.other, v.closing].join(","); })];
+        return new HttpResponse("\uFEFF" + lines.join("\r\n") + "\r\n", { headers: { "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="stock-sales-statement-${month}-20261223.csv"` } });
+      }
+      const sum = (pick: (r: (typeof rows)[number]) => number) => stmtQty(rows.reduce((a, r) => a + pick(r), 0));
+      const page = Number(p.get("page") ?? 0);
+      const size = Number(p.get("size") ?? 50);
+      const [y, m] = month.split("-").map(Number) as [number, number];
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      return HttpResponse.json({
+        month, from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}`, inProgress: month === currentMonth,
+        items: rows.slice(page * size, page * size + size).map(view),
+        totals: { itemCount: rows.length, opening: sum((r) => r.opening), purchase: sum((r) => r.purchase), purchaseReturn: sum((r) => r.purchaseReturn), sales: sum((r) => r.sales), salesReturn: sum((r) => r.salesReturn), free: sum((r) => r.free), other: sum((r) => r.other), closing: sum((r) => r.closing) },
+        page, size, totalItems: rows.length, totalPages: Math.ceil(rows.length / size),
+      });
+    }),
+  ),
+  http.post(
+    `${API}/stock-statements/email`,
+    withAuth(async ({ user, request }) => {
+      const mine = permissionsOf(user);
+      if (!mine.includes("inventory.statement.send") || !mine.includes("inventory.statement.view")) return denied();
+      const b = (await request.json()) as { month?: string; manufacturerId?: string };
+      const company = mockCompanies.find((c) => c.id === b.manufacturerId);
+      if (!company) return problem(404, "INVENTORY_STATEMENT_COMPANY_NOT_FOUND", "This company doesn't exist.");
+      if (!company.email) return problem(422, "INVENTORY_STATEMENT_NO_EMAIL", `${company.name} has no email address. Add it on the company's page first.`);
+      const month = b.month ?? stockDay(0).slice(0, 7);
+      return HttpResponse.json({ month, companyName: company.name, items: stmtRows().filter((r) => r.item.manufacturerId === company.id).length });
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- collection tagging (payment /api/v1/collection-sheets, WHS-21)
+// Local dev only: sheets live in sessionStorage per tenant, amounts in whole paise. Every customer has three synthetic open bills.
+type MockColLine = { id: string; lineNo: number; customerId: string; customerName: string; invoiceId: string; invoiceNo: string; invoiceDate: string; dueDate: string; assigned: number };
+type MockColEntry = { id: string; lineId: string; amount: number; collectedOn: string; reference?: string; note?: string; recordedByName: string };
+type MockColSheet = { id: string; docNo: string; sheetDate: string; salesmanId: string; notes?: string; status: "OPEN" | "CLOSED" | "CANCELLED"; closedAt?: string; cancelledAt?: string; cancelReason?: string; version: number; lines: MockColLine[]; entries: MockColEntry[]; key?: string; fingerprint?: string };
+const COL_KEY = "meno.mock-collection-sheets.v1";
+const COL_SALESMEN = [{ id: "00000000-0000-4000-8000-0000000c0a01", code: "RAVI", name: "Ravi Kumar" }, { id: "00000000-0000-4000-8000-0000000c0a02", code: "MEENA", name: "Meena Devi" }];
+const COL_BILLS = [50000, 30000, 10000];
+const COL_TODAY = () => new Date().toISOString().slice(0, 10);
+const colStores = (): Record<string, MockColSheet[]> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(COL_KEY) ?? "{}") as Record<string, MockColSheet[]>;
+  } catch {
+    return {};
+  }
+};
+const colList = (t: MockTenant) => colStores()[t.id] ?? [];
+const saveCol = (t: MockTenant, list: MockColSheet[]) => sessionStorage.setItem(COL_KEY, JSON.stringify({ ...colStores(), [t.id]: list }));
+const colMoney = (n: number) => `${Math.floor(n / 100)}.${String(n % 100).padStart(2, "0")}`;
+const colToPaise = (v: string) => { const [w = "0", f = ""] = v.split("."); return Number(w) * 100 + Number((f + "00").slice(0, 2)); };
+const colOpenBills = (customerId: string, name: string) => COL_BILLS.map((open, i) => ({ invoiceId: `${customerId.slice(0, 31)}${i + 1}`, customerId, customerName: name, docNo: `INV/${customerId.slice(-4).toUpperCase()}/${i + 1}`, docDate: "2026-12-01", dueDate: "2026-12-31", open }));
+const colView = (s: MockColSheet) => {
+  const collectedOf = (lineId: string) => s.entries.filter((e) => e.lineId === lineId).reduce((a, e) => a + e.amount, 0);
+  const assigned = s.lines.reduce((a, l) => a + l.assigned, 0);
+  const collected = s.entries.reduce((a, e) => a + e.amount, 0);
+  const sm = COL_SALESMEN.find((x) => x.id === s.salesmanId);
+  return {
+    id: s.id, branchId: "00000000-0000-4000-8000-0000000c0b01", branchName: "Main shop", docNo: s.docNo, sheetDate: s.sheetDate, salesmanId: s.salesmanId, salesmanName: sm?.name ?? "",
+    notes: s.notes, status: s.status, closedAt: s.closedAt, cancelledAt: s.cancelledAt, cancelReason: s.cancelReason, assigned: colMoney(assigned), collected: colMoney(collected), remaining: colMoney(assigned - collected), version: s.version, lineCount: s.lines.length,
+    lines: s.lines.map((l) => ({ id: l.id, lineNo: l.lineNo, customerId: l.customerId, customerName: l.customerName, invoiceId: l.invoiceId, invoiceNo: l.invoiceNo, invoiceDate: l.invoiceDate, dueDate: l.dueDate, assigned: colMoney(l.assigned), collected: colMoney(collectedOf(l.id)), remaining: colMoney(l.assigned - collectedOf(l.id)) })),
+    entries: s.entries.map((e) => { const l = s.lines.find((x) => x.id === e.lineId); return { id: e.id, lineId: e.lineId, invoiceNo: l?.invoiceNo ?? "", customerName: l?.customerName ?? "", amount: colMoney(e.amount), collectedOn: e.collectedOn, reference: e.reference, note: e.note, recordedByName: e.recordedByName }; }),
+  };
+};
+const colReply = (s: MockColSheet, status = 200) => HttpResponse.json(colView(s), { status, headers: { ETag: `"${s.version}"` } });
+const colGate = (user: MockUser, manage: boolean) => (permissionsOf(user).includes(manage ? "payment.collection.manage" : "payment.collection.view") ? null : denied());
+/** The open sheet a bill is on, if any (a bill is on one open sheet at a time). */
+const colSheetOfBill = (t: MockTenant, invoiceId: string) => colList(t).find((s) => s.status === "OPEN" && s.lines.some((l) => l.invoiceId === invoiceId));
+const collectionHandlers = [
+  http.get(`${API}/collection-sheets/options`, withAuth(({ user }) => colGate(user, false) ?? HttpResponse.json({ branches: [{ id: "00000000-0000-4000-8000-0000000c0b01", name: "Main shop", headOffice: true }], salesmen: COL_SALESMEN, statuses: ["OPEN", "CLOSED", "CANCELLED"], maxLines: 50, notesMaxLength: 300, referenceMaxLength: 40, entryNoteMaxLength: 200, reasonMaxLength: 200, today: COL_TODAY() }))),
+  http.get(`${API}/collection-sheets/open-invoices`, withAuth(({ user, tenant, request }) => {
+    const denial = colGate(user, false);
+    if (denial) return denial;
+    const customer = customersFor(user).find((c) => c.id === new URL(request.url).searchParams.get("customerId"));
+    if (!customer) return problem(404, "PAYMENT_COLLECTION_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+    return HttpResponse.json({ customerId: customer.id, customerName: customer.name, items: colOpenBills(customer.id, customer.name).map((b) => ({ invoiceId: b.invoiceId, docNo: b.docNo, docDate: b.docDate, dueDate: b.dueDate, open: colMoney(b.open), onSheet: colSheetOfBill(tenant, b.invoiceId)?.docNo })) });
+  })),
+  http.get(`${API}/collection-sheets/report`, withAuth(({ user, tenant, request }) => {
+    const denial = colGate(user, false);
+    if (denial) return denial;
+    const p = new URL(request.url).searchParams;
+    const from = p.get("from") ?? `${COL_TODAY().slice(0, 8)}01`;
+    const to = p.get("to") ?? COL_TODAY();
+    if (from > to) return invalid("PAYMENT_COLLECTION_DATE_RANGE_INVALID", "The start date can't be after the end date.");
+    const rows = COL_SALESMEN.filter((m) => !p.get("salesmanId") || m.id === p.get("salesmanId")).map((m) => {
+      const mine = colList(tenant).filter((s) => s.salesmanId === m.id && s.status !== "CANCELLED" && s.sheetDate >= from && s.sheetDate <= to);
+      const assigned = mine.reduce((a, s) => a + s.lines.reduce((x, l) => x + l.assigned, 0), 0);
+      const collected = mine.reduce((a, s) => a + s.entries.reduce((x, e) => x + e.amount, 0), 0);
+      return { salesmanId: m.id, salesmanName: m.name, sheets: mine.length, bills: mine.reduce((a, s) => a + s.lines.length, 0), assigned, collected, remaining: assigned - collected, percent: assigned > 0 ? Math.floor((collected * 100) / assigned) : 0 };
+    }).filter((r) => r.sheets > 0);
+    const assigned = rows.reduce((a, r) => a + r.assigned, 0);
+    const collected = rows.reduce((a, r) => a + r.collected, 0);
+    return HttpResponse.json({ from, to, rows: rows.map((r) => ({ ...r, assigned: colMoney(r.assigned), collected: colMoney(r.collected), remaining: colMoney(r.remaining) })), assigned: colMoney(assigned), collected: colMoney(collected), remaining: colMoney(assigned - collected), percent: assigned > 0 ? Math.floor((collected * 100) / assigned) : 0 });
+  })),
+  http.get(`${API}/collection-sheets`, withAuth(({ user, tenant, request }) => {
+    const denial = colGate(user, false);
+    if (denial) return denial;
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("PAYMENT_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const status = p.get("status")?.toUpperCase();
+    if (status && !["OPEN", "CLOSED", "CANCELLED"].includes(status)) return invalid("PAYMENT_COLLECTION_STATUS_INVALID", "Choose open, closed or cancelled.");
+    const all = colList(tenant).map(colView).filter((s) => (!status || s.status === status) && (!p.get("salesmanId") || s.salesmanId === p.get("salesmanId")) && (!p.get("from") || s.sheetDate >= p.get("from")!) && (!p.get("to") || s.sheetDate <= p.get("to")!) && (!q || `${s.docNo} ${s.salesmanName}`.toLowerCase().includes(q))).reverse();
+    return HttpResponse.json(pageOf(all.map(({ lines: _l, entries: _e, ...row }) => row), p));
+  })),
+  http.get(`${API}/collection-sheets/:id`, withAuth(({ user, tenant, params }) => {
+    const denial = colGate(user, false);
+    if (denial) return denial;
+    const s = colList(tenant).find((x) => x.id === params.id);
+    return s ? colReply(s) : problem(404, "PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist.");
+  })),
+  http.post(`${API}/collection-sheets`, withAuth(async ({ user, tenant, request }) => {
+    const denial = colGate(user, true);
+    if (denial) return denial;
+    const body = (await request.json()) as { salesmanId?: string; notes?: string; invoices?: { customerId: string; invoiceId: string }[] };
+    const key = request.headers.get("Idempotency-Key") ?? undefined;
+    const fingerprint = JSON.stringify(body);
+    const prior = key ? colList(tenant).find((s) => s.key === key) : undefined;
+    if (prior) return prior.fingerprint === fingerprint ? colReply(prior, 200) : problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This request key was already used for a different request.");
+    if (!COL_SALESMEN.some((m) => m.id === body.salesmanId)) return problem(404, "PAYMENT_COLLECTION_SALESMAN_NOT_FOUND", "This salesman doesn't exist.");
+    if ((body.notes ?? "").length > 300) return invalid("PAYMENT_COLLECTION_NOTES_INVALID", "Use at most 300 characters for the notes.");
+    if (!body.invoices?.length) return invalid("PAYMENT_COLLECTION_BILLS_REQUIRED", "Tag at least one bill.");
+    const lines: MockColLine[] = [];
+    for (const [i, ref] of body.invoices.entries()) {
+      const customer = customersFor(user).find((c) => c.id === ref.customerId);
+      if (!customer) return problem(404, "PAYMENT_COLLECTION_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const bill = colOpenBills(customer.id, customer.name).find((b) => b.invoiceId === ref.invoiceId);
+      if (!bill) return problem(422, "PAYMENT_COLLECTION_BILL_NOT_OPEN", "A bill you tagged has nothing left to collect.");
+      if (colSheetOfBill(tenant, bill.invoiceId)) return problem(422, "PAYMENT_COLLECTION_BILL_TAKEN", `${bill.docNo} is already on an open collection sheet.`);
+      lines.push({ id: `col-line-${Date.now()}-${i}`, lineNo: i + 1, customerId: customer.id, customerName: customer.name, invoiceId: bill.invoiceId, invoiceNo: bill.docNo, invoiceDate: bill.docDate, dueDate: bill.dueDate, assigned: bill.open });
+    }
+    const list = colList(tenant);
+    const sheet: MockColSheet = { id: `col-${Date.now()}-${list.length}`, docNo: `COL/26-27/${String(list.length + 1).padStart(6, "0")}`, sheetDate: COL_TODAY(), salesmanId: body.salesmanId!, notes: body.notes?.trim() || undefined, status: "OPEN", version: 0, lines, entries: [], key, fingerprint };
+    saveCol(tenant, [...list, sheet]);
+    return colReply(sheet, 201);
+  })),
+  ...(["bills", "entries", "close", "cancel"] as const).map((action) =>
+    http.post(`${API}/collection-sheets/:id/${action}`, withAuth(async ({ user, tenant, params, request }) => {
+      const denial = colGate(user, true);
+      if (denial) return denial;
+      const s = colList(tenant).find((x) => x.id === params.id);
+      if (!s) return problem(404, "PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist.");
+      const ifMatch = request.headers.get("If-Match");
+      if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the sheet and try again.");
+      if (Number(ifMatch.replace(/\D/g, "")) !== s.version) return problem(409, "COMMON_VERSION_CONFLICT", "Somebody changed this sheet. Reload it and try again.");
+      if (s.status !== "OPEN") return problem(409, "PAYMENT_COLLECTION_NOT_OPEN", "This sheet is no longer open.");
+      const body = action === "close" ? {} : ((await request.json()) as Record<string, unknown>);
+      const next: MockColSheet = { ...s, version: s.version + 1 };
+      if (action === "close") {
+        next.status = "CLOSED";
+        next.closedAt = new Date().toISOString();
+      } else if (action === "cancel") {
+        const reason = String(body.reason ?? "").trim();
+        if (!reason || reason.length > 200) return invalid("PAYMENT_COLLECTION_REASON_INVALID", "Give a reason of up to 200 characters.");
+        if (s.entries.length > 0) return problem(409, "PAYMENT_COLLECTION_HAS_ENTRIES", "Collections are noted on this sheet, so it can't be cancelled. Close it instead.");
+        next.status = "CANCELLED";
+        next.cancelledAt = new Date().toISOString();
+        next.cancelReason = reason;
+      } else if (action === "entries") {
+        const line = s.lines.find((l) => l.id === body.lineId);
+        if (!line) return problem(404, "PAYMENT_COLLECTION_LINE_NOT_FOUND", "This bill isn't on the sheet.");
+        const amount = /^[0-9]{1,14}(\.[0-9]{1,4})?$/.test(String(body.amount ?? "")) ? colToPaise(String(body.amount)) : 0;
+        if (amount <= 0) return invalid("PAYMENT_COLLECTION_AMOUNT_INVALID", "Enter an amount above 0, with up to 4 decimals.");
+        const on = String(body.collectedOn ?? "");
+        if (on < s.sheetDate || on > COL_TODAY()) return problem(422, "PAYMENT_COLLECTION_DATE_INVALID", "The date must be between the sheet date and today.");
+        const left = line.assigned - s.entries.filter((e) => e.lineId === line.id).reduce((a, e) => a + e.amount, 0);
+        if (amount > left) return problem(422, "PAYMENT_COLLECTION_AMOUNT_EXCEEDS", `At most ${colMoney(left)} is left on this bill.`);
+        next.entries = [...s.entries, { id: `col-entry-${Date.now()}`, lineId: line.id, amount, collectedOn: on, reference: String(body.reference ?? "").trim() || undefined, note: String(body.note ?? "").trim() || undefined, recordedByName: user.fullName ?? "Owner" }];
+      } else {
+        const refs = (body.invoices ?? []) as { customerId: string; invoiceId: string }[];
+        const added: MockColLine[] = [];
+        for (const ref of refs) {
+          const customer = customersFor(user).find((c) => c.id === ref.customerId);
+          const bill = customer && colOpenBills(customer.id, customer.name).find((b) => b.invoiceId === ref.invoiceId);
+          if (!customer || !bill) return problem(422, "PAYMENT_COLLECTION_BILL_NOT_OPEN", "A bill you tagged has nothing left to collect.");
+          if (s.lines.some((l) => l.invoiceId === bill.invoiceId) || added.some((l) => l.invoiceId === bill.invoiceId)) return problem(422, "PAYMENT_COLLECTION_DUPLICATE_BILL", "A bill is tagged twice.");
+          if (colSheetOfBill(tenant, bill.invoiceId)) return problem(422, "PAYMENT_COLLECTION_BILL_TAKEN", `${bill.docNo} is already on an open collection sheet.`);
+          added.push({ id: `col-line-${Date.now()}-${added.length}`, lineNo: s.lines.length + added.length + 1, customerId: customer.id, customerName: customer.name, invoiceId: bill.invoiceId, invoiceNo: bill.docNo, invoiceDate: bill.docDate, dueDate: bill.dueDate, assigned: bill.open });
+        }
+        next.lines = [...s.lines, ...added];
+      }
+      saveCol(tenant, colList(tenant).map((x) => (x.id === s.id ? next : x)));
+      return colReply(next);
+    })),
+  ),
+  http.delete(`${API}/collection-sheets/:id/bills/:lineId`, withAuth(({ user, tenant, params, request }) => {
+    const denial = colGate(user, true);
+    if (denial) return denial;
+    const s = colList(tenant).find((x) => x.id === params.id);
+    if (!s) return problem(404, "PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist.");
+    if (Number((request.headers.get("If-Match") ?? "").replace(/\D/g, "")) !== s.version) return problem(409, "COMMON_VERSION_CONFLICT", "Somebody changed this sheet. Reload it and try again.");
+    if (s.status !== "OPEN") return problem(409, "PAYMENT_COLLECTION_NOT_OPEN", "This sheet is no longer open.");
+    if (!s.lines.some((l) => l.id === params.lineId)) return problem(404, "PAYMENT_COLLECTION_LINE_NOT_FOUND", "This bill isn't on the sheet.");
+    if (s.entries.some((e) => e.lineId === params.lineId)) return problem(409, "PAYMENT_COLLECTION_LINE_HAS_ENTRIES", "Collections are noted against this bill. Remove them first.");
+    if (s.lines.length === 1) return problem(422, "PAYMENT_COLLECTION_LAST_LINE", "A sheet needs at least one bill. Cancel the sheet instead.");
+    const next = { ...s, version: s.version + 1, lines: s.lines.filter((l) => l.id !== params.lineId).map((l, i) => ({ ...l, lineNo: i + 1 })) };
+    saveCol(tenant, colList(tenant).map((x) => (x.id === s.id ? next : x)));
+    return colReply(next);
+  })),
+  http.delete(`${API}/collection-sheets/:id/entries/:entryId`, withAuth(({ user, tenant, params, request }) => {
+    const denial = colGate(user, true);
+    if (denial) return denial;
+    const s = colList(tenant).find((x) => x.id === params.id);
+    if (!s) return problem(404, "PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist.");
+    if (Number((request.headers.get("If-Match") ?? "").replace(/\D/g, "")) !== s.version) return problem(409, "COMMON_VERSION_CONFLICT", "Somebody changed this sheet. Reload it and try again.");
+    if (s.status !== "OPEN") return problem(409, "PAYMENT_COLLECTION_NOT_OPEN", "This sheet is no longer open.");
+    if (!s.entries.some((e) => e.id === params.entryId)) return problem(404, "PAYMENT_COLLECTION_ENTRY_NOT_FOUND", "This collection isn't on the sheet.");
+    const next = { ...s, version: s.version + 1, entries: s.entries.filter((e) => e.id !== params.entryId) };
+    saveCol(tenant, colList(tenant).map((x) => (x.id === s.id ? next : x)));
+    return colReply(next);
+  })),
+];
+
+const grnCheckHandlers = [
+  http.get(
+    `${API}/grn-checks/by-receipt/:receiptId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.view")) return denied();
+      const c = grnCheckList(tenant).find((x) => x.receiptId === params.receiptId);
+      const n = grnStore(tenant).notes.find((x) => x.id === params.receiptId);
+      if (c && n) return grnCheckReply(c, n);
+      return problem(404, "PURCHASE_GRN_CHECK_NOT_FOUND", "Nobody has started checking this goods received note.");
+    }),
+  ),
+  http.post(
+    `${API}/grn-checks/by-receipt/:receiptId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.manage")) return denied();
+      const n = grnStore(tenant).notes.find((x) => x.id === params.receiptId);
+      if (!n) return problem(404, "PURCHASE_GRN_NOT_FOUND", "This goods received note doesn't exist.");
+      if (n.status !== "DRAFT") return problem(422, "PURCHASE_GRN_CHECK_NOT_OPEN", "Only a goods received note that is not cancelled can be checked.");
+      const list = grnCheckList(tenant);
+      const c = list.find((x) => x.receiptId === n.id) ?? { id: `gchk-${n.id}`, receiptId: n.id, status: "OPEN" as const, startedAt: new Date().toISOString(), version: 0, scans: [] };
+      if (!list.includes(c)) saveGrnChecks(tenant, [...list, c]);
+      return grnCheckReply(c, n, 201);
+    }),
+  ),
+  http.post(
+    `${API}/grn-checks/:id/scans`,
+    withAuth(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.manage")) return denied();
+      const found = grnCheckOf(tenant, String(params.id));
+      if (!found) return problem(404, "PURCHASE_GRN_CHECK_NOT_FOUND", "This GRN check doesn't exist.");
+      const { c, n } = found;
+      if (c.status !== "OPEN") return problem(409, "PURCHASE_GRN_CHECK_CLOSED", "This check is already completed.");
+      const body = (await request.json()) as { code: string; batchNo: string; rackCode: string; qty?: string };
+      const wanted = body.code.trim().toLowerCase();
+      const line = n.lines.find((l) => (l.itemCode ?? "").toLowerCase() === wanted || (l.itemName.split(" ")[0] ?? "").toLowerCase() === wanted);
+      if (!line) return problem(404, "PURCHASE_GRN_CHECK_ITEM_NOT_FOUND", "No medicine has this barcode or code.");
+      const rack = GRN_CHECK_RACKS.find((r) => r.code === body.rackCode.trim().toUpperCase());
+      if (!rack) return problem(422, "PURCHASE_GRN_CHECK_RACK_UNKNOWN", `Rack ${body.rackCode.trim().toUpperCase()} is not an active rack of this branch.`);
+      const scan: MockGrnScan = { id: `gscan-${c.scans.length + 1}-${Date.now()}`, itemId: line.itemId, itemName: line.itemName, itemCode: line.itemCode, batchNo: body.batchNo, qty: body.qty || "1", rackId: rack.id, rackCode: rack.code, scannedBy: user.id, scannedByName: user.fullName ?? "Owner", scannedAt: new Date().toISOString() };
+      const next = { ...c, scans: [...c.scans, scan], version: c.version + 1 };
+      saveGrnChecks(tenant, grnCheckList(tenant).map((x) => (x.id === c.id ? next : x)));
+      const detail = grnCheckDetail(next, n);
+      const row = detail.rows.find((r) => r.itemId === line.itemId && r.batchNo.toUpperCase() === body.batchNo.trim().toUpperCase());
+      const outcome = row?.outcome ?? "UNEXPECTED";
+      const message = outcome === "MATCH" ? `${line.itemName} batch ${body.batchNo} matches the note (${row?.scanned}).` : outcome === "UNEXPECTED" ? `${line.itemName} batch ${body.batchNo} is not on this note. Remove the scan.` : `${line.itemName} batch ${body.batchNo}: ${row?.scanned} of ${row?.expected} scanned so far.`;
+      return HttpResponse.json({ check: detail, scan: detail.scans.at(-1), outcome, message });
+    }),
+  ),
+  http.delete(
+    `${API}/grn-checks/:id/scans/:scanId`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.manage")) return denied();
+      const found = grnCheckOf(tenant, String(params.id));
+      if (!found) return problem(404, "PURCHASE_GRN_CHECK_NOT_FOUND", "This GRN check doesn't exist.");
+      const next = { ...found.c, scans: found.c.scans.filter((s) => s.id !== params.scanId), version: found.c.version + 1 };
+      saveGrnChecks(tenant, grnCheckList(tenant).map((x) => (x.id === next.id ? next : x)));
+      return grnCheckReply(next, found.n);
+    }),
+  ),
+  http.post(
+    `${API}/grn-checks/:id/complete`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("purchase.grn-check.manage")) return denied();
+      const found = grnCheckOf(tenant, String(params.id));
+      if (!found) return problem(404, "PURCHASE_GRN_CHECK_NOT_FOUND", "This GRN check doesn't exist.");
+      if (!grnCheckDetail(found.c, found.n).allMatch) return problem(422, "PURCHASE_GRN_CHECK_MISMATCH", "Some medicines don't match the goods received note. Fix the shortages and extras before completing.");
+      const next = { ...found.c, status: "COMPLETED" as const, completedAt: new Date().toISOString(), version: found.c.version + 1 };
+      saveGrnChecks(tenant, grnCheckList(tenant).map((x) => (x.id === next.id ? next : x)));
+      return grnCheckReply(next, found.n);
+    }),
+  ),
+];
+
+const parcelsReply = (c: MockChallan) => {
+  const room = new Map(c.lines.map((l) => [l.lineNo, d(l.qty).plus(l.freeQty)]));
+  const cases = (c.cases ?? []).map((cs, i) => ({
+    caseNo: i + 1,
+    weightKg: cs.weightKg ? fixed(d(cs.weightKg), 3) : undefined,
+    note: cs.note,
+    lines: cs.lines.map((l) => {
+      room.set(l.lineNo, (room.get(l.lineNo) ?? d(0)).minus(d(l.qty)));
+      const line = c.lines.find((x) => x.lineNo === l.lineNo);
+      return { lineNo: l.lineNo, itemCode: line?.itemCode, itemName: line?.itemName, qty: fixed(d(l.qty), 3) };
+    }),
+  }));
+  const unassigned = c.lines.filter((l) => (room.get(l.lineNo) ?? d(0)).gt(0)).map((l) => ({ lineNo: l.lineNo, itemCode: l.itemCode, itemName: l.itemName, qty: fixed(room.get(l.lineNo) ?? d(0), 3) }));
+  return HttpResponse.json({ challanId: c.id, docNo: c.docNo, docDate: c.docDate, status: c.status, customerName: c.customerName, orderNo: c.orderNo, parcels: c.parcels, version: c.version, cases, unassigned }, { headers: { ETag: `"${c.version}"` } });
+};
+const challanHandlers = [
+  http.get(
+    `${API}/delivery-challans/options`,
+    withAuth(({ user, tenant }) => {
+      if (challanFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.challan.manage")) return denied();
+      return HttpResponse.json({ branches: orderBranches(tenant), maxLines: 200, maxParcels: 999, notesMaxLength: 500, reasonMaxLength: 200, statuses: CHALLAN_STATUSES });
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans/pending/:orderId`,
+    withAuth(({ user, tenant, params }) => {
+      if (challanFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.challan.manage")) return denied();
+      const left = challanLeft(salesOrderStore(tenant).orders, challanStore(tenant).challans, String(params.orderId));
+      if (!left) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      return HttpResponse.json({ orderId: left.order.id, orderNo: left.order.docNo, customerName: left.order.customerName, orderStatus: left.order.status, branchId: left.order.branchId, lines: left.lines });
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans`,
+    withAuth(({ user, tenant, request }) => {
+      if (challanFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.challan.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !CHALLAN_STATUSES.includes(status)) return invalid("SALES_CHALLAN_STATUS_INVALID", "Choose a valid status.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("SALES_CHALLAN_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = challanStore(tenant)
+        .challans.filter((c) => (!status || c.status === status) && (!p.get("orderId") || c.orderId === p.get("orderId")) && (!q || `${c.docNo} ${c.orderNo} ${c.customerName} ${c.lrNo ?? ""}`.toLowerCase().includes(q)) && (!from || c.docDate >= from) && (!to || c.docDate <= to))
+        .sort((a, b) => b.docNo.localeCompare(a.docNo))
+        .map(challanSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans/tracking`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("sales.challan.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const stage = p.get("stage");
+      if (stage && !["OPEN", "PACKED", "DISPATCHED", "DELIVERED"].includes(stage)) return invalid("SALES_TRACK_STAGE_INVALID", "Stage must be PACKED, DISPATCHED, DELIVERED or OPEN.");
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_TRACK_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const live = challanStore(tenant).challans.filter((c) => c.status !== "CANCELLED");
+      const rows = live
+        .filter((c) => (!stage || stage === "OPEN" ? c.status === "PACKED" || c.status === "DISPATCHED" : c.status === stage) && (!q || `${c.docNo} ${c.orderNo} ${c.customerName} ${c.lrNo ?? ""}`.toLowerCase().includes(q)))
+        .map((c) => ({ id: c.id, docNo: c.docNo, docDate: c.docDate, orderNo: c.orderNo, customerName: c.customerName, stage: c.status, parcels: c.parcels, lrNo: c.lrNo, transporterName: c.transporterName, vehicleNo: c.vehicleNo, since: c.deliveredAt ?? c.dispatchedAt ?? new Date().toISOString(), days: 0, late: false }));
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { packed: live.filter((c) => c.status === "PACKED").length, inTransit: live.filter((c) => c.status === "DISPATCHED").length, late: 0, deliveredThisWeek: live.filter((c) => c.status === "DELIVERED").length, lateAfterDays: 3 } });
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans/pod-report`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("sales.challan.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const state = p.get("state");
+      if (state && !["AWAITING", "DELIVERED", "ALL"].includes(state)) return invalid("SALES_POD_STATE_INVALID", "State must be AWAITING, DELIVERED or ALL.");
+      const all = challanStore(tenant).challans.filter((c) => c.status === "DISPATCHED" || c.status === "DELIVERED");
+      const rows = all
+        .filter((c) => !state || state === "ALL" || (state === "AWAITING" ? c.status === "DISPATCHED" : c.status === "DELIVERED"))
+        .map((c) => ({ id: c.id, docNo: c.docNo, docDate: c.docDate, customerName: c.customerName, state: c.status === "DELIVERED" ? "DELIVERED" : "AWAITING", lrNo: c.lrNo, transporterName: c.transporterName, dispatchedAt: c.dispatchedAt, deliveredAt: c.deliveredAt, receivedBy: c.receivedBy, days: 0 }));
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { awaiting: all.filter((c) => c.status === "DISPATCHED").length, delivered: all.filter((c) => c.status === "DELIVERED").length } });
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans/:id/parcels`,
+    withAuth(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("sales.challan.view")) return denied();
+      const c = challanStore(tenant).challans.find((x) => x.id === params.id);
+      return c ? parcelsReply(c) : problem(404, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist.");
+    }),
+  ),
+  http.put(
+    `${API}/delivery-challans/:id/parcels`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (!permissionsOf(user).includes("sales.challan.manage")) return denied();
+      const store = challanStore(tenant);
+      const c = store.challans.find((x) => x.id === params.id);
+      if (!c) return problem(404, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist.");
+      const h = request.headers.get("If-Match");
+      if (h === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (Number(h.replace(/"/g, "")) !== c.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (c.status !== "PACKED") return problem(409, "SALES_CHALLAN_NOT_PACKED", "Cases can be set only while the challan is packed.");
+      const b = (await request.json()) as { cases?: NonNullable<MockChallan["cases"]> };
+      if (!b.cases?.length) return problem(400, "SALES_PARCEL_COUNT_INVALID", "Add 1 to 999 cases.", { field: "cases" });
+      const room = new Map(c.lines.map((l) => [l.lineNo, d(l.qty).plus(l.freeQty)]));
+      for (const [i, cs] of b.cases.entries()) {
+        if (!cs.lines?.length) return problem(400, "SALES_PARCEL_EMPTY", `Case ${i + 1} is empty. Put at least one medicine in it.`, { field: `cases[${i}].lines` });
+        for (const [j, l] of cs.lines.entries()) {
+          const left = room.get(l.lineNo);
+          if (left === undefined) return problem(400, "SALES_PARCEL_LINE_INVALID", "Choose a line of this challan.", { field: `cases[${i}].lines[${j}].lineNo` });
+          if (!SO_PATTERN_QTY.test(l.qty) || d(l.qty).lte(0)) return problem(400, "SALES_PARCEL_QTY_INVALID", "Enter a quantity above 0, up to 3 decimals.", { field: `cases[${i}].lines[${j}].qty` });
+          if (d(l.qty).gt(left)) return problem(422, "SALES_PARCEL_QTY_EXCEEDED", `Line ${l.lineNo} has only ${fixed(left, 3)} left to put in cases.`, { field: `cases[${i}].lines[${j}].qty` });
+          room.set(l.lineNo, left.minus(d(l.qty)));
+        }
+      }
+      const next: MockChallan = { ...c, cases: b.cases, parcels: b.cases.length, version: c.version + 1 };
+      saveChallanStore(tenant, { ...store, challans: store.challans.map((x) => (x.id === c.id ? next : x)) });
+      return parcelsReply(next);
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans/:id`,
+    withAuth(({ user, tenant, params }) => {
+      if (challanFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.challan.view")) return denied();
+      const c = challanStore(tenant).challans.find((x) => x.id === params.id);
+      return c ? challanReply(c) : problem(404, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/delivery-challans`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (challanFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.challan.manage")) return denied();
+      const body = (await request.json()) as { orderId?: string; parcels?: number; notes?: string; lines?: { orderLineId: string; qty: string; freeQty?: string }[] };
+      const store = challanStore(tenant);
+      const key = request.headers.get("Idempotency-Key");
+      const earlier = key ? store.challans.find((c) => c.id === store.keys[key]) : undefined;
+      if (earlier) return challanReply(earlier, 200);
+      if (challanFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "No Delivery challan series for this branch and year.");
+      if (!body.parcels || body.parcels < 1 || body.parcels > 999) return problem(400, "SALES_CHALLAN_PARCELS_INVALID", "Enter the number of parcels, from 1 to 999.", { field: "parcels" });
+      if (!body.lines?.length) return problem(400, "SALES_CHALLAN_LINES_REQUIRED", "Choose at least one medicine to pack.", { field: "lines" });
+      const left = challanLeft(salesOrderStore(tenant).orders, store.challans, String(body.orderId));
+      if (!left) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      if (left.order.status !== "CONFIRMED") return problem(422, "SALES_CHALLAN_ORDER_NOT_CONFIRMED", "Only a confirmed order can be packed.");
+      const lines: MockChallanLine[] = [];
+      for (const [i, l] of body.lines.entries()) {
+        const ol = left.lines.find((x) => x.orderLineId === l.orderLineId);
+        if (!ol) return problem(404, "SALES_CHALLAN_LINE_NOT_FOUND", "This line isn't on the order.", { field: `lines[${i}].orderLineId` });
+        if (!SO_PATTERN_QTY.test(l.qty) || d(l.qty).lte(0)) return problem(400, "SALES_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
+        if (d(l.qty).gt(d(ol.left))) return problem(422, "SALES_CHALLAN_QTY_EXCEEDS_ORDER", `${ol.itemName}: only ${ol.left} is left to pack on the order.`, { field: `lines[${i}].qty` });
+        if (d(l.freeQty ?? "0").gt(d(ol.leftFree))) return problem(422, "SALES_CHALLAN_QTY_EXCEEDS_ORDER", `${ol.itemName}: only ${ol.leftFree} free is left to pack on the order.`, { field: `lines[${i}].freeQty` });
+        lines.push({ lineNo: i + 1, orderLineId: ol.orderLineId, itemId: ol.itemId, itemCode: ol.itemCode, itemName: ol.itemName, qty: fixed(d(l.qty), 3), freeQty: fixed(d(l.freeQty ?? "0"), 3) });
+      }
+      const counter = store.counter + 1;
+      const c: MockChallan = { id: newId(), branchId: left.order.branchId, branchName: left.order.branchName, docNo: `DC/26-27/${String(counter).padStart(5, "0")}`, docDate: new Date().toISOString().slice(0, 10), orderId: left.order.id, orderNo: left.order.docNo, customerId: left.order.customerId, customerName: left.order.customerName, status: "PACKED", parcels: body.parcels, notes: body.notes, packedAt: new Date().toISOString(), lines, version: 0 };
+      saveChallanStore(tenant, { challans: [...store.challans, c], counter, keys: key ? { ...store.keys, [key]: c.id } : store.keys });
+      return challanReply(c, 201);
+    }),
+  ),
+  ...(["dispatch", "lr", "deliver", "cancel"] as const).map((action) =>
+    http.post(
+      `${API}/delivery-challans/:id/${action}`,
+      withAuth(async ({ user, tenant, request, params }) => {
+        if (challanFlag("error")) return problem(500, "HTTP_500", "Server error.");
+        if (!permissionsOf(user).includes("sales.challan.manage")) return denied();
+        const store = challanStore(tenant);
+        const c = store.challans.find((x) => x.id === params.id);
+        if (!c) return problem(404, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist.");
+        const h = request.headers.get("If-Match");
+        if (h === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+        if (challanFlag("conflict") || Number(h.replace(/"/g, "")) !== c.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+        const b = (await request.json()) as { transporterId?: string; vehicleNo?: string; lrNo?: string; lrDate?: string; receivedBy?: string; reason?: string };
+        let next: MockChallan;
+        const now = new Date().toISOString();
+        if (action === "dispatch") {
+          if (c.status !== "PACKED") return problem(409, "SALES_CHALLAN_NOT_PACKED", "Only a packed challan can be dispatched.");
+          const vehicle = (b.vehicleNo ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+          if (vehicle && !/^[A-Z0-9][A-Z0-9 -]{3,14}$/.test(vehicle)) return problem(400, "SALES_CHALLAN_VEHICLE_INVALID", "Enter the vehicle number with 4 to 15 letters or digits.", { field: "vehicleNo" });
+          const transporter = b.transporterId ? mastersOf(tenant.id, "transporters").find((m) => m.id === b.transporterId) : undefined;
+          if (b.transporterId && !transporter) return problem(422, "SALES_CHALLAN_TRANSPORTER_INVALID", "This transporter doesn't exist.", { field: "transporterId" });
+          next = { ...c, status: "DISPATCHED", dispatchedAt: now, transporterId: b.transporterId, transporterName: transporter?.name, vehicleNo: vehicle || undefined, lrNo: b.lrNo?.trim() || undefined, lrDate: b.lrDate || undefined };
+        } else if (action === "lr") {
+          if (c.status !== "DISPATCHED") return problem(409, "SALES_CHALLAN_NOT_DISPATCHED", "The L.R. number can be changed only while the challan is dispatched.");
+          if (!b.lrNo?.trim()) return problem(400, "SALES_CHALLAN_LR_INVALID", "Enter the L.R. number.", { field: "lrNo" });
+          next = { ...c, lrNo: b.lrNo.trim(), lrDate: b.lrDate || undefined };
+        } else if (action === "deliver") {
+          if (c.status !== "DISPATCHED") return problem(409, "SALES_CHALLAN_NOT_DISPATCHED", "Only a dispatched challan can be marked delivered.");
+          if (!b.receivedBy?.trim()) return problem(400, "SALES_CHALLAN_RECEIVED_BY_INVALID", "Enter who received the parcels.", { field: "receivedBy" });
+          next = { ...c, status: "DELIVERED", deliveredAt: now, receivedBy: b.receivedBy.trim() };
+        } else {
+          if (c.status !== "PACKED") return problem(409, "SALES_CHALLAN_NOT_CANCELLABLE", "Only a packed challan can be cancelled.");
+          if (!b.reason?.trim() || b.reason.trim().length > 200) return problem(400, "SALES_CHALLAN_REASON_INVALID", "Say why you are cancelling, in up to 200 characters.", { field: "reason" });
+          next = { ...c, status: "CANCELLED", cancelledAt: now, cancelReason: b.reason.trim() };
+        }
+        next = { ...next, version: c.version + 1 };
+        saveChallanStore(tenant, { ...store, challans: store.challans.map((x) => (x.id === next.id ? next : x)) });
+        return challanReply(next);
+      }),
+    ),
+  ),
+];
 const unitHandlers = [
   http.get(
     `${API}/units`,
@@ -7837,14 +11968,15 @@ const unitConversionHandlers = [
 
 // ---- document masters (DOC-04, DocumentMasterService): salesmen, transporters, terms, narrations, payment modes.
 // Same rules as the API: unique code and name, +91 mobile, commission 0 to 100, GSTIN checks, If-Match. Synthetic, in memory per business.
-type MockMaster = { id: string; code?: string; name: string; mobile?: string; email?: string; commissionPercent?: string; gstin?: string; body?: string; active: boolean; updatedAt: string; version: number };
-const MASTER_KINDS: Record<string, { noun: string; key: string; nameMax: number; code?: boolean; mobile?: boolean; email?: boolean; commission?: boolean; gstin?: boolean; body?: boolean }> = {
+type MockMaster = { id: string; code?: string; name: string; mobile?: string; email?: string; commissionPercent?: string; gstin?: string; pan?: string; body?: string; active: boolean; updatedAt: string; version: number };
+const MASTER_KINDS: Record<string, { noun: string; key: string; nameMax: number; code?: boolean; mobile?: boolean; email?: boolean; commission?: boolean; gstin?: boolean; body?: boolean; pan?: boolean }> = {
   salesmen: { noun: "salesman or agent", key: "SALESMAN", nameMax: 100, code: true, mobile: true, email: true, commission: true },
   transporters: { noun: "transporter", key: "TRANSPORTER", nameMax: 200, gstin: true, mobile: true },
   "terms-and-conditions": { noun: "terms and conditions entry", key: "TERMS", nameMax: 100, body: true },
   narrations: { noun: "narration", key: "NARRATION", nameMax: 200 },
   "payment-modes": { noun: "payment mode", key: "PAYMENT_MODE", nameMax: 60, code: true },
   routes: { noun: "route", key: "ROUTE", nameMax: 100 },
+  agents: { noun: "agent", key: "AGENT", nameMax: 100, code: true, mobile: true, email: true, commission: true, gstin: true, pan: true },
 };
 const mockMasters = new Map<string, MockMaster[]>(); // key: tenant id + kind
 const mastersOf = (tenantId: string, kind: string) => {
@@ -7852,7 +11984,7 @@ const mastersOf = (tenantId: string, kind: string) => {
   if (!mockMasters.has(k)) mockMasters.set(k, []);
   return mockMasters.get(k)!;
 };
-const masterView = (m: MockMaster) => ({ id: m.id, code: m.code, name: m.name, mobile: m.mobile, email: m.email, commissionPercent: m.commissionPercent, gstin: m.gstin, body: m.body, active: m.active, updatedAt: m.updatedAt, version: m.version });
+const masterView = (m: MockMaster) => ({ id: m.id, code: m.code, name: m.name, mobile: m.mobile, email: m.email, commissionPercent: m.commissionPercent, gstin: m.gstin, pan: m.pan, body: m.body, active: m.active, updatedAt: m.updatedAt, version: m.version });
 /** The values of one master as the API tidies and checks them, or the problem to answer. */
 function checkMaster(kindName: string, b: Json): MockMaster | Response {
   const kind = MASTER_KINDS[kindName]!;
@@ -7888,6 +12020,11 @@ function checkMaster(kindName: string, b: Json): MockMaster | Response {
     if (gstinProblem) return invalid("SALES_MASTER_GSTIN_INVALID", GSTIN_MESSAGES[gstinProblem]);
     out.gstin = gstin;
   }
+  const pan = String(b.pan ?? "").trim().toUpperCase();
+  if (kind.pan && pan) {
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) return invalid("SALES_MASTER_PAN_INVALID", "Enter the 10-character PAN, for example AAJCN0778N.");
+    out.pan = pan;
+  }
   if (kind.body) {
     const text = String(b.body ?? "").trim();
     if (!text) return invalid("SALES_MASTER_BODY_REQUIRED", "Enter the terms.");
@@ -7904,11 +12041,11 @@ const masterClash = (kindName: string, list: MockMaster[], next: MockMaster, exc
   return null;
 };
 const unknownKind = () => problem(404, "SALES_MASTER_KIND_UNKNOWN", "This list doesn't exist.");
-const mockSalesSetups: Record<string, { rateLevel?: string; routeId?: string; salesmanId?: string; version: number }> = {};
+const mockSalesSetups: Record<string, { rateLevel?: string; routeId?: string; salesmanId?: string; salesmanCommissionPercent?: number; agentId?: string; agentCommissionPercent?: number; version: number }> = {};
 function salesSetupView(tenantId: string, id: string) {
   const choices = (kind: string, kept?: string) => mastersOf(tenantId, kind).filter((m) => m.active || m.id === kept).map((m) => ({ id: m.id, name: m.name, active: m.active }));
   const set = mockSalesSetups[`${tenantId}:${id}`];
-  return { ...set, rateLevels: ["A", "B", "C"].map((code) => ({ code, label: `Level ${code}` })), routes: choices("routes", set?.routeId), salesmen: choices("salesmen", set?.salesmanId) };
+  return { ...set, salesmanCommissionPercent: set?.salesmanCommissionPercent?.toFixed(2), agentCommissionPercent: set?.agentCommissionPercent?.toFixed(2), agents: choices("agents", set?.agentId), rateLevels: ["A", "B", "C"].map((code) => ({ code, label: `Level ${code}` })), routes: choices("routes", set?.routeId), salesmen: choices("salesmen", set?.salesmanId) };
 }
 const TRANSPORT_MODES = [{ code: "ROAD", label: "Road" }, { code: "RAIL", label: "Rail" }, { code: "AIR", label: "Air" }, { code: "SHIP", label: "Ship" }];
 const VEHICLE_TYPES = [{ code: "REGULAR", label: "Regular" }, { code: "ODC", label: "Over dimensional cargo" }];
@@ -7944,6 +12081,25 @@ function transporterSwitches(tenantId: string, kind: string | undefined, write: 
   return null;
 }
 const documentMasterHandlers = [
+  // Commission report (PTY-28): every agent or salesman of the mock master with the customers set to them; the mocks post no sales for them.
+  http.get(
+    `${API}/reports/agent-commission`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("reporting.commission.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const agent = (p.get("type") ?? "AGENT") === "AGENT";
+      const q = (p.get("q") ?? "").toLowerCase();
+      const set = Object.entries(mockSalesSetups).filter(([key]) => key.startsWith(`${tenant.id}:`));
+      const rows = mastersOf(tenant.id, agent ? "agents" : "salesmen")
+        .filter((m) => !q || m.name.toLowerCase().includes(q) || (m.code ?? "").toLowerCase().includes(q))
+        .map((m) => ({
+          payeeId: m.id, code: m.code, name: m.name, active: m.active, percent: m.commissionPercent, bills: 0, sales: "0.00", returned: "0.00", netSales: "0.00", commission: "0.00",
+          customers: set.filter(([, s]) => (agent ? s.agentId : s.salesmanId) === m.id).map(([key]) => ({ customerId: key.split(":")[1], name: "Customer", bills: 0, netSales: "0.00", percent: m.commissionPercent, commission: "0.00" })),
+        }));
+      const today = new Date().toISOString().slice(0, 10);
+      return HttpResponse.json({ from: p.get("from") ?? today, to: p.get("to") ?? today, payeeType: agent ? "AGENT" : "SALESMAN", commissionOn: "TAXABLE", totals: { bills: 0, sales: "0.00", returned: "0.00", netSales: "0.00", commission: "0.00" }, ...pageOf(rows, p) });
+    }),
+  ),
   // A wholesale customer's price level, route and salesman (PTY-03).
   http.get(
     `${API}/customers/:id/sales-setup`,
@@ -7957,7 +12113,7 @@ const documentMasterHandlers = [
       const current = mockSalesSetups[key];
       const shown = request.headers.get("If-Match")?.replaceAll('"', "");
       if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
-      const b = (await request.json()) as { rateLevel?: string; routeId?: string; salesmanId?: string };
+      const b = (await request.json()) as { rateLevel?: string; routeId?: string; salesmanId?: string; salesmanCommissionPercent?: number; agentId?: string; agentCommissionPercent?: number };
       mockSalesSetups[key] = { ...b, version: current ? current.version + 1 : 0 };
       return HttpResponse.json(salesSetupView(tenant.id, String(params.id)));
     }),
@@ -8495,6 +12651,45 @@ const complianceGateHandlers = [
 ];
 // Outstanding bills and ledger openings are offered only when the business switched them on (R-59).
 const SWITCHED_IMPORT_TYPES = ["opening_bills", "ledger_openings"];
+// ---- tenant health (/admin/health, PLT-40): one check per area, like the API. E2E / dev switches, sessionStorage
+// "meno.mock.health" (comma separated): "problems" (every area has something wrong), "error" (500), "unknown" (one area could not be checked),
+// "noaccess" (no tenancy.health.view), "nofix" (the person may not open the fixing pages).
+const healthHandlers = [
+  http.get(`${API}/admin/health`, withAuth(({ user }) => {
+    const perms = permissionsOf(user);
+    if (!perms.includes("tenancy.health.view")) return denied();
+    if (mockSwitch("meno.mock.health", "error")) return problem(500, "HTTP_500", "Server error.");
+    const bad = mockSwitch("meno.mock.health", "problems");
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const fix = (permission: string, label: string, path: string) => (perms.includes(permission) && !mockSwitch("meno.mock.health", "nofix") ? { label, path } : undefined);
+    const checks = [
+      bad
+        ? { code: "DEVICE_SYNC", title: "Device sync", status: "CRITICAL", count: 2, oldestAt: ago(100), detail: "2 of 3 devices have not synced for over 24 hours.", hint: "Switch the counter computer on and connect it to the internet. Retire a computer you no longer use.", items: [{ label: "Counter 1 · Main shop", since: ago(100) }, { label: "Counter 2 · Main shop", since: ago(30), note: "Never synced since it was registered" }], fix: fix("sync.device.view", "Open Devices", "/admin/devices") }
+        : { code: "DEVICE_SYNC", title: "Device sync", status: "OK", count: 0, detail: "All 3 devices have synced in the last 24 hours.", items: [] },
+      bad
+        ? { code: "FAILED_JOBS", title: "Failed jobs", status: "WARNING", count: 1, oldestAt: ago(48), detail: "1 import failed in the last 7 days and was not run again.", hint: "Open the import, read why it stopped, fix the file and run it again.", items: [{ label: "medicines.csv", since: ago(48), note: "The file could not be read." }], fix: fix("imports.job.view", "Open the Import centre", "/admin/imports") }
+        : { code: "FAILED_JOBS", title: "Failed jobs", status: "OK", count: 0, detail: "No import failed in the last 7 days.", items: [] },
+      bad
+        ? { code: "EINVOICE_QUEUE", title: "E-invoice queue", status: "WARNING", count: 4, oldestAt: ago(30), detail: "4 invoices are waiting for an e-invoice. The oldest was posted 30 hours ago.", hint: "Make the e-invoices, or check the e-invoice settings if they keep being refused.", items: [{ label: "WS/24-25/000012 · Sri Medicals", since: ago(30) }], fix: fix("sales.invoice.view", "Open E-invoices", "/gst/e-invoices") }
+        : { code: "EINVOICE_QUEUE", title: "E-invoice queue", status: "NOT_APPLICABLE", count: 0, detail: "E-invoicing is switched off for this business.", items: [] },
+      bad
+        ? { code: "EWAY_QUEUE", title: "E-way bill queue", status: "CRITICAL", count: 1, oldestAt: ago(80), detail: "1 e-way bill is prepared and not generated yet. The oldest was prepared 3 days ago.", hint: "Export the prepared bills, generate them on the e-way bill portal and enter the numbers.", items: [{ label: "WS/24-25/000009 · Ravi Stores", since: ago(80) }], fix: fix("sales.eway.view", "Open E-way bills", "/gst/eway-bills") }
+        : { code: "EWAY_QUEUE", title: "E-way bill queue", status: "OK", count: 0, detail: "No e-way bill is waiting to be generated.", items: [] },
+      bad
+        ? { code: "LICENCE", title: "Licence", status: "WARNING", count: 1, oldestAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), detail: "Your Growth plan ends on 27-12-2026 (5 days left).", hint: "Open Subscription to renew or choose a plan.", items: [{ label: "Growth", since: new Date(Date.now() + 5 * 86_400_000).toISOString(), note: "Ends on 27-12-2026" }], fix: fix("subscription.plan.view", "Open Subscription", "/admin/subscription") }
+        : { code: "LICENCE", title: "Licence", status: "OK", count: 0, detail: "Your Growth plan runs until 31-03-2027 (99 days left).", items: [] },
+      mockSwitch("meno.mock.health", "unknown")
+        ? { code: "BACKUP", title: "Backups", status: "UNKNOWN", count: 0, detail: "We couldn't check this just now.", hint: "Refresh in a minute. If it keeps failing, tell MENO support.", items: [] }
+        : bad
+          ? { code: "BACKUP", title: "Backups", status: "CRITICAL", count: 1, oldestAt: ago(80), detail: "The newest backup failed. The last good one finished 3 days ago.", hint: "MENO runs the backups. If this stays amber or red, tell MENO support.", items: [{ label: "Backup failed", since: ago(1), note: "The backup stopped with an error." }] }
+          : { code: "BACKUP", title: "Backups", status: "OK", count: 0, detail: "The last backup finished 5 hours ago.", items: [{ label: "Backup finished", since: ago(5), note: "Copied off the server" }] },
+    ];
+    const rank = (st: string) => (st === "CRITICAL" ? 3 : st === "WARNING" ? 2 : st === "UNKNOWN" ? 1 : 0);
+    const overall = checks.reduce((worst, c) => (rank(c.status) > rank(worst) ? c.status : worst), "OK");
+    return HttpResponse.json({ checkedAt: new Date().toISOString(), overall, checks });
+  })),
+];
+
 const importHandlers = [
   http.get(`${API}/accounting/opening-balance-check`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.opening.view") || permissionsOf(user).includes("accounting.opening.manage") ? HttpResponse.json({ ledgerAccounts: { debit: "0.0000", credit: "0.0000" }, parties: { debit: "0.0000", credit: "0.0000" }, total: { debit: "0.0000", credit: "0.0000" }, difference: "0.0000", differenceSide: "NIL", balanced: true, anyRecorded: false }) : denied()))),
   http.get(`${API}/imports/sources`, withAuth(({ tenant, user }) => {
@@ -9371,11 +13566,21 @@ const supplierClaimHandlers = [
 // stock, no credit note). E2E only: sessionStorage "meno.mock.customerclaims" (comma separated) = "error" (every call answers
 // 500), "noseries" (create answers 409, no Customer claim series), "branches" (the person works at two branches),
 // "conflict" (the next change answers 409, stale). Money and quantities reuse the supplier claim helpers above.
-type MockCustomerClaimLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; batchNo?: string; qty: string; rate: string; amount: string; notes?: string };
-type MockCustomerClaim = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; customerId: string; customerName: string; customerCode?: string; claimType: string; claimTypeLabel: string; invoiceRef?: string; notes?: string; status: "OPEN" | "RESOLVED" | "REJECTED" | "CANCELLED"; claimedTotal: string; creditNoteNo?: string; creditNoteDate?: string; creditAmount?: string; resolvedAt?: string; closedAt?: string; closeReason?: string; lines: MockCustomerClaimLine[]; version: number; createdAt: string };
+type MockCustomerClaimLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; batchNo?: string; expiryDate?: string; qty: string; rate: string; amount: string; notes?: string };
+type MockCustomerClaim = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; customerId: string; customerName: string; customerCode?: string; claimType: string; claimTypeLabel: string; invoiceRef?: string; invoiceDate?: string; notes?: string; status: "OPEN" | "RESOLVED" | "REJECTED" | "CANCELLED"; claimedTotal: string; creditNoteNo?: string; creditNoteDate?: string; creditAmount?: string; resolvedAt?: string; closedAt?: string; closeReason?: string; lines: MockCustomerClaimLine[]; version: number; createdAt: string };
 type CustomerClaimStore = { claims: MockCustomerClaim[]; counter: number; keys: Record<string, string> };
 const CUSTOMER_CLAIM_KEY = "meno.mock-customer-claims.v1";
-const CUSTOMER_CLAIM_TYPES: [string, string][] = [["SHORT_SUPPLY", "Short supply"], ["DAMAGE", "Damaged goods"], ["RATE_DIFFERENCE", "Rate difference"]];
+const CUSTOMER_CLAIM_TYPES: [string, string][] = [["SHORT_SUPPLY", "Short supply"], ["DAMAGE", "Damaged goods"], ["RATE_DIFFERENCE", "Rate difference"], ["EXPIRY_RETURN", "Expiry return"], ["BREAKAGE_RETURN", "Breakage return"]];
+/** The tenant's return policy: off like the real default; the flag "policy" switches both returns on. */
+const customerClaimPolicy = () => {
+  const on = customerClaimFlag("policy");
+  return { expiryEnabled: on, expiryDaysBefore: 90, expiryDaysAfter: 90, breakageEnabled: on, breakageDays: 7 };
+};
+const shiftDay = (iso: string, days: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
 const CUSTOMER_CLAIM_STATUSES = ["OPEN", "RESOLVED", "REJECTED", "CANCELLED"];
 const CUSTOMER_CLAIM_REF_MAX = 40;
 const customerClaimFlag = (name: string) => {
@@ -9400,9 +13605,9 @@ const customerClaimBranches = (t: MockTenant) => {
   return customerClaimFlag("branches") && base.length < 2 ? [...base, { id: "00000000-0000-4000-8000-0000000000b2", name: "City branch", code: "CB", headOffice: false }] : base;
 };
 const customerClaimSummary = (c: MockCustomerClaim) => ({ id: c.id, branchId: c.branchId, branchName: c.branchName, docNo: c.docNo, docDate: c.docDate, customerId: c.customerId, customerName: c.customerName, claimType: c.claimType, claimTypeLabel: c.claimTypeLabel, invoiceRef: c.invoiceRef, status: c.status, lineCount: c.lines.length, claimedTotal: c.claimedTotal, creditAmount: c.creditAmount, version: c.version });
-const customerClaimDetail = (c: MockCustomerClaim) => ({ ...customerClaimSummary(c), customer: { id: c.customerId, code: c.customerCode, name: c.customerName }, notes: c.notes, creditNoteNo: c.creditNoteNo, creditNoteDate: c.creditNoteDate, resolvedAt: c.resolvedAt, closedAt: c.closedAt, closeReason: c.closeReason, lines: c.lines, createdAt: c.createdAt });
+const customerClaimDetail = (c: MockCustomerClaim) => ({ ...customerClaimSummary(c), invoiceDate: c.invoiceDate, customer: { id: c.customerId, code: c.customerCode, name: c.customerName }, notes: c.notes, creditNoteNo: c.creditNoteNo, creditNoteDate: c.creditNoteDate, resolvedAt: c.resolvedAt, closedAt: c.closedAt, closeReason: c.closeReason, lines: c.lines, createdAt: c.createdAt });
 const customerClaimReply = (c: MockCustomerClaim, status = 200) => HttpResponse.json(customerClaimDetail(c), { status, headers: { ETag: `"${c.version}"` } });
-type CustomerClaimLineBody = { itemId?: string; batchNo?: string; qty?: string; rate?: string; notes?: string };
+type CustomerClaimLineBody = { itemId?: string; batchNo?: string; expiryDate?: string; qty?: string; rate?: string; notes?: string };
 
 /** The checks every change shares: permission, the claim, the version the person saw, and that it is still open. */
 const customerClaimChange = async (ctx: { user: MockUser; tenant: MockTenant; request: Request; params: Record<string, string | readonly string[] | undefined> }) => {
@@ -9428,7 +13633,7 @@ const customerClaimHandlers = [
     withAuth(({ user, tenant }) => {
       if (customerClaimFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.customerclaim.manage")) return denied();
-      return HttpResponse.json({ branches: customerClaimBranches(tenant), types: CUSTOMER_CLAIM_TYPES.map(([code, label]) => ({ code, label })), maxLines: CLAIM_MAX_LINES, notesMaxLength: CLAIM_NOTES_MAX, lineNotesMaxLength: CLAIM_LINE_NOTES_MAX, batchNoMaxLength: CLAIM_BATCH_MAX, invoiceRefMaxLength: CUSTOMER_CLAIM_REF_MAX, reasonMaxLength: CLAIM_REASON_MAX, creditNoteNoMaxLength: CLAIM_CREDIT_NO_MAX, statuses: CUSTOMER_CLAIM_STATUSES });
+      return HttpResponse.json({ branches: customerClaimBranches(tenant), types: CUSTOMER_CLAIM_TYPES.map(([code, label]) => ({ code, label })), maxLines: CLAIM_MAX_LINES, notesMaxLength: CLAIM_NOTES_MAX, lineNotesMaxLength: CLAIM_LINE_NOTES_MAX, batchNoMaxLength: CLAIM_BATCH_MAX, invoiceRefMaxLength: CUSTOMER_CLAIM_REF_MAX, reasonMaxLength: CLAIM_REASON_MAX, creditNoteNoMaxLength: CLAIM_CREDIT_NO_MAX, statuses: CUSTOMER_CLAIM_STATUSES, policy: customerClaimPolicy() });
     }),
   ),
   http.get(
@@ -9468,7 +13673,7 @@ const customerClaimHandlers = [
       if (customerClaimFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.customerclaim.manage")) return denied();
       const store = customerClaimStore(tenant);
-      const b = (await request.json()) as { customerId?: string; branchId?: string; claimType?: string; invoiceRef?: string; notes?: string; lines?: CustomerClaimLineBody[] };
+      const b = (await request.json()) as { customerId?: string; branchId?: string; claimType?: string; invoiceRef?: string; invoiceDate?: string; notes?: string; lines?: CustomerClaimLineBody[] };
       const key = request.headers.get("Idempotency-Key");
       const earlier = key ? store.claims.find((c) => c.id === store.keys[key]) : undefined;
       if (earlier) {
@@ -9482,6 +13687,22 @@ const customerClaimHandlers = [
       if (lines.length === 0) return problem(400, "RETURNS_CLAIM_LINES_REQUIRED", "Add at least one medicine to the claim.", { field: "lines" });
       if (lines.length > CLAIM_MAX_LINES) return problem(400, "RETURNS_CLAIM_TOO_MANY_LINES", `A claim can have at most ${CLAIM_MAX_LINES} lines. Split it into two claims.`, { field: "lines" });
       if ((b.invoiceRef ?? "").trim().length > CUSTOMER_CLAIM_REF_MAX) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_REF_INVALID", `The bill number can be up to ${CUSTOMER_CLAIM_REF_MAX} characters.`, { field: "invoiceRef" });
+      const policy = customerClaimPolicy();
+      if (type[0] === "EXPIRY_RETURN") {
+        if (!policy.expiryEnabled) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF", "Expiry returns from retailers are not switched on. Ask the owner to turn them on in Settings.", { field: "claimType" });
+        for (const [i, l] of lines.entries()) {
+          const field = `lines[${i}].expiryDate`;
+          if (!l.expiryDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_EXPIRY_REQUIRED", "Enter the expiry date of the batch.", { field });
+          if (l.expiryDate > shiftDay(docDate, policy.expiryDaysBefore)) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_EARLY", `We take back stock that expires within ${policy.expiryDaysBefore} days. This batch expires later than that.`, { field });
+          if (l.expiryDate < shiftDay(docDate, -policy.expiryDaysAfter)) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE", `We take back stock that expired up to ${policy.expiryDaysAfter} days ago. This batch expired earlier than that.`, { field });
+        }
+      }
+      if (type[0] === "BREAKAGE_RETURN") {
+        if (!policy.breakageEnabled) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF", "Breakage returns from retailers are not switched on. Ask the owner to turn them on in Settings.", { field: "claimType" });
+        if (!b.invoiceDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_REQUIRED", "Enter the date of the retailer's bill.", { field: "invoiceDate" });
+        if (b.invoiceDate > docDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_INVALID", "The bill date can't be after today.", { field: "invoiceDate" });
+        if (shiftDay(b.invoiceDate, policy.breakageDays) < docDate) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE", `Breakage must be reported within ${policy.breakageDays} days of the bill.`, { field: "invoiceDate" });
+      }
       const seen = new Set<string>();
       for (const [i, l] of lines.entries()) {
         const at = `lines[${i}]`;
@@ -9512,7 +13733,7 @@ const customerClaimHandlers = [
         if (!item.active) return problem(422, "RETURNS_CLAIM_ITEM_INACTIVE", `${item.name} is not active, so it can't be claimed.`, { field });
         const amount = claimAmount(claimMilli(l.qty), claimTenThousandths(l.rate));
         total += amount;
-        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, batchNo: (l.batchNo ?? "").trim() || undefined, qty: claimQty(claimMilli(l.qty)), rate: claimMoney(claimTenThousandths(l.rate)), amount: claimMoney(amount), notes: (l.notes ?? "").trim() || undefined });
+        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, batchNo: (l.batchNo ?? "").trim() || undefined, expiryDate: l.expiryDate || undefined, qty: claimQty(claimMilli(l.qty)), rate: claimMoney(claimTenThousandths(l.rate)), amount: claimMoney(amount), notes: (l.notes ?? "").trim() || undefined });
       }
       if (customerClaimFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Customer claim series for this branch and financial year.");
       const counter = store.counter + 1;
@@ -9528,6 +13749,7 @@ const customerClaimHandlers = [
         claimType: type[0],
         claimTypeLabel: type[1],
         invoiceRef: (b.invoiceRef ?? "").trim() || undefined,
+        invoiceDate: b.invoiceDate || undefined,
         notes: (b.notes ?? "").trim() || undefined,
         status: "OPEN",
         claimedTotal: claimMoney(total),
@@ -9575,7 +13797,7 @@ const customerClaimHandlers = [
 ];
 
 // ---- suspended / held bills (POS-09): kept in sessionStorage per tenant so a discard survives a reload. Synthetic bills are
-// seeded on first use. A held bill reserves no stock and works out no price or tax; lines are kept as the counter sent them.
+// seeded on first use. A held bill works out no price or tax; lines are kept as the counter sent them.
 // E2E only: sessionStorage "meno.mock.heldbills" (comma separated) = "empty" (no bills), "many" (60 open bills, for paging),
 // "error" (every call answers 500), "noaccess" (the person has no suspended-bills permission), "viewonly" (may look, not discard).
 // "empty" and "many" are read when the tenant's bills are first created (or when they change).
@@ -9658,8 +13880,11 @@ const POS_ITEMS = [
     batches: [{ id: "b1000000-0000-4000-8000-000000000001", batchNo: "EARLY", expiryDate: "2027-06-30", mrp: "112.00", rate: "112.00", onHandQty: "10" }, { id: "b1000000-0000-4000-8000-000000000002", batchNo: "LATE", expiryDate: "2028-03-31", mrp: "112.00", rate: "112.00", onHandQty: "10" }] },
   { id: "a1000000-0000-4000-8000-000000000002", name: "Coughaway Syrup", composition: "Dextromethorphan", manufacturerName: "Zenith Remedies", barcode: "8901234567906", packLabel: "Bottle 100 ml", unitsPerPack: "1", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
     batches: [{ id: "b1000000-0000-4000-8000-000000000003", batchNo: "CA1", expiryDate: "2027-12-31", mrp: "84.00", rate: "84.00", onHandQty: "4" }] },
+  // Same salt as the first, cheaper and close to expiry: substitutes (POS-16), equivalents (POS-23), the discount hint (MKT-07).
+  { id: "a1000000-0000-4000-8000-000000000003", name: "Tempdown 500", composition: "Paracetamol 500 mg", manufacturerName: "Nimbus Generics", barcode: "8901234567920", packLabel: "Strip of 10", unitsPerPack: "10", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
+    batches: [{ id: "b1000000-0000-4000-8000-000000000004", batchNo: "TD1", expiryDate: "2027-01-31", mrp: "80.00", rate: "80.00", onHandQty: "20", suggestedDiscountPct: "10" }] },
 ];
-type PosMockBill = { branchId?: string; partyId?: string; customerName?: string; billDiscountPct?: string; lines: { itemId: string; batchId: string; qty?: string; looseQty?: string; discountPct?: string; fefoReason?: string }[]; payments?: { tender: string; amount: string }[] };
+type PosMockBill = { branchId?: string; partyId?: string; customerName?: string; billDiscountPct?: string; doctorId?: string; services?: { serviceId: string; qty: string }[]; safetyConfirmed?: string[]; walkIn?: { mobile?: string }; lines: { itemId: string; batchId: string; qty?: string; looseQty?: string; discountPct?: string; fefoReason?: string }[]; payments?: { tender: string; amount: string }[] };
 const posPaise = (v: string) => {
   const [r = "0", f = ""] = v.split(".");
   return BigInt(r) * 100n + BigInt((f + "00").slice(0, 2));
@@ -9685,15 +13910,33 @@ function posPrice(body: PosMockBill) {
     sub += gross; itemDisc += d; billDisc += b; taxableSum += amount - gst; gstSum += gst; total += amount;
     lines.push({ itemId: item.id, batchId: batch.id, itemName: item.name, discount: posText(d), billDiscount: posText(b), taxable: posText(amount - gst), gstRate: item.gstRate, gst: posText(gst), cess: "0.00", total: posText(amount) });
   }
+  const services = [];
+  let servicesTotal = 0n;
+  for (const s of body.services ?? []) {
+    const service = posServices.find((x) => x.id === s.serviceId && x.active);
+    if (!service) return { error: problem(404, "SALES_POS_SERVICE_NOT_FOUND", "This service isn't offered any more.") };
+    const amount = posRound(posPaise(service.rate) * posPaise(s.qty), 100n);
+    const gst = amount - posRound(amount * 100n, 100n + BigInt(service.gstExempt ? "0" : service.gstRate));
+    servicesTotal += amount; taxableSum += amount - gst; gstSum += gst; total += amount;
+    services.push({ serviceId: service.id, name: service.name, sacCode: service.sacCode, qty: s.qty, rate: service.rate, gstRate: service.gstRate, gst: posText(gst), taxable: posText(amount - gst), total: posText(amount) });
+  }
   const grand = posRound(total, 100n) * 100n;
   const cgst = posRound(gstSum, 2n);
-  return { lines, grand, totals: { subTotal: posText(sub), itemDiscount: posText(itemDisc), billDiscount: posText(billDisc), taxable: posText(taxableSum), cgst: posText(cgst), sgst: posText(gstSum - cgst), igst: "0.00", cess: "0.00", roundOff: posText(grand - total), grandTotal: posText(grand) } };
+  return { lines, services, grand, totals: { services: posText(servicesTotal), subTotal: posText(sub), itemDiscount: posText(itemDisc), billDiscount: posText(billDisc), taxable: posText(taxableSum), cgst: posText(cgst), sgst: posText(gstSum - cgst), igst: "0.00", cess: "0.00", roundOff: posText(grand - total), grandTotal: posText(grand) } };
 }
 const posBillsByKey = new Map<string, unknown>();
+/** POS-26: synthetic services; a new page load starts from these again. */
+type PosMockService = { id: string; name: string; sacCode: string; rate: string; gstRate: string; gstExempt: boolean; active: boolean; version: number };
+const posServices: PosMockService[] = [{ id: "c1000000-0000-4000-8000-000000000001", name: "Home delivery", sacCode: "996813", rate: "59.00", gstRate: "18", gstExempt: false, active: true, version: 0 }];
+/** CMP-13: the same salt twice is the one check the mock makes, on a second brand of the first medicine. */
+const posSafety = (itemIds: string[]) => {
+  const same = POS_ITEMS.filter((i) => itemIds.includes(i.id) && i.composition === POS_ITEMS[0]!.composition);
+  return same.length > 1 ? [{ key: "DUPLICATE:mock", kind: "DUPLICATE", message: `${same.map((i) => i.name).join(" and ")} have the same salt.`, itemIds: same.map((i) => i.id), medicines: same.map((i) => i.name) }] : [];
+};
 const canBill = (user: MockUser) => permissionsOf(user).includes("sales.bill.create");
 const posHandlers = [
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
-    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? "c1000000-0000-4000-8000-000000000001", label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "" })
+    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them." })
     : denied()))),
   http.get(`${API}/pos/items`, withAuth(({ user, request }) => {
     if (!canBill(user)) return denied();
@@ -9701,12 +13944,69 @@ const posHandlers = [
     if (q.length < 2) return problem(400, "SALES_POS_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
     const items = POS_ITEMS.filter((i) => `${i.name} ${i.composition} ${i.manufacturerName}`.toLowerCase().includes(q) || i.barcode === q)
       .map(({ barcode, ...i }) => ({ ...i, discontinued: false, barcodeMatch: barcode === q }));
-    return HttpResponse.json({ items });
+    // A misspelt name (POS-02): the mock knows one, so the "did you mean" list can be tried.
+    if (items.length === 0 && q === "paracetmol") {
+      return HttpResponse.json({ items: POS_ITEMS.filter((i) => i.composition.toLowerCase().includes("paracetamol")).map(({ barcode: _b, ...i }) => ({ ...i, discontinued: false, barcodeMatch: false })), bundles: [], similar: true });
+    }
+    // A kit (CAT-26): found by name; its parts are the mock medicines, so adding it adds one line per component.
+    const kitParts = POS_ITEMS.slice(0, 2).map(({ barcode: _b, ...i }) => ({ qty: "1", item: { ...i, discontinued: false, barcodeMatch: false } }));
+    const bundles = "kit".includes(q) || q.includes("kit") ? [{ id: "00000000-0000-4000-8000-0000000000f1", code: "KIT1", name: "Fever care kit", barcodeMatch: false, sellable: kitParts.every((p) => (p.item.batches ?? []).length > 0), parts: kitParts }] : [];
+    return HttpResponse.json({ items, bundles });
   })),
+  http.get(`${API}/pos/items/:itemId/substitutes`, ({ params }) => {
+    const wanted = POS_ITEMS.find((i) => i.id === params.itemId);
+    return HttpResponse.json({ items: POS_ITEMS.filter((i) => i.id !== wanted?.id && i.composition === wanted?.composition).map(({ barcode: _b, ...i }) => ({ ...i, discontinued: false, barcodeMatch: false, marginPct: "24.00" })), bundles: [] });
+  }),
+  http.get(`${API}/pos/doctors`, withAuth(({ request }) => {
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    return HttpResponse.json({ items: [{ id: "d1000000-0000-4000-8000-000000000001", name: "Dr Synthetic", regNo: "SYN-1001", clinic: "Example Clinic" }].filter((d) => `${d.name} ${d.regNo}`.toLowerCase().includes(q)) });
+  })),
+  http.post(`${API}/pos/safety`, withAuth(async ({ request }) => HttpResponse.json({ warnings: posSafety(((await request.json()) as { itemIds: string[] }).itemIds), interactionsChecked: true }))),
+  http.post(`${API}/pos/conversions`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.bill.convert")) return denied();
+    const { lines } = (await request.json()) as { lines: { itemId: string; qty?: string; looseQty?: string }[] };
+    const items = lines.flatMap((l, line) => {
+      const from = POS_ITEMS.find((i) => i.id === l.itemId);
+      const to = POS_ITEMS.find((i) => i.id !== l.itemId && i.composition === from?.composition && posPaise(i.batches[0]!.mrp) < posPaise(from.batches[0]!.mrp));
+      if (!from || !to || !l.qty) return [];
+      const { barcode: _b, ...item } = to;
+      return [{ line, fromItemId: from.id, fromName: from.name, item, batchId: to.batches[0]!.id, qty: l.qty, saving: posText(posRound((posPaise(from.batches[0]!.mrp) - posPaise(to.batches[0]!.mrp)) * posPaise(l.qty), 100n)), marginPct: "24.00" }];
+    });
+    return HttpResponse.json({ items, totalSaving: posText(items.reduce((sum, i) => sum + posPaise(i.saving), 0n)), prescriptionOnly: [] });
+  })),
+  http.get(`${API}/pos/unknown-barcode`, withAuth(({ request }) => HttpResponse.json({ referenceAvailable: true, suggestions: new URL(request.url).searchParams.get("code") === "8901234567913" ? [{ referenceId: "REF-1", name: "Feverless 500 Tablet", composition: "Paracetamol 500 mg", manufacturer: "Example Labs", packaging: "Strip of 10" }] : [] }))),
+  http.get(`${API}/pos/repeat-walk-ins`, withAuth(() => HttpResponse.json({ items: [{ mobile: "9876500033", name: "Synthetic Walk-in", visits: 3, lastVisit: "2026-12-01", total: "540.00" }] }))),
+  http.get(`${API}/service-items`, withAuth(({ user, request }) => {
+    const active = new URL(request.url).searchParams.get("active") !== "false";
+    if (!permissionsOf(user).includes(active ? "sales.bill.create" : "sales.service.manage")) return denied();
+    return HttpResponse.json({ items: posServices.filter((s) => s.active || !active) });
+  })),
+  http.post(`${API}/service-items`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.service.manage")) return denied();
+    const body = (await request.json()) as Omit<PosMockService, "id" | "version">;
+    if (posServices.some((s) => s.name.toLowerCase() === body.name.toLowerCase())) return problem(409, "SALES_SERVICE_NAME_TAKEN", "A service with this name already exists.", { field: "name" });
+    const made = { ...body, gstRate: body.gstRate ?? "0", id: newId(), version: 0 };
+    posServices.push(made);
+    return HttpResponse.json(made, { status: 201 });
+  })),
+  http.put(`${API}/service-items/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("sales.service.manage")) return denied();
+    const at = posServices.findIndex((s) => s.id === params.id);
+    if (at < 0) return problem(404, "SALES_SERVICE_NOT_FOUND", "This service doesn't exist.");
+    const body = (await request.json()) as { service: Omit<PosMockService, "id" | "version">; version: number };
+    if (body.version !== posServices[at]!.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+    posServices[at] = { ...posServices[at]!, ...body.service, gstRate: body.service.gstRate ?? "0", version: body.version + 1 };
+    return HttpResponse.json(posServices[at]);
+  })),
+  http.get(`${API}/items/:id/drug-reference`, withAuth(() => HttpResponse.json({ available: true, source: "openfda", salts: [{ salt: "Paracetamol", usName: "Acetaminophen", leaflet: { setId: "mock", boxedWarning: "Synthetic warning text for the mock.", indications: "Synthetic text: fever and pain.", storage: "Synthetic text: keep dry." } }] }))),
+  // POS-17 / MKT-05: the mock keeps no bill history, so these answer "nothing found".
+  http.get(`${API}/pos/customers/:partyId/last-bill`, () => HttpResponse.json({ lines: [] })),
+  http.get(`${API}/pos/customers/:partyId/last-rates`, () => HttpResponse.json({ items: [] })),
+
   http.post(`${API}/pos/quote`, withAuth(async ({ user, request }) => {
     if (!canBill(user)) return denied();
     const priced = posPrice((await request.json()) as PosMockBill);
-    return "error" in priced ? priced.error! : HttpResponse.json({ lines: priced.lines, totals: priced.totals });
+    return "error" in priced ? priced.error! : HttpResponse.json({ lines: priced.lines, services: priced.services, totals: priced.totals, interState: false });
   })),
   http.post(`${API}/pos/bills`, withAuth(async ({ user, request }) => {
     if (!canBill(user)) return denied();
@@ -9715,6 +14015,8 @@ const posHandlers = [
     const body = (await request.json()) as PosMockBill;
     const priced = posPrice(body);
     if ("error" in priced) return priced.error!;
+    const open = posSafety(body.lines.map((l) => l.itemId)).filter((w) => !(body.safetyConfirmed ?? []).includes(w.key));
+    if (open.length > 0) return problem(422, "SALES_POS_SAFETY_UNCONFIRMED", `Confirm the safety warning first: ${open[0]!.message}`, { warnings: open.map((w) => w.key) });
     const tendered = (body.payments ?? []).reduce((sum, p) => sum + posPaise(p.amount), 0n);
     if (tendered < priced.grand) return problem(400, "SALES_POS_UNDERPAID", "The payments are less than the bill.");
     const labels = [...new Set((body.payments ?? []).map((p) => (p.tender === "CASH" ? "Cash" : p.tender === "UPI" ? "UPI" : p.tender)))].join(" + ");
@@ -9770,7 +14072,7 @@ const heldBillHandlers = [
       const key = request.headers.get("Idempotency-Key") ?? "";
       const earlier = key ? store.bills.find((x) => x.id === store.keys[`${user.id}:${key}`]) : undefined;
       if (earlier) return HttpResponse.json(heldDetail(earlier), { status: 200, headers: { ETag: `"${earlier.version}"`, "Idempotent-Replayed": "true" } });
-      const b = (await request.json()) as { label?: string; customerName?: string; notes?: string; lines?: { itemId?: string; qty?: string; freeQty?: string; mrp?: string; rate?: string; discountPct?: string }[] };
+      const b = (await request.json()) as { label?: string; partyId?: string; customerName?: string; notes?: string; lines?: { itemId?: string; batchId?: string; qty?: string; freeQty?: string; mrp?: string; rate?: string; discountPct?: string }[] };
       const label = tidyName(b.label ?? "");
       const notes = tidyName(b.notes ?? "");
       if (label.length > 60) return problem(400, "SALES_HELD_LABEL_INVALID", "Keep the label under 61 characters.", { field: "label" });
@@ -9787,8 +14089,8 @@ const heldBillHandlers = [
       const branch = heldBranch(tenant);
       if (store.bills.filter((x) => x.branchId === branch.id && x.status === "HELD").length >= HELD_MAX_OPEN) return problem(409, "SALES_HELD_LIMIT_REACHED", `This branch already has ${HELD_MAX_OPEN} suspended bills. Finish or discard one before holding another.`);
       const bill: MockHeldBill = {
-        id: newId(), branchId: branch.id, branchName: branch.name, label: label || undefined, customerName: tidyName(b.customerName ?? "") || undefined, notes: notes || undefined, status: "HELD", heldAt: new Date().toISOString(), heldById: user.id, heldByName: user.fullName, version: 0,
-        lines: lines.map((l, i) => ({ lineNo: i + 1, itemId: l.itemId ?? "", itemName: HELD_ITEMS.find((x) => x[0] === l.itemId)?.[1] ?? "Medicine", qty: String(l.qty), freeQty: l.freeQty || "0", mrp: l.mrp || undefined, rate: l.rate || undefined, discountPct: l.discountPct || undefined })),
+        id: newId(), branchId: branch.id, branchName: branch.name, label: label || undefined, partyId: b.partyId, customerName: MOCK_CUSTOMERS.find((c) => c.id === b.partyId)?.name ?? (tidyName(b.customerName ?? "") || undefined), notes: notes || undefined, status: "HELD", heldAt: new Date().toISOString(), heldById: user.id, heldByName: user.fullName, version: 0,
+        lines: lines.map((l, i) => ({ lineNo: i + 1, itemId: l.itemId ?? "", itemName: HELD_ITEMS.find((x) => x[0] === l.itemId)?.[1] ?? POS_ITEMS.find((x) => x.id === l.itemId)?.name ?? "Medicine", batchId: l.batchId, batchNo: POS_ITEMS.flatMap((x) => x.batches).find((x) => x.id === l.batchId)?.batchNo, qty: String(l.qty), freeQty: l.freeQty || "0", mrp: l.mrp || undefined, rate: l.rate || undefined, discountPct: l.discountPct || undefined })),
       };
       saveHeldStore(tenant, { ...store, bills: [...store.bills, bill], keys: key ? { ...store.keys, [`${user.id}:${key}`]: bill.id } : store.keys });
       return HttpResponse.json(heldDetail(bill), { status: 201, headers: { ETag: `"${bill.version}"`, Location: `/api/v1/sales/held-bills/${bill.id}` } });
@@ -11083,7 +15385,7 @@ const bannedHandlers = [
 // separated): "empty" (no customers), "forbidden", "error" (a 500), "conflict" (the next change answers 409: someone saved
 // first), "noaccess" (the person has no credit permissions); "sample" is the default.
 const creditMode = (name: string) => mockSwitch("meno.mock.credit", name);
-type MockCreditRow = { id: string; code: string; name: string; type: "CUSTOMER" | "RETAILER"; limit: number | null; days: number | null; owes: number; overdue: number; age: number | null; version: number; group?: { name: string; limit: number | null; days: number | null } };
+type MockCreditRow = { id: string; code: string; name: string; type: "CUSTOMER" | "RETAILER"; limit: number | null; days: number | null; owes: number; overdue: number; age: number | null; version: number; group?: { name: string; limit: number | null; days: number | null }; maxOpenBills?: number; maxBillAgeDays?: number };
 type MockCreditOverride = { id: string; amount: number; validUntil: string; reason: string; grantedAt: string; status: "ACTIVE" | "REVOKED" };
 type MockCreditHistory = { id: string; at: string; by: string; kind: string; summary: string; oldLimit?: string; newLimit?: string; oldDays?: number; newDays?: number; amount?: string; reason?: string };
 const creditId = (n: number) => `00000000-0000-4000-8000-0000000c${String(n).padStart(4, "0")}`;
@@ -11139,6 +15441,9 @@ const creditRowView = (r: MockCreditRow) => {
     outstanding: money4(r.owes),
     ...(r.age == null ? {} : { oldestInvoiceAgeDays: r.age }),
     overdueAmount: money4(e.days == null ? 0 : r.overdue),
+    openBills: r.owes > 0 ? 1 : 0,
+    ...(r.maxOpenBills == null ? {} : { maxOpenBills: r.maxOpenBills }),
+    ...(r.maxBillAgeDays == null ? {} : { maxBillAgeDays: r.maxBillAgeDays }),
     status: creditStatus(r),
     version: r.version,
     ...(o ? { override: { id: o.id, amount: money4(o.amount), validUntil: o.validUntil, reason: o.reason } } : {}),
@@ -11165,12 +15470,21 @@ const creditHandlers = [
         summary: { okCount: count("OK"), nearLimitCount: count("NEAR_LIMIT"), overLimitCount: count("OVER_LIMIT"), overdueCount: count("OVERDUE"), noLimitCount: count("NO_LIMIT") },
         limits: { maxLimit: "999999999.99", maxDays: 365, overrideMaxHours: 24, nearLimitPct: "80" },
         asOf: today(),
-        notes: ["Receipts from customers are not recorded yet, so the outstanding is before receipts.", "Held bills and orders are not counted: a held bill has no price or tax yet and orders do not exist yet."],
+        notes: ["Receipts and money paid when the bill was made are taken off; reversed receipts are not counted.", "Held bills and orders are not counted: a held bill has no price or tax yet and orders do not exist yet."],
         page: page.page,
         size: page.size,
         totalItems: page.totalItems,
         totalPages: page.totalPages,
       });
+    }),
+  ),
+  http.get(
+    `${API}/credit/customers/:id/standing`,
+    withAuth<{ id: string }>(({ params }) => {
+      const r = CREDIT_ROWS.find((x) => x.id === params.id);
+      if (!r || creditMode("noaccess")) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const view = creditRowView(r);
+      return HttpResponse.json({ outstanding: view.outstanding, overdue: view.overdueAmount, creditLimit: view.creditLimit, openBills: view.openBills, maxOpenBills: r.maxOpenBills, oldestBillDays: r.age ?? undefined, maxBillAgeDays: r.maxBillAgeDays, warnings: view.status === "OVER_LIMIT" ? ["Customer is over their credit limit."] : [] });
     }),
   ),
   http.put(
@@ -11188,12 +15502,16 @@ const creditHandlers = [
       if (limitText && !creditMoney.test(limitText)) return invalid("PARTY_CREDIT_LIMIT_INVALID", "Enter a credit limit from 0 to 999999999.99, with up to 2 decimals, or leave it empty.");
       const days = typeof b.creditDays === "number" ? b.creditDays : null;
       if (days != null && (days < 0 || days > 365)) return invalid("PARTY_CREDIT_DAYS_INVALID", "Enter credit days from 0 to 365.");
+      const maxOpenBills = typeof b.maxOpenBills === "number" ? b.maxOpenBills : undefined;
+      const maxBillAgeDays = typeof b.maxBillAgeDays === "number" ? b.maxBillAgeDays : undefined;
       if (reason.length < 3 || reason.length > 200) return invalid("PARTY_CREDIT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
       const limit = limitText ? Number(limitText) : null;
-      if (limit !== r.limit || days !== r.days) {
-        (creditHistory[r.id] ??= []).unshift({ id: `${r.id}-h${r.version}`, at: new Date().toISOString(), by: user.fullName, kind: "TERMS_CHANGED", summary: `Changed the credit limit or credit days of ${r.name}`, oldLimit: r.limit == null ? undefined : money2(r.limit), newLimit: limit == null ? undefined : money2(limit), oldDays: r.days ?? undefined, newDays: days ?? undefined, reason });
+      if (limit !== r.limit || days !== r.days || maxOpenBills !== r.maxOpenBills || maxBillAgeDays !== r.maxBillAgeDays) {
+        (creditHistory[r.id] ??= []).unshift({ id: `${r.id}-h${r.version}`, at: new Date().toISOString(), by: user.fullName, kind: "TERMS_CHANGED", summary: `Changed the credit terms of ${r.name}`, oldLimit: r.limit == null ? undefined : money2(r.limit), newLimit: limit == null ? undefined : money2(limit), oldDays: r.days ?? undefined, newDays: days ?? undefined, reason });
         r.limit = limit;
         r.days = days;
+        r.maxOpenBills = maxOpenBills;
+        r.maxBillAgeDays = maxBillAgeDays;
         r.version += 1;
       }
       return HttpResponse.json({ customerId: r.id, name: r.name, ...(r.limit == null ? {} : { creditLimit: money2(r.limit) }), ...(r.days == null ? {} : { creditDays: r.days }), version: r.version }, { headers: { ETag: `"${r.version}"` } });
@@ -11254,6 +15572,190 @@ const creditHandlers = [
     }),
   ),
 ];
+// ---- online ordering (trade, MKT-03): one synthetic distributor. The code K7QM-2XRA-9TBD links it; its first medicine matches ours
+// by name, the second has to be matched, the third has no rate. sessionStorage "meno.mock.trade" = "down" (the distributor takes no
+// orders: an order stays WAITING) or "changed" (the next order answers 409, the price changed).
+type MockTradeOrder = Record<string, unknown> & { id: string; status: string; purchaseOrderStatus: string; lines: unknown[] };
+const TRADE_LINK = "00000000-0000-4000-8000-00000000d001";
+const onlineState = { distributors: [] as Record<string, unknown>[], retailers: [] as Record<string, unknown>[], orders: [] as MockTradeOrder[], matches: {} as Record<string, { itemId: string; name: string; matchedBy: string }>, keys: {} as Record<string, string> };
+const tradeFlag = (name: string) => {
+  try {
+    return sessionStorage.getItem("meno.mock.trade") === name;
+  } catch {
+    return false;
+  }
+};
+const TRADE_ITEMS = [
+  { distributorItemId: "00000000-0000-4000-8000-00000000d101", code: "D-101", name: "Amoxycillin 500 Capsule", manufacturer: "Demo Remedies", packLabel: "strip of 10", hsnCode: "30041030", gstRate: "5", rate: "80.0000", discountPct: "10", discountName: "Festive offer", netRate: "72.0000", freeScheme: "10 + 1 free", stockQty: "40", inStock: true },
+  { distributorItemId: "00000000-0000-4000-8000-00000000d102", code: "D-102", name: "Amoxy Plus 625", manufacturer: "Sample Labs", packLabel: "strip of 6", hsnCode: "30041030", gstRate: "5", rate: "150.0000", discountPct: "0", netRate: "150.0000", stockQty: "5", inStock: true },
+  { distributorItemId: "00000000-0000-4000-8000-00000000d103", code: "D-103", name: "Amoxy Drops", manufacturer: "Sample Labs", packLabel: "bottle of 10", discountPct: "0", stockQty: "0", inStock: false },
+];
+const tradeItem = (t: (typeof TRADE_ITEMS)[number]) => {
+  const own = mockItems().find((i) => i.name === t.name);
+  return { ...t, match: onlineState.matches[t.distributorItemId] ?? (own && { itemId: own.id, name: own.name, matchedBy: "NAME", hsnDiffers: true, gstDiffers: true }) };
+};
+const tradeQuote = (lines: { distributorItemId: string; qty: string }[]) => {
+  const out = lines.map((l) => {
+    const t = TRADE_ITEMS.find((i) => i.distributorItemId === l.distributorItemId)!;
+    const item = tradeItem(t);
+    const free = t.freeScheme ? d(l.qty).div(10).floor() : d(0);
+    return { item, qty: l.qty, freeQty: free.toString(), amount: t.netRate && fixed(d(l.qty).times(t.netRate), 4), shortOfStock: d(l.qty).plus(free).gt(t.stockQty), problem: !t.rate ? "NO_RATE" : item.match ? undefined : "NOT_MATCHED" };
+  });
+  return { quoteRef: JSON.stringify(lines).length.toString(16).padStart(64, "0"), lines: out, total: fixed(out.reduce((sum, l) => sum.plus(l.problem ? 0 : (l.amount ?? 0)), d(0)), 4), offers: ["Big order: 2% off on \u20b950000 or more"] };
+};
+const tradeManage = (user: MockUser) => permissionsOf(user).includes("purchase.order.manage");
+const tradeLink = (user: MockUser) => permissionsOf(user).includes("trade.connection.manage");
+const onlineOrderHandlers = [
+  http.get(
+    `${API}/trade-connections`,
+    withAuth(({ user, tenant }) => {
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      return HttpResponse.json({ distributors: onlineState.distributors, retailers: tradeLink(user) ? onlineState.retailers : [], branches: tradeLink(user) ? orderBranches(tenant).map((b) => ({ id: b.id, name: b.name })) : [], inviteDays: 7 });
+    }),
+  ),
+  http.post(
+    `${API}/trade-connections/invites`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (!tradeLink(user)) return denied();
+      const b = (await request.json()) as { customerId: string; branchId: string; showStockQty: boolean };
+      const c = MOCK_CUSTOMERS.find((x) => x.id === b.customerId);
+      if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (onlineState.retailers.some((r) => r.customerId === c.id && r.status !== "ENDED")) return problem(409, "TRADE_CUSTOMER_LINKED", `${c.name} already has an open code or a link. End it first to make a new one.`);
+      const row = { id: crypto.randomUUID(), customerId: c.id, customerName: c.name, branchId: b.branchId, branchName: orderBranches(tenant).find((x) => x.id === b.branchId)?.name, showStockQty: b.showStockQty, status: "INVITED", codeExpiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), version: 0 };
+      onlineState.retailers.unshift(row);
+      return HttpResponse.json({ id: row.id, code: "ABCD-EFGH-JKMN", expiresAt: row.codeExpiresAt, customerName: c.name }, { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/trade-connections/join`,
+    withAuth(async ({ user, request }) => {
+      if (!tradeLink(user)) return denied();
+      const b = (await request.json()) as { code: string; supplierId: string };
+      if (b.code.toUpperCase().replace(/[^A-Z0-9]/g, "") !== "K7QM2XRA9TBD" || onlineState.distributors.length) return problem(422, "TRADE_CODE_INVALID", "This code isn't right, was already used or has expired. Ask the distributor for a new one.", { field: "code" });
+      const row = { id: TRADE_LINK, name: "Sample Wholesale Pharma", supplierId: b.supplierId, supplierName: MOCK_SUPPLIERS.find((x) => x.id === b.supplierId)?.name, status: "ACTIVE", joinedAt: new Date().toISOString(), version: 1 };
+      onlineState.distributors.push(row);
+      return HttpResponse.json(row);
+    }),
+  ),
+  http.put(
+    `${API}/trade-connections/:id/stock-view`,
+    withAuth(async ({ user, params, request }) => {
+      if (!tradeLink(user)) return denied();
+      const row = onlineState.retailers.find((x) => x.id === params.id);
+      if (!row) return problem(404, "TRADE_LINK_NOT_FOUND", "This link doesn't exist.");
+      Object.assign(row, (await request.json()) as object, { version: Number(row.version) + 1 });
+      return HttpResponse.json(row);
+    }),
+  ),
+  http.post(
+    `${API}/trade-connections/:id/end`,
+    withAuth(({ user, params }) => {
+      if (!tradeLink(user)) return denied();
+      const row = [...onlineState.distributors, ...onlineState.retailers].find((x) => x.id === params.id);
+      if (!row) return problem(404, "TRADE_LINK_NOT_FOUND", "This link doesn't exist.");
+      Object.assign(row, { status: "ENDED", endedAt: new Date().toISOString(), version: Number(row.version) + 1 });
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.get(
+    `${API}/distributor-orders/connections/:connectionId/items`,
+    withAuth(({ user, request }) => {
+      if (!tradeManage(user)) return denied();
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      return HttpResponse.json({ items: TRADE_ITEMS.filter((i) => i.name.toLowerCase().includes(q)).map(tradeItem), offers: [] });
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders/connections/:connectionId/matches`,
+    withAuth(async ({ user, request }) => {
+      if (!tradeManage(user)) return denied();
+      const b = (await request.json()) as { distributorItemId: string; itemId?: string };
+      const t = TRADE_ITEMS.find((i) => i.distributorItemId === b.distributorItemId);
+      if (!t) return problem(404, "TRADE_ITEM_NOT_FOUND", "The distributor no longer sells this medicine.");
+      onlineState.matches[t.distributorItemId] = { itemId: b.itemId ?? crypto.randomUUID(), name: mockItems().find((i) => i.id === b.itemId)?.name ?? t.name, matchedBy: b.itemId ? "PERSON" : "ADDED" };
+      return HttpResponse.json(tradeItem(t));
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders/connections/:connectionId/quote`,
+    withAuth(async ({ user, request }) => (tradeManage(user) ? HttpResponse.json(tradeQuote(((await request.json()) as { lines: { distributorItemId: string; qty: string }[] }).lines)) : denied())),
+  ),
+  http.get(
+    `${API}/distributor-orders`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      return HttpResponse.json(pageOf(onlineState.orders.filter((o) => !p.get("status") || o.status === p.get("status")).map(({ lines, ...o }) => ({ ...o, lineCount: lines.length })), p));
+    }),
+  ),
+  http.get(
+    `${API}/distributor-orders/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const o = onlineState.orders.find((x) => x.id === params.id);
+      return o ? HttpResponse.json(o) : problem(404, "TRADE_ORDER_NOT_FOUND", "This order doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders`,
+    withAuth(async ({ user, request }) => {
+      if (!tradeManage(user)) return denied();
+      const key = request.headers.get("Idempotency-Key") ?? "";
+      const earlier = onlineState.orders.find((o) => o.id === onlineState.keys[key]);
+      if (earlier) return HttpResponse.json(earlier, { status: 201 });
+      if (tradeFlag("changed")) {
+        sessionStorage.removeItem("meno.mock.trade");
+        return problem(409, "TRADE_RATE_CHANGED", "A rate, scheme or medicine changed since you looked. Check the new prices and order again.");
+      }
+      const b = (await request.json()) as { connectionId: string; notes?: string; expectedDate?: string; lines: { distributorItemId: string; qty: string }[] };
+      const quote = tradeQuote(b.lines);
+      const n = String(onlineState.orders.length + 1).padStart(5, "0");
+      const down = tradeFlag("down");
+      const order: MockTradeOrder = {
+        id: crypto.randomUUID(),
+        connectionId: b.connectionId,
+        distributorName: "Sample Wholesale Pharma",
+        purchaseOrderId: crypto.randomUUID(),
+        purchaseOrderNo: `PO/26-27/${n}`,
+        purchaseOrderStatus: "ISSUED",
+        salesOrderNo: down ? undefined : `SO/26-27/${n}`,
+        status: down ? "WAITING" : "SENT",
+        waitingFor: down ? "DISTRIBUTOR" : undefined,
+        notes: b.notes,
+        expectedDate: b.expectedDate,
+        total: quote.total,
+        createdAt: new Date().toISOString(),
+        lines: quote.lines.map((l) => ({ itemId: l.item.match?.itemId, itemName: l.item.match?.name, distributorCode: l.item.code, distributorItemName: l.item.name, hsnCode: l.item.hsnCode, gstRate: l.item.gstRate, qty: l.qty, freeQty: l.freeQty, rate: l.item.rate, discountPct: l.item.discountPct, netRate: l.item.netRate, amount: l.amount })),
+      };
+      onlineState.orders.unshift(order);
+      onlineState.keys[key] = order.id;
+      return HttpResponse.json(order, { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders/:id/send`,
+    withAuth(({ user, params }) => {
+      if (!tradeManage(user)) return denied();
+      const o = onlineState.orders.find((x) => x.id === params.id);
+      if (!o) return problem(404, "TRADE_ORDER_NOT_FOUND", "This order doesn't exist.");
+      if (o.status === "WAITING" && !tradeFlag("down")) Object.assign(o, { status: "SENT", waitingFor: undefined, salesOrderNo: String(o.purchaseOrderNo).replace("PO", "SO"), sentAt: new Date().toISOString() });
+      return HttpResponse.json(o);
+    }),
+  ),
+  http.post(
+    `${API}/distributor-orders/:id/withdraw`,
+    withAuth(async ({ user, params, request }) => {
+      if (!tradeManage(user)) return denied();
+      const o = onlineState.orders.find((x) => x.id === params.id);
+      if (!o) return problem(404, "TRADE_ORDER_NOT_FOUND", "This order doesn't exist.");
+      if (o.status === "ACCEPTED") return problem(409, "TRADE_ORDER_ACCEPTED", "They already confirmed this order. Ask them to cancel it.");
+      const { reason } = (await request.json()) as { reason: string };
+      Object.assign(o, { status: o.status === "REFUSED" ? "REFUSED" : "WITHDRAWN", waitingFor: undefined, reason, purchaseOrderStatus: "CANCELLED", answeredAt: new Date().toISOString() });
+      return HttpResponse.json(o);
+    }),
+  ),
+];
+
 export const builtHandlers = [
   ...posHandlers,
   ...purchaseImportHandlers,
@@ -11262,7 +15764,11 @@ export const builtHandlers = [
   ...purchaseEntryHandlers,
   ...booksHandlers,
   ...reorderHandlers,
+  ...platformPrivilegedHandlers,
+  ...platformReliabilityHandlers,
+  ...platformLicenseHandlers,
   ...platformHandlers,
+  ...platformOnboardingHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,
   ...platformReleaseHandlers,
@@ -11279,6 +15785,152 @@ export const builtHandlers = [
   http.post(`${API}/auth/refresh`, () => {
     const user = db.get().users.find((u) => u.id === db.get().sessionUserId);
     return user ? signIn(user) : problem(401, "AUTH_REFRESH_INVALID", "Session expired. Please sign in again.");
+  }),
+  http.get(`${API}/pos/offline-bills`, () => HttpResponse.json({ items: [] })),
+  http.get(`${API}/subscription/invoices`, () =>
+    HttpResponse.json({
+      items: [
+        {
+          invoice: { id: "inv-1", kind: "INVOICE", number: "MN/26-27/00001", issuedOn: "2026-12-01", description: "MENO subscription", total: "1180.00", taxable: "1000.00", cgst: "90.00", sgst: "90.00", igst: "0.00", gstRate: "18.00", supplierName: "MENO", supplierAddress: "Chennai", supplierGstin: "33AAAAA0000A1Z5", buyerName: "Sample Medicals", buyerAddress: "Chennai", buyerStateCode: "33", buyerStateName: "Tamil Nadu", sacCode: "998314" },
+          paid: "500.00",
+          due: "680.00",
+          status: "DUE",
+          payments: [{ id: "pay-1", invoiceId: "inv-1", paidOn: "2026-12-05", amount: "500.00", reference: "UPI-1" }],
+        },
+      ],
+    }),
+  ),
+  http.get(`${API}/compliance/retention`, () =>
+    HttpResponse.json({
+      policies: [{ code: "GST_RECORDS", label: "GST records", legalBasis: "CGST Act s.36", minimumYears: 6, keepYears: 6, legalHold: false }],
+      requests: [{ id: "req-1", customerId: "c-1", customerName: "Sample Customer", requestedOn: "2026-12-20", status: "OPEN" }],
+    }),
+  ),
+  http.put(`${API}/compliance/retention/policies/:code`, () => new HttpResponse(null, { status: 204 })),
+  http.get(`${API}/public/trust-centre`, () =>
+    HttpResponse.json({
+      contactEmail: "",
+      whitepaper: [{ title: "Separation between businesses", text: "Row-level security." }],
+      vapt: { done: false },
+      dpa: [{ title: "Status of this template", text: "A draft for discussion." }],
+      subProcessors: [{ name: "Microsoft Azure", purpose: "Hosting", location: "To be confirmed" }],
+      answers: [{ question: "Are passwords stored in readable form?", answer: "No." }],
+    }),
+  ),
+  http.get(`${API}/support/help`, () =>
+    HttpResponse.json({
+      articles: [{ slug: "returns", category: "Billing", title: "Correct a posted bill", body: "Raise a sales return." }],
+      priorities: [{ priority: "HIGH", label: "High", responseHours: 4, resolveHours: 24 }],
+    }),
+  ),
+  http.get(`${API}/support/tickets`, () => HttpResponse.json({ items: mockTickets })),
+  http.post(`${API}/support/tickets`, async ({ request }) => {
+    const body = (await request.json()) as { subject: string; priority: string };
+    mockTickets.unshift({ id: "t-1", number: 1, subject: body.subject, priority: body.priority, status: "OPEN", overdue: false, escalated: false });
+    return HttpResponse.json({ ticket: mockTickets[0], messages: [] });
+  }),
+  http.get(`${API}/platform/support/tickets`, () => HttpResponse.json({ items: mockTickets })),
+  http.get(`${API}/sales/delivery`, () =>
+    HttpResponse.json({
+      branches: [{ id: "b-1", name: "Main" }],
+      riders: [{ id: "r-1", name: "Sample Rider", phone: "9876543210", active: true, cashHeld: "250.00" }],
+      orders: [{ id: "o-1", number: 1, customerName: "Sample Customer", phone: "9876543211", address: "1 Sample Road", amount: "250.00", cashOnDelivery: true, status: "OUT", riderId: "r-1", riderName: "Sample Rider" }],
+    }),
+  ),
+  http.post(`${API}/sales/delivery/orders/:id/status`, () => new HttpResponse(null, { status: 204 })),
+  http.get(`${API}/data-residency/full-export`, () => new HttpResponse("PK", { headers: { "content-type": "application/zip", "content-disposition": 'attachment; filename="meno-full-export.zip"' } })),
+  http.get(`${API}/data-residency/backups`, () => HttpResponse.json({ lastSuccessAt: "2026-12-22T20:00:00Z", recent: [{ finishedAt: "2026-12-22T20:00:00Z", succeeded: true, copiedOffsite: true }] })),
+  http.get(`${API}/branding`, () => HttpResponse.json(mockBranding)),
+  http.put(`${API}/branding`, async ({ request }) => {
+    mockBranding = (await request.json()) as Record<string, string>;
+    return HttpResponse.json(mockBranding);
+  }),
+  http.get(`${API}/sandbox`, () => HttpResponse.json(mockSandbox)),
+  http.post(`${API}/sandbox`, async ({ request }) => {
+    const body = (await request.json()) as { email: string };
+    mockSandbox = { practiceCopy: false, exists: true, ownerEmail: body.email };
+    return HttpResponse.json(mockSandbox);
+  }),
+  ...["gst", "cash-flow", "commissions", "retention"].flatMap((kind) => [
+    http.get(`${API}/reports/${kind}`, () => HttpResponse.json({ from: "2026-07-01", to: "2026-12-23", note: "Mock figures.", columns: ["Name", "Value"], rows: [[`${kind} row`, "100.00"]], totals: [{ label: "Total", value: "100.00" }] })),
+    http.get(`${API}/reports/${kind}/export`, () => new HttpResponse("Name,Value", { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="${kind}.csv"` } })),
+  ]),
+  http.get(`${API}/license/history`, () => HttpResponse.json({ items: [] })),
+  http.get(`${API}/accounting/commission-vouchers`, () => HttpResponse.json({ items: mockCommissions, payees: [] })),
+  http.post(`${API}/accounting/commission-vouchers`, async ({ request }) => {
+    const b = (await request.json()) as { id: string; agentName: string; from: string; to: string; side?: string };
+    const made = { id: b.id, side: b.side, number: mockCommissions.length + 1, payeeName: b.agentName, from: b.from, to: b.to, commission: "50.00", tdsAmount: "0.00", status: "POSTED" };
+    mockCommissions.unshift(made);
+    return HttpResponse.json(made);
+  }),
+  http.get(`${API}/license/status`, () => HttpResponse.json({ state: "EXPIRING", daysLeft: 5, restricted: false, renewalAllowed: false })),
+  http.get(`${API}/crm/loyalty-program`, () => HttpResponse.json(mockLoyalty)),
+  http.put(`${API}/crm/loyalty-program`, async ({ request }) => {
+    mockLoyalty = { ...((await request.json()) as typeof mockLoyalty), version: mockLoyalty.version + 1 };
+    return HttpResponse.json(mockLoyalty);
+  }),
+  http.get(`${API}/crm/loyalty-entries`, ({ request }) =>
+    HttpResponse.json({
+      balance: new URL(request.url).searchParams.get("partyId") ? 40 : undefined,
+      items: [{ id: "l1", partyId: "c1", customer: "Lakshmi", type: "EARN", points: 40, at: "2026-12-01T10:00:00Z" }],
+    }),
+  ),
+  http.get(`${API}/crm/segments`, () => HttpResponse.json({ items: mockSegments })),
+  http.post(`${API}/crm/segments`, async ({ request }) => {
+    const row = { ...((await request.json()) as Record<string, unknown>), version: 0 };
+    mockSegments.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${API}/crm/segments/:id/members`, () => HttpResponse.json({ items: [{ id: "c1", name: "Lakshmi", bills: 4, spend: "1250.00", lastBill: "2026-12-01" }] })),
+  http.get(`${API}/crm/memberships`, () => HttpResponse.json(mockMemberships)),
+  http.post(`${API}/crm/memberships/plans`, async ({ request }) => {
+    mockMemberships.plans.push({ ...((await request.json()) as Record<string, unknown>), version: 0 });
+    return HttpResponse.json(mockMemberships);
+  }),
+  http.get(`${API}/crm/dashboard`, () => HttpResponse.json({ days: 90, activeCustomers: 12, refillsDue: 3, pointsEarned: 240, pointsRedeemed: 50, members: 2, openComplaints: 1 })),
+  http.get(`${API}/crm/complaints`, () => HttpResponse.json({ items: mockComplaints, types: [{ code: "DAMAGED", label: "Damaged" }] })),
+  http.post(`${API}/crm/complaints`, async ({ request }) => {
+    mockComplaints.push({ ...((await request.json()) as Record<string, unknown>), number: mockComplaints.length + 1, typeLabel: "Damaged", version: 0 });
+    return HttpResponse.json({ items: mockComplaints, types: [] });
+  }),
+  http.get(`${API}/crm/customers/:id/benefits`, () => HttpResponse.json({ planName: "Gold", discountPercent: "5", freeDelivery: true, loyaltyEnabled: true, points: 100, pointValue: "0.50", minRedeemPoints: 10 })),
+  http.get(`${API}/crm/campaigns`, () => HttpResponse.json({ connected: false, items: [] })),
+  http.get(`${API}/crm/follow-ups`, () => HttpResponse.json({ items: mockFollowUps })),
+  http.post(`${API}/crm/follow-ups`, async ({ request }) => {
+    mockFollowUps.push({ ...((await request.json()) as Record<string, unknown>), done: false });
+    return HttpResponse.json({ items: mockFollowUps });
+  }),
+  http.get(`${API}/crm/refills`, () => HttpResponse.json({ connected: false, daysBefore: 3, automatic: false, items: [{ partyId: "c1", customer: "Lakshmi", dueDate: "2026-12-30", medicines: 2, consent: true }] })),
+  http.get(`${API}/crm/greetings`, () => HttpResponse.json({ connected: false, automatic: false, festivals: [], occasions: [{ partyId: "c1", customer: "Lakshmi", birthDate: "1990-05-14", consent: true }], sent: 0, notSent: 0 })),
+  http.get(`${API}/compliance/audit/pack`, () => new HttpResponse(new Uint8Array([80, 75, 5, 6]), { headers: { "Content-Type": "application/zip" } })),
+  http.get(`${API}/compliance/audit`, () => HttpResponse.json({ items: [{ at: "2026-12-20T05:00:00Z", user: "Asha", action: "UPDATE", record: "LICENCE", summary: "Changed a drug licence" }] })),
+  http.get(`${API}/accounting/integrations/tally/masters`, () => new HttpResponse("<ENVELOPE/>", { headers: { "Content-Type": "application/xml" } })),
+  http.get(`${API}/accounting/integrations/zoho`, () => HttpResponse.json({ connected: false, enabled: false, synced: 0 })),
+  http.get(`${API}/whatsapp-connection`, () => HttpResponse.json({ connected: false, enabled: false, language: "en", accepted: 0, delivered: 0, read: 0, failed: 0 })),
+  http.get(`${API}/crm/invoice-shares/settings`, () => HttpResponse.json({})),
+  http.post(`${API}/crm/invoice-shares`, () => HttpResponse.json({ sent: false, reason: "WhatsApp is not connected." })),
+  http.get(`${API}/gst/returns/summary`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", months: [{ period: "2026-12", outputTax: "50.00", inputCredit: "20.00", cashPayable: "30.00" }] })),
+  http.get(`${API}/gst/returns/gstr1/export`, () => new HttpResponse("{}", { headers: { "Content-Type": "application/json" } })),
+  http.get(`${API}/gst/returns/gstr1`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", sections: [{ code: "B2CS", label: "Sales to consumers", documents: 2, taxable: "1000.00", igst: "0.00", cgst: "25.00", sgst: "25.00", cess: "0.00" }], issues: ["INV-2: a line has no HSN code."] })),
+  http.get(`${API}/gst/returns/gstr3b`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", rows: [{ code: "3.1(a)", label: "Outward taxable supplies", taxable: "1000.00", igst: "0.00", cgst: "25.00", sgst: "25.00", cess: "0.00" }], outputTax: "50.00", inputCredit: "20.00", cashPayable: "30.00" })),
+  http.get(`${API}/gst/returns/itc`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", items: [{ invoiceId: "p1", note: false, invoiceNo: "S-1", date: "2026-12-05", gstin: "33ABCDE1234F1Z5", supplier: "Acme", taxable: "400.00", tax: "20.00", eligible: true }], available: "20.00", blocked: "0.00" })),
+  http.get(`${API}/gst/returns/reconciliation`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", imported: false, matched: 0, mismatched: 0, onlyPortal: 0, onlyBooks: 0, items: [] })),
+  http.post(`${API}/gst/returns/reconciliation`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", imported: true, matched: 1, mismatched: 0, onlyPortal: 0, onlyBooks: 0, items: [{ status: "MATCHED", supplier: "Acme", invoiceNo: "S-1", booksTax: "5.00", portalTax: "5.00" }] })),
+  http.get(`${API}/data-health`, () =>
+    HttpResponse.json({
+      checkedAt: "2026-12-23T09:00:00Z",
+      checks: [
+        { code: "STOCK_LEDGER", title: "Stock differs from the ledger", total: 0, findings: [] },
+        { code: "ITEM_WITHOUT_HSN", title: "Medicines without an HSN code", total: 1, findings: [{ label: "Sample Tablet", detail: "No HSN code", href: "/masters/items/" }] },
+      ],
+    }),
+  ),
+  http.get(`${API}/auth/sessions`, () => HttpResponse.json({ items: mockSessions })),
+  http.delete(`${API}/auth/sessions/:id`, ({ params }) => {
+    const i = mockSessions.findIndex((s) => s.id === params.id);
+    if (i < 0) return HttpResponse.json({ status: 404, code: "AUTH_SESSION_NOT_FOUND", detail: "That session is already signed out or isn't yours." }, { status: 404, headers: { "content-type": "application/problem+json" } });
+    mockSessions.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.post(`${API}/auth/logout`, () => {
     db.get().sessionUserId = null;
@@ -11738,10 +16390,13 @@ export const builtHandlers = [
   ...branchHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...complianceGateHandlers,
+  ...healthHandlers,
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...bankHandlers,
   ...licenseHandlers,
+  ...planHandlers,
+  ...homeHandlers,
   ...choiceHandlers,
   ...channelHandlers,
   ...wholesaleHandlers,
@@ -11756,14 +16411,24 @@ export const builtHandlers = [
   ...partyAddHandlers,
   ...purchaseHandlers,
   ...supplierPaymentHandlers,
+  ...customerReceiptHandlers,
+  ...branchDashboardHandlers,
   ...supplierLedgerHandlers,
   ...customerLedgerHandlers,
   ...supplierOutstandingHandlers,
   ...customerOutstandingHandlers,
   ...creditHandlers,
+  ...inboxHandlers,
   ...customerHistoryHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
+  ...salesOrderHandlers,
+  ...onlineOrderHandlers,
+  ...challanHandlers,
+  ...dispatchCheckHandlers,
+  ...grnCheckHandlers,
+  ...collectionHandlers,
+  ...stmtHandlers,
   ...purchaseInvoiceHandlers,
   ...salesInvoiceHandlers,
   ...salesReturnHandlers,
@@ -11781,6 +16446,44 @@ export const builtHandlers = [
   ...batchCategoryHandlers,
   ...bundleHandlers,
   ...lowStockHandlers,
+  ...nonMovingHandlers,
+  ...fastMovingHandlers,
+  ...agingHandlers,
+  ...reservationHandlers,
+  ...quotationHandlers,
+  ...shiftHandlers,
+  ...wholesaleInvoiceHandlers,
+  ...distributorPricingHandlers,
+  ...eInvoiceHandlers,
+  ...postingHandlers,
+  ...chequeHandlers,
+  ...rateNoteHandlers,
+  ...lockHandlers,
+  ...journalHandlers,
+  ...yearHandlers,
+  ...destructionHandlers,
+  ...licenceHandlers,
+  ...stockRequestHandlers,
+  ...smsHandlers,
+  ...finalAccountsHandlers,
+  ...customerSalesHandlers,
+  ...manufacturerReportHandlers,
+  ...staffPerformanceHandlers,
+  ...salesmanReportHandlers,
+  ...exportCentreHandlers,
+  ...accountantAccessHandlers,
+  ...printDesignHandlers,
+  ...whatsappUsageHandlers,
+  ...ownerDigestHandlers,
+  ...securityCentreHandlers,
+  ...fraudHandlers,
+  ...securityPolicyHandlers,
+  ...dataResidencyHandlers,
+  ...centralControlHandlers,
+  ...customFieldHandlers,
+  ...branchCloneHandlers,
+  ...ewayHandlers,
+  ...rplHandlers,
   ...valuationHandlers,
   ...movementHandlers,
   ...reconciliationHandlers,
@@ -11788,6 +16491,9 @@ export const builtHandlers = [
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
   ...salesReportHandlers,
+  ...salesRegisterHandlers,
+  ...auditReportHandlers, ...outstandingGroupHandlers,
+  ...profitHandlers,
   ...batchSalesHandlers,
   ...discountHandlers,
   ...reportCentreHandlers,

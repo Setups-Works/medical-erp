@@ -115,7 +115,7 @@ class CustomerLedgerIntegrationTest {
                 .andExpect(jsonPath("$.totals.creditNotes").value("310.0000"))
                 .andExpect(jsonPath("$.totals.outstanding").value("2690.5000"))
                 .andExpect(jsonPath("$.totals.outstandingSide").value("DR"))
-                .andExpect(jsonPath("$.notes[0]").value(org.hamcrest.Matchers.containsString("Receipts from customers are not recorded yet")))
+                .andExpect(jsonPath("$.notes[0]").value(org.hamcrest.Matchers.containsString("money paid when the bill was made")))
                 .andExpect(jsonPath("$.branches.length()").value(1));
     }
 

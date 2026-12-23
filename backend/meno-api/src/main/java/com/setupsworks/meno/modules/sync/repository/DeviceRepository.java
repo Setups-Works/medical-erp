@@ -23,4 +23,6 @@ public interface DeviceRepository extends JpaRepository<Device, UUID> {
             Device.Status status, String name, UUID id);
 
     boolean existsByTenantIdAndCounterIdAndStatus(UUID tenantId, UUID counterId, Device.Status status);
+
+    long countByTenantIdAndStatus(UUID tenantId, Device.Status status);
 }

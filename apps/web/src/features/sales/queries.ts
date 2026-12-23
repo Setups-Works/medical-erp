@@ -93,6 +93,7 @@ export type CreateSalesInvoiceLine = {
   discountPct?: string;
   cashDiscountPct?: string;
   specialDiscountPct?: string;
+  replacement?: boolean;
 };
 
 export type CreateSalesInvoiceBody = {
@@ -108,6 +109,7 @@ export type CreateSalesInvoiceBody = {
   tdsPct?: string;
   tdsAmount?: string;
   lines: CreateSalesInvoiceLine[];
+  charges?: { kind: string; amount: string }[];
 };
 
 export function useCreateSalesInvoice() {
@@ -130,3 +132,28 @@ export function usePostSalesInvoice(_id?: string) {
     ]),
   });
 }
+
+// ---------------------------------------------------------------- bill reprint (POS-10 / POS-25 / POS-27)
+
+/** The invoice, letterhead, layouts, copies so far and the QR token for the print page. Not retried: a 404 or 422 is the answer. */
+export const usePrintView = (id: string | null, enabled = true) =>
+  useQuery({ queryKey: keys.sales.printView(id ?? ""), queryFn: () => api.get("/api/v1/sales/invoices/{id}/print", { params: { id: id ?? "" } }), enabled: Boolean(id) && enabled, retry: false });
+
+/** Records one print and returns its copy number (1 = original). One Idempotency-Key per attempt, so a retry never counts a second reprint. */
+export function usePrintInvoice(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ template, idempotencyKey }: { template: string; idempotencyKey: string }) =>
+      api.post("/api/v1/sales/invoices/{id}/prints", { params: { id }, body: { template }, idempotencyKey }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.sales.printView(id) }),
+  });
+}
+
+/** Audit only: which bill lines got a label. Patient and dose text stay on this screen. */
+export function useRecordLabelPrint(id: string) {
+  return useMutation({ mutationFn: (lineNos: number[]) => api.post("/api/v1/sales/invoices/{id}/label-prints", { params: { id }, body: { lineNos } }) });
+}
+
+/** The public page behind the invoice QR: no sign-in. Not retried: "not found" is the answer. */
+export const useInvoiceVerification = (token: string | null) =>
+  useQuery({ queryKey: keys.sales.verification(token ?? ""), queryFn: () => api.get("/api/v1/public/invoice-verification/{token}", { params: { token: token ?? "" } }), enabled: Boolean(token), retry: false });

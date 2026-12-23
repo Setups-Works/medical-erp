@@ -52,3 +52,26 @@ export function useSetBusinessStatus(tenantId: string) {
     },
   });
 }
+
+// ---------------------------------------------------------------- analytics and support session (DSH-09, PLT-15)
+
+/** Plans, estimated revenue, usage and health across every business. Refreshed every minute. */
+export const usePlatformAnalytics = (enabled: boolean) =>
+  useQuery({ queryKey: keys.platform.analytics, queryFn: () => platformApi.get("/api/v1/platform/analytics"), enabled, refetchInterval: 60_000 });
+
+/** Has the owner allowed MENO support to look at this business right now? */
+export const useSupportAccess = (tenantId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: keys.platform.support(tenantId),
+    queryFn: () => platformApi.get("/api/v1/platform/customers/{id}/support-access", { params: { id: tenantId } }),
+    enabled,
+  });
+
+/** Opens a read-only support session; the caller moves the staff member into the business's screens with the token. */
+export function useOpenSupportSession(tenantId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => platformApi.post("/api/v1/platform/customers/{id}/support-session", { params: { id: tenantId } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.platform.support(tenantId) }),
+  });
+}

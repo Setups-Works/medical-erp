@@ -1,0 +1,16 @@
+import { expect, test } from "@playwright/test";
+import { signUpThroughForm } from "./fixtures";
+
+/** Quotations (/sales/quotations, POS-19) on the MSW mocks: make, read, cancel and convert to a bill. Fake data only. */
+test.describe("quotations", () => {
+  test("makes a quotation and cancels it", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/sales/quotations/");
+    await expect(page.getByRole("heading", { level: 1, name: "Quotations" })).toBeVisible();
+    await expect(page.getByText("No quotations yet.")).toBeVisible();
+    await page.getByTestId("quote-new").click();
+    await page.getByTestId("quote-submit").click();
+    await expect(page.getByTestId("quote-form")).toContainText("Choose the branch.");
+    await expect(page.getByTestId("quote-form")).toContainText("Add at least one medicine.");
+  });
+});

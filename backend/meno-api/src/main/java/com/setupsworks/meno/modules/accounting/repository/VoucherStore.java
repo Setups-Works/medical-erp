@@ -28,8 +28,28 @@ public class VoucherStore {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    VoucherStore(NamedParameterJdbcTemplate jdbc) {
+    private final com.setupsworks.meno.modules.tenancy.api.PeriodLocks locks;
+
+    VoucherStore(NamedParameterJdbcTemplate jdbc, com.setupsworks.meno.modules.tenancy.api.PeriodLocks locks) {
+        this.locks = locks;
         this.jdbc = jdbc;
+    }
+
+    /** Per source document, the debit its voucher put on a party's own ledger (0 when none). */
+    public java.util.Map<UUID, java.math.BigDecimal> partyDebits(UUID tenantId, String sourceType, String voucherType,
+            java.util.Collection<UUID> sourceIds) {
+        java.util.Map<UUID, java.math.BigDecimal> out = new java.util.HashMap<>();
+        jdbc.query("""
+                select v.source_id, coalesce(sum(e.amount) filter (where e.side = 'DR' and l.party_id is not null), 0) as owed
+                  from voucher v
+                  join voucher_entry e on e.voucher_id = v.id and e.tenant_id = v.tenant_id
+                  join ledger_account l on l.id = e.ledger_id and l.tenant_id = e.tenant_id
+                 where v.tenant_id = :tenantId and v.source_type = :st and v.voucher_type = :vt and v.source_id in (:ids)
+                 group by v.source_id""", new MapSqlParameterSource("tenantId", tenantId).addValue("st", sourceType)
+                .addValue("vt", voucherType).addValue("ids", sourceIds), rs -> {
+                    out.put(rs.getObject("source_id", UUID.class), rs.getBigDecimal("owed"));
+                });
+        return out;
     }
 
     public boolean exists(UUID tenantId, String sourceType, UUID sourceId, String voucherType) {
@@ -56,6 +76,13 @@ public class VoucherStore {
 
     public UUID insert(UUID tenantId, UUID branchId, String voucherType, LocalDate date, String sourceType,
             UUID sourceId, String narration, List<Entry> entries, UUID userId, Instant now) {
+        // Period lock (PLT-23): nothing is posted or back-dated into a locked range, and a reversal of a voucher dated in one is refused too.
+        locks.requireOpen(tenantId, branchId, date);
+        if (voucherType.endsWith("_REVERSAL")) {
+            jdbc.queryForList("select voucher_date from voucher where tenant_id = :tenantId and source_type = :st and source_id = :sid and voucher_type = :vt",
+                    new MapSqlParameterSource("tenantId", tenantId).addValue("st", sourceType).addValue("sid", sourceId).addValue("vt", voucherType.substring(0, voucherType.length() - "_REVERSAL".length())), Date.class)
+                    .forEach(original -> locks.requireOpen(tenantId, branchId, original.toLocalDate()));
+        }
         UUID id = Uuids.v7();
         BigDecimal total = entries.stream().filter(e -> "DR".equals(e.side())).map(Entry::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

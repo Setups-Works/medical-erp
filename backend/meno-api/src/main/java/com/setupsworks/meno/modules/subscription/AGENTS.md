@@ -46,3 +46,46 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - For LIC-02 (issuing, not built): generate with `LicenseKeyCodec.generate`, hash with `LicenseKeyHasher.hash(canonical)`, insert with `LicenseStore.insert(NewLicense, by, now)` (copy the plan's edition, limits, features and grace days onto the license), show the key once, keep `key_last4`. Revoke = `status = 'REVOKED'`.
 - (mine, Prakalya / Nitheesh to confirm) The binding CHECK lets a key be REVOKED before it was ever activated (the design note's "ISSUED = no tenant" would forbid that). Activation is allowed from the day of issue even when `starts_at` is later (the plan snapshot then starts on `starts_at`); an expired key (`expires_at` before today, UTC day like the rest of this module) is refused, with no grace on activation. A business that already holds a live license cannot add a second key (design note: one ACTIVE license per business) until renewal exists. Per-business limit counts the business, not the person (one owner, same effect). The pepper is one value: changing it makes every key issued unusable. The onboarding Plan step is not marked done by activating (that step isn't available yet). Keys longer than 100 characters are refused as malformed without hashing.
 - Not built: issuing / revoking / re-issuing keys (LIC-02, MENO staff console), signed certificate (LIC-04), renewal and extension (LIC-10), expiry, grace and restricted mode (LIC-06), offline activation and device binding, Settings → License page (the endpoint and `LicenseActivation` component are reusable), emailing keys.
+
+## Plan selection (PLT-14, `/onboarding/plan`)
+
+- `api.PlanSelection` (facade) is implemented by `service.PlanSelectionService`. The HTTP endpoints (`/api/v1/subscription`, `/trial`) live in **tenancy** (`PlanStepController`), because tenancy knows the business's edition and the onboarding step and `subscription` may not depend on `tenancy` (that would be a cycle).
+- Rules (builder's, researched, confidence C, `docs/compliance/RESEARCHED_ANSWERS.md`): only plans on sale today; plan edition = the business's edition or BOTH (422 `SUBSCRIPTION_EDITION_MISMATCH`); trial length from `meno.subscription.trial.days` (default 14) and `meno.subscription.trial.enabled`; a business with no plan starts a trial, a business on a trial may switch (dates stay, `If-Match` required), a business on a paid plan gets 409 `SUBSCRIPTION_ALREADY_ACTIVE`; a plan below current usage (active users, branches) is refused (409 `SUBSCRIPTION_USAGE_OVER_LIMIT`); choosing the held plan again changes nothing.
+- Runs in the system scope (platform tables) keyed by the token's tenant; one advisory lock per business serialises two taps.
+- Not built: expiry, grace and restricted mode (LIC-06), enforcement of the invoices-per-month and devices limits, payment, a per-plan trial length.
+
+## Subscription management (PLT-14, `/admin/subscription`)
+
+The catalogue also carries `usage` (users, branches, devices, bills this month from `subscription_usage()`) and `meters`. Users and branches are enforced (409 `SUBSCRIPTION_LIMIT_REACHED`); devices and bills a month only warn, because a counter must never refuse a sale and an offline bill reaches the server later (builder's rule, confidence C). Warning level: `meno.subscription.trial.warn-percent`.
+
+## Tenant health probe (PLT-40, Hub BE #1504)
+- `LicenceHealthProbe` answers the LICENCE check of the tenant health page (`platform::api` `TenantHealthProbe`) from `tenant_subscription`: warn days before the end, grace days after it. Read only; expiry is still not enforced (LIC-06).
+
+## Built: license console (LIC-02, LIC-08, `/platform/licenses`)
+- `GET|POST /api/v1/platform/licenses`, `GET …/{id}`, `POST …/{id}/extend|change-plan|suspend|resume|revoke|reissue-key|transfer` (`platform.license.view|manage`). Issue needs `Idempotency-Key`; the full key is in that answer (and the optional email) only. Every change needs a reason and If-Match, writes `license_event` (insert-only) and `platform_change`, and passes the SEC-06 gate (`LICENSE_CHANGE|REVOKE|TRANSFER`). 2FA follows the platform's hardware-key switches.
+- An activated licence's `tenant_subscription` follows it; a transfer ends the old business's plan today. Suspending or revoking does not yet restrict the business (restricted mode, LIC-06, not built).
+- LIC-11: `GET|PUT /api/v1/platform/billing-profile` (`platform.billing.manage` to save), `GET|POST …/licenses/{id}/invoices`, `POST …/license-invoices/{id}/credit-note`. Rate, SAC and MENO's details are effective-dated rows staff type (no defaults: no row, no invoice; R-36). Numbers are gapless per financial year; invoices are insert-only and reversed by a full credit note. PDF is the browser's print.
+- Not built: the signed certificate (LIC-04), e-invoice (IRN) for MENO's own invoices, part credit notes, the business's own view of these invoices (ADM-10, `/admin/billing`).
+
+## Billing & invoices (ADM-10, `/admin/billing`)
+- `GET /api/v1/subscription/invoices` (`subscription.billing.view`): the business's `platform_invoice` rows (RLS `tenant_read`) with payments and balance.
+- `POST /api/v1/platform/license-invoices/{id}/payments` (`platform.billing.manage`, `Idempotency-Key`): money MENO received; never more than what is due. Online collection is not built.
+
+## Tenant license page (LIC-09, `/admin/license`)
+- `GET /api/v1/license/history` (`subscription.license.view`). The page also uses `GET /license` and the usage meters of `GET /subscription`.
+- Still open: signed license certificate (LIC-04), full enforcement (LIC-05), expiry reminders and restricted mode (LIC-06), renewal with a new key (LIC-10, activation answers 409).
+
+## Lifecycle, enforcement, renewal, certificate
+- `GET /api/v1/license/status` (signed in): VALID / EXPIRING / GRACE / EXPIRED, shown as a banner; `LICENSE_EXPIRY` alert at 30 / 15 / 7 / 1 days.
+- `meno.subscription.enforcement.enabled` (default **off**): after grace, POSTs under `blocked-paths` answer `SUBSCRIPTION_LICENSE_EXPIRED`; retail plans are refused `wholesale-paths`.
+- `meno.subscription.license.renewal-enabled` (default **off**): a second key replaces the live license at once; no stacking or pro-rata.
+- `GET /api/v1/license/certificate`: EdDSA JWS, 7 days; needs `signing-key` and `signing-kid`. Still open: include it at login and sync, verify it in web and desktop (LIC-04); device and bills-a-month caps (LIC-05).
+
+## License page completion (BE #1624 / FE #1625)
+This section replaces the "still open" notes above.
+- Owns also `license_event`. API: `EntitlementGuard` (capacity USERS / BRANCHES / DEVICES, `requireWritableOn`, `requireEdition`, `requireFeature`) and `LicenseCertificates.forTenant`. Allowed to be used by `auth`, `sync`, `sales`, `identity`, `tenancy`.
+- Codes: SUBSCRIPTION_LIMIT_REACHED (409), SUBSCRIPTION_LICENSE_EXPIRED / _EDITION / _FEATURE (403). These are the FEATURES.md `license_*` codes in the module's naming.
+- Restricted mode (`meno.subscription.enforcement.*`, default off): `blocked-paths` minus `allowed-paths`; offline bills dated up to the last grace day still sync, later ones are quarantined. It is a deployment switch, not a tenant setting: a business must not switch its own license off.
+- Certificate: returned by login / refresh, activation and state, device status, and `GET /license/certificate` (any signed-in person). Signing key and `kid` are secrets; public keys are bundled in `apps/web/src/lib/licensePublicKeys.json` (`{"kid":"base64 SPKI"}`), which the desktop app ships with the web build. Rotate: add the new public key, release the apps, then change the server's key and kid.
+- Renewal (`renewal-enabled`, default off): same plan starts the day after the old end; another plan starts on the key's date; a later start waits as `SCHEDULED` (one per business) until `LicenseRenewalJob` or a license read promotes it. Suspended licenses can't be renewed around. `pro-rata-credit-enabled` (default off) records `license.prorata_credit` on an immediate upgrade; MENO staff apply it on the invoice.
+- Reminders and the expiring window come from `reminder-days`.

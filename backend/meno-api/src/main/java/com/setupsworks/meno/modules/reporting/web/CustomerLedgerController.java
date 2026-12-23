@@ -40,8 +40,7 @@ class CustomerLedgerController {
     @Operation(operationId = "getCustomerLedger", summary = "A customer's ledger: entries with a running balance and totals",
             description = "Posted sales invoices (debit) and posted credit notes (credit), oldest first, with the "
                     + "running balance (what the customer owes the business). Drafts, cancelled documents, credit notes "
-                    + "settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts from "
-                    + "customers are not recorded yet, so the balance is before receipts. from / to are inclusive dates "
+                    + "settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts are credits. from / to are inclusive dates "
                     + "on the document date (at most meno.party.ledger.max-range-days apart); totals and the closing "
                     + "balance cover that period; the opening balance carries everything before from. branchId narrows "
                     + "to one branch (the customer's own opening balance is then left out). A customer merged into "

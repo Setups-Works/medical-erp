@@ -24,6 +24,12 @@ public interface CatalogFacade {
     /** The signed-in tenant's medicine, or empty for an unknown id or another tenant's. */
     Optional<ItemRef> findItem(UUID itemId);
 
+    /** The manufacturer of the signed-in tenant's medicine; empty when the medicine is unknown or has none (PRC-11 company-wise discounts). */
+    Optional<UUID> manufacturerOf(UUID itemId);
+
+    /** The name of the signed-in tenant's manufacturer, or empty for an unknown id or another tenant's. */
+    Optional<String> manufacturerName(UUID manufacturerId);
+
     /**
      * Active medicines grouped by their HSN code, with how many use each (GST-11 masters check). HSN order. Medicines
      * without an HSN are not in the list: see {@link #itemsWithoutHsn}.

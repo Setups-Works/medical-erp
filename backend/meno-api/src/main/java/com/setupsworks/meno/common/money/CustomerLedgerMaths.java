@@ -14,13 +14,13 @@ import java.util.UUID;
  * Sign convention: a balance is "what the customer owes us"; positive = Dr (the customer owes us), negative = Cr (we
  * owe the customer, for example a credit note larger than the bills). A posted sales invoice is a debit (the customer
  * owes more); a posted credit note is a credit (the customer owes less). Money is exact BigDecimal at 4 places,
- * HALF_UP, through {@link SupplierLedgerMaths#money} so there is one rounding rule. Receipts from customers are not
- * recorded anywhere yet; when they are they are one more credit {@link DocType}.
+ * HALF_UP, through {@link SupplierLedgerMaths#money} so there is one rounding rule. A receipt (recorded, or paid at
+ * the counter) is a credit that clears the invoice it was allocated to first.
  */
 public final class CustomerLedgerMaths {
 
     /** An interest note is a debit like an invoice; a contra voucher is a credit like a credit note. */
-    public enum DocType { SALES_INVOICE, CREDIT_NOTE, INTEREST_NOTE, CONTRA }
+    public enum DocType { SALES_INVOICE, CREDIT_NOTE, INTEREST_NOTE, CONTRA, RECEIPT }
 
     /** One posted document. {@code amount} is positive. */
     public record Doc(DocType type, UUID id, String docNo, LocalDate date, UUID branchId, String branchName,
@@ -91,7 +91,7 @@ public final class CustomerLedgerMaths {
 
     private static SupplierLedgerMaths.Doc owedForm(Doc d) {
         return new SupplierLedgerMaths.Doc(d.isDebit() ? SupplierLedgerMaths.DocType.PURCHASE_INVOICE
-                : SupplierLedgerMaths.DocType.DEBIT_NOTE, d.id(), d.docNo(), d.date(), d.branchId(), d.branchName(),
+                : d.type() == DocType.RECEIPT ? SupplierLedgerMaths.DocType.PAYMENT : SupplierLedgerMaths.DocType.DEBIT_NOTE, d.id(), d.docNo(), d.date(), d.branchId(), d.branchName(),
                 d.amount());
     }
 
@@ -125,5 +125,22 @@ public final class CustomerLedgerMaths {
             List<Integer> bucketDays) {
         return SupplierLedgerMaths.ageing(signedOpening, docs.stream().map(CustomerLedgerMaths::owedForm).toList(),
                 dueDates, asOf, bucketDays);
+    }
+
+    /** {@link #settle} with receipts taken off the invoices they name first. */
+    public static SupplierLedgerMaths.Settlement settle(BigDecimal signedOpening, List<Doc> docs,
+            java.util.function.Function<SupplierLedgerMaths.Doc, LocalDate> dueDates,
+            List<SupplierLedgerMaths.PaymentFact> receipts) {
+        var owed = docs.stream().map(CustomerLedgerMaths::owedForm).toList();
+        return SupplierLedgerMaths.settle(signedOpening, owed, dueDates, SupplierLedgerMaths.applied(owed, receipts));
+    }
+
+    /** {@link #ageing} with the same receipts. */
+    public static SupplierLedgerMaths.Ageing ageing(BigDecimal signedOpening, List<Doc> docs,
+            java.util.function.Function<SupplierLedgerMaths.Doc, LocalDate> dueDates, LocalDate asOf,
+            List<Integer> bucketDays, List<SupplierLedgerMaths.PaymentFact> receipts) {
+        var owed = docs.stream().map(CustomerLedgerMaths::owedForm).toList();
+        return SupplierLedgerMaths.ageing(signedOpening, owed, dueDates, asOf, bucketDays,
+                SupplierLedgerMaths.applied(owed, receipts));
     }
 }

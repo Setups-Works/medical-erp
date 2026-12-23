@@ -44,7 +44,8 @@ class SaleStockService implements SaleStock {
             return List.of();
         }
         return jdbc.query("""
-                select b.id, b.item_id, b.batch_no, b.expiry_date, b.mrp, b.selling_rate, s.qty
+                select b.id, b.item_id, b.batch_no, b.expiry_date, b.mrp, b.selling_rate, s.qty,
+                       coalesce(b.landed_cost, b.purchase_rate) as unit_cost
                   from batch b join stock_balance s on s.batch_id = b.id and s.tenant_id = b.tenant_id
                  where b.tenant_id = :tenantId and b.branch_id = :branchId and b.item_id in (:items)
                    and b.status = 'ACTIVE' and s.qty > 0 and b.expiry_date > :blocked
@@ -53,7 +54,8 @@ class SaleStockService implements SaleStock {
                         .addValue("items", itemIds).addValue("blocked", lastBlockedDate),
                 (rs, n) -> new Batch(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
                         rs.getString("batch_no"), rs.getObject("expiry_date", LocalDate.class),
-                        rs.getBigDecimal("mrp"), rs.getBigDecimal("selling_rate"), rs.getBigDecimal("qty")));
+                        rs.getBigDecimal("mrp"), rs.getBigDecimal("selling_rate"), rs.getBigDecimal("qty"),
+                        rs.getBigDecimal("unit_cost")));
     }
 
     @Override
@@ -67,6 +69,7 @@ class SaleStockService implements SaleStock {
             MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId).addValue("batch", t.batchId())
                     .addValue("branchId", branchId).addValue("line", t.lineId()).addValue("invoice", invoiceId)
                     .addValue("movement", Uuids.v7()).addValue("qty", t.qty()).addValue("slack", ROUNDING_SLACK)
+                    .addValue("reason", t.reason(), Types.VARCHAR)
                     .addValue("now", now).addValue("by", userId, Types.OTHER);
             List<BigDecimal> taken = jdbc.query("""
                     with held as (
@@ -86,9 +89,9 @@ class SaleStockService implements SaleStock {
             p.addValue("change", taken.get(0).negate());
             jdbc.update("""
                     insert into inventory_movement (id, tenant_id, branch_id, batch_id, qty_change, movement_type,
-                           source_type, source_id, source_line_id, occurred_at, created_at, created_by)
+                           source_type, source_id, source_line_id, reason, occurred_at, created_at, created_by)
                     values (:movement, :tenantId, :branchId, :batch, :change, 'SALE', 'SALES_INVOICE', :invoice,
-                            :line, :now, :now, :by)""", p);
+                            :line, :reason, :now, :now, :by)""", p);
         }
     }
 }

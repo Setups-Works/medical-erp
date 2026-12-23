@@ -74,6 +74,17 @@ class AuthController {
                 HttpStatus.OK);
     }
 
+    @Operation(summary = "Finish a risky sign-in with a passkey", description = "After login answered 401 AUTH_STEP_UP_REQUIRED with a challenge: send the passkey's answer here. Sets meno_refresh like login.")
+    @SecurityRequirements
+    @ApiResponse(responseCode = "200", description = "Signed in")
+    @ApiResponse(responseCode = "401", description = "AUTH_STEP_UP_FAILED",
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping("/step-up")
+    ResponseEntity<SessionResponses.TokenResponse> stepUp(@Valid @RequestBody StepUpRequest request, HttpServletRequest http) {
+        return responses.withRefreshCookie(TenantContext.callAsSystem(() -> authService.stepUp(request.challengeId(), request.credentialId(), request.clientDataJSON(), request.authenticatorData(), request.signature(),
+                SessionResponses.clientInfo(http))), HttpStatus.OK);
+    }
+
     @Operation(summary = "Get a new access token",
             description = "Uses the meno_refresh cookie, rotates it and returns a new access token.")
     @SecurityRequirements
@@ -115,6 +126,26 @@ class AuthController {
                 .build();
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(name = "SignInSessionList")
+    record SessionList(List<AuthService.Session> items) {
+    }
+
+    @Operation(summary = "Where I am signed in", description = "The signed-in person's own live sessions; current marks this one.")
+    @ApiResponse(responseCode = "200", description = "Sessions, most recently used first")
+    @GetMapping("/sessions")
+    SessionList listSessions(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        return new SessionList(authService.sessions(TenantContext.userId().orElseThrow(), refreshToken));
+    }
+
+    @Operation(summary = "Sign one of my sessions out")
+    @ApiResponse(responseCode = "204", description = "Signed out")
+    @ApiResponse(responseCode = "404", description = "AUTH_SESSION_NOT_FOUND (also another person's session)")
+    @org.springframework.web.bind.annotation.DeleteMapping("/sessions/{id}")
+    ResponseEntity<Void> endSession(@org.springframework.web.bind.annotation.PathVariable UUID id) {
+        authService.endSession(TenantContext.userId().orElseThrow(), id);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Who am I", description = "User, tenant and roles from the access token, and the "
             + "permissions those roles carry (the UI shows only what the person may do; the API still checks).")
     @ApiResponse(responseCode = "200", description = "Current user")
@@ -130,6 +161,10 @@ class AuthController {
     }
 
     /** identifier: email or Indian mobile. Its format is checked in identity, where a bad one looks like a wrong password. */
+    record StepUpRequest(@jakarta.validation.constraints.NotNull java.util.UUID challengeId, @NotBlank @Size(max = 2048) String credentialId, @NotBlank @Size(max = 8192) String clientDataJSON,
+            @NotBlank @Size(max = 8192) String authenticatorData, @NotBlank @Size(max = 2048) String signature) {
+    }
+
     record LoginRequest(
             @NotBlank @Size(max = 254) @Schema(example = "owner@example.com or 9876543210") String identifier,
             @NotBlank @Size(max = 128) String password) {

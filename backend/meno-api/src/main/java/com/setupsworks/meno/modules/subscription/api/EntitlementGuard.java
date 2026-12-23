@@ -6,9 +6,9 @@ package com.setupsworks.meno.modules.subscription.api;
  */
 public interface EntitlementGuard {
 
-    /** What a plan can cap. Devices and bills a month wait for their rules (LICENSING.md, not confirmed). */
+    /** What a plan can cap. Bills a month only warns: a counter never refuses a sale (R-38). */
     enum Capacity {
-        USERS, BRANCHES
+        USERS, BRANCHES, DEVICES
     }
 
     /**
@@ -16,4 +16,13 @@ public interface EntitlementGuard {
      * many the business has now (including ones already promised, such as open invitations).
      */
     void requireRoomForOneMore(Capacity capacity, long current);
+
+    /** LIC-06: 403 SUBSCRIPTION_LICENSE_EXPIRED when a document made on {@code madeOn} is after the grace days. */
+    void requireWritableOn(java.time.LocalDate madeOn);
+
+    /** 403 SUBSCRIPTION_LICENSE_EDITION when the plan is for the other edition ({@code RETAIL} or {@code WHOLESALE}). */
+    void requireEdition(String edition);
+
+    /** 403 SUBSCRIPTION_LICENSE_FEATURE when the plan does not list {@code feature}. */
+    void requireFeature(String feature);
 }

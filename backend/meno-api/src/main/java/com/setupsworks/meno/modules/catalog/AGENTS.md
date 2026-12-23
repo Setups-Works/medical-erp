@@ -400,3 +400,13 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Built: bundled medicine list as a reference provider (CAT-10, 18-12-2026)
 With `MENO_MEDICINE_PROVIDER=seed` the existing search-as-you-type and pre-fill (CAT-23 / CAT-24) read the operator-loaded list (see `integrations/AGENTS.md`). `referenceId` and `GET /medicine-reference/products/{id}` accept `SEED…` ids as well as `DDID…`; an item saved from a SEED id gets `source = SEED` (`ck_item_source` now allows it) with its `source_id`. Off by default and empty: no data licence yet (R-30 / R-46), so the PR says "researched, awaiting sign-off".
+
+## Selling a bundle (CAT-26, built 22-12-2026)
+`BillingItems.searchBundles` (catalog api) lets the counter find an active bundle by name, code or barcode when every component is active and not discontinued. `GET /api/v1/pos/items` now answers `bundles` next to `items`: each with its parts (pack quantity and the medicine with its sellable batches) and `sellable` (every component has a batch holding at least one kit). Adding a kit adds one bill line per component (first-expiry batch), so posting, FEFO, stock ledger, GST per component and idempotency are the normal counter ones; the invoice has component lines, no kit line. The kit's price is the sum of its components' prices (a bundle has no price of its own). Not built: a kit line on the printed invoice, a kit price / discount, bundles in sales orders and import / export.
+
+## Barcode management close-out (INV-15, `/masters/barcodes`, 23-12-2026)
+Audit against `FEATURES.md`: INV-15 "Barcode label printing for loose / repacked items" is built end to end (label options endpoint, size and field choice, preview, browser printing; PRs #310 and #342) and CAT-04 is Implemented. QR codes and thermal-printer drivers are not part of either row (thermal sizes print through the browser's page size). This note exists so the page's Hub cards, left In progress by the reopening of 21-12-2026, can move to In review and be ticked by the merge.
+
+## Counter lookups (CAT-21, CAT-22)
+- `api.DrugReference`: US label facts by salt, through `drug_name_map` (Indian to US name). Information only: it never blocks a bill and the screen says the Indian label may differ.
+- `api.UnknownBarcode`: what the reference lists know about a code no item has; the counter links to `/masters/items/new?barcode=`.

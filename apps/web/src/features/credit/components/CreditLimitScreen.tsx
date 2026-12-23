@@ -8,23 +8,23 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { CREDIT_PAGE_SIZE, useCreditList } from "../queries";
-import { ALL, CREDIT_MANAGE, CREDIT_OVERRIDE, CREDIT_VIEW, NOT_BUILT_NOTE, NOT_ENFORCED_NOTE, STATUS_ORDER, ageText, daysText, parseStatus, statusBadge } from "../utils";
+import { ALL, CREDIT_MANAGE, CREDIT_OVERRIDE, CREDIT_VIEW, STATUS_ORDER, ageText, daysText, parseStatus, statusBadge } from "../utils";
 import { CreditHistorySheet } from "./CreditHistorySheet";
+import { CreditOverrideAskSheet } from "./CreditOverrideAskSheet";
 import { CreditOverrideDialog } from "./CreditOverrideDialog";
 import { CreditTermsSheet } from "./CreditTermsSheet";
 import { UtilisationBar } from "./UtilisationBar";
 
 const ZONE = "Asia/Kolkata";
 
-type Panel = { kind: "terms" | "override" | "history"; row: CreditListRow } | null;
+type Panel = { kind: "terms" | "override" | "history" | "ask"; row: CreditListRow } | null;
 
 /**
  * Customer credit limit (/wholesale/credit, PTY-07): every customer and retailer with their limit, credit days, what they owe
  * now, the credit left, how much of the limit is used, the age of their oldest open invoice and a status (OK, near the limit,
  * over it, overdue, or no limit). With party.credit.manage a row's "Change" sets the limit and days (with a reason); with
- * credit.override.grant "Override" lets one bill go above the limit until a time; "History" shows who changed what. Billing does
- * not post invoices yet, so nothing is blocked today (the page says so). This is the value-limit page; limits by open-bill
- * count and bill age (WHS-04 / PTY-34) are a separate, later page on the same route. The limit and days shown are the
+ * credit.override.grant "Override" lets one bill go above the limit until a time; "History" shows who changed what. A credit bill is checked against the limit, the
+ * bill rules and (if the business turns it on) overdue bills when it is posted. The limit and days shown are the
  * customer's own, else their customer group's (a "from group" chip says so; PTY-12). Keyboard: "/" focuses search, Esc
  * clears it, Tab reaches every action, Esc closes the drawers.
  */
@@ -40,6 +40,7 @@ export function CreditLimitScreen() {
   const denied = (ready && !permissions.has(CREDIT_VIEW)) || (list.isError && isApiError(list.error) && list.error.status === 403);
   const canManage = ready && permissions.has(CREDIT_MANAGE);
   const canOverride = ready && permissions.has(CREDIT_OVERRIDE);
+  const canAsk = ready && !canOverride && permissions.has("approval.credit.request");
   const header = { eyebrow: "Wholesale", title: "Customer credit limit", description: "What each customer may owe, what they owe now and how much credit is left." };
 
   if (denied) {
@@ -73,9 +74,14 @@ export function CreditLimitScreen() {
           Change
         </Button>
       )}
-      {canOverride && r.creditLimit != null && (
+      {canOverride && (r.creditLimit != null || r.status === "OVERDUE" || r.maxOpenBills != null || r.maxBillAgeDays != null) && (
         <Button variant="outline" size="sm" onClick={() => setPanel({ kind: "override", row: r })} data-testid={`credit-override-${r.code ?? r.id}`} aria-label={`Override the limit of ${r.name}`}>
           Override
+        </Button>
+      )}
+      {canAsk && (r.creditLimit != null || r.status === "OVERDUE" || r.maxOpenBills != null || r.maxBillAgeDays != null) && (
+        <Button variant="outline" size="sm" onClick={() => setPanel({ kind: "ask", row: r })} data-testid={`credit-ask-${r.code ?? r.id}`} aria-label={`Ask a manager to override the limit of ${r.name}`}>
+          Ask a manager
         </Button>
       )}
       <Button variant="ghost" size="sm" onClick={() => setPanel({ kind: "history", row: r })} data-testid={`credit-history-${r.code ?? r.id}`} aria-label={`History of ${r.name}`}>
@@ -125,6 +131,7 @@ export function CreditLimitScreen() {
       cell: (r) => (
         <>
           <span className="block text-[13px] text-ink-2">{ageText(r.oldestInvoiceAgeDays) || "-"}</span>
+          <span className="block text-[12px] text-ink-3">{billsText(r)}</span>
           {Number(r.overdueAmount) > 0 && <span className="block text-[12px] tabular-nums text-ink-3">{formatMoney(r.overdueAmount)} overdue</span>}
         </>
       ),
@@ -145,6 +152,7 @@ export function CreditLimitScreen() {
         <GroupChip row={r} />
         {r.availableCredit != null && <span>Left <span className="tabular-nums text-ink-2">{formatMoney(r.availableCredit)}</span></span>}
         {r.oldestInvoiceAgeDays != null && <span>{ageText(r.oldestInvoiceAgeDays)}</span>}
+        <span>{billsText(r)}</span>
       </span>
       <UtilisationBar pct={r.utilisationPct} status={r.status} name={r.name ?? ""} />
       {actions(r)}
@@ -176,7 +184,6 @@ export function CreditLimitScreen() {
           <div className="flex flex-col gap-3">
             <Pagination page={page} size={CREDIT_PAGE_SIZE} totalItems={list.data?.totalItems ?? 0} totalPages={list.data?.totalPages ?? 0} onPageChange={setPage} busy={list.isFetching} noun="customers" />
             <ul className="list-disc pl-5 text-[12.5px] text-ink-3" data-testid="credit-notes">
-              <li>{NOT_BUILT_NOTE}</li>
               {notes.map((n) => (
                 <li key={n}>{n}</li>
               ))}
@@ -184,16 +191,20 @@ export function CreditLimitScreen() {
           </div>
         }
       >
-        <Callout tone="info" data-testid="credit-not-enforced">
-          {NOT_ENFORCED_NOTE}
-        </Callout>
         {body}
       </ReportPage>
       <CreditTermsSheet row={panel?.kind === "terms" ? panel.row : null} open={panel?.kind === "terms"} onOpenChange={(o) => !o && setPanel(null)} />
       <CreditOverrideDialog row={panel?.kind === "override" ? panel.row : null} limits={list.data?.limits} open={panel?.kind === "override"} onOpenChange={(o) => !o && setPanel(null)} />
+      <CreditOverrideAskSheet row={panel?.kind === "ask" ? panel.row : null} onClose={() => setPanel(null)} />
       <CreditHistorySheet row={panel?.kind === "history" ? panel.row : null} open={panel?.kind === "history"} onOpenChange={(o) => !o && setPanel(null)} />
     </>
   );
+}
+
+/** "2 open of 5 · pays in 18 days": the bill rules and the customer's payment habit. */
+function billsText(r: CreditListRow): string {
+  const bills = `${r.openBills ?? 0} open${r.maxOpenBills == null ? "" : ` of ${r.maxOpenBills}`}`;
+  return [bills, r.maxBillAgeDays == null ? "" : `age limit ${r.maxBillAgeDays} days`, r.averagePaymentDays == null ? "" : `pays in ${r.averagePaymentDays} days`].filter(Boolean).join(" · ");
 }
 
 /** "from group Hospitals" when the limit or the days shown are the customer group's, not the customer's own (PTY-12). */

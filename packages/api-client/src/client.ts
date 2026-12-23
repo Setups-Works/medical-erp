@@ -81,6 +81,8 @@ export type ApiClientConfig = {
   /** Called after login / refresh / signup with the new tokens, or null when the session ends. */
   onSession: (tokens: TokenResponse | null) => void;
   getBranchId?: () => string | null;
+  /** The id of the registered counter device the app runs on (the desktop app); sent as X-Meno-Device. */
+  getDeviceId?: () => string | null;
   fetch?: typeof fetch;
   /**
    * false for the platform (MENO staff) client: its tokens have no refresh cookie, and a tenant refresh must never
@@ -92,7 +94,8 @@ export type ApiClientConfig = {
 
 type RequestOptions<O> = {
   params?: PathParams<O>;
-  query?: Record<string, string | number | boolean | undefined>;
+  /** A list is sent comma-separated, which the API reads back as a list. */
+  query?: Record<string, string | number | boolean | readonly string[] | undefined>;
   body?: RequestBody<O>;
   formData?: FormData;
   /** "text" for endpoints that answer a file (CSV): the body comes back as a string instead of parsed JSON. */
@@ -126,6 +129,9 @@ export function createApiClient(config: ApiClientConfig) {
     const headers = new Headers({ Accept: opts.accept ?? "application/json, application/problem+json" });
     const token = config.getAccessToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
+    // The registered counter device this app runs on (PLT-35 device binding); the server only asks for it when the business switched binding on.
+    const device = config.getDeviceId?.();
+    if (device) headers.set("X-Meno-Device", device);
     const branch = config.getBranchId?.();
     if (branch) headers.set("X-Branch-Id", branch);
     if (opts.idempotencyKey) headers.set("Idempotency-Key", opts.idempotencyKey);

@@ -61,7 +61,7 @@ class SalesReturnDraftServiceTest {
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final SalesReturnDraftService service = new SalesReturnDraftService(writes, store, reads, branches, years,
             numbers, permissions, audit, new SalesReturnProperties(2, 20),
-            Clock.fixed(Instant.parse("2026-12-08T10:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-12-08T10:00:00Z"), ZoneOffset.UTC), org.mockito.Mockito.mock(com.setupsworks.meno.modules.approval.api.ApprovalGate.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);

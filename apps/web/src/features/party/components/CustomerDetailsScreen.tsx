@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CustomFieldsCard } from "@/features/customFields/components/CustomFieldsCard";
 import { useEffect } from "react";
 import { isApiError, type CustomerDetail } from "@meno/api-client";
 import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "@meno/ui";
@@ -9,7 +10,7 @@ import { customerHistoryHref } from "@/features/crm/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomer } from "../queries";
-import { creditDaysText, customerHref, customerLedgerHref, customerOutstandingHref, partyTypeLabel, stateText } from "../utils";
+import { creditDaysText, customerHref, customerLedgerHref, customerStatementHref, customerOutstandingHref, partyTypeLabel, stateText } from "../utils";
 import { PartyMergedNotice } from "./PartyMergedNotice";
 import { CustomerHealthCard } from "./CustomerHealthCard";
 import { PartyProfileCards } from "./PartyProfileCards";
@@ -78,6 +79,11 @@ export function CustomerDetailsScreen() {
             {permissions.has("party.ledger.view") && (
               <Link href={customerLedgerHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="customer-ledger-link">
                 Ledger
+              </Link>
+            )}
+            {permissions.has("party.ledger.view") && (
+              <Link href={customerStatementHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="customer-statement-link">
+                Statement
               </Link>
             )}
             {permissions.has("party.outstanding.view") && (
@@ -160,6 +166,7 @@ export function CustomerDetailsScreen() {
       <PartyReminderCard id={id} customer={true} />
       <PartyRoleLinkCard id={id} customer={true} />
       {data.type === "CUSTOMER" ? <CustomerHealthCard customerId={id} /> : <SalesSetupCard customerId={id} />}
+      <CustomFieldsCard target="PARTY" recordId={id} />
       <NotBuilt />
     </div>
   );

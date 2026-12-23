@@ -94,6 +94,18 @@ public class RefreshToken {
         return userId;
     }
 
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public String getUserAgent() {
+        return userAgent;
+    }
+
+    public String getCreatedByIp() {
+        return createdByIp;
+    }
+
     public UUID getFamilyId() {
         return familyId;
     }

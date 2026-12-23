@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.subscription.repository;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -10,6 +11,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import com.setupsworks.meno.common.persistence.Uuids;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -60,6 +63,64 @@ public class LicenseStore {
     public void lockTenant(UUID tenantId) {
         jdbc.queryForObject("select pg_advisory_xact_lock(hashtextextended(:k, 0))::text",
                 new MapSqlParameterSource("k", "license-activation:" + tenantId), String.class);
+    }
+
+    /** An unused key that has not run out, without taking it. */
+    public Optional<Licence> usable(byte[] keyHash, LocalDate today) {
+        return jdbc.query("select " + LICENCE_COLUMNS + """
+                 from license where key_hash = :h and status = 'ISSUED' and tenant_id is null and expires_at >= :today""",
+                new MapSqlParameterSource("h", keyHash).addValue("today", Date.valueOf(today)),
+                (rs, i) -> licence(rs)).stream().findFirst();
+    }
+
+    /** Takes the key for the business as {@code status} (ACTIVE now, or SCHEDULED for its start date). */
+    public Optional<Licence> take(byte[] keyHash, UUID tenantId, UUID userId, Instant now, String status,
+            LocalDate startsAt, LocalDate expiresAt, BigDecimal proRataCredit) {
+        return jdbc.query("""
+                update license set status = :status, tenant_id = :t, activated_at = :now, activated_by = :u,
+                       starts_at = :starts, expires_at = :expires, prorata_credit = :credit,
+                       updated_at = :now, updated_by = :u, version = version + 1
+                 where key_hash = :h and status = 'ISSUED' and tenant_id is null
+                returning """ + " " + LICENCE_COLUMNS,
+                new MapSqlParameterSource("t", tenantId).addValue("u", userId, Types.OTHER).addValue("status", status)
+                        .addValue("now", Timestamp.from(now)).addValue("h", keyHash)
+                        .addValue("starts", Date.valueOf(startsAt)).addValue("expires", Date.valueOf(expiresAt))
+                        .addValue("credit", proRataCredit, Types.NUMERIC),
+                (rs, i) -> licence(rs)).stream().findFirst();
+    }
+
+    public boolean hasScheduledLicense(UUID tenantId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from license where tenant_id = :t and status = 'SCHEDULED')",
+                new MapSqlParameterSource("t", tenantId), Boolean.class));
+    }
+
+    /** The waiting renewal whose start date has come. */
+    public Optional<Licence> dueScheduled(UUID tenantId, LocalDate today) {
+        return jdbc.query("select " + LICENCE_COLUMNS
+                + " from license where tenant_id = :t and status = 'SCHEDULED' and starts_at <= :today",
+                new MapSqlParameterSource("t", tenantId).addValue("today", Date.valueOf(today)),
+                (rs, i) -> licence(rs)).stream().findFirst();
+    }
+
+    public List<UUID> tenantsWithDueRenewal(LocalDate today) {
+        return jdbc.queryForList("select tenant_id from license where status = 'SCHEDULED' and starts_at <= :today",
+                new MapSqlParameterSource("today", Date.valueOf(today)), UUID.class);
+    }
+
+    public void promote(UUID licenseId, Instant now) {
+        jdbc.update("""
+                update license set status = 'ACTIVE', updated_at = :now, version = version + 1
+                 where id = :id and status = 'SCHEDULED'""",
+                new MapSqlParameterSource("id", licenseId).addValue("now", Timestamp.from(now)));
+    }
+
+    public void retire(UUID licenseId, UUID userId, Instant now) {
+        jdbc.update("""
+                update license set status = 'REVOKED', updated_at = :now, updated_by = :u, version = version + 1
+                 where id = :id""",
+                new MapSqlParameterSource("id", licenseId).addValue("u", userId, Types.OTHER)
+                        .addValue("now", java.sql.Timestamp.from(now)));
     }
 
     public boolean hasLiveLicense(UUID tenantId) {
@@ -119,6 +180,18 @@ public class LicenseStore {
                         .addValue("trial", l.trial()).addValue("starts", Date.valueOf(l.startsAt()))
                         .addValue("expires", Date.valueOf(l.expiresAt())).addValue("by", by, Types.OTHER)
                         .addValue("now", Timestamp.from(now)));
+    }
+
+    // ---- history (license_event, insert-only)
+
+    public void event(UUID licenseId, String type, String summary, String reason, UUID byStaff, Instant now) {
+        jdbc.update("""
+                insert into license_event (id, license_id, type, summary, reason, by_staff, at)
+                values (:id, :license, :type, :summary, :reason, :by, :at)""",
+                new MapSqlParameterSource("id", Uuids.v7()).addValue("license", licenseId).addValue("type", type)
+                        .addValue("summary", summary.length() > 300 ? summary.substring(0, 300) : summary)
+                        .addValue("reason", reason, Types.VARCHAR).addValue("by", byStaff, Types.OTHER)
+                        .addValue("at", Timestamp.from(now)));
     }
 
     private static Licence licence(ResultSet rs) throws SQLException {

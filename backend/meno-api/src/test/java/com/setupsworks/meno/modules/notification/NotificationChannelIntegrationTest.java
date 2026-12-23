@@ -72,7 +72,7 @@ class NotificationChannelIntegrationTest {
                 .andExpect(jsonPath("$.channels[2].available").value(false))
                 .andExpect(jsonPath("$.channels[2].unavailableReason").exists());
         call(get(URL + "/mine"), owner.bearer(), null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.alerts.length()").value(5))
+                .andExpect(jsonPath("$.alerts.length()").value(7))
                 .andExpect(jsonPath("$.alerts[0].channels").isEmpty());
 
         // Email can't be switched on until the business allows alert email; WhatsApp and SMS have no provider.

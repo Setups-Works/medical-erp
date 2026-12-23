@@ -1,7 +1,9 @@
 import { app, BrowserWindow, net, protocol, session, shell } from "electron";
 import { join } from "node:path";
-import { loadApiOrigin } from "./config";
+import { loadApiOrigin, loadIdleLockMinutes } from "./config";
+import { registerDeviceHandlers } from "../devices/register";
 import { initUpdater } from "../updater";
+import { registerPrintHandlers } from "../devices/printer/silentPrint";
 import { installMenu } from "./menu";
 import { resolveStaticFile } from "./staticPath";
 
@@ -117,6 +119,8 @@ app.whenReady().then(() => {
     (route) => mainWindow?.webContents.send("meno:navigate", route),
     !app.isPackaged,
   );
+  registerPrintHandlers(() => mainWindow);
+  registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
   createWindow();
   initUpdater(() => mainWindow);
   app.on("activate", () => {

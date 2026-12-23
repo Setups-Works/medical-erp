@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.reporting.service;
 
+import com.setupsworks.meno.modules.reporting.repository.GstSetOffRuleStore;
+import com.setupsworks.meno.modules.party.api.PartyDirectory;
+import com.setupsworks.meno.common.money.GstSetOff;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -8,6 +11,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.meno.modules.accounting.api.CashPosition;
+import com.setupsworks.meno.modules.accounting.api.ExpenseTotals;
 import com.setupsworks.meno.modules.party.api.OpeningBalances;
 import com.setupsworks.meno.modules.purchase.api.PurchaseFinanceTotals;
 import com.setupsworks.meno.modules.sales.api.SalesFinanceTotals;
@@ -19,8 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The Financial dashboard (/dashboard/finance, DSH-05). This month's sales, purchases and the tax on each come from
- * POSTED invoices (India time), before returns; opening balances come from the parties. Cash, bank, what is owed
- * now, expenses and the net GST liability have no data or no confirmed rule yet, so those tiles are
+ * POSTED invoices (India time), before returns; opening balances come from the parties. Expenses are this month's entries in the books. Cash, bank, what is owed
+ * now and the net GST liability have no data or no confirmed rule yet, so those tiles are
  * {@code NOT_AVAILABLE} with no value: nothing is netted off or shown as 0 that was never measured.
  */
 @Service
@@ -33,14 +38,28 @@ public class FinanceDashboardService {
     private final SalesFinanceTotals sales;
     private final PurchaseFinanceTotals purchases;
     private final OpeningBalances openings;
+    private final ExpenseTotals expenses;
+    private final CashPosition cash;
     private final PermissionChecker permissions;
     private final Clock clock;
+    private final PartyDirectory parties;
+    private final SupplierOutstandingService suppliers;
+    private final GstSetOffRuleStore setOff;
+    private final CustomerOutstandingService customers;
 
     FinanceDashboardService(SalesFinanceTotals sales, PurchaseFinanceTotals purchases, OpeningBalances openings,
-            PermissionChecker permissions, Clock clock) {
+            ExpenseTotals expenses, CashPosition cash, PermissionChecker permissions, Clock clock,
+            PartyDirectory parties, SupplierOutstandingService suppliers, GstSetOffRuleStore setOff,
+            CustomerOutstandingService customers) {
+        this.customers = customers;
+        this.parties = parties;
+        this.suppliers = suppliers;
+        this.setOff = setOff;
         this.sales = sales;
         this.purchases = purchases;
         this.openings = openings;
+        this.expenses = expenses;
+        this.cash = cash;
         this.permissions = permissions;
         this.clock = clock;
     }
@@ -65,6 +84,7 @@ public class FinanceDashboardService {
         var sold = sales.totals(tenantId, from, today);
         var bought = purchases.totals(tenantId, from, today);
         var opening = openings.openingTotals(tenantId);
+        var money = cash.balances(tenantId, today);
         List<FinanceTile> tiles = List.of(
                 ready("SALES_THIS_MONTH", sold.total()),
                 ready("PURCHASES_THIS_MONTH", bought.total()),
@@ -72,14 +92,43 @@ public class FinanceDashboardService {
                 ready("GST_ON_PURCHASES", bought.tax()),
                 ready("OPENING_DUE_TO_YOU", opening.debit()),
                 ready("OPENING_YOU_OWE", opening.credit()),
-                unavailable("CASH", "Needs the cash book (not built yet)."),
-                unavailable("BANK", "Needs bank entries (not built yet)."),
-                unavailable("RECEIVABLES", "Needs payments received against bills (not built yet)."),
-                unavailable("PAYABLES", "Needs payments made to suppliers (not built yet)."),
-                unavailable("EXPENSES", "Needs expense entries (not built yet)."),
-                unavailable("GST_LIABILITY", "Needs the GST set-off rules (not built yet)."));
+                ready("EXPENSES", expenses.expenses(tenantId, from, today)),
+                ready("CASH", money.cash()),
+                ready("BANK", money.bank()),
+                ready("RECEIVABLES", receivables(tenantId)),
+                ready("PAYABLES", payables(tenantId)),
+                ready("GST_LIABILITY", GstSetOff.payable(sales.taxByHead(tenantId, from, today),
+                        purchases.taxByHead(tenantId, from, today), setOff.rulesOn(today))));
         return new FinanceDashboard(from, today, tiles, sales.byPaymentMode(tenantId, from, today).stream()
                 .map(m -> new FinancePaymentMode(m.paymentMode(), m.invoices(), money(m.total()))).toList());
+    }
+
+    /** What is owed to suppliers: the same balance as each Supplier outstanding page; advances are not netted off. */
+    BigDecimal payables(UUID tenantId) {
+        BigDecimal owed = BigDecimal.ZERO;
+        for (var p : parties.all(tenantId)) {
+            if (p.supplier()) {
+                var totals = suppliers.compute(p.id(), null, null, 0, 1).totals();
+                if ("CR".equals(totals.outstandingSide())) {
+                    owed = owed.add(new BigDecimal(totals.outstanding()));
+                }
+            }
+        }
+        return owed;
+    }
+
+    /** What customers owe: the same balance as each Customer outstanding page; advances are not netted off. */
+    BigDecimal receivables(UUID tenantId) {
+        BigDecimal due = BigDecimal.ZERO;
+        for (var p : parties.all(tenantId)) {
+            if (!p.supplier()) {
+                var totals = customers.compute(p.id(), null, null, 0, 1).totals();
+                if ("DR".equals(totals.outstandingSide())) {
+                    due = due.add(new BigDecimal(totals.outstanding()));
+                }
+            }
+        }
+        return due;
     }
 
     private static String money(BigDecimal amount) {
@@ -88,9 +137,5 @@ public class FinanceDashboardService {
 
     private static FinanceTile ready(String key, BigDecimal value) {
         return new FinanceTile(key, "READY", money(value), null);
-    }
-
-    private static FinanceTile unavailable(String key, String reason) {
-        return new FinanceTile(key, "NOT_AVAILABLE", null, reason);
     }
 }

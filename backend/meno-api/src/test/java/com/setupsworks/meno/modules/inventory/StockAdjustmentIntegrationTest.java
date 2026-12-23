@@ -95,13 +95,15 @@ class StockAdjustmentIntegrationTest {
         World w = world(owner, true);
         String pharmacist = staffBearer(owner, "PHARMACIST");
 
-        // The reasons are data: four seeded, in order, with their direction.
+        // The reasons are data: five seeded, in order, with their direction (EXPIRED came with the destruction register).
         mvc.perform(get(REASONS).header("Authorization", pharmacist)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(4)).andExpect(jsonPath("$.items[0].code").value("DAMAGE"))
+                .andExpect(jsonPath("$.items.length()").value(5)).andExpect(jsonPath("$.items[0].code").value("DAMAGE"))
                 .andExpect(jsonPath("$.items[0].direction").value("DECREASE"))
                 .andExpect(jsonPath("$.items[3].code").value("CORRECTION"))
                 .andExpect(jsonPath("$.items[3].direction").value("ANY"))
-                .andExpect(jsonPath("$.totalItems").value(4));
+                .andExpect(jsonPath("$.items[4].code").value("EXPIRED"))
+                .andExpect(jsonPath("$.items[4].direction").value("DECREASE"))
+                .andExpect(jsonPath("$.totalItems").value(5));
 
         MvcResult created = create(pharmacist, body("DAMAGE", "  Strip   crushed in transit ", line(w.b1(), "-2"),
                 line(w.b2(), "-1.5")), "key-create-0001").andExpect(status().isCreated())
@@ -658,7 +660,7 @@ class StockAdjustmentIntegrationTest {
         call(get(PICKER + "?branchId=" + wa.main() + "&expiredOnly=true"), b).andExpect(status().isNotFound());
         call(get(PICKER + "?expiredOnly=true"), b).andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].batchId").value(wb.expired().toString()));
-        call(get(REASONS), b).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(4));
+        call(get(REASONS), b).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(5));
         create(b.bearer(), body("CORRECTION", "Into A's batch", line(wa.b1(), "1")), null).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("INVENTORY_BATCH_NOT_FOUND"));
         create(b.bearer(), body("CORRECTION", "Mixing tenants", line(wb.b1(), "1"), line(wa.b1(), "1")), null)

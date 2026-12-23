@@ -96,7 +96,123 @@ const certView = (c: (typeof state.certifications)[number]) => {
 };
 const FINDING_STATUS = ["OPEN", "IN_PROGRESS", "FIXED", "ACCEPTED_RISK"];
 
+type Credit = { id: string; reporterName: string; reporterLink?: string; title: string; severity: string; reportedOn: string; fixedOn?: string; published: boolean; version: number };
+const credits: Credit[] = [{ id: "0192f3a4-3000-7000-8000-000000000001", reporterName: "Sample Reporter", reporterLink: "https://reporter.example.test", title: "Missing rate limit on a public page", severity: "MEDIUM", reportedOn: "2026-10-01", fixedOn: "2026-10-20", published: true, version: 1 }];
+/** What the public /security/disclosure page shows: published credits only, newest fix first. */
+export const publishedCredits = () =>
+  credits.filter((c) => c.published).sort((a, b) => (b.fixedOn ?? "").localeCompare(a.fixedOn ?? "")).map((c) => ({ reporterName: c.reporterName, reporterLink: c.reporterLink, title: c.title, severity: c.severity, fixedOn: c.fixedOn }));
+export const fixTargets = () => SEVERITIES.map((s) => ({ severity: s.code, label: s.label, days: s.patchDays }));
+const creditRules = (b: { reporterLink?: string; severity: string; reportedOn: string; fixedOn?: string; published: boolean }) => {
+  if (!SEVERITIES.some((s) => s.code === b.severity)) return problem(400, "SECURITY_SEVERITY_UNKNOWN", "Choose a severity.");
+  if (b.reportedOn > today() || (b.fixedOn ?? "") > today()) return problem(400, "SECURITY_DATE_FUTURE", "The date can't be in the future.");
+  if (b.fixedOn && b.fixedOn < b.reportedOn) return problem(400, "DISCLOSURE_FIXED_BEFORE_REPORTED", "It can't be fixed before it was reported.");
+  if (b.published && !b.fixedOn) return problem(400, "DISCLOSURE_FIX_REQUIRED", "Only a fixed issue can be credited. Enter the day it was fixed.");
+  if (b.reporterLink && !/^https:\/\/\S{3,190}$/.test(b.reporterLink)) return problem(400, "DISCLOSURE_LINK_INVALID", "Use a link that starts with https://.");
+  return null;
+};
+
+type Upd = { state: string; message: string; at: string };
+type Notice = { id: string; kind: string; title: string; impact: string; state: string; startsAt: string; endsAt?: string; published: boolean; version: number; updates: Upd[] };
+const LEAD_HOURS = 72;
+const hoursFromNow = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+const notices: Notice[] = [
+  { id: "0192f3a4-4000-7000-8000-000000000001", kind: "INCIDENT", title: "Slow billing screen", impact: "MINOR", state: "RESOLVED", startsAt: hoursFromNow(-30), endsAt: hoursFromNow(-28), published: true, version: 2,
+    updates: [{ state: "INVESTIGATING", message: "We are looking into slow saves.", at: hoursFromNow(-30) }, { state: "RESOLVED", message: "A slow query was fixed.", at: hoursFromNow(-28) }] },
+];
+const phaseOf = (n: Notice) => (n.kind === "INCIDENT" || n.state === "CANCELLED" ? n.state : Date.now() < Date.parse(n.startsAt) ? "UPCOMING" : Date.now() < Date.parse(n.endsAt ?? n.startsAt) ? "IN_PROGRESS" : "COMPLETED");
+/** What the public /status page and the in-app banner read: published notices, grouped by phase. */
+export const publicStatus = () => {
+  const pub = notices.filter((n) => n.published).map((n) => ({ id: n.id, kind: n.kind, title: n.title, impact: n.impact, state: n.state, phase: phaseOf(n), startsAt: n.startsAt, endsAt: n.endsAt, updates: n.updates }));
+  const active = pub.filter((n) => ["IN_PROGRESS", "INVESTIGATING", "IDENTIFIED", "MONITORING"].includes(n.phase));
+  const overall = active.some((n) => n.kind === "INCIDENT" && n.impact === "MAJOR") ? "OUTAGE" : active.some((n) => n.kind === "INCIDENT") ? "DEGRADED" : active.length ? "MAINTENANCE" : "OPERATIONAL";
+  return { overall, generatedAt: new Date().toISOString(), maintenanceLeadHours: LEAD_HOURS, bannerHours: 72, active, upcoming: pub.filter((n) => n.phase === "UPCOMING"), history: pub.filter((n) => ["RESOLVED", "COMPLETED", "CANCELLED"].includes(n.phase)) };
+};
+type NoticeBody = { kind: string; title: string; impact: string; startsAt?: string; endsAt?: string; published?: boolean; message: string };
+const noticeRules = (kind: string, b: { startsAt?: string; endsAt?: string; published?: boolean }, prev?: Notice) => {
+  if (!b.startsAt) return problem(400, "STATUS_SCHEDULE_REQUIRED", "Enter when it starts.");
+  if (kind === "INCIDENT") return Date.parse(b.startsAt) > Date.now() ? problem(400, "STATUS_DATE_FUTURE", "An incident can't start in the future.") : null;
+  if (!b.endsAt) return problem(400, "STATUS_SCHEDULE_REQUIRED", "Enter when the maintenance ends.");
+  if (Date.parse(b.endsAt) <= Date.parse(b.startsAt)) return problem(400, "STATUS_SCHEDULE_ORDER", "It must end after it starts.");
+  const moved = !prev || prev.startsAt !== b.startsAt || !prev.published;
+  if (b.published && moved && Date.parse(b.startsAt) < Date.now() + LEAD_HOURS * 3_600_000) return problem(400, "STATUS_NOTICE_TOO_SHORT", `Planned maintenance must be announced at least ${LEAD_HOURS} hours ahead.`);
+  return null;
+};
+
 export const platformSecurityHandlers = [
+  http.get("*/api/v1/platform/status/notices", ({ request }) => gate(request, VIEW) ?? HttpResponse.json({ items: [...notices].sort((a, b) => b.startsAt.localeCompare(a.startsAt)) })),
+  http.post("*/api/v1/platform/status/notices", async ({ request }) => {
+    const denied = gate(request, MANAGE);
+    if (denied) return denied;
+    const b = (await request.json()) as NoticeBody;
+    const bad = noticeRules(b.kind, b);
+    if (bad) return bad;
+    const state = b.kind === "INCIDENT" ? "INVESTIGATING" : "SCHEDULED";
+    const n: Notice = { id: crypto.randomUUID(), kind: b.kind, title: b.title.trim(), impact: b.impact, state, startsAt: b.startsAt!, endsAt: b.kind === "INCIDENT" ? undefined : b.endsAt, published: !!b.published, version: 1, updates: [{ state, message: b.message.trim(), at: new Date().toISOString() }] };
+    notices.push(n);
+    log("STATUS_NOTICE_ADD", n.id, `Recorded ${n.kind.toLowerCase()}: ${n.title}${n.published ? " (published)" : ""}`);
+    return HttpResponse.json(n, { status: 201, headers: etag(1) });
+  }),
+  http.put("*/api/v1/platform/status/notices/:id", async ({ request, params }) => {
+    const denied = gate(request, MANAGE);
+    if (denied) return denied;
+    const n = notices.find((x) => x.id === params.id);
+    if (!n) return problem(404, "STATUS_NOTICE_NOT_FOUND", "That notice doesn't exist.");
+    const v = ifMatch(request);
+    if (v === null) return missingIfMatch();
+    if (v !== n.version) return stale();
+    const b = (await request.json()) as NoticeBody;
+    const bad = noticeRules(n.kind, b, n);
+    if (bad) return bad;
+    Object.assign(n, { title: b.title.trim(), impact: b.impact, startsAt: b.startsAt, endsAt: n.kind === "INCIDENT" ? n.endsAt : b.endsAt, published: !!b.published, version: n.version + 1 });
+    log("STATUS_NOTICE_UPDATE", n.id, `${b.published ? "Published" : "Changed"} ${n.kind.toLowerCase()}: ${n.title}`);
+    return HttpResponse.json(n, { headers: etag(n.version) });
+  }),
+  http.post("*/api/v1/platform/status/notices/:id/updates", async ({ request, params }) => {
+    const denied = gate(request, MANAGE);
+    if (denied) return denied;
+    const n = notices.find((x) => x.id === params.id);
+    if (!n) return problem(404, "STATUS_NOTICE_NOT_FOUND", "That notice doesn't exist.");
+    const v = ifMatch(request);
+    if (v === null) return missingIfMatch();
+    if (v !== n.version) return stale();
+    const b = (await request.json()) as { state: string; message: string };
+    const allowed = n.kind === "INCIDENT" ? ["INVESTIGATING", "IDENTIFIED", "MONITORING", "RESOLVED"] : ["SCHEDULED", "CANCELLED"];
+    if (!allowed.includes(b.state)) return problem(400, "STATUS_STATE_INVALID", "Choose a valid state.");
+    if (n.state === "RESOLVED") return problem(409, "STATUS_ALREADY_RESOLVED", "This incident is resolved. Record a new incident instead.");
+    n.state = b.state;
+    if (b.state === "RESOLVED") n.endsAt = new Date().toISOString();
+    n.updates.push({ state: b.state, message: b.message.trim(), at: new Date().toISOString() });
+    n.version += 1;
+    log("STATUS_NOTICE_UPDATE", n.id, `Posted an update (${b.state.toLowerCase()}) on: ${n.title}`);
+    return HttpResponse.json(n, { headers: etag(n.version) });
+  }),
+  http.get(`${API}/disclosure-credits`, ({ request }) => gate(request, VIEW) ?? HttpResponse.json({ items: credits })),
+  http.post(`${API}/disclosure-credits`, async ({ request }) => {
+    const denied = gate(request, MANAGE);
+    if (denied) return denied;
+    const b = (await request.json()) as Omit<Credit, "id" | "version">;
+    const bad = creditRules(b);
+    if (bad) return bad;
+    const c: Credit = { ...b, id: crypto.randomUUID(), reporterName: b.reporterName.trim(), title: b.title.trim(), version: 1 };
+    credits.push(c);
+    log("DISCLOSURE_CREDIT_ADD", c.id, `Recorded a reporter credit: ${c.title}${c.published ? " (published)" : ""}`);
+    return HttpResponse.json(c, { status: 201, headers: etag(1) });
+  }),
+  http.put(`${API}/disclosure-credits/:id`, async ({ request, params }) => {
+    const denied = gate(request, MANAGE);
+    if (denied) return denied;
+    const c = credits.find((x) => x.id === params.id);
+    if (!c) return problem(404, "DISCLOSURE_CREDIT_NOT_FOUND", "That credit doesn't exist.");
+    const v = ifMatch(request);
+    if (v === null) return missingIfMatch();
+    if (v !== c.version) return stale();
+    const b = (await request.json()) as Omit<Credit, "id" | "version">;
+    const bad = creditRules(b);
+    if (bad) return bad;
+    Object.assign(c, { ...b, reporterName: b.reporterName.trim(), title: b.title.trim(), version: c.version + 1 });
+    log("DISCLOSURE_CREDIT_UPDATE", c.id, `${b.published ? "Published" : "Changed"} the reporter credit: ${c.title}`);
+    return HttpResponse.json(c, { headers: etag(c.version) });
+  }),
   http.get(`${API}/options`, ({ request }) =>
     gate(request, VIEW) ?? HttpResponse.json({ severities: SEVERITIES, sources: SOURCES, chapters: CHAPTERS, findingStatuses: FINDING_STATUS, incidentStatuses: ["OPEN", "CONTAINED", "RESOLVED"], certificationStatuses: [], controlStatuses: [], checkResults: [] }),
   ),

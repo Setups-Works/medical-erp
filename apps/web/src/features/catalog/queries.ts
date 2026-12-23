@@ -35,6 +35,10 @@ export const useExportItems = () => useMutation({ mutationFn: (filter: ItemFilte
 export const useItem = (id: string) =>
   useQuery({ queryKey: keys.catalog.detail(id), queryFn: () => api.get("/api/v1/items/{id}", { params: { id } }), enabled: Boolean(id) });
 
+/** CAT-21: the US drug label of each salt, reference only. The server keeps it for days, so it is not asked for again here either. */
+export const useDrugReference = (id: string) =>
+  useQuery({ queryKey: keys.catalog.drugReference(id), queryFn: () => api.get("/api/v1/items/{id}/drug-reference", { params: { id } }), enabled: Boolean(id), staleTime: 60 * 60_000, retry: false });
+
 /** Medicines with the same salts, strengths and dosage form (Substitute medicines, CAT-09). Reloads after a save (same key prefix as the list). */
 export const useItemSubstitutes = (id: string) =>
   useQuery({ queryKey: keys.catalog.substitutes(id), queryFn: () => api.get("/api/v1/items/{id}/substitutes", { params: { id } }), enabled: Boolean(id) });

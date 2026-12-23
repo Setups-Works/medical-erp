@@ -30,7 +30,7 @@ test.describe("customer purchase history", () => {
     await expect(figures).toContainText("₹125.00 in credit notes");
     const outstanding = page.getByTestId("history-outstanding");
     await expect(outstanding).toContainText("₹1,280.75 Dr");
-    await expect(outstanding).toContainText("before receipts");
+    await expect(outstanding).toContainText("money paid at billing are taken off");
 
     const table = page.getByTestId("history-bills-table");
     await expect(table.getByRole("row")).toHaveCount(6); // header + 5 bills
@@ -196,7 +196,7 @@ test.describe("customer purchase history", () => {
 
     await useMock(page, "sample");
     await page.goto("/crm/customers/detail/");
-    await expect(page.getByText(/Open a customer from the/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Find a customer" })).toBeVisible();
 
     await page.goto(`/masters/customers/detail/?id=${RETAILER}`);
     await expect(page.getByRole("heading", { level: 1, name: "Example Medicals" })).toBeVisible();

@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.subscription.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,6 +18,8 @@ import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.subscription.domain.LicenseKeyCodec;
 import com.setupsworks.meno.modules.subscription.domain.LicenseKeyHasher;
+import com.setupsworks.meno.modules.subscription.domain.LicenseRenewal;
+import com.setupsworks.meno.modules.subscription.api.LicenseCertificates;
 import com.setupsworks.meno.modules.subscription.repository.LicenseAttemptStore;
 import com.setupsworks.meno.modules.subscription.repository.LicenseStore;
 import com.setupsworks.meno.modules.subscription.repository.LicenseStore.Licence;
@@ -59,8 +62,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * activations of one key have exactly one winner. Attempts of one business are serialised by an advisory lock.</li>
  * </ul>
  * Runs in the system scope (RLS bypassed) because the {@code license} table is platform data; every statement is
- * keyed by the tenant and user of the verified token, never by anything in the request. Not built: renewal (LIC-10),
- * issuing and revoking (LIC-02), expiry rules (LIC-06).
+ * keyed by the tenant and user of the verified token, never by anything in the request. A second key on a licensed business is the renewal or upgrade
+ * of LIC-10.
  */
 @Service
 public class LicenseActivationService {
@@ -73,7 +76,7 @@ public class LicenseActivationService {
     /** What the business sees. {@code activated} is true once a license key is bound to it. */
     public record LicenseState(boolean activated, String licenseStatus, LicensePlan plan, LocalDate validFrom,
             LocalDate validUntil, String keyLast4, Instant activatedAt, LicenseLimits limits, List<String> features,
-            boolean trial, int graceDays, long version) {
+            boolean trial, int graceDays, long version, String certificate) {
     }
 
     public record LicensePlan(String code, String name, String edition) {
@@ -124,12 +127,15 @@ public class LicenseActivationService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final LicenseCertificates certificates;
     private final TransactionTemplate tx;
     private final TransactionTemplate readTx;
 
     LicenseActivationService(LicenseStore licenses, LicenseAttemptStore attempts, SubscriptionStore subscriptions,
             PlanStore plans, LicenseKeyHasher hasher, LicenseProperties properties, PermissionChecker permissions,
-            AuditRecorder audit, Clock clock, PlatformTransactionManager transactionManager) {
+            AuditRecorder audit, Clock clock, PlatformTransactionManager transactionManager,
+            LicenseCertificates certificates) {
+        this.certificates = certificates;
         this.licenses = licenses;
         this.attempts = attempts;
         this.subscriptions = subscriptions;
@@ -148,6 +154,7 @@ public class LicenseActivationService {
     public LicenseState current() {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
+        promoteIfDue(tenantId);
         return readTx.execute(s -> state(tenantId));
     }
 
@@ -209,24 +216,91 @@ public class LicenseActivationService {
         }
         byte[] hash = hasher.hash(parsed.canonical());
         String fingerprint = LicenseKeyHasher.fingerprint(hash);
-        // Checked before the key is looked at, so the answer never depends on the key.
-        if (licenses.hasLiveLicense(tenantId)) {
+        // Checked before the key is looked at, so the answer never depends on the key. A suspended license can't be
+        // renewed around, and only one renewal may wait at a time (R-38).
+        var live = licenses.findLive(tenantId).orElse(null);
+        if (live != null && (!properties.renewalEnabled() || !"ACTIVE".equals(live.status())
+                || licenses.hasScheduledLicense(tenantId))) {
             record(tenantId, userId, now, "TENANT_ALREADY_LICENSED", fingerprint, null);
             return Result.ALREADY;
         }
         LocalDate today = LocalDate.now(clock);
-        var bound = licenses.bind(hash, tenantId, userId, now, today);
-        if (bound.isEmpty()) {
-            record(tenantId, userId, now, whyNot(hash, today), fingerprint, null);
-            return Result.INVALID;
+        Licence l;
+        if (live == null) {
+            var bound = licenses.bind(hash, tenantId, userId, now, today);
+            if (bound.isEmpty()) {
+                record(tenantId, userId, now, whyNot(hash, today), fingerprint, null);
+                return Result.INVALID;
+            }
+            l = bound.get();
+            apply(tenantId, userId, now, l);
+        } else {
+            var usable = licenses.usable(hash, today);
+            if (usable.isEmpty()) {
+                record(tenantId, userId, now, whyNot(hash, today), fingerprint, null);
+                return Result.INVALID;
+            }
+            l = renew(tenantId, userId, now, today, live, hash, usable.get());
         }
-        Licence l = bound.get();
-        PlanRow plan = plans.find(l.planId()).orElseThrow(() -> new IllegalStateException("License plan is missing"));
-        applySubscription(tenantId, userId, now, l, plan);
+        PlanRow plan = plan(l);
         audit.record(AuditEvent.of(AuditAction.ACTIVATE, AuditEntity.LICENSE, l.id(),
                 "Activated the license key ending " + l.keyLast4() + " (plan " + plan.code() + ")").after(auditValues(l, plan)));
         record(tenantId, userId, now, "SUCCESS", fingerprint, l.id());
+        licenses.event(l.id(), "ACTIVATED", "Activated by the business", null, null, now);
         return Result.SUCCESS;
+    }
+
+    /** LIC-10: the new key takes over now, or waits for its start date while the old license runs. */
+    private Licence renew(UUID tenantId, UUID userId, Instant now, LocalDate today, LicenseStore.Live live,
+            byte[] hash, Licence next) {
+        Row current = subscriptions.find(tenantId).orElse(null);
+        var term = current == null ? new LicenseRenewal.Term(next.startsAt(), next.expiresAt())
+                : LicenseRenewal.term(current.planId().equals(next.planId()), current.endsOn(), next.startsAt(),
+                        next.expiresAt(), today);
+        boolean later = term.startsOn().isAfter(today);
+        BigDecimal credit = null;
+        if (!later && properties.proRataCreditEnabled() && current != null && !current.trial()) {
+            credit = LicenseRenewal.proRataCredit(plans.find(current.planId()).orElseThrow().listPrice(),
+                    current.startsOn(), current.endsOn(), today);
+        }
+        if (!later) {
+            retire(live.id(), userId, now);
+        }
+        // Someone else took the key just now: roll back so the old license stays.
+        Licence l = licenses.take(hash, tenantId, userId, now, later ? "SCHEDULED" : "ACTIVE", term.startsOn(),
+                term.endsOn(), credit).orElseThrow(LicenseActivationService::invalid);
+        if (!later) {
+            apply(tenantId, userId, now, l);
+        }
+        return l;
+    }
+
+    /** Puts a waiting renewal in charge once its start date has come. Safe to call any time. */
+    public void promoteIfDue(UUID tenantId) {
+        TenantContext.runAsSystem(() -> tx.executeWithoutResult(s -> {
+            licenses.lockTenant(tenantId);
+            licenses.dueScheduled(tenantId, LocalDate.now(clock)).ifPresent(next -> {
+                Instant now = clock.instant();
+                licenses.findLive(tenantId).ifPresent(old -> retire(old.id(), null, now));
+                licenses.promote(next.id(), now);
+                apply(tenantId, null, now, next);
+                audit.record(AuditEvent.of(AuditAction.ACTIVATE, AuditEntity.LICENSE, next.id(),
+                        "The renewal key ending " + next.keyLast4() + " took over").after(auditValues(next, plan(next))));
+            });
+        }));
+    }
+
+    private void retire(UUID licenseId, UUID userId, Instant now) {
+        licenses.retire(licenseId, userId, now);
+        licenses.event(licenseId, "REVOKED", "Replaced by a newer license key", "Renewal or upgrade", null, now);
+    }
+
+    private void apply(UUID tenantId, UUID userId, Instant now, Licence l) {
+        applySubscription(tenantId, userId, now, l, plan(l));
+    }
+
+    private PlanRow plan(Licence l) {
+        return plans.find(l.planId()).orElseThrow(() -> new IllegalStateException("License plan is missing"));
     }
 
     /** The reason for the attempt log; never shown to anyone. Unknown and used keys both reach this with one SELECT. */
@@ -288,13 +362,14 @@ public class LicenseActivationService {
         if (sub == null) {
             return new LicenseState(live != null, live == null ? null : live.status(), null, null, null,
                     live == null ? null : live.keyLast4(), live == null ? null : live.activatedAt(),
-                    new LicenseLimits(null, null, null, null), List.of(), false, 0, 0);
+                    new LicenseLimits(null, null, null, null), List.of(), false, 0, 0, null);
         }
         return new LicenseState(live != null, live == null ? null : live.status(),
                 new LicensePlan(sub.planCode(), sub.planName(), sub.edition()), sub.startsOn(), sub.endsOn(),
                 live == null ? null : live.keyLast4(), live == null ? null : live.activatedAt(),
                 new LicenseLimits(sub.maxUsers(), sub.maxBranches(), sub.maxDevices(), sub.maxInvoicesPerMonth()),
-                sub.features(), sub.trial(), sub.graceDays(), sub.version());
+                sub.features(), sub.trial(), sub.graceDays(), sub.version(),
+                certificates.forTenant(tenantId).orElse(null));
     }
 
     // ------------------------------------------------------------------ errors (one text per reason class)

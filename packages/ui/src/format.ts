@@ -74,6 +74,34 @@ export function formatInstantInZone(iso: string | null | undefined, timeZone: st
     .replace(/\bpm\b/i, "pm");
 }
 
+/** The offset of a zone from UTC at an instant, in minutes (no daylight saving needed: the zone's own rules are used). */
+function zoneOffsetMinutes(timeZone: string, at: Date): number {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      .formatToParts(at)
+      .map((x) => [x.type, x.value]),
+  );
+  const asUtc = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second));
+  return Math.round((asUtc - at.getTime()) / 60000);
+}
+
+/** A wall-clock date (yyyy-MM-dd) and time (HH:mm) said in a zone, as the UTC instant they mean ("" if either is missing). */
+export function instantFromZone(date: string, time: string, timeZone: string): string {
+  if (!date || !time) return "";
+  const [y, mo, d] = date.split("-").map(Number);
+  const [h, mi] = time.split(":").map(Number);
+  const guess = Date.UTC(y!, mo! - 1, d!, h!, mi!);
+  return new Date(guess - zoneOffsetMinutes(timeZone, new Date(guess)) * 60000).toISOString();
+}
+
+/** The date (yyyy-MM-dd) and time (HH:mm) an instant is on the wall clock of a zone: the inverse of instantFromZone. */
+export function zonedParts(iso: string | null | undefined, timeZone: string): { date: string; time: string } {
+  if (!iso) return { date: "", time: "" };
+  const at = new Date(iso);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).format(at);
+  return { date: isoDateInZone(timeZone, at), time };
+}
+
 function addOne(digits: string): string {
   const arr = digits.split("");
   let i = arr.length - 1;

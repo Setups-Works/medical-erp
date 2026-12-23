@@ -37,4 +37,11 @@ public class DeviceAlertStore {
                         rs.getTimestamp("last_sync_at") == null ? null : rs.getTimestamp("last_sync_at").toInstant(),
                         rs.getTimestamp("created_at").toInstant()));
     }
+
+    /** How many ACTIVE devices the business has (the tenant health page, PLT-40). */
+    public long activeCount(UUID tenantId) {
+        Long n = jdbc.queryForObject("select count(*) from device where tenant_id = :tenantId and status = 'ACTIVE'",
+                new MapSqlParameterSource("tenantId", tenantId), Long.class);
+        return n == null ? 0 : n;
+    }
 }

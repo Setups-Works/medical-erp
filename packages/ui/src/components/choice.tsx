@@ -90,7 +90,7 @@ export const ChoiceCards = forwardRef<HTMLDivElement, ChoiceProps>(function Choi
   );
 });
 
-/** Compact segmented control: grey track, raised active segment. */
+/** Compact segmented control: grey track, raised active segment. `w-fit` keeps the track from stretching in column layouts (Field, filters). */
 export const Segmented = forwardRef<HTMLDivElement, ChoiceProps>(function Segmented(
   props,
   ref,
@@ -107,7 +107,7 @@ export const Segmented = forwardRef<HTMLDivElement, ChoiceProps>(function Segmen
       aria-labelledby={aria["aria-label"] ? undefined : labelledBy}
       {...aria}
       onKeyDown={onKeyDown}
-      className={cn("inline-flex max-w-full flex-wrap gap-0.5 rounded-ctl bg-sunken p-[3px]", className)}
+      className={cn("inline-flex w-fit max-w-full flex-wrap gap-0.5 rounded-ctl bg-sunken p-[3px]", className)}
     >
       {options.map((o, i) => {
         const on = o.value === value;

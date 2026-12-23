@@ -62,6 +62,26 @@ public class LedgerAccountStore {
         return id;
     }
 
+    /** A system ledger with this code or name, of this kind, with no opening yet; null when none or more than one. */
+    public UUID seededWithoutOpening(UUID tenantId, String code, String name, String kind) {
+        var ids = jdbc.queryForList("""
+                select id from ledger_account where tenant_id = :tenantId and system_code is not null and kind = :kind
+                   and opening_balance = 0 and (lower(code) = lower(:code) or lower(name) = lower(:name))""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("kind", kind).addValue("code", code)
+                        .addValue("name", name.trim().replaceAll("\\s+", " ")), UUID.class);
+        return ids.size() == 1 ? ids.getFirst() : null;
+    }
+
+    public void setOpening(UUID tenantId, UUID id, BigDecimal amount, String side, UUID by, Instant now) {
+        jdbc.update("""
+                update ledger_account set opening_balance = :amount, opening_side = :side, updated_at = :now,
+                       updated_by = :by, version = version + 1
+                 where tenant_id = :tenantId and id = :id and opening_balance = 0""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
+                        .addValue("amount", amount, Types.NUMERIC).addValue("side", side)
+                        .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now)));
+    }
+
     public Totals totals(UUID tenantId) {
         return jdbc.queryForObject("""
                 select coalesce(sum(opening_balance) filter (where opening_side = 'DR'), 0) as dr,

@@ -36,6 +36,7 @@ import com.setupsworks.meno.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.meno.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.meno.modules.tenancy.api.BranchFiscalYear;
 import com.setupsworks.meno.modules.tenancy.api.NumberSeriesFacade;
+import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -86,6 +87,7 @@ public class CustomerClaimService {
     private final UserBranches userBranches;
     private final BranchFiscalYear years;
     private final NumberSeriesFacade numbers;
+    private final SettingsFacade settings;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final CustomerClaimProperties properties;
@@ -93,7 +95,7 @@ public class CustomerClaimService {
 
     CustomerClaimService(CustomerClaimStore store, CustomerLookup customers, CatalogFacade catalog,
             BranchDirectory branches, UserBranches userBranches, BranchFiscalYear years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, CustomerClaimProperties properties, Clock clock) {
+            SettingsFacade settings, PermissionChecker permissions, AuditRecorder audit, CustomerClaimProperties properties, Clock clock) {
         this.store = store;
         this.customers = customers;
         this.catalog = catalog;
@@ -101,6 +103,7 @@ public class CustomerClaimService {
         this.userBranches = userBranches;
         this.years = years;
         this.numbers = numbers;
+        this.settings = settings;
         this.permissions = permissions;
         this.audit = audit;
         this.properties = properties;
@@ -123,13 +126,13 @@ public class CustomerClaimService {
     }
 
     public record CustomerClaimLine(int lineNo, UUID itemId, String itemCode, String itemName, String batchNo,
-            String qty, String rate, String amount, String notes) {
+            LocalDate expiryDate, String qty, String rate, String amount, String notes) {
     }
 
     public record CustomerClaimDetail(UUID id, UUID branchId, String branchName, UUID fyId, String docNo,
             LocalDate docDate, CustomerClaimCustomer customer, String claimType, String claimTypeLabel,
-            String invoiceRef, String notes, String status, String claimedTotal, String creditNoteNo,
-            LocalDate creditNoteDate, String creditAmount, Instant resolvedAt, Instant closedAt, String closeReason,
+            String invoiceRef, LocalDate invoiceDate, String notes, String status, String claimedTotal,
+            String creditNoteNo, LocalDate creditNoteDate, String creditAmount, Instant resolvedAt, Instant closedAt, String closeReason,
             Instant createdAt, long version, List<CustomerClaimLine> lines) {
     }
 
@@ -142,18 +145,18 @@ public class CustomerClaimService {
     /** What the record-a-claim screen needs: the branches the person may use, the types, the limits, the statuses. */
     public record CustomerClaimOptions(List<CustomerClaimBranch> branches, List<CustomerClaimType> types, int maxLines,
             int notesMaxLength, int lineNotesMaxLength, int batchNoMaxLength, int invoiceRefMaxLength,
-            int reasonMaxLength, int creditNoteNoMaxLength, List<String> statuses) {
+            int reasonMaxLength, int creditNoteNoMaxLength, List<String> statuses, CustomerClaimRules.Policy policy) {
     }
 
     /** {@code replayed}: an earlier create with the same Idempotency-Key was returned. */
     public record Created(CustomerClaimDetail claim, boolean replayed) {
     }
 
-    public record NewLine(UUID itemId, String batchNo, String qty, String rate, String notes) {
+    public record NewLine(UUID itemId, String batchNo, LocalDate expiryDate, String qty, String rate, String notes) {
     }
 
-    public record NewClaim(UUID customerId, UUID branchId, String claimType, String invoiceRef, String notes,
-            List<NewLine> lines) {
+    public record NewClaim(UUID customerId, UUID branchId, String claimType, String invoiceRef, LocalDate invoiceDate,
+            String notes, List<NewLine> lines) {
     }
 
     public record Filters(String status, UUID customerId, UUID branchId, String claimType, String q, LocalDate from,
@@ -207,7 +210,7 @@ public class CustomerClaimService {
                 properties.maxLines(), SupplierClaimRules.NOTES_MAX, SupplierClaimRules.LINE_NOTES_MAX,
                 CustomerClaimRules.BATCH_NO_MAX, CustomerClaimRules.INVOICE_REF_MAX, SupplierClaimRules.REASON_MAX,
                 SupplierClaimRules.CREDIT_NOTE_NO_MAX,
-                Arrays.stream(CustomerClaimStatus.values()).map(Enum::name).toList());
+                Arrays.stream(CustomerClaimStatus.values()).map(Enum::name).toList(), policy());
     }
 
     // ------------------------------------------------------------------ writes
@@ -226,6 +229,7 @@ public class CustomerClaimService {
         LocalDate docDate = LocalDate.now(clock);
         String type = claimType(cmd.claimType());
         List<CustomerClaimStore.NewLine> lines = checkLines(cmd.lines());
+        checkPolicy(type, cmd.invoiceDate(), lines, docDate);
         String invoiceRef = CustomerClaimRules.invoiceRef(cmd.invoiceRef());
         String notes = notes(cmd.notes());
         CustomerRef customer = activeCustomer(tenantId, cmd.customerId());
@@ -240,7 +244,7 @@ public class CustomerClaimService {
         UUID id;
         try {
             id = store.insert(new CustomerClaimStore.NewClaim(tenantId, branchId, fyId, docNo, docDate, customer.id(),
-                    type, invoiceRef, notes, total, idempotencyKey, userId, clock.instant()), lines);
+                    type, invoiceRef, cmd.invoiceDate(), notes, total, idempotencyKey, userId, clock.instant()), lines);
         } catch (DuplicateKeyException e) {
             // The same key arrived twice at the same moment: the unique index let one through, return that one.
             Header earlier = idempotencyKey == null ? null
@@ -384,10 +388,34 @@ public class CustomerClaimService {
                         "This medicine with the same batch is already on the claim. Add its quantity to that line "
                                 + "instead.").setProperty("field", path + ".itemId");
             }
-            out.add(new CustomerClaimStore.NewLine(l.itemId(), batchNo, qty, rate,
+            out.add(new CustomerClaimStore.NewLine(l.itemId(), batchNo, l.expiryDate(), qty, rate,
                     SupplierClaimRules.amount(qty, rate), lineNotes));
         }
         return out;
+    }
+
+    /** The tenant's return policy, read from settings (never a constant in code). */
+    CustomerClaimRules.Policy policy() {
+        return new CustomerClaimRules.Policy(settings.flag("returns.retailer_expiry.enabled"),
+                settings.number("returns.retailer_expiry.days_before"),
+                settings.number("returns.retailer_expiry.days_after"),
+                settings.flag("returns.retailer_breakage.enabled"), settings.number("returns.retailer_breakage.days"));
+    }
+
+    private void checkPolicy(String type, LocalDate invoiceDate, List<CustomerClaimStore.NewLine> lines,
+            LocalDate docDate) {
+        if (CustomerClaimRules.EXPIRY_RETURN.equals(type)) {
+            CustomerClaimRules.Policy policy = policy();
+            for (int i = 0; i < lines.size(); i++) {
+                CustomerClaimRules.checkExpiryReturn(policy, lines.get(i).expiryDate(), docDate,
+                        "lines[" + i + "].expiryDate");
+            }
+        } else if (CustomerClaimRules.BREAKAGE_RETURN.equals(type)) {
+            CustomerClaimRules.checkBreakageReturn(policy(), invoiceDate, docDate);
+        } else if (invoiceDate != null && invoiceDate.isAfter(docDate)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_INVALID",
+                    "The bill date can't be after today.").setProperty("field", "invoiceDate");
+        }
     }
 
     private static String notes(String text) {
@@ -469,12 +497,12 @@ public class CustomerClaimService {
     private CustomerClaimDetail detail(UUID tenantId, Header h) {
         List<CustomerClaimLine> lines = store.lines(tenantId, h.id()).stream()
                 .map(l -> new CustomerClaimLine(l.lineNo(), l.itemId(), l.itemCode(), l.itemName(), l.batchNo(),
-                        qty(l.qty()), money(l.rate()), money(l.amount()), l.notes()))
+                        l.expiryDate(), qty(l.qty()), money(l.rate()), money(l.amount()), l.notes()))
                 .toList();
         return new CustomerClaimDetail(h.id(), h.branchId(), h.branchName(), h.fyId(), h.docNo(), h.docDate(),
                 new CustomerClaimCustomer(h.customerId(), h.customerCode(), h.customerName()), h.claimType(),
-                h.claimTypeLabel(), h.invoiceRef(), h.notes(), h.status(), money(h.claimedTotal()), h.creditNoteNo(),
-                h.creditNoteDate(), h.creditAmount() == null ? null : money(h.creditAmount()), h.resolvedAt(),
+                h.claimTypeLabel(), h.invoiceRef(), h.invoiceDate(), h.notes(), h.status(), money(h.claimedTotal()),
+                h.creditNoteNo(), h.creditNoteDate(), h.creditAmount() == null ? null : money(h.creditAmount()), h.resolvedAt(),
                 h.closedAt(), h.closeReason(), h.createdAt(), h.version(), lines);
     }
 
@@ -501,12 +529,14 @@ public class CustomerClaimService {
         m.put("customerId", c.customer().id().toString());
         m.put("docDate", c.docDate().toString());
         m.put("invoiceRef", c.invoiceRef());
+        m.put("invoiceDate", c.invoiceDate() == null ? null : c.invoiceDate().toString());
         m.put("claimedTotal", c.claimedTotal());
         List<Map<String, String>> lines = new ArrayList<>();
         for (CustomerClaimLine l : c.lines()) {
             Map<String, String> line = new LinkedHashMap<>();
             line.put("itemId", l.itemId().toString());
             line.put("batchNo", l.batchNo());
+            line.put("expiryDate", l.expiryDate() == null ? null : l.expiryDate().toString());
             line.put("qty", l.qty());
             line.put("rate", l.rate());
             line.put("amount", l.amount());

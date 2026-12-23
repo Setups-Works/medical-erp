@@ -28,6 +28,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -101,8 +102,27 @@ class BatchController {
         return reply(service.changeStatus(id, body.status(), body.reason(), ifMatch));
     }
 
+    @Operation(summary = "Give a batch a batch category, or take it off", description = "Needs "
+            + "inventory.batchcategory.manage and If-Match. categoryId null removes the category. Only this batch row "
+            + "changes. The category must be active. Choosing the current one changes nothing. No stock moves.")
+    @ApiResponse(responseCode = "200", description = "Changed (or already so)")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404",
+            description = "INVENTORY_BATCH_NOT_FOUND, INVENTORY_BATCH_CATEGORY_NOT_FOUND (also another tenant's)")
+    @ApiResponse(responseCode = "409", description = "INVENTORY_BATCH_CATEGORY_INACTIVE, COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED")
+    @PutMapping(path = "/{id}/category", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<BatchDetail> changeCategory(@PathVariable UUID id, @Valid @RequestBody BatchCategoryRequest body,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        return reply(service.changeCategory(id, body.categoryId(), ifMatch));
+    }
+
     private static ResponseEntity<BatchDetail> reply(BatchDetail batch) {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(batch.version())).body(batch);
+    }
+
+    @Schema(name = "BatchCategoryRequest")
+    record BatchCategoryRequest(@Schema(description = "A batch category id, or null to remove the category") UUID categoryId) {
     }
 
     @Schema(name = "BatchStatusRequest")

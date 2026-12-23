@@ -31,8 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
  * The customer ledger (/masters/customers/[id]/ledger, PTY-06, customer side): a statement of what one customer owes the
  * business, built from POSTED sales invoices made out to the customer (Dr) and POSTED credit notes given to the customer
  * (Cr), oldest first with a running balance, plus the customer's opening balance when one is recorded. Drafts, cancelled
- * invoices and notes, refunded credit notes and walk-in bills are not listed and not counted. Receipts from customers
- * are not recorded anywhere yet, so the balance is before receipts. Read-only; needs {@code party.ledger.view} (the
+ * invoices and notes, refunded credit notes and walk-in bills are not listed and not counted. Receipts and money paid at billing are
+ * credits. Read-only; needs {@code party.ledger.view} (the
  * supplier ledger's permission). A supplier, a doctor, an unknown id and another tenant's customer all answer the same
  * 404; a customer merged into another answers 200 with {@code mergedIntoId} and nothing to list (its documents moved
  * to the survivor). The maths is in {@link CustomerLedgerMaths}.
@@ -50,9 +50,12 @@ public class CustomerLedgerService {
     private final PermissionChecker permissions;
     private final SupplierLedgerProperties properties;
     private final PartyAdjustmentDocs adjustments;
+    private final CustomerReceiptDocs receipts;
 
     CustomerLedgerService(CustomerTerms customers, SalesLedgerSource invoices, CreditNoteLedgerSource creditNotes,
-            PermissionChecker permissions, SupplierLedgerProperties properties, PartyAdjustmentDocs adjustments) {
+            PermissionChecker permissions, SupplierLedgerProperties properties, PartyAdjustmentDocs adjustments,
+            CustomerReceiptDocs receipts) {
+        this.receipts = receipts;
         this.adjustments = adjustments;
         this.customers = customers;
         this.invoices = invoices;
@@ -103,6 +106,7 @@ public class CustomerLedgerService {
         creditNotes.postedCreditNotes(tenantId, customerId).forEach(c -> all.add(new Doc(DocType.CREDIT_NOTE, c.id(),
                 c.docNo(), c.docDate(), c.branchId(), c.branchName(), c.amount())));
         all.addAll(adjustments.forCustomer(tenantId, customerId));
+        all.addAll(receipts.forCustomer(tenantId, customerId).docs());
         all.sort(CustomerLedgerMaths.ORDER);
 
         // The branch choices are the branches this customer has documents in, before any filter is applied.
@@ -163,7 +167,7 @@ public class CustomerLedgerService {
     /** Plain statements of what this statement is. The first one is always the receipts note (the screen shows it as the banner). */
     private static List<String> notes(boolean openingRecorded, boolean branchFiltered) {
         List<String> notes = new ArrayList<>();
-        notes.add("Receipts from customers are not recorded yet, so the balance is before receipts.");
+        notes.add("Receipts and money paid when the bill was made are included; reversed receipts are not.");
         if (!openingRecorded) {
             notes.add("No opening balance is recorded for this customer.");
         }

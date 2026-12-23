@@ -8,7 +8,8 @@ import { useForm } from "react-hook-form";
 import { Button, Callout, Field, Input, PasswordInput } from "@meno/ui";
 import { loginRequest, type LoginForm, type LoginRequest } from "@meno/validation";
 import { applyApiError } from "@/lib/problem";
-import { useFetchChecklist, useLogin } from "../queries";
+import { isApiError } from "@meno/api-client";
+import { useFetchChecklist, useLogin, useStepUpLogin } from "../queries";
 import { landingPath, safeNext } from "../utils";
 import { AuthHeading, AuthShell } from "./AuthShell";
 import { LocalMockHint } from "./LocalMockHint";
@@ -17,6 +18,7 @@ export function LoginScreen() {
   const router = useRouter();
   const params = useSearchParams();
   const login = useLogin();
+  const stepUp = useStepUpLogin();
   const fetchChecklist = useFetchChecklist();
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<LoginForm, unknown, LoginRequest>({
@@ -30,13 +32,33 @@ export function LoginScreen() {
     try {
       await login.mutateAsync(values);
     } catch (e) {
-      setFormError(applyApiError(e, form.setError));
-      form.setFocus("password");
-      return;
+      // A risky sign-in (new device or network) must answer a passkey before any token is issued (SEC-13).
+      if (isApiError(e) && e.code === "AUTH_STEP_UP_REQUIRED") {
+        try {
+          const p = e.problem as { challengeId: string; challenge: string; rpId: string; credentialIds: string[]; timeoutSeconds: number };
+          await stepUp.mutateAsync(p);
+        } catch (e2) {
+          setFormError(isApiError(e2) ? (e2.detail ?? "The passkey check failed. Try again.") : "The passkey check was cancelled or failed. Try again.");
+          return;
+        }
+      } else {
+        setFormError(applyApiError(e, form.setError));
+        form.setFocus("password");
+        return;
+      }
     }
     const next = safeNext(params.get("next"));
     // Staff without onboarding permission get 403 here: they go straight to the dashboard.
-    const checklist = await fetchChecklist().catch(() => null);
+    let mfaSetup = false;
+    const checklist = await fetchChecklist().catch((e) => {
+      // A role the business made passkey-only, with no passkey yet: send them where they can register one (SEC-13, PLT-35).
+      mfaSetup = isApiError(e) && e.code === "AUTH_MFA_SETUP_REQUIRED";
+      return null;
+    });
+    if (mfaSetup) {
+      router.replace("/admin/security-center/");
+      return;
+    }
     router.replace(next ?? (checklist ? landingPath(checklist) : "/dashboard/"));
   });
 

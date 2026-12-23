@@ -44,3 +44,12 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Built: device not synced alert (NTF-05, 18-12-2026)
 `DeviceNotSyncedAlertSource` (DEVICE_NOT_SYNCED) over `DeviceAlertStore`: ACTIVE devices with `coalesce(last_sync_at, created_at)` older than the rule's hours; weekly repeat; recipients `sync.device.manage`. Module now depends on `notification::api`. Rules: R-62.
+
+## Device management (PLT-11, DSK-05, `/admin/devices`, Hub BE #1476 / FE #1477)
+- `GET /api/v1/sync/devices/{id}/status` (any signed-in person of the tenant): `active` false once a device is retired; the desktop app then erases its local data. Registering, renaming and retiring stay on the endpoints above.
+- `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`: a person's own sign-in sessions (one per refresh-token family); another person's is 404 `AUTH_SESSION_NOT_FOUND`.
+- SEC-02: `PUT /api/v1/sync/devices/{id}/key` stores a computer's Ed25519 public key. `sync::api.OfflineBills` checks signatures and keeps the `offline_bill` register; `sales` posts through `POST /api/v1/pos/offline-bills` (retry / dismiss for quarantined ones). Format: `contracts/sync/offline-bill-signature.md`. A quarantined bill notifies everyone with `sync.device.manage`.
+- Not built: offline search and pricing (DSK-02); only a bill already priced online can be kept when saving fails.
+
+## Tenant health probe (PLT-40, Hub BE #1504)
+- `DeviceSyncHealthProbe` answers the DEVICE_SYNC check of the tenant health page (`platform::api` `TenantHealthProbe`, see the platform AGENTS.md): ACTIVE devices silent past the warn hours via `DeviceAlertStore`. `sync` now also depends on `platform::api`.

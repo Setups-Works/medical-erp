@@ -42,7 +42,7 @@ All of purchase, POS bill, wholesale invoice, returns, transfers, adjustments an
 | 4 | Entitlement: edition / capacity / writable licence | `EntitlementGuard` → `LICENSE_*` |
 | 5 | Snapshot masters (party, item, HSN, GST rate for the date, batch MRP) onto the document | `SnapshotService` |
 | 6 | Domain rules (batch not expired, ≤ MRP, discount cap, credit check, licence valid, Rx present …) | domain methods, `ComplianceGuard`, `PartyFacade.creditStatus` |
-| 7 | **Calculate** with the shared engine (§4); never trust client totals | `taxation.GstCalculator`, `pricing.PricingEngine` |
+| 7 | **Calculate** with the shared engine (§4); never trust client totals | `common.gst.GstCalculator`, `pricing.PricingEngine` |
 | 8 | Number: `SELECT … FOR UPDATE` on `number_series` (branch + type + FY [+ device]) | `NumberSeriesFacade.next()` → max 16 chars |
 | 9 | Stock: `StockFacade.consume/receive` writes `inventory_movement` rows; balances updated under row lock on `stock_balance (batch, location)`; negative stock per setting | `INVENTORY_INSUFFICIENT_STOCK` |
 | 10 | Status `POSTED`, `posted_at`, hash-chain link (`prev_hash`, `hash`) for the series | ADR-0016 |
@@ -57,7 +57,7 @@ Reversal is the same pipeline with a reversing document; **no UPDATE or DELETE**
 
 | TS function | Java (all pure static classes in the module's `api` package) | CALCULATIONS § | Vectors |
 |---|---|---|---|
-| `calcLine`, `calcInvoice` | `taxation.api.GstCalculator.line / invoice` | §2–§4 | `gst/gst-core.json`, `pricing/exclusive.json`, `schemes/free-and-scheme.json` |
+| `calcLine`, `calcInvoice` | `common.gst.GstCalculator.line / invoice` | §2–§4 | `gst/gst-core.json`, `pricing/exclusive.json`, `schemes/free-and-scheme.json` |
 | `looseSale` | `pricing.api.PricingEngine.looseSale` | §7 | `pricing/loose-sale.json` |
 | `allocateBillDiscount`, `largestRemainder` | `pricing.api.Allocation.billDiscount / largestRemainder` | §8 | `pricing/bill-discount.json` |
 | `landedCost`, `suggestedPtr` | `pricing.api.LandedCost.compute`, `pricing.api.PricingEngine.suggestedPtr` | §9 | `schemes/landed-cost.json` |
@@ -113,7 +113,7 @@ Each block: **owns** (tables) · **endpoints** · **use cases** · **rules → e
 
 ### 6.6 `taxation` (Kamesh)
 - Owns: tax_rate, hsn_tax, statutory_setting, einvoice_request, eway_request, gstr_export, ims_action.
-- API: `GstCalculator` (§4), `PlaceOfSupply.resolve(seller, buyer)`, `EInvoiceService.submit(invoiceId)` (async, outbox, GSP adapter), `GstrExporter.gstr1(period)`.
+- API: `EInvoiceService.submit(invoiceId)` (async, outbox, GSP adapter), `GstrExporter.gstr1(period)`.
 - Rules: invoice GST validation before post (`TAXATION_INVALID_INVOICE` with field list); e-invoice when AATO > setting; 30-day IRP limit warning (R-02); credit note GST reduction blocked after the s.34 date (`TAXATION_CREDIT_NOTE_TIME_BARRED`, R-08).
 - Tests: `TestVectorsTest`; GSTR-1 JSON against the portal schema.
 

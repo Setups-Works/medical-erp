@@ -28,7 +28,11 @@ class BillingItemQueries implements BillingItems {
              where i.tenant_id = :tenantId and i.is_active
             """;
 
+    /** How alike a typed word and a name must be: one or two wrong letters in a medicine name still pass. */
+    private static final double LEAST_SIMILARITY = 0.45;
+
     private final NamedParameterJdbcTemplate jdbc;
+    private volatile Boolean trigrams;
 
     BillingItemQueries(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -54,6 +58,30 @@ class BillingItemQueries implements BillingItems {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Item> searchSimilar(UUID tenantId, String text, int limit) {
+        if (!trigrams()) {
+            return List.of();
+        }
+        return jdbc.query(SELECT + """
+                  and word_similarity(:q, i.search_text) >= :least
+                 order by word_similarity(:q, lower(i.name)) desc, word_similarity(:q, i.search_text) desc, lower(i.name), i.id
+                 limit :limit""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("q", text.toLowerCase(Locale.ROOT))
+                        .addValue("least", LEAST_SIMILARITY).addValue("limit", limit),
+                BillingItemQueries::item);
+    }
+
+    /** pg_trgm may not be allowed on the server (V202611301000): then there is no fuzzy search, never an error. */
+    private boolean trigrams() {
+        if (trigrams == null) {
+            trigrams = jdbc.queryForObject("select exists (select 1 from pg_extension where extname = 'pg_trgm')",
+                    new MapSqlParameterSource(), Boolean.class);
+        }
+        return trigrams;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Item> find(UUID tenantId, Collection<UUID> itemIds) {
         if (itemIds.isEmpty()) {
             return List.of();
@@ -61,6 +89,61 @@ class BillingItemQueries implements BillingItems {
         return jdbc.query(SELECT + " and i.id in (:ids)",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("ids", itemIds).addValue("q", ""),
                 BillingItemQueries::item);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Item> substitutes(UUID tenantId, UUID itemId, int limit) {
+        return jdbc.query(SELECT + """
+                  and i.id <> :item and exists (select 1 from item src where src.tenant_id = i.tenant_id and src.id = :item
+                        and src.composition_key = i.composition_key and lower(src.dosage_form) = lower(i.dosage_form))
+                 order by lower(i.name), i.id
+                 limit :limit""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("item", itemId).addValue("limit", limit).addValue("q", ""),
+                BillingItemQueries::item);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean sameMedicine(UUID tenantId, UUID itemId, UUID otherId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (select 1 from item a join item b on b.tenant_id = a.tenant_id and b.id = :other and b.is_active
+                                  and b.composition_key = a.composition_key and lower(b.dosage_form) = lower(a.dosage_form)
+                                where a.tenant_id = :tenantId and a.id = :item and a.is_active and a.id <> b.id)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("item", itemId).addValue("other", otherId), Boolean.class));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Bundle> searchBundles(UUID tenantId, String text, int limit) {
+        String q = text.toLowerCase(Locale.ROOT);
+        String escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId).addValue("q", q)
+                .addValue("pattern", "%" + escaped + "%").addValue("limit", limit);
+        // Only a bundle whose every component can still be sold is offered.
+        record Head(UUID id, String code, String name, boolean exact) {
+        }
+        List<Head> heads = jdbc.query("""
+                select b.id, b.code, b.name, (lower(coalesce(b.barcode, '')) = :q or lower(coalesce(b.code, '')) = :q) as exact
+                  from item_bundle b
+                 where b.tenant_id = :tenantId and b.is_active
+                   and (lower(b.name) like :pattern escape '\\' or lower(coalesce(b.code, '')) like :pattern escape '\\'
+                        or lower(coalesce(b.barcode, '')) = :q)
+                   and not exists (select 1 from item_bundle_line l join item i on i.id = l.item_id and i.tenant_id = l.tenant_id
+                                    where l.bundle_id = b.id and l.tenant_id = b.tenant_id and (not i.is_active or i.discontinued_at is not null))
+                 order by exact desc, lower(b.name), b.id limit :limit""", p,
+                (rs, n) -> new Head(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"), rs.getBoolean("exact")));
+        if (heads.isEmpty()) {
+            return List.of();
+        }
+        java.util.Map<UUID, List<BundlePart>> parts = new java.util.HashMap<>();
+        jdbc.query("select bundle_id, item_id, qty from item_bundle_line where tenant_id = :tenantId and bundle_id in (:ids) order by line_no",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("ids", heads.stream().map(Head::id).toList()),
+                rs -> {
+                    parts.computeIfAbsent(rs.getObject("bundle_id", UUID.class), k -> new java.util.ArrayList<>())
+                            .add(new BundlePart(rs.getObject("item_id", UUID.class), rs.getBigDecimal("qty")));
+                });
+        return heads.stream().map(h -> new Bundle(h.id(), h.code(), h.name(), h.exact(), parts.getOrDefault(h.id(), List.of()))).toList();
     }
 
     private static Item item(ResultSet rs, int n) throws SQLException {

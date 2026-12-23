@@ -69,6 +69,27 @@ class DeviceController {
         return devices.list(page, size);
     }
 
+    @Operation(summary = "Is this computer still registered and active?",
+            description = "Any signed-in person of the business. A retired device's desktop app erases its local data.")
+    @ApiResponse(responseCode = "200", description = "Active or retired")
+    @ApiResponse(responseCode = "404", description = "SYNC_DEVICE_NOT_FOUND (also another tenant's device)")
+    @GetMapping("/{id}/status")
+    DeviceService.DeviceStatus deviceStatus(@PathVariable UUID id) {
+        return devices.status(id);
+    }
+
+    record DeviceKeyRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 200) String publicKey) {
+    }
+
+    @Operation(summary = "Register the computer's signing key", description = "Base64 X.509 Ed25519 public key; replaces the earlier one.")
+    @ApiResponse(responseCode = "204", description = "Stored")
+    @ApiResponse(responseCode = "422", description = "SYNC_DEVICE_KEY_INVALID")
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/key")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void registerDeviceKey(@PathVariable UUID id, @jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody DeviceKeyRequest body) {
+        devices.registerKey(id, body.publicKey());
+    }
+
     @Operation(summary = "Register a device", description = "Marks the onboarding Devices step done. The name is "
             + "unique among the branch's active devices, ignoring case.")
     @ApiResponse(responseCode = "201", description = "Registered; ETag = its version")

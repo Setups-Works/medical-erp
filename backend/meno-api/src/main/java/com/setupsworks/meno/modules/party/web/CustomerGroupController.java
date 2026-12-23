@@ -38,11 +38,11 @@ class CustomerGroupController {
     record CustomerGroupRequest(@NotBlank(message = "Enter a name.") @Size(max = 100) String name,
             @Size(max = 10) String discountPct, @Size(max = 6) String maxDiscountPct,
             @Size(max = 20) String creditLimit, Integer creditDays,
-            @NotNull Boolean active) {
+            @NotNull Boolean active, @Size(max = 20) String groupType, UUID priceListId) {
 
         CustomerGroupService.GroupInput input() {
             return new CustomerGroupService.GroupInput(name, discountPct, maxDiscountPct, creditLimit, creditDays,
-                    active);
+                    active, groupType, priceListId);
         }
     }
 
@@ -57,6 +57,12 @@ class CustomerGroupController {
     @GetMapping
     CustomerGroups listCustomerGroups() {
         return service.list();
+    }
+
+    @Operation(summary = "Group types and price lists to choose from")
+    @GetMapping("/options")
+    CustomerGroupService.GroupOptions customerGroupOptions() {
+        return service.options();
     }
 
     @Operation(summary = "Add a customer group")

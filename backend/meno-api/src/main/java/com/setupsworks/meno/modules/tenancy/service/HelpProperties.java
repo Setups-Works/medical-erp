@@ -20,12 +20,18 @@ public record HelpProperties(
         @DefaultValue("168") int maxHours,
         @DefaultValue("50") int historySize,
         @DefaultValue("20") int eventsPageSize,
-        @DefaultValue("100") int eventsMaxPageSize) {
+        @DefaultValue("100") int eventsMaxPageSize,
+        String chatUrl) {
 
     public record CallWindow(String code, String label) {
     }
 
     public HelpProperties {
+        // The chat desk is the vendor's own link; blank means there is no chat. Only https may be shown to owners.
+        chatUrl = chatUrl == null || chatUrl.isBlank() ? null : chatUrl.trim();
+        if (chatUrl != null && !chatUrl.startsWith("https://")) {
+            throw new IllegalStateException("meno.tenancy.help.chat-url must start with https://");
+        }
         if (callWindows == null || callWindows.isEmpty()) {
             throw new IllegalStateException("meno.tenancy.help.call-windows must list at least one window");
         }

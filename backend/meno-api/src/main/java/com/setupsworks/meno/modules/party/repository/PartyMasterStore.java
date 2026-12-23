@@ -160,6 +160,51 @@ public class PartyMasterStore {
                         .addValue("userId", userId));
     }
 
+    // ---------------------------------------------------------------- changes from the counter (POS-31)
+
+    /** False when someone else changed the party meanwhile. {@code stateCode} null keeps the state. */
+    public boolean changeContact(UUID tenantId, UUID id, String name, String mobile, String stateCode, long version,
+            UUID userId, Instant now) {
+        return jdbc.update("""
+                update party set name = :name, phone = :mobile, state_code = coalesce(:state, state_code),
+                                 updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id and version = :version""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("name", name)
+                        .addValue("mobile", mobile).addValue("state", stateCode, java.sql.Types.VARCHAR)
+                        .addValue("version", version).addValue("now", Timestamp.from(now)).addValue("userId", userId)) == 1;
+    }
+
+    /** The primary contact follows the customer's own name; another person's name on it stays. */
+    public void savePrimaryContact(UUID tenantId, UUID partyId, String oldName, String name, String mobile, UUID userId,
+            Instant now) {
+        String person = name.length() > 100 ? name.substring(0, 100) : name;
+        int changed = jdbc.update("""
+                update party_contact set mobile = :mobile,
+                       person = case when person = left(:oldName, 100) then :person else person end,
+                       updated_at = :now, updated_by = :userId
+                 where tenant_id = :tenantId and party_id = :partyId and contact_type = 'PRIMARY'""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("partyId", partyId).addValue("mobile", mobile)
+                        .addValue("oldName", oldName).addValue("person", person).addValue("now", Timestamp.from(now))
+                        .addValue("userId", userId));
+        if (changed == 0) {
+            insertContact(tenantId, partyId, new NewContact("PRIMARY", person, null, null, mobile, null), userId, now);
+        }
+    }
+
+    public void saveBillingAddress(UUID tenantId, UUID partyId, NewAddress a, UUID userId, Instant now) {
+        int changed = jdbc.update("""
+                update party_address set line1 = :line1, line2 = :line2, pincode = :pincode, state_code = :stateCode,
+                       district = :district, city = :city, updated_at = :now, updated_by = :userId
+                 where tenant_id = :tenantId and party_id = :partyId and address_type = 'BILLING'""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("partyId", partyId).addValue("line1", a.line1())
+                        .addValue("line2", a.line2()).addValue("pincode", a.pincode()).addValue("stateCode", a.stateCode())
+                        .addValue("district", a.district()).addValue("city", a.city())
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+        if (changed == 0) {
+            insertAddress(tenantId, partyId, a, userId, now);
+        }
+    }
+
     // ---------------------------------------------------------------- reads for the detail pages
 
     /** What the GST portal said at creation, stored read-only with the party (PTY-15). */

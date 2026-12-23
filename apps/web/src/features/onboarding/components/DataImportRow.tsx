@@ -8,7 +8,7 @@ import { StatusBadge } from "@/features/imports/components/StatusBadge";
 import { useImportJobs, fetchTemplate } from "@/features/imports/queries";
 
 /** One kind of data to bring in: its template, a link to import it in the Import centre, and where the last import stands. */
-export function DataImportRow({ type }: { type: ImportTypeView }) {
+export function DataImportRow({ type, source }: { type: ImportTypeView; source?: string }) {
   const code = type.type ?? "";
   const jobs = useImportJobs({ type: code }, 0, Boolean(code));
   const last = jobs.data?.items?.[0];
@@ -28,7 +28,7 @@ export function DataImportRow({ type }: { type: ImportTypeView }) {
       {type.allowed ? (
         <>
           <DownloadButton label="Template" fileName={`${code}-template.csv`} fetcher={() => fetchTemplate(code)} testId={`data-template-${code}`} />
-          <Link href={`/admin/imports/?type=${encodeURIComponent(code)}`} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid={`data-import-${code}`}>
+          <Link href={`/admin/imports/?type=${encodeURIComponent(code)}${source ? `&source=${encodeURIComponent(source)}` : ""}`} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid={`data-import-${code}`}>
             Import
           </Link>
         </>

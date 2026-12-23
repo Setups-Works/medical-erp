@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Skeleton, isoDateInZone } from "@meno/ui";
@@ -12,6 +12,7 @@ import { problemMessage } from "@/lib/problem";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useCreatePurchaseInvoice } from "../entryQueries";
 import { useImportMapping, useSaveImportMapping } from "../importQueries";
+import { downloadInboxFile, useInboxBill } from "../inboxQueries";
 import { readImagesTable, readScannedPdfTable } from "../ocrTable";
 import { readPdfTable } from "../pdfTable";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
@@ -110,6 +111,20 @@ function Wizard() {
     if (rows.length < 2) return setFileError("This file has no lines under its header.");
     setTable(rows);
   };
+
+  // From the purchase inbox: the emailed file (and its supplier, when known) is already chosen.
+  const [inboxId, setInboxId] = useState("");
+  useEffect(() => setInboxId(new URLSearchParams(window.location.search).get("inbox") ?? ""), []);
+  const inbox = useInboxBill(inboxId).data;
+  const loaded = useRef("");
+  useEffect(() => {
+    if (!inbox?.id || !inbox.hasFile || loaded.current === inbox.id) return;
+    loaded.current = inbox.id;
+    if (inbox.supplierId) setSupplier({ id: inbox.supplierId, name: inbox.supplierName ?? "" });
+    void downloadInboxFile(inbox.id)
+      .then((blob) => readFile(new File([blob], inbox.fileName ?? "bill.csv")))
+      .catch((e: unknown) => setFileError(problemMessage(e, "Couldn't open the emailed file.")));
+  });
 
   const toColumns = () => {
     setColumns(guessColumns(headers, mapping.data?.columns ?? {}, fields.map((f) => f.key ?? "")));

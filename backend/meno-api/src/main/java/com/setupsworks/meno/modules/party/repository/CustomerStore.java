@@ -36,6 +36,15 @@ public class CustomerStore {
                      = lower(regexp_replace(btrim(:value), '\\s+', ' ', 'g')))""", tenantId, partyType, name);
     }
 
+    public boolean nameTakenByAnother(UUID tenantId, String partyType, String name, UUID id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (select 1 from party where tenant_id = :tenantId and party_type = :type and id <> :id
+                   and lower(regexp_replace(btrim(name), '\\s+', ' ', 'g'))
+                     = lower(regexp_replace(btrim(:value), '\\s+', ' ', 'g')))""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("type", partyType).addValue("value", name)
+                        .addValue("id", id), Boolean.class));
+    }
+
     public boolean gstinTaken(UUID tenantId, String partyType, String gstin) {
         return exists("select exists (select 1 from party where tenant_id = :tenantId and party_type = :type "
                 + "and gstin = :value)", tenantId, partyType, gstin);

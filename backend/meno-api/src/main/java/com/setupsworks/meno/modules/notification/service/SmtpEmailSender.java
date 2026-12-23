@@ -39,26 +39,66 @@ class SmtpEmailSender implements EmailSender {
         return host != null && !host.isBlank() && mailSender.getIfAvailable() != null;
     }
 
+    private java.util.List<com.setupsworks.meno.modules.notification.api.OutboundPolicy> policies = java.util.List.of();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setPolicies(java.util.List<com.setupsworks.meno.modules.notification.api.OutboundPolicy> policies) {
+        this.policies = policies;
+    }
+
+    private String withFooter(String text) {
+        String footer = com.setupsworks.meno.security.TenantContext.tenantId().map(t -> policies.stream()
+                .map(p -> p.emailFooter(t)).filter(f -> !f.isBlank()).findFirst().orElse("")).orElse("");
+        return footer.isEmpty() ? text : text + "\n\n" + footer;
+    }
+
+    /** PLT-38: a practice copy sends nothing. */
+    private boolean blocked() {
+        return com.setupsworks.meno.security.TenantContext.tenantId()
+                .map(t -> policies.stream().anyMatch(p -> p.blocked(t))).orElse(false);
+    }
+
     @Override
     public void send(OutgoingEmail email) {
+        if (blocked()) {
+            return;
+        }
         JavaMailSender sender = mailSender.getIfAvailable();
         if (host == null || host.isBlank() || sender == null) {
             log.warn("Email '{}' to *@{} not sent: set MENO_MAIL_HOST to enable SMTP", email.subject(),
                     domainOf(email.to()));
             return;
         }
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(fromHeader(email.senderName()));
-        if (email.replyTo() != null && !email.replyTo().isBlank()) {
-            message.setReplyTo(email.replyTo());
-        }
-        message.setTo(email.to());
-        message.setSubject(email.subject());
-        message.setText(email.text());
         try {
-            sender.send(message);
+            if (email.attachments().isEmpty()) {
+                SimpleMailMessage message = new SimpleMailMessage();
+                message.setFrom(fromHeader(email.senderName()));
+                if (email.replyTo() != null && !email.replyTo().isBlank()) {
+                    message.setReplyTo(email.replyTo());
+                }
+                message.setTo(email.to());
+                message.setSubject(email.subject());
+                message.setText(withFooter(email.text()));
+                sender.send(message);
+            } else {
+                jakarta.mail.internet.MimeMessage mime = sender.createMimeMessage();
+                org.springframework.mail.javamail.MimeMessageHelper helper =
+                        new org.springframework.mail.javamail.MimeMessageHelper(mime, true, "UTF-8");
+                helper.setFrom(fromHeader(email.senderName()));
+                if (email.replyTo() != null && !email.replyTo().isBlank()) {
+                    helper.setReplyTo(email.replyTo());
+                }
+                helper.setTo(email.to());
+                helper.setSubject(email.subject());
+                helper.setText(withFooter(email.text()));
+                for (Attachment a : email.attachments()) {
+                    helper.addAttachment(a.fileName(), new org.springframework.core.io.ByteArrayResource(a.data()),
+                            a.contentType());
+                }
+                sender.send(mime);
+            }
             log.info("Email '{}' sent to *@{}", email.subject(), domainOf(email.to()));
-        } catch (MailException e) {
+        } catch (MailException | jakarta.mail.MessagingException e) {
             log.error("Email '{}' to *@{} failed: {}", email.subject(), domainOf(email.to()), e.getMessage());
         }
     }

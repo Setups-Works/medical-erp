@@ -3,7 +3,7 @@
 import type { GoodsReceiptSummary } from "@meno/api-client";
 import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { canCancelGrn, grnStatus, showQty } from "../grnUtils";
+import { canCancelGrn, canInvoiceGrn, grnStatus, showQty } from "../grnUtils";
 
 type Props = {
   rows: GoodsReceiptSummary[];
@@ -11,21 +11,30 @@ type Props = {
   filtered: boolean;
   showBranch: boolean;
   canManage: boolean;
+  canInvoice: boolean;
+  onInvoice: (row: GoodsReceiptSummary) => void;
   onOpen: (row: GoodsReceiptSummary) => void;
   onCancel: (row: GoodsReceiptSummary) => void;
 };
 
 /** The notes as a table from 768 px (the number opens the drawer) and as three-line cards below that. Same actions in both. */
-export function GrnList({ rows, loading, filtered, showBranch, canManage, onOpen, onCancel }: Props) {
+export function GrnList({ rows, loading, filtered, showBranch, canManage, canInvoice, onInvoice, onOpen, onCancel }: Props) {
   const wide = useMediaQuery("(min-width: 768px)");
   const empty = filtered ? "No goods received notes match." : "No goods received notes yet.";
 
   const actions = (r: GoodsReceiptSummary) =>
-    canManage && canCancelGrn(r.status) ? (
+    (canInvoice && canInvoiceGrn(r.status)) || (canManage && canCancelGrn(r.status)) ? (
       <span className="flex justify-end gap-1">
-        <Button variant="ghost" size="sm" onClick={() => onCancel(r)} aria-label={`Cancel ${r.docNo}`} data-testid="grn-cancel">
-          Cancel
-        </Button>
+        {canInvoice && canInvoiceGrn(r.status) && (
+          <Button variant="outline" size="sm" onClick={() => onInvoice(r)} aria-label={`Create invoice from ${r.docNo}`} data-testid="grn-invoice">
+            Create invoice
+          </Button>
+        )}
+        {canManage && canCancelGrn(r.status) && (
+          <Button variant="ghost" size="sm" onClick={() => onCancel(r)} aria-label={`Cancel ${r.docNo}`} data-testid="grn-cancel">
+            Cancel
+          </Button>
+        )}
       </span>
     ) : null;
 
@@ -73,7 +82,7 @@ export function GrnList({ rows, loading, filtered, showBranch, canManage, onOpen
     { key: "damaged", header: "Damaged", numeric: true, cell: (r) => showQty(r.damagedQty) },
     { key: "status", header: "Status", cell: badge },
   ];
-  if (canManage) columns.push({ key: "actions", header: <span className="sr-only">Actions</span>, cell: (r) => actions(r) });
+  if (canManage || canInvoice) columns.push({ key: "actions", header: <span className="sr-only">Actions</span>, cell: (r) => actions(r) });
 
   return <DataTable label="Goods received notes" rows={rows} getKey={(r) => r.id ?? ""} columns={columns} loading={loading} emptyTitle={empty} data-testid="grn-table" />;
 }

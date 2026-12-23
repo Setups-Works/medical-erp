@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 class BooksController {
 
     record LedgerRequest(@Size(max = 20) String code, @NotBlank(message = "Enter the ledger's name.") @Size(max = 120) String name,
-            @NotBlank(message = "Choose what kind of ledger this is.") @Size(max = 20) String kind) {
+            @NotBlank(message = "Choose what kind of ledger this is.") @Size(max = 20) String kind, UUID groupId) {
     }
 
     private final BooksService service;
@@ -58,7 +58,7 @@ class BooksController {
     @ApiResponse(responseCode = "409", description = "ACCOUNTING_LEDGER_NAME_TAKEN, ACCOUNTING_LEDGER_CODE_TAKEN")
     @PostMapping(path = "/ledgers", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<LedgerView> addLedger(@Valid @RequestBody LedgerRequest r) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.addLedger(r.code(), r.name(), r.kind()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.addLedger(r.code(), r.name(), r.kind(), r.groupId()));
     }
 
     @Operation(summary = "One ledger's entries between two dates, with the opening, a running balance and the closing")
@@ -69,6 +69,15 @@ class BooksController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return service.book(id, from, to);
+    }
+
+    @Operation(operationId = "getVoucher", summary = "One voucher with all its lines (drill-down from a ledger entry)",
+            description = "Needs accounting.books.view. sourceType / sourceId name the document that made the voucher (SALES_INVOICE, PURCHASE_INVOICE, SUPPLIER_PAYMENT, CUSTOMER_RECEIPT, PARTY_ADJUSTMENT, ...).")
+    @ApiResponse(responseCode = "200", description = "The voucher")
+    @ApiResponse(responseCode = "404", description = "ACCOUNTING_VOUCHER_NOT_FOUND (also another business's)")
+    @GetMapping("/vouchers/{id}")
+    BooksService.VoucherView voucher(@PathVariable UUID id) {
+        return service.voucher(id);
     }
 
     @Operation(summary = "Trial balance on a day")

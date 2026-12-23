@@ -1,9 +1,11 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PartyCreateRequest } from "@meno/api-client";
+import type { CustomerContactRequest, PartyCreateRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import { triggerBlobDownload } from "@/features/admin/imports/queries";
+import { fileNameFromDisposition } from "@/features/catalog/utils";
 
 // ---------------------------------------------------------------- supplier list (party /api/v1/suppliers, PTY-01)
 
@@ -65,6 +67,15 @@ export function useAddCustomer() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: PartyCreateRequest) => api.post("/api/v1/customers", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.party.all }),
+  });
+}
+
+/** POS-31: corrects a customer's name, mobile and billing address. Bills already made don't change. */
+export function useChangeCustomerContact(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, version }: { body: CustomerContactRequest; version: number }) => api.put("/api/v1/customers/{id}/contact", { params: { id }, body, ifMatch: version }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.party.all }),
   });
 }
@@ -169,6 +180,22 @@ export function useCustomerOutstanding(customerId: string, filter: OutstandingFi
   });
 }
 
+// ---------------------------------------------------------------- finance ledgers: receivables and payables (PTY-06)
+
+export const BALANCES_PAGE_SIZE = 25;
+export type BalancesFilter = { q: string; asOf: string; overdueOnly: boolean };
+
+/** Every customer who owes (receivables) or supplier we owe (payables), largest first, with ageing. */
+export function usePartyBalances(kind: "customers" | "suppliers", f: BalancesFilter, page: number, enabled: boolean) {
+  const query = { q: f.q || undefined, asOf: f.asOf || undefined, overdueOnly: f.overdueOnly || undefined, page, size: BALANCES_PAGE_SIZE };
+  return useQuery({
+    queryKey: keys.party.balances(kind, f.q, f.asOf, f.overdueOnly, page),
+    queryFn: () => (kind === "customers" ? api.get("/api/v1/finance/ledgers/customers", { query }) : api.get("/api/v1/finance/ledgers/suppliers", { query })),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
 // ---------------------------------------------------------------- supplier price list (purchase, PTY-11)
 
 export const PRICE_PAGE_SIZE = 25;
@@ -198,5 +225,42 @@ export function useRemoveAgreedRate(supplierId: string) {
   return useMutation({
     mutationFn: ({ itemId, version }: { itemId: string; version: number }) => api.delete("/api/v1/suppliers/{supplierId}/prices/{itemId}", { params: { supplierId, itemId }, ifMatch: version }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.purchase.supplierPricesAll(supplierId) }),
+  });
+}
+
+// ---------------------------------------------------------------- account statements (PTY-13)
+
+export type StatementKind = "customers" | "suppliers";
+export type StatementRange = { from?: string; to?: string };
+
+/** Which channels work for this party right now, and the last sends (history only for people who may send). */
+export function useStatementChannels(kind: StatementKind, id: string) {
+  return useQuery({
+    queryKey: keys.party.statementChannels(kind, id),
+    queryFn: () => (kind === "customers" ? api.get("/api/v1/customers/{id}/statement/channels", { params: { id } }) : api.get("/api/v1/suppliers/{id}/statement/channels", { params: { id } })),
+    enabled: Boolean(id),
+  });
+}
+
+/** Downloads the statement PDF of the period; the browser saves it under the name the API gives. */
+export function useDownloadStatement(kind: StatementKind, id: string) {
+  return useMutation({
+    mutationFn: async (range: StatementRange) => {
+      const query = { from: range.from || undefined, to: range.to || undefined };
+      const res = kind === "customers" ? await api.download("/api/v1/customers/{id}/statement", { params: { id }, query }) : await api.download("/api/v1/suppliers/{id}/statement", { params: { id }, query });
+      const name = fileNameFromDisposition(res.contentDisposition, "statement.pdf");
+      triggerBlobDownload(res.blob, name);
+      return name;
+    },
+  });
+}
+
+/** Sends the statement by EMAIL or WHATSAPP; the history reloads either way (a failed attempt is recorded too). */
+export function useSendStatement(kind: StatementKind, id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { channel: "EMAIL" | "WHATSAPP"; from?: string; to?: string }) =>
+      kind === "customers" ? api.post("/api/v1/customers/{id}/statement/send", { params: { id }, body }) : api.post("/api/v1/suppliers/{id}/statement/send", { params: { id }, body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.party.statementChannels(kind, id) }),
   });
 }

@@ -56,7 +56,7 @@ class AlertRuleIntegrationTest {
     void ownerSeesDefaultsThenChangesARule() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "ruleowner", "items-terms");
         mvc.perform(get(URL).header("Authorization", owner.bearer())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.rules.length()").value(5))
+                .andExpect(jsonPath("$.rules.length()").value(7))
                 .andExpect(jsonPath("$.rules[0].code").value("LOW_STOCK"))
                 .andExpect(jsonPath("$.rules[0].thresholdUnit").doesNotExist())
                 .andExpect(jsonPath("$.rules[1].code").value("NEAR_EXPIRY"))

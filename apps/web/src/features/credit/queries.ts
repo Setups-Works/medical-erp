@@ -21,7 +21,7 @@ export function useCreditList(filter: CreditFilter, page: number) {
   });
 }
 
-export type CreditTermsBody = { creditLimit: string; creditDays?: number; reason: string };
+export type CreditTermsBody = { creditLimit: string; creditDays?: number; maxOpenBills?: number; maxBillAgeDays?: number; reason: string };
 
 /** Change the limit and days; `version` (the row's) goes as If-Match so a concurrent change is refused. */
 export function useSetCreditTerms() {
@@ -32,6 +32,10 @@ export function useSetCreditTerms() {
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.credit.all }),
   });
 }
+
+/** Where a customer stands against their credit rules, for the billing screens. */
+export const useCreditStanding = (id: string) =>
+  useQuery({ queryKey: keys.credit.standing(id), queryFn: () => api.get("/api/v1/credit/customers/{id}/standing", { params: { id } }), enabled: Boolean(id), retry: false });
 
 /** Newest first: limit and days changes with the reason, overrides granted, taken back and used. */
 export const useCreditHistory = (id: string, enabled: boolean) =>
@@ -55,5 +59,14 @@ export function useRevokeCreditOverride() {
   return useMutation({
     mutationFn: ({ id, overrideId }: { id: string; overrideId: string }) => api.post("/api/v1/credit/customers/{id}/overrides/{overrideId}/revoke", { params: { id, overrideId } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.credit.all }),
+  });
+}
+
+/** Asks a manager to allow one bill above the limit (PLT-19); the grant happens when the request is approved in the approval inbox. */
+export function useAskCreditOverride() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, amount, note }: { id: string; amount: string; note: string }) => api.post("/api/v1/credit/customers/{id}/override-requests", { params: { id }, body: { amount, note } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["approvals"] }),
   });
 }

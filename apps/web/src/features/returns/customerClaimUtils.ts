@@ -74,3 +74,9 @@ export function customerClaimErrorMessage(error: unknown, fallback: string): str
 const STALE = new Set(["COMMON_VERSION_CONFLICT", "RETURNS_CUSTOMER_CLAIM_NOT_OPEN"]);
 export const isCustomerClaimStale = (error: unknown) => isApiError(error) && STALE.has(error.code);
 export const isCustomerClaimNumberSeriesMissing = (error: unknown) => isApiError(error) && error.code.startsWith("TENANCY_NUMBER_SERIES_");
+
+/** Today in the person's own timezone as yyyy-mm-dd (a date picker's max, never a server date). */
+export const todayIso = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+};

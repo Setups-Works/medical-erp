@@ -23,8 +23,24 @@ const TITLES: Record<string, string> = {
   BANK: "Bank balance",
   RECEIVABLES: "Receivables",
   PAYABLES: "Payables",
-  EXPENSES: "Expenses",
+  EXPENSES: "Expenses this month",
   GST_LIABILITY: "GST payable",
+};
+
+/** Where each figure comes from, one click away (ACX-13). Routes only; the pages apply their own permissions. */
+const DRILL_DOWN: Record<string, string> = {
+  SALES_THIS_MONTH: "/sales/invoices/",
+  PURCHASES_THIS_MONTH: "/purchase/invoices/",
+  GST_ON_SALES: "/sales/invoices/",
+  GST_ON_PURCHASES: "/purchase/invoices/",
+  OPENING_DUE_TO_YOU: "/finance/ledgers/customers/",
+  OPENING_YOU_OWE: "/finance/ledgers/suppliers/",
+  CASH: "/finance/ledger/?code=CASH",
+  BANK: "/finance/ledger/?code=BANK_DEFAULT",
+  RECEIVABLES: "/finance/ledgers/customers/",
+  PAYABLES: "/finance/ledgers/suppliers/",
+  EXPENSES: "/finance/expenses/",
+  GST_LIABILITY: "/finance/trial-balance/",
 };
 
 /**
@@ -68,11 +84,11 @@ export function FinanceDashboardScreen() {
     <div className="flex flex-col gap-6" data-testid="finance-dashboard">
       {header}
       <Callout tone="info">
-        {from && to ? `${formatDate(from)} to ${formatDate(to)}. ` : ""}Figures are from saved bills, before returns. Receipts, payments and expenses aren&rsquo;t built yet, so cash, bank and current dues are not available.
+        {from && to ? `${formatDate(from)} to ${formatDate(to)}. ` : ""}Figures are from saved bills, before returns. Cash and bank are as the books stand. Payables are what you owe suppliers. GST payable is an estimate for this month after input credit. Receivables are what customers owe you after receipts.
       </Callout>
       <KpiGrid>
         {(dashboard.data.tiles ?? []).map((tile) => (
-          <KpiTile key={tile.key} id={tile.key ?? ""} title={TITLES[tile.key ?? ""] ?? tile.key ?? ""} value={tile.status === "READY" && tile.value != null ? formatMoney(tile.value) : null} reason={tile.reason} />
+          <KpiTile key={tile.key} id={tile.key ?? ""} title={TITLES[tile.key ?? ""] ?? tile.key ?? ""} value={tile.status === "READY" && tile.value != null ? formatMoney(tile.value) : null} reason={tile.reason} href={DRILL_DOWN[tile.key ?? ""]} />
         ))}
       </KpiGrid>
       <TopList

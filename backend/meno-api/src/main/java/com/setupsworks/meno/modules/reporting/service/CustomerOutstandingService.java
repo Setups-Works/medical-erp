@@ -38,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
  * {@link SupplierLedgerMaths#settle}) and the same ageing buckets. Posted credit notes (not refunded) and a Cr opening
  * balance clear the oldest invoices first; a Dr opening balance has no date, so it is the oldest amount (mine,
  * Prakalya to confirm). Due date = invoice date + the customer's credit days (invoice date when none): the invoice's
- * own due date column is not built. Receipts from customers are not recorded yet, so the outstanding is before
+ * own due date column is not built. Receipts (CustomerReceiptDocs) are taken off the invoices they name; the rest clears the oldest, so nothing is shown before
  * receipts; payment reminders (second half of ACC-09) need a messaging provider: not built. Read-only; needs
  * {@code party.outstanding.view}. A supplier, a doctor, an unknown id and another tenant's customer all answer the
  * same 404; a customer merged into another answers 200 with {@code mergedIntoId} and no invoices.
@@ -59,10 +59,12 @@ public class CustomerOutstandingService {
     private final Clock clock;
     private final OpeningBills openingBills;
     private final PartyAdjustmentDocs adjustments;
+    private final CustomerReceiptDocs receipts;
 
     CustomerOutstandingService(CustomerTerms customers, SalesLedgerSource invoices, CreditNoteLedgerSource creditNotes,
             PermissionChecker permissions, SupplierLedgerProperties properties, Clock clock, OpeningBills openingBills,
-            PartyAdjustmentDocs adjustments) {
+            PartyAdjustmentDocs adjustments, CustomerReceiptDocs receipts) {
+        this.receipts = receipts;
         this.adjustments = adjustments;
         this.openingBills = openingBills;
         this.customers = customers;
@@ -133,6 +135,8 @@ public class CustomerOutstandingService {
         creditNotes.postedCreditNotes(tenantId, customerId).forEach(c -> all.add(new Doc(DocType.CREDIT_NOTE, c.id(),
                 c.docNo(), c.docDate(), c.branchId(), c.branchName(), c.amount())));
         all.addAll(adjustments.forCustomer(tenantId, customerId));
+        CustomerReceiptDocs.Receipts paid = receipts.forCustomer(tenantId, customerId);
+        all.addAll(paid.docs());
         all.sort(CustomerLedgerMaths.ORDER);
 
         // The branch choices are the branches this customer has documents in, before any filter is applied.
@@ -169,8 +173,8 @@ public class CustomerOutstandingService {
         List<Doc> aged = scope.stream().filter(d -> !d.date().isAfter(asOf)).toList();
         java.util.function.Function<SupplierLedgerMaths.Doc, LocalDate> due = d -> ownDue.containsKey(d.id())
                 ? ownDue.get(d.id()) : CustomerLedgerMaths.due(d.date(), creditDays);
-        Settlement settlement = CustomerLedgerMaths.settle(opening, aged, due);
-        Ageing ageing = CustomerLedgerMaths.ageing(opening, aged, due, asOf, edges);
+        Settlement settlement = CustomerLedgerMaths.settle(opening, aged, due, paid.facts());
+        Ageing ageing = CustomerLedgerMaths.ageing(opening, aged, due, asOf, edges, paid.facts());
 
         List<OutstandingInvoice> open = new ArrayList<>();
         BigDecimal openingStillOpen = SupplierLedgerMaths.money(BigDecimal.ZERO);
@@ -224,7 +228,7 @@ public class CustomerOutstandingService {
     private static List<String> notes(boolean openingRecorded, boolean branchFiltered, BigDecimal openingStillOpen,
             BigDecimal opening) {
         List<String> notes = new ArrayList<>();
-        notes.add("Receipts from customers are not recorded yet, so the outstanding is before receipts.");
+        notes.add("Receipts and money paid when the bill was made are taken off; reversed receipts are not counted.");
         if (!openingRecorded) {
             notes.add("No opening balance is recorded for this customer.");
         }

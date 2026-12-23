@@ -21,7 +21,7 @@ test.describe("sales invoices", () => {
     await expect(figures(page)).toContainText("Invoices");
     await expect(figures(page)).toContainText("₹0.00");
     await expect(page.getByTestId("si-not-built")).toContainText("Not built yet");
-    await expect(page.getByRole("link", { name: /new invoice/i })).toHaveAttribute("href", "/sales/invoices/new");
+    await expect(page.getByRole("link", { name: /new invoice/i })).toHaveAttribute("href", "/sales/invoices/new/");
   });
 
   test("invoices show words for status, walk-in customers, money from the API text and the figures of the whole set", async ({ page }) => {

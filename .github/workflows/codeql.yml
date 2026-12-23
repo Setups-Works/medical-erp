@@ -3,12 +3,7 @@
 name: CodeQL
 
 on:
-  pull_request:
-    branches: [develop, main]
-  push:
-    branches: [develop, main]
-  schedule:
-    - cron: "30 21 * * 0"   # Mondays 03:00 IST
+  # Manual only (owner decision, 2026-12-23): start it from the Actions tab or `gh workflow run`.
   workflow_dispatch:
 
 permissions:

@@ -1,3 +1,3 @@
 @org.springframework.modulith.ApplicationModule(id = "auth",
-        allowedDependencies = { "identity::api", "notification::api", "audit::api" })
+        allowedDependencies = { "identity::api", "notification::api", "audit::api", "subscription::api" })
 package com.setupsworks.meno.modules.auth;

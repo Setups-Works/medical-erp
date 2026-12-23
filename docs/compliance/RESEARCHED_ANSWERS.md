@@ -64,6 +64,8 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-51 | Default chart of accounts | chart of accounts, CHART_OF_ACCOUNTS | CA |
 | R-52 | AI assistant and an external LLM provider | AI assistant, LLM, Groq, AIA-03, AIA-08, R-52 | Lawyer |
 | R-54 | Place of supply of goods (intra / inter-state) | GST-01, place of supply, IGST, CGST SGST | CA |
+| R-68 | Public status page and maintenance notice | ADM-16, status page, maintenance notice, 72 h | Team |
+| R-67 | Responsible disclosure (security.txt, safe harbour) | SEC-16, security.txt, responsible disclosure, safe harbour, hall of fame | Lawyer |
 | R-64 | UPI ID shape and WhatsApp reminders | PTY-20, PTY-21, UPI ID, VPA, WhatsApp, opt-in, template | Lawyer |
 | R-63 | MSME payment limits and TDS on purchases | PTY-22, PTY-23, MSME, Udyam, TDS, 194Q, 43B(h) | CA |
 | R-55 | Compensation cess on a line | GST-01, cess, compensation cess | CA |
@@ -74,8 +76,18 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-62 | Alert evaluators: who is told, when an alert repeats | NTF-05, low stock, near expiry, credit overdue, licence expiry, device not synced | Business owner |
 | R-60 | Schedule H1 register: particulars shown and recording from a sale | CMP-01, RPT-09, Schedule H1 register, batch, expiry, manufacturer | Pharmacist |
 | R-61 | How old a prescription may be at the counter (validity period) | POS-06, CMP-03, prescription gate, Schedule H, H1, X | Pharmacist, legal adviser |
+| R-74 | Giving a lower-price medicine instead of the prescribed one | POS-23, generic conversion, substitution, rule 65(11) | Pharmacist, legal adviser |
+| R-75 | Who confirms a patient safety warning at the counter | CMP-13, allergy, duplicate salt, interaction, pharmacist review | Pharmacist |
+| R-76 | Place of supply of a counter sale to an out-of-state customer | GST-01, POS-26, place of supply, IGST at the counter | CA |
+| R-65 | Expiry and breakage returns a distributor accepts from retailers | RET-05, WHS-13, retailer expiry return, breakage return, near-expiry | Business owner, @prakalya |
 
 ## Answers
+
+### R-63 Default chart of accounts for a pharmacy - confidence B (@prakalya to sign off, with a CA)
+- Searched 19-12-2026. TallyPrime's help describes 28 predefined groups (15 primary, 13 sub-groups) with the same structure and names MENO's chart uses (Capital Account, Current Assets, Current Liabilities, Sundry Debtors and Creditors, Duties & Taxes, Sales and Purchase Accounts, direct and indirect incomes and expenses and so on). It is bookkeeping convention, not a statutory rule.
+- MENO seeds its 24 groups and 43 ledgers of `docs/architecture/CHART_OF_ACCOUNTS.md` as configuration (`system_ledger_group`, `system_ledger`, V202612192000); every business can rename them and none can delete them.
+- To confirm: the ledger list itself, and that it is on for every business without a switch (it changes no tax and files nothing).
+- Sources: https://help.tallysolutions.com/tally-prime/accounting/groups-in-tallyprime/ - https://help.tallysolutions.com/tally-prime/accounting/charts-of-accounts-tally/
 
 ### R-01 GST rates on medicines — confidence B
 - From **22-09-2025** most drugs and medicines moved from 12 % to **5 %**; 33 life-saving drugs moved from 12 % to **Nil** and 3 from 5 % to Nil (36 in total), per Notification 9/2025 and 10/2025-Central Tax (Rate) as reported. Some medical goods remain at 18 %. The 12 % slab no longer applies to medicines.
@@ -271,6 +283,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 ### R-36 GST on licence sales — confidence B
 - Software licences and SaaS subscriptions are taxed at **18 %** (unchanged by the September 2025 rationalisation). The SAC is disputed between sources (**997331** licensing services, 998434 downloads, 9983xx IT services); the CA picks one for MENO's licence invoices (LIC-11).
 - Sources: India Briefing on GST for SaaS; Busy SAC 997331 / 998434 pages.
+- Built 2026-12-23 (researched, decided by the AI): SAC, rate and MENO's GST details are effective-dated data staff enter, with no default, so nothing is invoiced until they do. Place of supply: GSTIN state, else the buyer's state on the invoice (R-54). A re-check of official pages on that day could not load them; confidence is unchanged.
 
 ### R-37 Advance tax — confidence B
 - Advance-tax instalments (non-presumptive taxpayers): 15 % by 15 June, 45 % by 15 September, 75 % by 15 December, 100 % by 15 March; presumptive (44AD) taxpayers pay 100 % by 15 March. Store as reminder schedule configuration; CA to confirm under the Income Tax Act 2025 numbering.
@@ -308,6 +321,7 @@ Each proposal follows common practice seen in the five products and MENO's own r
 
 ### R-45 Accessibility — decided
 - WCAG 2.1 **AA** for web and desktop (ENTERPRISE_READINESS §9).
+- **PLT-42 statement (22-12-2026, confidence B):** the public page states the target (WCAG 2.1 AA) and the real position, not a claim: partly conforming, no independent audit yet, with the gaps listed. All of it is configuration (`meno.platform.accessibility.*`), so "fully conforms" or "audited" is never in code. Checked in CI: contrast of the colour tokens (`packages/ui/tests/contrast.test.ts`; some pairs fail 4.5 to 1 and are listed as known gaps) and accessible names on the public pages. No statutory format for a private business is claimed and no legal rule was needed to build this (decided by the AI, from R-45).
 
 ### R-46 Drug reference and medicine data — proposed
 - openFDA stays **reference only** (salt-level, US label disclaimer). The Indian product source (CAT-10 / INT-11) is chosen in P2 after Prakalya's 100-bill hit-rate test; until a written licence exists, MENO ships without a bundled medicine database and relies on purchase imports.
@@ -367,7 +381,7 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 ### R-58 Column names in exports of Marg, TallyPrime, BUSY, Vyapar and GoFrugal — confidence C (@prakalya to sign off)
 - None of the five publishes the column headings of its export. Marg's help pages say an item list can be exported to Excel (F10, Export) with details such as MRP, rate, company name and salt name, but not the headings; BUSY's FAQ says there is no fixed format and each BUSY field is mapped to a column by the person (another FAQ says field names must match, so it disagrees with itself); Vyapar and GoFrugal hand out their template only inside the application (Vyapar: Import Items, Import From Excel; GoFrugal: Tools, Master Migration, Load Config); TallyPrime documents the import side (for example "Parent Group Name" with the aliases "Under" and "Parent Name") and sample Excel files, not an export layout.
 - MENO therefore reads another program's file by **alias rows** (`import_source`, `import_source_alias`, migration V202612181500): per source and import type, extra header names for our columns. The aliases are the builder's best reading of the names these products use, not a copy of a real export. Everything stays configuration; a header that matches nothing is ignored with a warning, and the dry run, review and approve are unchanged, so a wrong alias shows up as an error row, never as bad data.
-- Ships **off**: tenant setting `imports.sources_enabled` (group "Data import" on the Settings page), default false. Not built: ledger openings and outstanding bills from Tally / Marg (there is no general ledger yet), reading their native files (Marg DAT, Tally XML), and a field mapper screen for unknown headings (the purchase import wizard, `/purchase/import`, is the model).
+- Ships **off**: tenant setting `imports.sources_enabled` (group "Data import" on the Settings page), default false. Outstanding bills and ledger openings got their own alias rows later (V202612181600, V202612181700). Not built: reading their native files (Marg DAT, Tally XML), and a field mapper screen for unknown headings (the purchase import wizard, `/purchase/import`, is the model).
 - Sources (searched 18-12-2026, confidence C: no source lists the headings): https://care.margcompusoft.com/Question.aspx/31599/1/null · https://busy.in/faqs/data-conversion/master-import-export/7/ · https://help.tallysolutions.com/tally-prime/import-data/download-sample-excel-files-with-data-for-import · https://vyaparapp.in/videos/how-to-import-batches-through-excel · https://community.gofrugal.com/portal/en/kb/gofrugalretaileasyoncloud/tools/master-migration/articles/item-master-migration-11-5-2026 . **Prakalya: check the aliases against a real export from each product, then switch the setting on for pilot businesses.**
 
 
@@ -415,3 +429,432 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - **Built conservatively:** a WhatsApp reminder goes only when the person who set it ticked that the customer agreed (`whatsapp_opt_in`, a DB CHECK), only to a customer (never a supplier), only when a provider is configured (`meno.whatsapp.provider`, `none` by default, so it sends nothing today), and with the template named in `meno.party.payment-reminder.whatsapp-template`. No provider adapter exists yet: it needs the business's own WhatsApp Business account and approved template.
 - Email and SMS reminders follow the same rule: customers only, after commit, and only when the channel is configured. Email uses the customer's main contact email. Overdue reminders repeat every N days (1 to 90, set per party) and stop after `party.reminder_overdue_max_sends` (4).
 - Re-checked 19-12-2026: the [BHIM UPI guide](https://www.bhimupi.org.in/PDF/bhim/ipo_upi.pdf) caps a whole UPI ID at 45 characters, other sources say 100 to 256, and name-length figures differ (3 to 60 or 1 to 100). Sources still conflict and no NPCI circular was found, so the check stays a loose shape check and confidence stays C. WhatsApp opt-in before a business-started message is repeated by many third-party guides, not by Meta's own policy text read here. Sign-off by @prakalya is still needed; this note is research, not sign-off.
+
+### R-65 Expiry and breakage returns a distributor accepts from retailers — confidence C (@prakalya to sign off)
+- **Question:** RET-05 says a wholesaler accepts expiry and breakage returns from retailers "per policy". How near expiry, or how old a bill, may a return be?
+- **Searched 19-12-2026** (CDSCO draft Good Distribution Practices, Business Standard on chemists and a manufacturer disputing expired drugs, pharmacy-software vendor articles, GST articles on returning time-expired goods). No law or regulator fixes a window. A vendor article says most Indian distributors take back batches with 30 to 90 days left; a retailer article says distributors often refuse close-to-expiry returns and have their own terms. No source gives a breakage-claim deadline in days. Time-expired goods go back under a delivery challan under GST (secondary source).
+- **Built as configuration, OFF by default** (Settings, group "Returns and claims"): `returns.retailer_expiry.enabled`, `.days_before` (90), `.days_after` (90), `returns.retailer_breakage.enabled`, `.days` (7). The numbers are placeholders for the owner to set; the API refuses a return outside them, and refuses the type entirely while its switch is off. A claim is a record: no stock moves and no credit note is posted.
+- **To confirm:** Prakalya, with a distributor's written return policy, confirms the usual windows and whether breakage is counted from the bill date or the delivery date.
+
+### R-66 E-invoice IRN on the printed bill, and the UPI payment link in the bill's QR — confidence C (@prakalya to sign off)
+- Researched 19-12-2026. **E-invoice (CGST Rule 48(4)):** a notified taxpayer reports the invoice to the Invoice Registration Portal (IRP), which returns an Invoice Reference Number (IRN), an acknowledgement number and date, and a digitally signed QR code; the bill must carry them, and a QR the business draws itself does not count (the signed one is printed as returned). Rule 48(5): an invoice not issued this way by a notified person is not treated as an invoice. Sources: [West Bengal tax department e-invoice pamphlet](https://comtax.wb.gov.in/GST/GST_Forms/e_invoice_pamphlet_English.pdf), [GST e-invoice FAQs](https://comtax.wb.gov.in/GST/e-invoicing/GST%20e-invoice%20System%20-%20FAQs%20-%20Version%201.3%20Dt.%2011-11-2020.pdf).
+- **IRN shape:** one non-official source says a 64-character SHA-256 hash of supplier GSTIN, document type, number and financial year; no official technical text was found. **Built as shape only:** `sales_invoice.einvoice_irn` accepts exactly 64 hexadecimal characters and never without its signed QR (CHECKs in V202612191520). If the NIC specification differs, change that one CHECK before WHS-06 writes real values. Nothing writes these columns yet; the print page shows the IRN block only when they are filled. MENO prepares and validates e-invoices; it never claims to file them.
+- **UPI payment link:** `upi://pay?pa=<VPA>&pn=<payee name>&am=<amount>&cu=INR&tr=<reference>&tn=<note>` from the NPCI UPI linking specification (only third-party copies of v1.6, 2017, found; `pa` and `pn` mandatory, `am` mandatory for a dynamic link, `cu` INR only, `tr` for dynamic links). Built with the bill's rounded net total at two decimals and the bill number as reference and note; no QR when the tenant has no UPI ID (`invoice.upi_id`, shape rule R-64) or the total is zero. Sources: [UPI linking specifications 1.6](https://studylib.net/doc/27265723/upi.linking.specs-ver-1.6), [NPCI circular on deep-linking compliance](https://www.npci.org.in/PDF/npci/upi/circular/2017/Circular%20on%20Non%20compliance%20of%20UPI%20apps%20to%20Deeplinking%20specs%20Circular%2037%20%201.11.2017.pdf).
+- To confirm: the IRN length and character set against the NIC e-invoice schema; the current NPCI linking specification.
+
+## GST input tax credit set-off order (DSH-05)
+
+- Answer: integrated-tax credit pays integrated tax first, then central and state tax in any order and proportion, and is used up before the others; central credit pays central then integrated tax; state credit pays state then integrated tax; central and state credit never pay each other.
+- Source: CBIC Circular 98/17/2019-GST, 23 April 2019 (rule 88A, sections 49, 49A, 49B of the CGST Act), https://gstcouncil.gov.in/sites/default/files/2024-06/circular-98-17-2019-gst.pdf, read 2026-12-20. Confidence A. Cess credit pays only cess: GST (Compensation to States) Act s. 11 (confidence B, not re-read).
+- Built as: `gst_credit_utilisation` (effective-dated reference table).
+
+## Self-service trial on the Plan step (PLT-14)
+
+- Answer: no statute sets a free-trial length. The trial is 14 days by default, configurable (`meno.subscription.trial.days`, 1 to 90) and can be switched off (`meno.subscription.trial.enabled`). A business may start a trial only if it has no plan, may switch plans while on a trial without extending the dates, and may not change a paid plan itself. The plan's edition must equal the business's edition or be BOTH (ONBOARDING.md step 12). A plan below current users or branches is refused.
+- Source: `docs/product/ONBOARDING.md` step 12 (competitor trials of 7 to 14 days); no official source applies. Read 2026-12-21.
+- Confidence: C (builder's decision). Shipped as configuration; no sign-off awaited.
+- Built as: `SubscriptionProperties` (`meno.subscription.trial.*`), `PlanSelectionService`.
+
+## Devices and bills-a-month limits warn, never block (PLT-14)
+
+- Answer: users and branches stop at the plan limit (already built). Devices and posted bills a month only warn at 80% and at the limit. Blocking a counter sale would stop a pharmacy at the till, and a bill made offline reaches the server after the fact, so a hard stop could not be honoured anyway. The warning share is `meno.subscription.trial.warn-percent`.
+- Source: `docs/architecture/LICENSING.md` leaves these rules unconfirmed; `docs/architecture/OFFLINE_SYNC.md` (offline billing must keep working). No official source applies. Read 2026-12-21.
+- Confidence: C (builder's decision), shipped as configuration; a harder rule can be added later without schema change.
+- Built as: `PlanSelectionService.meters`.
+
+## Home dashboard figures, windows and highlights (RPT-01, DSH-08, ANX-05)
+
+- Answer: no statute defines these. Decided: "today" is the India date; collected = amount handed over at the bill (tendered less change) plus customer receipts of the day; credit sales = bills less what was handed over; net sales = sales less posted credit notes; margin = value before GST less batch cost over bills whose cost is fully known (otherwise not available, never shown as profit); low stock = at or below the reorder level; fast-moving = most units in 30 days; slow-moving = in stock and no sale for 60 days; a highlight appears when month to date moved 30% or more against the same days of last month and the earlier amount was at least 1000; at most 4 highlights.
+- Source: `docs/product/ROLES_AND_DASHBOARDS.md` (widget list, margin gated), `docs/architecture/CALCULATIONS.md` (reorder, expiry); the numeric windows have no official source (the 30% comes from the example in FEATURES.md ANX-05). Read 2026-12-21.
+- Confidence: C (builder's decision). Shipped as configuration (`meno.reporting.home.*`), nothing blocks on sign-off.
+- Built as: `HomeDashboardProperties`, `HomeDashboardService`.
+
+## Platform analytics: revenue estimate, windows, support sessions (DSH-09, PLT-15)
+
+- Answer: no statute defines these. Decided: revenue shown = list price / plan duration (months) for each business on a paid, not-ended plan, per currency, labelled an estimate (payments and licence sale invoices do not exist yet); trials earn nothing; "ending soon" 30 days, "trial ending" 7 days, "stuck in set-up" 7 days after sign-up, "near a limit" 80 % of any plan limit, top 5 by bills this month. A support session is read-only, 30 minutes at most and never longer than the owner's grant; every call is written to `support_access_event`, which the owner reads. Support access to personal data should be consented and logged (DPDP Act 2023 purpose limitation and security safeguards; MENO's own rule in `docs/security/SECURITY.md`).
+- Source: `docs/product/FEATURES.md` (PLT-15, DSH-09), `docs/architecture/LICENSING.md`, tenancy `AGENTS.md` (consent and event contract); DPDP Act 2023 ss. 4, 8 (read 2026-12-21, summary level). The numeric windows have no official source.
+- Confidence: C (builder's decision). Shipped as configuration (`meno.platform.analytics.*`, `meno.support.*`); nothing waits on sign-off.
+- Built as: `PlatformAnalyticsService`, `SupportSessionService`, `SupportSessionFilter`.
+
+## Account statements: sending channels and limits (PTY-13)
+
+- Answer: a statement is a business document, not a promotional message, but WhatsApp only lets a business start a conversation with an approved template and only to a person who opted in (WhatsApp Business Messaging policy); the DPDP Act 2023 asks for purpose limitation and consent for personal data use. Decided: WhatsApp is sent only to a party whose opt-in is recorded (the payment-reminder rule's WhatsApp opt-in) and carries a template with the period and closing balance, never the file; email goes to the party's primary contact email with the PDF attached; no address is stored, only a masked hint; a statement over 5,000 entries is refused; amounts print as `Rs` because the standard PDF fonts have no rupee sign.
+- Source: WhatsApp Business Platform policy (template messages, opt-in) and DPDP Act 2023 ss. 4 to 6 read at summary level, 2026-12-22; the 5,000-entry and `Rs` choices have no official source.
+- Confidence: B for the opt-in rule (consistent sources), C for the limits. Configuration `meno.reporting.statement.*`; WhatsApp stays off until the business sets up a provider (`meno.whatsapp.provider`).
+- Built as: `StatementService`, `StatementProperties`.
+
+## Chain indents and branch stock transfers (PUR-20, INV-08 core)
+
+- Answer: no statute defines an indent. Decided: an outlet's indent is internal (no GST); each line is handled once, by purchase order, transfer or decline; stock moves between branches of one business only as ledger rows (TRANSFER_OUT / TRANSFER_IN), earliest expiry first, never expired, blocked or recalled batches; a transfer may send less than asked, never more. A transfer between two GST registrations of the same person is a supply that needs a tax invoice or delivery challan (CGST Act s. 25(4) and Schedule I item 2 treat distinct-registration branches as distinct persons; same-registration branches inside one state are not a supply). That statutory document is NOT built here and the transfer carries no tax: it is for the Stock transfer page (INV-08), where the rule stays ⚠ until confirmed.
+- Source: CGST Act 2017 s. 25(4), Schedule I (read at summary level, 2026-12-22); the min / max suggestion and the 60-day need-by window have no official source.
+- Confidence: C (builder's decision) for the operational rules, B for the GST note. Configuration `meno.purchase.indent.*`; nothing waits on sign-off.
+- Built as: `IndentService`, `StockTransferService`.
+
+## Party self-registration links (PTY-33)
+
+- Answer: no statute defines a registration link. Decided: the party is created only after staff approval; the link is one-time and works 14 days (configuration `meno.party.registration.ttl`); only the token hash is stored; the party's GSTIN is not trusted until staff approve through the Add customer rules (format, check character, state, duplicate). Personal data (names, phone, email) is collected for the stated purpose of adding the party as a customer (DPDP Act 2023 s. 4 to 6, purpose limitation and notice); the form tells the party who will see the details. The link is not sent on WhatsApp because no opt-in exists for a party that is not yet recorded.
+- Source: DPDP Act 2023 read at summary level, 2026-12-22; the 14-day lifetime has no official source.
+- Confidence: C (builder's decision) for the lifetime, B for the consent point. Nothing waits on sign-off.
+- Built as: `PartyRegistrationService`, `PartyRegistrationProperties`.
+
+## Approval workflows (PLT-19)
+
+- Answer: no statute defines an internal approval. Decided: segregation of duties as good internal-control practice (the person who asks does not approve unless the owner allows it); strictly above the owner's value needs approval; the rule is OFF until the owner sets it (no default threshold in code); every request, decision and rule change is audited. The Companies Act 2013 s. 143(3)(i) auditor's report on internal financial controls makes such controls relevant but sets no amount.
+- Source: Companies Act 2013 s. 143(3)(i) read at summary level, 2026-12-22; no source for any threshold.
+- Confidence: C (builder's decision). Nothing waits on sign-off.
+- Built as: `ApprovalService`, `ApprovalGate`.
+
+## Discount and return approvals (PLT-19, POS-21, RET-06)
+
+- Answer: no statute sets a discount or return approval. Decided: a discount above the person's limit is allowed for one bill only, after a different person with the decide permission approves, up to the percent approved, and every request and decision is audited; a return above the owner's value needs a second person before it is acted on (rule off until the owner sets a value). The approval is tied to the bill's own client id so an offline-created bill keeps it.
+- Source: none (internal control choice); confidence C.
+- Built as: `ApprovalService.requestDiscount`, `ApprovalGate.approved`.
+
+## Stock transfer delivery challan (INV-08)
+
+- Answer: goods moved between branches of one GSTIN are not a supply (CGST Act s. 7 needs a supply to another person) but travel with a delivery challan (CGST Rules r. 55: consecutive serial number up to 16 characters, date, consignor and consignee name, address and GSTIN, HSN, description, quantity, taxable value, place of delivery). Branches with different GSTINs are distinct persons (s. 25(4), Schedule I item 2): the transfer is a supply and needs a tax invoice. Decided: every transfer prints as a challan numbered from the sending branch's STF series; the value is quantity x purchase rate; no tax is shown on a challan; a transfer between two different GSTINs shows a warning that a tax invoice is needed, which is not built (so the ⚠ on INV-08 stays for that part). E-way bill generation is not built.
+- Source: CGST Act 2017 ss. 7, 25(4), Schedule I; CGST Rules 2017 r. 55, read at summary level, 2026-12-22.
+- Confidence: B. Nothing waits on sign-off.
+- Built as: `StockTransferService.detail`.
+
+## Stock inward / outward vouchers (IJX-01)
+
+- Answer: free goods and samples received from a company are a movement of stock at nil or no cost; stock given out as samples, own use or a donation leaves the books. Decided: the voucher only moves stock through the ledger (no accounting entry, free goods carry cost 0), expired stock can't be received, outward lines use active unexpired batches, and a reversal gives back exactly what moved. GST: goods given away free can be a supply (CGST Act s. 7 and Schedule I item 5 treat a gift above Rs 50,000 in a year to a related person as a supply; business gifts or free samples are generally addressed under input tax credit reversal s. 17(5)(h): goods disposed of by way of gift or free samples), so the ITC on samples given out may have to be reversed. That reversal is not computed here: it stays with the GST features (⚠, confirm with the tax adviser).
+- Source: CGST Act 2017 ss. 7, 17(5)(h), Schedule I, read at summary level, 2026-12-22.
+- Confidence: B for the ITC note, C for the voucher rules. Nothing waits on sign-off.
+- Built as: `StockVoucherService`.
+
+## Stock reallocation (INV-22)
+
+- Answer: no statute sets when stock is "non-moving" or how much a branch should hold. Decided (configuration `meno.inventory.reallocation.*`): short expiry is the near-expiry window already used by MENO (90 days, CALCULATIONS.md section 18); non-moving is no sale at the branch for 90 days; a branch's demand is its sales of the last 30 days and it is offered 30 days of it; stock goes to the head office when no branch sells it. A transfer between two GSTINs is a supply (see the stock transfer entry): the transfer screen flags it.
+- Source: none (inventory practice); confidence C. Nothing waits on sign-off.
+- Built as: `ReallocationService`.
+
+## Physical stock count (INV-09)
+
+- Answer: periodic physical verification of stock is required by accounting practice and, for drugs, by the Drugs and Cosmetics Rules records (stock must match the registers); no rule fixes a frequency or a tolerance. Decided: a count compares the shelf with a snapshot, posts only counted differences, applies them to the live balance (so concurrent sales stay valid), refuses a post that would drive a balance below zero, and is final once posted (a correction is a stock adjustment); counting and posting are separate permissions (segregation of duties). The value of a difference is quantity x landed cost and is shown; the accounting entry for it is not built.
+- Source: none statutory for the frequency or tolerance; Drugs and Cosmetics Rules, 1945 (stock registers) read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `StockCountService`.
+
+## Dead and slow-moving stock (INV-13)
+
+- Answer: no law or standard fixes when stock counts as dead or slow-moving; pharmacy practice treats stock with no sales for a period (commonly 6 months) as dead, and obsolescence provisions are an accounting judgement. Decided: DEAD = no sale for 180 days and held that long; SLOW = more than 180 days of cover at the last 90 days' sales rate; both are configuration (`meno.inventory.non-moving.*`) and can be tried per request. Value is at landed cost; no accounting entry or provision is made.
+- Source: no statutory source; general inventory-management practice (ageing analysis), read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `NonMovingService`.
+
+## ABC ranking (ANX-02)
+
+- Answer: ABC analysis is a standard inventory-control method (Pareto) with no statutory cut-offs; common practice is A = first 70 to 80 percent of consumption value, B = next 15 to 20, C = the rest. Decided: A under 80 percent, B under 95 percent (cumulative share before the item), configurable (`meno.inventory.abc.*`); the measure is consumption at landed cost or quantity.
+- Source: general inventory-management practice (ABC / Pareto analysis), read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `FastMovingService`.
+
+## Stock aging buckets (INV-16)
+
+- Answer: no law fixes aging buckets; inventory ageing reports conventionally group by 30 / 60 / 90 / 180 / 365 days, and pharmacy expiry management by days left (the repo's expiry windows are 30 / 60 / 90). Decided: inward buckets 30, 60, 90, 180, 365 days; expiry buckets Expired, 30, 60, 90, 180 and beyond; both configuration (`meno.inventory.aging.*`).
+- Source: general inventory-management practice (stock ageing analysis), read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `AgingService`.
+
+## Stock reservation (INV-17)
+
+- Answer: no statute governs internal stock reservation; it is an inventory-control practice (available-to-promise = on hand - reserved). Decided: reserve by medicine and branch; confirmed orders and held bills reserve automatically (quantity plus free quantity) and release on cancel or discard; manual holds are refused beyond what is available and can carry an expiry date (up to 90 days, configurable); automatic claims are recorded even when over-reserved and flagged, so counter billing is never blocked by a held bill.
+- Source: general inventory-management practice (available to promise), read at summary level, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `StockReservationService`, `StockReservations` facade.
+
+## Quotations / estimates (POS-19)
+
+- Answer: a quotation or estimate is not a tax invoice and creates no GST liability; GST is charged on the invoice issued at supply (CGST Act s.31, time of supply s.12), so a quotation is kept outside the sales ledger and takes its own series (QT), never an invoice number. Decided: validity 7 days by default and at most 90 (configuration), no stock reservation, priced when made but billed at the then price, tax and stock; cancelled or expired quotations stay on record.
+- Source: CGST Act 2017 s.31 (tax invoice at supply), general trade practice for quotations, read at summary level, 2026-12-22.
+- Confidence: B for "not a tax document", C for the validity limits. Nothing waits on sign-off.
+- Built as: `QuotationService`.
+
+## Retailer orders inbox (WHS-01)
+
+- Answer: no statute governs how a distributor takes orders; an order is a commercial record and creates no tax liability until invoiced. Decided: orders that came in by phone or WhatsApp are the incoming retailer orders (configurable list of order sources), shown newest first with drafts to confirm first; confirmation runs the existing credit-limit check.
+- Source: general wholesale practice; none statutory, 2026-12-22.
+- Confidence: C. Nothing waits on sign-off.
+- Built as: `SalesOrderService.list` with `incoming` / `source`.
+
+## Order fulfilment, partial invoicing and backorders (WHS-02)
+
+- Answer: GST law allows an invoice for each consignment: where goods are supplied in parts, a separate tax invoice may be issued for each part, each at its own time of supply (CGST Act s.31 and the Invoice Rules); so an order can be invoiced in several instalments. A backorder is a commercial record, not a tax one. Decided: each partial fulfilment is its own posted invoice, nothing is invoiced above what the order holds (paid and free counted apart), the pick list suggests earliest expiry first, and the shortfall stays pending until stock arrives or the backorder is cancelled with a reason.
+- Source: CGST Act 2017 s.31 (invoice per supply), read at summary level, 2026-12-22.
+- Confidence: B for per-consignment invoicing, C for the pick and carry-over rules. Nothing waits on sign-off.
+- Built as: `OrderFulfilmentService`.
+
+## Counter closing and cash denominations (POS-14)
+
+- Answer: no statute prescribes the shift procedure; it is cash-control practice (open with a float, count by denomination, reconcile to the expected cash, explain a difference). Denominations in circulation in India: notes of Rs 500, 200, 100, 50, 20, 10 (and the Rs 5, 2 and 1 notes and coins; coins of Rs 1, 2, 5, 10); the Rs 2000 note was withdrawn from circulation by the RBI from 19 May 2023 but remains legal tender, so it is listed last. The list is configuration (`cash_denomination`), not code.
+- Source: Reserve Bank of India press release on withdrawal of Rs 2000 banknotes (19 May 2023), read at summary level, 2026-12-22.
+- Confidence: B for the denominations, C for the shift rules (a note is required for any difference). Nothing waits on sign-off.
+- Built as: `CashShiftService`.
+
+### R-67 Responsible disclosure: security.txt, response times, safe harbour (SEC-16) — confidence B for the file, C for the safe-harbour promise
+- **security.txt (22-12-2026, confidence B):** RFC 9116 (IETF, April 2022, <https://www.rfc-editor.org/rfc/rfc9116>; IANA field registry <https://www.iana.org/assignments/security-txt-fields/security-txt-fields.xhtml>). The file is plain text served at `/.well-known/security.txt` over https; `Contact` and `Expires` are the fields every file needs, `Expires` should be less than a year ahead, and `Canonical`, `Policy`, `Acknowledgments`, `Encryption` and `Preferred-Languages` are optional. The search results confirmed the field list and the Canonical rule; the "Contact and Expires required, under a year" wording is from the RFC text as known to the builder and was not re-read in full. Built so the API generates the file on each request, with `Expires` = today + `validity-days` (180, allowed 30 to 365), so it never goes stale; with no contact or no public address it answers 404 instead of serving a half file.
+- **Response times (confidence C, builder's numbers):** acknowledge in 3 days, confirm or reject in 7 days: configuration (`meno.platform.disclosure.acknowledge-days` / `triage-days`). Fix targets are not new numbers: the page shows the patch days of `security_severity` (critical 7, high 30, medium 90, low 180; SECURITY.md control 21), so the promise outside equals what the findings register tracks inside.
+- **Safe harbour (confidence C, ships OFF):** a promise not to take legal action is a legal commitment of the business. The paragraph is written (modelled on common disclosure policies) but shown only when `MENO_DISCLOSURE_SAFE_HARBOUR=true`. A lawyer should read it first (R-30 list); nothing waits for that, the page works without it.
+- **Hall of fame:** credits are staff-entered, shown only when published, and only for a fixed issue; the name and link are shown only because the reporter agreed. A bug bounty is not built (the feature says "later").
+- Decided by the AI; FYI comment on the Hub card.
+
+### R-68 Public status page and maintenance notice period (ADM-16) — confidence C
+- **No statute applies (22-12-2026):** no Indian law or CERT-In direction was found that prescribes a public status page or a notice period for planned maintenance; the 72-hour notice is the product promise in FEATURES.md ADM-16, not a legal rule. The search was generic (status page practice); no single authoritative source was read.
+- Built as configuration: `meno.platform.status.maintenance-lead-hours` (72, allowed 1 to 720), `banner-hours` (72), `history-days` (90). The API refuses to publish planned maintenance that starts sooner than the notice period; an emergency is an incident, which has no notice period.
+- Incidents and maintenance are staff-written, never automatic; nothing is published unless a person publishes it. A lawyer may want to review SLA wording before the page is linked from a contract (R-30 list); the page makes no uptime promise.
+- Decided by the AI; FYI comment on the Hub card.
+
+## Wholesale invoice: e-invoice threshold, charges, combined bill (WHS-06, DOC-06, WHS-15)
+
+- E-invoice (WHS-06): e-invoicing (an IRN and a signed QR from the invoice registration portal) is mandatory for a registered person whose aggregate turnover in any year since 2017-18 exceeds Rs 5 crore, from 1 August 2023 (CGST Rules, rule 48(4); an invoice without an IRN is not an invoice, rule 48(5)); it applies to B2B supplies. The limit is configuration (`einvoice.threshold_crore`, 5), and e-invoicing ships OFF (`einvoice.enabled`) behind a provider port; only a TEST provider exists and its IRNs are not registered anywhere. A later reporting time limit (30 days for the highest turnover band) was not confirmed from a primary source and is not built. Source: Notification 10/2023-Central Tax (10 May 2023), gstcouncil.gov.in/node/4365, read 2026-12-22. Confidence A for the threshold and IRN rule, C for the reporting limit.
+- Charges (DOC-06): freight, insurance and packing billed with the goods form part of the value of supply (CGST Act s.15(2)(c)); the GST on them follows the supply: the rate of the principal supply, or the highest rate when the goods have several rates (mixed supply, s.8). Decided: `billing.charges_gst` defaults to the highest line rate, with "No GST" as the tenant's choice. Confidence B.
+- Combined distributor bill (WHS-15): a presentation of the tax invoice, its credit notes (CGST Act s.34, issued as separate documents with their own numbers and reported separately) and replacement lines, netted for the payment. The tax documents are not merged. The netting is the builder's rule; ⚠ CA to confirm. Confidence C.
+- Built as: `WholesaleInvoiceService`, `EInvoiceProvider`, `SalesInvoiceService.create` (charges).
+
+## Distributor pricing: margin rules and company discounts (PRC-03, PRC-11)
+
+- Answer: no law prescribes how a distributor works out its selling rate or trade discount. GST is charged on the transaction value (CGST Act s.15), so a rate or discount agreed before or at supply and shown on the invoice reduces the taxable value; a drug's selling price may not exceed its printed MRP (the Drugs (Prices Control) Order and Legal Metrology rules for the maximum retail price). Decided: rates and discounts are defaults that fill a new order line and are shown on the invoice; a rate is never above the MRP; PTR / PTS are expressed as MRP less a percent, or cost plus a percent.
+- Source: CGST Act 2017 s.15 and general trade practice (PTR / PTS), read at summary level, 2026-12-22.
+- Confidence: B for "never above MRP" and the effect on taxable value, C for the rule precedence (item over manufacturer over all, explicit rate over rule). Nothing waits on sign-off.
+- Built as: `PricingRuleService`, `PriceRuleMaths`, `DistributorRateService`.
+
+## Reserved stock at the counter (INV-17)
+
+- Answer: no statute or drug rule governs internal stock reservation; it is an inventory-control practice (available = on hand - reserved). Decided: whether a counter bill may sell reserved stock is a tenant setting `stock.reserved_blocks_sale`, OFF by default, so billing behaviour does not change until the pharmacy chooses.
+- Source: general inventory-control practice (available-to-promise); no legal source. Date 2026-12-23. Confidence: C, ships OFF as configuration. Nothing waits on sign-off.
+
+## Cash refunds in the counter shift (POS-14)
+
+- Answer: no statute prescribes the till reconciliation; it is cash-handling practice that cash given back for a return reduces the cash that should be in the drawer. Decided: a posted sales credit note settled as REFUND, at the shift's branch and inside its window, reduces expected cash (the refund is assumed paid in cash); other settlements do not.
+- Source: general retail cash-management practice; no legal source. Date 2026-12-23. Confidence C, a default of the day-end report only (nothing posted changes). Nothing waits on sign-off.
+
+## Challan cases (parcels) and the POD register (WHS-20)
+
+- Answer: no statute prescribes a packing slip per case or a proof-of-delivery register for a pharmacy distributor; they are dispatch practice (the delivery itself is evidenced by the consignee's acknowledgement, and the L.R. / consignment note for goods sent by road). Decided: cases are recorded on the delivery challan while it is packed, each holding challan lines within the packed quantity; acknowledgement = who received the parcels and when, recorded on delivery; the register lists dispatched challans awaiting or acknowledged. No file upload of a signed copy.
+- Source: general distribution practice; no legal source. Date 2026-12-23. Confidence C; defaults of internal documents only (nothing posted or taxed changes). Nothing waits on sign-off.
+
+## Delivery tracking: when a shipment is late (WHS-05)
+
+- Answer: no statute sets a delivery time for a distributor's own challans; lateness is an internal service measure. Decided: a challan still packed, or dispatched and not acknowledged, for `meno.sales.challan.late-after-days` days (default 3) is flagged late. Display only; nothing posted changes.
+- Source: general dispatch practice; no legal source. Date 2026-12-23. Confidence C. Nothing waits on sign-off.
+
+### R-69 E-way bill workflow: threshold, Part A / Part B, validity, cancellation, bulk JSON (WHS-07) — confidence B (threshold, validity, cancellation), B for the JSON field names
+- Researched 23-12-2026. **Threshold:** Rule 138 CGST Rules: a registered person moving goods of consignment value **more than ₹50,000** must furnish the e-way bill details; for movement **within one state** the state may set its own limit (some use ₹1 lakh). **Validity** (Rule 138(10), current): regular cargo **1 day up to 200 km and one more day for every further 200 km or part**; over-dimensional cargo 1 day per 20 km. **Cancellation:** on the portal within 24 hours of generation, only if the goods were not moved or not as declared, and not once verified in transit (Rule 138B). The old 100 km / 300 km slab table on some pages is superseded.
+- Bulk upload: the e-way bill portal takes one JSON file with many bills (Generate Bulk → Upload & Generate); the field names (`userGstin`, `supplyType` O/I, `subSupplyType`, `docType`, `docNo`, `docDate` dd/MM/yyyy, `fromGstin` … `toStateCode`, `totalValue`, `cgstValue` … `totInvValue`, `transMode` 1 to 4, `transDistance`, `transporterId`, `transDocNo`, `transDocDate`, `vehicleNo`, `vehicleType` R or O, `itemList` with `hsnCode`, `quantity`, `qtyUnit`, `taxableAmount`, tax rates) are taken from consistent secondary sources; the official Excel / JSON template on the portal answered no fetch. **CA / Prakalya to confirm against the portal's current template.**
+- MENO: only **prepares, validates and exports** the data (statutory honesty, rule 15); it never generates or cancels a bill on the portal. The person generates it on the portal and records the 12-digit number, date and validity in MENO; cancelling on the portal is recorded the same way. The threshold is the reference table `eway_threshold` (effective-dated, amount ₹50,000 from 01-04-2018); **state-specific intra-state limits are not loaded** (not confirmed), so the central limit applies everywhere and the screen says so. The Rule 138 annexure exemptions (goods that need no bill) are not modelled: the person decides; the screen says so.
+- Sources: https://gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/51_GST_Flyer_Chapter18.pdf · https://cbic-gst.gov.in/ewaybill-rules.html · https://www.taxmann.com/post/blog/e-way-bill-limit · https://docs.cleartax.in/cleartax-docs/e-invoicing-api/e-invoicing-api-reference/cleartax-e-invoicing-apis-xml-schema/bulk-generate-e-waybill-for-non-irn-documents · https://tallysolutions.com/gst/bulk-eway-bill-generation-format/
+
+## Replacement of returned goods instead of a credit note (RET-07)
+
+- **R-70 (researched 22-12-2026, confidence B):** under GST a replacement is a fresh outward supply, so it goes out on a new tax invoice (the combined distributor bill shows it in its own "Add replacement" section, WHS-15). Raising a credit note (CGST Act s.34) for the returned goods and also invoicing the replacement is double treatment in practice: a return is either credited or replaced. Whether the supplier should still issue a credit note for the returned goods' tax when the replacement is invoiced is debated in secondary sources, so the document trail is left to the CA (⚠ CA to confirm).
+- Sources: CBIC CGST Act s.34 text (taxinformation.cbic.gov.in, section34_v1.00), practitioner commentary (taxguru.in, tallysolutions.com GST credit-note guides), read at summary level.
+- Built as: `ReplacementService`. MENO tracks the promise and the invoice the replacement went out on; the quantity promised never exceeds the quantity returned, so one return is not both replaced and credited. It posts no credit note and moves no stock or money (the replacement invoice does). The time limit of s.34 is not modelled here.
+
+## Posting rules and the default ledger mapping (ACX-17, ACC-04)
+
+- Answer: no statute fixes which ledger a sale or purchase posts to; the Companies Act / ICAI practice only requires double entry and a chart that fits the business. Decided: the platform default is the mapping the engine already used (sale to Sales and the output tax ledgers, purchase to Purchase and the input tax ledgers, return to Sales Return / Purchase Return, interest to Interest Received); a business may change a part from a date (today or later, so history is not rewritten); posting is refused when no rule applies rather than guessing a ledger. A CA should confirm the template (CHART_OF_ACCOUNTS.md).
+- Source: double-entry practice, Companies Act 2013 s.128 (books of account), GST accounting heads; no single source for a mapping. Date 2026-12-23. Confidence C: it is configuration, the defaults reproduce the earlier behaviour, nothing posted changes. Nothing waits on sign-off.
+
+## Cheque management: cheque books, leaves and the leaf print layout (ACC-16)
+
+- Answer: the RBI's CTS-2010 standard fixes the security features, size and field positions of cheque forms that banks print for clearing; the exact millimetre layout differs by bank and was not readable from the sources found (RBI circular of 22-02-2010 and the NPCI CTS-2010 guidance note list the specification in an annex). Decided: the leaf layout is configuration, not code: the platform seeds two generic starting layouts and a business changes or adds layouts (positions in mm, date style) after a test print on its own leaf; the app prints the variable fields only (date, payee, amount in words and figures, "A/c Payee" crossing), never the bank's pre-printed MICR band or security features. Cheque books are a run of leaf numbers per bank account, a number is never reused (cancelled and void leaves stay with a reason), a cheque is written for today or a post-dated day up to 365 days ahead (a cheque is valid for three months from its date in India, which is the bank's rule at presentment, not enforced here), the limits (200 leaves per book, maximum amount) are configuration.
+- Source: RBI CTS-2010 notification (https://website.rbi.org.in/documents/87730/39016390/SCFR220210.pdf, not fully read), NPCI CTS-2010 implementation note (https://www.npci.org.in/PDF/cts/notified-documents/CTS_2010_Standards_Implementation_Guidance_Note.pdf). Date 2026-12-23. Confidence C: layouts ship as starting points to be tuned; nothing posted or financial changes. Nothing waits on sign-off.
+
+### R-71 Bank charge of a bounced cheque billed to a customer: GST (ACC-14) — confidence C
+- Answer: CBIC Circular 178/10/2022-GST (3 August 2022) says a fine for cheque dishonour is not consideration for tolerating an act, so no GST. Some advance rulings on lenders' bounce charges held the opposite (the lender tolerates the act of dishonour). No ruling was found for a seller recovering the charge from a customer. MENO bills the charge as a plain debit to the customer without GST, only when the business turns `payment.bounce_charge_enabled` on; it is OFF by default.
+- Source: [BDO note on Circular 178/10/2022-GST](https://bdo.in/en-gb/news/2022/gst-from-payment-for-not-serving-notice-period-to-cheque-dishonour-cbic-clears-the-air), [Tax Guru on cheque dishonour charges](https://taxguru.in/goods-and-service-tax/gst-cheque-dishonour-charges-salary-forfeiture-late-payment-fee-cancellation-charges.html); the circular text itself was not read. Date 2026-12-23. Confidence C (circular general, rulings conflict). Researched, decided by the AI; a CA should confirm before the setting is turned on.
+- Also decided (builder's choices, no source needed): the bounce reasons are the usual bank return reasons (a lookup list a business can extend later); a customer is flagged after `payment.bounce_flag_after` bounces (default 1).
+### R-70 Privileged access: hardware-key sign-in, elevation, two-person rule, break-glass (SEC-06) — confidence C
+- Question: what MENO must enforce for platform staff beyond a password, and which of it is on from day one.
+- Answer: no statute fixes this for a SaaS vendor. Decided from ISO/IEC 27001:2022 Annex A 8.2 (privileged access rights), NIST SP 800-63B (phishing-resistant authenticators: FIDO2 / WebAuthn) and the usual break-glass practice (sealed credentials, short session, alert, after-the-fact review). Built as configuration: `privileged_setting` and `privileged_action` (effective on the next request).
+- Decided: all three switches (hardware key at sign-in, elevation before a privileged action, a second person for a destructive one) ship OFF. Turning one on is refused unless it cannot lock staff out (a key owned by the actor and WebAuthn configured; at least two active staff to approve). Defaults 60 min elevation, 480 max, request lapses after 24 h, approval usable for 60 min, break-glass session 30 min, key challenge 300 s. A break-glass use is a CRITICAL alert, always needs a reason (10 to 300 characters) and a review by someone else.
+- Source: ISO/IEC 27001:2022 Annex A 8.2, NIST SP 800-63B section 5.1.7, W3C WebAuthn Level 2. Date 2026-12-22. Confidence C: a design choice, not a rule. Nothing waits on sign-off.
+
+## Rate-difference (financial) credit and debit notes (ACC-15)
+
+- Answer: under GST a credit note (s.34 CGST Act) reduces and a debit note increases the taxable value or tax of an earlier invoice; a price difference after supply is adjusted by a note that refers to the original invoice, and the tax adjustment follows the invoice's rate and place of supply, so no stock or goods return is involved. Decided: a note is raised against one posted invoice, takes its GST at that invoice's own rates (a rate not on the invoice is refused) split CGST + SGST or IGST like the invoice, may not take more value at a rate than the invoice had (less live notes), needs a reason, is posted when made and cancelled (never edited) with a mirror voucher; the books use discount ledgers for the difference. The time limit of s.34(2) (a credit note must be declared by 30 November after the financial year, or the annual return date, whichever is earlier) and the Rule 53 note format and GSTR-1 reporting are not enforced here: GST filing is prepared elsewhere and never claimed (AGENTS.md rule 15).
+- Source: CGST Act 2017 s.34 and CGST Rules 2017 r.53 (https://cbic-gst.gov.in, general reading; not re-read for this change). Date 2026-12-23. Confidence B for the principle (original rate and invoice reference), C for the caps and the ledgers (configuration, nothing posted changes). Nothing waits on sign-off.
+
+## Period lock (PLT-23)
+
+- Answer: the Companies Act 2013 (s.128 and the Accounts Rules) requires books to be kept and edit logs of accounting software that cannot be disabled (MCA proviso to Rule 3(1), audit trail from 1 April 2023); closing a period is the usual control that makes a filed return or an audited month stable. Decided: a company's books can be locked for a date range (not the future, at most a year at a time, no overlap with a range still locked); inside it nothing is posted, back-dated or reversed; unlocking needs a separate permission and a reason, keeps the lock as history and is audited; the check sits where vouchers are written so no screen can bypass it. Stock-only documents are not blocked yet.
+- Source: MCA notification on the audit trail proviso to Rule 3(1) of the Companies (Accounts) Rules, 2014 (general reading, not re-read for this change). Date 2026-12-23. Confidence C for the exact shape (ranges, limits), nothing posted changes. Nothing waits on sign-off.
+
+## Journal, contra, receipt and payment vouchers (ACX-01)
+
+- Answer: double-entry bookkeeping requires every entry to balance (total debit = total credit) and every voucher to carry a date, a number and a narration; the Companies Act 2013 (s.128, Accounts Rules 2014) requires books on the accrual double-entry system with an audit trail. Tally-style voucher types are practice, not statute: a journal for non-cash adjustments, a contra for cash <-> bank movement, a receipt voucher (money in) and a payment voucher (money out). Decided: those four kinds with the ledger rules above, a reversal (mirror voucher with a reason) instead of editing or deleting, numbers from the branch's series, and no use of customers' or suppliers' own ledgers (their balances come from invoices, receipts and notes).
+- Source: general accounting practice and Companies (Accounts) Rules 2014 (reading at summary level). Date 2026-12-23. Confidence C: configuration-level rules, nothing posted by documents changes. Nothing waits on sign-off.
+
+## Financial year closing and carry-forward (PLT-04)
+
+- Answer: in India the financial year of a business runs 1 April to 31 March (Income-tax Act 1961 s.2(9) "previous year"; Companies Act 2013 s.2(41)); books are closed at its end, balance-sheet balances carry forward and income and expense accounts start the new year at nil, with the profit moving to reserves. Decided: a year can be closed only after its last day and only with the next year started (so the balances and number series have somewhere to go); closing records a snapshot of the ledger balances, the year's income, expense and net profit and the stock quantity and value on the last day, locks the year's dates (period lock) and marks it CLOSED; reopening needs a reason and its own permission; the next year's dates follow the earlier one (a year long). The books stay one continuous ledger, so no closing entries are posted yet and reports for a year use voucher dates.
+- Source: Income-tax Act 1961 s.2(9) and Companies Act 2013 s.2(41) (general reading, not re-read for this change). Date 2026-12-23. Confidence C for the mechanism; nothing posted changes. Nothing waits on sign-off.
+
+## Destruction of expired and damaged drugs (CMP-14)
+
+- Answer: in India, expired, spurious or substandard drug stock held by a retailer or wholesaler is not sold; it is kept apart and destroyed, and the licensee records it (Drugs and Cosmetics Rules 1945, the licence conditions on keeping records; the state drug control departments commonly ask for the batch, quantity, date, method and a witness, and a drugs inspector for larger lots, with a destruction certificate from an authorised agency where one is used). Decided: the record carries the batches and quantities, date, reason, method (a configurable list), place, optional agency and notes, and 2 to 6 named witnesses (minimum is configuration, default 2); it is linked to an approved write-off (stock adjustment with the DAMAGE or EXPIRED reason) so the books and the register agree, and quantities cannot exceed what the write-off took out; a mistaken record is cancelled with a reason, never edited. Recording moves no stock.
+- Source: Drugs and Cosmetics Rules 1945 (record-keeping conditions of Forms 20 / 21 licences) and state drug control practice, general reading, not re-read for this change. Date 2026-12-23. Confidence C (the exact witness and intimation rule differs by state), so the witness minimum, reasons and methods are configuration and nothing posted changes. Nothing waits on sign-off.
+
+## Patient prescription history, consent and minimum data (CMP-08)
+
+- Answer: the history of a patient's prescriptions is personal health data, so under the Digital Personal Data Protection Act 2023 it may be used only on the patient's consent (s.6) and for the stated purpose, limited to what that purpose needs (s.4, s.8 data minimisation), and consent can be withdrawn (s.6(4)). Decided: the history opens only while the customer's consent to keep health details is on record (the same consent as the patient profile, PTY-30; withdrawing it erases the profile and closes the history); a purpose from the closed access list is required each time and each prescription shown is logged; only number, date, schedule, prescriber, bill number and medicine names with quantities are shown (no patient name or address, batches, manufacturers or scans); only the viewer's own branches.
+- Source: Digital Personal Data Protection Act 2023 ss.4, 6, 8 (general reading, not re-read for this change); builds on R-63. Date 2026-12-23. Confidence C for the exact wording of the notice (a lawyer to confirm); the gate itself is conservative. Nothing waits on sign-off.
+
+## Selling to a retailer whose drug licence has expired (PTY-04)
+
+- Answer: a wholesale supply is made against a cash or credit memo that records the buyer's name, address and sale licence number (Drugs and Cosmetics Rules 1945, rule 65(5), as the sources found read it); the sources do not state a separate rule that the sale must be refused when the buyer's licence has ended, and exceptions exist (hospitals, institutions, registered practitioners). Decided: the check is a tenant setting `sales.block_expired_retailer_licence`, OFF by default; when on, a draft or posting for a retailer with no drug licence on file or whose latest drug licence has ended is refused with a message naming the licence end date. Customers (patients) are not checked. The seller's own drug licence number is always printed (rule 65(3), R-19).
+- Source: indiankanoon.org/doc/16293633 (Drugs and Cosmetics Rules 1945), CDSCO copy of the Rules, general reading, not re-read for this change. Date 2026-12-23. Confidence C for the blocking rule (so OFF), B for printing the licence numbers. Nothing waits on sign-off.
+
+## Telling a customer when a medicine arrives (CRM-11)
+
+- Answer: a message to a customer that a medicine they asked for is available is a service message about their own request, not marketing; it still needs the customer's mobile number and, for WhatsApp, the customer's agreement to receive WhatsApp messages from the business (WhatsApp Business policy: opt-in, approved templates only), and for SMS in India a DLT-registered template (TRAI). Under the DPDP Act 2023 the number is used only for the purpose it was given for. Decided: WhatsApp is used only when the customer's opt-in is on record and a provider is configured, else SMS when one is configured, else no message and the page tells the counter to call; the message names only the medicine and the branch (no prescription detail); a request is notified once and a failed send is shown, not retried. The medicine is not held for the customer.
+- Source: WhatsApp Business messaging policy, TRAI DLT regulations, DPDP Act 2023 (general reading, not re-read for this change). Date 2026-12-23. Confidence C; nothing is sent unless a provider is configured. Nothing waits on sign-off.
+
+## SMS through DLT (NTF-04)
+
+- Answer: in India, commercial SMS must be sent through a registered Principal Entity on the operator's DLT platform (TRAI Telecom Commercial Communications Customer Preference Regulations 2018): the entity has an id, each sender header and each message template is registered and approved with its own id, and a message whose text does not match its template is dropped by the operator. Templates carry variables written {#var#} and fall under categories (transactional, service implicit / explicit, promotional); promotional messages also need the recipient's consent. Decided: a business enters its sender header (3 to 11 capitals, 6 usual) and entity id, registers each approved template with its id, category and exact text, and every message is rendered only from a live registered template (variable count must match, each value one line and at most 30 characters); SMS is off until switched on with a header, entity id and a live template; the number is stored masked; the transport (provider account and key) is deployment configuration. MENO never sends promotional messages in this feature.
+- Source: TRAI DLT / TCCCPR 2018 and operator DLT portal guidance (general reading, not re-read for this change). Date 2026-12-23. Confidence B for the formats, C for the exact variable length (operators differ, so it is configuration: `meno.sms.dlt.variable-max`). Nothing waits on sign-off.
+
+## Bank dashboard: cleared marks (ACX-08)
+Marking a book entry as cleared by the bank is ordinary bank-reconciliation practice, not a statutory rule. The day limits (not in the future, not before the entry) and who may mark (owner, accountant) are the builder's choice. Confidence C, decided by the AI, 23-12-2026.
+
+## Second approver for sensitive settings (ADM-19)
+No statute asks for it; it is ordinary internal control (separation of duties). Decided by the AI, 23-12-2026, confidence C: five kinds (tax, number series, posting rules, own bank accounts, price lists), each off until the owner switches it on; anyone with `approval.request.decide` (owner, branch manager) other than the person who asked may approve; an approval covers one exact change and works once. Built as: `ApprovalGate.requireSecondPerson`.
+## Approval of stock adjustments and credit-limit overrides (PLT-19)
+
+- Answer: segregation of duties (the person who records a stock write-down or relaxes a customer's credit control is not the person who approves it) is the standard internal-control expectation for inventory adjustments and credit exceptions (ICAI Standards on Internal Audit / Companies Act 2013 s.134(5)(e) internal financial controls, general reading); no statute fixes the thresholds. Decided: every stock adjustment already needs a second person (INV-07), so the inbox shows each one and decides it through the same service (same permission, same ledger transaction); a credit-limit override is asked for by one person and granted only by an approval from someone holding the grant permission, for one bill, for a short time (4 hours by default, configuration, never beyond the existing maximum). Nothing is approved by the person who asked unless that kind's rule allows it.
+- Source: Companies Act 2013 s.134(5)(e), ICAI internal audit standards (general reading, not re-read for this change). Date 2026-12-23. Confidence C; the values are configuration. Nothing waits on sign-off.
+
+## Final accounts layout (ACX-07)
+
+- Answer: the trading account, profit and loss account and balance sheet are the standard final accounts of an Indian trader (Companies Act 2013 s.129 and Schedule III prescribe the formats for companies; a proprietary or partnership pharmacy is not bound to them). Decided: MENO shows the traditional two-sided trading and profit and loss accounts and balance sheet built from the chart's groups (the group's "affects gross profit" flag, already in the chart of accounts, splits trading from profit and loss), with stock valued at landed cost from the stock movements and a clear note that it is not the Schedule III format; a company's statutory accounts remain the accountant's.
+- Source: Companies Act 2013 s.129 / Schedule III and ICAI guidance (general reading, not re-read for this change). Date 2026-12-24. Confidence C; nothing is filed anywhere. Nothing waits on sign-off.
+
+## Customer performance statuses (RPT-02, ANX-03)
+
+- Answer: there is no statutory definition of a growing, declining or dormant customer; this is management reporting. Decided: a customer's sales in the period are compared with the period of the same length just before it; a change of +20% or more is growing, -20% or less declining (configuration `meno.reporting.customer-sales.growth-pct` / `decline-pct`), nothing before is new, nothing now is dormant; walk-in bills belong to no customer and are one figure. Nothing is filed or sent anywhere.
+- Source: none needed (internal analytics); thresholds are the builder's. Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.
+
+## Staff performance figures (ANX-08)
+
+- Answer: staff performance is management reporting, with no statutory rule. Per-employee figures are personal data of staff; MENO shows them only to the owner and branch manager (permission), only counts and amounts of bills (no customer or patient details), and ranks nobody. Bills cancelled are credited to the person who made the bill because the bill does not record who cancelled it; this is stated on the page.
+- Source: none needed (internal analytics; DPDP Act 2023 purpose limitation applies to staff data, general reading). Date 2026-12-24. Confidence C. Nothing waits on sign-off.
+
+## Salesman commission basis (WHS-09)
+
+- Answer: sales commission is a contract matter between the business and its salesman, not a statutory rate; the base (sales before GST, after returns) is the common practice because GST collected is not the business's income. Decided: commission = the salesman's own percent (master data, DOC-04) on net sales (bills less returns of the period) before GST; the base can be switched to the value with GST by configuration; commission is on bills and returns, not collections; no percent means none. Commission paid to a salesman is the business's expense and may attract TDS (Income-tax Act s.194H applies to commission to agents, general reading); MENO does not deduct or file anything here.
+- Source: Income-tax Act s.194H (general reading, not re-read for this change). Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.
+
+## Export control and data classification (SEC-11, RPT-11)
+
+- Answer: no Indian statute prescribes export approvals; the DPDP Act 2023 (s.8) requires reasonable security safeguards for personal data and the health and financial fields of a pharmacy are the sensitive ones. Decided: five classes (public, internal, confidential, restricted-financial, restricted-health); exports whose fields include a restricted class need a second person's approval unless the person may export restricted data themselves (owner) or the business switched it off; every file carries a watermark (who, when, job, class); bulk exports (10,000 rows, or 5 in an hour) tell the owner; restricted data is never emailed on a schedule. Limits (PDF 2,000 rows, 5 MB, 7 days kept) are builder's choices, all configuration.
+- Source: Digital Personal Data Protection Act, 2023, s.8(5) (general reading, not re-read for this change). Date 2026-12-24. Confidence C; configuration (approval switch `reporting.export_approval_enabled`). Nothing waits on sign-off.
+
+## External accountant (CA) access (PLT-27)
+
+- Answer: an outside accountant or auditor reading a business's books is ordinary practice; no statute prescribes a format. The business stays responsible for the personal data it lets them see (DPDP Act 2023 s.8), so the access is read-only, time-boxed, scoped to books, GST and reports (no customer, patient or prescription masters) and every view is recorded. Decided: default 90 days, at most 366 days, ended at once on request. All limits are configuration (`meno.identity.accountant-access`).
+- Source: Digital Personal Data Protection Act, 2023, s.8 (general reading, not re-read for this change). Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.
+
+## WhatsApp per-message rates in India (NTF-08)
+
+- Answer: Meta charges per delivered message by category (marketing, utility, authentication; service messages are free or limited-free) since 1 July 2025, in INR for India. Published figures disagree between sources: ₹0.8631 marketing and ₹0.115 utility and authentication (several provider pages), against ₹1.09 and ₹0.145 (one provider page updated for October 2026); the free-service allowance is also reported differently. Decided: no rate is built in; each business enters the per-message rates its provider charges, effective-dated, and the page's cost is an estimate from them (0 and a notice when none is entered). Billing for India accounts moves to INR by 31 December 2026 (Meta documentation).
+- Source: https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing and provider pages (not reconciled). Date 2026-12-24. Confidence C; configuration (rates, cap). Nothing waits on sign-off.
+
+## Passkeys, new-device alerts and step-up for business users (SEC-12, SEC-13)
+
+- Answer: NIST SP 800-63B recommends phishing-resistant authenticators (FIDO2 / WebAuthn) for privileged accounts, and CERT-In's 2022 directions and ISO/IEC 27001:2022 A.8.2 / A.5.17 point the same way; none makes them mandatory for a pharmacy. Decided: passkeys are available to owners and administrators; alerts for a new device or network are ON by default; the passkey step-up for a risky sign-in ships OFF (a business turns it on after its people have registered a passkey) and applies only to people who have one, so nobody is locked out; making a passkey mandatory is not built. "Location" is the IP network (no geo-IP database). Thresholds of the score (90 days stale, more than 3 user managers is many) are configuration.
+- Source: NIST SP 800-63B section 5.1.7; W3C WebAuthn Level 2; ISO/IEC 27001:2022 A.5.17, A.8.2. Date 2026-12-24. Confidence C: a design choice, not a rule. Nothing waits on sign-off.
+
+## Insider-fraud rule thresholds (SEC-05)
+
+- Answer: no statute or standard fixes how many cancelled bills, reprints or after-hours bills are suspicious; the usual practice (retail loss-prevention exception reporting, ACFE guidance on transaction-level monitoring) is to flag a person who exceeds their peers or a set limit and have a manager review. Decided: nine rules with starting thresholds (5 voids, 5 reprints, 3 discount approvals, 3 returns without a bill, 2 write-offs, 3 price changes during a shift, 3 after-hours bills outside 8 to 22, 5 FEFO overrides, 500 cash shortfall, each over 7 days); every threshold, look-back and the business hours are the business's to change or switch off. Alerts are leads: an owner confirms or dismisses each with a note. Nothing is blocked, deducted or reported to anyone.
+- Source: ACFE, Report to the Nations (general reading of occupational-fraud monitoring practice, not re-read for this change). Date 2026-12-24. Confidence C: builder's choices, configuration. Nothing waits on sign-off.
+
+## Business security policies and key rotation (PLT-35, PLT-36)
+
+- Answer: NIST SP 800-63B (current) asks for length over composition rules, no forced periodic change, and at least 8 characters; it allows a business to add rules. ISO/IEC 27001:2022 A.8.5 and A.8.24 call for strong authentication and for key management over the key's life; CERT-In's 2022 directions and the DPDP Act 2023 s.8 require reasonable security safeguards for personal data. None fixes a rotation period for a pharmacy. Decided: the business chooses its own rules (8 to 128 characters, optional upper / lower / digit / symbol), idle and total session limits (off by default), passkey-only roles with a grace period (off by default), and device binding for counters (off by default); sensitive fields are sealed with envelope encryption and keys are rotated at least yearly (configurable), by re-wrapping the data keys, never re-encrypting the data. PAN of customers and suppliers is sealed; a company's own PAN is masked only because the database ties it to the public GSTIN. Nothing is forced on a business that has not chosen it.
+- Source: NIST SP 800-63B section 5.1.1; ISO/IEC 27001:2022 A.8.5, A.8.24; DPDP Act 2023 s.8 (general reading, not re-read for this change). Date 2026-12-24. Confidence C: design choices, configuration. Nothing waits on sign-off.
+
+## Data residency, tenant exit and records kept by law (PLT-37)
+
+- Answer: retention periods used as configuration in `retention_rule` (a maintainer edits a row, never code): GST records 6 years (CGST Act 2017 s.36: 72 months from the due date of the annual return); books of account 8 years (Companies Act 2013 s.128; the Income-tax limit is shorter); Schedule H, H1 and X sale and prescription records 3 years (Drugs Rules 1945 r.65). DPDP Act 2023 s.8(7) asks a data fiduciary to erase personal data when its purpose is served unless the law requires keeping it, so those records are kept only for that period and listed on the certificate. India does not require all business data to be stored in India (RBI payment data and some government data are the exceptions), so residency is shown as a declared fact that the operator configures, never claimed as a guarantee. The 30-day cooling-off period before erasure is the builder's choice (configurable).
+- Source: indiacode.nic.in (CGST Act s.36), mca.gov.in (Companies Act s.128), cdsco.gov.in (Drugs Rules r.65), DPDP Act 2023 s.8; general reading, not re-read line by line. Date 2026-12-25. Confidence B for the periods, C for the cooling-off and for what counts as "kept" per record type. Nothing waits on sign-off.
+
+## Head-office control for chains (PLT-29)
+
+- Answer: no statute governs how a chain pushes its masters. Decided: nothing is overridable by an outlet until the business ticks it (the default is central control), a push is refused when nothing changed, and every push and override is audited. GST rules are not relaxed: an outlet override never changes an item's HSN or GST rate (those fields are not in the override catalogue), because the rate is set by notification and must be the same in every outlet of one GSTIN.
+- Source: design decision; CGST Act 2017 s.15 and the rate notifications (the rate follows the supply, not the outlet). Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
+
+## Custom fields on items, parties and documents (PLT-30)
+
+- Answer: no statute prescribes extra fields. Decided: values on a posted document are fixed with it (AGENTS.md rule 6, GST invoices are immutable once issued), so only drafts accept values; a custom field never replaces a mandatory GST invoice field (the GST invoice content is fixed by CGST Rules r.46 and is not configurable here); a printable field prints in addition to them. Fields are switched off, never deleted, so history keeps its meaning.
+- Source: design decision; CGST Rules 2017 r.46 (invoice particulars). Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
+
+## Clone set-up and number series (PLT-31)
+
+- Answer: CGST Rules 2017 r.46 requires a tax invoice to carry a consecutive serial number, unique for a financial year; so a cloned series never reuses the source prefix, always starts at 1 and is left out (and named) when no unused prefix fits, instead of risking a duplicate invoice number. A new branch with its own series is allowed (the rule is unique per financial year per registered person, not per branch).
+- Source: CGST Rules 2017 r.46(b), indiacode.nic.in; general reading. Date 2026-12-25. Confidence B. Nothing waits on sign-off.
+
+## Break-glass review reminder (SEC-06)
+
+- Answer: ISO/IEC 27001:2022 A.8.2 (privileged access rights) and A.8.15 (logging) expect emergency-account use to be reviewed. No statute fixes a period; the 24-hour default and the repeat interval are the builder's choice, configurable and switchable off (0) on the Privileged access page.
+- Source: ISO/IEC 27001:2022 Annex A 8.2, 8.15; general reading. Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
+
+## Reliability, recovery targets and ransomware-resistant backups (PLT-41, PLT-43, SEC-15)
+
+- Answer: no Indian statute fixes an RPO, RTO or backup design for a pharmacy ERP; CERT-In's April 2022 directions require logs kept 180 days and incident reporting in 6 hours, and the DPDP Act 2023 s.8(5) requires reasonable safeguards against data breach. The targets used are the product's own tiers (ENTERPRISE_READINESS.md section 1). For ransomware resistance the checks follow the common guidance (CISA #StopRansomware: offline or immutable, encrypted copies with separate credentials, tested restores) and ISO/IEC 27001:2022 A.8.13 (information backup): a copy must be encrypted, locked (immutable) for at least 7 more days, protected from deletion and written with credentials that cannot reach the live system; a restore drill is due every 31 days. These numbers are settings, not code.
+- Source: CERT-In directions 28-04-2022; DPDP Act 2023 s.8; CISA #StopRansomware Guide; ISO/IEC 27001:2022 A.8.13; general reading. Date 2026-12-25. Confidence C (design choices, configuration). Nothing waits on sign-off.
+
+## TDS on commission (RPT-21), checked 23-12-2026
+- Secondary sources (CAclubindia, TaxGuru, India Briefing) and the Income Tax Department's section 393 page: commission or brokerage other than insurance was section 194H and is section 393(1) from 1 April 2026; 2% with a ₹20,000 yearly threshold. Who must deduct differs between sources. Confidence **B** for rate and threshold, **C** for who deducts.
+- Built as settings. TDS is **off** (rate 0) until the business sets it. It does not apply to salaried salesmen (that is salary TDS).
+- https://www.incometaxindia.gov.in/w/section-393-6 · https://www.caclubindia.com/articles/tds-on-commission-for-fy-202627-56052.asp
+
+### R-72 WhatsApp set-up reminders to business owners: opt-in (PLT-28) — confidence C
+- Answer: WhatsApp's business rules ask for the person's opt-in before a business sends them template messages. MENO's sign-up does not ask for it, so WhatsApp reminders from the onboarding pipeline ship OFF (`meno.platform.onboarding.whatsapp-enabled`); email reminders about the owner's own account set-up are on.
+- Source: [Meta, template categorization](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-categorization), [RapidXAI guide](https://rapidxai.com/guides/whatsapp-message-templates-and-opt-in/), [Ozonetel guide](https://ozonetel.com/whatsapp-for-marketing/); read as search summaries, not the full pages. Date 2026-12-23. Confidence C. Researched, decided by the AI.
+- Also decided (builder's choices, configuration): stuck after 7 days without a move, one message per business in 24 hours, funnel periods of 30 / 90 / 365 days, the funnel ends at 100 posted bills.
+
+### R-38 build note (License page, BE #1624) — confidence C
+- No outside source can decide MENO's own sales terms, so R-38 is built as configuration and ships OFF: restricted mode, renewal and pro-rata credit. Grace days are per plan; reminder days are configuration. Researched, decided by the AI, 23-12-2026.
+## Agent commission basis (PTY-28)
+
+- Answer: an agent's or salesman's commission is a contract matter, not a statutory rate, so it follows "Salesman commission basis (WHS-09)" above: net sales before GST (configuration), on bills and returns. Decided: a customer may have their own commission % for their salesman and for their agent, which counts over the master's; agents apply to customers (sales), not suppliers. TDS on a posted voucher stays the RPT-21 setting; PAN is stored for it and deducts nothing by itself.
+- Source: none beyond WHS-09 (builder's choice, not re-read). Date 2026-12-23. Confidence C; configuration (every percent is master data, none set by default). Nothing waits on sign-off.
+
+### R-73 Repacking medicines (IJX-02) — confidence B
+- Repacking drugs for sale needs a licence in Form 25-B from the state licensing authority (Drugs Rules, 1945, Rules 69-A to 74-A), under supervision of an approved person. MENO records the journal and tells the user this; it does not check the licence.
+- Sources: https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2022/drug_rules/Drugs%20Rules,%201945.pdf , https://drugs.delhi.gov.in/sites/default/files/inline-files/3_forms_and_fees.pdf (read as search summaries, 23-12-2026).
+
+## Tally XML import and Zoho Books API (ACC-10, INT-03, INT-15), researched 2026-12-23
+- Tally: ENVELOPE / Import Data, `All Masters` and `Vouchers`, `ALLLEDGERENTRIES.LIST` with `ISDEEMEDPOSITIVE` Yes and a negative amount for a debit, `REMOTEID` against duplicates. https://help.tallysolutions.com/?p=149474 . Confidence B (not yet imported into a real Tally).
+- Zoho Books v3 journals: `line_items[].account_id / amount / debit_or_credit`. https://www.zoho.com/books/api/v3/journals . Confidence B. India endpoints (accounts.zoho.in, zohoapis.in) are configuration, confidence C: the sync ships OFF per business.
+
+## WhatsApp Business Cloud API (NTF-03, ENG-01), 2026-12-23
+- `POST graph.facebook.com/{version}/{phone-number-id}/messages` with a template; status webhooks signed `X-Hub-Signature-256`; verification with `hub.verify_token` / `hub.challenge`. https://developers.facebook.com/docs/whatsapp/cloud-api . Confidence B (from established knowledge, not tried against a live account). Version and country code are configuration; each business's connection is OFF until switched on.
+
+## Counter billing (`/sales/pos`), researched 23-12-2026, decided by the AI
+
+### R-74 Giving a lower-price medicine instead of the prescribed one (POS-23) — confidence C
+- Rule 65(11) and 65(11A) of the Drugs Rules restrict giving a different preparation from the one prescribed; the sources read do not agree on how far that reaches when the salt, strength and form are the same.
+- Built as a setting, **OFF**: `pricing.convert_prescription_items`. While it is off, the counter offers lower-price equivalents only for medicines that need no prescription. The item master has no "generic" flag, so the offer is "same salts, cheaper", never "generic".
+- Sources: https://future.indiankanoon.org/doc/190749773/ - https://cliniexperts.com/fourth-amendment-in-drugs-cosmetics-rules-2013/
+
+### R-75 Who confirms a patient safety warning at the counter (CMP-13) — confidence B
+- The Pharmacy Practice Regulations 2015 make the registered pharmacist review the patient record and prescription before dispensing, including allergies, duplication and interactions (secondary sources; the Council's own PDF https://www.pci.nic.in/pdf/38.pdf was found but not read).
+- Built as the setting `compliance.safety_warnings`: `PHARMACIST` (default), `BILLER` or `OFF`. The confirmation is stored with the bill and names the kind and the medicines, never what the customer is allergic to. The allergy families are a starting list for a pharmacist to review.
+- Sources: https://www.slideshare.net/slideshow/pharmacy-practice-regulations-2015-69441376/69441376 - https://lawbhoomi.com/what-are-the-legal-duties-and-responsibilities-of-pharmacists/
+
+### R-76 Place of supply of a counter sale to an out-of-state customer (GST-01) — confidence C
+- IGST Act s.10(1)(ca), read with circular 209/03/2024, takes the recorded address of an unregistered buyer as the place of supply, and else the supplier's location. Whether it reaches goods handed over at the counter is contested.
+- Built as the setting `billing.counter_place_of_supply`, default `BRANCH` (CGST + SGST); `CUSTOMER_STATE` bills IGST on a saved out-of-state customer. The place used is stored on the bill.
+- Sources: https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/acts/2017_IGST_Act/active/chapterv/section10_v1.00.html - https://gstcouncil.gov.in/sites/default/files/2024-09/circular-no-209-03-2024.pdf - https://www.barandbench.com/amp/story/law-firms/view-point/place-of-supply-clarification-clarificatory-or-misleading
+
+Services at the counter (POS-26) follow R-34: MENO seeds no service and no rate; the owner enters the SAC, the price and the GST rate or "exempt".
+
+## GST return preparation (GST-03, GST-04, GST-05), 2026-12-23
+- B2C large = inter-state invoice to an unregistered buyer above ₹1,00,000 (CBIC Notification 12/2024-Central Tax, from 1 Aug 2024). Source: https://www.gstcouncil.gov.in/sites/default/files/2024-09/central-tax-12-2024-11072024.pdf (search summary; PDF not opened). Confidence B; configuration `meno.gst.b2cl-threshold`.
+- Credit use order: IGST credit first, then CGST against CGST/IGST, SGST against SGST/IGST (CGST Act s.49, 49A, Rule 88A). CBIC Circular 98/17/2019-GST: https://gstcouncil.gov.in/sites/default/files/2024-06/circular-98-17-2019-gst.pdf (search summaries; PDF not opened). Confidence B.
+- GSTR-1 JSON follows the offline tool's field names; GSTR-2B JSON `data.docdata.b2b`. Confidence B: not yet loaded into the GST offline tool. Check there before uploading. UQC is sent as OTH.

@@ -168,8 +168,9 @@ public class FirmService {
         permissions.require(MANAGE);
         Company firm = find(id);
         checkVersion(firm, version);
-        Company.Details d = input.details();
         Company.Details current = firm.details();
+        // A masked PAN sent back unchanged (the person may not see it in full, PLT-36) keeps the stored one.
+        Company.Details d = com.setupsworks.meno.common.crypto.Masking.isMaskOf(input.details().pan(), current.pan()) ? input.details().withPan(current.pan()) : input.details();
         requireEdition(input.edition());
         if (registrationLocked(firm)) {
             // The registration is what the firm's invoices and returns stand on: a different one is a different firm.
@@ -328,7 +329,7 @@ public class FirmService {
         FinancialYear fy = financialYears.findFirstByTenantIdAndCompanyIdOrderByStartDateDesc(c.getTenantId(), c.getId())
                 .orElse(null);
         return new FirmView(c.getId(), c.isPrimary(), c.isActive(), d.legalName(), d.tradeName(), d.registrationType(),
-                typeLabels.getOrDefault(d.registrationType(), d.registrationType()), d.gstin(), d.pan(), d.stateCode(),
+                typeLabels.getOrDefault(d.registrationType(), d.registrationType()), d.gstin(), permissions.has(com.setupsworks.meno.common.crypto.Masking.PERMISSION) ? d.pan() : com.setupsworks.meno.common.crypto.Masking.tail(d.pan()), d.stateCode(),
                 tenants.stateName(d.stateCode()).orElse(d.stateCode()), d.addressLine1(), d.addressLine2(), d.pin(),
                 d.city(), d.district(), d.phone(), d.email(), c.getEdition(),
                 editionLabels.getOrDefault(c.getEdition(), c.getEdition()),

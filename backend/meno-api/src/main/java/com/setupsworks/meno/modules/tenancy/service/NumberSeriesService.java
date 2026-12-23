@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -45,7 +46,7 @@ public class NumberSeriesService implements NumberSeriesFacade {
     public static final String MANAGE = "tenancy.numbering.manage";
     static final String DOC_TYPE_LIST = "document_type";
     /** "yy-yy" in the middle of the number, with its two slashes: the part of the 16 that isn't prefix or digits. */
-    private static final int FIXED_LENGTH = 1 + 5 + 1;
+    static final int FIXED_LENGTH = 1 + 5 + 1;
     /** The GST Rule 46 limit (R-04); mirrored by the database check ck_number_series_length. */
     static final int MAX_LENGTH = 16;
 
@@ -54,8 +55,10 @@ public class NumberSeriesService implements NumberSeriesFacade {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApprovalGate approvals;
     NumberSeriesService(NumberSeriesStore store, LookupLists lookups, PermissionChecker permissions,
-            AuditRecorder audit, Clock clock) {
+            AuditRecorder audit, Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.store = store;
         this.lookups = lookups;
         this.permissions = permissions;
@@ -146,6 +149,8 @@ public class NumberSeriesService implements NumberSeriesFacade {
         if (store.prefixTaken(tenantId, v.prefix(), c.fyId(), null)) {
             throw prefixTaken();
         }
+        approvals.requireSecondPerson("SETTING_SERIES", "ADD|" + c.branchId() + "|" + docType + "|" + c.fyId() + "|" + auditValues(v),
+                "Add number series " + v.prefix() + " (" + docType + "), from " + v.nextValue());
         UUID id;
         try {
             id = store.insert(tenantId, c.branchId(), docType, c.fyId(), v, TenantContext.userId().orElse(null),
@@ -199,6 +204,8 @@ public class NumberSeriesService implements NumberSeriesFacade {
         if (!old.prefix().equals(next.prefix()) && store.prefixTaken(tenantId, next.prefix(), current.fyId(), id)) {
             throw prefixTaken();
         }
+        approvals.requireSecondPerson("SETTING_SERIES", "EDIT|" + id + "|" + c.version() + "|" + after,
+                "Change number series " + old.prefix() + ": " + before + " to " + after);
         try {
             store.update(tenantId, id, next, TenantContext.userId().orElse(null), clock.instant());
         } catch (DuplicateKeyException e) {

@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.2.0</version>
+		<version>4.2.1</version>
 		<relativePath/>
 	</parent>
 	<groupId>com.setupsworks</groupId>
@@ -16,11 +16,15 @@
 
 	<properties>
 		<java.version>21</java.version>
+		<!-- CVE-2026-118028 (critical): remove once the Spring Boot parent ships 11.0.29 or later -->
+		<tomcat.version>11.0.29</tomcat.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<!-- 3.2.1 is the first springdoc line built against Spring Boot 4.2 -->
-		<springdoc.version>3.2.1</springdoc.version>
+		<springdoc.version>3.3.0</springdoc.version>
 		<!-- Data import (PLT-16): a CSV parser and a small read-only XLSX reader (no Apache POI) -->
 		<commons-csv.version>1.14.1</commons-csv.version>
+		<!-- Reading emailed PDF bills (PUR-21), Apache 2.0 -->
+		<pdfbox.version>3.0.8</pdfbox.version>
 		<fastexcel-reader.version>0.20.4</fastexcel-reader.version>
 	</properties>
 
@@ -107,29 +111,12 @@
 			<groupId>org.springframework.modulith</groupId>
 			<artifactId>spring-modulith-starter-jpa</artifactId>
 		</dependency>
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-observability-api</artifactId>
-		</dependency>
+		<!-- No spring-modulith runtime, observability or actuator artifacts: they analyse every class with ArchUnit while the
+		     app boots, which the staging server could not get through. Module boundaries are checked by ModulithTest. -->
 
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-actuator</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-observability-core</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-runtime</artifactId>
 			<scope>runtime</scope>
 		</dependency>
 
@@ -194,6 +181,11 @@
 			<version>${commons-csv.version}</version>
 		</dependency>
 		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>${pdfbox.version}</version>
+		</dependency>
+		<dependency>
 			<groupId>org.dhatim</groupId>
 			<artifactId>fastexcel-reader</artifactId>
 			<version>${fastexcel-reader.version}</version>
@@ -215,7 +207,7 @@
 			<dependency>
 				<groupId>software.amazon.awssdk</groupId>
 				<artifactId>bom</artifactId>
-				<version>2.60.4</version>
+				<version>2.61.4</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>

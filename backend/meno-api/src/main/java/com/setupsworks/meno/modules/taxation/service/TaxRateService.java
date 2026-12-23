@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -39,8 +40,10 @@ public class TaxRateService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApprovalGate approvals;
 
-    TaxRateService(TaxRateStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    TaxRateService(TaxRateStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.store = store;
         this.permissions = permissions;
         this.audit = audit;
@@ -83,6 +86,8 @@ public class TaxRateService {
         if (store.overlaps(tenantId, rate, cess, c.validFrom(), c.validTo(), null)) {
             throw overlap();
         }
+        approvals.requireSecondPerson("SETTING_TAX", "RATE|" + TaxRules.show(rate) + "|" + TaxRules.show(cess) + "|" + c.validFrom() + "|" + c.validTo(),
+                "Add tax rate " + TaxRules.show(rate) + "%, cess " + TaxRules.show(cess) + "%, from " + c.validFrom() + (c.validTo() == null ? "" : " to " + c.validTo()));
         UUID id;
         try {
             id = store.insert(tenantId, rate, cess, c.validFrom(), c.validTo(), TenantContext.userId().orElse(null),
@@ -122,6 +127,7 @@ public class TaxRateService {
                     "An HSN rate using this rate starts on " + latest + ". End that one first, or pick a later date.")
                     .setProperty("field", "validTo");
         }
+        approvals.requireSecondPerson("SETTING_TAX", "RATE_END|" + id + "|" + version + "|" + validTo, "End tax rate " + TaxRules.show(current.rate()) + "% on " + validTo);
         store.updateValidTo(tenantId, id, validTo, TenantContext.userId().orElse(null), clock.instant());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.TAX_RATE, id,
                 "Ended tax rate " + TaxRules.show(current.rate()) + "% on " + validTo)

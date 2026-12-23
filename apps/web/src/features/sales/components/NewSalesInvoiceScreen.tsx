@@ -10,7 +10,9 @@ import { salesInvoiceCreate, type SalesInvoiceCreateValues } from "@meno/validat
 import { useBranches } from "@/features/branches/queries";
 import { usePickBatches } from "@/features/inventory/queries";
 import { useCustomers } from "@/features/party/queries";
+import { CreditStandingNote } from "@/features/credit/components/CreditStandingNote";
 import { usePharmacists } from "@/features/compliance/queries";
+import { useWholesaleOptions } from "@/features/wholesaleInvoice/queries";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -20,12 +22,16 @@ import {
   useSalesPrintOptions,
 } from "../queries";
 
+/** A select option can't have an empty value, so "no party" has its own. */
+const WALK_IN = "walk-in";
+
 const SALE_TYPES = [
   { value: "RETAIL", label: "Retail" },
   { value: "WHOLESALE", label: "Wholesale" },
 ];
 
-export function NewSalesInvoiceScreen() {
+/** `wholesale` (WHS-03, /wholesale/billing): the same invoice form opened as a wholesale (B2B, A4) invoice. The buyer's and the seller's drug licence numbers are taken from the party and the branch and printed on the invoice. */
+export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boolean } = {}) {
   const router = useRouter();
   const permissions = usePermissions();
   const branches = useBranches(undefined, 0);
@@ -43,7 +49,7 @@ export function NewSalesInvoiceScreen() {
       partyId: "",
       branchId: "",
       pharmacistId: "",
-      saleType: "RETAIL",
+      saleType: wholesale ? "WHOLESALE" : "RETAIL",
       paymentMode: "",
       printTemplate: "A4",
       compositionScheme: false,
@@ -51,7 +57,8 @@ export function NewSalesInvoiceScreen() {
       tcsAmount: "",
       tdsPct: "",
       tdsAmount: "",
-      lines: [{ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "" }],
+      lines: [{ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "", replacement: false }],
+      charges: {},
     },
   });
   const branchId = form.watch("branchId");
@@ -67,6 +74,7 @@ export function NewSalesInvoiceScreen() {
   );
   const lines = useFieldArray({ control: form.control, name: "lines" });
   const canCreate = permissions.has("sales.invoice.create");
+  const chargeOptions = useWholesaleOptions();
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
@@ -92,13 +100,15 @@ export function NewSalesInvoiceScreen() {
             discountPct: line.discountPct || undefined,
             cashDiscountPct: line.cashDiscountPct || undefined,
             specialDiscountPct: line.specialDiscountPct || undefined,
+            replacement: line.replacement ? true : undefined,
           })),
+          charges: Object.entries(values.charges ?? {}).filter(([, amount]) => amount.trim() !== "").map(([kind, amount]) => ({ kind, amount: amount.trim() })),
         },
       });
       const id = (result as { id: string }).id;
       await post.mutateAsync({ id, version: 0 });
       idempotency.reset();
-      router.push(`/sales/invoices/detail?id=${encodeURIComponent(id)}`);
+      router.push(wholesale ? `/wholesale/invoices/detail?id=${encodeURIComponent(id)}` : `/sales/invoices/detail?id=${encodeURIComponent(id)}`);
     } catch (error) {
       setFormError(problemMessage(error, "Couldn't create or post this invoice."));
     }
@@ -107,14 +117,14 @@ export function NewSalesInvoiceScreen() {
   if (!permissions.isPending && !canCreate) {
     return (
       <div className="flex flex-col gap-4" data-testid="new-invoice-denied">
-        <PageHeader eyebrow="Sales" title="New sales invoice" description="Create and post a sales invoice." />
+        <PageHeader eyebrow={wholesale ? "Wholesale" : "Sales"} title={wholesale ? "Bulk billing" : "New sales invoice"} description="Create and post a sales invoice." />
         <Callout tone="warning">You don&rsquo;t have permission to create sales invoices.</Callout>
       </div>
     );
   }
 
   const partyOptions = [
-    { value: "", label: "Walk-in / no party" },
+    { value: WALK_IN, label: "Walk-in / no party" },
     ...(customers.data?.items ?? []).map((party: { id?: string; name?: string }) => ({
       value: party.id ?? "",
       label: party.name ?? "",
@@ -143,7 +153,7 @@ export function NewSalesInvoiceScreen() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5" data-testid="new-invoice">
-      <PageHeader eyebrow="Sales" title="New sales invoice" description="Create a retail or wholesale invoice, post it and print in the selected format." />
+      <PageHeader eyebrow={wholesale ? "Wholesale" : "Sales"} title={wholesale ? "Bulk billing" : "New sales invoice"} description={wholesale ? "Make a wholesale GST tax invoice for a retailer, post it and print it on A4 with both drug licence numbers." : "Create a retail or wholesale invoice, post it and print in the selected format."} />
       {formError && <Callout tone="critical">{formError}</Callout>}
 
       <Card className="grid gap-4 sm:grid-cols-2">
@@ -166,7 +176,7 @@ export function NewSalesInvoiceScreen() {
         </Field>
         <Field label="Party / customer">
           <Controller control={form.control} name="partyId" render={({ field }) => (
-            <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={partyOptions} />
+            <Select ref={field.ref} value={field.value || WALK_IN} onValueChange={(v) => field.onChange(v === WALK_IN ? "" : v)} options={partyOptions} />
           )} />
         </Field>
         <Field label="Sale type">
@@ -177,6 +187,9 @@ export function NewSalesInvoiceScreen() {
         <Field label="Payment mode">
           <Input maxLength={50} placeholder="Cash, credit, UPI…" {...form.register("paymentMode")} />
         </Field>
+        <div className="sm:col-span-full">
+          <CreditStandingNote customerId={form.watch("partyId") ?? ""} />
+        </div>
         <Field label="Print template" error={form.formState.errors.printTemplate?.message}>
           <Controller control={form.control} name="printTemplate" render={({ field }) => (
             <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={templateOptions} />
@@ -201,7 +214,7 @@ export function NewSalesInvoiceScreen() {
       <Card className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[14px] font-medium text-ink">Lines</h2>
-          <Button type="button" variant="outline" size="sm" onClick={() => lines.append({ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "" })}>
+          <Button type="button" variant="outline" size="sm" onClick={() => lines.append({ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "", replacement: false })}>
             Add line
           </Button>
         </div>
@@ -234,11 +247,24 @@ export function NewSalesInvoiceScreen() {
             <Field label="Discount %"><Input inputMode="decimal" {...form.register(`lines.${index}.discountPct`)} /></Field>
             <Field label="Cash %"><Input inputMode="decimal" {...form.register(`lines.${index}.cashDiscountPct`)} /></Field>
             <Field label="Special %"><Input inputMode="decimal" {...form.register(`lines.${index}.specialDiscountPct`)} /></Field>
+            <label className="flex items-center gap-2 text-[12.5px] text-ink-2 sm:col-span-4"><Checkbox {...form.register(`lines.${index}.replacement`)} data-testid="line-replacement" />Replaces returned goods (prints under Add replacement)</label>
             <Button type="button" variant="outline" size="sm" className="self-end" disabled={lines.fields.length === 1} onClick={() => lines.remove(index)}>
               Remove
             </Button>
           </div>
         ))}
+      </Card>
+
+      <Card className="flex flex-col gap-3" data-testid="invoice-charges">
+        <h2 className="text-[14px] font-medium text-ink">Additional charges</h2>
+        <p className="text-[12.5px] text-ink-3">{chargeOptions.data?.chargesGst === "NONE" ? "No GST is charged on these." : "GST is charged on these at the highest rate on the invoice."}</p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          {(chargeOptions.data?.chargeKinds ?? []).map((k) => (
+            <Field key={k.code} label={k.label ?? ""} error={form.formState.errors.charges?.[k.code ?? ""]?.message}>
+              <Input inputMode="decimal" {...form.register(`charges.${k.code ?? ""}`)} data-testid={`charge-${k.code}`} />
+            </Field>
+          ))}
+        </div>
       </Card>
 
       <div className="flex flex-wrap justify-end gap-2">

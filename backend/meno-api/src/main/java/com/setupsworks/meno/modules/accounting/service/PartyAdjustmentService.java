@@ -74,10 +74,12 @@ public class PartyAdjustmentService {
     private final NumberSeriesFacade numbers;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final PostingRuleService rules;
 
     PartyAdjustmentService(PartyAdjustmentStore store, VoucherStore vouchers, PartyBalances balances,
             SupplierLookup suppliers, SettingsFacade settings, PermissionChecker permissions, BranchDirectory branches,
-            FinancialYearLookup years, NumberSeriesFacade numbers, AuditRecorder audit, Clock clock) {
+            FinancialYearLookup years, NumberSeriesFacade numbers, AuditRecorder audit, Clock clock, PostingRuleService rules) {
+        this.rules = rules;
         this.store = store;
         this.vouchers = vouchers;
         this.balances = balances;
@@ -245,7 +247,7 @@ public class PartyAdjustmentService {
         store.insert(tenantId, new NewRow(id, branch, fy.id(), INTEREST_NOTE, docNo, day, customerId, null, amount, day,
                 f.ratePct(), f.basis(), linesJson(f, already), note, key, key == null ? null : hash), userId, now);
         UUID customerLedger = customerLedger(tenantId, customerId, f.customerName(), userId, now);
-        UUID income = vouchers.systemLedger(tenantId, "INTEREST_INCOME", userId, now);
+        UUID income = vouchers.systemLedger(tenantId, rules.code(tenantId, "INTEREST_NOTE", "INCOME", day), userId, now);
         postVoucher(tenantId, branch, "INTEREST_NOTE", day, id, "Interest note " + docNo,
                 List.of(new Entry(customerLedger, "DR", amount), new Entry(income, "CR", amount)), userId, now);
         Map<String, Object> after = new LinkedHashMap<>();

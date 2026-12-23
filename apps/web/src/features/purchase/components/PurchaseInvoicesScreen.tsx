@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { isApiError } from "@meno/api-client";
 import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented } from "@meno/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { INVOICE_PAGE_SIZE, useInvoices } from "../queries";
-import { invoiceStatus, orderErrorMessage } from "../utils";
+import { NEW_INVOICE_HREF, invoiceStatus, orderErrorMessage } from "../utils";
+import { InvoiceFigures } from "./InvoiceFigures";
 import { InvoicesList } from "./InvoicesList";
 
 const ALL = "ALL";
@@ -16,13 +18,15 @@ const STATUSES = ["DRAFT", "POSTED", "REVERSED"];
 
 /**
  * Purchase invoices (/purchase/invoices, PUR-02 list): invoices of every branch newest first, filtered by status, text
- * (our number, the supplier's invoice number or supplier name, 2+ letters) and invoice date, with server paging. Read
- * only: needs purchase.invoice.view, the API checks every call. "/" focuses search. Not built yet: entering, posting and
- * reversing an invoice (so the list is empty until then), opening one invoice.
+ * (our number, the supplier's invoice number or supplier name, 2+ letters) and invoice date, with server paging.
+ * Needs purchase.invoice.view; "New purchase invoice" shows with purchase.invoice.create; the API checks every call. "/"
+ * focuses search. An invoice opens on /purchase/invoices/new/?id=, where it is posted or reversed.
  */
 export function PurchaseInvoicesScreen() {
+  const router = useRouter();
   const permissions = usePermissions();
   const canView = permissions.has("purchase.invoice.view");
+  const canCreate = permissions.has("purchase.invoice.create");
   const [status, setStatus] = useState(ALL);
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
@@ -42,9 +46,13 @@ export function PurchaseInvoicesScreen() {
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow: "Purchase · supplier bills",
     title: "Purchase invoices",
-    description: "The bills your suppliers sent, and where each one stands.",
+    actions: canCreate ? (
+      <Button onClick={() => router.push(NEW_INVOICE_HREF)} data-testid="pi-new">
+        New purchase invoice
+      </Button>
+    ) : undefined,
   };
 
   if (denied) {
@@ -60,9 +68,10 @@ export function PurchaseInvoicesScreen() {
   return (
     <ListPage
       {...header}
+      figures={<InvoiceFigures enabled={canView} />}
       toolbar={
         <>
-          <SearchInput value={search} onChange={setSearch} placeholder="Search invoice number or supplier" label="Search purchase invoices" data-testid="pi-search" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Search number, supplier or supplier bill" label="Search purchase invoices" data-testid="pi-search" />
           <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
         </>
       }
@@ -91,9 +100,6 @@ export function PurchaseInvoicesScreen() {
       ) : (
         <InvoicesList rows={rows} loading={invoices.isPending} filtered={filtered} showBranch={showBranch} />
       )}
-      <p className="text-[12.5px] text-ink-3" data-testid="pi-not-built">
-        Not built yet: entering a purchase invoice, posting it to stock, reversing it and opening a single invoice. This list is read only.
-      </p>
     </ListPage>
   );
 }

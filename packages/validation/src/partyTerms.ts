@@ -15,6 +15,9 @@ export const customerGroupForm = z.object({
   creditLimit: optionalMoney,
   creditDays: z.string().trim().refine((v) => v === "" || (/^\d{1,3}$/.test(v) && Number(v) <= 365), "Enter credit days from 0 to 365."),
   active: z.boolean(),
+  // Both optional: the choices come from GET /customer-groups/options.
+  groupType: z.string().max(20),
+  priceListId: z.string(),
 });
 
 export const openingBalanceForm = z

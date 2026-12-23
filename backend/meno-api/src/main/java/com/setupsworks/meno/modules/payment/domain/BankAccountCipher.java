@@ -11,12 +11,14 @@ import java.util.Map;
 import java.util.UUID;
 
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 import com.setupsworks.meno.common.error.MenoException;
 
+import com.setupsworks.meno.common.crypto.TenantKeys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -36,18 +38,25 @@ public final class BankAccountCipher {
     private final Map<String, byte[]> keys;
     private final String keyId;
     private final SecureRandom random = new SecureRandom();
+    private final TenantKeys tenantKeys;
 
     public record Sealed(byte[] ciphertext, byte[] nonce, byte[] wrappedKey, String keyId) {
     }
 
+    public BankAccountCipher(String keyring, String keyId) {
+        this(keyring, keyId, TenantKeys.OFF);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public BankAccountCipher(@Value("${meno.payment.vault.wrapping-keyring:}") String keyring,
-            @Value("${meno.payment.vault.key-id:}") String keyId) {
+            @Value("${meno.payment.vault.key-id:}") String keyId, TenantKeys tenantKeys) {
+        this.tenantKeys = tenantKeys;
         this.keyId = keyId == null ? "" : keyId.trim();
         this.keys = parse(keyring);
     }
 
     public Sealed seal(UUID tenantId, UUID recordId, String number) {
-        byte[] wrapping = keys.get(keyId);
+        byte[] wrapping = tenantKeys.key("BANK", keys, tenantKeys.activeId(keyId, tenantId), tenantId, true);
         if (keyId.isEmpty() || wrapping == null) {
             throw notConfigured();
         }
@@ -63,14 +72,14 @@ public final class BankAccountCipher {
             ByteArrayOutputStream wrappedKey = new ByteArrayOutputStream();
             wrappedKey.writeBytes(keyNonce);
             wrappedKey.writeBytes(wrapped);
-            return new Sealed(ciphertext, nonce, wrappedKey.toByteArray(), keyId);
+            return new Sealed(ciphertext, nonce, wrappedKey.toByteArray(), tenantKeys.activeId(keyId, tenantId));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Bank account encryption failed", e);
         }
     }
 
     public String open(UUID tenantId, UUID recordId, Sealed sealed) {
-        byte[] wrapping = keys.get(sealed.keyId());
+        byte[] wrapping = tenantKeys.key("BANK", keys, sealed.keyId(), tenantId, false);
         if (wrapping == null) {
             throw notConfigured();
         }
@@ -83,6 +92,49 @@ public final class BankAccountCipher {
         } catch (GeneralSecurityException e) {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_VAULT_DECRYPT_FAILED",
                     "Bank accounts are temporarily unavailable. Contact your administrator.");
+        }
+    }
+
+    public boolean ready() {
+        return !keyId.isEmpty() && keys.containsKey(keyId);
+    }
+
+    public String activeKeyId() {
+        return ready() ? tenantKeys.activeId(keyId, com.setupsworks.meno.security.TenantContext.tenantId().orElse(null)) : "";
+    }
+
+    /** The same data key wrapped under the active key (key rotation, PLT-36); the ciphertext stays as it is. */
+    public byte[] rewrap(UUID tenantId, UUID recordId, byte[] wrappedKey, String oldKeyId) {
+        byte[] old = tenantKeys.key("BANK", keys, oldKeyId, tenantId, false);
+        byte[] wrapping = tenantKeys.key("BANK", keys, tenantKeys.activeId(keyId, tenantId), tenantId, true);
+        if (old == null || keyId.isEmpty() || wrapping == null) {
+            throw notConfigured();
+        }
+        try {
+            byte[] aad = aad(tenantId, recordId);
+            byte[] dataKey = crypt(Cipher.DECRYPT_MODE, old, Arrays.copyOfRange(wrappedKey, 0, NONCE_BYTES), aad, Arrays.copyOfRange(wrappedKey, NONCE_BYTES, wrappedKey.length));
+            byte[] keyNonce = random(NONCE_BYTES);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            out.writeBytes(keyNonce);
+            out.writeBytes(crypt(Cipher.ENCRYPT_MODE, wrapping, keyNonce, aad, dataKey));
+            return out.toByteArray();
+        } catch (GeneralSecurityException e) {
+            throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_VAULT_DECRYPT_FAILED", "Bank accounts are temporarily unavailable. Contact your administrator.");
+        }
+    }
+
+    /** A keyed one-way fingerprint, so the same number can be recognised without keeping it. A key change makes a new one. */
+    public String fingerprint(UUID tenantId, String text) {
+        byte[] key = keys.get(keyId);
+        if (keyId.isEmpty() || key == null) {
+            throw notConfigured();
+        }
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            return Base64.getEncoder().encodeToString(mac.doFinal(("bank_fingerprint:" + tenantId + ":" + text).getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Bank account fingerprint failed", e);
         }
     }
 

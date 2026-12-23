@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.sales.repository;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.List;
@@ -39,8 +40,34 @@ public class SalesFinanceQueries {
                         rs.getLong("n"), rs.getBigDecimal("total")));
     }
 
+    public com.setupsworks.meno.modules.sales.api.SalesFinanceTotals.DayFigures dayFigures(UUID tenantId, LocalDate from,
+            LocalDate to) {
+        return jdbc.queryForObject("select count(*) as n, "
+                + "coalesce(sum(least(grand_total, greatest(0, tendered_total - change_due))), 0) as paid, "
+                + "coalesce(sum(grand_total - least(grand_total, greatest(0, tendered_total - change_due))), 0) as credit"
+                + POSTED, range(tenantId, from, to), (rs, i) -> new com.setupsworks.meno.modules.sales.api.SalesFinanceTotals.DayFigures(
+                        rs.getLong("n"), rs.getBigDecimal("paid"), rs.getBigDecimal("credit")));
+    }
+
     private static MapSqlParameterSource range(UUID tenantId, LocalDate from, LocalDate to) {
         return new MapSqlParameterSource("tenantId", tenantId).addValue("from", Date.valueOf(from))
                 .addValue("to", Date.valueOf(to));
+    }
+
+    public java.util.Map<com.setupsworks.meno.common.money.GstSetOff.Head, BigDecimal> taxByHead(UUID tenantId,
+            LocalDate from, LocalDate to) {
+        return jdbc.queryForObject("select coalesce(sum(igst_total), 0) as igst, coalesce(sum(cgst_total), 0) as cgst, "
+                + "coalesce(sum(sgst_total), 0) as sgst, coalesce(sum(cess_total), 0) as cess" + POSTED,
+                range(tenantId, from, to), (rs, i) -> java.util.Arrays.stream(com.setupsworks.meno.common.money.GstSetOff.Head.values()).collect(
+                        java.util.stream.Collectors.toMap(java.util.function.Function.identity(),
+                                h -> money(rs, h.name().toLowerCase(java.util.Locale.ROOT)))));
+    }
+
+    private static BigDecimal money(java.sql.ResultSet rs, String column) {
+        try {
+            return rs.getBigDecimal(column);
+        } catch (java.sql.SQLException e) {
+            throw new org.springframework.jdbc.UncategorizedSQLException("tax by head", null, e);
+        }
     }
 }

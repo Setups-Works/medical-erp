@@ -3,17 +3,7 @@
 import { useState } from "react";
 import type { PosOptions } from "@meno/api-client";
 import { Button, Callout, Dialog, DialogContent, Field, Input, formatMoney } from "@meno/ui";
-
-export type Payment = { tender: string; amount: string; reference?: string };
-
-const AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
-
-/** Money as whole paise, so nothing is ever added up in floating point. */
-const paise = (value: string) => {
-  const [rupees = "0", fraction = ""] = value.split(".");
-  return BigInt(rupees) * 100n + BigInt((fraction + "00").slice(0, 2));
-};
-const rupees = (value: bigint) => `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
+import { AMOUNT, paise, rupees, wholeBill, type Payment } from "../payment";
 
 /** POS-07: several modes on one bill; cash may be more than the bill and the change is shown. */
 export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, hasCustomer, pending, error, onSave }: {
@@ -41,7 +31,7 @@ export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, ha
   const save = () => {
     if (invalid || short || pending) return;
     onSave(entered.length === 0
-      ? [{ tender: "CASH", amount: rupees(due) }]
+      ? wholeBill("CASH", total)
       : entered.filter((t) => paise(amounts[t.code!]!) > 0n).map((t) => ({ tender: t.code!, amount: amounts[t.code!]!, reference: t.code === "CASH" ? undefined : reference.trim() || undefined })));
   };
 

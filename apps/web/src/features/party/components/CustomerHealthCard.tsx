@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -187,6 +188,9 @@ export function CustomerHealthCard({ customerId }: { customerId: string }) {
             <Button variant="outline" size="sm" disabled={!purpose} loading={view.isPending} onClick={() => view.mutate(purpose as (typeof prescriptionAccessPurposes)[number])} data-testid="health-view">
               View
             </Button>
+            {status.data?.consentRecorded && permissions.has("compliance.prescription.view") && (
+              <Link href={`/compliance/patients/detail?id=${customerId}`} className="text-[13px] underline" data-testid="health-history-link">Prescription history</Link>
+            )}
           </div>
         </div>
       )}

@@ -3,7 +3,7 @@ package com.setupsworks.meno.modules.taxation.service;
 import java.util.List;
 
 import com.setupsworks.meno.modules.purchase.api.PurchaseTax;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator;
+import com.setupsworks.meno.common.gst.GstCalculator;
 
 import org.springframework.stereotype.Service;
 

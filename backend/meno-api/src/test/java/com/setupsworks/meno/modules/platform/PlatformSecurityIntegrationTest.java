@@ -1,6 +1,7 @@
 package com.setupsworks.meno.modules.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -117,8 +118,9 @@ class PlatformSecurityIntegrationTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.certinState").value("OVERDUE"))
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(json, "$.id");
+        // PostgreSQL rounds (not truncates) to microseconds, so allow one microsecond of difference.
         assertThat(Instant.parse(JsonPath.read(json, "$.certinDueAt")))
-                .isEqualTo(noticed.plus(6, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS));
+                .isCloseTo(noticed.plus(6, ChronoUnit.HOURS), within(1, ChronoUnit.MICROS));
 
         post(staff, BASE + "/incidents", incident("Future", "HIGH", Instant.now().plus(2, ChronoUnit.DAYS), true))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SECURITY_DATE_FUTURE"));
@@ -265,7 +267,9 @@ class PlatformSecurityIntegrationTest {
         post(staff, BASE + "/alerts/" + UUID.randomUUID() + "/handle", "{\"status\":\"RESOLVED\"}").andExpect(status().isNotFound());
 
         // A switched-off rule stays quiet; limits are validated.
-        String rules = get(staff, BASE + "/detection-rules").andExpect(jsonPath("$.items.length()").value(6)).andReturn().getResponse().getContentAsString();
+        String rules = get(staff, BASE + "/detection-rules").andExpect(jsonPath("$.items[*].code").value(org.hamcrest.Matchers.containsInAnyOrder("BRUTE_FORCE",
+                "TOKEN_REUSE", "IMPOSSIBLE_TRAVEL", "MASS_EXPORT", "CROSS_TENANT_ATTEMPT", "ADMIN_OUTSIDE_HOURS", "BREAK_GLASS",
+                "BREAK_GLASS_UNREVIEWED"))).andReturn().getResponse().getContentAsString();
         long ver = ((Number) first(rules, "$.items[?(@.code=='MASS_EXPORT')].version")).longValue();
         put(staff, BASE + "/detection-rules/MASS_EXPORT", "{\"enabled\":true,\"threshold\":0,\"windowMinutes\":60}", "\"" + ver + "\"")
                 .andExpect(status().isBadRequest());

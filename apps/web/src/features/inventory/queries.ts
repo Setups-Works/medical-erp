@@ -273,6 +273,16 @@ export function useUpdateBatchCategory() {
   });
 }
 
+/** Stock grouped by batch category (needs inventory.stock.view); `branchId` limits it to one branch. */
+export function useStockByCategory(branchId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.inventory.stockByCategory(branchId),
+    queryFn: () => api.get("/api/v1/stock/by-category", { query: { branchId } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
 // ---------------------------------------------------------------- low stock and reorder levels (INV-06)
 
 export const LOW_STOCK_PAGE_SIZE = 25;
@@ -407,6 +417,18 @@ export function useChangeBatchStatus(id: string) {
   });
 }
 
+/** Gives this batch a category, or takes it off (no categoryId). Never optimistic; every stock list and the report reload. */
+export function useChangeBatchCategory(id: string) {
+  const qc = useQueryClient();
+  const reload = () => qc.invalidateQueries({ queryKey: ["inventory"] });
+  return useMutation({
+    mutationFn: ({ categoryId, version }: { categoryId: string | undefined; version: number }) =>
+      api.put("/api/v1/stock/batches/{id}/category", { params: { id }, body: categoryId ? { categoryId } : {}, ifMatch: version }),
+    onSuccess: reload,
+    onError: reload,
+  });
+}
+
 // ---------------------------------------------------------------- batch recalls (/inventory/recalls; INV-20)
 
 export const RECALL_PAGE_SIZE = 25;
@@ -419,3 +441,46 @@ export const useRecalls = (filter: RecallFilter, page: number) =>
     queryFn: () => api.get("/api/v1/stock/batches/recalls", { query: { ...filter, page, size: RECALL_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
   });
+
+// ---------------------------------------------------------------- dead and slow-moving stock (INV-13)
+
+export const NON_MOVING_PAGE_SIZE = 25;
+export type NonMovingFilter = { q?: string; branchId?: string; class?: string; deadDays?: string; coverDays?: string };
+
+/** One page of stock that is not selling, with the count and value of each class over the other filters. */
+export function useNonMoving(filter: NonMovingFilter, page: number) {
+  return useQuery({
+    queryKey: keys.inventory.nonMoving(filter, page),
+    queryFn: () => api.get("/api/v1/stock/non-moving", { query: { ...filter, deadDays: filter.deadDays ? Number(filter.deadDays) : undefined, coverDays: filter.coverDays ? Number(filter.coverDays) : undefined, page, size: NON_MOVING_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- fast-moving stock, ABC ranking and stock flow (ANX-02)
+
+export const FAST_MOVING_PAGE_SIZE = 25;
+export type FastMovingFilter = { q?: string; branchId?: string; class?: string; by?: string; from?: string; to?: string };
+
+/** One page of the ABC ranking with the class totals and the stock-flow card. `enabled` holds the request back while the period is invalid. */
+export function useFastMoving(filter: FastMovingFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.inventory.fastMoving(filter, page),
+    queryFn: () => api.get("/api/v1/stock/fast-moving", { query: { ...filter, page, size: FAST_MOVING_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- stock aging (INV-16)
+
+export const AGING_PAGE_SIZE = 25;
+export type AgingFilter = { q?: string; branchId?: string; basis?: string };
+
+/** One page of medicines with their stock per age bucket, and the total of every bucket. */
+export function useAging(filter: AgingFilter, page: number) {
+  return useQuery({
+    queryKey: keys.inventory.aging(filter, page),
+    queryFn: () => api.get("/api/v1/stock/aging", { query: { ...filter, page, size: AGING_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}

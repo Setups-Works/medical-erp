@@ -114,6 +114,13 @@ class PosBillIntegrationTest {
         assertThat(one(owner, "select sum(qty_change) from inventory_movement where movement_type = 'SALE'",
                 BigDecimal.class)).isEqualByComparingTo("-2");
         assertThat(one(owner, "select sum(amount) from sales_payment", BigDecimal.class)).isEqualByComparingTo("224");
+        // ACC-04: the bill is one voucher, posted once: cash net of change, UPI to clearing, sales and tax credited.
+        assertThat(one(owner, "select count(*) from voucher where source_type = 'SALES_INVOICE'", Long.class)).isEqualTo(1);
+        assertThat(one(owner, "select total from voucher where source_type = 'SALES_INVOICE'", BigDecimal.class))
+                .isEqualByComparingTo("224");
+        get(owner.bearer(), "/api/v1/dashboard/finance").andExpect(status().isOk())
+                .andExpect(jsonPath("$.tiles[?(@.key == 'CASH')].value").value("124.00"))
+                .andExpect(jsonPath("$.tiles[?(@.key == 'BANK')].value").value("100.00"));
         assertThat(one(owner, "select count(*) from audit_log where entity_type = 'SALES_INVOICE'", Long.class))
                 .isEqualTo(1);
     }
@@ -183,6 +190,94 @@ class PosBillIntegrationTest {
                 .andExpect(jsonPath("$.totals.itemDiscount").value("0.00"));
     }
 
+    /** POS-21 / PLT-19: a manager's approval lifts the discount limit for that one bill, up to the percent approved. */
+    @Test
+    void aManagersApprovalLiftsTheDiscountLimitForThatBillOnly() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posappr", "pos-terms");
+        Shop shop = shop(owner);
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into tenant_setting (tenant_id, key, value, updated_at)
+                values (?, 'pricing.max_discount_percent', '10', now())
+                on conflict (tenant_id, key) do update set value = '10'""", owner.tenantId()));
+        String pay = "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"9000\"}]}";
+        String bill15 = "{\"billDiscountPct\":\"15\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"") + pay;
+        String bill20 = bill15.replace("\"15\"", "\"20\"");
+        String cashier = staff(owner, "BILLING_OPERATOR");
+        UUID key = UUID.randomUUID();
+        String ask = "/api/v1/approvals/discount";
+
+        send(owner.bearer(), BILLS, bill15, key).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("SALES_POS_DISCOUNT_ABOVE_LIMIT"));
+        send(cashier, ask, "{\"billKey\":\"" + key + "\",\"percent\":\"0\"}", null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("APPROVAL_DISCOUNT_INVALID"));
+        String asked = send(cashier, ask, "{\"billKey\":\"" + key + "\",\"percent\":\"15\",\"note\":\"Regular customer\"}", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.type").value("DISCOUNT")).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(asked, "$.id");
+        send(cashier, ask, "{\"billKey\":\"" + key + "\",\"percent\":\"12\"}", null).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));   // asking again returns it
+        send(cashier, ask, "{\"billKey\":\"" + key + "\",\"percent\":\"18\"}", null).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("APPROVAL_DISCOUNT_EXISTS"));
+        // Not approved yet: still refused, in the quote too. The counter person sees only their own requests and can't decide.
+        send(owner.bearer(), BILLS, bill15, key).andExpect(status().isUnprocessableEntity());
+        send(owner.bearer(), QUOTE + "?approvalKey=" + key, bill15, null).andExpect(status().isUnprocessableEntity());
+        get(cashier, "/api/v1/approvals?type=DISCOUNT").andExpect(jsonPath("$.totalItems").value(1));
+        mvc.perform(post("/api/v1/approvals/" + id + "/approve").header("Authorization", cashier).header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"ok\"}")).andExpect(status().isForbidden());
+        // The manager approves; that bill (and only up to 15%) goes through.
+        mvc.perform(post("/api/v1/approvals/" + id + "/approve").header("Authorization", owner.bearer()).header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"Regular customer\"}")).andExpect(status().isOk());
+        send(owner.bearer(), QUOTE + "?approvalKey=" + key, bill15, null).andExpect(status().isOk());
+        send(owner.bearer(), BILLS, bill20, key).andExpect(status().isUnprocessableEntity());
+        send(owner.bearer(), BILLS, bill15, UUID.randomUUID()).andExpect(status().isUnprocessableEntity());      // another bill, no approval
+        send(owner.bearer(), BILLS, bill15, key).andExpect(status().isCreated());
+        // Another business never sees the request.
+        SignedUp other = CrossTenantSupport.signUp(mvc, "posappr2", "pos-terms");
+        get(other.bearer(), "/api/v1/approvals/" + id).andExpect(status().isNotFound());
+    }
+
+    /** CAT-26: a bundle is found at the counter, adding it adds one line per component and stock comes off the components. */
+    @Test
+    void aBundleIsFoundAtTheCounterAndSellingItTakesStockFromItsComponents() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posbundle", "pos-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "posbundle2", "pos-terms");
+        Shop shop = shop(owner);
+        Shop theirs = shop(other);
+        UUID dressing = Uuids.v7();
+        UUID dressingBatch = Uuids.v7();
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            jdbc.update("""
+                    insert into item (id, tenant_id, name, composition, hsn_code, pack_type, pack_quantity, pack_label, is_active, created_at, updated_at)
+                    values (?, ?, 'Dressing Pad', 'Cotton', '30049099', 'STRIP', 1, 'Pad', true, now(), now())""", dressing, owner.tenantId());
+            jdbc.update("""
+                    insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, status, created_at, updated_at)
+                    values (?, ?, ?, ?, 'DRESS1', current_date + 300, 20, 'ACTIVE', now(), now())""", dressingBatch, owner.tenantId(), shop.branch(), dressing);
+            jdbc.update("insert into stock_balance (batch_id, tenant_id, branch_id, qty, created_at, updated_at) values (?, ?, ?, 3, now(), now())",
+                    dressingBatch, owner.tenantId(), shop.branch());
+            return null;
+        });
+        send(owner.bearer(), "/api/v1/item-bundles", "{\"name\":\"Fever care kit\",\"code\":\"KIT1\",\"active\":true,\"components\":[{\"itemId\":\"" + shop.item()
+                + "\",\"qty\":\"2\"},{\"itemId\":\"" + dressing + "\",\"qty\":\"1\"}]}", UUID.randomUUID()).andExpect(status().isCreated());
+
+        String found = get(owner.bearer(), "/api/v1/pos/items?q=fever care&branchId=" + shop.branch()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bundles.length()").value(1)).andExpect(jsonPath("$.bundles[0].name").value("Fever care kit"))
+                .andExpect(jsonPath("$.bundles[0].sellable").value(true)).andExpect(jsonPath("$.bundles[0].parts.length()").value(2))
+                .andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(found, "$.bundles[0].parts[0].qty")).isEqualTo("2");
+        get(owner.bearer(), "/api/v1/pos/items?q=KIT1&branchId=" + shop.branch()).andExpect(jsonPath("$.bundles[0].barcodeMatch").value(true));
+        // Another business never finds it.
+        get(other.bearer(), "/api/v1/pos/items?q=fever care&branchId=" + theirs.branch()).andExpect(jsonPath("$.bundles.length()").value(0));
+
+        // The bill carries the components (what the counter adds for a kit): 2 packs of Feverfix and 1 Dressing Pad.
+        String lines = "{\"itemId\":\"" + shop.item() + "\",\"batchId\":\"" + shop.early() + "\",\"qty\":\"2\"},"
+                + "{\"itemId\":\"" + dressing + "\",\"batchId\":\"" + dressingBatch + "\",\"qty\":\"1\"}";
+        send(owner.bearer(), BILLS, "{\"lines\":[" + lines + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"9000\"}]}", UUID.randomUUID()).andExpect(status().isCreated());
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("8");
+        assertThat(onHand(owner, dressingBatch)).isEqualByComparingTo("2");
+
+        // A component with no stock left makes the kit unsellable (not hidden).
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update stock_balance set qty = 0 where batch_id = ?", dressingBatch));
+        get(owner.bearer(), "/api/v1/pos/items?q=fever care&branchId=" + shop.branch()).andExpect(jsonPath("$.bundles[0].sellable").value(false));
+        // An inactive bundle isn't offered.
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update item_bundle set is_active = false"));
+        get(owner.bearer(), "/api/v1/pos/items?q=fever care&branchId=" + shop.branch()).andExpect(jsonPath("$.bundles.length()").value(0));
+    }
+
     @Test
     void anotherBusinessAndAPersonWithoutThePermissionAreRefused() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "posiso", "pos-terms");
@@ -205,6 +300,50 @@ class PosBillIntegrationTest {
         String accountant = staff(owner, "ACCOUNTANT");
         get(accountant, "/api/v1/pos/options").andExpect(status().isForbidden());
         send(accountant, BILLS, body, UUID.randomUUID()).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aCustomersLastBillAndRatesAndSubstitutesBelongToOneBusiness() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "poslast", "pos-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "poslastother", "pos-terms");
+        Shop shop = shop(owner);
+        shop(other);
+        String customer = JsonPath.read(send(owner.bearer(), "/api/v1/customers", """
+                {"name":"Repeat Retail","kind":"RETAILER","registrationType":"UNREGISTERED",
+                 "contacts":[{"type":"PRIMARY","person":"Primary Person","mobile":"9876500011"}],
+                 "addresses":[{"type":"BILLING","line1":"1 Example Street","pincode":"400001","stateCode":"27",
+                               "city":"Example City"}],
+                 "licences":[{"kind":"FSSAI","number":"12345678901234","validTo":"2030-03-31"}]}""", null)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        String lastBill = "/api/v1/pos/customers/" + customer + "/last-bill";
+        String lastRates = "/api/v1/pos/customers/" + customer + "/last-rates?itemId=" + shop.item();
+        get(owner.bearer(), lastBill).andExpect(status().isOk()).andExpect(jsonPath("$.lines.length()").value(0));
+
+        send(owner.bearer(), BILLS, "{\"partyId\":\"" + customer + "\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"2\"")
+                + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"224\"}]}", UUID.randomUUID())
+                .andExpect(status().isCreated());
+        get(owner.bearer(), lastBill).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines[0].qty").value("2"))
+                .andExpect(jsonPath("$.lines[0].item.batches[0].batchNo").value("EARLY"));
+        get(owner.bearer(), lastRates).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].rate").value("112.00"));
+        get(owner.bearer(), ITEMS + "/" + shop.item() + "/substitutes").andExpect(status().isOk());
+
+        get(other.bearer(), lastBill).andExpect(status().isNotFound());
+        get(other.bearer(), lastRates).andExpect(status().isNotFound());
+        get(other.bearer(), ITEMS + "/" + shop.item() + "/substitutes").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aWalkInsDetailsAreKeptOnTheBillOnlyWithConsent() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "poswalk", "pos-terms");
+        Shop shop = shop(owner);
+        String body = "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"") + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"112\"}],"
+                + "\"walkIn\":{\"mobile\":\"9876500022\",\"age\":40,\"gender\":\"FEMALE\",\"consent\":";
+        refused(owner, body + "false}}", "SALES_POS_WALKIN_CONSENT_REQUIRED");
+        send(owner.bearer(), BILLS, body + "true}}", UUID.randomUUID()).andExpect(status().isCreated());
+        assertThat(one(owner, "select walkin_mobile from sales_invoice", String.class)).isEqualTo("9876500022");
+        get(owner.bearer(), "/api/v1/sales/invoices?q=9876500022").andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1));
     }
 
     // ------------------------------------------------------------------ helpers

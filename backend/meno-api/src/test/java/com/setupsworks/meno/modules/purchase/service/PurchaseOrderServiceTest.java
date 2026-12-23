@@ -72,12 +72,15 @@ class PurchaseOrderServiceTest {
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final Clock clock = Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
 
+    private final com.setupsworks.meno.modules.approval.api.ApprovalGate approvals = mock(com.setupsworks.meno.modules.approval.api.ApprovalGate.class);
     private PurchaseOrderService service;
 
     @BeforeEach
     void setUp() {
         service = new PurchaseOrderService(store, suppliers, catalog, branches, access, years, numbers, permissions,
-                audit, new PurchaseOrderProperties(2), clock);
+                audit, new PurchaseOrderProperties(2), clock, approvals, event -> { });
+        when(approvals.check(any(), any(), any(), any(), any(), any(), any())).thenReturn(
+                new com.setupsworks.meno.modules.approval.api.ApprovalGate.Result(com.setupsworks.meno.modules.approval.api.ApprovalGate.Outcome.NOT_REQUIRED, null));
         when(suppliers.find(eq(tenant), eq(supplier))).thenReturn(
                 Optional.of(new SupplierRef(supplier, "S1", "Alpha Distributors", null, true)));
         when(catalog.findItem(itemA)).thenReturn(Optional.of(new ItemRef(itemA, "Amoxicillin", true, false)));

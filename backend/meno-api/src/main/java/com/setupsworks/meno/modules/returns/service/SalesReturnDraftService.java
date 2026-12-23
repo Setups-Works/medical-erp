@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.approval.api.ApprovalGate;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -63,12 +64,14 @@ public class SalesReturnDraftService {
     private final NumberSeriesFacade numbers;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
+    private final ApprovalGate approvals;
     private final SalesReturnProperties properties;
     private final Clock clock;
 
     SalesReturnDraftService(SalesReturnWriteStore writes, SalesReturnStore store, SalesReturnService reads,
             ReturnBranches branches, BranchFiscalYear years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, SalesReturnProperties properties, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, SalesReturnProperties properties, Clock clock, ApprovalGate approvals) {
+        this.approvals = approvals;
         this.writes = writes;
         this.store = store;
         this.reads = reads;
@@ -147,6 +150,10 @@ public class SalesReturnDraftService {
             return replay(tenantId, earlier, cmd);
         }
         ReturnDetail created = reads.read(tenantId, id);
+        // A return above the owner's value needs a second person (PLT-19). The request is made here so the approver sees it; the
+        // document that acts on a return (posting) must check it with ApprovalGate.
+        approvals.check("RETURN", id, returnNo, invoice.branchId(), sum(rows, SalesReturnWriteStore.NewLine::lineTotal),
+                "Sales return " + returnNo + " against invoice " + invoice.docNo() + ", ₹" + sum(rows, SalesReturnWriteStore.NewLine::lineTotal).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(), userId);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_RETURN, id,
                 "Draft sales return " + returnNo + " against invoice " + invoice.docNo()).after(snapshot(created)));
         return new Created(created, false);

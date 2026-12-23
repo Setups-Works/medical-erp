@@ -2,12 +2,44 @@ import { contextBridge, ipcRenderer } from "electron";
 
 /**
  * The narrow API the web app can see as `window.meno` (apps/desktop/AGENTS.md). No Node, no generic IPC.
- * Only `app` exists in this step; local / sync / print / device arrive with their phases.
+ * `app`, `onNavigate` and `print` exist; local / sync / device arrive with their phases.
  */
 const NAVIGATE = "meno:navigate";
+const PRINT_SILENT = "meno:print-silent";
+const PRINT_LIST = "meno:print-list";
 
 contextBridge.exposeInMainWorld("meno", {
   app: { isDesktop: true, platform: process.platform },
+  /** Silent printing (no system dialog) on the default printer or a named one the system lists; the bill's own CSS sets the paper. */
+  print: {
+    silent: (request?: { deviceName?: string; copies?: number }): Promise<{ ok: boolean; reason?: string }> =>
+      ipcRenderer.invoke(PRINT_SILENT, { deviceName: request?.deviceName, copies: request?.copies }),
+    printers: (): Promise<string[]> => ipcRenderer.invoke(PRINT_LIST),
+  },
+  /** This computer's registration, kept encrypted by the OS keystore (DSK-05); wipe when the server retires it. */
+  device: {
+    get: (): Promise<{ id: string; name: string } | null> => ipcRenderer.invoke("meno:device-get"),
+    set: (record: { id: string; name: string }): Promise<boolean> => ipcRenderer.invoke("meno:device-set", { id: record.id, name: record.name }),
+    wipe: (): Promise<boolean> => ipcRenderer.invoke("meno:device-wipe"),
+    publicKey: (): Promise<string | null> => ipcRenderer.invoke("meno:device-public-key"),
+  },
+  /** Bills that could not reach the server (SEC-02): signed and kept encrypted until the server answers. */
+  offline: {
+    add: (bill: { key: string; payload: string }): Promise<boolean> => ipcRenderer.invoke("meno:offline-add", { key: bill.key, payload: bill.payload }),
+    pending: (): Promise<{ deviceId: string; key: string; issuedAt: string; payload: string; signature: string }[]> => ipcRenderer.invoke("meno:offline-pending"),
+    remove: (key: string): Promise<boolean> => ipcRenderer.invoke("meno:offline-remove", key),
+  },
+  /** The signed license certificate (LIC-04), kept for offline use; the web app verifies it. */
+  license: {
+    save: (certificate: string): Promise<boolean> => ipcRenderer.invoke("meno:license-save", certificate),
+    get: (): Promise<string | null> => ipcRenderer.invoke("meno:license-get"),
+  },
+  /** Idle lock (SEC-09): the computer sat idle, or its screen was locked. Returns an unsubscribe function. */
+  onIdleLock(handler: () => void): () => void {
+    const listener = () => handler();
+    ipcRenderer.on("meno:idle-lock", listener);
+    return () => ipcRenderer.removeListener("meno:idle-lock", listener);
+  },
   /** Native menu → SPA route change (NAV-03). Returns an unsubscribe function. */
   onNavigate(handler: (route: string) => void): () => void {
     const listener = (_e: unknown, route: unknown) => {

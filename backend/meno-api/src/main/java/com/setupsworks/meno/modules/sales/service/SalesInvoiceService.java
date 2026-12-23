@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.sales.service;
 
+import com.setupsworks.meno.modules.sales.api.TenderAccounts;
+import com.setupsworks.meno.modules.party.api.CustomerDues;
+import com.setupsworks.meno.modules.party.api.CreditGate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -25,12 +28,14 @@ import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.modules.sales.domain.SalesInvoiceRules;
 import com.setupsworks.meno.modules.sales.domain.SalesInvoiceRules.StatusFilter;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore;
+import com.setupsworks.meno.modules.sales.api.SalePosted;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,7 +66,7 @@ public class SalesInvoiceService {
 
     /** The things a person will be able to do with an invoice. None is built yet, and the API says so. */
     public enum ActionKey {
-        REPRINT("Reprinting needs the print layouts, which are not built yet."),
+        REPRINT("Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."),
         SHARE("Sharing an invoice is not built yet."),
         CANCEL("Cancelling an invoice needs credit notes, which are not built yet.");
 
@@ -74,7 +79,7 @@ public class SalesInvoiceService {
 
     /** Actions of the details page. Share is split by channel (POS-11 WhatsApp and SMS). None is built yet. */
     public enum DetailActionKey {
-        REPRINT("Reprinting needs the print layouts, which are not built yet."),
+        REPRINT("Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."),
         SHARE_WHATSAPP("Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."),
         SHARE_SMS("Sharing by SMS needs an SMS provider, which is not set up yet."),
         CANCEL("Cancelling an invoice needs credit notes, which are not built yet.");
@@ -94,13 +99,23 @@ public class SalesInvoiceService {
     private final FinancialYearLookup years;
     private final NumberSeriesFacade numbers;
     private final SettingsFacade settings;
+    private final com.setupsworks.meno.modules.tenancy.api.LookupLists lookups;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
+    private final CreditGate credit;
+    private final CustomerDues dues;
+    private final TenderAccounts tenders;
 
     SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
             PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
-            NumberSeriesFacade numbers, SettingsFacade settings,
-            AuditRecorder audit, Clock clock) {
+            NumberSeriesFacade numbers, SettingsFacade settings, com.setupsworks.meno.modules.tenancy.api.LookupLists lookups,
+            AuditRecorder audit, Clock clock,
+            ApplicationEventPublisher events, CreditGate credit, CustomerDues dues, TenderAccounts tenders) {
+        this.lookups = lookups;
+        this.credit = credit;
+        this.dues = dues;
+        this.tenders = tenders;
         this.store = store;
         this.permissions = permissions;
         this.properties = properties;
@@ -111,6 +126,7 @@ public class SalesInvoiceService {
         this.settings = settings;
         this.audit = audit;
         this.clock = clock;
+        this.events = events;
     }
 
     @Schema(name = "SalesInvoiceSummary")
@@ -160,18 +176,42 @@ public class SalesInvoiceService {
             String tcsPct, String tcsAmount, String tdsPct, String tdsAmount, String buyerDl, String sellerDl,
             UUID pharmacistId, String pharmacistName, String pharmacistRegNo, String pharmacistCouncilState,
             List<DetailLine> lines, DetailTotals totals, Instant postedAt, Instant cancelledAt,
-            String cancelReason, String createdByName, long version, List<DetailAction> actions) {
+            String cancelReason, String createdByName, long version, List<DetailAction> actions,
+            DetailCounter counter) {
+    }
+
+    /** What a counter bill adds: walk-in details, doctor, services (POS-26) and the state supplied to (GST-01). Any may be empty. */
+    public record DetailCounter(String mobile, Integer age, String gender, String address, String doctorName,
+            String placeOfSupply, List<DetailService> services, String servicesTotal) {
+    }
+
+    public record DetailService(int lineNo, String name, String sacCode, String qty, String rate, String gstRate,
+            String taxable, String cgst, String sgst, String igst, String lineTotal) {
     }
 
     public record Filters(String q, String status, UUID partyId, UUID branchId, LocalDate from, LocalDate to) {
     }
 
+    /** {@code replacement}: the line replaces returned goods (RET-07); the combined distributor bill shows it in its own section. */
     public record CreateLine(UUID itemId, UUID batchId, String qty, String discountPct,
-            String cashDiscountPct, String specialDiscountPct) {}
+            String cashDiscountPct, String specialDiscountPct, boolean replacement) {
+        public CreateLine(UUID itemId, UUID batchId, String qty, String discountPct, String cashDiscountPct, String specialDiscountPct) {
+            this(itemId, batchId, qty, discountPct, cashDiscountPct, specialDiscountPct, false);
+        }
+    }
+
+    /** One additional charge (DOC-06): the kind (invoice_charge_kind list) and the amount before GST. */
+    public record ChargeInput(String kind, String amount) {}
 
     public record CreateInvoice(UUID partyId, UUID branchId, String saleType, String paymentMode,
             String printTemplate, boolean compositionScheme, String tcsPct, String tcsAmount,
-            String tdsPct, String tdsAmount, UUID pharmacistId, List<CreateLine> lines) {}
+            String tdsPct, String tdsAmount, UUID pharmacistId, List<CreateLine> lines, List<ChargeInput> charges) {
+        public CreateInvoice(UUID partyId, UUID branchId, String saleType, String paymentMode,
+                String printTemplate, boolean compositionScheme, String tcsPct, String tcsAmount,
+                String tdsPct, String tdsAmount, UUID pharmacistId, List<CreateLine> lines) {
+            this(partyId, branchId, saleType, paymentMode, printTemplate, compositionScheme, tcsPct, tcsAmount, tdsPct, tdsAmount, pharmacistId, lines, null);
+        }
+    }
 
     public record PrintTemplateOption(String code, String name, String paperSize) {}
 
@@ -182,6 +222,7 @@ public class SalesInvoiceService {
     private static final java.util.regex.Pattern PERCENT = java.util.regex.Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
     private static final java.util.regex.Pattern QTY = java.util.regex.Pattern.compile("^\\d{1,9}(\\.\\d{1,3})?$");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
+    private static final java.util.regex.Pattern PERCENT_AMOUNT = java.util.regex.Pattern.compile("^\\d{1,10}(\\.\\d{1,2})?$");
 
     @Transactional(readOnly = true)
     public List<PrintTemplateOption> printTemplates() {
@@ -230,6 +271,7 @@ public class SalesInvoiceService {
         if (in.partyId() != null) {
             party = store.party(tenantId, in.partyId()).orElseThrow(
                     () -> bad("SALES_CUSTOMER_NOT_FOUND", "Choose one of your active customers or retailers.", "partyId"));
+            requireValidRetailerLicence(tenantId, in.partyId(), "partyId");
         }
         BigDecimal tcsPct = percent(in.tcsPct(), "tcsPct");
         BigDecimal tdsPct = percent(in.tdsPct(), "tdsPct");
@@ -319,11 +361,45 @@ public class SalesInvoiceService {
                     batch.mrp(), lineDiscountPct, cashPct, specialPct, lineDiscount, item.gstRate(),
                     lineTaxable, lineCgst, lineSgst, lineIgst, lineTotal));
         }
+        // DOC-06: additional charges, taxed as the setting says, part of the posted totals and posted to their own ledger.
+        List<SalesInvoiceStore.ChargeRow> chargeRows = new java.util.ArrayList<>();
+        BigDecimal chargesTotal = BigDecimal.ZERO;
+        BigDecimal chargesGstTotal = BigDecimal.ZERO;
+        if (in.charges() != null && !in.charges().isEmpty()) {
+            java.util.Set<String> kinds = lookups.options("invoice_charge_kind").stream().map(com.setupsworks.meno.modules.tenancy.api.LookupLists.LookupItem::code).collect(java.util.stream.Collectors.toSet());
+            BigDecimal gstRate = BigDecimal.ZERO;
+            if (!in.compositionScheme() && "HIGHEST_LINE_RATE".equals(settings.option("billing.charges_gst"))) {
+                gstRate = rows.stream().map(SalesInvoiceStore.CreateLine::gstRate).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
+            }
+            java.util.Set<String> seenKinds = new java.util.HashSet<>();
+            for (int i = 0; i < in.charges().size(); i++) {
+                ChargeInput c = in.charges().get(i);
+                String kind = c.kind() == null ? "" : c.kind().trim().toUpperCase(java.util.Locale.ROOT);
+                if (!kinds.contains(kind) || !seenKinds.add(kind)) {
+                    throw bad("SALES_CHARGE_KIND_INVALID", "Choose each kind of charge once, from the list.", "charges[" + i + "].kind");
+                }
+                BigDecimal amount = decimal(c.amount(), PERCENT_AMOUNT, "Enter the charge with up to 2 decimals.", "charges[" + i + "].amount").setScale(4, RoundingMode.HALF_UP);
+                if (amount.signum() <= 0 || amount.compareTo(new BigDecimal("9999999999")) > 0) {
+                    throw bad("SALES_CHARGE_AMOUNT_INVALID", "A charge must be above 0.", "charges[" + i + "].amount");
+                }
+                BigDecimal gst = amount.multiply(gstRate).divide(HUNDRED, 2, RoundingMode.HALF_UP).setScale(4, RoundingMode.HALF_UP);
+                chargeRows.add(new SalesInvoiceStore.ChargeRow(Uuids.v7(), kind, amount, gstRate, gst));
+                chargesTotal = chargesTotal.add(amount);
+                chargesGstTotal = chargesGstTotal.add(gst);
+            }
+            if (intra) {
+                BigDecimal half = chargesGstTotal.divide(new BigDecimal("2"), 4, RoundingMode.HALF_UP);
+                cgst = cgst.add(half);
+                sgst = sgst.add(chargesGstTotal.subtract(half));
+            } else {
+                igst = igst.add(chargesGstTotal);
+            }
+        }
         cgst = cgst.setScale(4, RoundingMode.HALF_UP);
         sgst = sgst.setScale(4, RoundingMode.HALF_UP);
         igst = igst.setScale(4, RoundingMode.HALF_UP);
         taxable = taxable.setScale(4, RoundingMode.HALF_UP);
-        BigDecimal netBeforeAdjustments = taxable.add(cgst).add(sgst).add(igst).add(tcsAmount).add(tdsAmount).setScale(4, RoundingMode.HALF_UP);
+        BigDecimal netBeforeAdjustments = taxable.add(chargesTotal).add(cgst).add(sgst).add(igst).add(tcsAmount).add(tdsAmount).setScale(4, RoundingMode.HALF_UP);
         BigDecimal net = netBeforeAdjustments.setScale(2, RoundingMode.HALF_UP).setScale(4, RoundingMode.HALF_UP);
         BigDecimal roundOff = net.subtract(netBeforeAdjustments).setScale(4, RoundingMode.HALF_UP);
 
@@ -332,12 +408,40 @@ public class SalesInvoiceService {
                 party == null ? null : party.gstin(), in.paymentMode(), gross, discount, taxable,
                 cgst, sgst, igst, BigDecimal.ZERO, roundOff, net, printTemplate, in.compositionScheme(),
                 in.compositionScheme(), tcsPct, tcsAmount, tdsPct, tdsAmount,
-                party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id()).orElse(null),
+                party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id(), saleType.equals("WHOLESALE") ? "DRUG_WHOLESALE" : "DRUG_RETAIL").orElse(null),
                 pharmacist.id(), pharmacist.name(), pharmacist.regNo(), pharmacist.councilState());
         store.insert(tenantId, h, rows, idempotencyKey, userId, clock.instant());
+        List<Integer> replacementLines = new java.util.ArrayList<>();
+        for (int i = 0; i < in.lines().size(); i++) {
+            if (in.lines().get(i).replacement()) {
+                replacementLines.add(i + 1);
+            }
+        }
+        store.saveExtras(tenantId, id, chargeRows, chargesTotal, chargesGstTotal, replacementLines);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_INVOICE, id,
                 "Created draft sales invoice " + docNo));
         return new CreateResult(id, 0, false);
+    }
+
+    /**
+     * PTY-04: when the tenant turns on {@code sales.block_expired_retailer_licence} (off by default, confidence C in RESEARCHED_ANSWERS.md), a sale to a retailer needs a drug
+     * licence that has not ended; a retailer with none on file is refused too. Customers (walk-in patients) are not checked.
+     */
+    private void requireValidRetailerLicence(UUID tenantId, UUID partyId, String field) {
+        if (!settings.flag("sales.block_expired_retailer_licence")) {
+            return;
+        }
+        var state = store.retailerLicence(tenantId, partyId).orElse(null);
+        if (state == null || !state.retailer()) {
+            return;
+        }
+        LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
+        if (state.validTo() == null) {
+            throw new MenoException(HttpStatus.CONFLICT, "SALES_RETAILER_LICENCE_MISSING", "This retailer has no drug licence on file. Add it on the retailer's page before selling.").setProperty("field", field);
+        }
+        if (state.validTo().isBefore(today)) {
+            throw new MenoException(HttpStatus.CONFLICT, "SALES_RETAILER_LICENCE_EXPIRED", "This retailer's drug licence ended on " + state.validTo() + ". Renew it on the retailer's page before selling.").setProperty("field", field);
+        }
     }
 
     /** Posts a draft and consumes exactly the invoice quantity from each batch. */
@@ -348,6 +452,20 @@ public class SalesInvoiceService {
         UUID userId = TenantContext.userId().orElse(null);
         var header = store.draftHeader(tenantId, id).orElseThrow(
                 () -> bad("SALES_INVOICE_STATUS_CONFLICT", "Only a draft invoice can be posted.", null));
+        // PTY-04: the retailer's drug licence may have run out since the draft was made.
+        if (header.partyId() != null) {
+            requireValidRetailerLicence(tenantId, header.partyId(), null);
+        }
+        // PTY-07 / PTY-34: an invoice left on the customer's account passes the credit rules before anything is written.
+        if (tenders.onAccount(tenantId, header.partyId(), header.paymentMode())) {
+            CreditGate.Decision decision = credit.enforce(tenantId, header.partyId(),
+                    dues.of(tenantId, header.partyId()).outstanding(), BigDecimal.ZERO, header.net(), id);
+            if (!decision.allowed()) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CREDIT_LIMIT_EXCEEDED",
+                        decision.refusal(header.customerName()) + " Ask a manager for an override.")
+                        .setProperty("field", "paymentMode");
+            }
+        }
         if (!store.post(tenantId, id, version, clock.instant(), userId)) {
             throw bad("COMMON_VERSION_CONFLICT", "This invoice changed. Reload it and try again.", null);
         }
@@ -357,6 +475,7 @@ public class SalesInvoiceService {
             issueLines.add(new StockIssues.IssueLine(line.id(), line.batchId(), line.qty()));
         }
         stockIssues.issue(tenantId, header.branchId(), id, issueLines, userId);
+        events.publishEvent(new SalePosted(tenantId, id));
         audit.record(AuditEvent.of(AuditAction.POST, AuditEntity.SALES_INVOICE, id,
                 "Posted sales invoice " + header.docNo()));
         return get(id);
@@ -443,6 +562,11 @@ public class SalesInvoiceService {
     @Transactional(readOnly = true)
     public InvoiceDetail get(UUID id) {
         permissions.require(VIEW);
+        return load(id);
+    }
+
+    /** The invoice as the details page shows it, without a permission check: the caller (details, print) checks its own. */
+    InvoiceDetail load(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
         SalesInvoiceStore.Header h = store.find(tenantId, id).orElseThrow(() -> new MenoException(
                 HttpStatus.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist."));
@@ -461,7 +585,16 @@ public class SalesInvoiceService {
                 h.pharmacistRegNo(), h.pharmacistCouncilState(), lines,
                 totals, h.postedAt(), h.cancelledAt(), h.cancelReason(), h.createdByName(), h.version(),
                 Arrays.stream(DetailActionKey.values()).map(k -> new DetailAction(k,
-                        k == DetailActionKey.REPRINT && h.status().equals("POSTED"), k.reason)).toList());
+                        k == DetailActionKey.REPRINT && h.status().equals("POSTED"), k.reason)).toList(),
+                counter(tenantId, id));
+    }
+
+    private DetailCounter counter(UUID tenantId, UUID id) {
+        List<DetailService> services = store.serviceLines(tenantId, id).stream().map(s -> new DetailService(s.lineNo(), s.name(),
+                s.sacCode(), money(s.qty()), money(s.rate()), money(s.gstRate()), money(s.taxable()), money(s.cgst()), money(s.sgst()),
+                money(s.igst()), money(s.lineTotal()))).toList();
+        return store.counter(tenantId, id).map(c -> new DetailCounter(c.mobile(), c.age(), c.gender(), c.address(), c.doctorName(),
+                c.placeOfSupply(), services, money(c.servicesTotal()))).orElse(null);
     }
 
     private static DetailLine detailLine(SalesInvoiceStore.Line l) {

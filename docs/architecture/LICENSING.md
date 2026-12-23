@@ -152,3 +152,6 @@ Super-admin actions require 2FA (PLT-09) and are checked by **permission** (`pla
 | License detail (history, activations, actions) | `/platform/licenses/[id]` | SA | LIC-08 |
 | Enter license key | `/onboarding/license` | OW | LIC-03 |
 | License & plan (usage bars, expiry, renew) | `/admin/license` | OW | LIC-09 |
+
+## 11. Key rotation
+Add the new public key under its `kid` in `apps/web/src/lib/licensePublicKeys.json`, release web and desktop, then set `MENO_LICENSE_SIGNING_KEY` and `MENO_LICENSE_SIGNING_KID` on the server. Remove the old public key after one certificate lifetime (7 days). Make a key pair with `openssl genpkey -algorithm ed25519`; the server takes the PKCS8 DER as base64, the apps the SPKI DER as base64.

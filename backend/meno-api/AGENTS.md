@@ -34,6 +34,8 @@ src/main/resources/
 src/test/java/com/setupsworks/meno/
   architecture/   ModulithTest, ArchUnit rules
   support/        Testcontainers base, CrossTenantAccessTest, fixtures, fixed Clock
+                  (each distinct test context owns a PostgreSQL container; src/test/resources/spring.properties
+                  caps the idle ones, so do not raise it: the CI runner ran out of memory at Spring's default of 32)
   modules/<m>/    Unit + integration tests per module
   scenarios/      Cross-module business scenarios (Ashok + Kamesh)
 ```
@@ -75,3 +77,6 @@ package com.setupsworks.meno.modules.inventory;
 ## Commands (from P1)
 
 `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` · `./mvnw test` · `./mvnw verify` (incl. integration + Modulith + coverage) · `./mvnw -Pexport-openapi` (writes `contracts/openapi/meno-api.yaml`; `verify` does too, via `OpenApiExportTest`) · Swagger UI `http://localhost:8080/swagger-ui.html` with the `local` profile (`MENO_API_DOCS_ENABLED`, off in production)
+
+## Flyway order
+`spring.flyway.out-of-order` is on: a migration merged late may be numbered below one a database already has, and it is then applied on the next start. So a new migration must never depend on a later-numbered one, and two migrations must never change the same object without the later number building on the earlier.

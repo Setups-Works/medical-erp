@@ -7,6 +7,7 @@ import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.party.domain.PartyInput;
 import com.setupsworks.meno.modules.party.service.PartyAddService;
 import com.setupsworks.meno.modules.party.service.PartyAddService.Created;
+import com.setupsworks.meno.modules.party.service.CustomerContactService;
 import com.setupsworks.meno.modules.party.service.CustomerDetailService;
 import com.setupsworks.meno.modules.party.service.CustomerDetailService.CustomerDetail;
 import com.setupsworks.meno.modules.party.service.CustomerListService;
@@ -20,6 +21,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
@@ -28,7 +31,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -48,13 +53,24 @@ class CustomerController {
     private final CustomerDetailService details;
     private final PartyAddService adder;
     private final CustomerSaleCheckService saleCheck;
+    private final CustomerContactService contacts;
+
+    @io.swagger.v3.oas.annotations.media.Schema(name = "CustomerContactRequest")
+    record ContactRequest(
+            @NotBlank(message = "Name is required.") @Size(max = 200, message = "Name can be up to 200 characters.")
+            @Pattern(regexp = PartyInput.NAME_PATTERN, message = PartyInput.NAME_MESSAGE) String name,
+            @NotBlank(message = PartyInput.MOBILE_MESSAGE)
+            @Pattern(regexp = PartyInput.MOBILE_PATTERN, message = PartyInput.MOBILE_MESSAGE) String mobile,
+            @Valid PartyInput.Address address) {
+    }
 
     CustomerController(CustomerListService service, CustomerDetailService details, PartyAddService adder,
-            CustomerSaleCheckService saleCheck) {
+            CustomerSaleCheckService saleCheck, CustomerContactService contacts) {
         this.service = service;
         this.details = details;
         this.adder = adder;
         this.saleCheck = saleCheck;
+        this.contacts = contacts;
     }
 
     @Operation(summary = "Customers and retailers by name (page envelope)",
@@ -115,5 +131,18 @@ class CustomerController {
         Created created = adder.addCustomer(body);
         return ResponseEntity.created(URI.create("/api/v1/customers/" + created.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(created.version())).body(created);
+    }
+
+    @Operation(summary = "Correct a customer's name, mobile and billing address",
+            description = "If-Match: the customer's version. Leave address out to keep it. Bills already made don't change.")
+    @ApiResponse(responseCode = "200", description = "The changed customer")
+    @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PARTY_CUSTOMER_NAME_TAKEN, PARTY_MERGED")
+    @PutMapping(path = "/{id}/contact", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<CustomerDetail> changeCustomerContact(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody ContactRequest r) {
+        CustomerDetail d = contacts.change(id, r.name(), r.mobile(), r.address(), Versions.fromIfMatch(ifMatch));
+        return ResponseEntity.ok().eTag("\"" + d.version() + "\"").body(d);
     }
 }

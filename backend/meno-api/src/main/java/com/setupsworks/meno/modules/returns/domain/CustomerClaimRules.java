@@ -59,4 +59,57 @@ public final class CustomerClaimRules {
     public static String lineKey(Object itemId, String batchNo) {
         return itemId + "|" + (batchNo == null ? "" : batchNo.strip().toLowerCase(Locale.ROOT));
     }
+
+    public static final String EXPIRY_RETURN = "EXPIRY_RETURN";
+    public static final String BREAKAGE_RETURN = "BREAKAGE_RETURN";
+
+    /** The tenant's return policy (settings {@code returns.retailer_*}); off until the tenant turns it on. */
+    public record Policy(boolean expiryEnabled, int expiryDaysBefore, int expiryDaysAfter, boolean breakageEnabled,
+            int breakageDays) {
+    }
+
+    /** An expiry return needs the batch's expiry date, and the date must be inside the tenant's window. */
+    public static void checkExpiryReturn(Policy policy, LocalDate expiry, LocalDate claimDate, String field) {
+        if (!policy.expiryEnabled()) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF",
+                    "Expiry returns from retailers are not switched on. Ask the owner to turn them on in Settings.")
+                    .setProperty("field", "claimType");
+        }
+        if (expiry == null) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "RETURNS_CUSTOMER_CLAIM_EXPIRY_REQUIRED",
+                    "Enter the expiry date of the batch.").setProperty("field", field);
+        }
+        if (expiry.isAfter(claimDate.plusDays(policy.expiryDaysBefore()))) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_EARLY",
+                    "We take back stock that expires within " + policy.expiryDaysBefore()
+                            + " days. This batch expires later than that.").setProperty("field", field);
+        }
+        if (expiry.isBefore(claimDate.minusDays(policy.expiryDaysAfter()))) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE",
+                    "We take back stock that expired up to " + policy.expiryDaysAfter()
+                            + " days ago. This batch expired earlier than that.").setProperty("field", field);
+        }
+    }
+
+    /** A breakage return needs the retailer's bill date, and the claim must be within the tenant's window of it. */
+    public static void checkBreakageReturn(Policy policy, LocalDate invoiceDate, LocalDate claimDate) {
+        if (!policy.breakageEnabled()) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF",
+                    "Breakage returns from retailers are not switched on. Ask the owner to turn them on in Settings.")
+                    .setProperty("field", "claimType");
+        }
+        if (invoiceDate == null) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_REQUIRED",
+                    "Enter the date of the retailer's bill.").setProperty("field", "invoiceDate");
+        }
+        if (invoiceDate.isAfter(claimDate)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_INVALID",
+                    "The bill date can't be after today.").setProperty("field", "invoiceDate");
+        }
+        if (invoiceDate.plusDays(policy.breakageDays()).isBefore(claimDate)) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE",
+                    "Breakage must be reported within " + policy.breakageDays() + " days of the bill.")
+                    .setProperty("field", "invoiceDate");
+        }
+    }
 }

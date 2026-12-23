@@ -50,8 +50,8 @@ import org.springframework.transaction.annotation.Transactional;
  * the ledger balance as of today, never below 0 (a customer we owe shows 0); available credit = limit - outstanding
  * (negative when over); overdue and the oldest-invoice age only count open invoices, and overdue only where the
  * customer has credit days; held and ordered (unposted) bills are not counted, because held bills work out no price or
- * tax and there are no orders yet; merged and inactive customers are not listed; receipts are not recorded yet, so
- * outstanding is before receipts.
+ * tax and there are no orders yet; merged and inactive customers are not listed; receipts are taken off
+ * (CustomerReceiptDocs).
  */
 @Service
 public class CreditListService {
@@ -63,6 +63,7 @@ public class CreditListService {
     private final SalesLedgerSource invoices;
     private final CreditNoteLedgerSource creditNotes;
     private final PartyAdjustmentDocs adjustments;
+    private final CustomerReceiptDocs receipts;
     private final PermissionChecker permissions;
     private final SupplierLedgerProperties ledger;
     private final CreditListProperties properties;
@@ -70,7 +71,8 @@ public class CreditListService {
 
     CreditListService(CreditCustomers customers, SalesLedgerSource invoices, CreditNoteLedgerSource creditNotes,
             PermissionChecker permissions, SupplierLedgerProperties ledger, CreditListProperties properties,
-            Clock clock, PartyAdjustmentDocs adjustments) {
+            Clock clock, PartyAdjustmentDocs adjustments, CustomerReceiptDocs receipts) {
+        this.receipts = receipts;
         this.adjustments = adjustments;
         this.customers = customers;
         this.invoices = invoices;
@@ -99,7 +101,8 @@ public class CreditListService {
     public record CreditRow(UUID id, String code, String name, String type, String creditLimit, Integer creditDays,
             String outstanding, String availableCredit, String utilisationPct, Long oldestInvoiceAgeDays,
             String overdueAmount, String status, long version, ListOverride override, String ownCreditLimit,
-            Integer ownCreditDays, String creditLimitSource, String creditDaysSource, String groupName) {
+            Integer ownCreditDays, String creditLimitSource, String creditDaysSource, String groupName, int openBills,
+            Integer maxOpenBills, Integer maxBillAgeDays, Integer averagePaymentDays) {
     }
 
     @Schema(name = "CreditListSummary")
@@ -115,8 +118,45 @@ public class CreditListService {
             int page, int size, long totalItems, int totalPages) {
     }
 
-    private record Figures(CreditCustomers.Customer customer, BigDecimal outstanding, BigDecimal overdue,
-            Long oldestAge, Status status, BigDecimal sortKey) {
+    /** {@code buckets} are the open invoices by age as on the customer outstanding page (empty when nothing is open). */
+    record Figures(CreditCustomers.Customer customer, BigDecimal outstanding, BigDecimal overdue,
+            Long oldestAge, Status status, BigDecimal sortKey, List<SupplierLedgerMaths.Bucket> buckets, int openBills,
+            Integer averagePaymentDays) {
+    }
+
+    /**
+     * Every listed customer's figures as of today, set-based (one query each for customers, invoices, credit notes,
+     * adjustments and receipts). No permission check: the Wholesale dashboard checks its own. The same numbers the
+     * credit list rows show.
+     */
+    List<Figures> allFigures(UUID tenantId) {
+        LocalDate asOf = SupplierBooks.resolveAsOf(null, clock);
+        List<CreditCustomers.Customer> found = customers.search(tenantId, null);
+        List<UUID> ids = found.stream().map(CreditCustomers.Customer::id).toList();
+        Map<UUID, List<LedgerInvoice>> bills = invoices.postedInvoicesOf(tenantId, ids);
+        Map<UUID, List<LedgerCreditNote>> notes = creditNotes.postedCreditNotesOf(tenantId, ids);
+        Map<UUID, List<Doc>> extra = adjustments.forCustomers(tenantId, ids);
+        Map<UUID, CustomerReceiptDocs.Receipts> paid = receipts.forCustomers(tenantId, ids);
+        List<Figures> all = new ArrayList<>(found.size());
+        for (CreditCustomers.Customer c : found) {
+            all.add(figures(c, bills.getOrDefault(c.id(), List.of()), notes.getOrDefault(c.id(), List.of()),
+                    extra.getOrDefault(c.id(), List.of()),
+                    paid.getOrDefault(c.id(), CustomerReceiptDocs.Receipts.none()), asOf));
+        }
+        return all;
+    }
+
+    /** One customer's figures for the credit rules. No permission check: the caller checks its own. */
+    java.util.Optional<Figures> figuresOf(UUID tenantId, UUID customerId) {
+        return customers.find(tenantId, customerId).map(c -> {
+            List<UUID> ids = List.of(c.id());
+            return figures(c, invoices.postedInvoicesOf(tenantId, ids).getOrDefault(c.id(), List.of()),
+                    creditNotes.postedCreditNotesOf(tenantId, ids).getOrDefault(c.id(), List.of()),
+                    adjustments.forCustomers(tenantId, ids).getOrDefault(c.id(), List.of()),
+                    receipts.forCustomers(tenantId, ids)
+                            .getOrDefault(c.id(), CustomerReceiptDocs.Receipts.none()),
+                    SupplierBooks.resolveAsOf(null, clock));
+        });
     }
 
     @Transactional(readOnly = true)
@@ -137,11 +177,13 @@ public class CreditListService {
         Map<UUID, List<LedgerCreditNote>> notes = creditNotes.postedCreditNotesOf(tenantId, ids);
         // Contra vouchers (credits) and interest notes (debits) count like credit notes and invoices.
         Map<UUID, List<Doc>> extra = adjustments.forCustomers(tenantId, ids);
+        Map<UUID, CustomerReceiptDocs.Receipts> paid = receipts.forCustomers(tenantId, ids);
 
         List<Figures> all = new ArrayList<>(found.size());
         for (CreditCustomers.Customer c : found) {
             all.add(figures(c, bills.getOrDefault(c.id(), List.of()), notes.getOrDefault(c.id(), List.of()),
-                    extra.getOrDefault(c.id(), List.of()), asOf));
+                    extra.getOrDefault(c.id(), List.of()),
+                    paid.getOrDefault(c.id(), CustomerReceiptDocs.Receipts.none()), asOf));
         }
         Map<Status, Long> counts = new EnumMap<>(Status.class);
         all.forEach(f -> counts.merge(f.status(), 1L, Long::sum));
@@ -167,13 +209,14 @@ public class CreditListService {
     }
 
     private Figures figures(CreditCustomers.Customer c, List<LedgerInvoice> bills, List<LedgerCreditNote> credits,
-            List<Doc> adjusted, LocalDate asOf) {
+            List<Doc> adjusted, CustomerReceiptDocs.Receipts received, LocalDate asOf) {
         List<Doc> docs = new ArrayList<>(bills.size() + credits.size());
         bills.forEach(i -> docs.add(new Doc(DocType.SALES_INVOICE, i.id(), i.docNo(), i.docDate(), i.branchId(),
                 i.branchName(), i.amount())));
         credits.forEach(n -> docs.add(new Doc(DocType.CREDIT_NOTE, n.id(), n.docNo(), n.docDate(), n.branchId(),
                 n.branchName(), n.amount())));
         docs.addAll(adjusted);
+        docs.addAll(received.docs());
         docs.sort(CustomerLedgerMaths.ORDER);
         List<Doc> aged = docs.stream().filter(d -> !d.date().isAfter(asOf)).toList();
         BigDecimal opening = CustomerLedgerMaths.signedOpening(c.openingBalance(), c.openingSide());
@@ -182,22 +225,55 @@ public class CreditListService {
 
         BigDecimal overdue = SupplierLedgerMaths.money(BigDecimal.ZERO);
         Long oldestAge = null;
+        int openBills = 0;
+        java.util.Set<UUID> billIds = bills.stream().map(LedgerInvoice::id).collect(java.util.stream.Collectors.toSet());
+        List<SupplierLedgerMaths.Bucket> buckets = List.of();
         if (!aged.isEmpty() || opening.signum() != 0) {
-            var settlement = CustomerLedgerMaths.settle(opening, aged, c.creditDays());
+            java.util.function.Function<SupplierLedgerMaths.Doc, LocalDate> due =
+                    d -> CustomerLedgerMaths.due(d.date(), c.creditDays());
+            var settlement = CustomerLedgerMaths.settle(opening, aged, due, received.facts());
             LocalDate oldest = null;
             for (OpenItem i : settlement.items()) {
+                if (i.doc() != null && i.open().signum() > 0 && billIds.contains(i.doc().id())) {
+                    openBills++;
+                }
                 if (i.doc() != null && i.open().signum() > 0 && (oldest == null || i.doc().date().isBefore(oldest))) {
                     oldest = i.doc().date();
                 }
             }
             oldestAge = oldest == null ? null : ChronoUnit.DAYS.between(oldest, asOf);
+            var ageing = CustomerLedgerMaths.ageing(opening, aged, due, asOf, ledger.ageingBucketsDays(),
+                    received.facts());
+            buckets = ageing.buckets();
             if (c.creditDays() != null) {
-                var ageing = CustomerLedgerMaths.ageing(opening, aged, c.creditDays(), asOf, ledger.ageingBucketsDays());
                 overdue = ageing.total().subtract(ageing.buckets().get(0).amount());
             }
         }
         Status status = CreditRules.status(c.creditLimit(), outstanding, overdue, properties.nearLimitPct());
-        return new Figures(c, outstanding, overdue, oldestAge, status, CreditRules.sortKey(c.creditLimit(), outstanding));
+        return new Figures(c, outstanding, overdue, oldestAge, status, CreditRules.sortKey(c.creditLimit(), outstanding), buckets,
+                openBills, averagePaymentDays(bills, received));
+    }
+
+    /** Days from bill to receipt, weighted by amount. Money paid as the bill was made is not credit, so left out. */
+    private static Integer averagePaymentDays(List<LedgerInvoice> bills, CustomerReceiptDocs.Receipts received) {
+        Map<UUID, LedgerInvoice> byId = bills.stream()
+                .collect(java.util.stream.Collectors.toMap(LedgerInvoice::id, i -> i));
+        Map<UUID, Doc> docs = received.docs().stream().collect(java.util.stream.Collectors.toMap(Doc::id, d -> d));
+        BigDecimal weighted = BigDecimal.ZERO;
+        BigDecimal total = BigDecimal.ZERO;
+        for (var fact : received.facts()) {
+            Doc receipt = docs.get(fact.id());
+            for (var allocation : fact.allocations().entrySet()) {
+                LedgerInvoice bill = byId.get(allocation.getKey());
+                if (bill == null || receipt == null || bill.docNo().equals(receipt.docNo())) {
+                    continue;
+                }
+                long days = Math.max(0, ChronoUnit.DAYS.between(bill.docDate(), receipt.date()));
+                weighted = weighted.add(allocation.getValue().multiply(BigDecimal.valueOf(days)));
+                total = total.add(allocation.getValue());
+            }
+        }
+        return total.signum() == 0 ? null : weighted.divide(total, 0, java.math.RoundingMode.HALF_UP).intValue();
     }
 
     private static CreditRow row(Figures f, LiveOverride o) {
@@ -211,7 +287,8 @@ public class CreditListService {
                 c.version(), o == null ? null : new ListOverride(o.id(), SupplierLedgerMaths.money(o.amount()).toPlainString(),
                         o.validUntil(), o.reason()),
                 c.ownCreditLimit() == null ? null : SupplierLedgerMaths.money(c.ownCreditLimit()).toPlainString(),
-                c.ownCreditDays(), c.limitSource().name(), c.daysSource().name(), c.groupName());
+                c.ownCreditDays(), c.limitSource().name(), c.daysSource().name(), c.groupName(), f.openBills(),
+                c.maxOpenBills(), c.maxBillAgeDays(), f.averagePaymentDays());
     }
 
     private static Status status(String text) {
@@ -228,9 +305,9 @@ public class CreditListService {
 
     private static List<String> notes() {
         return List.of(
-                "Receipts from customers are not recorded yet, so the outstanding is before receipts.",
-                "Held bills and orders are not counted: a held bill has no price or tax yet and orders do not exist yet.",
-                "Billing does not post invoices yet, so no bill is blocked today. When it does, posting asks the credit gate: the limit above and a manager's override if one is in force.",
-                "The limit and credit days are the customer's own, else their customer group's. Limits by number of open bills and by bill age, interest on overdue and reminders are not built.");
+                "Receipts and money paid when the bill was made are taken off.",
+                "Held bills and orders are not counted here; confirming a sales order checks its own value.",
+                "A credit bill is checked when it is posted; a manager's override lets one bill through.",
+                "The limit and credit days are the customer's own, else their customer group's.");
     }
 }

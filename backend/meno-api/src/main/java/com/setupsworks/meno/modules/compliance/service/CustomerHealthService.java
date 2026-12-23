@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
@@ -102,6 +103,13 @@ public class CustomerHealthService {
         }
     }
 
+    /** The wording shown before asking for consent: the newest one. Not about any customer, so no permission is needed. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> currentConsentText() {
+        var texts = store.consentTexts();
+        return texts.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of((String) texts.getLast().get("label"));
+    }
+
     @Transactional(readOnly = true)
     public HealthStatus status(UUID customerId) {
         permissions.require(READ);
@@ -132,6 +140,24 @@ public class CustomerHealthService {
             return new Health(p.gender(), p.birthYear(), p.birthDate(), p.allergies(), p.chronicConditions(),
                     p.regularDoctor(), p.abhaNumber(), row.consentAt(), row.consentVersion(), row.version());
         }).orElseGet(() -> new Health(null, null, null, null, null, null, null, null, null, null));
+    }
+
+    /**
+     * The allergy note for the safety check of a bill (CMP-13). No permission: the person billing never sees the note, only
+     * that a medicine may match it. The read is logged like any other.
+     */
+    @Transactional
+    public Optional<String> allergiesForDispensing(UUID customerId) {
+        UUID tenantId = TenantContext.requireTenantId();
+        if (!customers.isRetail(tenantId, customerId)) {
+            return Optional.empty();
+        }
+        Optional<String> note = store.find(tenantId, customerId).map(row -> open(tenantId, row).allergies());
+        if (note.isPresent()) {
+            store.recordAccess(tenantId, customerId, TenantContext.userId().orElseThrow(),
+                    PrescriptionAccessPurpose.DISPENSING.name(), clock.instant());
+        }
+        return note;
     }
 
     /**

@@ -75,7 +75,7 @@ class HeldBillServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new HeldBillService(store, catalog, batches, customers, branches, access, people, permissions, audit,
+        service = new HeldBillService(mock(com.setupsworks.meno.modules.inventory.api.StockReservations.class), store, catalog, batches, customers, branches, access, people, permissions, audit,
                 new HeldBillProperties(2, 3), clock);
         when(catalog.findItem(itemA)).thenReturn(Optional.of(new ItemRef(itemA, "Amoxicillin", true, false)));
         when(catalog.findItem(itemB)).thenReturn(Optional.of(new ItemRef(itemB, "Cetirizine", true, false)));

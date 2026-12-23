@@ -20,6 +20,9 @@ const API_FIELDS = {
   SALES_MASTER_EMAIL_INVALID: "email",
   SALES_MASTER_COMMISSION_INVALID: "commissionPercent",
   SALES_MASTER_GSTIN_INVALID: "gstin",
+  SALES_MASTER_PAN_INVALID: "pan",
+  SALES_AGENT_CODE_TAKEN: "code",
+  SALES_AGENT_NAME_TAKEN: "name",
   SALES_MASTER_BODY_REQUIRED: "body",
   SALES_MASTER_BODY_INVALID: "body",
   SALES_SALESMAN_CODE_TAKEN: "code",
@@ -100,6 +103,11 @@ export function DocumentMasterForm({ kind, master, onDone }: { kind: DocumentMas
         {carries.includes("gstin") && (
           <Field label="GSTIN" error={errors.gstin?.message} hint="Optional. For example 33AAJCN0778N1ZZ.">
             <Input autoComplete="off" maxLength={15} className="font-mono uppercase" data-testid="master-gstin" {...form.register("gstin")} />
+          </Field>
+        )}
+        {carries.includes("pan") && (
+          <Field label="PAN" error={errors.pan?.message} hint="Optional. Needed if tax is deducted from their commission.">
+            <Input autoComplete="off" maxLength={10} className="font-mono uppercase" data-testid="master-pan" {...form.register("pan")} />
           </Field>
         )}
       </div>

@@ -105,8 +105,8 @@ class NumberSeriesIntegrationTest {
                 .andExpect(jsonPath("$.financialYears[0].label").value("2026-27"))
                 .andExpect(jsonPath("$.financialYears[1].label").value("2025-26"))
                 .andExpect(jsonPath("$.documentTypes[?(@.code == 'INV')].label").value("Sales invoice"))
-                // Platform document types plus PO, GRN, ADJ, PAY and later transaction types.
-                .andExpect(jsonPath("$.documentTypes.length()").value(14))
+                // Platform document types plus PO, GRN, ADJ, PAY and later transaction types (RCT: customer receipts, DC: delivery challans).
+                .andExpect(jsonPath("$.documentTypes.length()").value(33))
                 .andExpect(jsonPath("$.maxLength").value(16));
 
         // Create: prefix trimmed and upper-cased, padding kept, start defaults to 1, preview as it will print.

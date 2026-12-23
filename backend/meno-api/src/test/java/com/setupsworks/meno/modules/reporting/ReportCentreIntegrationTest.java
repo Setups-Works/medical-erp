@@ -53,7 +53,7 @@ class ReportCentreIntegrationTest {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "rcowner", "items-terms");
         String auth = owner.bearer();
         mvc.perform(get(URL).header("Authorization", auth)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.reports.length()").value(5))
+                .andExpect(jsonPath("$.reports.length()").value(6))
                 .andExpect(jsonPath("$.reports[0].code").value("PURCHASE_HISTORY"))
                 .andExpect(jsonPath("$.reports[0].route").value("/reports/purchase"))
                 .andExpect(jsonPath("$.reports[0].supportsDateRange").value(true))

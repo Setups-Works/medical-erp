@@ -136,6 +136,36 @@ public class SalesInvoiceStore {
                 """ + FROM + " and i.id = :id", p, SalesInvoiceStore::header).stream().findFirst();
     }
 
+    /** What only a counter bill carries: the patient or walk-in, the doctor, the place of supply (POS-05, POS-30, GST-01). */
+    public record Counter(String mobile, Integer age, String gender, String address, String doctorName, String placeOfSupply,
+            BigDecimal servicesTotal) {
+    }
+
+    public record ServiceLine(int lineNo, String name, String sacCode, BigDecimal qty, BigDecimal rate, BigDecimal gstRate,
+            BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal lineTotal) {
+    }
+
+    public Optional<Counter> counter(UUID tenantId, UUID invoiceId) {
+        return jdbc.query("""
+                select i.walkin_mobile, i.walkin_age, i.walkin_address, i.doctor_name, i.services_total,
+                       (select o.label from lookup_option o where o.list_code = 'gender' and o.code = i.walkin_gender) as gender,
+                       (select s.name from state s where s.code = i.place_of_supply) as place
+                  from sales_invoice i where i.tenant_id = :tenantId and i.id = :id""", tenant(tenantId).addValue("id", invoiceId),
+                (rs, n) -> new Counter(rs.getString("walkin_mobile"), (Integer) rs.getObject("walkin_age", Integer.class),
+                        rs.getString("gender"), rs.getString("walkin_address"), rs.getString("doctor_name"), rs.getString("place"),
+                        rs.getBigDecimal("services_total"))).stream().findFirst();
+    }
+
+    public List<ServiceLine> serviceLines(UUID tenantId, UUID invoiceId) {
+        return jdbc.query("""
+                select line_no, name, sac_code, qty, rate, gst_rate, taxable, cgst, sgst, igst, line_total
+                  from sales_service_line where tenant_id = :tenantId and invoice_id = :id order by line_no""",
+                tenant(tenantId).addValue("id", invoiceId),
+                (rs, n) -> new ServiceLine(rs.getInt("line_no"), rs.getString("name"), rs.getString("sac_code"), rs.getBigDecimal("qty"),
+                        rs.getBigDecimal("rate"), rs.getBigDecimal("gst_rate"), rs.getBigDecimal("taxable"), rs.getBigDecimal("cgst"),
+                        rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"), rs.getBigDecimal("line_total")));
+    }
+
     /** The lines of an invoice in the order they were entered. */
     public List<Line> lines(UUID tenantId, UUID invoiceId) {
         return jdbc.query("""
@@ -167,7 +197,7 @@ public class SalesInvoiceStore {
                        p.discount_pct, p.cash_discount_pct, p.special_discount_pct
                   from party p
                  where p.tenant_id = :tenantId and p.id = :id
-                   and p.party_type in ('CUSTOMER', 'RETAILER') and p.active
+                   and p.party_type in ('CUSTOMER', 'RETAILER') and p.is_active
                  limit 1""",
                 tenant(tenantId).addValue("id", partyId),
                 (rs, n) -> new PartyFacts(rs.getObject("id", UUID.class), rs.getString("name"),
@@ -178,15 +208,15 @@ public class SalesInvoiceStore {
 
     public Optional<ItemFacts> item(UUID tenantId, UUID itemId) {
         return jdbc.query("""
-                select i.id, i.name, i.units_per_pack,
-                       coalesce((select hr.gst_rate from hsn_tax h
+                select i.id, i.name, i.pack_quantity as units_per_pack,
+                       coalesce((select hr.rate from hsn_tax h
                                   join tax_rate hr on hr.id = h.tax_rate_id and hr.tenant_id = h.tenant_id
                                  where h.tenant_id = :tenantId and h.hsn = i.hsn_code
                                    and h.valid_from <= current_date
                                    and (h.valid_to is null or h.valid_to >= current_date)
                                  order by h.valid_from desc limit 1), 0) as gst_rate
                   from item i
-                 where i.tenant_id = :tenantId and i.id = :id and i.active
+                 where i.tenant_id = :tenantId and i.id = :id and i.is_active
                  limit 1""",
                 tenant(tenantId).addValue("id", itemId),
                 (rs, n) -> new ItemFacts(rs.getObject("id", UUID.class), rs.getString("name"),
@@ -268,14 +298,48 @@ public class SalesInvoiceStore {
                 (rs, n) -> rs.getString("state_code")).stream().findFirst();
     }
 
-    public Optional<String> branchDl(UUID tenantId, UUID branchId) {
+    /**
+     * The seller's drug licence number printed on the bill (Rule 65(3), CMP-05): the branch's own drug licence, else the company's, preferring the kind that matches the sale
+     * ({@code preferredKind}: the retail or the wholesale licence), then the one valid longest. The kinds are the tenancy module's {@code DRUG_*} licences.
+     */
+    public Optional<String> branchDl(UUID tenantId, UUID branchId, String preferredKind) {
         return jdbc.query("""
                 select l.number from licence l
-                 where l.tenant_id = :tenantId and l.branch_id = :id
-                   and l.kind = 'DRUG'
-                 order by l.valid_to desc limit 1""",
-                tenant(tenantId).addValue("id", branchId),
+                  join branch b on b.id = :id and b.tenant_id = l.tenant_id
+                 where l.tenant_id = :tenantId and l.kind like 'DRUG\\_%'
+                   and (l.branch_id = :id or (l.branch_id is null and l.company_id = b.company_id))
+                 order by (l.kind = :kind) desc, (l.branch_id is not null) desc, l.valid_to desc nulls last limit 1""",
+                tenant(tenantId).addValue("id", branchId).addValue("kind", preferredKind),
                 (rs, n) -> rs.getString("number")).stream().findFirst();
+    }
+
+    /** A retailer's (wholesale customer's) drug licence state: whether the party is a retailer and the latest end date of its drug licences (null when it has none). */
+    public record RetailerLicence(boolean retailer, java.time.LocalDate validTo) {}
+
+    public Optional<RetailerLicence> retailerLicence(UUID tenantId, UUID partyId) {
+        return jdbc.query("""
+                select p.party_type = 'RETAILER' as retailer,
+                       (select max(pl.valid_to) from party_licence pl where pl.tenant_id = p.tenant_id and pl.party_id = p.id and pl.kind = 'DRUG') as valid_to
+                  from party p where p.tenant_id = :tenantId and p.id = :id""",
+                tenant(tenantId).addValue("id", partyId),
+                (rs, n) -> new RetailerLicence(rs.getBoolean("retailer"), rs.getDate("valid_to") == null ? null : rs.getDate("valid_to").toLocalDate())).stream().findFirst();
+    }
+
+    /** One additional charge as stored (DOC-06). */
+    public record ChargeRow(UUID id, String kind, BigDecimal amount, BigDecimal gstRate, BigDecimal gstAmount) {}
+
+    /** The parts of a fresh draft that are not in the header insert: its charges (rows and totals) and which lines are replacements. */
+    public void saveExtras(UUID tenantId, UUID invoiceId, List<ChargeRow> charges, BigDecimal chargesTotal, BigDecimal chargesGstTotal, List<Integer> replacementLineNos) {
+        for (ChargeRow c : charges) {
+            jdbc.update("insert into sales_invoice_charge (id, tenant_id, invoice_id, kind, amount, gst_rate, gst_amount) values (:id, :tenantId, :i, :k, :a, :r, :g)",
+                    tenant(tenantId).addValue("id", c.id()).addValue("i", invoiceId).addValue("k", c.kind()).addValue("a", c.amount()).addValue("r", c.gstRate()).addValue("g", c.gstAmount()));
+        }
+        if (!charges.isEmpty()) {
+            jdbc.update("update sales_invoice set charges_total = :a, charges_gst_total = :g where tenant_id = :tenantId and id = :i", tenant(tenantId).addValue("i", invoiceId).addValue("a", chargesTotal).addValue("g", chargesGstTotal));
+        }
+        for (int no : replacementLineNos) {
+            jdbc.update("update sales_line set replacement = true where tenant_id = :tenantId and invoice_id = :i and line_no = :n", tenant(tenantId).addValue("i", invoiceId).addValue("n", no));
+        }
     }
 
     public void insert(UUID tenantId, CreateHeader h, List<CreateLine> lines,
@@ -420,7 +484,7 @@ public class SalesInvoiceStore {
         }
         if (f.pattern() != null) {
             c.add("(lower(i.doc_no) like :pattern escape '\\' or lower(coalesce(i.customer_name, p.name)) "
-                    + "like :pattern escape '\\' or lower(i.customer_gstin) like :pattern escape '\\')");
+                    + "like :pattern escape '\\' or lower(i.customer_gstin) like :pattern escape '\\' or i.walkin_mobile like :pattern)");
             p.addValue("pattern", f.pattern());
         }
         if (f.from() != null) {

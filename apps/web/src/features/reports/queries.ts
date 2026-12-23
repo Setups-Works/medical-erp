@@ -182,10 +182,29 @@ export function useDiscountUsers(filter: DiscountFilter, page: number, enabled: 
  * list endpoints themselves, which answer `Accept: text/csv` with every row of the filter instead of one page.
  */
 export type ReportExportPath =
+  | "/api/v1/reports/agent-commission/export"
   | "/api/v1/reports/purchase/export/invoices"
   | "/api/v1/reports/purchase/export/items"
   | "/api/v1/reports/purchase/export/suppliers"
   | "/api/v1/reports/sales/export/items"
+  | "/api/v1/reports/outstanding/groups/export"
+  | "/api/v1/reports/exceptions/export"
+  | "/api/v1/reports/groups/export"
+  | "/api/v1/reports/payment-behaviour/export"
+  | "/api/v1/reorder/suggestions/export"
+  | "/api/v1/reports/profit/export"
+  | "/api/v1/reports/profit/rates/export"
+  | "/api/v1/reports/sales/export/register"
+  | "/api/v1/reports/sales/export/bills"
+  | "/api/v1/reports/sales/export/shifts"
+  | "/api/v1/reports/sales/export/returns"
+  | "/api/v1/reports/branches/export"
+  | "/api/v1/finance/ledgers/customers/export"
+  | "/api/v1/reports/sales/customers/export"
+  | "/api/v1/reports/manufacturers/export"
+  | "/api/v1/reports/staff-performance/export"
+  | "/api/v1/reports/salesmen/export"
+  | "/api/v1/finance/ledgers/suppliers/export"
   | "/api/v1/reports/discounts/export/items"
   | "/api/v1/reports/discounts/export/users"
   | "/api/v1/reports/sales/export/batches"
@@ -195,7 +214,11 @@ export type ReportExportPath =
   | "/api/v1/stock/expiry"
   | "/api/v1/stock/expiry/suppliers"
   | "/api/v1/stock/low-stock"
-  | "/api/v1/stock/valuation";
+  | "/api/v1/stock/non-moving"
+  | "/api/v1/stock/fast-moving"
+  | "/api/v1/stock/aging"
+  | "/api/v1/stock/valuation"
+  | "/api/v1/stock-statements";
 
 export type ReportExportRequest = {
   path: ReportExportPath;

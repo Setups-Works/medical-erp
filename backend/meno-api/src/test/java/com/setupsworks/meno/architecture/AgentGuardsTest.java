@@ -44,6 +44,13 @@ class AgentGuardsTest {
     /** Services that write but have nothing a tenant would audit, with why. */
     private static final Map<String, String> NOT_AUDITED = Map.ofEntries(
             Map.entry("audit.service.AuditRecorderService", "it is the audit trail"),
+            Map.entry("sales.service.RetailerOrderingService", "every write goes through SalesOrderService, which records it"),
+            Map.entry("subscription.service.LicenseConsoleService", "MENO staff realm: every change goes to license_event (insert-only, with staff and reason) and platform_change"),
+            Map.entry("subscription.service.LicenseInvoiceService", "MENO staff realm: invoices are insert-only with created_by, and every write goes to platform_change"),
+            Map.entry("platform.service.BreakGlassReminderService", "scheduled system job in the MENO staff realm, no tenant to audit into: each reminder is itself a security alert row"),
+            Map.entry("subscription.service.TenantBillingService", "writes only from MENO staff (payment received), each recorded in platform_change; the tenant side only reads"),
+            Map.entry("platform.service.ReliabilityService", "MENO staff realm (ADR-0020), no tenant to audit into: every write goes to platform_change, the staff change log"),
+            Map.entry("inventory.service.StockReservationFacade", "called by the held bill and sales order services, which audit the document that reserves or releases; a claim moves no stock"),
             Map.entry("purchase.service.PurchaseAttachmentService", "only delegates to files Attachments, which audits every attach and removal"),
             Map.entry("compliance.service.ScheduleRegisterRecorderService", "only delegates to PrescriptionService.capture, which audits the prescription it creates"),
             Map.entry("identity.service.CredentialService", "failed-attempt counters on sign-in; the sign-in itself is audited in auth"),
@@ -57,6 +64,7 @@ class AgentGuardsTest {
             Map.entry("party.service.LicenceReminderService", "sends notices and remembers which were sent; no business record changes"),
             Map.entry("reporting.service.CustomerHistoryService", "read-only history page; its prescriptions() call is writable only because the compliance facade appends the access event and audit entry per prescription shown"),
             Map.entry("platform.service.PlatformAuthService", "MENO staff realm, not tenant data"),
+            Map.entry("platform.service.SupportSessionService", "staff action: a platform_change row, and the support_access_event row the owner reads is written by platform_support_open() in the same statement"),
             Map.entry("platform.service.ReferenceDataService", "platform reference lists; loads keep their own history table"),
             Map.entry("subscription.service.PlanService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("subscription.service.SubscriptionAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
@@ -66,25 +74,41 @@ class AgentGuardsTest {
             Map.entry("inventory.service.SaleStockService", "ledger writes inside a sale, which is audited as the invoice"),
             Map.entry("inventory.service.StockReceiptService", "ledger writes inside a purchase, which is audited as the document"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.OnboardingPipelineService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.StatusNoticeService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.PrivilegedAccessService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.PrivilegedGate", "consumes an approval inside the gated action, whose own service logs the platform_change row"),
+            Map.entry("platform.service.WebAuthnService", "key enrolment and challenges are logged as platform_change rows by PrivilegedAccessService and PlatformAuthService"),
+            Map.entry("platform.service.DisclosureCreditService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.SecurityAssuranceService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.SecurityMonitoringService", "MENO staff changes go to platform_change; its event writer is the security log itself"),
             Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"),
             Map.entry("notification.service.AlertEvaluationService", "raises notices and remembers which findings were delivered (alert_delivery); no business record changes"),
             Map.entry("notification.service.NotificationCentreService", "personal inbox state (read marks) and system notices, no business data"),
+            Map.entry("crm.service.RefillService", "its only business write, the message settings, is audited by MessageSettingService; sent reminders are kept in crm_message_log"),
             Map.entry("reporting.service.ReportCentreService", "a person's own favourites, recent reports and saved filters, not business data"));
 
     /** Controller base paths without a tenant (public or MENO staff), with why. */
-    private static final Map<String, String> NO_TENANT = Map.of(
-            "/api/v1/auth", "public sign-in / refresh / verification: before a tenant is known",
-            "/api/v1/auth/password", "public password reset by link",
-            "/api/v1/auth/signup", "public sign-up creates the tenant",
-            "/api/v1/invitations/{token}", "public invitation link (the token picks the tenant)",
-            "/api/v1/platform/auth", "MENO staff realm (ADR-0020)",
-            "/api/v1/platform/reference-data", "MENO staff realm (ADR-0020)",
-            "/api/v1/platform/releases", "MENO staff realm (ADR-0020)",
-            "/api/v1/platform/security", "MENO staff realm (ADR-0020)",
-            "/api/v1/platform/plans", "MENO staff realm (ADR-0020)",
-            "/api/v1/reference", "shared reference lists (PIN codes, IFSC), the same for every tenant");
+    private static final Map<String, String> NO_TENANT = Map.ofEntries(
+            Map.entry("/api/v1/auth", "public sign-in / refresh / verification: before a tenant is known"),
+            Map.entry("/api/v1/auth/password", "public password reset by link"),
+            Map.entry("/api/v1/auth/signup", "public sign-up creates the tenant"),
+            Map.entry("/api/v1/invitations/{token}", "public invitation link (the token picks the tenant)"),
+            Map.entry("/api/v1/platform/auth", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/reference-data", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/releases", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/security", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/plans", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/reference", "shared reference lists (PIN codes, IFSC), the same for every tenant"),
+            Map.entry("/api/v1/platform/security/disclosure-credits", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/onboarding", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/platform/status/notices", "MENO staff realm (ADR-0020)"),
+            Map.entry("/api/v1/public/trust-centre", "public trust centre (configuration text; no tenant data)"),
+            Map.entry("/api/v1/public/status", "public service status (published incidents and maintenance; no tenant data)"),
+            Map.entry("/api/v1/public/security-disclosure", "public disclosure policy and hall of fame (configuration and published credits; no tenant data)"),
+            Map.entry("/.well-known/security.txt", "public security.txt (RFC 9116; configuration only)"),
+            Map.entry("/api/v1/public/accessibility", "public accessibility statement (configuration text; no tenant data)"),
+            Map.entry("/api/v1/public/invoice-verification/{token}", "public invoice QR page (the random token picks the invoice; shows no customer data)"));
 
     @Test
     void servicesThatWriteRecordAnAuditEntry() {

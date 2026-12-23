@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.party.service.CreditOverrideRequestService;
 import com.setupsworks.meno.modules.party.service.CreditOverrideService;
 import com.setupsworks.meno.modules.party.service.CreditOverrideService.OverrideView;
 import com.setupsworks.meno.modules.party.service.CreditTermsService;
@@ -52,6 +53,8 @@ class CreditController {
     record TermsRequest(
             @Size(max = 20) @Pattern(regexp = "^$|^\\d{1,12}(\\.\\d{1,2})?$", message = LIMIT_MESSAGE) String creditLimit,
             @Min(value = 0, message = "Enter credit days from 0 to 365.") Integer creditDays,
+            @Min(1) @jakarta.validation.constraints.Max(1000) Integer maxOpenBills,
+            @Min(1) @jakarta.validation.constraints.Max(3660) Integer maxBillAgeDays,
             @NotBlank(message = "Give a reason of 3 to 200 characters.")
             @Size(min = 3, max = 200, message = "Give a reason of 3 to 200 characters.") String reason) {
     }
@@ -68,10 +71,12 @@ class CreditController {
 
     private final CreditTermsService terms;
     private final CreditOverrideService overrides;
+    private final CreditOverrideRequestService overrideRequests;
 
-    CreditController(CreditTermsService terms, CreditOverrideService overrides) {
+    CreditController(CreditTermsService terms, CreditOverrideService overrides, CreditOverrideRequestService overrideRequests) {
         this.terms = terms;
         this.overrides = overrides;
+        this.overrideRequests = overrideRequests;
     }
 
     @Operation(operationId = "setCustomerCreditTerms", summary = "Set a customer's credit limit and credit days",
@@ -86,9 +91,21 @@ class CreditController {
     ResponseEntity<CreditTerms> setTerms(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody TermsRequest r) {
-        CreditTerms saved = terms.setTerms(id, r.creditLimit(), r.creditDays(), r.reason(),
+        CreditTerms saved = terms.setTerms(id, r.creditLimit(), r.creditDays(), r.maxOpenBills(),
+                r.maxBillAgeDays(), r.reason(),
                 Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(saved.version())).body(saved);
+    }
+
+    @Operation(operationId = "getCustomerCreditStanding", summary = "Where a customer stands against their credit rules",
+            description = "For billing screens: outstanding, open bills, oldest bill age, average payment days and "
+                    + "what would stop a credit bill. party.outstanding.view, sales.order.manage or sales.invoice.create.")
+    @ApiResponse(responseCode = "200", description = "The standing")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND")
+    @GetMapping("/{id}/standing")
+    CreditOverrideService.Standing standing(@PathVariable UUID id) {
+        return overrides.standing(id);
     }
 
     @Operation(operationId = "getCustomerCreditHistory", summary = "Who changed a customer's credit terms, and overrides",
@@ -116,6 +133,22 @@ class CreditController {
     ResponseEntity<OverrideView> grant(@PathVariable UUID id, @Valid @RequestBody OverrideRequest r) {
         OverrideView granted = overrides.grant(id, r.amount(), r.validUntil(), r.reason());
         return ResponseEntity.status(HttpStatus.CREATED).body(granted);
+    }
+
+    @Schema(name = "CreditOverrideAskRequest")
+    record AskRequest(String amount, String note) {
+    }
+
+    @Operation(operationId = "askCustomerCreditOverride", summary = "Ask a manager to let one bill go above the credit limit",
+            description = "Needs approval.credit.request. The request shows in the approval inbox; approving it there grants the override (PLT-19). One waiting request per customer.")
+    @ApiResponse(responseCode = "201", description = "Asked; the request id")
+    @ApiResponse(responseCode = "400", description = "PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID, PARTY_CREDIT_REASON_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "PARTY_CREDIT_OVERRIDE_REQUESTED, PARTY_MERGED")
+    @PostMapping(path = "/{id}/override-requests", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<CreditOverrideRequestService.Asked> ask(@PathVariable UUID id, @RequestBody AskRequest r) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(overrideRequests.ask(id, r.amount(), r.note()));
     }
 
     @Operation(operationId = "listCustomerCreditOverrides", summary = "A customer's overrides, newest first",

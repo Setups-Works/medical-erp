@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PlatformSession } from "@meno/api-client";
 import type { FlagCreate, FlagEdit, PlatformLogin, ReleaseCreate } from "@meno/validation";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
@@ -8,15 +9,41 @@ import { platformSession } from "./session";
 
 const p = keys.platform;
 
-export function usePlatformLogin() {
+/** Stores the staff session when the server gave a token; a first step that waits for a key gives none. */
+function useAcceptSession() {
   const qc = useQueryClient();
+  return (session: PlatformSession) => {
+    if (!session.accessToken) return;
+    // A different staff member may sign in on the same tab: drop the previous one's cached lists.
+    qc.removeQueries({ queryKey: ["platform"] });
+    platformSession.set(session);
+  };
+}
+
+export function usePlatformLogin() {
+  const accept = useAcceptSession();
   return useMutation({
     mutationFn: (body: PlatformLogin) => platformApi.post("/api/v1/platform/auth/login", { body }),
-    onSuccess: (session) => {
-      // A different staff member may sign in on the same tab: drop the previous one's cached lists.
-      qc.removeQueries({ queryKey: ["platform"] });
-      platformSession.set(session);
-    },
+    onSuccess: accept,
+  });
+}
+
+/** Second step of a staff sign-in: the hardware key's answer to the challenge. */
+export function usePlatformMfaVerify() {
+  const accept = useAcceptSession();
+  return useMutation({
+    mutationFn: (body: { challengeId: string; credentialId: string; clientDataJSON: string; authenticatorData: string; signature: string }) =>
+      platformApi.post("/api/v1/platform/auth/mfa/verify", { body }),
+    onSuccess: accept,
+  });
+}
+
+/** The emergency account (SEC-06): needs a reason; every use is alerted and reviewed. */
+export function usePlatformBreakGlass() {
+  const accept = useAcceptSession();
+  return useMutation({
+    mutationFn: (body: { email: string; password: string; reason: string }) => platformApi.post("/api/v1/platform/auth/break-glass", { body }),
+    onSuccess: accept,
   });
 }
 

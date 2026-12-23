@@ -50,18 +50,46 @@ public class PermissionChecker {
     private final Clock clock;
     private final Map<Key, Entry> cache = new ConcurrentHashMap<>();
 
-    PermissionChecker(JdbcTemplate jdbc, Clock clock) {
+    private final String supportSuffix;
+    private volatile Entry supportEntry;
+
+    PermissionChecker(JdbcTemplate jdbc, Clock clock,
+            @org.springframework.beans.factory.annotation.Value("${meno.support.read-permission-suffix:.view}") String supportSuffix) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.supportSuffix = supportSuffix;
+    }
+
+    /** A support session (PLT-15) may do what only looks: every permission ending in the configured read suffix. */
+    private Set<String> supportPermissions() {
+        Instant now = clock.instant();
+        Entry e = supportEntry;
+        if (e == null || e.loadedAt().plus(TTL).isBefore(now)) {
+            e = new Entry(Set.copyOf(jdbc.queryForList("select code from permission", String.class).stream()
+                    .filter(c -> c.endsWith(supportSuffix)).toList()), now);
+            supportEntry = e;
+        }
+        return e.permissions();
+    }
+
+    private static boolean isSupportSession() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth instanceof JwtAuthenticationToken jwt && JwtTokenService.isSupport(jwt.getToken());
     }
 
     public boolean has(String permission) {
+        if (isSupportSession()) {
+            return supportPermissions().contains(permission);
+        }
         UUID tenantId = TenantContext.tenantId().orElse(null);
         return currentRoles().stream().anyMatch(role -> permissionsOf(tenantId, role).contains(permission));
     }
 
     /** Everything the signed-in user may do (union over their roles), sorted; the UI hides what isn't here. */
     public List<String> currentPermissions() {
+        if (isSupportSession()) {
+            return supportPermissions().stream().sorted().toList();
+        }
         UUID tenantId = TenantContext.tenantId().orElse(null);
         return currentRoles().stream().flatMap(role -> permissionsOf(tenantId, role).stream()).distinct().sorted()
                 .toList();

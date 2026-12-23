@@ -7,7 +7,7 @@ import { http, HttpResponse } from "msw";
 
 const API = "*/api/v1";
 const KEY = "meno.mock-platform.v1";
-export const STAFF = { id: "0192f3a4-0000-7000-8000-000000000001", email: "admin@meno.test", fullName: "MENO Admin", password: "platform-pass-12", permissions: ["platform.customer.manage", "platform.customer.view", "platform.plan.manage", "platform.reference.manage", "platform.reference.view", "platform.release.manage", "platform.release.view", "platform.security.manage", "platform.security.view"] };
+export const STAFF = { id: "0192f3a4-0000-7000-8000-000000000001", email: "admin@meno.test", fullName: "MENO Admin", password: "platform-pass-12", permissions: ["platform.support.manage", "platform.customer.manage", "platform.billing.manage", "platform.customer.view", "platform.license.manage", "platform.license.view", "platform.onboarding.manage", "platform.plan.manage", "platform.privileged.approve", "platform.privileged.manage", "platform.privileged.request", "platform.privileged.view", "platform.reference.manage", "platform.reliability.manage", "platform.reliability.view", "platform.reference.view", "platform.release.manage", "platform.release.view", "platform.security.manage", "platform.security.view", "platform.support.start"] };
 
 type Dataset = {
   code: string; name: string; description: string; sourceName: string; sourceUrl?: string; licence: string; attribution?: string;
@@ -85,6 +85,15 @@ export const platformHandlers = [
     const { password: _p, ...staff } = STAFF;
     return HttpResponse.json(staff);
   }),
+  http.get(`${API}/platform/keys`, () =>
+    HttpResponse.json({
+      rotationDays: 365,
+      tenantKeys: { enabled: false, shredOnExit: false, businesses: 0, destroyed: 0 },
+      rings: [{ name: "Business bank accounts", activeKeyId: "k1", keyIds: ["k1"] }],
+      rotations: [],
+      secrets: [{ name: "Database password", variable: "MENO_DB_PASSWORD", configured: true }],
+    }),
+  ),
   http.get(`${API}/platform/reference-data`, ({ request }) => {
     if (!staffToken(request)) return new HttpResponse(null, { status: 401 });
     return HttpResponse.json({ items: load().datasets.map(view) });

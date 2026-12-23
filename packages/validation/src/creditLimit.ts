@@ -18,6 +18,20 @@ export const CREDIT_OVERRIDE_UNTIL_MESSAGE = "Choose a time in the future.";
 
 const reason = z.string().trim().min(3, CREDIT_REASON_MESSAGE).max(CREDIT_REASON_MAX, CREDIT_REASON_MESSAGE);
 
+export const CREDIT_OPEN_BILLS_MAX = 1000;
+export const CREDIT_BILL_AGE_MAX = 3660;
+export const CREDIT_OPEN_BILLS_MESSAGE = `Enter the most open bills from 1 to ${CREDIT_OPEN_BILLS_MAX}, or leave it empty.`;
+export const CREDIT_BILL_AGE_MESSAGE = `Enter the oldest bill age from 1 to ${CREDIT_BILL_AGE_MAX} days, or leave it empty.`;
+
+/** A whole number from 1 to max, or empty for "not checked". */
+function optionalWhole(max: number, message: string) {
+  return z
+    .string()
+    .trim()
+    .refine((v) => v === "" || (/^[1-9]\d{0,3}$/.test(v) && Number(v) <= max), message)
+    .default("");
+}
+
 /** Set the limit and days. Both may be left empty: no limit / no credit days. Every change needs a reason. */
 export const creditTermsForm = z.object({
   creditLimit: z
@@ -28,6 +42,8 @@ export const creditTermsForm = z.object({
     .string()
     .trim()
     .refine((v) => v === "" || (/^\d{1,3}$/.test(v) && Number(v) <= CREDIT_DAYS_MAX), CREDIT_DAYS_MESSAGE),
+  maxOpenBills: optionalWhole(CREDIT_OPEN_BILLS_MAX, CREDIT_OPEN_BILLS_MESSAGE),
+  maxBillAgeDays: optionalWhole(CREDIT_BILL_AGE_MAX, CREDIT_BILL_AGE_MESSAGE),
   reason,
 });
 export type CreditTermsForm = z.input<typeof creditTermsForm>;

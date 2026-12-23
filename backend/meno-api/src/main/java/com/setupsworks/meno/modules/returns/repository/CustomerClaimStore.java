@@ -26,22 +26,24 @@ public class CustomerClaimStore {
 
     public record Header(UUID id, UUID branchId, String branchName, UUID fyId, String docNo, LocalDate docDate,
             UUID customerId, String customerCode, String customerName, String claimType, String claimTypeLabel,
-            String invoiceRef, String notes, String status, BigDecimal claimedTotal, String creditNoteNo,
+            String invoiceRef, LocalDate invoiceDate, String notes, String status, BigDecimal claimedTotal,
+            String creditNoteNo,
             LocalDate creditNoteDate, BigDecimal creditAmount, Instant resolvedAt, Instant closedAt,
             String closeReason, Instant createdAt, long version, int lineCount) {
     }
 
-    public record Line(int lineNo, UUID itemId, String itemCode, String itemName, String batchNo, BigDecimal qty,
-            BigDecimal rate, BigDecimal amount, String notes) {
+    public record Line(int lineNo, UUID itemId, String itemCode, String itemName, String batchNo, LocalDate expiryDate,
+            BigDecimal qty, BigDecimal rate, BigDecimal amount, String notes) {
     }
 
     /** A line as it is saved: every value already parsed and checked by the rules. */
-    public record NewLine(UUID itemId, String batchNo, BigDecimal qty, BigDecimal rate, BigDecimal amount,
+    public record NewLine(UUID itemId, String batchNo, LocalDate expiryDate, BigDecimal qty, BigDecimal rate, BigDecimal amount,
             String notes) {
     }
 
     public record NewClaim(UUID tenantId, UUID branchId, UUID fyId, String docNo, LocalDate docDate, UUID customerId,
-            String claimType, String invoiceRef, String notes, BigDecimal claimedTotal, UUID idempotencyKey,
+            String claimType, String invoiceRef, LocalDate invoiceDate, String notes, BigDecimal claimedTotal,
+            UUID idempotencyKey,
             UUID userId, Instant now) {
     }
 
@@ -56,7 +58,7 @@ public class CustomerClaimStore {
     private static final String SELECT = """
             select c.id, c.branch_id, b.name as branch_name, c.fy_id, c.doc_no, c.doc_date, c.party_id,
                    p.code as customer_code, p.name as customer_name, c.claim_type, t.label as claim_type_label,
-                   c.invoice_ref, c.notes, c.status, c.claimed_total, c.credit_note_no, c.credit_note_date,
+                   c.invoice_ref, c.invoice_date, c.notes, c.status, c.claimed_total, c.credit_note_no, c.credit_note_date,
                    c.credit_amount, c.resolved_at, c.closed_at, c.close_reason, c.created_at, c.version,
                    (select count(*) from customer_claim_line l
                      where l.tenant_id = c.tenant_id and l.claim_id = c.id) as line_count
@@ -85,15 +87,15 @@ public class CustomerClaimStore {
 
     public List<Line> lines(UUID tenantId, UUID claimId) {
         return jdbc.query("""
-                select l.line_no, l.item_id, i.code as item_code, i.name as item_name, l.batch_no, l.qty, l.rate,
-                       l.amount, l.notes
+                select l.line_no, l.item_id, i.code as item_code, i.name as item_name, l.batch_no, l.expiry_date, l.qty,
+                       l.rate, l.amount, l.notes
                   from customer_claim_line l
                   join item i on i.id = l.item_id and i.tenant_id = l.tenant_id
                  where l.tenant_id = :tenantId and l.claim_id = :claimId order by l.line_no""",
                 tenant(tenantId).addValue("claimId", claimId),
                 (rs, n) -> new Line(rs.getInt("line_no"), rs.getObject("item_id", UUID.class),
                         rs.getString("item_code"), rs.getString("item_name"), rs.getString("batch_no"),
-                        rs.getBigDecimal("qty"), rs.getBigDecimal("rate"), rs.getBigDecimal("amount"),
+                        date(rs, "expiry_date"), rs.getBigDecimal("qty"), rs.getBigDecimal("rate"), rs.getBigDecimal("amount"),
                         rs.getString("notes")));
     }
 
@@ -124,26 +126,28 @@ public class CustomerClaimStore {
         Timestamp now = Timestamp.from(r.now());
         jdbc.update("""
                 insert into customer_claim (id, tenant_id, branch_id, fy_id, doc_no, doc_date, party_id, claim_type,
-                                            invoice_ref, notes, status, claimed_total, idempotency_key, created_at,
+                                            invoice_ref, invoice_date, notes, status, claimed_total, idempotency_key,
+                                            created_at,
                                             created_by, updated_at, updated_by)
                 values (:id, :tenantId, :branchId, :fyId, :docNo, :docDate, :customerId, :claimType, :invoiceRef,
-                        :notes, 'OPEN', :total, :key, :now, :userId, :now, :userId)""",
+                        :invoiceDate, :notes, 'OPEN', :total, :key, :now, :userId, :now, :userId)""",
                 tenant(r.tenantId()).addValue("id", id).addValue("branchId", r.branchId()).addValue("fyId", r.fyId())
                         .addValue("docNo", r.docNo()).addValue("docDate", r.docDate())
                         .addValue("customerId", r.customerId()).addValue("claimType", r.claimType())
-                        .addValue("invoiceRef", r.invoiceRef()).addValue("notes", r.notes())
+                        .addValue("invoiceRef", r.invoiceRef()).addValue("invoiceDate", r.invoiceDate())
+                        .addValue("notes", r.notes())
                         .addValue("total", r.claimedTotal()).addValue("key", r.idempotencyKey())
                         .addValue("now", now).addValue("userId", r.userId()));
         int lineNo = 1;
         for (NewLine l : lines) {
             jdbc.update("""
-                    insert into customer_claim_line (id, tenant_id, claim_id, line_no, item_id, batch_no, qty, rate,
-                                                     amount, notes, created_at, created_by, updated_at, updated_by)
-                    values (:id, :tenantId, :claimId, :lineNo, :itemId, :batchNo, :qty, :rate, :amount, :notes, :now,
+                    insert into customer_claim_line (id, tenant_id, claim_id, line_no, item_id, batch_no, expiry_date,
+                                                     qty, rate, amount, notes, created_at, created_by, updated_at, updated_by)
+                    values (:id, :tenantId, :claimId, :lineNo, :itemId, :batchNo, :expiryDate, :qty, :rate, :amount, :notes, :now,
                             :userId, :now, :userId)""",
                     tenant(r.tenantId()).addValue("id", Uuids.v7()).addValue("claimId", id)
                             .addValue("lineNo", lineNo++).addValue("itemId", l.itemId())
-                            .addValue("batchNo", l.batchNo()).addValue("qty", l.qty()).addValue("rate", l.rate())
+                            .addValue("batchNo", l.batchNo()).addValue("expiryDate", l.expiryDate()).addValue("qty", l.qty()).addValue("rate", l.rate())
                             .addValue("amount", l.amount()).addValue("notes", l.notes()).addValue("now", now)
                             .addValue("userId", r.userId()));
         }
@@ -215,7 +219,7 @@ public class CustomerClaimStore {
                 rs.getString("branch_name"), rs.getObject("fy_id", UUID.class), rs.getString("doc_no"),
                 date(rs, "doc_date"), rs.getObject("party_id", UUID.class), rs.getString("customer_code"),
                 rs.getString("customer_name"), rs.getString("claim_type"), rs.getString("claim_type_label"),
-                rs.getString("invoice_ref"), rs.getString("notes"), rs.getString("status"),
+                rs.getString("invoice_ref"), date(rs, "invoice_date"), rs.getString("notes"), rs.getString("status"),
                 rs.getBigDecimal("claimed_total"), rs.getString("credit_note_no"), date(rs, "credit_note_date"),
                 rs.getBigDecimal("credit_amount"), instant(rs, "resolved_at"), instant(rs, "closed_at"),
                 rs.getString("close_reason"), instant(rs, "created_at"), rs.getLong("version"), rs.getInt("line_count"));

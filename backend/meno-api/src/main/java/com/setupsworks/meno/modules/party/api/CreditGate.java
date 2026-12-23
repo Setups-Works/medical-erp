@@ -1,19 +1,18 @@
 package com.setupsworks.meno.modules.party.api;
 
+import java.util.List;
+import com.setupsworks.meno.common.money.CreditRules;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The credit-limit rule at billing (PTY-07, CALCULATIONS.md section 14) for the sales invoice posting, with the
- * manager's override (credit.override.grant). The posting works out the customer's {@code outstanding} and any
- * {@code unposted} held / ordered value from its own data, then asks here inside its own transaction, so an override
- * is used up atomically with the invoice (and given back if the invoice fails).
- * <p>
- * An override only lifts the credit-limit rule: overdue invoices (setting {@code credit.block_on_overdue}), stock,
- * prescriptions, licences and every other rule are the posting's to check and an override never touches them. No
- * permission check here: the caller is the posting, which checks the billing permission.
+ * The credit rules at billing (PTY-07, PTY-34, CALCULATIONS.md section 14) with the manager's override
+ * (credit.override.grant): the value limit, overdue bills when the setting {@code credit.block_on_overdue} is on, the
+ * number of open bills and the age of the oldest one. The posting asks inside its own transaction, so an override is
+ * used up atomically with the bill (and given back if the bill fails). An override covers the credit rules only, never
+ * stock, prescriptions or licences. A bill of zero checks nothing. No permission check: the caller is the posting.
  */
 public interface CreditGate {
 
@@ -22,7 +21,17 @@ public interface CreditGate {
      * {@code overrideUsed}: the bill was over the limit and an active override covered it (now used up).
      * {@code exposure} = outstanding + unposted + this bill, 2 places.
      */
-    record Decision(boolean allowed, boolean overrideUsed, BigDecimal exposure, BigDecimal limit) {
+    record Decision(boolean allowed, boolean overrideUsed, BigDecimal exposure, BigDecimal limit,
+            List<CreditRules.Breach> breaches) {
+
+        /** Plain words for a refused bill. */
+        public String refusal(String customerName) {
+            if (breaches.equals(List.of(CreditRules.Breach.LIMIT))) {
+                return "This takes " + customerName + " over their credit limit.";
+            }
+            return customerName + " is " + String.join(", ", breaches.stream().map(CreditRules.Breach::words).toList())
+                    + ".";
+        }
     }
 
     /** What the screen and the posting may show: the customer's live override, if any. */

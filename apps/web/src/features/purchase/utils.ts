@@ -5,6 +5,7 @@ import { problemMessage } from "@/lib/problem";
 
 export const ORDERS_HREF = "/purchase/orders/";
 export const NEW_ORDER_HREF = "/purchase/orders/new/";
+export const NEW_INVOICE_HREF = "/purchase/invoices/new/";
 export const NUMBER_SERIES_HREF = "/admin/number-series/";
 /** Full order page: /purchase/orders/[id] in PAGES.md, served with the id in the query because the static export can't pre-render ids (ADR-0003). */
 export const orderHref = (id: string) => `/purchase/orders/detail/?id=${encodeURIComponent(id)}`;
@@ -93,7 +94,7 @@ const MESSAGES: Record<string, string> = {
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
 };
 /** Codes whose server text names the medicine or the limit, so it is more useful than the generic line above (all user-written). */
-const SERVER_TEXT = new Set(["PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_INVOICE_STATUS_INVALID", "PURCHASE_INVOICE_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
+const SERVER_TEXT = new Set(["PURCHASE_ORDER_APPROVAL_REQUIRED", "PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_INVOICE_STATUS_INVALID", "PURCHASE_INVOICE_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
 
 export function orderErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback;

@@ -36,7 +36,7 @@ class CreditListController {
             description = "Active customers and retailers (not merged), biggest share of the limit used first, then by "
                     + "name; a customer with no limit last. status = ALL (default), OK, NEAR_LIMIT, OVER_LIMIT, "
                     + "OVERDUE or NO_LIMIT; q matches name, code or phone. The summary counts follow q, not status. "
-                    + "Outstanding is the ledger balance as of today (never below 0), before receipts. Money is a "
+                    + "Outstanding is the ledger balance as of today (never below 0), after receipts. Money is a "
                     + "decimal string with 4 places; availableCredit is negative when over the limit.")
     @ApiResponse(responseCode = "200", description = "One page of customers, the summary and the bounds")
     @ApiResponse(responseCode = "400", description = "PARTY_CREDIT_STATUS_INVALID, PARTY_CREDIT_SEARCH_INVALID, field errors")

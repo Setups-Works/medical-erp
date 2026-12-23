@@ -29,8 +29,10 @@ public enum AuditAction {
     EXPORT("Downloaded"),
     ACTIVATE("Activated"),
     POST("Posted"),
+    PRINT("Printed"),
     CLEAR("Marked cleared"),
     REVERSE("Reversed"),
+    SEND("Sent"),
     DELETE("Removed");
 
     private final String label;
