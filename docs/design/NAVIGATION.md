@@ -115,7 +115,7 @@ Rules:
 | CRM & Engagement | CRM Dashboard | /crm | B | CRM-03 |  |  | `crm.dashboard.view` |
 | CRM & Engagement | Customer History | /crm/customers | B | CRM-01 |  |  | `party.customer.view` |
 | CRM & Engagement | Stock Requests | /crm/stock-requests | R | CRM-11 |  |  | `crm.stockrequest.view` |
-| CRM & Engagement | Reminders | /crm/reminders | B | PTY-09, ACC-09 |  |  |  |
+| CRM & Engagement | Reminders | /crm/reminders | B | PTY-09, CRM-06 |  |  | `crm.reminder.view` |
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  | `crm.loyalty.view` |
 | CRM & Engagement | Memberships | /crm/memberships | R | CRM-08 |  |  | `crm.membership.view` |
 | CRM & Engagement | Segments | /crm/segments | B | CRM-10 |  |  | `crm.segment.view` |
@@ -172,6 +172,7 @@ Rules:
 | Administration | Security Centre | /admin/security-center | B | SEC-12, SEC-13 |  |  | `security.centre.view` |
 | Administration | Owner Digest | /admin/notifications/digest | B | NTF-07 |  |  | `reporting.digest.view` |
 | Administration | WhatsApp Usage | /admin/integrations/whatsapp/usage | B | NTF-08 |  |  | `notification.whatsapp.view` |
+| Administration | WhatsApp | /admin/integrations/whatsapp | B | ENG-01, NTF-03 |  |  | `crm.campaign.manage` |
 | Administration | Print Designer | /admin/printing/designer | B | DOC-05 |  |  | `sales.printdesign.view` |
 | Administration | Accountant Access | /admin/accountant-access | B | PLT-27 |  |  | `identity.accountant.view` |
 | Administration | Export Centre | /admin/exports | B | RPT-11, ADM-07, SEC-11 |  |  | `reporting.export.view` |

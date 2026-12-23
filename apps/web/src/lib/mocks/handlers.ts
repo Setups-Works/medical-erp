@@ -1293,6 +1293,7 @@ let mockLoyalty = { enabled: false, pointsPerHundred: "0.00", pointValue: "0.00"
 const mockSegments: Record<string, unknown>[] = [];
 const mockMemberships: { plans: Record<string, unknown>[]; members: Record<string, unknown>[] } = { plans: [], members: [] };
 const mockComplaints: Record<string, unknown>[] = [];
+const mockFollowUps: Record<string, unknown>[] = [];
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -15626,6 +15627,13 @@ export const builtHandlers = [
     return HttpResponse.json({ items: mockComplaints, types: [] });
   }),
   http.get(`${API}/crm/customers/:id/benefits`, () => HttpResponse.json({ planName: "Gold", discountPercent: "5", freeDelivery: true, loyaltyEnabled: true, points: 100, pointValue: "0.50", minRedeemPoints: 10 })),
+  http.get(`${API}/crm/campaigns`, () => HttpResponse.json({ connected: false, items: [] })),
+  http.get(`${API}/crm/follow-ups`, () => HttpResponse.json({ items: mockFollowUps })),
+  http.post(`${API}/crm/follow-ups`, async ({ request }) => {
+    mockFollowUps.push({ ...((await request.json()) as Record<string, unknown>), done: false });
+    return HttpResponse.json({ items: mockFollowUps });
+  }),
+  http.get(`${API}/crm/refills`, () => HttpResponse.json({ connected: false, daysBefore: 3, automatic: false, items: [{ partyId: "c1", customer: "Lakshmi", dueDate: "2026-12-30", medicines: 2, consent: true }] })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

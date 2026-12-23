@@ -38,6 +38,9 @@ spring:
       maximum-pool-size: ${MENO_DB_POOL_SIZE:10}
   flyway:
     enabled: true
+    # Parallel branches merge in any order, so a migration can arrive numbered below one already applied
+    # (V202612261800 after V202612262300). Without this the app refuses to start on such a database.
+    out-of-order: true
     # Migrations run as the owner role; the app runs as meno_app (no DDL rights).
     user: ${MENO_FLYWAY_USER:${MENO_DB_USER:meno_app}}
     password: ${MENO_FLYWAY_PASSWORD:${MENO_DB_PASSWORD:}}

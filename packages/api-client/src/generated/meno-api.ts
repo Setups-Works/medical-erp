@@ -3697,6 +3697,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WhatsApp campaigns */
+        get: operations["listCampaigns"];
+        put?: never;
+        /** Send a campaign */
+        post: operations["sendCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/complaints": {
         parameters: {
             query?: never;
@@ -3739,6 +3757,41 @@ export interface paths {
         get: operations["getCrmDashboard"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Follow-ups */
+        get: operations["listFollowUps"];
+        put?: never;
+        /** Add a follow-up */
+        post: operations["addFollowUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/follow-ups/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a follow-up */
+        post: operations["closeFollowUp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3819,6 +3872,41 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["cancelMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/refills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Refills due */
+        get: operations["getRefills"];
+        /** Change refill reminder settings */
+        put: operations["updateRefillSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/refills/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the reminders due now */
+        post: operations["sendRefillReminders"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20437,6 +20525,32 @@ export interface components {
             subscription?: components["schemas"]["Subscription"];
             usage?: components["schemas"]["Usage"];
         };
+        Campaign: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            template?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: int64 */
+            sent?: number;
+            /** Format: int64 */
+            failed?: number;
+            /** Format: int64 */
+            notSent?: number;
+        };
+        CampaignBook: {
+            connected?: boolean;
+            items?: components["schemas"]["Campaign"][];
+        };
+        CampaignRequest: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            template?: string;
+            /** Format: uuid */
+            segmentId?: string;
+        };
         CaptureRequest: {
             /** Format: uuid */
             branchId: string;
@@ -25057,6 +25171,31 @@ export interface components {
             earlyAccessEnabled: boolean;
             enabled: boolean;
             name: string;
+        };
+        FollowUp: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partyId?: string;
+            customer?: string;
+            title?: string;
+            /** Format: date */
+            dueDate?: string;
+            assignee?: string;
+            done?: boolean;
+        };
+        FollowUpList: {
+            items?: components["schemas"]["FollowUp"][];
+        };
+        FollowUpRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partyId?: string;
+            title?: string;
+            /** Format: date */
+            dueDate?: string;
+            assignee?: string;
         };
         ForgotPasswordRequest: {
             /** Format: email */
@@ -31810,6 +31949,31 @@ export interface components {
             source?: string;
             /** Format: int32 */
             total?: number;
+        };
+        RefillBook: {
+            connected?: boolean;
+            template?: string;
+            /** Format: int32 */
+            daysBefore?: number;
+            automatic?: boolean;
+            items?: components["schemas"]["RefillDue"][];
+        };
+        RefillDue: {
+            /** Format: uuid */
+            partyId?: string;
+            customer?: string;
+            /** Format: date */
+            dueDate?: string;
+            /** Format: int64 */
+            medicines?: number;
+            consent?: boolean;
+            lastStatus?: string;
+        };
+        RefillSettingsRequest: {
+            template?: string;
+            /** Format: int32 */
+            daysBefore?: number;
+            automatic?: boolean;
         };
         RegisterEntry: {
             /** Format: uuid */
@@ -45359,6 +45523,50 @@ export interface operations {
             };
         };
     };
+    listCampaigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignBook"];
+                };
+            };
+        };
+    };
+    sendCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignBook"];
+                };
+            };
+        };
+    };
     getComplaints: {
         parameters: {
             query?: never;
@@ -45443,6 +45651,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrmDashboard"];
+                };
+            };
+        };
+    };
+    listFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpList"];
+                };
+            };
+        };
+    };
+    addFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowUpRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpList"];
+                };
+            };
+        };
+    };
+    closeFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpList"];
                 };
             };
         };
@@ -45623,6 +45897,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MembershipBook"];
+                };
+            };
+        };
+    };
+    getRefills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefillBook"];
+                };
+            };
+        };
+    };
+    updateRefillSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefillSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefillBook"];
+                };
+            };
+        };
+    };
+    sendRefillReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefillBook"];
                 };
             };
         };
