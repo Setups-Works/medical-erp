@@ -1284,6 +1284,7 @@ function auditEntries(t: MockTenant) {
 }
 const mockTickets: Record<string, unknown>[] = [];
 let mockSandbox: { practiceCopy: boolean; exists: boolean; ownerEmail?: string } = { practiceCopy: false, exists: false };
+const mockCommissions: Record<string, unknown>[] = [];
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -15548,6 +15549,13 @@ export const builtHandlers = [
     http.get(`${API}/reports/${kind}/export`, () => new HttpResponse("Name,Value", { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="${kind}.csv"` } })),
   ]),
   http.get(`${API}/license/history`, () => HttpResponse.json({ items: [] })),
+  http.get(`${API}/accounting/commission-vouchers`, () => HttpResponse.json({ items: mockCommissions, payees: [] })),
+  http.post(`${API}/accounting/commission-vouchers`, async ({ request }) => {
+    const b = (await request.json()) as { id: string; agentName: string; from: string; to: string };
+    const made = { id: b.id, number: mockCommissions.length + 1, payeeName: b.agentName, from: b.from, to: b.to, commission: "50.00", tdsAmount: "0.00", status: "POSTED" };
+    mockCommissions.unshift(made);
+    return HttpResponse.json(made);
+  }),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

@@ -127,3 +127,4 @@ export * from "./bankClear";
 export * from "./delivery";
 export * from "./branding";
 export * from "./sandbox";
+export * from "./commission";

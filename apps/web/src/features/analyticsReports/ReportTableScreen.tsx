@@ -9,6 +9,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
+import { CommissionVouchers } from "./CommissionVouchers";
 
 export type ReportKind = "gst" | "cash-flow" | "commissions" | "retention";
 
@@ -77,6 +78,7 @@ export function ReportTableScreen({ kind }: { kind: ReportKind }) {
         </>
       )}
       <DataTable columns={columns.length ? columns : empty} rows={(data?.rows ?? []) as string[][]} getKey={(row) => row.join("|")} loading={report.isLoading} emptyTitle="Nothing in this period." label={config.title} />
+      {kind === "commissions" && <CommissionVouchers />}
     </ReportPage>
   );
 }

@@ -1073,6 +1073,62 @@ paths:
       summary: The ledger groups and ledgers
       tags:
       - Books
+  /api/v1/accounting/commission-vouchers:
+    get:
+      operationId: getCommissionVouchers
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionVouchers"
+          description: Success
+      summary: Vouchers and payees
+      tags:
+      - Commission vouchers
+    post:
+      operationId: postCommissionVoucher
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommissionVoucherRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionVoucher"
+          description: Success
+      summary: Post a commission voucher
+      tags:
+      - Commission vouchers
+  /api/v1/accounting/commission-vouchers/{id}/cancel:
+    post:
+      operationId: cancelCommissionVoucher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommissionCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionVoucher"
+          description: Success
+      summary: Cancel a commission voucher
+      tags:
+      - Commission vouchers
   /api/v1/accounting/day-book:
     get:
       description: Needs accounting.books.view. Oldest first; type narrows to one
@@ -48860,6 +48916,94 @@ components:
           type: string
         total:
           type: string
+    CommissionCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    CommissionPayee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        percent:
+          type: string
+    CommissionVoucher:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        payeeType:
+          type: string
+        payeeName:
+          type: string
+        date:
+          type: string
+          format: date
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        baseAmount:
+          type: string
+        percent:
+          type: string
+        commission:
+          type: string
+        tdsPercent:
+          type: string
+        tdsAmount:
+          type: string
+        payable:
+          type: string
+        status:
+          type: string
+    CommissionVoucherRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        payeeType:
+          type: string
+        salesmanId:
+          type: string
+          format: uuid
+        agentName:
+          type: string
+        date:
+          type: string
+          format: date
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        baseAmount:
+          type: string
+        percent:
+          type: string
+    CommissionVouchers:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommissionVoucher"
+        payees:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommissionPayee"
     CompanyDiscount:
       type: object
       properties:
