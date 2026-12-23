@@ -724,6 +724,10 @@ export const keys = {
     support: (tenantId: string) => ["platform", "support", tenantId] as const,
     subscription: (tenantId: string) => ["platform", "subscription", tenantId] as const,
     businesses: (q: string, status: string, page: number) => ["platform", "businesses", q, status, page] as const,
+    onboardingAll: ["platform", "onboarding"] as const,
+    onboardingOverview: (days: number | undefined) => ["platform", "onboarding", "overview", days] as const,
+    onboardingBusinesses: (filter: Record<string, string | boolean | undefined>, page: number) => ["platform", "onboarding", "businesses", filter, page] as const,
+    onboardingNudges: (id: string) => ["platform", "onboarding", "nudges", id] as const,
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,
     // feature flags, channels, desktop releases PLT-39
