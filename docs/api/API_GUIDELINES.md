@@ -68,3 +68,7 @@ Additive changes stay in v1 (new optional fields, new endpoints). Breaking chang
 ## Security
 
 Every endpoint declares a permission: `@RequiresPermission("sales.invoice.create")`. Rate limits: auth endpoints 10/min/IP, general 300/min/user (Nginx + Redis).
+
+## Calls by other programs
+
+API keys (ADR-0026) open the calls listed in `api_scope_endpoint`. They are a public contract: additive changes only. The developer portal (`/developers`) and its OpenAPI download come from `backend/meno-api/src/main/resources/developer/public-api.json`, written by `OpenApiExportTest`. A key's writes accept any `Idempotency-Key` of 8 to 100 characters, except where the endpoint itself asks for a UUID (`POST /sales-orders`), so tell developers to send a UUID.

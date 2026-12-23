@@ -210,6 +210,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Staff Training","route":"/help/training","edition":"B","features":["ADM-13"],"permission":"all","live":true},
   {"group":"Administration","label":"API Keys","route":"/admin/api-keys","edition":"B","features":["ADM-12","INT-05"],"permission":"developer.key.view","live":true},
   {"group":"Administration","label":"Webhooks","route":"/admin/webhooks","edition":"B","features":["ADM-12","INT-05"],"permission":"developer.webhook.view","live":true},
+  {"group":"Administration","label":"Developer Portal","route":"/developers","edition":"B","features":["INT-16","ADM-12"],"permission":"developer.key.view","live":true},
   {"group":"Administration","label":"Data Retention","route":"/admin/retention","edition":"B","features":["ADM-09","CMP-07"],"permission":"compliance.retention.view","live":true},
   {"group":"Administration","label":"Billing & Invoices","route":"/admin/billing","edition":"B","features":["ADM-10"],"permission":"subscription.billing.view","live":true},
   {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"permission":"notification.whatsapp.manage","live":true},

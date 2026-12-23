@@ -77,7 +77,7 @@ public class WebhookService {
     }
 
     @Schema(name = "WebhookMessage")
-    public record MessageView(UUID id, String event, UUID recordId, String status, int attempts, Instant occurredAt,
+    public record MessageView(UUID id, UUID webhookId, String event, UUID recordId, String status, int attempts, Instant occurredAt,
             Instant lastAttemptAt, Instant nextAttemptAt, Integer answerStatus, String problem) {
     }
 
@@ -185,10 +185,21 @@ public class WebhookService {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         find(tenantId, id);
+        return page(tenantId, id, null, status, page, size);
+    }
+
+    /** The messages of all webhooks together, for the developer portal. */
+    @Transactional(readOnly = true)
+    public MessagePage allMessages(UUID webhookId, String event, MessageStatus status, int page, int size) {
+        permissions.require(VIEW);
+        return page(TenantContext.requireTenantId(), webhookId, event, status, page, size);
+    }
+
+    private MessagePage page(UUID tenantId, UUID webhookId, String event, MessageStatus status, int page, int size) {
         String wanted = status == null ? null : status.name();
-        long total = store.countDeliveries(tenantId, id, wanted);
-        return new MessagePage(store.deliveries(tenantId, id, wanted, size, Math.multiplyExact(page, size)).stream()
-                .map(WebhookService::view).toList(), page, size, total, (int) ((total + size - 1) / size));
+        long total = store.countDeliveries(tenantId, webhookId, event, wanted);
+        return new MessagePage(store.deliveries(tenantId, webhookId, event, wanted, size, Math.multiplyExact(page, size))
+                .stream().map(WebhookService::view).toList(), page, size, total, (int) ((total + size - 1) / size));
     }
 
     /** Sends a message once more, whether it failed or the program lost it. It keeps its id. */
@@ -237,7 +248,7 @@ public class WebhookService {
     }
 
     private static MessageView view(Delivery d) {
-        return new MessageView(d.id(), d.eventType(), d.recordId(), d.status(), d.attempts(), d.occurredAt(),
+        return new MessageView(d.id(), d.endpointId(), d.eventType(), d.recordId(), d.status(), d.attempts(), d.occurredAt(),
                 d.lastAttemptAt(), "WAITING".equals(d.status()) ? d.nextAttemptAt() : null, d.answerStatus(), d.problem());
     }
 

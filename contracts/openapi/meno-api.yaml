@@ -628,6 +628,8 @@ tags:
   name: Outstanding report
 - description: "Register, list and remove your own passkeys."
   name: Passkeys
+- description: The description of the calls an API key can make.
+  name: Developer portal
 - description: "A salesman's day: own customers by route, credit, visits and orders.\
     \ Needs fieldsales.visit.manage and a login linked to a salesman (409 FIELD_NOT_LINKED);\
     \ the team endpoints need fieldsales.team.view, the logins fieldsales.team.manage."
@@ -14378,6 +14380,19 @@ paths:
       summary: Set the cases of a packed challan
       tags:
       - Challan parcels
+  /api/v1/developer/openapi:
+    get:
+      operationId: getPublicApi
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: An OpenAPI 3.1 document
+      summary: OpenAPI description of the calls an API key can make
+      tags:
+      - Developer portal
   /api/v1/dispatch-checks:
     get:
       description: Optional status filter (OPEN or COMPLETED). Needs sales.dispatch-check.view.
@@ -50192,6 +50207,60 @@ paths:
                 $ref: "#/components/schemas/WebhookSecret"
           description: SECURITY_VAULT_NOT_CONFIGURED
       summary: Add a webhook
+      tags:
+      - Webhooks
+  /api/v1/webhooks/messages:
+    get:
+      operationId: listAllWebhookMessages
+      parameters:
+      - in: query
+        name: webhookId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: event
+        required: false
+        schema:
+          type: string
+          maxLength: 40
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - WAITING
+          - DELIVERED
+          - FAILED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 10000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookMessagePage"
+          description: OK
+      summary: "What all webhooks sent, newest first"
       tags:
       - Webhooks
   /api/v1/webhooks/{id}:
@@ -92235,6 +92304,9 @@ components:
           format: uuid
         status:
           type: string
+        webhookId:
+          type: string
+          format: uuid
     WebhookMessagePage:
       type: object
       properties:

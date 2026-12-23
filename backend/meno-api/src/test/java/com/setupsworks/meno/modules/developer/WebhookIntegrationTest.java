@@ -69,6 +69,7 @@ class WebhookIntegrationTest {
     private static final String RENEW = "/api/v1/webhooks/{id}/renew";
     private static final String TEST = "/api/v1/webhooks/{id}/test";
     private static final String MESSAGES = "/api/v1/webhooks/{id}/messages";
+    private static final String ALL = "/api/v1/webhooks/messages";
     private static final String AGAIN = "/api/v1/webhooks/{id}/messages/{messageId}/again";
 
     @Test
@@ -122,6 +123,8 @@ class WebhookIntegrationTest {
 
             // Another business and a person without the permission get nowhere.
             call(get(URL), b.bearer(), null).andExpect(jsonPath("$.items").isEmpty());
+            call(get(ALL).param("event", "bill.posted"), a.bearer(), null).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].webhookId").value(id));
+            call(get(ALL), b.bearer(), null).andExpect(jsonPath("$.items").isEmpty());
             call(get(MESSAGES, id), b.bearer(), null).andExpect(status().isNotFound());
             call(post(TEST, id), b.bearer(), null).andExpect(status().isNotFound());
             call(post(RENEW, id), b.bearer(), null).andExpect(status().isNotFound());

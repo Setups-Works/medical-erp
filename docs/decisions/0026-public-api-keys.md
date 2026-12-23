@@ -19,6 +19,7 @@ Option 2, with OAuth client credentials.
 - `api_scope` and `api_scope_endpoint` hold the list. A path that isn't listed is closed to keys, whatever the permissions.
 - `security.ApiClientFilter` checks the key in the database on every call, so revoking works at once. It also checks the address, the calls a minute and the path.
 - A key acts for the person who made it: the same branches, never more permissions than that person had when making it. It stops when the person is deactivated.
+- A write by a key may carry an `Idempotency-Key`; `security.ApiIdempotency` keeps the first 2xx answer for 24 hours and replays it.
 - The new module `developer` depends on `audit::api`, and for the events webhooks announce on `sales::api`, `purchase::api` and `payment::api`. No module depends on it.
 
 ## Consequences

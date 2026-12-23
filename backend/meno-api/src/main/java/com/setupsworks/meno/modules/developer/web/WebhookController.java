@@ -122,6 +122,16 @@ class WebhookController {
         return service.messages(id, status, page, size);
     }
 
+    @Operation(operationId = "listAllWebhookMessages", summary = "What all webhooks sent, newest first")
+    @GetMapping("/messages")
+    MessagePage allMessages(@RequestParam(required = false) UUID webhookId,
+            @RequestParam(required = false) @Size(max = 40) String event,
+            @RequestParam(required = false) MessageStatus status,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
+        return service.allMessages(webhookId, event, status, page, size);
+    }
+
     @Operation(operationId = "resendWebhookMessage", summary = "Send a message once more")
     @ApiResponse(responseCode = "200", description = "On its way")
     @ApiResponse(responseCode = "404", description = "DEVELOPER_MESSAGE_NOT_FOUND")

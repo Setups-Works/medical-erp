@@ -219,6 +219,7 @@ Rules:
 | Administration | Staff Training | /help/training | B | ADM-13 |  |  | `all` |
 | Administration | API Keys | /admin/api-keys | B | ADM-12, INT-05 |  |  | `developer.key.view` |
 | Administration | Webhooks | /admin/webhooks | B | ADM-12, INT-05 |  |  | `developer.webhook.view` |
+| Administration | Developer Portal | /developers | B | INT-16, ADM-12 |  |  | `developer.key.view` |
 | Administration | Data Retention | /admin/retention | B | ADM-09, CMP-07 |  |  | `compliance.retention.view` |
 | Administration | Billing & Invoices | /admin/billing | B | ADM-10 |  |  | `subscription.billing.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  | `notification.whatsapp.manage` |

@@ -923,6 +923,8 @@ export const keys = {
     all: ["developer"] as const,
     apiKeys: ["developer", "api-keys"] as const,
     webhooks: ["developer", "webhooks"] as const,
+    publicApi: ["developer", "public-api"] as const,
+    allMessages: (webhookId: string, event: string, status: string, page: number) => ["developer", "webhooks", "all", webhookId, event, status, page] as const,
     webhookMessages: (id: string, status: string, page: number) => ["developer", "webhooks", id, status, page] as const,
   },
 };
