@@ -17715,6 +17715,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/delivery/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/delivery/riders": {
         parameters: {
             query?: never;
@@ -17757,6 +17773,166 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["settleDeliveryCash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getFleet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRiderPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet/riders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addFleetRider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet/riders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateFleetRider"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addFleetShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet/shifts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateFleetShift"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addFleetVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet/vehicles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateFleetVehicle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addFleetZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/fleet/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateFleetZone"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -27304,6 +27480,7 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             customerName?: string;
+            deliveryCharge?: string;
             /** Format: uuid */
             id?: string;
             note?: string;
@@ -27315,6 +27492,7 @@ export interface components {
             riderName?: string;
             settled?: boolean;
             status?: string;
+            zoneName?: string;
         };
         DeliveryOrderRequest: {
             address: string;
@@ -27326,10 +27504,16 @@ export interface components {
             customerName: string;
             note?: string;
             phone: string;
+            pincode?: string;
         };
         DeliveryPlan: {
             trips?: components["schemas"]["DeliveryTrip"][];
             waiting?: components["schemas"]["TripChallan"][];
+        };
+        DeliveryQuote: {
+            charge?: string;
+            freeFrom?: string;
+            zoneName?: string;
         };
         DeliveryRider: {
             active?: boolean;
@@ -27337,7 +27521,9 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+            onShift?: boolean;
             phone?: string;
+            shiftName?: string;
         };
         DeliveryRiderRequest: {
             /** Format: uuid */
@@ -29232,6 +29418,110 @@ export interface components {
             earlyAccessEnabled: boolean;
             enabled: boolean;
             name: string;
+        };
+        Fleet: {
+            branches?: components["schemas"]["DeliveryBranch"][];
+            canManage?: boolean;
+            riders?: components["schemas"]["FleetRider"][];
+            shifts?: components["schemas"]["FleetShift"][];
+            /** Format: date */
+            today?: string;
+            vehicleKinds?: components["schemas"]["FleetVehicleKind"][];
+            vehicles?: components["schemas"]["FleetVehicle"][];
+            zones?: components["schemas"]["FleetZone"][];
+        };
+        FleetRider: {
+            active?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            licenceUntil?: string;
+            name?: string;
+            onShift?: boolean;
+            phone?: string;
+            /** Format: uuid */
+            shiftId?: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        FleetRiderRequest: {
+            active?: boolean;
+            /** Format: date */
+            licenceUntil?: string;
+            name: string;
+            phone: string;
+            /** Format: uuid */
+            shiftId?: string;
+            /** Format: uuid */
+            vehicleId?: string;
+        };
+        FleetShift: {
+            active?: boolean;
+            days?: number[];
+            /** @example 18:00 */
+            endsAt?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** @example 09:00 */
+            startsAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        FleetShiftRequest: {
+            active?: boolean;
+            days: number[];
+            endsAt: string;
+            name: string;
+            startsAt: string;
+        };
+        FleetVehicle: {
+            active?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            insuranceUntil?: string;
+            kind?: string;
+            name?: string;
+            /** Format: date */
+            pollutionUntil?: string;
+            registrationNo?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        FleetVehicleKind: {
+            code?: string;
+            label?: string;
+        };
+        FleetVehicleRequest: {
+            active?: boolean;
+            /** Format: date */
+            insuranceUntil?: string;
+            kind: string;
+            name: string;
+            /** Format: date */
+            pollutionUntil?: string;
+            registrationNo?: string;
+        };
+        FleetZone: {
+            active?: boolean;
+            charge?: string;
+            freeFrom?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            pincodes?: string[];
+            /** Format: int64 */
+            version?: number;
+        };
+        FleetZoneRequest: {
+            active?: boolean;
+            charge: string;
+            freeFrom?: string;
+            name: string;
+            pincodes: string[];
         };
         FollowUp: {
             assignee?: string;
@@ -38085,6 +38375,19 @@ export interface components {
         };
         ReviewRequest: {
             releaseLabel: string;
+        };
+        RiderPerformance: {
+            /** Format: int64 */
+            averageMinutes?: number;
+            cashCollected?: string;
+            cashHeld?: string;
+            /** Format: int64 */
+            delivered?: number;
+            /** Format: int64 */
+            failed?: number;
+            name?: string;
+            /** Format: uuid */
+            riderId?: string;
         };
         RoleAlert: {
             code?: string;
@@ -83137,6 +83440,30 @@ export interface operations {
             };
         };
     };
+    getDeliveryQuote: {
+        parameters: {
+            query: {
+                branchId: string;
+                pincode: string;
+                amount?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryQuote"];
+                };
+            };
+        };
+    };
     addDeliveryRider: {
         parameters: {
             query?: never;
@@ -83200,6 +83527,252 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getFleet: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fleet"];
+                };
+            };
+        };
+    };
+    getRiderPerformance: {
+        parameters: {
+            query: {
+                branchId: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderPerformance"][];
+                };
+            };
+        };
+    };
+    addFleetRider: {
+        parameters: {
+            query: {
+                branchId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetRiderRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateFleetRider: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetRiderRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addFleetShift: {
+        parameters: {
+            query: {
+                branchId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateFleetShift: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addFleetVehicle: {
+        parameters: {
+            query: {
+                branchId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetVehicleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateFleetVehicle: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetVehicleRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addFleetZone: {
+        parameters: {
+            query: {
+                branchId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetZoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateFleetZone: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FleetZoneRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
