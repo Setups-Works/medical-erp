@@ -1,5 +1,8 @@
-import { app, BrowserWindow, ipcMain, powerMonitor, safeStorage, session } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, safeStorage, session } from "electron";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { goodPassphrase, openBackup, sealBackup } from "./backup";
+import { ServerClock } from "./clock";
 import { idleLockTracker } from "./idle";
 import { Outbox } from "./outbox";
 import { parseDeviceRecord, Vault } from "./vault";
@@ -7,8 +10,9 @@ import { parseDeviceRecord, Vault } from "./vault";
 const POLL_MS = 15_000;
 
 /** The device channels (window.meno.device) and the idle lock. Every input is checked before use. */
-export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, idleLockMinutes: number): void {
+export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, idleLockMinutes: number): ServerClock {
   const vault = new Vault(join(app.getPath("userData"), "vault"), safeStorage);
+  const clock = new ServerClock(vault);
   const outbox = new Outbox(vault);
   ipcMain.handle("meno:device-get", () => vault.read());
   ipcMain.handle("meno:license-save", (_e, value: unknown) =>
@@ -19,6 +23,24 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
   ipcMain.handle("meno:offline-add", (_e, value: unknown) => outbox.add(value));
   ipcMain.handle("meno:offline-pending", () => outbox.pending());
   ipcMain.handle("meno:offline-remove", (_e, key: unknown) => outbox.remove(key));
+  ipcMain.handle("meno:server-time", () => clock.read());
+  // DSK-06: the waiting bills to a passphrase-protected file, and back into the queue.
+  ipcMain.handle("meno:backup-export", async (_e, passphrase: unknown) => {
+    const bills = outbox.pending();
+    if (!goodPassphrase(passphrase)) return { ok: false, reason: "passphrase" };
+    const chosen = await dialog.showSaveDialog({ defaultPath: `meno-offline-${new Date().toISOString().slice(0, 10)}.menobackup` });
+    if (chosen.canceled || !chosen.filePath) return { ok: false, reason: "cancelled" };
+    writeFileSync(chosen.filePath, sealBackup(bills, passphrase, new Date()), { mode: 0o600 });
+    return { ok: true, bills: bills.length };
+  });
+  ipcMain.handle("meno:backup-restore", async (_e, passphrase: unknown) => {
+    if (!goodPassphrase(passphrase)) return { ok: false, reason: "passphrase" };
+    const chosen = await dialog.showOpenDialog({ properties: ["openFile"], filters: [{ name: "MENO backup", extensions: ["menobackup"] }] });
+    const file = chosen.filePaths[0];
+    if (chosen.canceled || !file) return { ok: false, reason: "cancelled" };
+    const bills = statSync(file).size <= 50_000_000 ? openBackup(readFileSync(file, "utf8"), passphrase) : null;
+    return bills ? { ok: true, bills: outbox.restore(bills) } : { ok: false, reason: "unreadable" };
+  });
   ipcMain.handle("meno:device-set", (_e, value: unknown) => {
     const record = parseDeviceRecord(value);
     return record ? vault.write(record) : false;
@@ -35,4 +57,5 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
     if (crossed(powerMonitor.getSystemIdleTime())) getWindow()?.webContents.send("meno:idle-lock");
   }, POLL_MS).unref();
   powerMonitor.on("lock-screen", () => getWindow()?.webContents.send("meno:idle-lock"));
+  return clock;
 }

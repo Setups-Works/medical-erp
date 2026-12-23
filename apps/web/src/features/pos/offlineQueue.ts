@@ -3,7 +3,9 @@
 import type { PosBillRequest } from "@meno/api-client";
 import { isApiError } from "@meno/api-client";
 import { api } from "@/lib/api";
+import { toast } from "sonner";
 import { deviceBridge } from "@/lib/desktopDevice";
+import { currentOfflineLicense, OFFLINE_LICENSE_MESSAGE } from "@/lib/offlineLicense";
 import { isPractising } from "@/stores/practice";
 import { VOUCHER } from "./payment";
 
@@ -18,6 +20,12 @@ export async function keepBillForLater(error: unknown, body: PosBillRequest, key
   // A practice bill (AUT-12) is never kept: it would later be sent as a real one.
   if (isPractising()) return false;
   if (!offline || !body.branchId || !isApiError(error) || error.status !== 0) return false;
+  // LIC-07: after the licence's grace days, or with the clock set back, no new offline bill; waiting ones still sync.
+  const state = await currentOfflineLicense();
+  if (state !== "OK") {
+    toast.error(OFFLINE_LICENSE_MESSAGE[state]);
+    return false;
+  }
   return offline.add({ key, payload: JSON.stringify(body) });
 }
 

@@ -36,6 +36,13 @@ contextBridge.exposeInMainWorld("meno", {
     pending: (): Promise<{ deviceId: string; key: string; issuedAt: string; payload: string; signature: string }[]> => ipcRenderer.invoke("meno:offline-pending"),
     remove: (key: string): Promise<boolean> => ipcRenderer.invoke("meno:offline-remove", key),
   },
+  /** The latest time the server told this computer (LIC-07), in milliseconds. */
+  serverTime: (): Promise<number | null> => ipcRenderer.invoke("meno:server-time"),
+  /** Emergency backup of the waiting bills (DSK-06), protected by a passphrase. */
+  backup: {
+    export: (passphrase: string): Promise<{ ok: boolean; reason?: string; bills?: number }> => ipcRenderer.invoke("meno:backup-export", passphrase),
+    restore: (passphrase: string): Promise<{ ok: boolean; reason?: string; bills?: number }> => ipcRenderer.invoke("meno:backup-restore", passphrase),
+  },
   /** The signed license certificate (LIC-04), kept for offline use; the web app verifies it. */
   license: {
     save: (certificate: string): Promise<boolean> => ipcRenderer.invoke("meno:license-save", certificate),
