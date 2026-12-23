@@ -24,7 +24,7 @@ const STATUS_OPTIONS = [
  * filter by tax rate and status, add and end inline. With no tax rates yet nothing can be added, and the screen says
  * to add a rate first. Needs taxation.settings.manage (the API checks every call).
  */
-export function HsnRatesTab() {
+export function HsnRatesTab({ onOpenTaxRates }: { onOpenTaxRates: () => void }) {
   const [search, setSearch] = useState("");
   const q = hsnSearchTerm(useDebouncedValue(search));
   const [taxRateId, setTaxRateId] = useState(ANY);
@@ -89,9 +89,12 @@ export function HsnRatesTab() {
         </Button>
       </div>
       {noRates ? (
-        <p className="text-[12.5px] text-ink-3" data-testid="hsn-needs-rate">
-          Add a tax rate first (Tax rates tab). Each HSN code takes one of your tax rates.
-        </p>
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-3" data-testid="hsn-needs-rate">
+          <span>Add a tax rate first. Each HSN code takes one of your tax rates.</span>
+          <Button variant="outline" size="sm" onClick={onOpenTaxRates} data-testid="open-tax-rates">
+            Go to Tax rates
+          </Button>
+        </div>
       ) : tooShort ? (
         <p className="text-[12.5px] text-ink-3">Type at least {MIN_HSN_SEARCH} digits to search.</p>
       ) : null}
