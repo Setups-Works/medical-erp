@@ -74,6 +74,7 @@ class AgentGuardsTest {
             Map.entry("identity.service.UserShortcutService", "a person's own key preferences, not business data"),
             Map.entry("tenancy.service.MyLanguageService", "a person's own screen language, not business data"),
             Map.entry("inventory.service.SaleStockService", "ledger writes inside a sale, which is audited as the invoice"),
+            Map.entry("inventory.service.StockReturnService", "ledger writes inside a return posting, which is audited as the return"),
             Map.entry("pricing.service.OfferEngine", "writes offer_use inside a counter sale; the invoice audit entry lists each offer and what it took off"),
             Map.entry("inventory.service.StockReceiptService", "ledger writes inside a purchase, which is audited as the document"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
