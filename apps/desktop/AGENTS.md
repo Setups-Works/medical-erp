@@ -36,6 +36,11 @@ tests/             Vitest for offline/sync logic; Playwright-Electron smoke (Ash
 
 Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop start`. Dev against `pnpm dev:web`: `pnpm --filter desktop dev` (`MENO_DESKTOP_DEV_URL`, ignored when packaged). Packaging copies `apps/web/out` to `resources/web`.
 
+## Offline backup and licence (DSK-06, LIC-07)
+
+- `src/devices/backup.ts`: File → Export offline backup… writes the waiting signed bills to a passphrase-protected file (scrypt + AES-256-GCM); restore queues them again (the server checks signatures and duplicates).
+- `src/devices/clock.ts`: the latest `Date` the API answered with, kept in the vault. The web app (`lib/offlineLicense.ts`) refuses a new offline bill when the clock was set back, the certificate is older than its lifetime, or the grace days have passed. An unreadable certificate does not restrict: the server enforces (ADR-0015).
+
 ## Cash drawer and pole display (POS-13)
 
 `src/devices/hardware/`: `window.meno.hardware.{get,set,openDrawer,display}`. Where they are plugged in is kept on the computer (`hardware.json`), validated in `config.ts`. Drawer: ESC/POS pulse to a network printer (port 9100) or a system printer (CUPS raw; on Windows the printer must be shared under its own name). Display: ESC/POS VFD frames to a serial port or the network. Set up under Devices; the counter opens the drawer after a cash bill on a counter marked "has cash drawer". Not tried on physical hardware yet.

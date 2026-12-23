@@ -149,7 +149,7 @@ Goal: a single Tamil Nadu medical shop bills every sale in MENO for 30 days, onl
 | AUT-10 | Data step | B | P3 | 28. Onboarding and account setup (24-11- |
 | AUT-13 | Go-live | B | P3 | 28. Onboarding and account setup (24-11- |
 | AUT-15 | Resume and progress | B | P2 | 28. Onboarding and account setup (24-11- |
-| PLT-32 | Excel import templates done properly | B | P3 | 30. Ideas from the Ekagraha ERP codebase |
+| PLT-32 | Excel import templates done properly | B | P3 | 30. Ideas from an ERP codebase |
 | PLT-39 | Feature flags and release channels | B | P4 | 31. Enterprise readiness (24-11-2026) |
 | PLT-43 | Performance budgets in CI | B | P4 | 31. Enterprise readiness (24-11-2026) |
 | SEC-01 | Tamper-evident records | B | P4 | 32. Security (`security`, 24-11-2026) |

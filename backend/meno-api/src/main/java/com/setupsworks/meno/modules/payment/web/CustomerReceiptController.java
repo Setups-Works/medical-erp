@@ -8,6 +8,8 @@ import java.util.UUID;
 import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.payment.domain.CustomerReceiptStatus;
 import com.setupsworks.meno.modules.payment.service.CustomerReceiptService;
+import com.setupsworks.meno.modules.payment.service.CustomerReceiptService.CollectionCustomer;
+import com.setupsworks.meno.modules.payment.service.CustomerReceiptService.CollectionInvoice;
 import com.setupsworks.meno.modules.payment.service.CustomerReceiptService.Created;
 import com.setupsworks.meno.modules.payment.service.CustomerReceiptService.NewAllocation;
 import com.setupsworks.meno.modules.payment.service.CustomerReceiptService.NewReceiptRequest;
@@ -61,7 +63,8 @@ class CustomerReceiptController {
 
     @Operation(operationId = "customerReceiptOptions", summary = "What the Record payment form offers",
             description = "The tenant's active payment modes (from the document masters, never a fixed list), its "
-                    + "branches, the limits and whether the master marks cheque modes. Needs payment.customer.view or .manage.")
+                    + "branches, the limits and whether the master marks cheque modes. Needs payment.customer.view, .manage "
+                    + "or payment.collection.record (their own branches).")
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
@@ -69,8 +72,29 @@ class CustomerReceiptController {
         return service.options();
     }
 
+    @Operation(operationId = "collectionCustomers", summary = "The field collector's own customers (MOB-03)",
+            description = "Needs payment.collection.record or payment.customer.manage. The customers of the salesman linked "
+                    + "to the login; empty when the login isn't linked (office staff search all customers instead).")
+    @ApiResponse(responseCode = "200", description = "Customers")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/collect/customers")
+    List<CollectionCustomer> collectionCustomers() {
+        return service.collectionCustomers();
+    }
+
+    @Operation(operationId = "collectionInvoices", summary = "A customer's open invoices at one branch (MOB-03)",
+            description = "Needs payment.collection.record (own customers and branches only) or payment.customer.manage. "
+                    + "Oldest due first.")
+    @ApiResponse(responseCode = "200", description = "Open invoices")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "RECEIPT_SUPPLIER_NOT_FOUND, RECEIPT_BRANCH_NOT_FOUND")
+    @GetMapping("/collect/customers/{customerId}/invoices")
+    List<CollectionInvoice> collectionInvoices(@PathVariable UUID customerId, @RequestParam UUID branchId) {
+        return service.collectionInvoices(customerId, branchId);
+    }
+
     @Operation(operationId = "listCustomerReceipts", summary = "Customer receipts (page envelope with totals)",
-            description = "Newest receipt date first. status is RECORDED, CLEARED or REVERSED; q searches the number, "
+            description = "A field collector (payment.collection.record only) sees the receipts they recorded. Newest receipt date first. status is RECORDED, CLEARED or REVERSED; q searches the number, "
                     + "the reference and the cheque number (2+ characters); from / to (yyyy-MM-dd, inclusive) filter "
                     + "on the receipt date. totals count the filter WITHOUT its status, so the tabs always show every "
                     + "status; paid and onAccount leave reversed receipts out. Money is text with 4 decimals.")
@@ -99,7 +123,8 @@ class CustomerReceiptController {
     }
 
     @Operation(operationId = "recordCustomerReceipt", summary = "Record a receipt to a customer",
-            description = "Needs payment.customer.manage. Idempotency-Key (8-64 of letters, digits . _ : -) is "
+            description = "Needs payment.customer.manage, or payment.collection.record for one of the collector's "
+                    + "own customers and branches. Idempotency-Key (8-64 of letters, digits . _ : -) is "
                     + "required: a retry with the same key and content returns the original payment (201 with "
                     + "Idempotent-Replayed: true); the same key with different content is 422 "
                     + "COMMON_IDEMPOTENCY_MISMATCH. amount and each allocation are text with up to 4 decimals above 0; "

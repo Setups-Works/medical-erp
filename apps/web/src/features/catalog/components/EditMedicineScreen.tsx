@@ -5,15 +5,20 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type ItemDetail, type ItemFormOptions } from "@meno/api-client";
+import { isApiError, type ItemAddOptions, type ItemDetail, type MedicineReferenceProduct } from "@meno/api-client";
 import { Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, PageHeader, Select, Skeleton, SuggestInput, Textarea } from "@meno/ui";
 import { itemForm, type ItemForm } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useItem, useItemFormOptions, useUpdateItem } from "../queries";
+import { useAddOptions } from "../addQueries";
+import { ADD_NEW, NOTHING, blanksFrom, choose, groupChoices, newMasterName, newMasterOptions, referenceToForm, unitChoices, withNew, type EditFillField } from "../addUtils";
+import { useItem, useUpdateItem } from "../queries";
 import { NO_SCHEDULE, formToItemRequest, itemToForm, scheduleBadge } from "../utils";
+import { MedicineReferenceSearch } from "./MedicineReferenceSearch";
+import { QuickCreateDialog, type QuickKind } from "./QuickCreateDialog";
 
 const LIST = "/masters/items/";
+type GroupField = "categoryId" | "therapeuticClassId" | "packUnitId";
 const RX_OPTIONS = [
   { value: "UNSET", label: "Not set yet" },
   { value: "YES", label: "Yes, needs a prescription" },
@@ -23,14 +28,15 @@ const RX_OPTIONS = [
 /**
  * Edit medicine (/masters/items/[id]/edit, CAT-01), served at /masters/items/edit?id= because the static export
  * can't pre-render ids (ADR-0003). Changes every detail the medicine master holds today; the API audits each save
- * with before / after values. Ctrl+S saves, Esc goes back (asking first when there are unsaved changes). Needs
+ * with before / after values, and adds the brand, companies, category, class, unit and salts that are new. Picking a
+ * match from the medicine reference fills only the empty fields. Ctrl+S saves, Esc goes back (asking first when there are unsaved changes). Needs
  * catalog.item.manage; the API checks every call.
  */
 export function EditMedicineScreen() {
   const id = useSearchParams().get("id") ?? "";
   const permissions = usePermissions();
   const item = useItem(id);
-  const options = useItemFormOptions();
+  const options = useAddOptions();
   // Here, not in the form: a save bumps the version, which remounts the form (keyed by it) and would drop the notice.
   const [savedVersion, setSavedVersion] = useState<number | null>(null);
   const denied = !permissions.isPending && !permissions.isError && !permissions.has("catalog.item.manage");
@@ -99,7 +105,7 @@ export function EditMedicineScreen() {
   );
 }
 
-function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemDetail; options: ItemFormOptions; saved: boolean; onSaved: (version: number) => void; onReload: () => void }) {
+function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemDetail; options: ItemAddOptions; saved: boolean; onSaved: (version: number) => void; onReload: () => void }) {
   const router = useRouter();
   const save = useUpdateItem();
   const [formError, setFormError] = useState<string | null>(null);
@@ -114,17 +120,46 @@ function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemD
   const forms = options.dosageForms ?? [];
   const badge = scheduleBadge(item);
 
+  // What a picked reference product filled in; its id tells the API the composition can be read into salts.
+  const [reference, setReference] = useState<{ id: string; name: string; filled: Partial<Record<EditFillField, string>> } | null>(null);
+  const [quick, setQuick] = useState<{ kind: QuickKind; field: GroupField } | null>(null);
+  const { setValue } = form;
+  const applyReference = (p: MedicineReferenceProduct) => {
+    const filled = blanksFrom(referenceToForm(p, { categories: options.categories, therapeuticClasses: options.therapeuticClasses, units: options.units }), form.getValues());
+    if (p.name) setValue("name", p.name.trim(), { shouldDirty: true, shouldValidate: true });
+    setReference({ id: p.productId ?? "", name: p.name ?? "", filled });
+  };
+  // After the render that adds new names to the dropdowns: a dropdown can only show a choice it already has.
+  useEffect(() => {
+    for (const [field, value] of Object.entries(reference?.filled ?? {}) as [EditFillField, string][]) setValue(field, value, { shouldDirty: true, shouldValidate: true });
+  }, [reference, setValue]);
+
+  /** The active list, plus the medicine's own choice when it was made inactive since, plus new names. */
+  const groupOptions = (field: GroupField, list: { value: string; label: string }[], own: { id?: string; name?: string } | undefined, noun: string) => {
+    const kept = own?.id && !list.some((o) => o.value === own.id) ? [{ value: own.id, label: own.name ?? "" }] : [];
+    return withNew([...choose([...list, ...kept], "None"), ...newMasterOptions(reference?.filled[field], form.watch(field))], noun);
+  };
+  const groupHint = (field: GroupField) => {
+    const name = newMasterName(form.watch(field));
+    return name ? `Will be created: ${name}` : undefined;
+  };
+  const groupSelect = (field: GroupField, kind: QuickKind, list: { value: string; label: string }[]) => (
+    <Controller control={form.control} name={field} render={({ field: f }) => <Select ref={f.ref} value={f.value || NOTHING} onValueChange={(v) => (v === ADD_NEW ? setQuick({ kind, field }) : f.onChange(v === NOTHING ? "" : v))} options={list} />} />
+  );
+
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
     try {
-      const updated = await save.mutateAsync({ id: item.id ?? "", body: formToItemRequest(v), version: item.version ?? 0 });
+      const updated = await save.mutateAsync({ id: item.id ?? "", body: { ...formToItemRequest(v), referenceId: reference?.id || undefined }, version: item.version ?? 0 });
       onSaved(updated.version ?? 0);
     } catch (e) {
       if (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT") {
         setConflict(true);
         return;
       }
-      setFormError(applyApiError(e, form.setError, { CATALOG_ITEM_CODE_TAKEN: "code", CATALOG_SCHEDULE_UNKNOWN: "schedule", CATALOG_PACK_QUANTITY_INVALID: "packQuantity" }));
+      setFormError(applyApiError(e, form.setError, { CATALOG_ITEM_CODE_TAKEN: "code", CATALOG_SCHEDULE_UNKNOWN: "schedule", CATALOG_PACK_QUANTITY_INVALID: "packQuantity",
+        CATALOG_CATEGORY_NOT_FOUND: "categoryId", CATALOG_CATEGORY_INACTIVE: "categoryId", CATALOG_CLASS_NOT_FOUND: "therapeuticClassId", CATALOG_CLASS_INACTIVE: "therapeuticClassId",
+        CATALOG_UNIT_NOT_FOUND: "packUnitId", CATALOG_UNIT_INACTIVE: "packUnitId", CATALOG_UNIT_NAME_INVALID: "packUnitId", CATALOG_UNIT_CODE_TAKEN: "packUnitId", CATALOG_ITEM_UNIT_FIXED: "packUnitId" }));
     }
   });
 
@@ -178,19 +213,24 @@ function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemD
 
       <FieldGroup title="Details">
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Medicine name" error={errors.name?.message} required className="md:col-span-2">
-            <Input autoComplete="off" autoFocus {...form.register("name")} />
+          <Field label="Medicine name" error={errors.name?.message} hint="Change the name to search the medicine reference. Picking a match fills only the empty fields." required className="md:col-span-2">
+            <Controller control={form.control} name="name" render={({ field }) => <MedicineReferenceSearch saved value={field.value} onChange={field.onChange} onBlur={field.onBlur} onPick={applyReference} />} />
           </Field>
+          {reference && (
+            <Callout tone="info" className="md:col-span-2" data-testid="reference-picked">
+              {Object.keys(reference.filled).length > 0 ? <>The empty fields were filled from <span className="font-medium">{reference.name}</span>. Check them before you save; masters that are new are added too.</> : <>Every field <span className="font-medium">{reference.name}</span> could fill already has a value, so only the name was changed.</>}
+            </Callout>
+          )}
           <Field label="Print name" error={errors.printName?.message} hint="Shorter name for bills. Leave blank to print the medicine name." optional>
             <Input autoComplete="off" {...form.register("printName")} />
           </Field>
-          <Field label="Marketed by" error={errors.marketedBy?.message} hint="The company that sells it, if that is not the manufacturer." optional>
+          <Field label="Marketed by" error={errors.marketedBy?.message} hint="The company that sells it, if that is not the manufacturer. A new one is added when you save." optional>
             <Input autoComplete="off" {...form.register("marketedBy")} />
           </Field>
           <Field label="Code" error={errors.code?.message} hint="Your own short code. Letters, digits, / _ or -." optional>
             <Input autoComplete="off" className="font-mono" {...form.register("code")} />
           </Field>
-          <Field label="Brand" error={errors.brand?.message} optional>
+          <Field label="Brand" error={errors.brand?.message} hint="A new brand is added to your brands when you save." optional>
             <Input autoComplete="off" {...form.register("brand")} />
           </Field>
           <Field label="Generic name" error={errors.genericName?.message} optional>
@@ -199,6 +239,26 @@ function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemD
           <Field label="Manufacturer" error={errors.manufacturerName?.message} hint="Pick one or type a new name to add it." optional className="md:col-span-2">
             <Controller control={form.control} name="manufacturerName" render={({ field }) => <SuggestInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} suggestions={makers} autoComplete="off" />} />
           </Field>
+        </div>
+      </FieldGroup>
+
+      <FieldGroup title="Classification">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Category" error={errors.categoryId?.message} hint={groupHint("categoryId")} optional>
+            {groupSelect("categoryId", "category", groupOptions("categoryId", groupChoices(options.categories), item.category, "category"))}
+          </Field>
+          <Field label="Therapeutic class" error={errors.therapeuticClassId?.message} hint={groupHint("therapeuticClassId")} optional>
+            {groupSelect("therapeuticClassId", "therapeuticClass", groupOptions("therapeuticClassId", groupChoices(options.therapeuticClasses), item.therapeuticClass, "therapeutic class"))}
+          </Field>
+          {item.packUnit ? (
+            <Field label="Pack unit" hint="Stock and purchases count in this unit, so it can't be changed.">
+              <Input value={`${item.packUnit.name} (${item.packUnit.code})`} disabled readOnly />
+            </Field>
+          ) : (
+            <Field label="Pack unit" error={errors.packUnitId?.message} hint={groupHint("packUnitId") ?? "Stock and purchases count in this unit. Once saved it can't be changed."} optional>
+              {groupSelect("packUnitId", "unit", groupOptions("packUnitId", unitChoices(options.units), undefined, "unit"))}
+            </Field>
+          )}
         </div>
       </FieldGroup>
 
@@ -273,6 +333,14 @@ function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemD
           </>
         )}
       </div>
+      {quick && (
+        <QuickCreateDialog
+          kind={quick.kind}
+          onClose={() => setQuick(null)}
+          // One tick later, so the dropdown has the new option mounted before it is asked to show it.
+          onCreated={(id) => setTimeout(() => setValue(quick.field, id, { shouldDirty: true, shouldValidate: true }), 0)}
+        />
+      )}
     </form>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyAddForm, formToCreateRequest, mrpHint, newMasterOptions, referenceToForm } from "@/features/catalog/addUtils";
+import { blanksFrom, emptyAddForm, formToCreateRequest, mrpHint, newMasterOptions, referenceToForm } from "@/features/catalog/addUtils";
 
 describe("referenceToForm", () => {
   it("maps the reference product to the form's fields", () => {
@@ -53,6 +53,13 @@ describe("referenceToForm", () => {
   it("never fills barcode, HSN, GST, schedule or Rx", () => {
     const keys = Object.keys(referenceToForm({ name: "x", composition: "y", manufacturer: "z" }));
     for (const k of ["barcodes", "hsnCode", "taxRateId", "schedule", "rxRequired"]) expect(keys).not.toContain(k);
+  });
+});
+
+describe("blanksFrom", () => {
+  it("fills only what is empty on an existing medicine", () => {
+    const current = { brand: "Our brand", genericName: " ", composition: "", manufacturerName: "", dosageForm: "", packType: "", packQuantity: "10", packLabel: "", categoryId: "", therapeuticClassId: "c1", packUnitId: "" };
+    expect(blanksFrom({ name: "Dolo", brand: "Dolo", genericName: "Paracetamol", packQuantity: "15", categoryId: "NEW:Pain", therapeuticClassId: "c2" }, current)).toEqual({ genericName: "Paracetamol", categoryId: "NEW:Pain" });
   });
 });
 

@@ -9,10 +9,8 @@ test.describe("stock audit", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Stock audit" })).toBeVisible();
     await expect(page.getByText("No counts yet.")).toBeVisible();
     await page.getByTestId("new-count").click();
-    await page.getByTestId("count-start").click();
-    await expect(page.getByTestId("count-form")).toContainText("Choose the branch.");
-    await page.getByTestId("count-branch").click();
-    await page.getByRole("option", { name: "Main shop" }).click();
+    // The mock business has one branch, so it is already chosen.
+    await expect(page.getByTestId("count-branch")).toContainText("Main shop");
     await page.getByTestId("count-start").click();
     await expect(page.getByTestId("count-detail")).toContainText("0 of 2 counted");
 

@@ -17,8 +17,12 @@ import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.catalog.domain.ItemFieldRules;
+import com.setupsworks.meno.modules.catalog.repository.CategoryStore;
+import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries.Named;
+import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries.UnitRef;
 import com.setupsworks.meno.modules.catalog.repository.ItemQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
+import com.setupsworks.meno.modules.catalog.repository.UnitStore;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ManufacturerOption;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ScheduleOption;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -44,9 +48,11 @@ public class ItemEditService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ItemMastersService masters;
 
     ItemEditService(ItemStore store, ItemQueries queries, PermissionChecker permissions, AuditRecorder audit,
-            Clock clock) {
+            Clock clock, ItemMastersService masters) {
+        this.masters = masters;
         this.store = store;
         this.queries = queries;
         this.permissions = permissions;
@@ -67,7 +73,8 @@ public class ItemEditService {
             String packQuantity, String packLabel, String schedule, String scheduleLabel, Boolean rxRequired,
             String hsnCode, String source, boolean active, LocalDate discontinuedAt, String discontinuedReason,
             ReplacementItem replacement, Instant createdAt, Instant updatedAt, long version, UUID mergedIntoId,
-            String mergedIntoName, Instant mergedAt, String marketedBy) {
+            String mergedIntoName, Instant mergedAt, String marketedBy, Named category, Named therapeuticClass,
+            UnitRef packUnit) {
     }
 
     /** The medicine suggested instead of a discontinued one. */
@@ -88,6 +95,14 @@ public class ItemEditService {
             String packLabel, String schedule, Boolean rxRequired, String hsnCode, boolean active, long version, String marketedBy) {
     }
 
+    /**
+     * What the medicine is filed under (PUT, optional). For each, the id wins; the name is looked up and added when new;
+     * neither clears it. Without this block all three stay as they are.
+     */
+    public record GroupChange(UUID categoryId, String categoryName, UUID therapeuticClassId,
+            String therapeuticClassName, UUID packUnitId, String packUnitName) {
+    }
+
     @Transactional(readOnly = true)
     public ItemDetail get(UUID id) {
         permissions.require(ItemListService.VIEW);
@@ -106,8 +121,12 @@ public class ItemEditService {
                 queries.schedules().stream().map(s -> new ScheduleOption(s[0], s[1])).toList());
     }
 
+    /**
+     * Saves the medicine and adds the masters it names that don't exist yet ({@link ItemMastersService}).
+     * {@code fromReference}: the medicine reference filled the form, so its composition can be read into salts.
+     */
     @Transactional
-    public ItemDetail update(UUID id, ItemChange c) {
+    public ItemDetail update(UUID id, ItemChange c, GroupChange groupChange, boolean fromReference) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
@@ -143,11 +162,7 @@ public class ItemEditService {
                 manufacturerId = current.values().manufacturerId();
                 manufacturerName = current.manufacturerName();
             } else {
-                ItemStore.Manufacturer m = store.findOrAddManufacturer(tenantId, c.manufacturerName(), userId, now);
-                if (m.created()) {
-                    audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.MANUFACTURER, m.id(),
-                            "Added manufacturer " + m.name()).after(Map.of("name", m.name())));
-                }
+                ItemStore.Manufacturer m = masters.manufacturer(c.manufacturerName());
                 manufacturerId = m.id();
                 manufacturerName = m.name();
             }
@@ -158,6 +173,9 @@ public class ItemEditService {
                 schedule, c.rxRequired(), c.hsnCode(), c.active(), c.marketedBy());
         Map<String, Object> before = auditValues(current.values(), current.manufacturerName());
         Map<String, Object> after = auditValues(next, manufacturerName);
+        ItemStore.Groups groups = groupChange == null ? current.groups() : groups(current.groups(), groupChange);
+        putGroups(before, current.groups());
+        putGroups(after, groups);
         before.keySet().removeIf(k -> Objects.equals(before.get(k), after.get(k)));
         after.keySet().retainAll(before.keySet());
         if (before.isEmpty()) {
@@ -167,12 +185,60 @@ public class ItemEditService {
 
         try {
             store.update(tenantId, id, next, userId, now);
+            store.updateGroups(tenantId, id, groups);
         } catch (DuplicateKeyException e) {
             throw codeTaken(); // another save took the code between the check and the update
         }
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.ITEM, id, "Changed medicine " + c.name())
                 .before(before).after(after));
+        masters.brand(c.brand(), manufacturerId, c.marketedBy());
+        if (c.composition() != null && (fromReference || !"MANUAL".equals(current.source()))) {
+            // Free text typed by hand has no known shape and would put noise in the salt master.
+            masters.composition(c.composition());
+        }
         return detail(store.find(tenantId, id, false).orElseThrow(ItemEditService::notFound), schedules);
+    }
+
+    private ItemStore.Groups groups(ItemStore.Groups now, GroupChange c) {
+        return new ItemStore.Groups(
+                group(CategoryService.KIND_CATEGORY, now.category(), c.categoryId(), c.categoryName()),
+                group(CategoryService.KIND_THERAPEUTIC_CLASS, now.therapeuticClass(), c.therapeuticClassId(),
+                        c.therapeuticClassName()),
+                packUnit(now.packUnit(), c.packUnitId(), c.packUnitName()));
+    }
+
+    /** The group a medicine already has may stay even when it was made inactive since. */
+    private Named group(String kind, Named now, UUID id, String name) {
+        if (id == null && name == null) {
+            return null;
+        }
+        if (now != null && (id != null ? now.id().equals(id) : now.name().equalsIgnoreCase(name))) {
+            return now;
+        }
+        CategoryStore.Row row = masters.activeGroup(kind, id != null ? id : masters.category(kind, name));
+        return new Named(row.id(), row.name());
+    }
+
+    /** Purchases, opening stock and the HSN summary count in the pack unit, so it can be set once but not changed. */
+    private UnitRef packUnit(UnitRef now, UUID id, String name) {
+        if (now != null) {
+            if (id != null ? now.id().equals(id) : now.name().equalsIgnoreCase(name)) {
+                return now;
+            }
+            throw new MenoException(HttpStatus.CONFLICT, "CATALOG_ITEM_UNIT_FIXED",
+                    "The pack unit is already set. Stock and purchases count in it, so it can't be changed.");
+        }
+        if (id == null && name == null) {
+            return null;
+        }
+        UnitStore.Row row = masters.activeUnit(id != null ? id : masters.unit(name));
+        return new UnitRef(row.id(), row.values().code(), row.values().name());
+    }
+
+    private static void putGroups(Map<String, Object> m, ItemStore.Groups g) {
+        m.put("category", g.category() == null ? null : g.category().name());
+        m.put("therapeuticClass", g.therapeuticClass() == null ? null : g.therapeuticClass().name());
+        m.put("packUnit", g.packUnit() == null ? null : g.packUnit().code());
     }
 
     /** Audit view of the values: the manufacturer by name, the pack quantity as plain text. */
@@ -209,7 +275,8 @@ public class ItemEditService {
                 flag == null ? null : flag.at(), flag == null ? null : flag.reason(),
                 flag == null || flag.replacementId() == null ? null
                         : new ReplacementItem(flag.replacementId(), flag.replacementName()),
-                d.createdAt(), d.updatedAt(), d.version(), d.mergedIntoId(), d.mergedIntoName(), d.mergedAt(), v.marketedBy());
+                d.createdAt(), d.updatedAt(), d.version(), d.mergedIntoId(), d.mergedIntoName(), d.mergedAt(), v.marketedBy(),
+                d.groups().category(), d.groups().therapeuticClass(), d.groups().packUnit());
     }
 
     private static String plain(BigDecimal n) {

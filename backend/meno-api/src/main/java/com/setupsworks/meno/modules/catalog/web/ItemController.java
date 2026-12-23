@@ -394,13 +394,19 @@ class ItemController {
     @Operation(summary = "Change a medicine (whole set of details)",
             description = "If-Match: the medicine's version. Blank text clears a field. manufacturerName picks your "
                     + "manufacturer with that name (ignoring case) or adds it. Saving without changes keeps the "
-                    + "version. Audited with the changed values.")
+                    + "version. Audited with the changed values. A new marketer and brand are added too, and the salts and "
+                    + "composition when the medicine came from the reference or referenceId is sent. classification "
+                    + "files the medicine under a category, therapeutic class and pack unit by id, or by name (added "
+                    + "when new); without it they stay as they are. A pack unit can be set once, not changed.")
     @ApiResponse(responseCode = "200", description = "Saved; ETag = the new version")
     @ApiResponse(responseCode = "400", description = "CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, "
-            + "COMMON_IF_MATCH_INVALID, field errors")
+            + "COMMON_IF_MATCH_INVALID, CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, "
+            + "CATALOG_CATEGORY_INACTIVE, CATALOG_CLASS_INACTIVE, CATALOG_UNIT_INACTIVE, CATALOG_UNIT_NAME_INVALID, "
+            + "field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND")
-    @ApiResponse(responseCode = "409", description = "CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "409", description = "CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT, "
+            + "CATALOG_ITEM_UNIT_FIXED")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ItemDetail> updateItem(@PathVariable UUID id,
@@ -411,7 +417,8 @@ class ItemController {
                 text(r.brand()), text(r.genericName()), text(r.composition()), text(r.manufacturerName()),
                 text(r.dosageForm()), text(r.packType()),
                 text(r.packQuantity()) == null ? null : new BigDecimal(r.packQuantity().trim()), text(r.packLabel()),
-                text(r.schedule()), r.rxRequired(), text(r.hsnCode()), r.active(), version, text(r.marketedBy())));
+                text(r.schedule()), r.rxRequired(), text(r.hsnCode()), r.active(), version, text(r.marketedBy())),
+                r.classification() == null ? null : r.classification().change(), text(r.referenceId()) != null);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(item.version())).body(item);
     }
 
@@ -472,6 +479,22 @@ class ItemController {
             @Size(max = ItemFieldRules.SCHEDULE_MAX) String schedule,
             Boolean rxRequired,
             @Pattern(regexp = ItemFieldRules.HSN, message = ItemFieldRules.HSN_MESSAGE) String hsnCode,
-            @NotNull Boolean active) {
+            @NotNull Boolean active,
+            @Pattern(regexp = "^(DDID|SEED)[A-Z0-9]{4,20}$", message = "That isn't a medicine reference id.") String referenceId,
+            @Valid ItemClassification classification) {
+    }
+
+    /** Category, therapeutic class and pack unit, each by id or by the name of one that may not exist yet. */
+    record ItemClassification(UUID categoryId,
+            @Size(max = 100) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String categoryName,
+            UUID therapeuticClassId,
+            @Size(max = 100) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String therapeuticClassName,
+            UUID packUnitId,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packUnitName) {
+
+        ItemEditService.GroupChange change() {
+            return new ItemEditService.GroupChange(categoryId, text(categoryName), therapeuticClassId,
+                    text(therapeuticClassName), packUnitId, text(packUnitName));
+        }
     }
 }

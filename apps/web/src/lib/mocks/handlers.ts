@@ -1142,7 +1142,7 @@ const countHandlers = [
     const b = (await request.json()) as { branchId?: string; scope?: string; itemIds?: string[]; notes?: string };
     if (b.scope === "ITEMS" && !b.itemIds?.length) return problem(400, "INVENTORY_COUNT_ITEMS_INVALID", "Choose 1 to 200 medicines to count.");
     const c: MockCount = { id: crypto.randomUUID(), docNo: `SC/${String(mockCounts.length + 1).padStart(4, "0")}`, docDate: new Date().toISOString().slice(0, 10), branchId: b.branchId ?? "", branchName: "Main shop", scope: b.scope ?? "ALL", status: "COUNTING", notes: b.notes, version: 0,
-      lines: [{ id: crypto.randomUUID(), lineNo: 1, itemId: crypto.randomUUID(), itemName: "Paracetamol 500", batchId: crypto.randomUUID(), batchNo: "B-1", expiry: "2027-12-31", systemQty: "10", cost: 30 }, { id: crypto.randomUUID(), lineNo: 2, itemId: crypto.randomUUID(), itemName: "Cetirizine 10", batchId: crypto.randomUUID(), batchNo: "B-2", expiry: "2027-06-30", systemQty: "20", cost: 4 }] };
+      lines: [{ id: crypto.randomUUID(), lineNo: 1, itemId: mockBarcodes[0]?.itemId ?? "", itemName: "Paracetamol 500", batchId: crypto.randomUUID(), batchNo: "B-1", expiry: "2027-12-31", systemQty: "10", cost: 30 }, { id: crypto.randomUUID(), lineNo: 2, itemId: crypto.randomUUID(), itemName: "Cetirizine 10", batchId: crypto.randomUUID(), batchNo: "B-2", expiry: "2027-06-30", systemQty: "20", cost: 4 }] };
     mockCounts.push(c);
     return HttpResponse.json(countView(c), { status: 201, headers: { ETag: `"0"` } });
   })),
@@ -9362,12 +9362,12 @@ const payHeaders = (p: MockPayment) => ({ ETag: `"${p.version}"` });
 const payIdem: Record<string, { hash: string; id: string }> = {};
 const payField = (field: string, message: string) => problem(400, "COMMON_VALIDATION_FAILED", message, { errors: [{ field, message }] });
 // ---- customer receipts (ACC-01): an in-memory list for the Receipts page; on-account only needs no invoice rows.
-type MockReceipt = { id: string; docNo: string; customerId: string; customerName: string; branchId: string; date: string; amount: string; modeCode: string; reference?: string; status: "RECORDED" | "REVERSED"; reason?: string; createdAt: string; version: number };
+type MockReceipt = { id: string; docNo: string; customerId: string; customerName: string; branchId: string; date: string; amount: string; modeCode: string; reference?: string; status: "RECORDED" | "REVERSED"; reason?: string; createdAt: string; version: number; allocations?: { invoiceId: string; docNo: string; amount: string }[] };
 const mockReceipts: MockReceipt[] = [];
 const receiptView = (r: MockReceipt) => ({
   id: r.id, docNo: r.docNo, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], customerId: r.customerId, customerName: r.customerName, receiptDate: r.date,
   amount: r.amount, allocated: "0.0000", onAccount: r.amount, modeCode: r.modeCode, modeLabel: PAY_MODES.find((m) => m.code === r.modeCode)?.name ?? r.modeCode,
-  reference: r.reference, pdc: false, pendingClearance: false, status: r.status, reversalReason: r.reason, createdAt: r.createdAt, updatedAt: r.createdAt, createdByName: "Sample Owner", allocations: [], version: r.version,
+  reference: r.reference, pdc: false, pendingClearance: false, status: r.status, reversalReason: r.reason, createdAt: r.createdAt, updatedAt: r.createdAt, createdByName: "Sample Owner", allocations: r.allocations ?? [], version: r.version,
 });
 // ---- cheque bounce (ACC-14): one seeded cheque receipt (id ...c1); bouncing it reverses it and records the bounce.
 const MOCK_CHEQUE_RECEIPT = "00000000-0000-4000-8000-0000000000c1";
@@ -9397,12 +9397,22 @@ const branchDashboardHandlers = [
   })),
 ];
 const customerReceiptHandlers = [
+  // Field collection (MOB-03): the mock has no salesman link, so every customer is on the list and owes one invoice.
+  http.get(`${API}/customer-receipts/collect/customers`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("payment.collection.record")) return denied();
+    return HttpResponse.json(customersFor(user).map((c) => ({ id: c.id, name: c.name })));
+  })),
+  http.get(`${API}/customer-receipts/collect/customers/:customerId/invoices`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.collection.record")) return denied();
+    const branchId = new URL(request.url).searchParams.get("branchId");
+    return HttpResponse.json([{ invoiceId: "00000000-0000-4000-8000-0000000e0c01", branchId, docNo: "INV000041", docDate: LEDGER_TODAY, dueDate: LEDGER_TODAY, open: "500.0000" }]);
+  })),
   http.get(`${API}/customer-receipts/options`, withAuth(({ user }) => {
-    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
-    return HttpResponse.json({ modes: PAY_MODES, chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }], limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true });
+    if (!permissionsOf(user).some((p) => p === "payment.customer.view" || p === "payment.collection.record")) return denied();
+    return HttpResponse.json({ modes: PAY_MODES, chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }], limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true, businessName: "E2E Medicals" });
   })),
   http.get(`${API}/customer-receipts`, withAuth(({ user, request }) => {
-    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    if (!permissionsOf(user).some((p) => p === "payment.customer.view" || p === "payment.collection.record")) return denied();
     const p = new URL(request.url).searchParams;
     const scope = mockReceipts.filter((r) => !p.get("customerId") || r.customerId === p.get("customerId"));
     const rows = scope.filter((r) => !p.get("status") || r.status === p.get("status")).map(receiptView);
@@ -9435,17 +9445,17 @@ const customerReceiptHandlers = [
     return HttpResponse.json(mockBounce, { status: 201 });
   })),
   http.get(`${API}/customer-receipts/:id`, withAuth(({ user, params }) => {
-    if (!permissionsOf(user).includes("payment.customer.view")) return denied();
+    if (!permissionsOf(user).some((p) => p === "payment.customer.view" || p === "payment.collection.record")) return denied();
     if (params.id === MOCK_CHEQUE_RECEIPT) return HttpResponse.json(chequeReceipt(), { headers: { ETag: `"${mockBounce ? 1 : 0}"` } });
     const r = mockReceipts.find((x) => x.id === params.id);
     return r ? HttpResponse.json(receiptView(r), { headers: { ETag: `"${r.version}"` } }) : problem(404, "RECEIPT_NOT_FOUND", "This receipt doesn't exist.");
   })),
   http.post(`${API}/customer-receipts`, withAuth(async ({ user, request }) => {
-    if (!permissionsOf(user).includes("payment.customer.manage")) return denied();
+    if (!permissionsOf(user).some((p) => p === "payment.customer.manage" || p === "payment.collection.record")) return denied();
     const b = await body(request);
     const customer = customersFor(user).find((c) => c.id === b.customerId);
     if (!customer) return problem(404, "RECEIPT_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-    const r: MockReceipt = { id: newId(), docNo: `RCT${String(mockReceipts.length + 1).padStart(6, "0")}`, customerId: customer.id, customerName: customer.name, branchId: String(b.branchId), date: String(b.receiptDate), amount: paise4(payToPaise(String(b.amount))), modeCode: String(b.modeCode), reference: str(b.reference), status: "RECORDED", createdAt: new Date().toISOString(), version: 0 };
+    const r: MockReceipt = { id: newId(), docNo: `RCT${String(mockReceipts.length + 1).padStart(6, "0")}`, customerId: customer.id, customerName: customer.name, branchId: String(b.branchId), date: String(b.receiptDate), amount: paise4(payToPaise(String(b.amount))), modeCode: String(b.modeCode), reference: str(b.reference), status: "RECORDED", allocations: ((b.allocations ?? []) as { amount: string }[]).map((a) => ({ invoiceId: "00000000-0000-4000-8000-0000000e0c01", docNo: "INV000041", amount: paise4(payToPaise(a.amount)) })), createdAt: new Date().toISOString(), version: 0 };
     mockReceipts.unshift(r);
     return HttpResponse.json(receiptView(r), { status: 201, headers: { ETag: `"0"` } });
   })),

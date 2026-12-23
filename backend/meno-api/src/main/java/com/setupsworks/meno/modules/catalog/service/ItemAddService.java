@@ -324,34 +324,26 @@ public class ItemAddService {
                     "Pharma medicines are always tracked by batch.");
         }
         if (n.categoryId() != null) {
-            checkCategory(tenantId, n.categoryId(), "CATEGORY", "CATALOG_CATEGORY_NOT_FOUND",
-                    "Choose one of your active categories.");
+            masters.activeGroup(CategoryService.KIND_CATEGORY, n.categoryId());
         }
         if (n.therapeuticClassId() != null) {
-            checkCategory(tenantId, n.therapeuticClassId(), "THERAPEUTIC_CLASS", "CATALOG_CLASS_NOT_FOUND",
-                    "Choose one of your active therapeutic classes.");
+            masters.activeGroup(CategoryService.KIND_THERAPEUTIC_CLASS, n.therapeuticClassId());
         }
         if (n.storageConditionId() != null
                 && storage.find(tenantId, n.storageConditionId(), false).filter(s -> s.values().active()).isEmpty()) {
             throw bad("CATALOG_STORAGE_NOT_FOUND", "Choose one of your active storage conditions.");
         }
-        checkUnits(tenantId, n);
+        checkUnits(n);
         checkTax(n, department);
         return new ItemStore.Extras(department, nature, n.categoryId(), n.therapeuticClassId(), n.storageConditionId(),
                 n.packUnitId(), n.looseUnitId(), n.taxRateId(), n.taxInclusive(), n.shelfLifeMonths(),
                 n.warrantyMonths(), n.barcodeEnabled(), n.batchEnabled(), n.remarks());
     }
 
-    private void checkCategory(UUID tenantId, UUID id, String kind, String code, String message) {
-        if (categories.find(tenantId, id, false).filter(c -> c.kind().equals(kind) && c.active()).isEmpty()) {
-            throw bad(code, message);
-        }
-    }
-
-    private void checkUnits(UUID tenantId, NewItem n) {
+    private void checkUnits(NewItem n) {
         for (UUID unitId : new UUID[] { n.packUnitId(), n.looseUnitId() }) {
-            if (unitId != null && units.find(tenantId, unitId, false).filter(u -> u.values().active()).isEmpty()) {
-                throw bad("CATALOG_UNIT_NOT_FOUND", "Choose one of your active units.");
+            if (unitId != null) {
+                masters.activeUnit(unitId);
             }
         }
         if (n.looseUnitId() == null) {

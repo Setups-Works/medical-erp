@@ -518,6 +518,11 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 ## Retailer portal (`/portal`, WHS-10)
 `features/portal`, outside `(app)`: no MENO session, menu or permissions. All its calls go through `lib/portalApi.ts` (cookie only; never `api`), and its data lives under `keys.portal`, cleared on every sign-in and sign-out. A 401 shows the sign-in. The distributor's side is `PortalAccessSection` on Distributor orders → Retailers, which uses `api` and `keys.trade.portal`. Mock: `/portal/?link=mock-portal-link`, then shop code `K7QM-2XRA-9TBD`, password `sample shop 24`.
 
+## Field collection and camera count (MOB-03, MOB-05, ADR-0028)
+
+- `/wholesale/collect` is `features/payment/components/CollectScreen.tsx`; the shared text is `features/payment/collect.ts`.
+- The stock audit drawer has `features/counts/components/CountScanner.tsx`; reading and batch matching are pure in `features/counts/scan.ts`. The camera needs `BarcodeDetector` and a `Permissions-Policy` with `camera=(self)`.
+
 ## Salesman orders (`/wholesale/salesman-orders`, MOB-02)
 `features/fieldSales`. Every read goes through `liveOrSaved` (`queries.ts`): the API when it can be reached, else the day saved in IndexedDB (`device.ts`). Rules to keep:
 - Queries use `networkMode: "always"` and keep the last answer while the connection changes, so an order being typed is never closed.
@@ -577,3 +582,5 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 
 ## Store page (OMN-01)
 `/store/?s=` (`features/branches` `StorePageScreen`) is a public page outside the app shell; `StorePageForm` on `/admin/branches` sets it up. Hours are typed as text and read by `parseHours` in `@meno/validation`.
+
+- Search-as-you-type that acts on a result (the POS counter): while the list still answers the previous text (`keepPreviousData` + debounce) nothing in it may be picked; an early Enter waits for the answer (`PosSearch`).

@@ -1,6 +1,6 @@
 # Module `fieldsales` — AGENTS.md
 
-**Owner:** Nitheesh · **QA:** Ashok · **Phase:** P7 · **Features:** MOB-02 (built), MOB-03…04 (not built)
+**Owner:** Nitheesh · **QA:** Ashok · **Phase:** P7 · **Features:** MOB-02 (built), MOB-03 (built, in `payment`; this module supplies `FieldCollectorScope`), MOB-04 (not built)
 
 ## Purpose
 A wholesale salesman's day: own customers, visits and the orders taken on them (`/wholesale/salesman-orders`, Hub BE #1712 / FE #1713).
@@ -15,7 +15,7 @@ None.
 Publishes none. Listens to party merges (`FieldPartyEvents`): visits move to the customer that stays.
 
 ## Allowed dependencies
-audit, catalog, identity, party, sales, tenancy (each `::api`)
+audit, catalog, identity, party, payment, sales, tenancy (each `::api`)
 
 ## API
 `/api/v1/field-sales`: `me`, `day`, `customers/{id}` (+ `/items`, `/quote`), `item-names`, `visits` (+ `/{id}`, `/{id}/withdraw`), `team`, `logins`. Permissions `fieldsales.visit.manage`, `fieldsales.team.view`, `fieldsales.team.manage`. Limits in `meno.fieldsales`.
@@ -28,6 +28,6 @@ audit, catalog, identity, party, sales, tenancy (each `::api`)
 2. A visit's id is made on the phone. The same id again returns the stored visit; it never makes a second order.
 3. The server prices the order. A line whose rate or scheme differs from what the customer was shown refuses the whole order.
 4. An order here is a draft sales order: it moves no stock, tax or money.
-5. The web client is ADR-0024 (Proposed). Collections (MOB-03) need `payment` and are their own task.
+5. The web client is ADR-0024 (Proposed). Collections (MOB-03) are customer receipts in `payment`; `FieldCollectorScope` says whose money a representative may take (ADR-0028).
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.

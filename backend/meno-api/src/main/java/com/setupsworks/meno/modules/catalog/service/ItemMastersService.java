@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Finds or adds the masters a new medicine names (Add medicine, CAT-24): category, therapeutic class, pack unit, company,
+ * Finds or adds the masters a medicine names (Add and Edit medicine, CAT-24): category, therapeutic class, pack unit, company,
  * brand, salts and composition. Always inside the medicine's own transaction, so a refused medicine leaves nothing
  * behind. An existing row is used as it is and never changed; every added row is audited like one added on its own page.
  */
@@ -117,6 +117,24 @@ public class ItemMastersService {
             throw inactive("CATALOG_UNIT_INACTIVE", row.values().name());
         }
         return row.id();
+    }
+
+    /** A chosen group: it must be the business's own, of this kind and active. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public CategoryStore.Row activeGroup(String kind, UUID id) {
+        boolean isClass = CategoryService.KIND_THERAPEUTIC_CLASS.equals(kind);
+        return categories.find(tenant(), id, false).filter(c -> c.kind().equals(kind) && c.active())
+                .orElseThrow(() -> new MenoException(HttpStatus.BAD_REQUEST,
+                        isClass ? "CATALOG_CLASS_NOT_FOUND" : "CATALOG_CATEGORY_NOT_FOUND",
+                        isClass ? "Choose one of your active therapeutic classes." : "Choose one of your active categories."));
+    }
+
+    /** A chosen unit: it must be the business's own and active. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UnitStore.Row activeUnit(UUID id) {
+        return units.find(tenant(), id, false).filter(u -> u.values().active())
+                .orElseThrow(() -> new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_UNIT_NOT_FOUND",
+                        "Choose one of your active units."));
     }
 
     /** The company that makes the medicine. */
