@@ -2565,6 +2565,45 @@ paths:
       summary: "Filter lists: the tenant's people and the areas of the product"
       tags:
       - Activity
+  /api/v1/admin/assistant/settings:
+    get:
+      description: Needs assistant.settings.manage.
+      operationId: getAssistantSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantSettings"
+          description: OK
+      summary: "Settings, notice and usage"
+      tags:
+      - Assistant
+    put:
+      description: Needs assistant.settings.manage; If-Match = version once saved.
+      operationId: saveAssistantSettings
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantSettings"
+          description: OK
+      summary: "Accept the notice, switch on or off, set limits"
+      tags:
+      - Assistant
   /api/v1/admin/health:
     get:
       description: Needs tenancy.health.view. Read only; nothing here changes data.
@@ -3611,6 +3650,113 @@ paths:
       summary: Reject a request with a reason
       tags:
       - Approvals
+  /api/v1/assistant:
+    get:
+      description: Needs assistant.chat.use.
+      operationId: getAssistantHome
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantHome"
+          description: OK
+      summary: "Whether it is on, questions left, suggestions and recent conversations"
+      tags:
+      - Assistant
+  /api/v1/assistant/conversations/{id}:
+    delete:
+      description: Needs assistant.chat.use.
+      operationId: hideAssistantConversation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove my conversation from the list
+      tags:
+      - Assistant
+    get:
+      description: Needs assistant.chat.use.
+      operationId: getAssistantConversation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantConversationDetail"
+          description: OK
+      summary: My conversation with its answers
+      tags:
+      - Assistant
+  /api/v1/assistant/conversations/{id}/messages:
+    post:
+      description: Needs assistant.chat.use and an Idempotency-Key. The conversation
+        id is made by the client. Read-only.
+      operationId: askAssistant
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantAskRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantAnswer"
+          description: OK
+      summary: Ask a question
+      tags:
+      - Assistant
+  /api/v1/assistant/messages/{id}/rating:
+    put:
+      description: Needs assistant.chat.use.
+      operationId: rateAssistantAnswer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantRatingRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      summary: Thumbs up or down
+      tags:
+      - Assistant
   /api/v1/audit-events:
     get:
       description: "Filter by person, area of the product (module), kind of record,\
@@ -3802,6 +3948,7 @@ paths:
           - DOSE_PLAN
           - DOSE_SETTING
           - CUSTOMER_TICKET
+          - ASSISTANT_SETTING
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -4133,6 +4280,7 @@ paths:
           - DOSE_PLAN
           - DOSE_SETTING
           - CUSTOMER_TICKET
+          - ASSISTANT_SETTING
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -51106,6 +51254,196 @@ components:
           type: boolean
       required:
       - planId
+    AssistantAnswer:
+      type: object
+      properties:
+        conversationId:
+          type: string
+        link:
+          type: string
+        message:
+          $ref: "#/components/schemas/AssistantMessage"
+    AssistantAskRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        text:
+          type: string
+          maxLength: 1000
+          minLength: 0
+    AssistantCard:
+      type: object
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        title:
+          type: string
+        tool:
+          type: string
+    AssistantConversation:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    AssistantConversationDetail:
+      type: object
+      properties:
+        conversation:
+          $ref: "#/components/schemas/AssistantConversation"
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantMessage"
+    AssistantHome:
+      type: object
+      properties:
+        conversations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantConversation"
+        enabled:
+          type: boolean
+        providerReady:
+          type: boolean
+        questionsLeft:
+          type: integer
+          format: int32
+        suggestions:
+          type: array
+          items:
+            type: string
+    AssistantMessage:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantCard"
+        id:
+          type: string
+        rating:
+          type: integer
+          format: int32
+        role:
+          type: string
+        text:
+          type: string
+        toolsUsed:
+          type: array
+          items:
+            type: string
+    AssistantRatingRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 300
+          minLength: 0
+        rating:
+          type: integer
+          format: int32
+    AssistantSettings:
+      type: object
+      properties:
+        consentAt:
+          type: string
+          format: date-time
+        consentBy:
+          type: string
+        dailyQuota:
+          type: integer
+          format: int32
+        effectiveQuota:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
+        model:
+          type: string
+        notice:
+          type: string
+        noticeAccepted:
+          type: boolean
+        noticeVersion:
+          type: string
+        perMinute:
+          type: integer
+          format: int32
+        planQuota:
+          type: integer
+          format: int32
+        providerReady:
+          type: boolean
+        sendPartyNames:
+          type: boolean
+        usage:
+          $ref: "#/components/schemas/AssistantUsage"
+        version:
+          type: integer
+          format: int64
+    AssistantSettingsRequest:
+      type: object
+      properties:
+        acceptNoticeVersion:
+          type: string
+        dailyQuota:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
+        sendPartyNames:
+          type: boolean
+    AssistantUsage:
+      type: object
+      properties:
+        byUser:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantUserUsage"
+        questionsThisMonth:
+          type: integer
+          format: int64
+        questionsToday:
+          type: integer
+          format: int64
+        tokensIn:
+          type: integer
+          format: int64
+        tokensOut:
+          type: integer
+          format: int64
+    AssistantUserUsage:
+      type: object
+      properties:
+        name:
+          type: string
+        questions:
+          type: integer
+          format: int64
+        tokensIn:
+          type: integer
+          format: int64
+        tokensOut:
+          type: integer
+          format: int64
     Attached:
       type: object
       properties:

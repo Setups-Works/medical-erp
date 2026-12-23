@@ -6921,6 +6921,36 @@ const customerTicketHandlers = [
   })),
 ];
 
+// ---- AI assistant (AIA): in memory, with a canned answer that carries its figures in a card.
+let aiSettings = { enabled: false, noticeVersion: "2026-12", notice: "The assistant answers questions about your own shop. Personal details are removed before anything is sent.", noticeAccepted: false, consentAt: undefined as string | undefined, consentBy: undefined as string | undefined, sendPartyNames: false, dailyQuota: undefined as number | undefined, planQuota: 50, effectiveQuota: 50, perMinute: 10, providerReady: true, model: "mock", version: undefined as number | undefined };
+const aiChats = new Map<string, { id: string; role: string; text: string; cards: unknown[]; toolsUsed: string[]; rating?: number; at: string }[]>();
+const aiCard = { tool: "get_sales_summary", title: "Sales today", columns: ["Period", "Bills", "Total"], rows: [["Total", "3", "224.00"]] };
+const assistantHandlers = [
+  http.get(`${API}/admin/assistant/settings`, withAuth(({ user }) => (permissionsOf(user).includes("assistant.settings.manage") ? HttpResponse.json({ ...aiSettings, usage: { questionsToday: 2, questionsThisMonth: 5, tokensIn: 900, tokensOut: 300, byUser: [{ name: "Test Owner", questions: 5, tokensIn: 900, tokensOut: 300 }] } }) : denied()))),
+  http.put(`${API}/admin/assistant/settings`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("assistant.settings.manage")) return denied();
+    const b = (await request.json()) as { enabled: boolean; acceptNoticeVersion?: string; sendPartyNames: boolean; dailyQuota?: number };
+    if (b.enabled && !b.acceptNoticeVersion && !aiSettings.noticeAccepted) return HttpResponse.json({ code: "ASSISTANT_SETTING_INVALID", detail: "Read and accept the notice to switch the assistant on.", field: "acceptNoticeVersion" }, { status: 400 });
+    const accepted = aiSettings.noticeAccepted || Boolean(b.acceptNoticeVersion);
+    aiSettings = { ...aiSettings, enabled: b.enabled, sendPartyNames: b.sendPartyNames, dailyQuota: b.dailyQuota, noticeAccepted: accepted, consentAt: accepted ? (aiSettings.consentAt ?? new Date().toISOString()) : undefined, consentBy: accepted ? "Test Owner" : undefined, version: (aiSettings.version ?? -1) + 1 };
+    return HttpResponse.json(aiSettings);
+  })),
+  http.get(`${API}/assistant/conversations/:id`, withAuth(({ params }) => HttpResponse.json({ conversation: { id: params.id, title: "Chat", updatedAt: new Date().toISOString() }, messages: aiChats.get(String(params.id)) ?? [] }))),
+  http.post(`${API}/assistant/conversations/:id/messages`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("assistant.chat.use")) return denied();
+    if (!aiSettings.enabled) return HttpResponse.json({ code: "ASSISTANT_DISABLED", detail: "The assistant isn't switched on." }, { status: 403 });
+    const { text } = (await request.json()) as { text: string };
+    const change = /^(cancel|delete|add|update)\b/i.test(text);
+    const id = String(params.id);
+    const answer = { id: crypto.randomUUID(), role: "ASSISTANT", text: change ? "I can only read your figures; I can't change, add or send anything." : "Sales today came to 224.00.", cards: change ? [] : [aiCard], toolsUsed: change ? [] : ["get_sales_summary"], at: new Date().toISOString() };
+    aiChats.set(id, [...(aiChats.get(id) ?? []), { id: crypto.randomUUID(), role: "USER", text, cards: [], toolsUsed: [], at: new Date().toISOString() }, answer]);
+    return HttpResponse.json({ conversationId: id, message: answer, link: change ? "/dashboard/" : undefined });
+  })),
+  http.put(`${API}/assistant/messages/:id/rating`, withAuth(() => new HttpResponse(null, { status: 204 }))),
+  http.delete(`${API}/assistant/conversations/:id`, withAuth(({ params }) => { aiChats.delete(String(params.id)); return new HttpResponse(null, { status: 204 }); })),
+  http.get(`${API}/assistant`, withAuth(({ user }) => (permissionsOf(user).includes("assistant.chat.use") ? HttpResponse.json({ enabled: aiSettings.enabled, providerReady: true, questionsLeft: 48, suggestions: ["How were sales today?"], conversations: [] }) : denied()))),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -17517,6 +17547,7 @@ export const builtHandlers = [
   ...feedbackHandlers,
   ...doseHandlers,
   ...customerTicketHandlers,
+  ...assistantHandlers,
   ...centralControlHandlers,
   ...customFieldHandlers,
   ...branchCloneHandlers,

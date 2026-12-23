@@ -4,6 +4,7 @@ import type { NavItemSpec } from "./nav";
 
 export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Dashboard","label":"Home dashboard","route":"/dashboard","edition":"B","features":["RPT-01","DSH-01","DSH-08"],"shortcut":"G H","permission":"all","live":true},
+  {"group":"Dashboard","label":"Ask the assistant","route":"/assistant","edition":"B","features":["AIA-01"],"permission":"assistant.chat.use","live":true},
   {"group":"Dashboard","label":"Retail dashboard","route":"/dashboard/retail","edition":"R","features":["DSH-02"],"permission":"sales.dashboard.view","live":true},
   {"group":"Dashboard","label":"Wholesale dashboard","route":"/dashboard/wholesale","edition":"W","features":["DSH-03"],"permission":"sales.wholesale.view","live":true},
   {"group":"Dashboard","label":"Inventory dashboard","route":"/dashboard/inventory","edition":"B","features":["DSH-04"],"permission":"inventory.dashboard.view","live":true},
@@ -185,6 +186,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Custom Fields","route":"/admin/custom-fields","edition":"B","features":["PLT-30"],"permission":"customfield.field.view","live":true},
   {"group":"Administration","label":"Head-office Control","route":"/admin/central-control","edition":"B","features":["PLT-29"],"permission":"central.control.view","live":true},
   {"group":"Administration","label":"Data & Residency","route":"/admin/data","edition":"B","features":["PLT-37"],"permission":"data.exit.view","live":true},
+  {"group":"Administration","label":"Assistant settings","route":"/admin/assistant","edition":"B","features":["AIA-08","AIA-10","AIA-11"],"permission":"assistant.settings.manage","live":true},
   {"group":"Administration","label":"Security Policies","route":"/admin/security","edition":"B","features":["PLT-35","PLT-36"],"permission":"security.policy.view","live":true},
   {"group":"Administration","label":"Security Centre","route":"/admin/security-center","edition":"B","features":["SEC-12","SEC-13"],"permission":"security.centre.view","live":true},
   {"group":"Administration","label":"Owner Digest","route":"/admin/notifications/digest","edition":"B","features":["NTF-07"],"permission":"reporting.digest.view","live":true},

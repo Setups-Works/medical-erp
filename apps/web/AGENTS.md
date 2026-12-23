@@ -544,3 +544,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Customer support tickets (CRM-07)
 `/crm/tickets` is `features/crm/components/TicketsScreen.tsx` with `NewTicketForm` and `TicketDetailPanel` (status, assignee, resolution, history and notes).
+
+## AI assistant (AIA-01, AIA-08, AIA-10)
+`features/assistant`: `/assistant` (`AssistantScreen`: suggestions, thread, figures as tables in `AnswerCard`, ratings; disabled offline) and `/admin/assistant` (`AssistantSettingsScreen`: notice and consent, switch, party names, daily quota, usage).
