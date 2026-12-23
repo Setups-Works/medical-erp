@@ -208,6 +208,9 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMIS
 // sales targets (WHS-22, V202612300200): owner and branch manager.
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.target.manage", "sales.target.view"];
 
+// sub-stockists (WHS-18, V202612300300): owner, branch manager and accountant.
+for (const role of ["OWNER", "BRANCH_MANAGER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.substockist.manage", "sales.substockist.view"];
+
 // devices (AUT-11, V202612052100): owner and branch manager, as in the migration (ADMIN has no mock role).
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sync.device.manage", "sync.device.view"];
 

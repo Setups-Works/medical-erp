@@ -522,3 +522,10 @@ Also: `order_source` option `MENO`, permission `trade.connection.manage` (OWNER,
 - Achievement is never stored: it is read from posted wholesale invoices less posted returns.
 
 Also: `salesman` gains `unique (id, tenant_id)`; permissions `sales.target.view`, `sales.target.manage` (OWNER, BRANCH_MANAGER).
+
+## Sub-stockists (WHS-18, `V202612300300`, owned by `sales`)
+
+- `sub_stockist(id, tenant_id, party_id unique per tenant, start_date, commission_percent 0..100 null, territory, notes, active, audit columns, version)`: one of the tenant's retailers who resells onwards. RLS.
+- `sub_stockist_sale(id, tenant_id, sub_stockist_id, doc_date, sold_to, reference, notes, total, status POSTED|CANCELLED, cancel_reason, cancelled_at, idempotency_key unique, audit columns, version)` + `sub_stockist_sale_line(id, tenant_id, sale_id, line_no, item_id, batch_no, qty, free_qty, rate, amount)`: the secondary sales they report. No stock of ours moves. RLS.
+- `sub_stockist_settlement(id, tenant_id, sub_stockist_id, period_from, period_to, secondary_value, commission_percent, commission_amount, claims_count, claims_credited, credit_note_no, credit_note_date, notes, status SETTLED|CANCELLED, cancel_reason, idempotency_key unique, audit columns, version)`: figures as settled; credit note required when there is commission. RLS.
+- What a sub-stockist holds is never stored: posted wholesale bills to them less their posted returns (both from `start_date`) less their posted secondary sales.

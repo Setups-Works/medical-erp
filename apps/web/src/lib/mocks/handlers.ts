@@ -6062,6 +6062,7 @@ type MockTarget = MockTargetBody & { id: string; tenantId: string; achieved: num
 const mockTargets: MockTarget[] = [];
 const TARGET_SALESMEN = [{ id: "00000000-0000-4000-8000-0000000c0a01", name: "Ravi Kumar" }, { id: "00000000-0000-4000-8000-0000000c0a02", name: "Meena Devi" }];
 const TARGET_AREAS = ["Chennai", "Madurai"];
+const SUB_STOCKISTS: { id: string; customerId: string; name: string; startDate: string; commissionPercent: string | null; territory: string | null; notes: string | null; active: boolean; version: number }[] = [];
 const targetView = (t: MockTarget) => {
   const { achieved, tenantId: _tenant, area, manufacturerId, itemId, ...rest } = t;
   const percent = Math.floor((achieved * 10000) / Number(t.target)) / 100;
@@ -6088,6 +6089,17 @@ const targetRange = (request: Request) => {
 const sameTarget = (a: MockTargetBody, b: MockTargetBody) => (["scope", "salesmanId", "area", "manufacturerId", "itemId", "branchId", "measure", "from", "to"] as const).every((k) => (a[k] ?? "") === (b[k] ?? ""));
 const targetTaken = () => problem(409, "SALES_TARGET_DUPLICATE", "There is already a target for the same thing and the same dates. Change that one instead.");
 const salesTargetHandlers = [
+  // sub-stockists (WHS-18): local dev and e2e only; an in-memory list with nothing sent or sold yet
+  http.get(`${API}/sub-stockists`, withAuth(({ user }) => (permissionsOf(user).includes("sales.substockist.view") ? HttpResponse.json({ items: SUB_STOCKISTS, page: 0, size: 25, totalItems: SUB_STOCKISTS.length, totalPages: SUB_STOCKISTS.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/sub-stockists`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.substockist.manage")) return denied();
+    const body = (await request.json()) as Record<string, string>;
+    const saved = { id: crypto.randomUUID(), customerId: body.customerId ?? "", name: "Mock sub-stockist", startDate: body.startDate ?? "", commissionPercent: body.commissionPercent || null, territory: body.territory || null, notes: body.notes || null, active: true, version: 0 };
+    SUB_STOCKISTS.push(saved);
+    return HttpResponse.json(saved, { status: 201 });
+  })),
+  ...["stock", "claims", "settlements"].map((part) => http.get(`${API}/sub-stockists/:id/${part}`, withAuth(() => HttpResponse.json([])))),
+  ...["sales", "supplies"].map((part) => http.get(`${API}/sub-stockists/:id/${part}`, withAuth(() => HttpResponse.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 })))),
   http.get(`${API}/sales-targets/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.target.view") ? HttpResponse.json({ salesmen: TARGET_SALESMEN, branches: [], areas: TARGET_AREAS }) : denied()))),
   http.get(`${API}/sales-targets/leaderboard`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("sales.target.view")) return denied();

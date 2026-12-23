@@ -145,3 +145,4 @@ export * from "./whatsappConnection";
 export * from "./trade";
 export * from "./gstReturn";
 export * from "./salesTarget";
+export * from "./subStockist";

@@ -154,6 +154,9 @@ tags:
 - description: "Stock written off as damaged, per batch, against supplier breakage\
     \ claims."
   name: Damaged stock
+- description: "Sub-stockist arrangements, the stock they hold, their secondary sales,\
+    \ claims and settlements. Reading needs sales.substockist.view, writing sales.substockist.manage."
+  name: Sub-stockists
 - description: "The business's own plan: plans on sale, usage against the limits and\
     \ the free trial."
   name: Subscription
@@ -3507,6 +3510,9 @@ paths:
           - TRADE_ITEM_MATCH
           - TRADE_ORDER
           - SALES_TARGET
+          - SUB_STOCKIST
+          - SUB_STOCKIST_SALE
+          - SUB_STOCKIST_SETTLEMENT
       - in: query
         name: module
         required: false
@@ -3817,6 +3823,9 @@ paths:
           - TRADE_ITEM_MATCH
           - TRADE_ORDER
           - SALES_TARGET
+          - SUB_STOCKIST
+          - SUB_STOCKIST_SALE
+          - SUB_STOCKIST_SETTLEMENT
       - in: query
         name: entityId
         required: false
@@ -42158,6 +42167,429 @@ paths:
       summary: Change a storage condition (whole set of values)
       tags:
       - Storage conditions
+  /api/v1/sub-stockists:
+    get:
+      operationId: listSubStockists
+      parameters:
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistPage"
+          description: OK
+      summary: Sub-stockists by name
+      tags:
+      - Sub-stockists
+    post:
+      operationId: createSubStockist
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockist"
+          description: OK
+      summary: Make a retailer a sub-stockist
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}:
+    get:
+      operationId: getSubStockist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockist"
+          description: OK
+      summary: One sub-stockist; ETag = the version
+      tags:
+      - Sub-stockists
+    put:
+      operationId: updateSubStockist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockist"
+          description: OK
+      summary: Change the arrangement (If-Match = its version)
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/claims:
+    get:
+      operationId: listSubStockistClaims
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubStockistClaim"
+          description: OK
+      summary: Their customer claims since the start date (the newest 500)
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/sales:
+    get:
+      operationId: listSubStockistSales
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSalePage"
+          description: OK
+      summary: "Their secondary sales, newest first"
+      tags:
+      - Sub-stockists
+    post:
+      description: Send an Idempotency-Key (UUID); repeating it returns the first
+        result (200). No stock or money of ours moves.
+      operationId: createSubStockistSale
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistSaleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSale"
+          description: OK
+      summary: Record a secondary sale they reported
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/sales/{saleId}/cancel:
+    post:
+      operationId: cancelSubStockistSale
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: saleId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSale"
+          description: OK
+      summary: "Cancel a secondary sale (If-Match, reason)"
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/settlements:
+    get:
+      operationId: listSubStockistSettlements
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubStockistSettlement"
+          description: OK
+      summary: "Settlements, newest period first"
+      tags:
+      - Sub-stockists
+    post:
+      description: Send an Idempotency-Key (UUID). Records the commission on the period's
+        secondary sales and the credit note that paid it; posts nothing.
+      operationId: createSubStockistSettlement
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistSettleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSettlement"
+          description: OK
+      summary: Settle a period
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/settlements/preview:
+    get:
+      operationId: previewSubStockistSettlement
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSettlementPreview"
+          description: OK
+      summary: What settling a period would record
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/settlements/{settlementId}/cancel:
+    post:
+      operationId: cancelSubStockistSettlement
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: settlementId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubStockistCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSettlement"
+          description: OK
+      summary: "Cancel a settlement (If-Match, reason)"
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/stock:
+    get:
+      operationId: getSubStockistStock
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubStockistHolding"
+          description: OK
+      summary: "What they hold, per medicine: sent less returned less sold onwards"
+      tags:
+      - Sub-stockists
+  /api/v1/sub-stockists/{id}/supplies:
+    get:
+      operationId: listSubStockistSupplies
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubStockistSupplyPage"
+          description: OK
+      summary: Posted wholesale bills sent to them since the start date
+      tags:
+      - Sub-stockists
   /api/v1/subscription:
     get:
       description: Needs subscription.plan.view. ETag = the subscription version (absent
@@ -79558,6 +79990,376 @@ components:
           type: string
         label:
           type: string
+    SubStockist:
+      type: object
+      properties:
+        active:
+          type: boolean
+        commissionPercent:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        notes:
+          type: string
+        startDate:
+          type: string
+          format: date
+        territory:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SubStockistCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    SubStockistClaim:
+      type: object
+      properties:
+        claimed:
+          type: string
+        creditNoteNo:
+          type: string
+        credited:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        type:
+          type: string
+    SubStockistCreateRequest:
+      type: object
+      properties:
+        commissionPercent:
+          type: string
+          pattern: "^$|^(0|[1-9][0-9]?|100)(\\.[0-9]{1,2})?$"
+        customerId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        startDate:
+          type: string
+          format: date
+        territory:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - customerId
+      - startDate
+    SubStockistHolding:
+      type: object
+      properties:
+        held:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        returned:
+          type: string
+        sold:
+          type: string
+        supplied:
+          type: string
+    SubStockistPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockist"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SubStockistSale:
+      type: object
+      properties:
+        cancelReason:
+          type: string
+        docDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockistSaleLine"
+        notes:
+          type: string
+        reference:
+          type: string
+        soldTo:
+          type: string
+        status:
+          type: string
+        total:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SubStockistSaleLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        batchNo:
+          type: string
+        freeQty:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+    SubStockistSaleLineRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        freeQty:
+          type: string
+          pattern: "^$|^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        rate:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,2})?$"
+      required:
+      - itemId
+      - qty
+      - rate
+    SubStockistSalePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockistSale"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SubStockistSaleRequest:
+      type: object
+      properties:
+        docDate:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockistSaleLineRequest"
+          maxItems: 200
+          minItems: 0
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        reference:
+          type: string
+          maxLength: 40
+          minLength: 0
+        soldTo:
+          type: string
+          maxLength: 150
+          minLength: 0
+      required:
+      - docDate
+      - lines
+      - soldTo
+    SubStockistSettleRequest:
+      type: object
+      properties:
+        creditNoteDate:
+          type: string
+          format: date
+        creditNoteNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        from:
+          type: string
+          format: date
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        to:
+          type: string
+          format: date
+      required:
+      - from
+      - to
+    SubStockistSettlement:
+      type: object
+      properties:
+        cancelReason:
+          type: string
+        claimsCount:
+          type: integer
+          format: int32
+        claimsCredited:
+          type: string
+        commissionAmount:
+          type: string
+        commissionPercent:
+          type: string
+        creditNoteDate:
+          type: string
+          format: date
+        creditNoteNo:
+          type: string
+        from:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        secondaryValue:
+          type: string
+        status:
+          type: string
+        to:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    SubStockistSettlementPreview:
+      type: object
+      properties:
+        claimsCount:
+          type: integer
+          format: int32
+        claimsCredited:
+          type: string
+        commissionAmount:
+          type: string
+        commissionPercent:
+          type: string
+        from:
+          type: string
+          format: date
+        openClaims:
+          type: integer
+          format: int32
+        secondaryValue:
+          type: string
+        to:
+          type: string
+          format: date
+    SubStockistSupply:
+      type: object
+      properties:
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        taxable:
+          type: string
+        total:
+          type: string
+    SubStockistSupplyPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubStockistSupply"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SubStockistUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        commissionPercent:
+          type: string
+          pattern: "^$|^(0|[1-9][0-9]?|100)(\\.[0-9]{1,2})?$"
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        startDate:
+          type: string
+          format: date
+        territory:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - active
+      - startDate
     Subscription:
       type: object
       properties:
