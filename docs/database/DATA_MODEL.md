@@ -514,3 +514,6 @@ The only tables two businesses share. `tenant_id` owns the row, the other busine
 - `trade_order(tenant_id = retailer, distributor_tenant_id, connection_id, purchase_order_id, sales_order_id, status WAITING|SENT|ACCEPTED|REFUSED|WITHDRAWN, waiting_for APPROVAL|DISTRIBUTOR, reason, total, idempotency_key)`: one row per purchase order and per sales order. `trade_order_line` is the snapshot agreed (rate, discount, free quantity, HSN, GST), with the same amount CHECK as `sales_order_line`; the retailer's only.
 
 Also: `order_source` option `MENO`, permission `trade.connection.manage` (OWNER, BRANCH_MANAGER).
+
+## GST returns and Schedule X (V202612300100, V202612300200)
+All tenant tables with RLS. `gst_filing_status` (company, period, return: filed date, ARN), `gst_itc_block` (purchase invoice, reason), `gst_2b_invoice` (imported GSTR-2B lines), `gst_rcm_supply` (self-invoice; posted then only cancelled; numbered per company and year), `gst_ims_action` (action on a 2B invoice), `schedule_x_copy` (retained duplicate prescription, keep-until date).

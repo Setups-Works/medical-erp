@@ -15916,6 +15916,12 @@ export const builtHandlers = [
   http.get(`${API}/gst/returns/itc`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", items: [{ invoiceId: "p1", note: false, invoiceNo: "S-1", date: "2026-12-05", gstin: "33ABCDE1234F1Z5", supplier: "Acme", taxable: "400.00", tax: "20.00", eligible: true }], available: "20.00", blocked: "0.00" })),
   http.get(`${API}/gst/returns/reconciliation`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", imported: false, matched: 0, mismatched: 0, onlyPortal: 0, onlyBooks: 0, items: [] })),
   http.post(`${API}/gst/returns/reconciliation`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", imported: true, matched: 1, mismatched: 0, onlyPortal: 0, onlyBooks: 0, items: [{ status: "MATCHED", supplier: "Acme", invoiceNo: "S-1", booksTax: "5.00", portalTax: "5.00" }] })),
+  http.get(`${API}/gst/rcm`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", branches: [{ id: "b1", name: "Main" }], items: [], taxable: "0.00", tax: "0.00" })),
+  http.get(`${API}/gst/ims`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", items: [{ gstin: "33ABCDE1234F1Z5", supplier: "Acme", invoiceNo: "S-1", taxable: "100.00", tax: "5.00", action: "NONE" }] })),
+  http.put(`${API}/gst/ims`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", items: [] })),
+  http.get(`${API}/gst/gstr9/export`, () => new HttpResponse("Table", { headers: { "Content-Type": "text/csv" } })),
+  http.get(`${API}/gst/gstr9`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", rows: [{ code: "4A", label: "Supplies to consumers", taxable: "1000.00", igst: "0.00", cgst: "25.00", sgst: "25.00", cess: "0.00" }], hsn: [] })),
+  http.get(`${API}/compliance/schedule-x`, () => HttpResponse.json({ missing: 1, copies: [{ prescriptionId: "x1", rxNumber: "RX-9", rxDate: "2026-12-01", doctorName: "Dr Rao" }], receipts: [] })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

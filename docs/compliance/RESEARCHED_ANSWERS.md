@@ -858,3 +858,8 @@ Services at the counter (POS-26) follow R-34: MENO seeds no service and no rate;
 - B2C large = inter-state invoice to an unregistered buyer above ₹1,00,000 (CBIC Notification 12/2024-Central Tax, from 1 Aug 2024). Source: https://www.gstcouncil.gov.in/sites/default/files/2024-09/central-tax-12-2024-11072024.pdf (search summary; PDF not opened). Confidence B; configuration `meno.gst.b2cl-threshold`.
 - Credit use order: IGST credit first, then CGST against CGST/IGST, SGST against SGST/IGST (CGST Act s.49, 49A, Rule 88A). CBIC Circular 98/17/2019-GST: https://gstcouncil.gov.in/sites/default/files/2024-06/circular-98-17-2019-gst.pdf (search summaries; PDF not opened). Confidence B.
 - GSTR-1 JSON follows the offline tool's field names; GSTR-2B JSON `data.docdata.b2b`. Confidence B: not yet loaded into the GST offline tool. Check there before uploading. UQC is sent as OTH.
+
+## GST reverse charge, IMS and Schedule X, 2026-12-23 (search summaries; primary texts not opened)
+- Self-invoice for reverse charge within 30 days of receipt (Rule 47A): https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter6/rule47a_v1.00.html . Confidence B. MENO does not enforce the 30 days and does not decide which supplies are reverse charge: the user does.
+- IMS: an invoice with no action counts as accepted when GSTR-2B is generated; pending stays out; rejected earns no credit: https://tickmarks.in/ims-gst-portal-guide.html . Confidence B.
+- Schedule X: prescription in duplicate, one copy kept two years; register of receipts and supplies (Drugs and Cosmetics Rules r.65): https://pharmacycouncil.telangana.gov.in/pdf/Regulations/Guidelines.pdf . Confidence B; state formats not confirmed.

@@ -19,6 +19,9 @@ const LINKS = [
   ["/gst/itc/", "Input tax credit"],
   ["/gst/reconciliation/", "Reconciliation"],
   ["/gst/hsn-summary/", "HSN summary"],
+  ["/gst/rcm/", "Reverse charge"],
+  ["/gst/ims/", "Invoice management"],
+  ["/gst/gstr-9/", "GSTR-9"],
 ] as const;
 
 /** /gst (ACX-09, RPT-08): output tax, credit, what is payable and what has been filed. */
