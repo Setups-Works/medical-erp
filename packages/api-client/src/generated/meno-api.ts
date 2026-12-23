@@ -21963,6 +21963,8 @@ export interface components {
             /** Format: int64 */
             members?: number;
             /** Format: int64 */
+            openComplaints?: number;
+            /** Format: int64 */
             pointsEarned?: number;
             /** Format: int64 */
             pointsRedeemed?: number;

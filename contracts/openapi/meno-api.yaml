@@ -51316,6 +51316,9 @@ components:
         members:
           type: integer
           format: int64
+        openComplaints:
+          type: integer
+          format: int64
         pointsEarned:
           type: integer
           format: int64

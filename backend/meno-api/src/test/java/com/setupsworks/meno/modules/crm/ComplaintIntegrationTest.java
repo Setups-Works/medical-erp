@@ -7,17 +7,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.UUID;
 
+import com.setupsworks.meno.modules.notification.api.EmailSender;
+import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
+import com.setupsworks.meno.support.TestcontainersConfiguration;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
-
-import com.setupsworks.meno.support.CrossTenantSupport;
-import com.setupsworks.meno.support.TestcontainersConfiguration;
 
 /** CRM-02: complaints belong to one business (cross-tenant). */
 @Testcontainers(disabledWithoutDocker = true)
@@ -25,7 +28,7 @@ import com.setupsworks.meno.support.TestcontainersConfiguration;
 @SpringBootTest(properties = {
         "meno.security.jwt.allow-ephemeral-key=true",
         "meno.auth.refresh-cookie-secure=false",
-        "meno.signup.terms-version=crm-terms"
+        "meno.signup.terms-version=items-terms"
 })
 @AutoConfigureMockMvc
 class ComplaintIntegrationTest {
@@ -33,10 +36,13 @@ class ComplaintIntegrationTest {
     @Autowired
     MockMvc mvc;
 
+    @MockitoBean
+    EmailSender emailSender;
+
     @Test
     void complaintsBelongToOneBusiness() throws Exception {
-        var a = CrossTenantSupport.signUp(mvc, "cmpa", "crm-terms");
-        var b = CrossTenantSupport.signUp(mvc, "cmpb", "crm-terms");
+        SignedUp a = CrossTenantSupport.signUp(mvc, "complaint1", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "complaint2", "items-terms");
         mvc.perform(post("/api/v1/crm/complaints").header("Authorization", a.bearer())
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"id":"%s","typeCode":"DAMAGED","complainant":"Ravi","details":"Broken strip","status":"OPEN",

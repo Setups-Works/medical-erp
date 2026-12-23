@@ -14,7 +14,7 @@ import com.setupsworks.meno.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** CRM-03: engagement at a glance. Complaints are not here until they are recorded (CRM-02). */
+/** CRM-03: engagement at a glance. */
 @Service
 public class CrmDashboardService {
 
@@ -23,7 +23,7 @@ public class CrmDashboardService {
 
     @Schema(name = "CrmDashboard")
     public record View(int days, long activeCustomers, long refillsDue, long pointsEarned, long pointsRedeemed,
-            long members) {
+            long members, long openComplaints) {
     }
 
     private final JdbcTemplate jdbc;
@@ -68,7 +68,9 @@ public class CrmDashboardService {
                 select count(distinct party_id) from membership
                  where tenant_id = ? and status = 'ACTIVE' and starts_on <= ? and ends_on >= ?""",
                 tenantId, today, today);
-        return new View(window, active, refills, earned, redeemed, members);
+        long complaints = count("select count(*) from complaint where tenant_id = ? and status <> 'RESOLVED'",
+                tenantId);
+        return new View(window, active, refills, earned, redeemed, members, complaints);
     }
 
     private long count(String sql, Object... args) {
