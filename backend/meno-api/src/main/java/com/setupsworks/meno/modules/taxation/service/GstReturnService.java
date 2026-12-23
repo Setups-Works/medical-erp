@@ -93,18 +93,20 @@ public class GstReturnService {
     private final GstReturnQueries queries;
     private final GstPeriods periods;
     private final ItcService itc;
+    private final RcmService rcm;
     private final JdbcTemplate jdbc;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final JsonMapper json;
     private final BigDecimal b2clAbove;
 
-    GstReturnService(GstReturnQueries queries, GstPeriods periods, ItcService itc, JdbcTemplate jdbc,
+    GstReturnService(GstReturnQueries queries, GstPeriods periods, ItcService itc, RcmService rcm, JdbcTemplate jdbc,
             PermissionChecker permissions, AuditRecorder audit, JsonMapper json,
             @Value("${meno.gst.b2cl-threshold:100000}") BigDecimal b2clAbove) {
         this.queries = queries;
         this.periods = periods;
         this.itc = itc;
+        this.rcm = rcm;
         this.jdbc = jdbc;
         this.permissions = permissions;
         this.audit = audit;
@@ -347,7 +349,7 @@ public class GstReturnService {
 
     // ---------------------------------------------------------------- GSTR-3B
 
-    private record Position(TaxSum outward, TaxSum nil, TaxSum available, TaxSum blocked, BigDecimal cash) {
+    private record Position(TaxSum outward, TaxSum nil, TaxSum reverse, TaxSum available, TaxSum blocked, BigDecimal cash) {
     }
 
     private Position position(UUID tenantId, UUID companyId, YearMonth month) {
@@ -360,11 +362,15 @@ public class GstReturnService {
                     seen.add(l.docId()) ? l.cess() : null);
         }
         var credit = itc.totals(tenantId, companyId, month);
+        TaxSum reverse = rcm.totals(tenantId, companyId, month.atDay(1), month.atEndOfMonth());
+        // Reverse-charge tax is paid in cash and is also credit of the same month.
+        credit.available().add(1, reverse.taxable, reverse.igst, reverse.cgst, reverse.sgst, null);
         TaxSum net = new TaxSum().add(1, null, credit.available().igst, credit.available().cgst,
                 credit.available().sgst, credit.available().cess)
                 .add(-1, null, credit.blocked().igst, credit.blocked().cgst, credit.blocked().sgst,
                         credit.blocked().cess);
-        return new Position(outward, nil, credit.available(), credit.blocked(), cash(outward, net));
+        return new Position(outward, nil, reverse, credit.available(), credit.blocked(),
+                cash(outward, net).add(reverse.tax()));
     }
 
     /**
@@ -408,6 +414,7 @@ public class GstReturnService {
         return new Gstr3b(period, periods.options(), company.id(), company.gstin(), List.of(
                 row("3.1(a)", "Outward taxable supplies", p.outward()),
                 row("3.1(c)", "Nil rated and exempt supplies", p.nil()),
+                row("3.1(d)", "Inward supplies under reverse charge", p.reverse()),
                 row("4(A)", "Input tax credit available", p.available()),
                 row("4(B)", "Credit not to be taken", p.blocked()),
                 row("4(C)", "Net input tax credit", net)),
