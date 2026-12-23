@@ -995,3 +995,4 @@ export type CommissionVoucher = S["CommissionVoucher"];
 export type CommissionVouchers = S["CommissionVouchers"];
 export type LicenseStatus = S["LicenseStatus"];
 export type LoyaltyProgram = S["LoyaltyProgram"];
+export type LoyaltyEntry = S["LoyaltyEntry"];

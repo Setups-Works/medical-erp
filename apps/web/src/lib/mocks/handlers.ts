@@ -15563,6 +15563,12 @@ export const builtHandlers = [
     mockLoyalty = { ...((await request.json()) as typeof mockLoyalty), version: mockLoyalty.version + 1 };
     return HttpResponse.json(mockLoyalty);
   }),
+  http.get(`${API}/crm/loyalty-entries`, ({ request }) =>
+    HttpResponse.json({
+      balance: new URL(request.url).searchParams.get("partyId") ? 40 : undefined,
+      items: [{ id: "l1", partyId: "c1", customer: "Lakshmi", type: "EARN", points: 40, at: "2026-12-01T10:00:00Z" }],
+    }),
+  ),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

@@ -3700,6 +3700,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/loyalty-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Points history */
+        get: operations["listLoyaltyEntries"];
+        put?: never;
+        /** Redeem or adjust points */
+        post: operations["addLoyaltyEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/loyalty-program": {
         parameters: {
             query?: never;
@@ -26695,6 +26713,35 @@ export interface components {
             /** Format: int64 */
             outCount?: number;
         };
+        LoyaltyEntry: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partyId?: string;
+            customer?: string;
+            type?: string;
+            /** Format: int32 */
+            points?: number;
+            value?: string;
+            note?: string;
+            /** Format: date-time */
+            at?: string;
+        };
+        LoyaltyEntryRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            partyId?: string;
+            type?: string;
+            /** Format: int32 */
+            points?: number;
+            note?: string;
+        };
+        LoyaltyLedger: {
+            items?: components["schemas"]["LoyaltyEntry"][];
+            /** Format: int64 */
+            balance?: number;
+        };
         LoyaltyProgram: {
             enabled?: boolean;
             pointsPerHundred?: string;
@@ -44102,6 +44149,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+        };
+    };
+    listLoyaltyEntries: {
+        parameters: {
+            query?: {
+                partyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyLedger"];
+                };
+            };
+        };
+    };
+    addLoyaltyEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoyaltyEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyLedger"];
                 };
             };
         };
