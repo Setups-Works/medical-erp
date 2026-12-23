@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @Validated
 @RequestMapping(path = "/api/v1/onboarding/practice", produces = MediaType.APPLICATION_JSON_VALUE)
-@Tag(name = "Practice mode", description = "Practice session and the guided tour. No sample data is created yet.")
+@Tag(name = "Practice mode", description = "A practice company of its own with sample data, and the guided tour.")
 class PracticeController {
 
     private final PracticeService practice;
@@ -44,10 +44,11 @@ class PracticeController {
         return practice.get();
     }
 
-    @Operation(summary = "Start practice mode", description = "A new session; an earlier ended one stays as history.")
+    @Operation(summary = "Start practice mode", description = "Makes a separate practice company with sample medicines, a "
+            + "supplier and a customer. An earlier ended session stays as history.")
     @ApiResponse(responseCode = "201", description = "Started")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
-    @ApiResponse(responseCode = "409", description = "PRACTICE_ALREADY_ACTIVE, TENANCY_ALREADY_LIVE")
+    @ApiResponse(responseCode = "409", description = "PRACTICE_ALREADY_ACTIVE, TENANCY_ALREADY_LIVE, PRACTICE_INSIDE")
     @PostMapping("/start")
     ResponseEntity<PracticeView> startPractice() {
         return ResponseEntity.status(HttpStatus.CREATED).body(practice.start());
@@ -58,16 +59,17 @@ class PracticeController {
     @ApiResponse(responseCode = "400", description = "COMMON_VALIDATION_FAILED (not a step code shape)")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PRACTICE_STEP_UNKNOWN")
-    @ApiResponse(responseCode = "409", description = "PRACTICE_NOT_ACTIVE, PRACTICE_STEP_NOT_AVAILABLE, TENANCY_ALREADY_LIVE")
+    @ApiResponse(responseCode = "409", description = "PRACTICE_NOT_ACTIVE, PRACTICE_STEP_NOT_AVAILABLE, "
+            + "PRACTICE_STEP_NOT_DONE (it ticks itself once the document is posted)")
     @PostMapping("/steps/{code}/complete")
     PracticeView completePracticeStep(@PathVariable @Pattern(regexp = "[A-Za-z0-9_]{1,30}") String code) {
         return practice.completeStep(code);
     }
 
-    @Operation(summary = "End practice mode", description = "Clears nothing else and marks the Practice set-up step done.")
+    @Operation(summary = "End practice mode", description = "Closes the practice company and marks the Practice set-up step done.")
     @ApiResponse(responseCode = "200", description = "Whole state after the change")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
-    @ApiResponse(responseCode = "409", description = "PRACTICE_NOT_ACTIVE, TENANCY_ALREADY_LIVE")
+    @ApiResponse(responseCode = "409", description = "PRACTICE_NOT_ACTIVE, PRACTICE_INSIDE")
     @PostMapping("/end")
     PracticeView endPractice() {
         return practice.end();

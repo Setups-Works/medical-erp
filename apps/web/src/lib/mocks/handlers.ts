@@ -460,19 +460,21 @@ const printerHandlers = [
 ];
 
 // ---------------------------------------------------------------- practice mode (tenancy PracticeController, AUT-12)
-// E2E / dev switches, sessionStorage (comma separated): "meno.mock.practice" = "available" (the day book step can be marked done) /
+// E2E / dev switches, sessionStorage (comma separated): "meno.mock.practice" = "billed" (the purchase and the bill were made) /
 // "error" (every read fails with a 500) / "noaccess" (the person has no practice permission). The invited staff member is a billing operator: view only.
+// There is no second company here: the "practice company" shows the same mock data, only `inside` and the screens' practice bar differ.
+let insidePractice = false;
 const canPractice = (u: MockUser, p: "view" | "manage") => permissionsOf(u).includes(`tenancy.practice.${p}`);
 const practiceVisible = (u: MockUser) => canPractice(u, "view") || canPractice(u, "manage");
 function practiceView(t: MockTenant) {
   const latest = (t.practice ?? []).at(-1);
   const steps = PRACTICE_TOUR.map((s) => {
-    const available = mockSwitch("meno.mock.practice", "available") && s.code === "DAY_BOOK";
-    const completedAt = latest?.done[s.code];
-    return { ...s, available, completed: Boolean(completedAt), completedAt };
+    const billed = latest && mockSwitch("meno.mock.practice", "billed") && ["PURCHASE", "BILL"].includes(s.code) ? latest.startedAt : undefined;
+    const completedAt = latest?.done[s.code] ?? billed;
+    return { ...s, available: true, completed: Boolean(completedAt), completedAt };
   });
   const session = latest ? { id: latest.id, startedAt: latest.startedAt, startedByName: latest.startedByName, endedAt: latest.endedAt } : null;
-  return { status: !latest ? "NOT_STARTED" : latest.endedAt ? "ENDED" : "ACTIVE", session, steps };
+  return { status: !latest ? "NOT_STARTED" : latest.endedAt ? "ENDED" : "ACTIVE", inside: insidePractice, session, steps };
 }
 const activePractice = (t: MockTenant): MockPracticeSession | undefined => (t.practice ?? []).find((s) => !s.endedAt);
 const NOT_ACTIVE = () => problem(409, "PRACTICE_NOT_ACTIVE", "Practice mode isn't on. Start practice first.");
@@ -507,7 +509,7 @@ const practiceHandlers = [
       if (!step) return problem(404, "PRACTICE_STEP_UNKNOWN", "This practice step doesn't exist.");
       const session = activePractice(tenant);
       if (!session) return NOT_ACTIVE();
-      if (!(mockSwitch("meno.mock.practice", "available") && step.code === "DAY_BOOK")) return problem(409, "PRACTICE_STEP_NOT_AVAILABLE", `This step needs ${step.needsFeature}, which isn't built yet.`);
+      if (step.automatic) return problem(409, "PRACTICE_STEP_NOT_DONE", "Do this step in the practice company first. It is ticked by itself.");
       session.done[step.code] ??= new Date().toISOString();
       db.save();
       return HttpResponse.json(practiceView(tenant));
@@ -520,6 +522,7 @@ const practiceHandlers = [
       if (tenant.live) return PRACTICE_LIVE();
       const session = activePractice(tenant);
       if (!session) return NOT_ACTIVE();
+      if (insidePractice) return problem(409, "PRACTICE_INSIDE", "Leave practice first, then do this.");
       session.endedAt = new Date().toISOString();
       mark(tenant, "PRACTICE");
       return HttpResponse.json(practiceView(tenant));
@@ -17230,7 +17233,17 @@ export const builtHandlers = [
     const user = db.get().users.find((u) => (id.includes("@") ? u.email === id : u.mobile === digits) && u.password === b.password && !u.disabled);
     return user ? signIn(user) : problem(401, "AUTH_INVALID_CREDENTIALS", "Email, mobile or password is wrong.");
   }),
+  http.post(
+    `${API}/auth/practice`,
+    withAuth(({ tenant, user }) => {
+      if (!practiceVisible(user)) return denied();
+      if (!activePractice(tenant)) return NOT_ACTIVE();
+      insidePractice = true;
+      return signIn(user);
+    }),
+  ),
   http.post(`${API}/auth/refresh`, () => {
+    insidePractice = false;
     const user = db.get().users.find((u) => u.id === db.get().sessionUserId);
     return user ? signIn(user) : problem(401, "AUTH_REFRESH_INVALID", "Session expired. Please sign in again.");
   }),

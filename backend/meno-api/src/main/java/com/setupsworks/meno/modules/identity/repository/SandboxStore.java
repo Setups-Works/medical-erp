@@ -32,7 +32,7 @@ public class SandboxStore {
     }
 
     public Optional<Sandbox> ofSource(UUID sourceTenantId) {
-        return jdbc.query("select owner_email, created_at from tenant_sandbox where source_tenant_id = ?",
+        return jdbc.query("select owner_email, created_at from tenant_sandbox where source_tenant_id = ? and kind = 'COPY'",
                 (rs, i) -> new Sandbox(rs.getString(1), rs.getTimestamp(2).toInstant()), sourceTenantId)
                 .stream().findFirst();
     }

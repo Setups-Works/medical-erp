@@ -2,19 +2,17 @@
 
 import type { PracticeStepView } from "@meno/api-client";
 import { Badge, Button, Icon, formatDate } from "@meno/ui";
-import { canMarkDone, tourState, tourStateText, type PracticeStatus } from "../utils";
+import { TOUR_ROUTE, canOpen, tourState, tourStateText, type PracticeStatus } from "../utils";
 
 type TourListProps = {
   steps: readonly PracticeStepView[];
   status: PracticeStatus;
-  canManage: boolean;
-  /** The step code being marked done right now. */
-  pendingCode?: string;
-  onMarkDone: (code: string) => void;
+  /** Opens the practice company on the page of a step. */
+  onOpen: (route: string) => void;
 };
 
-/** The guided tour as an ordered list. Each step says in words whether it can be done; none can until its module exists. */
-export function TourList({ steps, status, canManage, pendingCode, onMarkDone }: TourListProps) {
+/** The guided tour as an ordered list. Each step says in words whether it is done, and opens in the practice company. */
+export function TourList({ steps, status, onOpen }: TourListProps) {
   return (
     <ol className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]" data-testid="tour-list">
       {steps.map((s, index) => {
@@ -39,9 +37,9 @@ export function TourList({ steps, status, canManage, pendingCode, onMarkDone }: 
                 {state === "done" && s.completedAt ? ` · ${formatDate(s.completedAt)}` : ""}
               </p>
             </div>
-            {canMarkDone(s, status, canManage) && (
-              <Button variant="outline" size="sm" loading={pendingCode === s.code} onClick={() => onMarkDone(s.code ?? "")} aria-label={`Mark ${s.title} done`}>
-                Mark done
+            {canOpen(s, status) && (
+              <Button variant="outline" size="sm" onClick={() => onOpen(TOUR_ROUTE[s.code ?? ""] ?? "")} aria-label={`Open ${s.title}`}>
+                Open
               </Button>
             )}
           </li>

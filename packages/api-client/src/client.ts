@@ -90,6 +90,8 @@ export type ApiClientConfig = {
    */
   refreshOnUnauthorized?: boolean;
   onUnauthorized?: () => void;
+  /** Runs on every renewed session before it is used: practice mode swaps it for the practice company's token. Throwing ends the session. */
+  afterRefresh?: (tokens: TokenResponse) => Promise<TokenResponse>;
 };
 
 type RequestOptions<O> = {
@@ -179,7 +181,8 @@ export function createApiClient(config: ApiClientConfig) {
   function refresh(): Promise<TokenResponse | null> {
     refreshing ??= (async () => {
       try {
-        const tokens = (await send("post", "/api/v1/auth/refresh", {}, true)) as TokenResponse;
+        const renewed = (await send("post", "/api/v1/auth/refresh", {}, true)) as TokenResponse;
+        const tokens = config.afterRefresh ? await config.afterRefresh(renewed) : renewed;
         unreachable = false;
         config.onSession(tokens);
         return tokens;

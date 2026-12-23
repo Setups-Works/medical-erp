@@ -4,6 +4,7 @@ import type { PosBillRequest } from "@meno/api-client";
 import { isApiError } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { deviceBridge } from "@/lib/desktopDevice";
+import { isPractising } from "@/stores/practice";
 import { VOUCHER } from "./payment";
 
 /**
@@ -14,6 +15,8 @@ export async function keepBillForLater(error: unknown, body: PosBillRequest, key
   const offline = deviceBridge()?.offline;
   // Only the server knows what is left on a gift voucher, so such a bill has to wait for the connection.
   if (body.payments?.some((p) => p.tender === VOUCHER)) return false;
+  // A practice bill (AUT-12) is never kept: it would later be sent as a real one.
+  if (isPractising()) return false;
   if (!offline || !body.branchId || !isApiError(error) || error.status !== 0) return false;
   return offline.add({ key, payload: JSON.stringify(body) });
 }
@@ -22,7 +25,8 @@ export async function keepBillForLater(error: unknown, body: PosBillRequest, key
 export async function sendWaitingBills(): Promise<{ sent: number; heldBack: number }> {
   const offline = deviceBridge()?.offline;
   const done = { sent: 0, heldBack: 0 };
-  if (!offline) return done;
+  // While practising, real bills wait: they must not be sent into the practice company.
+  if (!offline || isPractising()) return done;
   for (const bill of await offline.pending()) {
     try {
       const result = await api.post("/api/v1/pos/offline-bills", { body: bill });

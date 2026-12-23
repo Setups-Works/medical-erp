@@ -46,8 +46,11 @@ class AuthController {
     private final AuthService authService;
     private final SessionResponses responses;
     private final PermissionChecker permissions;
+    private final com.setupsworks.meno.modules.auth.service.PracticeSignInService practice;
 
-    AuthController(AuthService authService, SessionResponses responses, PermissionChecker permissions) {
+    AuthController(AuthService authService, SessionResponses responses, PermissionChecker permissions,
+            com.setupsworks.meno.modules.auth.service.PracticeSignInService practice) {
+        this.practice = practice;
         this.authService = authService;
         this.responses = responses;
         this.permissions = permissions;
@@ -144,6 +147,17 @@ class AuthController {
     ResponseEntity<Void> endSession(@org.springframework.web.bind.annotation.PathVariable UUID id) {
         authService.endSession(TenantContext.userId().orElseThrow(), id);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Open the practice company", description = "A short-lived access token for the practice company of "
+            + "the business (AUT-12). The refresh cookie does not change: it stays the real business's.")
+    @ApiResponse(responseCode = "200", description = "Token for the practice company")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "409", description = "PRACTICE_NOT_ACTIVE")
+    @PostMapping("/practice")
+    ResponseEntity<SessionResponses.TokenResponse> openPractice() {
+        var entered = practice.enter();
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(responses.body(entered.account(), entered.token()));
     }
 
     @Operation(summary = "Who am I", description = "User, tenant and roles from the access token, and the "

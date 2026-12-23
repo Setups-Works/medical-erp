@@ -8,6 +8,7 @@ import { clearDay } from "@/features/fieldSales/device";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { sessionStore } from "@/lib/session";
+import { forgetPractice, isPractising } from "@/stores/practice";
 
 /** Restores the session on load from the meno_refresh cookie (one refresh call per page load). */
 export function useSession() {
@@ -60,6 +61,7 @@ export function useLogout() {
       void clearDay();
       // The next sign-in asks which branch again.
       setActiveBranch(undefined);
+      forgetPractice();
     },
   });
 }
@@ -68,13 +70,21 @@ export function useLogout() {
 export function useLogoutAll() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post("/api/v1/auth/logout-all"),
+    mutationFn: async () => {
+      // From practice (AUT-12) this must end the person's real sessions, not the practice account's.
+      if (isPractising()) {
+        forgetPractice();
+        await api.refresh();
+      }
+      return api.post("/api/v1/auth/logout-all");
+    },
     onSettled: () => {
       sessionStore.set(null);
       qc.clear();
       void clearDay();
       // The next sign-in asks which branch again.
       setActiveBranch(undefined);
+      forgetPractice();
     },
   });
 }

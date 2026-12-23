@@ -442,8 +442,6 @@ tags:
 - description: "MENO staff only (ADR-0020): feature flags, release channels and the\
     \ staged desktop rollout."
   name: Platform releases
-- description: Practice session and the guided tour. No sample data is created yet.
-  name: Practice mode
 - description: Medicines at or below their reorder level.
   name: Low stock
 - description: "Prefix, digits and next number of each document type, per branch and\
@@ -477,6 +475,8 @@ tags:
   name: Fraud alerts
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
+- description: "A practice company of its own with sample data, and the guided tour."
+  name: Practice mode
 - description: "What is owed to one supplier: posted purchase invoices and debit notes."
   name: Supplier ledger
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
@@ -5092,6 +5092,33 @@ paths:
       summary: Set a new password with the token from the email link
       tags:
       - Password
+  /api/v1/auth/practice:
+    post:
+      description: "A short-lived access token for the practice company of the business\
+        \ (AUT-12). The refresh cookie does not change: it stays the real business's."
+      operationId: openPractice
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: Token for the practice company
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: PRACTICE_NOT_ACTIVE
+      summary: Open the practice company
+      tags:
+      - Auth
   /api/v1/auth/refresh:
     post:
       description: "Uses the meno_refresh cookie, rotates it and returns a new access\
@@ -24613,7 +24640,8 @@ paths:
       - Practice mode
   /api/v1/onboarding/practice/end:
     post:
-      description: Clears nothing else and marks the Practice set-up step done.
+      description: Closes the practice company and marks the Practice set-up step
+        done.
       operationId: endPractice
       responses:
         "200":
@@ -24633,13 +24661,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PracticeView"
-          description: "PRACTICE_NOT_ACTIVE, TENANCY_ALREADY_LIVE"
+          description: "PRACTICE_NOT_ACTIVE, PRACTICE_INSIDE"
       summary: End practice mode
       tags:
       - Practice mode
   /api/v1/onboarding/practice/start:
     post:
-      description: A new session; an earlier ended one stays as history.
+      description: "Makes a separate practice company with sample medicines, a supplier\
+        \ and a customer. An earlier ended session stays as history."
       operationId: startPractice
       responses:
         "201":
@@ -24659,7 +24688,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PracticeView"
-          description: "PRACTICE_ALREADY_ACTIVE, TENANCY_ALREADY_LIVE"
+          description: "PRACTICE_ALREADY_ACTIVE, TENANCY_ALREADY_LIVE, PRACTICE_INSIDE"
       summary: Start practice mode
       tags:
       - Practice mode
@@ -24704,7 +24733,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PracticeView"
-          description: "PRACTICE_NOT_ACTIVE, PRACTICE_STEP_NOT_AVAILABLE, TENANCY_ALREADY_LIVE"
+          description: "PRACTICE_NOT_ACTIVE, PRACTICE_STEP_NOT_AVAILABLE, PRACTICE_STEP_NOT_DONE\
+            \ (it ticks itself once the document is posted)"
       summary: Mark a tour step done
       tags:
       - Practice mode
@@ -80192,6 +80222,8 @@ components:
     PracticeStepView:
       type: object
       properties:
+        automatic:
+          type: boolean
         available:
           type: boolean
         code:
@@ -80213,6 +80245,8 @@ components:
     PracticeView:
       type: object
       properties:
+        inside:
+          type: boolean
         session:
           $ref: "#/components/schemas/PracticeSessionView"
         status:
@@ -86373,6 +86407,8 @@ components:
         nextCopyNo:
           type: integer
           format: int32
+        practice:
+          type: boolean
         printCount:
           type: integer
           format: int32

@@ -1,4 +1,5 @@
 import type { FieldCustomerSheet, FieldDay, FieldItem, FieldItemName, FieldMe, FieldVisitRequest } from "@meno/api-client";
+import { isPractising } from "@/stores/practice";
 
 /**
  * What the phone keeps (MOB-02), in IndexedDB. The day (customers, credit, prices) is a copy that expires and goes on sign-out.
@@ -21,13 +22,14 @@ export type WaitingVisit = {
   problem?: { code: string; message: string; changes?: FieldPriceChange[] };
 };
 
-const DB = "meno-field";
+/** Visits waiting to be sent are real orders: the practice company (AUT-12) never sees or sends them. */
+const dbName = () => (isPractising() ? "meno-field-practice" : "meno-field");
 const DAY = "day";
 const VISITS = "visits";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const r = indexedDB.open(DB, 1);
+    const r = indexedDB.open(dbName(), 1);
     r.onupgradeneeded = () => {
       r.result.createObjectStore(DAY);
       r.result.createObjectStore(VISITS);

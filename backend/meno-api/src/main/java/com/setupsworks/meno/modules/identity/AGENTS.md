@@ -90,6 +90,8 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Copied: units, storage conditions, tax rates, manufacturers, categories, brands, items, settings (`SandboxStore.COPIED`). Not copied: customers and suppliers (personal data), stock, documents, users.
 - It sends no email, SMS or WhatsApp (`OutboundPolicy.blocked`). MENO files no GST returns or e-invoices itself; a future gateway must ask the same policy.
 
+- `tenant_sandbox.kind`: `COPY` is this one; `TOUR` is the practice company of the set-up tour (AUT-12, tenancy). `PracticeAccounts.enter` makes the person's account in a TOUR company: `…@practice.invalid`, no usable password.
+
 ## Staff training (ADM-13, `/help/training`, `V202612302400`)
 - `TrainingService` / `TrainingController` (`/api/v1/training`): `GET` my lessons, `POST /lessons/{code}/attempts`, `POST /certificate` (the same one again while it still covers my lessons), `GET /staff` (`identity.user.view`, same people as the Users page).
 - A lesson belongs to whoever holds `training_lesson.permission_code` (null: everyone). Never pick lessons by role name.

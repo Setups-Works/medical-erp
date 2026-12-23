@@ -2168,6 +2168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the practice company
+         * @description A short-lived access token for the practice company of the business (AUT-12). The refresh cookie does not change: it stays the real business's.
+         */
+        post: operations["openPractice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -11123,7 +11143,7 @@ export interface paths {
         put?: never;
         /**
          * End practice mode
-         * @description Clears nothing else and marks the Practice set-up step done.
+         * @description Closes the practice company and marks the Practice set-up step done.
          */
         post: operations["endPractice"];
         delete?: never;
@@ -11143,7 +11163,7 @@ export interface paths {
         put?: never;
         /**
          * Start practice mode
-         * @description A new session; an earlier ended one stays as history.
+         * @description Makes a separate practice company with sample medicines, a supplier and a customer. An earlier ended session stays as history.
          */
         post: operations["startPractice"];
         delete?: never;
@@ -37055,6 +37075,7 @@ export interface components {
             startedByName?: string;
         };
         PracticeStepView: {
+            automatic?: boolean;
             available?: boolean;
             code?: string;
             completed?: boolean;
@@ -37067,6 +37088,7 @@ export interface components {
             title?: string;
         };
         PracticeView: {
+            inside?: boolean;
             session?: components["schemas"]["PracticeSessionView"];
             /** @enum {string} */
             status?: "NOT_STARTED" | "ACTIVE" | "ENDED";
@@ -40297,6 +40319,7 @@ export interface components {
             letterhead?: components["schemas"]["SalesPrintLetterhead"];
             /** Format: int32 */
             nextCopyNo?: number;
+            practice?: boolean;
             /** Format: int32 */
             printCount?: number;
             suggestedTemplate?: string;
@@ -49624,6 +49647,44 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    openPractice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Token for the practice company */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description PRACTICE_NOT_ACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
                 };
             };
         };
@@ -70177,7 +70238,7 @@ export interface operations {
                     "application/json": components["schemas"]["PracticeView"];
                 };
             };
-            /** @description PRACTICE_NOT_ACTIVE, TENANCY_ALREADY_LIVE */
+            /** @description PRACTICE_NOT_ACTIVE, PRACTICE_INSIDE */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -70215,7 +70276,7 @@ export interface operations {
                     "application/json": components["schemas"]["PracticeView"];
                 };
             };
-            /** @description PRACTICE_ALREADY_ACTIVE, TENANCY_ALREADY_LIVE */
+            /** @description PRACTICE_ALREADY_ACTIVE, TENANCY_ALREADY_LIVE, PRACTICE_INSIDE */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -70273,7 +70334,7 @@ export interface operations {
                     "application/json": components["schemas"]["PracticeView"];
                 };
             };
-            /** @description PRACTICE_NOT_ACTIVE, PRACTICE_STEP_NOT_AVAILABLE, TENANCY_ALREADY_LIVE */
+            /** @description PRACTICE_NOT_ACTIVE, PRACTICE_STEP_NOT_AVAILABLE, PRACTICE_STEP_NOT_DONE (it ticks itself once the document is posted) */
             409: {
                 headers: {
                     [name: string]: unknown;

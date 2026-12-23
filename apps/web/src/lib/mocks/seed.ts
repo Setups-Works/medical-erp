@@ -81,12 +81,12 @@ export const settingOk = (d: { type: string; listCode?: string; min?: number; ma
   : d.type === "TEXT" ? v.length <= (d.max ?? 1000) && v === v.trim() && !/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/.test(v) && (v === "" || !d.pattern || new RegExp(d.pattern).test(v))
   : (LISTS[d.listCode as keyof typeof LISTS] ?? []).some((o) => o.code === v);
 
-/** Guided tour (practice_tour_step, V202612061100): every step waits for its module, so none is available. */
+/** Guided tour (practice_tour_step, V202612303600). `automatic`: ticked by a posted document, not by the screen. */
 export const PRACTICE_TOUR = [
-  { code: "PURCHASE", sortOrder: 1, title: "Make a purchase", description: "Receive practice stock from a practice supplier.", needsFeature: "purchase" },
-  { code: "BILL", sortOrder: 2, title: "Bill at the counter with F2, F9, F10", description: "Make a practice bill using the counter keys.", needsFeature: "billing" },
-  { code: "RETURN", sortOrder: 3, title: "Return an item", description: "Take back an item from a practice bill.", needsFeature: "sales return" },
-  { code: "DAY_BOOK", sortOrder: 4, title: "See the day book", description: "See your practice day in the day book.", needsFeature: "day book" },
+  { code: "PURCHASE", sortOrder: 1, title: "Make a purchase", description: "Enter a bill from the practice supplier and post it. The stock goes up.", needsFeature: "purchase", automatic: true },
+  { code: "BILL", sortOrder: 2, title: "Bill at the counter with F2, F9, F10", description: "F2 finds a medicine, F9 takes the payment, F10 saves the bill.", needsFeature: "billing", automatic: true },
+  { code: "RETURN", sortOrder: 3, title: "Return an item", description: "Take back a medicine from your practice bill and post the return.", needsFeature: "sales return", automatic: true },
+  { code: "DAY_BOOK", sortOrder: 4, title: "See the day book", description: "See the purchase, the bill and the return in one day.", needsFeature: "day book", automatic: false },
 ];
 
 export const STEPS = [

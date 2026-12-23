@@ -14,6 +14,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.tenancy.api.PracticeCompanies;
 import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore;
 import com.setupsworks.meno.modules.sales.repository.SalesPrintStore;
@@ -44,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <li>A retried request (same Idempotency-Key, same person) returns the copy it already made, not a second reprint.</li>
  * <li>The QR carries a random 128-bit token set at the first print. The public verification answer is number, date,
  * status, total, shop and company: no customer, medicine or patient data.</li>
+ * <li>A bill made in a practice company (AUT-12) says so on the paper and is never confirmed by the QR.</li>
  * </ul>
  */
 @Service
@@ -76,7 +78,7 @@ public class SalesInvoicePrintService {
     @Schema(name = "SalesPrintView")
     public record PrintView(InvoiceDetail invoice, PrintLetterhead letterhead, PrintWording wording, String upiUri,
             PrintEInvoice einvoice, PrintDesignService.View design, List<PrintTemplateOption> templates, String suggestedTemplate, String verifyToken,
-            int printCount, int nextCopyNo, List<TaxRow> taxSummary, List<PrintCopy> history) {}
+            int printCount, int nextCopyNo, List<TaxRow> taxSummary, List<PrintCopy> history, boolean practice) {}
 
     @Schema(name = "SalesPrintResult")
     public record PrintResult(PrintCopy copy, String verifyToken, int printCount, boolean replayed) {}
@@ -93,9 +95,12 @@ public class SalesInvoicePrintService {
     private final Clock clock;
     private final SettingsFacade settings;
     private final PrintDesignService designs;
+    private final PracticeCompanies practice;
 
     SalesInvoicePrintService(SalesInvoiceService invoices, SalesInvoiceStore invoiceStore, SalesPrintStore store,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock, SettingsFacade settings, PrintDesignService designs) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock, SettingsFacade settings, PrintDesignService designs,
+            PracticeCompanies practice) {
+        this.practice = practice;
         this.designs = designs;
         this.invoices = invoices;
         this.invoiceStore = invoiceStore;
@@ -124,7 +129,8 @@ public class SalesInvoicePrintService {
         PrintEInvoice einv = store.einvoice(tenantId, id)
                 .map(e -> new PrintEInvoice(e.irn(), e.ackNo(), e.ackAt(), e.signedQr())).orElse(null);
         return new PrintView(inv, letterhead(l), wording, upiUri(settings.text("invoice.upi_id"), l.companyName(), inv),
-                einv, designs.effective("SALES_INVOICE"), templates(tenantId), inv.printTemplate(), token, last, last + 1, taxSummary(inv), history);
+                einv, designs.effective("SALES_INVOICE"), templates(tenantId), inv.printTemplate(), token, last, last + 1, taxSummary(inv), history,
+                practice.isPractice(tenantId));
     }
 
     /** Dosage labels (INV-21): an audit entry only, so no health information about a patient is kept. */
