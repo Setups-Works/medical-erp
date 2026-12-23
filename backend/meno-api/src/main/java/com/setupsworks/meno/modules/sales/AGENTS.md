@@ -257,3 +257,10 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - `delivery_order_event` keeps every step with its rider. Performance and customer tracking read it; write to it whenever an order moves.
 - An off-shift rider, or a vehicle whose papers ended, is shown but not blocked.
 - Codes: `SALES_FLEET_NOT_FOUND`, `SALES_FLEET_TAKEN`, `SALES_FLEET_PINCODE_TAKEN`, `SALES_FLEET_KIND`, `SALES_FLEET_SHIFT_TIMES`, `SALES_FLEET_VEHICLE`, `SALES_FLEET_SHIFT`, `SALES_FLEET_PERIOD`.
+
+## Order tracking (DLV-02, `/track/`, `/track/rider/`)
+- `DeliveryTrackingService`: staff with `sales.delivery.manage` make a customer link (`POST /sales/delivery/orders/{id}/tracking-link`; several may exist per order) and a rider link (`/riders/{id}/location-link`; a new one ends the old). Only hashes are stored.
+- Public, by token: `/api/v1/public/delivery/tracking/{token}` and `/riders/{token}`. Never return a customer's name, address or phone, or the rider's phone.
+- **A rider's position is personal data.** The rider starts sharing; it is kept only while they have an order `OUT`, only the last one, and `HomeDeliveryService.move` removes it when the last trip ends. Don't add a history.
+- Times, link bases and the map link: `meno.sales.delivery-tracking.*`.
+- Codes: `SALES_TRACKING_NOT_FOUND`, `SALES_TRACKING_CLOSED`, `SALES_DELIVERY_FINISHED`.
