@@ -2,36 +2,60 @@ package com.setupsworks.meno.modules.crm;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
 
+import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
+import com.setupsworks.meno.support.TestcontainersConfiguration;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
-import com.setupsworks.meno.support.AbstractAuthIntegrationTest;
+/** CRM-10: one business cannot see or read another's segment (cross-tenant). */
+@Testcontainers(disabledWithoutDocker = true)
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "meno.security.jwt.allow-ephemeral-key=true",
+        "meno.auth.refresh-cookie-secure=false",
+        "meno.signup.terms-version=crm-terms",
+        "meno.rate-limit.enabled=false"
+})
+@AutoConfigureMockMvc
+class SegmentIntegrationTest {
 
-/** CRM-10: one business cannot read another's segment (cross-tenant). */
-class SegmentIntegrationTest extends AbstractAuthIntegrationTest {
+    @Autowired
+    MockMvc mvc;
 
     @Test
     void segmentsBelongToOneBusiness() throws Exception {
-        String a = bearer();
-        String b = bearer();
+        SignedUp a = signUp("crmsa");
+        SignedUp b = signUp("crmsb");
         UUID id = UUID.randomUUID();
-        mvc.perform(post("/api/v1/crm/segments").header("Authorization", "Bearer " + a)
-                .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"id":"%s","name":"Regulars","withinDays":90,"minBills":1,"active":true,"version":-1}"""
-                        .formatted(id)))
+        as(a, post("/api/v1/crm/segments").content("""
+                {"id":"%s","name":"Regulars","withinDays":90,"minBills":1,"active":true,"version":-1}""".formatted(id)))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/crm/segments/{id}/members", id).header("Authorization", "Bearer " + a))
-                .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/crm/segments/{id}/members", id).header("Authorization", "Bearer " + b))
-                .andExpect(status().isNotFound());
+        as(a, get("/api/v1/crm/segments/{id}/members", id)).andExpect(status().isOk());
+        as(b, get("/api/v1/crm/segments/{id}/members", id)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CRM_SEGMENT_NOT_FOUND"));
+        as(b, get("/api/v1/crm/segments")).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
     }
 
-    private String bearer() throws Exception {
-        var owner = register("crm." + UUID.randomUUID() + "@example.com", PASSWORD, "CRM-10 Medicals");
-        return body(login(owner.email(), PASSWORD).andReturn()).get("accessToken").asString();
+    private SignedUp signUp(String label) throws Exception {
+        return CrossTenantSupport.signUp(mvc, label, "crm-terms");
+    }
+
+    private ResultActions as(SignedUp who, MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header("Authorization", who.bearer()).contentType(MediaType.APPLICATION_JSON));
     }
 }
