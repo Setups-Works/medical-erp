@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.sales.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -50,8 +51,16 @@ public class OfflineBillService {
         this.maxAgeDays = maxAgeDays;
     }
 
+    /**
+     * What the counter did offline (DSK-02), from the signed payload. {@code priced}: it priced the bill itself, without
+     * offers. {@code total}: what it took from the customer, when it knew.
+     */
+    public record AtCounter(boolean priced, BigDecimal total) {
+        public static final AtCounter UNKNOWN = new AtCounter(false, null);
+    }
+
     /** @param bill null when the payload could not be read as a bill */
-    public Received receive(Envelope envelope, NewBill bill) {
+    public Received receive(Envelope envelope, NewBill bill, AtCounter atCounter) {
         permissions.require(PosBillService.CREATE);
         Received earlier = register.find(envelope.key()).orElse(null);
         if (earlier != null) {
@@ -79,7 +88,7 @@ public class OfflineBillService {
         } catch (MenoException e) {
             return register.quarantined(envelope, check, e.code(), e.getMessage());
         }
-        return post(envelope, check, bill);
+        return post(envelope, check, atCounter.priced() ? bill.withoutOffers() : bill, atCounter.total());
     }
 
     /** A manager has looked at it: try again. A bill whose signature failed is never posted. */
@@ -97,13 +106,16 @@ public class OfflineBillService {
                     "This bill can't be read for its branch.");
         }
         entitlements.requireWritableOn(LocalDate.ofInstant(r.issuedAt(), INDIA));
-        PosBill posted = bills.post(bill, key, r.issuedAt());
+        // The manager has seen the reason: a bill priced offline is posted at the server's price, still without offers.
+        PosBill posted = bills.post(reader.atCounter(r.payload()).priced() ? bill.withoutOffers() : bill, key, r.issuedAt());
         return register.posted(new Envelope(r.deviceId(), key, r.issuedAt(), r.payload(), "-"),
                 new Check(true, r.branchId(), null, null), posted.id(), posted.docNo());
     }
 
     public interface NewBillReader {
         NewBill read(String payload);
+
+        AtCounter atCounter(String payload);
     }
 
     public Received dismiss(UUID key, String resolution) {
@@ -114,9 +126,9 @@ public class OfflineBillService {
         return register.list(status);
     }
 
-    private Received post(Envelope envelope, Check check, NewBill bill) {
+    private Received post(Envelope envelope, Check check, NewBill bill, BigDecimal counterTotal) {
         try {
-            PosBill posted = bills.post(bill, envelope.key(), envelope.issuedAt());
+            PosBill posted = bills.post(bill, envelope.key(), envelope.issuedAt(), counterTotal);
             return register.posted(envelope, check, posted.id(), posted.docNo());
         } catch (MenoException e) {
             // Sign-in, permission and "already being saved" are the sender's to retry; a broken business rule is not.

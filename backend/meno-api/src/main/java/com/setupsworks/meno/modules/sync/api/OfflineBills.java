@@ -23,6 +23,9 @@ public interface OfflineBills {
 
     Check check(Envelope envelope);
 
+    /** The branch of an active computer of this business, noting that it has just synced; empty for any other id. */
+    Optional<UUID> syncedBranch(UUID deviceId);
+
     Optional<Received> find(UUID key);
 
     /** Records a bill that posted (also turns a quarantined one into posted after a successful retry). */

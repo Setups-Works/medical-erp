@@ -75,6 +75,16 @@ class OfflineBillRegister implements OfflineBills {
     }
 
     @Override
+    @Transactional
+    public Optional<UUID> syncedBranch(UUID deviceId) {
+        return devices.findByIdAndTenantId(deviceId, TenantContext.requireTenantId())
+                .filter(d -> d.getStatus() == Device.Status.ACTIVE).map(d -> {
+                    d.synced(clock.instant());
+                    return d.getBranchId();
+                });
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<Received> find(UUID key) {
         return jdbc.query("select * from offline_bill where tenant_id = :t and id = :id",

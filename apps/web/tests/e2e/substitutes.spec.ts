@@ -23,7 +23,7 @@ test.describe("substitute medicines", () => {
     await expect(page.getByTestId("substitutes-medicine")).toHaveText("Cetirizine 10 Tablet");
     await expect(page.getByTestId("substitutes-source")).toContainText("Cetirizine (10mg)");
     await expect(page.getByText("No substitutes found", { exact: false })).toBeVisible();
-    await expect(page.getByTestId("substitutes-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("substitute-stock")).toHaveCount(0);
 
     // Give Metformin 500 Tablet the same salt in another spelling; it stays a Tablet, so the two now match.
     await page.goBack();
@@ -36,6 +36,7 @@ test.describe("substitute medicines", () => {
 
     await openSubstitutes(page, "Cetirizine 10 Tablet");
     const rows = page.getByTestId("substitute-row");
+    await expect(page.getByTestId("substitute-stock").first()).toBeVisible();
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("Metformin 500 Tablet");
     await expect(page.getByTestId("schedule-differs")).toContainText("schedule is different");

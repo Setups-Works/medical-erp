@@ -2369,6 +2369,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/switch-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch user with a counter PIN
+         * @description Signs the chosen person in exactly like sign-in (access token and meno_refresh cookie) and ends this computer's earlier session.
+         */
+        post: operations["switchUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/switch-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who can be switched to
+         * @description Active people of this business with a counter PIN.
+         */
+        get: operations["people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/verification": {
         parameters: {
             query?: never;
@@ -2377,7 +2417,7 @@ export interface paths {
             cookie?: never;
         };
         /** Verification status of the signed-in user */
-        get: operations["status"];
+        get: operations["status_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10315,6 +10355,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/counter-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My counter PIN
+         * @description Whether I have one, whether I may (not with a passkey), and the PIN rules.
+         */
+        get: operations["status"];
+        /**
+         * Set or change my counter PIN
+         * @description Proves the password again. Replaces any earlier PIN and clears its lock.
+         */
+        put: operations["set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/counter-pin/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove my counter PIN */
+        post: operations["remove_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/edition": {
         parameters: {
             query?: never;
@@ -14415,7 +14496,7 @@ export interface paths {
         put?: never;
         /**
          * Send one bill made offline
-         * @description payload is the POS bill request as the exact JSON text the device signed. Replays return the same result.
+         * @description payload is the POS bill request as the exact JSON text the device signed, with an optional offline {priced,total} block: a bill priced offline gets no offers, and a different server total quarantines it. Replays return the same result.
          */
         post: operations["sendOfflineBill"];
         delete?: never;
@@ -14455,6 +14536,26 @@ export interface paths {
          * @description Never for a failed signature.
          */
         post: operations["retryOfflineBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/offline-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The counter's read-only copy of a branch, for billing offline
+         * @description deviceId: the registered computer (its branch is used); else branchId, or the only branch the person works at. No customer, patient or cost data.
+         */
+        get: operations["offlineCatalogue"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -26700,6 +26801,23 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        CounterPinPeople: {
+            items?: components["schemas"]["Person"][];
+        };
+        CounterPinStatus: {
+            allowed?: boolean;
+            /** Format: int64 */
+            lockMinutes?: number;
+            /** Format: int32 */
+            maxAttempts?: number;
+            /** Format: int32 */
+            maxLength?: number;
+            /** Format: int32 */
+            minLength?: number;
+            set?: boolean;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         CounterRequest: {
             /** Format: uuid */
             branchId: string;
@@ -34742,6 +34860,16 @@ export interface components {
             to?: string;
             totalDiscount?: string;
         };
+        OfflineBatch: {
+            batchNo?: string;
+            /** Format: date */
+            expiryDate?: string;
+            /** Format: uuid */
+            id?: string;
+            mrp?: string;
+            onHandQty?: string;
+            rate?: string;
+        };
         OfflineBill: {
             /** Format: uuid */
             deviceId?: string;
@@ -34773,6 +34901,71 @@ export interface components {
             key: string;
             payload: string;
             signature: string;
+        };
+        OfflineCatalogue: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            businessDate?: string;
+            confirmSafety?: boolean;
+            /** Format: int32 */
+            expiryBlockDays?: number;
+            fefoDefault?: boolean;
+            fefoOverride?: boolean;
+            genders?: components["schemas"]["OfflineOption"][];
+            /** Format: date-time */
+            generatedAt?: string;
+            interactions?: components["schemas"]["OfflineSaltPair"][];
+            items?: components["schemas"]["OfflineItem"][];
+            looseSale?: boolean;
+            /** Format: int32 */
+            maxAgeHours?: number;
+            mrpInclusive?: boolean;
+            /** Format: int32 */
+            refreshSeconds?: number;
+            roundToRupee?: boolean;
+            safetyMode?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            tenders?: components["schemas"]["OfflineOption"][];
+            truncated?: boolean;
+            upiId?: string;
+            upiName?: string;
+            /** Format: uuid */
+            userId?: string;
+        };
+        OfflineItem: {
+            barcodes?: string[];
+            batches?: components["schemas"]["OfflineBatch"][];
+            blockReason?: string;
+            cessRate?: string;
+            code?: string;
+            composition?: string;
+            discontinued?: boolean;
+            genericName?: string;
+            gstRate?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            id?: string;
+            manufacturerName?: string;
+            maxDiscountPct?: string;
+            name?: string;
+            packLabel?: string;
+            /** Format: date */
+            rateValidTo?: string;
+            reservedQty?: string;
+            salts?: string[];
+            schedule?: string;
+            unitsPerPack?: string;
+        };
+        OfflineOption: {
+            code?: string;
+            label?: string;
+        };
+        OfflineSaltPair: {
+            otherSalt?: string;
+            salt?: string;
         };
         OnboardingBusiness: {
             /** Format: int64 */
@@ -36151,6 +36344,11 @@ export interface components {
             code?: string;
             label?: string;
             permissions?: components["schemas"]["PermissionEntry"][];
+        };
+        Person: {
+            fullName?: string;
+            /** Format: uuid */
+            userId?: string;
         };
         Pharmacist: {
             /** Format: uuid */
@@ -39099,6 +39297,9 @@ export interface components {
             /** Format: int32 */
             rtoMinutes?: number;
         };
+        RemoveCounterPinRequest: {
+            password: string;
+        };
         RenameRequest: {
             name: string;
         };
@@ -41500,6 +41701,10 @@ export interface components {
             sacCode?: string;
             /** Format: int64 */
             version?: number;
+        };
+        SetCounterPinRequest: {
+            password: string;
+            pin: string;
         };
         SettingGroup: {
             code?: string;
@@ -44053,6 +44258,11 @@ export interface components {
         };
         SupportTickets: {
             items?: components["schemas"]["SupportTicket"][];
+        };
+        SwitchUserRequest: {
+            pin: string;
+            /** Format: uuid */
+            userId: string;
         };
         TaxDeduction: {
             amount?: string;
@@ -50129,7 +50339,93 @@ export interface operations {
             };
         };
     };
-    status: {
+    switchUser: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Meno-Device"?: string;
+            };
+            path?: never;
+            cookie?: {
+                meno_refresh?: string;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in as the chosen person */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description AUTH_PIN_INVALID (also for a person without a PIN or of another business) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description AUTH_COUNTER_DEVICE_REQUIRED, AUTH_ACCOUNT_DISABLED, AUTH_PIN_NOT_ALLOWED or AUTH_SSO_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description AUTH_PIN_LOCKED */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+        };
+    };
+    people: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Meno-Device"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description People, by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinPeople"];
+                };
+            };
+            /** @description AUTH_COUNTER_DEVICE_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinPeople"];
+                };
+            };
+        };
+    };
+    status_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -68510,6 +68806,119 @@ export interface operations {
             };
         };
     };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status and rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinStatus"];
+                };
+            };
+        };
+    };
+    set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCounterPinRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinStatus"];
+                };
+            };
+            /** @description IDENTITY_PASSWORD_WRONG, IDENTITY_PIN_INVALID or COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinStatus"];
+                };
+            };
+            /** @description IDENTITY_PIN_NOT_ALLOWED (the account uses a passkey) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinStatus"];
+                };
+            };
+            /** @description IDENTITY_ACCOUNT_LOCKED after too many wrong passwords */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinStatus"];
+                };
+            };
+        };
+    };
+    remove_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveCounterPinRequest"];
+            };
+        };
+        responses: {
+            /** @description Removed (also when there was none) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinStatus"];
+                };
+            };
+            /** @description IDENTITY_PASSWORD_WRONG */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinStatus"];
+                };
+            };
+            /** @description IDENTITY_ACCOUNT_LOCKED */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPinStatus"];
+                };
+            };
+        };
+    };
     getMyEdition: {
         parameters: {
             query?: never;
@@ -77978,6 +78387,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+        };
+    };
+    offlineCatalogue: {
+        parameters: {
+            query?: {
+                deviceId?: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Medicines with sellable stock, limits and settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineCatalogue"];
+                };
+            };
+            /** @description SYNC_DEVICE_NOT_FOUND or SALES_POS_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineCatalogue"];
                 };
             };
         };

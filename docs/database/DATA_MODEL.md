@@ -84,6 +84,7 @@ erDiagram
 
 ### identity / auth (built P1, 26-11-2026)
 - `app_user(id, tenant_id, email unique lower-case, password_hash, full_name, mobile E.164 null unique (CHECK `+91[6-9]…`, `ux_app_user_mobile` V202611262700), mobile_verified_at, email_verified_at, status[ACTIVE|DISABLED], failed_attempts, locked_until, last_login_at, version)` — one email = one user = one tenant, and one mobile = one user (sign in with either, PLT-08); mobile / verification columns V202611262001
+- Counter PIN (PLT-10, V202612303800): `user_pin(tenant_id, user_id unique FK app_user cascade, pin_hash, failed_attempts >= 0, locked_until, audit columns, version)`, primary key `(tenant_id, user_id)`, RLS. Only the salted hash is kept; length, attempts and lock time are `meno.identity.pin.*`.
 - `consent(id, tenant_id, user_id, kind[TERMS_AND_PRIVACY], version, accepted_at, created_at, created_by)` — built (V202611262001), append-only (AUT-04)
 - `verification(id, tenant_id, user_id, channel[EMAIL|SMS], token_hash unique (SHA-256; SMS codes salted with the row id), expires_at, consumed_at, attempts (V202611271000), version)` — built (V202611262200): email links and 6-digit SMS OTP (3 tries)
 - `permission(code, description)`, `role_permission(tenant_id null, role, permission_code)` — built (V202611262101; `tenant_id` V202611271600): rows with tenant_id null are MENO's defaults, rows with a tenant_id are that tenant's own list for the role (used when `role_override` exists); RLS

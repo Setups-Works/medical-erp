@@ -57,7 +57,8 @@ class AuthServiceTest {
         var jwtProps = new JwtProperties("meno", "test", Duration.ofMinutes(15), null, null, null, null, true);
         var jwt = new JwtTokenService(new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key))), jwtProps, clock);
         service = new AuthService(credentials, refreshTokens, jwt, new AuthProperties(Duration.ofDays(30), false),
-                mock(AuditRecorder.class), clock, events, mock(com.setupsworks.meno.modules.identity.api.LoginProtection.class), sso);
+                mock(AuditRecorder.class), clock, events, mock(com.setupsworks.meno.modules.identity.api.LoginProtection.class), sso,
+                mock(com.setupsworks.meno.modules.identity.api.CounterPins.class), mock(CounterSwitchService.class));
         when(sso.passwordAllowed(account)).thenReturn(true);
 
         when(credentials.check("owner@test.local", "right-pass")).thenReturn(new CredentialCheck.Result.Ok(account));

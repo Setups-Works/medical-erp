@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { useSessionUser } from "@/lib/session";
+import { languageHold } from "@/stores/counterLock";
 
 // ---------------------------------------------------------------- my language (PLT-18)
 
@@ -14,7 +15,10 @@ export function useSetMyLanguage() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (language: string | null) => api.put("/api/v1/me/language", { body: { language: language ?? undefined } }),
-    onSuccess: (mine) => qc.setQueryData(keys.myLanguage, mine),
+    onSuccess: (mine) => {
+      languageHold.set(null);
+      qc.setQueryData(keys.myLanguage, mine);
+    },
   });
 }
 
@@ -25,13 +29,15 @@ export function useLanguageCode(): string {
   const mine = useMyLanguage().data?.language;
   const userId = useSessionUser()?.id;
   useEffect(() => {
-    if (!mine || !userId) return;
+    if (!mine || !userId || languageHold.get()) return;
     try {
       window.localStorage.setItem(cacheKey(userId), mine);
     } catch {
       /* storage full or blocked: the server is asked next time */
     }
   }, [mine, userId]);
+  const held = languageHold.get();
+  if (held) return held;
   if (mine) return mine;
   try {
     return (userId && window.localStorage.getItem(cacheKey(userId))) || "en";

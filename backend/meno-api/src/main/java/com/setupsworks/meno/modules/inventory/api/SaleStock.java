@@ -27,6 +27,12 @@ public interface SaleStock {
      */
     List<Batch> sellable(UUID tenantId, UUID branchId, Collection<UUID> itemIds, LocalDate lastBlockedDate);
 
+    /**
+     * Every sellable batch of the branch, by medicine then first expiry, at most {@code limit}: the counter's offline
+     * copy (DSK-02).
+     */
+    List<Batch> allSellable(UUID tenantId, UUID branchId, LocalDate lastBlockedDate, int limit);
+
     /** 409 {@code INVENTORY_STOCK_SHORT} when a batch no longer has the quantity. */
     void sell(UUID tenantId, UUID branchId, UUID invoiceId, List<Take> takes, UUID userId);
 }

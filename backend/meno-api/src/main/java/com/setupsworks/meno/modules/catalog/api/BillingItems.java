@@ -24,6 +24,9 @@ public interface BillingItems {
 
     List<Item> find(UUID tenantId, Collection<UUID> itemIds);
 
+    /** The barcodes of each of these medicines (lower case); a medicine without one is left out. */
+    java.util.Map<UUID, List<String>> barcodes(UUID tenantId, Collection<UUID> itemIds);
+
     /** The active, not discontinued medicines by name, for a list kept on a phone (MOB-02). */
     List<Item> all(UUID tenantId, int limit);
 

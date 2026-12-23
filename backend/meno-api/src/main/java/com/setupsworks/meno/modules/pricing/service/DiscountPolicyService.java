@@ -72,6 +72,21 @@ public class DiscountPolicyService implements DiscountLimit {
         return caps.stream().min(BigDecimal::compareTo).orElse(HUNDRED);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<UUID, BigDecimal> maximumPct(java.util.Collection<UUID> itemIds) {
+        BigDecimal general = BigDecimal.valueOf(settings.number("pricing.max_discount_percent"));
+        BigDecimal base = roles.currentUserMaxDiscountPct().map(general::min).orElse(general);
+        boolean perItem = settings.flag("pricing.discount_caps_enabled");
+        UUID tenantId = TenantContext.requireTenantId();
+        java.util.Map<UUID, BigDecimal> out = new java.util.HashMap<>();
+        for (UUID itemId : itemIds) {
+            out.put(itemId, !perItem ? base : catalog.forItem(tenantId, itemId).map(CatalogDiscountCaps.ItemCaps::maxDiscountPct)
+                    .map(base::min).orElse(base));
+        }
+        return out;
+    }
+
     @Transactional(readOnly = true)
     public Result evaluate(Request request) {
         permissions.require(EVALUATE);

@@ -7,4 +7,7 @@ import java.util.UUID;
 public interface DiscountLimit {
 
     BigDecimal maximumPct(UUID itemId, UUID partyId);
+
+    /** {@link #maximumPct} without a customer, for many medicines (DSK-02: the counter's offline copy). */
+    java.util.Map<UUID, BigDecimal> maximumPct(java.util.Collection<UUID> itemIds);
 }
