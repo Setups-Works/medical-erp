@@ -43,7 +43,36 @@ const change = async (request: Request, id: string, to: "SUSPENDED" | "ACTIVE") 
   return HttpResponse.json(b);
 };
 
+/** Only the second business's owner has allowed support, so both states can be seen. */
+const supportGranted = (id: string) => businesses.findIndex((b) => b.id === id) === 1;
+const inOneHour = () => new Date(Date.now() + 3_600_000).toISOString();
+
 export const platformCustomerHandlers = [
+  http.get(`${API}/analytics`, ({ request }) => {
+    const denied = gate(request);
+    if (denied) return denied;
+    return HttpResponse.json({
+      paid: 1,
+      trials: 1,
+      noPlan: businesses.length - 2,
+      plans: [{ code: "GROWTH", name: "Growth", businesses: 2, trials: 1 }],
+      revenue: [{ currency: "INR", monthly: "1499.00", yearly: "17988.00", payingBusinesses: 1 }],
+      usage: { invoicesToday: 14, invoicesMonth: 412, devices: 3, nearLimit: 0, top: [{ id: businesses[0]!.id, name: businesses[0]!.name, invoicesMonth: 320 }] },
+      health: { suspended: businesses.filter((b) => b.status === "SUSPENDED").length, expired: 0, expiringSoon: 0, trialsEnding: 0, stuckInSetUp: 1, openSecurityAlerts: 0, openIncidents: 0, overdueFindings: 0 },
+    });
+  }),
+  http.get(`${API}/customers/:id/support-access`, ({ request, params }) => {
+    const denied = gate(request);
+    if (denied) return denied;
+    return HttpResponse.json(supportGranted(String(params.id)) ? { granted: true, expiresAt: inOneHour(), note: "Help with the opening stock." } : { granted: false });
+  }),
+  http.post(`${API}/customers/:id/support-session`, ({ request, params }) => {
+    const denied = gate(request);
+    if (denied) return denied;
+    const b = businesses.find((x) => x.id === params.id);
+    if (!b || !supportGranted(b.id)) return problem(403, "PLATFORM_SUPPORT_NOT_GRANTED", "This business hasn't allowed MENO support.");
+    return HttpResponse.json({ accessToken: "mock-support-token", expiresIn: 900, expiresAt: inOneHour(), businessName: b.name, staffName: STAFF.fullName, scope: "VIEW" });
+  }),
   http.post(`${API}/customers/:id/suspend`, ({ request, params }) => change(request, String(params.id), "SUSPENDED")),
   http.post(`${API}/customers/:id/resume`, ({ request, params }) => change(request, String(params.id), "ACTIVE")),
   http.get(`${API}/customers/:tenantId/subscription`, ({ request, params }) => {

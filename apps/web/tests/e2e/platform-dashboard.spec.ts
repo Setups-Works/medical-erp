@@ -39,11 +39,17 @@ test.describe("platform dashboard", () => {
     await page.getByTestId("platform-login-password").fill("platform-pass-12");
     await page.getByTestId("platform-login-submit").click();
     await page.getByTestId("business-search").fill("sample");
+    // The list filters after a short pause, and shows the previous result until then.
+    await expect(page.getByTestId("business-row")).toHaveCount(1);
+    await expect(page.getByTestId("business-row")).toContainText("Sample Medicals");
     await page.getByTestId("business-manage-open").click();
     await expect(page.getByTestId("support-not-granted")).toBeVisible();
     await expect(page.getByTestId("open-support-session")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.getByTestId("business-search").fill("demo");
+    // The list filters after a short pause, and shows the previous result until then.
+    await expect(page.getByTestId("business-row")).toHaveCount(1);
+    await expect(page.getByTestId("business-row")).toContainText("Demo Pharmacy");
     await page.getByTestId("business-manage-open").click();
     await page.getByTestId("open-support-session").click();
     await expect(page.getByTestId("support-banner")).toContainText("read only");

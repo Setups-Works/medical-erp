@@ -939,7 +939,7 @@ const approvalHandlers = [
     const type = (p.get("type") ?? "").toUpperCase();
     const rows = all.filter((a) => (!type || a.type === type) && (!status || a.status === status) && (!q || a.summary.toLowerCase().includes(q))).slice().sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"));
     const counts: Record<string, number> = {};
-    all.forEach((a) => { counts[a.status] = (counts[a.status] ?? 0) + 1; });
+    all.filter((a) => !type || a.type === type).forEach((a) => { counts[a.status] = (counts[a.status] ?? 0) + 1; });
     return HttpResponse.json({ items: rows, counts, page: 0, size: 25, totalItems: rows.length, totalPages: rows.length ? 1 : 0 });
   })),
   http.post(`${API}/credit/customers/:id/override-requests`, withAuth(async ({ user, request }) => {
