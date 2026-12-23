@@ -50,7 +50,8 @@ class HomeDeliveryController {
             @NotNull @Pattern(regexp = PHONE, message = "Enter a 10-digit mobile number.") String phone,
             @NotBlank(message = "Enter the address.") @Size(max = 500) String address,
             @Pattern(regexp = MONEY, message = "Enter an amount.") String amount, boolean cashOnDelivery,
-            @Size(max = 300) String note) {
+            @Size(max = 300) String note,
+            @Pattern(regexp = "|[1-9][0-9]{5}", message = "Enter a 6-digit PIN code.") String pincode) {
     }
 
     @Schema(name = "DeliveryStatusRequest")
@@ -72,6 +73,13 @@ class HomeDeliveryController {
         return service.board(branchId);
     }
 
+    @GetMapping("/quote")
+    HomeDeliveryService.Quote getDeliveryQuote(@RequestParam UUID branchId,
+            @RequestParam @Pattern(regexp = "[1-9][0-9]{5}", message = "Enter a 6-digit PIN code.") String pincode,
+            @RequestParam(required = false) @Pattern(regexp = MONEY, message = "Enter an amount.") String amount) {
+        return service.quote(branchId, pincode, amount == null ? null : new BigDecimal(amount));
+    }
+
     @PostMapping(path = "/riders", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     void addDeliveryRider(@Valid @RequestBody RiderRequest r) {
@@ -88,7 +96,8 @@ class HomeDeliveryController {
     @ResponseStatus(HttpStatus.CREATED)
     void createDeliveryOrder(@Valid @RequestBody OrderRequest r) {
         service.create(new HomeDeliveryService.NewOrder(r.branchId(), r.billNo(), r.customerName(), r.phone(),
-                r.address(), r.amount() == null ? null : new BigDecimal(r.amount()), r.cashOnDelivery(), r.note()));
+                r.address(), r.amount() == null ? null : new BigDecimal(r.amount()), r.cashOnDelivery(), r.note(),
+                r.pincode()));
     }
 
     @PostMapping(path = "/orders/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE)

@@ -27,6 +27,7 @@ Rules:
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` | `sales.order.view` |
 | Sales | Cash Register | /sales/cash-register | R | POS-14 |  |  | `sales.shift.view` |
 | Sales | Home Delivery | /delivery | R | DLV-01, POS-18 |  |  | `sales.delivery.view` |
+| Sales | Fleet and riders | /delivery/fleet | B | DLV-03 |  |  | `sales.fleet.view` |
 | Sales | Counter Closing | /sales/counter-closing | R | POS-14 |  |  | `sales.shift.view` |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  | `sales.quotation.view` |
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  | `sales.challan.view` |
