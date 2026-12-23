@@ -42,6 +42,7 @@ export const keys = {
   complaints: ["crm", "complaints"] as const,
   customerBenefits: (id: string) => ["crm", "benefits", id] as const,
   campaigns: ["crm", "campaigns"] as const,
+  followUps: ["crm", "follow-ups"] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,

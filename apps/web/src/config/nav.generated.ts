@@ -106,7 +106,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"CRM & Engagement","label":"CRM Dashboard","route":"/crm","edition":"B","features":["CRM-03"],"permission":"crm.dashboard.view","live":true},
   {"group":"CRM & Engagement","label":"Customer History","route":"/crm/customers","edition":"B","features":["CRM-01"],"permission":"party.customer.view","live":true},
   {"group":"CRM & Engagement","label":"Stock Requests","route":"/crm/stock-requests","edition":"R","features":["CRM-11"],"permission":"crm.stockrequest.view","live":true},
-  {"group":"CRM & Engagement","label":"Reminders","route":"/crm/reminders","edition":"B","features":["PTY-09","ACC-09"],"live":false},
+  {"group":"CRM & Engagement","label":"Reminders","route":"/crm/reminders","edition":"B","features":["PTY-09","CRM-06"],"permission":"crm.reminder.view","live":true},
   {"group":"CRM & Engagement","label":"Loyalty","route":"/crm/loyalty","edition":"R","features":["PTY-08"],"permission":"crm.loyalty.view","live":true},
   {"group":"CRM & Engagement","label":"Memberships","route":"/crm/memberships","edition":"R","features":["CRM-08"],"permission":"crm.membership.view","live":true},
   {"group":"CRM & Engagement","label":"Segments","route":"/crm/segments","edition":"B","features":["CRM-10"],"permission":"crm.segment.view","live":true},
