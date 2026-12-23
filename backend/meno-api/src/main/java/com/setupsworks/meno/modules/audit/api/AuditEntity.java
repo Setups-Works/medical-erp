@@ -92,6 +92,7 @@ public enum AuditEntity {
     SMS_SETTING("SMS settings"),
     SMS_TEMPLATE("SMS template"),
     SALESMAN("Salesman or agent"),
+    AGENT("Agent"),
     TRANSPORTER("Transporter"),
     TERMS_CONDITION("Terms and conditions"),
     NARRATION("Narration"),

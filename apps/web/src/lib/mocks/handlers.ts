@@ -11952,14 +11952,15 @@ const unitConversionHandlers = [
 
 // ---- document masters (DOC-04, DocumentMasterService): salesmen, transporters, terms, narrations, payment modes.
 // Same rules as the API: unique code and name, +91 mobile, commission 0 to 100, GSTIN checks, If-Match. Synthetic, in memory per business.
-type MockMaster = { id: string; code?: string; name: string; mobile?: string; email?: string; commissionPercent?: string; gstin?: string; body?: string; active: boolean; updatedAt: string; version: number };
-const MASTER_KINDS: Record<string, { noun: string; key: string; nameMax: number; code?: boolean; mobile?: boolean; email?: boolean; commission?: boolean; gstin?: boolean; body?: boolean }> = {
+type MockMaster = { id: string; code?: string; name: string; mobile?: string; email?: string; commissionPercent?: string; gstin?: string; pan?: string; body?: string; active: boolean; updatedAt: string; version: number };
+const MASTER_KINDS: Record<string, { noun: string; key: string; nameMax: number; code?: boolean; mobile?: boolean; email?: boolean; commission?: boolean; gstin?: boolean; body?: boolean; pan?: boolean }> = {
   salesmen: { noun: "salesman or agent", key: "SALESMAN", nameMax: 100, code: true, mobile: true, email: true, commission: true },
   transporters: { noun: "transporter", key: "TRANSPORTER", nameMax: 200, gstin: true, mobile: true },
   "terms-and-conditions": { noun: "terms and conditions entry", key: "TERMS", nameMax: 100, body: true },
   narrations: { noun: "narration", key: "NARRATION", nameMax: 200 },
   "payment-modes": { noun: "payment mode", key: "PAYMENT_MODE", nameMax: 60, code: true },
   routes: { noun: "route", key: "ROUTE", nameMax: 100 },
+  agents: { noun: "agent", key: "AGENT", nameMax: 100, code: true, mobile: true, email: true, commission: true, gstin: true, pan: true },
 };
 const mockMasters = new Map<string, MockMaster[]>(); // key: tenant id + kind
 const mastersOf = (tenantId: string, kind: string) => {
@@ -11967,7 +11968,7 @@ const mastersOf = (tenantId: string, kind: string) => {
   if (!mockMasters.has(k)) mockMasters.set(k, []);
   return mockMasters.get(k)!;
 };
-const masterView = (m: MockMaster) => ({ id: m.id, code: m.code, name: m.name, mobile: m.mobile, email: m.email, commissionPercent: m.commissionPercent, gstin: m.gstin, body: m.body, active: m.active, updatedAt: m.updatedAt, version: m.version });
+const masterView = (m: MockMaster) => ({ id: m.id, code: m.code, name: m.name, mobile: m.mobile, email: m.email, commissionPercent: m.commissionPercent, gstin: m.gstin, pan: m.pan, body: m.body, active: m.active, updatedAt: m.updatedAt, version: m.version });
 /** The values of one master as the API tidies and checks them, or the problem to answer. */
 function checkMaster(kindName: string, b: Json): MockMaster | Response {
   const kind = MASTER_KINDS[kindName]!;
@@ -12003,6 +12004,11 @@ function checkMaster(kindName: string, b: Json): MockMaster | Response {
     if (gstinProblem) return invalid("SALES_MASTER_GSTIN_INVALID", GSTIN_MESSAGES[gstinProblem]);
     out.gstin = gstin;
   }
+  const pan = String(b.pan ?? "").trim().toUpperCase();
+  if (kind.pan && pan) {
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) return invalid("SALES_MASTER_PAN_INVALID", "Enter the 10-character PAN, for example AAJCN0778N.");
+    out.pan = pan;
+  }
   if (kind.body) {
     const text = String(b.body ?? "").trim();
     if (!text) return invalid("SALES_MASTER_BODY_REQUIRED", "Enter the terms.");
@@ -12019,11 +12025,11 @@ const masterClash = (kindName: string, list: MockMaster[], next: MockMaster, exc
   return null;
 };
 const unknownKind = () => problem(404, "SALES_MASTER_KIND_UNKNOWN", "This list doesn't exist.");
-const mockSalesSetups: Record<string, { rateLevel?: string; routeId?: string; salesmanId?: string; version: number }> = {};
+const mockSalesSetups: Record<string, { rateLevel?: string; routeId?: string; salesmanId?: string; salesmanCommissionPercent?: number; agentId?: string; agentCommissionPercent?: number; version: number }> = {};
 function salesSetupView(tenantId: string, id: string) {
   const choices = (kind: string, kept?: string) => mastersOf(tenantId, kind).filter((m) => m.active || m.id === kept).map((m) => ({ id: m.id, name: m.name, active: m.active }));
   const set = mockSalesSetups[`${tenantId}:${id}`];
-  return { ...set, rateLevels: ["A", "B", "C"].map((code) => ({ code, label: `Level ${code}` })), routes: choices("routes", set?.routeId), salesmen: choices("salesmen", set?.salesmanId) };
+  return { ...set, salesmanCommissionPercent: set?.salesmanCommissionPercent?.toFixed(2), agentCommissionPercent: set?.agentCommissionPercent?.toFixed(2), agents: choices("agents", set?.agentId), rateLevels: ["A", "B", "C"].map((code) => ({ code, label: `Level ${code}` })), routes: choices("routes", set?.routeId), salesmen: choices("salesmen", set?.salesmanId) };
 }
 const TRANSPORT_MODES = [{ code: "ROAD", label: "Road" }, { code: "RAIL", label: "Rail" }, { code: "AIR", label: "Air" }, { code: "SHIP", label: "Ship" }];
 const VEHICLE_TYPES = [{ code: "REGULAR", label: "Regular" }, { code: "ODC", label: "Over dimensional cargo" }];
@@ -12059,6 +12065,25 @@ function transporterSwitches(tenantId: string, kind: string | undefined, write: 
   return null;
 }
 const documentMasterHandlers = [
+  // Commission report (PTY-28): every agent or salesman of the mock master with the customers set to them; the mocks post no sales for them.
+  http.get(
+    `${API}/reports/agent-commission`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("reporting.commission.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const agent = (p.get("type") ?? "AGENT") === "AGENT";
+      const q = (p.get("q") ?? "").toLowerCase();
+      const set = Object.entries(mockSalesSetups).filter(([key]) => key.startsWith(`${tenant.id}:`));
+      const rows = mastersOf(tenant.id, agent ? "agents" : "salesmen")
+        .filter((m) => !q || m.name.toLowerCase().includes(q) || (m.code ?? "").toLowerCase().includes(q))
+        .map((m) => ({
+          payeeId: m.id, code: m.code, name: m.name, active: m.active, percent: m.commissionPercent, bills: 0, sales: "0.00", returned: "0.00", netSales: "0.00", commission: "0.00",
+          customers: set.filter(([, s]) => (agent ? s.agentId : s.salesmanId) === m.id).map(([key]) => ({ customerId: key.split(":")[1], name: "Customer", bills: 0, netSales: "0.00", percent: m.commissionPercent, commission: "0.00" })),
+        }));
+      const today = new Date().toISOString().slice(0, 10);
+      return HttpResponse.json({ from: p.get("from") ?? today, to: p.get("to") ?? today, payeeType: agent ? "AGENT" : "SALESMAN", commissionOn: "TAXABLE", totals: { bills: 0, sales: "0.00", returned: "0.00", netSales: "0.00", commission: "0.00" }, ...pageOf(rows, p) });
+    }),
+  ),
   // A wholesale customer's price level, route and salesman (PTY-03).
   http.get(
     `${API}/customers/:id/sales-setup`,
@@ -12072,7 +12097,7 @@ const documentMasterHandlers = [
       const current = mockSalesSetups[key];
       const shown = request.headers.get("If-Match")?.replaceAll('"', "");
       if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
-      const b = (await request.json()) as { rateLevel?: string; routeId?: string; salesmanId?: string };
+      const b = (await request.json()) as { rateLevel?: string; routeId?: string; salesmanId?: string; salesmanCommissionPercent?: number; agentId?: string; agentCommissionPercent?: number };
       mockSalesSetups[key] = { ...b, version: current ? current.version + 1 : 0 };
       return HttpResponse.json(salesSetupView(tenant.id, String(params.id)));
     }),

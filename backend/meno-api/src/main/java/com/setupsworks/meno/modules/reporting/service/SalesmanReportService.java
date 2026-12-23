@@ -18,6 +18,7 @@ import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.export.ReportExporter;
 import com.setupsworks.meno.common.export.ReportExporter.Export;
 import com.setupsworks.meno.common.export.ReportExporter.Sink;
+import com.setupsworks.meno.modules.sales.api.CommissionFigures;
 import com.setupsworks.meno.modules.sales.api.SalesmanDirectory;
 import com.setupsworks.meno.modules.sales.api.StaffPerformance;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -41,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SalesmanReportService {
 
     @ConfigurationProperties("meno.reporting.salesmen")
-    public record Properties(@DefaultValue("30") int defaultDays, @DefaultValue("732") int maxDays, @DefaultValue("TAXABLE") String commissionOn, @DefaultValue("25") int pageSize, @DefaultValue("100") int maxPageSize) {
+    public record Properties(@DefaultValue("30") int defaultDays, @DefaultValue("732") int maxDays, @DefaultValue("25") int pageSize, @DefaultValue("100") int maxPageSize) {
     }
 
     @Schema(name = "SalesmanReportRow")
@@ -62,14 +63,16 @@ public class SalesmanReportService {
 
     private final StaffPerformance staff;
     private final SalesmanDirectory directory;
+    private final CommissionFigures figures;
     private final ReportExporter exporter;
     private final Properties properties;
     private final PermissionChecker permissions;
     private final Clock clock;
 
-    SalesmanReportService(StaffPerformance staff, SalesmanDirectory directory, ReportExporter exporter, Properties properties, PermissionChecker permissions, Clock clock) {
+    SalesmanReportService(StaffPerformance staff, SalesmanDirectory directory, CommissionFigures figures, ReportExporter exporter, Properties properties, PermissionChecker permissions, Clock clock) {
         this.staff = staff;
         this.directory = directory;
+        this.figures = figures;
         this.exporter = exporter;
         this.properties = properties;
         this.permissions = permissions;
@@ -112,7 +115,7 @@ public class SalesmanReportService {
         if (ChronoUnit.DAYS.between(from, to) + 1 > properties.maxDays()) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "REPORTING_RANGE_TOO_LARGE", "Choose a period of at most " + properties.maxDays() + " days.").setProperty("field", "from");
         }
-        boolean taxable = !"TOTAL".equalsIgnoreCase(properties.commissionOn());
+        boolean taxable = !"TOTAL".equalsIgnoreCase(figures.basis());
         String needle = SalesReportService.search(q);
         Map<String, StaffPerformance.Row> sold = new LinkedHashMap<>();
         staff.rows(tenantId, StaffPerformance.By.SALESMAN, branchId, from, to).forEach(r -> sold.put(r.key(), r));
@@ -123,6 +126,10 @@ public class SalesmanReportService {
         BigDecimal tNet = BigDecimal.ZERO;
         BigDecimal tCom = BigDecimal.ZERO;
         List<SalesmanDirectory.Salesman> master = directory.all(tenantId);
+        // Each customer's own commission % counts over the salesman's (PTY-28).
+        Map<UUID, BigDecimal> earned = new LinkedHashMap<>();
+        figures.lines(tenantId, CommissionFigures.Payee.SALESMAN, null, branchId, from, to)
+                .forEach(l -> earned.put(l.payeeId(), l.commission()));
         for (var m : master) {
             if (Boolean.TRUE.equals(activeOnly) && !m.active()) {
                 continue;
@@ -131,7 +138,7 @@ public class SalesmanReportService {
                 continue;
             }
             var r = sold.remove(m.id().toString());
-            Row row = row(m.id().toString(), m.code(), m.name(), m.active(), m.commissionPercent(), m.customers(), r, taxable);
+            Row row = row(m.id().toString(), m.code(), m.name(), m.active(), m.commissionPercent(), m.customers(), r, taxable, earned.getOrDefault(m.id(), BigDecimal.ZERO));
             rows.add(row);
         }
         // Sales of customers with no salesman (or of one no longer in the master).
@@ -160,11 +167,10 @@ public class SalesmanReportService {
         return new Built(from, to, taxable ? "TAXABLE" : "TOTAL", new Totals(bills, two(tSales), two(tRet), two(tNet), two(tCom)), rows);
     }
 
-    private static Row row(String id, String code, String name, boolean active, BigDecimal percent, long customers, StaffPerformance.Row r, boolean taxable) {
+    private static Row row(String id, String code, String name, boolean active, BigDecimal percent, long customers, StaffPerformance.Row r, boolean taxable, BigDecimal commission) {
         BigDecimal sales = r == null ? BigDecimal.ZERO : taxable ? r.taxable() : r.sales();
         BigDecimal ret = r == null ? BigDecimal.ZERO : taxable ? r.returnedTaxable() : r.returned();
         BigDecimal net = sales.subtract(ret);
-        BigDecimal commission = percent == null ? BigDecimal.ZERO : net.multiply(percent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         return new Row(id, code, name, active, percent == null ? null : percent.setScale(2, RoundingMode.HALF_UP).toPlainString(), customers, r == null ? 0 : r.bills(), two(sales), two(ret), two(net), two(commission));
     }
 

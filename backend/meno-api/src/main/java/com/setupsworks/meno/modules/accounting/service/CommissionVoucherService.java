@@ -25,8 +25,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
-import com.setupsworks.meno.modules.sales.api.SalesmanDirectory;
-import com.setupsworks.meno.modules.sales.api.StaffPerformance;
+import com.setupsworks.meno.modules.sales.api.CommissionFigures;
 import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
@@ -50,29 +49,28 @@ public class CommissionVoucherService {
     }
 
     @Schema(name = "CommissionPayee")
-    public record Payee(UUID id, String name, String percent) {
+    /** {@code percent} is the master's; null when only some of their customers have one. */
+    public record Payee(UUID id, String name, String percent, String payeeType) {
     }
 
     public record Create(UUID id, String payeeType, UUID salesmanId, String agentName, LocalDate date, LocalDate from,
-            LocalDate to, BigDecimal baseAmount, BigDecimal percent) {
+            LocalDate to, BigDecimal baseAmount, BigDecimal percent, UUID agentId) {
     }
 
     private final JdbcTemplate jdbc;
     private final VoucherStore vouchers;
-    private final SalesmanDirectory salesmen;
-    private final StaffPerformance staff;
+    private final CommissionFigures figures;
     private final SettingsFacade settings;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    CommissionVoucherService(JdbcTemplate jdbc, VoucherStore vouchers, SalesmanDirectory salesmen,
-            StaffPerformance staff, SettingsFacade settings, PermissionChecker permissions, AuditRecorder audit,
+    CommissionVoucherService(JdbcTemplate jdbc, VoucherStore vouchers, CommissionFigures figures,
+            SettingsFacade settings, PermissionChecker permissions, AuditRecorder audit,
             Clock clock) {
         this.jdbc = jdbc;
         this.vouchers = vouchers;
-        this.salesmen = salesmen;
-        this.staff = staff;
+        this.figures = figures;
         this.settings = settings;
         this.permissions = permissions;
         this.audit = audit;
@@ -100,10 +98,23 @@ public class CommissionVoucherService {
     @Transactional(readOnly = true)
     public List<Payee> payees() {
         permissions.require(VIEW);
-        return salesmen.all(TenantContext.requireTenantId()).stream()
-                .filter(s -> s.active() && s.commissionPercent() != null && s.commissionPercent().signum() > 0)
-                .map(s -> new Payee(s.id(), s.name(), s.commissionPercent().toPlainString()))
-                .toList();
+        UUID tenantId = TenantContext.requireTenantId();
+        LocalDate today = LocalDate.now(clock.withZone(INDIA));
+        List<Payee> out = new ArrayList<>();
+        for (var type : CommissionFigures.Payee.values()) {
+            for (var line : figures.lines(tenantId, type, null, null, today, today)) {
+                boolean earns = positive(line.masterPercent()) || line.customers().stream().anyMatch(c -> positive(c.percent()));
+                if (line.active() && earns) {
+                    out.add(new Payee(line.payeeId(), line.name(),
+                            line.masterPercent() == null ? null : line.masterPercent().toPlainString(), type.name()));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static boolean positive(BigDecimal v) {
+        return v != null && v.signum() > 0;
     }
 
     @Transactional
@@ -124,36 +135,46 @@ public class CommissionVoucherService {
             throw bad("Choose a period that has ended, and a voucher date from its last day up to today.");
         }
         boolean salesman = "SALESMAN".equals(in.payeeType());
+        if (!salesman && !"AGENT".equals(in.payeeType())) {
+            throw bad("Choose a salesman or an agent.");
+        }
+        UUID salesmanId = salesman ? in.salesmanId() : null;
+        UUID agentId = salesman ? null : in.agentId();
         String name;
         BigDecimal base;
         BigDecimal percent;
-        if (salesman) {
-            var found = salesmen.all(tenantId).stream().filter(s -> s.id().equals(in.salesmanId())).findFirst()
-                    .orElseThrow(() -> bad("Choose a salesman."));
-            name = found.name();
-            percent = found.commissionPercent();
-            base = staff.rows(tenantId, StaffPerformance.By.SALESMAN, null, in.from(), in.to()).stream()
-                    .filter(r -> found.id().toString().equals(r.key()))
-                    .map(r -> r.taxable().subtract(r.returnedTaxable())).findFirst().orElse(BigDecimal.ZERO);
-        } else if ("AGENT".equals(in.payeeType())) {
+        BigDecimal commission;
+        if (salesman || agentId != null) {
+            var type = salesman ? CommissionFigures.Payee.SALESMAN : CommissionFigures.Payee.AGENT;
+            UUID payeeId = salesman ? salesmanId : agentId;
+            var line = payeeId == null ? null
+                    : figures.lines(tenantId, type, payeeId, null, in.from(), in.to()).stream().findFirst().orElse(null);
+            if (line == null) {
+                throw bad(salesman ? "Choose a salesman." : "Choose an agent.");
+            }
+            name = line.name();
+            base = line.netSales();
+            commission = line.commission();
+            percent = appliedPercent(line);
+        } else {
             name = in.agentName() == null ? "" : in.agentName().trim();
             percent = in.percent();
             base = in.baseAmount();
-        } else {
-            throw bad("Choose a salesman or an agent.");
+            commission = base == null || percent == null ? null
+                    : base.multiply(percent).divide(HUNDRED, 2, RoundingMode.HALF_UP);
         }
         if (name.isEmpty() || base == null || percent == null || base.signum() <= 0 || percent.signum() <= 0
                 || percent.compareTo(HUNDRED) > 0) {
             throw bad("There is no commission to post: enter a name, sales above zero and a percent.");
         }
-        BigDecimal commission = base.multiply(percent).divide(HUNDRED, 2, RoundingMode.HALF_UP);
-        if (commission.signum() <= 0) {
+        if (commission == null || commission.signum() <= 0) {
             throw bad("The commission works out to nothing.");
         }
         Integer overlap = jdbc.queryForObject("""
                 select count(*) from commission_voucher
-                 where tenant_id = ? and status = 'POSTED' and lower(payee_name) = lower(?) and payee_type = ?
-                   and from_date <= ? and to_date >= ?""", Integer.class, tenantId, name, in.payeeType(),
+                 where tenant_id = ? and status = 'POSTED' and payee_type = ?
+                   and (lower(payee_name) = lower(?) or salesman_id = ? or agent_id = ?)
+                   and from_date <= ? and to_date >= ?""", Integer.class, tenantId, in.payeeType(), name, salesmanId, agentId,
                 Date.valueOf(in.to()), Date.valueOf(in.from()));
         if (overlap != null && overlap > 0) {
             throw new MenoException(HttpStatus.CONFLICT, "ACCOUNTING_COMMISSION_OVERLAP",
@@ -163,8 +184,9 @@ public class CommissionVoucherService {
                 : date.getYear() - 1, Month.APRIL, 1);
         BigDecimal before = jdbc.queryForObject("""
                 select coalesce(sum(commission), 0) from commission_voucher
-                 where tenant_id = ? and status = 'POSTED' and lower(payee_name) = lower(?) and payee_type = ?
-                   and voucher_date >= ?""", BigDecimal.class, tenantId, name, in.payeeType(),
+                 where tenant_id = ? and status = 'POSTED' and payee_type = ?
+                   and (lower(payee_name) = lower(?) or salesman_id = ? or agent_id = ?)
+                   and voucher_date >= ?""", BigDecimal.class, tenantId, in.payeeType(), name, salesmanId, agentId,
                 Date.valueOf(yearStart));
         BigDecimal rate = BigDecimal.valueOf(settings.number("reporting.commission_tds_basis_points"))
                 .movePointLeft(2);
@@ -176,11 +198,11 @@ public class CommissionVoucherService {
                 tenantId);
         Timestamp now = Timestamp.from(clock.instant());
         jdbc.update("""
-                insert into commission_voucher (id, tenant_id, doc_no, payee_type, salesman_id, payee_name,
+                insert into commission_voucher (id, tenant_id, doc_no, payee_type, salesman_id, agent_id, payee_name,
                     voucher_date, from_date, to_date, base_amount, percent, commission, tds_percent, tds_amount,
                     created_at, created_by, updated_at, updated_by)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                in.id(), tenantId, number, in.payeeType(), salesman ? in.salesmanId() : null, name,
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                in.id(), tenantId, number, in.payeeType(), salesmanId, agentId, name,
                 Date.valueOf(date), Date.valueOf(in.from()), Date.valueOf(in.to()), base, percent, commission,
                 tds.signum() == 0 ? BigDecimal.ZERO : rate, tds, now, by, now, by);
         List<VoucherStore.Entry> entries = new ArrayList<>();
@@ -194,6 +216,18 @@ public class CommissionVoucherService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.COMMISSION_VOUCHER, in.id().toString(),
                 "Posted commission voucher " + number));
         return find(tenantId, in.id());
+    }
+
+    /** The one percent used, else (customers on different percents) what the commission is of the base. */
+    private static BigDecimal appliedPercent(CommissionFigures.Line line) {
+        var used = line.customers().stream().filter(c -> c.netSales().signum() != 0 && c.percent() != null)
+                .map(c -> c.percent().setScale(2, RoundingMode.HALF_UP)).distinct().toList();
+        boolean allHaveOne = line.customers().stream().allMatch(c -> c.netSales().signum() == 0 || c.percent() != null);
+        if (used.size() == 1 && allHaveOne) {
+            return used.get(0);
+        }
+        return line.netSales().signum() == 0 ? BigDecimal.ZERO
+                : line.commission().multiply(HUNDRED).divide(line.netSales(), 2, RoundingMode.HALF_UP);
     }
 
     @Transactional

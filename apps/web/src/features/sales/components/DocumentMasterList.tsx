@@ -95,7 +95,7 @@ export function DocumentMasterList({ kind, canManage }: { kind: DocumentMasterKi
 
 function MasterRow({ master: m, canManage, onEdit }: { master: DocumentMaster; canManage: boolean; onEdit: () => void }) {
   const tone = m.active ? "text-ink" : "text-ink-3";
-  const details = [mobileText(m.mobile), m.email, m.gstin].filter(Boolean).join(" · ");
+  const details = [mobileText(m.mobile), m.email, m.gstin, m.pan].filter(Boolean).join(" · ");
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">
       <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">

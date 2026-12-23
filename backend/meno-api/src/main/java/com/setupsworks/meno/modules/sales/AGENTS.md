@@ -206,3 +206,8 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 ## Home delivery (POS-18, DLV-01, `/delivery`)
 - `/api/v1/sales/delivery/**` (`sales.delivery.view|manage|settle`), branch-checked. NEW > ASSIGNED > OUT > DELIVERED or FAILED; FAILED can be assigned again.
 - Stock and tax move when the bill is posted, never here. Rider settlement records the cash handed over (exact amount, `Idempotency-Key`); it posts no voucher. Customer tracking links and online channels are not part of this.
+
+## Agents and commission (PTY-28, `/masters/agents`, Hub BE #1636, `V202612270900`)
+- `agent` is the document master kind `agents` (`/api/v1/document-masters/agents`): code, name, mobile, email, PAN, GSTIN (its PAN must match), commission %. Error codes `SALES_AGENT_*`, `SALES_MASTER_PAN_INVALID`. Never deleted, only inactive.
+- `customer_sales_setup` carries `agent_id` and the customer's own `agent_commission_percent` / `salesman_commission_percent` (empty = the master's). `SALES_AGENT_INVALID`, `SALES_COMMISSION_INVALID`.
+- `api.CommissionFigures` is the one commission calculation (salesman report, commission report, voucher): per customer, net posted sales (bills less returns) x the customer's own percent else the master's; rounded once per payee. Base before GST unless `meno.reporting.salesmen.commission-on=TOTAL`. A bill counts for whoever is on the customer now; bills carry no agent of their own.

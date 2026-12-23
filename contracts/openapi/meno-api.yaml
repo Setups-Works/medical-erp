@@ -30130,6 +30130,99 @@ paths:
       summary: Delete a saved filter
       tags:
       - Reports centre
+  /api/v1/reports/agent-commission:
+    get:
+      description: "Needs reporting.commission.view. type defaults to AGENT, from / to to the last 30 days. Commission = the customer's own percent, else the master's, on net sales. Money is a decimal string."
+      operationId: getAgentCommissionReport
+      parameters:
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+          enum:
+          - AGENT
+          - SALESMAN
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentCommissionReport"
+          description: OK
+      summary: Commission of each agent or salesman for a period
+      tags:
+      - Commission report
+  /api/v1/reports/agent-commission/export:
+    get:
+      description: The same filters as the list. Needs reporting.commission.export; audited.
+      operationId: exportAgentCommissionReport
+      parameters:
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+          enum:
+          - AGENT
+          - SALESMAN
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the commission report as a CSV file
+      tags:
+      - Commission report
   /api/v1/reports/branches/export:
     get:
       description: The same dates as GET /api/v1/dashboard/branches. Needs reporting.branch.export;
@@ -49424,7 +49517,100 @@ components:
           format: uuid
         name:
           type: string
+        payeeType:
+          type: string
         percent:
+          type: string
+    AgentCommissionReport:
+      type: object
+      properties:
+        commissionOn:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentCommissionRow"
+        page:
+          type: integer
+          format: int32
+        payeeType:
+          type: string
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/AgentCommissionTotals"
+    AgentCommissionCustomer:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        commission:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        netSales:
+          type: string
+        percent:
+          type: string
+    AgentCommissionRow:
+      type: object
+      properties:
+        active:
+          type: boolean
+        bills:
+          type: integer
+          format: int64
+        code:
+          type: string
+        commission:
+          type: string
+        customers:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentCommissionCustomer"
+        name:
+          type: string
+        netSales:
+          type: string
+        payeeId:
+          type: string
+          format: uuid
+        percent:
+          type: string
+        returned:
+          type: string
+        sales:
+          type: string
+    AgentCommissionTotals:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        commission:
+          type: string
+        netSales:
+          type: string
+        returned:
+          type: string
+        sales:
           type: string
     CommissionVoucher:
       type: object
@@ -49465,15 +49651,12 @@ components:
     CommissionVoucherRequest:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
-        payeeType:
-          type: string
-        salesmanId:
+        agentId:
           type: string
           format: uuid
         agentName:
+          type: string
+        baseAmount:
           type: string
         date:
           type: string
@@ -49481,13 +49664,19 @@ components:
         from:
           type: string
           format: date
-        to:
+        id:
           type: string
-          format: date
-        baseAmount:
+          format: uuid
+        payeeType:
           type: string
         percent:
           type: string
+        salesmanId:
+          type: string
+          format: uuid
+        to:
+          type: string
+          format: date
     CommissionVouchers:
       type: object
       properties:
@@ -54369,6 +54558,8 @@ components:
           type: string
         name:
           type: string
+        pan:
+          type: string
         updatedAt:
           type: string
           format: date-time
@@ -54432,6 +54623,10 @@ components:
           maxLength: 200
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        pan:
+          type: string
+          maxLength: 20
+          minLength: 0
       required:
       - active
       - name
@@ -61939,6 +62134,10 @@ components:
           maxLength: 200
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        pan:
+          type: string
+          maxLength: 20
+          minLength: 0
       required:
       - name
     NewFirmRequest:
@@ -72532,6 +72731,15 @@ components:
     SalesSetup:
       type: object
       properties:
+        agentCommissionPercent:
+          type: string
+        agentId:
+          type: string
+          format: uuid
+        agents:
+          type: array
+          items:
+            $ref: "#/components/schemas/Choice"
         rateLevel:
           type: string
         rateLevels:
@@ -72545,6 +72753,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Choice"
+        salesmanCommissionPercent:
+          type: string
         salesmanId:
           type: string
           format: uuid
@@ -72558,6 +72768,13 @@ components:
     SalesSetupRequest:
       type: object
       properties:
+        agentCommissionPercent:
+          type: number
+          maximum: 100
+          minimum: 0
+        agentId:
+          type: string
+          format: uuid
         rateLevel:
           type: string
           maxLength: 10
@@ -72565,6 +72782,10 @@ components:
         routeId:
           type: string
           format: uuid
+        salesmanCommissionPercent:
+          type: number
+          maximum: 100
+          minimum: 0
         salesmanId:
           type: string
           format: uuid

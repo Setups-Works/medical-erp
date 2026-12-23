@@ -182,6 +182,7 @@ export function useDiscountUsers(filter: DiscountFilter, page: number, enabled: 
  * list endpoints themselves, which answer `Accept: text/csv` with every row of the filter instead of one page.
  */
 export type ReportExportPath =
+  | "/api/v1/reports/agent-commission/export"
   | "/api/v1/reports/purchase/export/invoices"
   | "/api/v1/reports/purchase/export/items"
   | "/api/v1/reports/purchase/export/suppliers"
