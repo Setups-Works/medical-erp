@@ -41,6 +41,7 @@ export const keys = {
   memberships: ["crm", "memberships"] as const,
   crmDashboard: (days: number) => ["crm", "dashboard", days] as const,
   complaints: ["crm", "complaints"] as const,
+  tickets: { all: ["crm", "tickets"] as const, options: ["crm", "tickets", "options"] as const, list: (f: Record<string, string>, page: number) => ["crm", "tickets", "list", f, page] as const, one: (id: string) => ["crm", "tickets", "one", id] as const },
   dose: { all: ["crm", "dose"] as const, settings: ["crm", "dose", "settings"] as const, list: (q: string, page: number) => ["crm", "dose", "list", q, page] as const, suggestions: (partyId: string) => ["crm", "dose", "suggestions", partyId] as const, messages: (id: string) => ["crm", "dose", "messages", id] as const },
   feedback: { all: ["crm", "feedback"] as const, settings: ["crm", "feedback", "settings"] as const, list: (status: string, maxRating: string, page: number) => ["crm", "feedback", "list", status, maxRating, page] as const, form: (token: string) => ["crm", "feedback", "form", token] as const },
   customerBenefits: (id: string) => ["crm", "benefits", id] as const,

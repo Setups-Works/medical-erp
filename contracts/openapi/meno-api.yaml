@@ -3798,6 +3798,7 @@ paths:
           - FEEDBACK_SETTING
           - DOSE_PLAN
           - DOSE_SETTING
+          - CUSTOMER_TICKET
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -4127,6 +4128,7 @@ paths:
           - FEEDBACK_SETTING
           - DOSE_PLAN
           - DOSE_SETTING
+          - CUSTOMER_TICKET
           - FOLLOW_UP
           - WHATSAPP_CAMPAIGN
           - COMPLAINT
@@ -10288,6 +10290,166 @@ paths:
           description: OK
       tags:
       - CRM
+  /api/v1/crm/tickets:
+    get:
+      description: Needs crm.ticket.view. status=ACTIVE means not resolved or closed.
+      operationId: listTickets
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: priority
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: assigneeId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketPage"
+          description: OK
+      summary: "Tickets, the most urgent first"
+      tags:
+      - Support tickets
+    post:
+      description: Needs crm.ticket.manage. The id makes a retry safe.
+      operationId: openTicket
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketCreate"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: Created
+      summary: Open a ticket
+      tags:
+      - Support tickets
+  /api/v1/crm/tickets/options:
+    get:
+      description: Needs crm.ticket.view.
+      operationId: getTicketOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketOptions"
+          description: OK
+      summary: "Categories, priorities, statuses and people"
+      tags:
+      - Support tickets
+  /api/v1/crm/tickets/{id}:
+    get:
+      description: Needs crm.ticket.view.
+      operationId: getTicket
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: OK
+      summary: One ticket with its history
+      tags:
+      - Support tickets
+    put:
+      description: Needs crm.ticket.manage; If-Match = version.
+      operationId: changeTicket
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: OK
+      summary: "Change, assign, resolve, close or reopen a ticket"
+      tags:
+      - Support tickets
+  /api/v1/crm/tickets/{id}/notes:
+    post:
+      description: Needs crm.ticket.manage. The id makes a retry safe.
+      operationId: addTicketNote
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketNoteCreate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: OK
+      summary: Add a note to a ticket
+      tags:
+      - Support tickets
   /api/v1/custom-fields:
     get:
       description: Needs customfield.field.view.
@@ -87677,6 +87839,199 @@ components:
           type: string
         userName:
           type: string
+    Ticket:
+      type: object
+      properties:
+        assigneeId:
+          type: string
+          format: uuid
+        assigneeName:
+          type: string
+        billNo:
+          type: string
+        category:
+          type: string
+        categoryLabel:
+          type: string
+        contact:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        description:
+          type: string
+        dueAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        overdue:
+          type: boolean
+        partyId:
+          type: string
+          format: uuid
+        priority:
+          type: string
+        priorityLabel:
+          type: string
+        resolution:
+          type: string
+        status:
+          type: string
+        subject:
+          type: string
+        version:
+          type: integer
+          format: int64
+    TicketAssignee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    TicketChange:
+      type: object
+      properties:
+        assigneeId:
+          type: string
+          format: uuid
+        category:
+          type: string
+        description:
+          type: string
+        priority:
+          type: string
+        resolution:
+          type: string
+        status:
+          type: string
+        subject:
+          type: string
+    TicketChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    TicketCreate:
+      type: object
+      properties:
+        assigneeId:
+          type: string
+          format: uuid
+        billNo:
+          type: string
+        category:
+          type: string
+        contact:
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        priority:
+          type: string
+        subject:
+          type: string
+    TicketDetail:
+      type: object
+      properties:
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketNote"
+        ticket:
+          $ref: "#/components/schemas/Ticket"
+    TicketNote:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        body:
+          type: string
+        by:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+    TicketNoteCreate:
+      type: object
+      properties:
+        body:
+          type: string
+        id:
+          type: string
+          format: uuid
+    TicketOptions:
+      type: object
+      properties:
+        assignees:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketAssignee"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketChoice"
+        priorities:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketPriority"
+        statuses:
+          type: array
+          items:
+            type: string
+    TicketPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+        open:
+          type: integer
+          format: int64
+        overdue:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    TicketPriority:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        resolveHours:
+          type: integer
+          format: int32
     TokenResponse:
       type: object
       properties:

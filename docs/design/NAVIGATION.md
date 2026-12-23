@@ -134,6 +134,7 @@ Rules:
 | CRM & Engagement | Segments | /crm/segments | B | CRM-10 |  |  | `crm.segment.view` |
 | CRM & Engagement | Offers & Coupons | /crm/offers | R | CRM-05, PRC-15 |  |  | `pricing.offer.view` |
 | CRM & Engagement | Feedback | /crm/feedback | B | ENG-02 |  |  | `crm.feedback.view` |
+| CRM & Engagement | Support Tickets | /crm/tickets | B | CRM-07 |  |  | `crm.ticket.view` |
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  | `crm.complaint.view` |
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  | `all` |
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |

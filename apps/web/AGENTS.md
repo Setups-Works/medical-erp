@@ -535,3 +535,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Dose reminders (NTF-06)
 `/crm/reminders?type=dose` is the third tab of `RemindersScreen`: `DoseReminders.tsx` (list, messages sent, stop on the patient's word), `DosePlanForm.tsx` (consent and who gave it), `DoseSettingsCard.tsx`.
+
+## Customer support tickets (CRM-07)
+`/crm/tickets` is `features/crm/components/TicketsScreen.tsx` with `NewTicketForm` and `TicketDetailPanel` (status, assignee, resolution, history and notes).

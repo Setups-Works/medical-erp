@@ -1129,3 +1129,9 @@ export type PublicFeedbackForm = S["PublicFeedbackForm"];
 export type DosePlan = S["DosePlan"];
 export type DosePlanPage = S["DosePlanPage"];
 export type DoseSettings = S["DoseSettings"];
+
+// Customer support tickets (CRM-07)
+export type CustomerTicket = S["Ticket"];
+export type CustomerTicketDetail = S["TicketDetail"];
+export type CustomerTicketOptions = S["TicketOptions"];
+export type CustomerTicketPage = S["TicketPage"];

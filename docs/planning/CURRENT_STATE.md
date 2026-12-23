@@ -263,3 +263,5 @@ IJX-02 built. Not run locally: backend tests, web tests, Playwright (owner instr
 Customer feedback (ENG-02, `/crm/feedback`, Hub BE #1720 / FE #1721): a private link on the WhatsApp bill (off by default), one answer per bill, staff list with average and follow-up.
 
 Dose reminders (NTF-06, `/crm/reminders?type=dose`, Hub BE #1722 / FE #1725): opt-in only reminders with recorded consent, sealed medicine names, off until switched on.
+
+Support tickets (CRM-07, `/crm/tickets`, Hub BE #1726 / FE #1727): customer issues with priority deadlines, assignee, history and resolution.

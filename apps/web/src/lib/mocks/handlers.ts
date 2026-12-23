@@ -6830,6 +6830,56 @@ const doseHandlers = [
   })),
 ];
 
+// ---- Customer support tickets (CRM-07): in memory.
+type CtTicket = { id: string; number: number; contact: string; billNo?: string; subject: string; description: string; category: string; categoryLabel: string; priority: string; priorityLabel: string; status: string; assigneeId?: string; assigneeName?: string; dueAt: string; overdue: boolean; resolution?: string; createdAt: string; createdBy: string; version: number };
+const ctCategories = [{ code: "ORDER", label: "Order or delivery" }, { code: "BILLING", label: "Billing or payment" }];
+const ctPriorities = [{ code: "NORMAL", label: "Normal", resolveHours: 72 }, { code: "URGENT", label: "Urgent", resolveHours: 4 }];
+const ctTickets: CtTicket[] = [];
+const ctNotes = new Map<string, { id: string; kind: string; body: string; by: string; at: string }[]>();
+const ctDetail = (t: CtTicket) => ({ ticket: t, notes: ctNotes.get(t.id) ?? [] });
+const ctMissing = () => HttpResponse.json({ code: "CRM_TICKET_NOT_FOUND", detail: "We couldn’t find that ticket." }, { status: 404 });
+const customerTicketHandlers = [
+  http.get(`${API}/crm/tickets/options`, withAuth(({ user }) => (permissionsOf(user).includes("crm.ticket.view") ? HttpResponse.json({ categories: ctCategories, priorities: ctPriorities, statuses: ["OPEN", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED"], assignees: [{ id: "u-me", name: "Test Owner" }] }) : denied()))),
+  http.get(`${API}/crm/tickets/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("crm.ticket.view")) return denied();
+    const t = ctTickets.find((x) => x.id === params.id);
+    return t ? HttpResponse.json(ctDetail(t)) : ctMissing();
+  })),
+  http.put(`${API}/crm/tickets/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("crm.ticket.manage")) return denied();
+    const t = ctTickets.find((x) => x.id === params.id);
+    if (!t) return ctMissing();
+    const b = (await request.json()) as Partial<CtTicket>;
+    if (b.status === "CLOSED" && t.status !== "RESOLVED" && t.status !== "CLOSED") return HttpResponse.json({ code: "CRM_TICKET_NOT_RESOLVED", detail: "Resolve the ticket before closing it." }, { status: 409 });
+    ctNotes.set(t.id, [...(ctNotes.get(t.id) ?? []), { id: `c-${Date.now()}`, kind: "CHANGE", body: `Status: ${t.status} to ${b.status}`, by: "Test Owner", at: new Date().toISOString() }]);
+    Object.assign(t, b, { assigneeName: b.assigneeId ? "Test Owner" : undefined, version: t.version + 1 });
+    return HttpResponse.json(ctDetail(t));
+  })),
+  http.post(`${API}/crm/tickets/:id/notes`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("crm.ticket.manage")) return denied();
+    const t = ctTickets.find((x) => x.id === params.id);
+    if (!t) return ctMissing();
+    const b = (await request.json()) as { id: string; body: string };
+    ctNotes.set(t.id, [...(ctNotes.get(t.id) ?? []), { id: b.id, kind: "NOTE", body: b.body, by: "Test Owner", at: new Date().toISOString() }]);
+    return HttpResponse.json(ctDetail(t));
+  })),
+  http.get(`${API}/crm/tickets`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.ticket.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = ctTickets.filter((t) => (!status || (status === "ACTIVE" ? !["RESOLVED", "CLOSED"].includes(t.status) : t.status === status)) && `${t.subject} ${t.contact}`.toLowerCase().includes(q));
+    return HttpResponse.json({ items, open: ctTickets.filter((t) => !["RESOLVED", "CLOSED"].includes(t.status)).length, overdue: 0, page: 0, size: 20, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+  http.post(`${API}/crm/tickets`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("crm.ticket.manage")) return denied();
+    const b = (await request.json()) as CtTicket;
+    const t: CtTicket = { ...b, number: ctTickets.length + 1, categoryLabel: ctCategories.find((c) => c.code === b.category)?.label ?? b.category, priorityLabel: ctPriorities.find((p) => p.code === b.priority)?.label ?? b.priority, status: "OPEN", dueAt: new Date(Date.now() + 72 * 3_600_000).toISOString(), overdue: false, createdAt: new Date().toISOString(), createdBy: "Test Owner", version: 0 };
+    ctTickets.push(t);
+    return HttpResponse.json(ctDetail(t), { status: 201 });
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -17337,6 +17387,7 @@ export const builtHandlers = [
   ...dataResidencyHandlers,
   ...feedbackHandlers,
   ...doseHandlers,
+  ...customerTicketHandlers,
   ...centralControlHandlers,
   ...customFieldHandlers,
   ...branchCloneHandlers,
