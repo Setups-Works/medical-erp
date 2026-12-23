@@ -6981,6 +6981,26 @@ const assistantHandlers = [
   http.get(`${API}/assistant`, withAuth(({ user }) => (permissionsOf(user).includes("assistant.chat.use") ? HttpResponse.json({ enabled: aiSettings.enabled, providerReady: true, questionsLeft: 48, suggestions: ["How were sales today?"], conversations: [] }) : denied()))),
 ];
 
+// ---- Single sign-on (PLT-33, PLT-34): in memory.
+let ssoState: Record<string, unknown> = { configured: false, protocol: "OIDC", enabled: false, enforced: false, justInTime: false, allowedDomains: [], oidcSecretSet: false, scimBaseUrl: "https://api.example.test/scim/v2", oidcRedirectUrl: "https://api.example.test/api/v1/auth/sso/oidc/callback" };
+let ssoTokens: { id: string; createdAt: string }[] = [];
+const ssoView = () => ({ ...ssoState, scimTokens: ssoTokens });
+const ssoHandlers = [
+  http.get(`${API}/admin/sso`, withAuth(({ user }) => (permissionsOf(user).includes("security.sso.manage") ? HttpResponse.json(ssoView()) : denied()))),
+  http.put(`${API}/admin/sso`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("security.sso.manage")) return denied();
+    const { oidcClientSecret, ...b } = (await request.json()) as Record<string, unknown>;
+    ssoState = { ...ssoState, ...b, configured: true, oidcSecretSet: Boolean(oidcClientSecret) || ssoState.oidcSecretSet, signInUrl: "https://app.example.test/login/?sso=abc", version: Number(ssoState.version ?? -1) + 1 };
+    return HttpResponse.json(ssoView());
+  })),
+  http.post(`${API}/admin/sso/scim-tokens`, withAuth(() => {
+    const id = crypto.randomUUID();
+    ssoTokens = [{ id, createdAt: new Date().toISOString() }, ...ssoTokens];
+    return HttpResponse.json({ id, token: "scim_mock_token" }, { status: 201 });
+  })),
+  http.delete(`${API}/admin/sso/scim-tokens/:id`, withAuth(({ params }) => { ssoTokens = ssoTokens.filter((t) => t.id !== params.id); return new HttpResponse(null, { status: 204 }); })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -17769,6 +17789,7 @@ export const builtHandlers = [
   ...doseHandlers,
   ...customerTicketHandlers,
   ...assistantHandlers,
+  ...ssoHandlers,
   ...centralControlHandlers,
   ...customFieldHandlers,
   ...branchCloneHandlers,

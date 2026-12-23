@@ -1,4 +1,4 @@
-/** The scopes seeded by V202612302600, and V202612302700, for the mocks (ADM-12). */
+/** The scopes seeded by V202612302600, and V202612302800, for the mocks (ADM-12). */
 export const API_SCOPES = [
   {
     "code": "items.read",

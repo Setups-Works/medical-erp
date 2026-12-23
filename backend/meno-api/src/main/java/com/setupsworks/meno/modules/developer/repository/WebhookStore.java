@@ -15,7 +15,7 @@ import com.setupsworks.meno.common.crypto.SensitiveFieldCipher.Sealed;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Webhooks of a business and the messages waiting for them or sent to them (V202612302700). */
+/** Webhooks of a business and the messages waiting for them or sent to them (V202612302800). */
 @Repository
 public class WebhookStore {
 

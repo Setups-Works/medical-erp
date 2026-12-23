@@ -203,6 +203,11 @@ meno:
       public-key-pem: ${MENO_JWT_PUBLIC_KEY:}
       allow-ephemeral-key: false
   auth:
+    # PLT-33: the public addresses the identity provider and the browser are sent back to.
+    sso:
+      api-base: ${MENO_PUBLIC_API_URL:http://localhost:8080}
+      web-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}
+      attempt-ttl: ${MENO_SSO_ATTEMPT_TTL:10m}
     refresh-token-ttl: ${MENO_JWT_REFRESH_TTL:P30D}
     refresh-cookie-secure: ${MENO_COOKIE_SECURE:true}
     password-reset:

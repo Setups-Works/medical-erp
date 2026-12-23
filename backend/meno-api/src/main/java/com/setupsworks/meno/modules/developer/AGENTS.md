@@ -6,7 +6,7 @@
 Lets other programs use a business's data: API keys, the token endpoint, the list of what a key may open, and webhooks.
 
 ## Owns tables
-`api_client`, `api_client_usage` (tenant, RLS); `api_scope`, `api_scope_endpoint` (MENO's list, no tenant). V202612302600. `webhook_endpoint`, `webhook_delivery` (tenant, RLS); `webhook_event_type` (MENO's list). V202612302700.
+`api_client`, `api_client_usage` (tenant, RLS); `api_scope`, `api_scope_endpoint` (MENO's list, no tenant). V202612302600. `webhook_endpoint`, `webhook_delivery` (tenant, RLS); `webhook_event_type` (MENO's list). V202612302800.
 
 ## API keys (`/admin/api-keys`)
 - `ApiKeyService` / `ApiKeyController` (`/api/v1/api-keys`): list with 30 days of use, make, change (If-Match), renew the secret, revoke. Permissions `developer.key.view` / `developer.key.manage` (OWNER).
