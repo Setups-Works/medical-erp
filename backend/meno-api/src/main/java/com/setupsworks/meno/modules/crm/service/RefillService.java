@@ -70,7 +70,7 @@ public class RefillService {
     private List<Due> due(UUID tenantId, int daysBefore) {
         LocalDate today = LocalDate.now(clock.withZone(INDIA));
         return jdbc.query("""
-                select r.party_id, p.name, p.whatsapp_opt_in, min(r.due) as due, count(*) as medicines,
+                select r.party_id, p.name, coalesce(w.whatsapp_opt_in, false) as whatsapp_opt_in, min(r.due) as due, count(*) as medicines,
                        (select l.status from crm_message_log l
                          where l.tenant_id = ? and l.party_id = r.party_id and l.kind = 'REFILL'
                          order by l.created_at desc limit 1) as last_status
@@ -82,8 +82,9 @@ public class RefillService {
                          group by i.party_id, sl.item_id
                         having count(distinct i.doc_date) > 1) r
                   join party p on p.id = r.party_id and p.tenant_id = ? and p.party_type = 'CUSTOMER'
+                  left join party_reminder_rule w on w.party_id = p.id and w.tenant_id = p.tenant_id
                  where r.due between ? and ?
-                 group by r.party_id, p.name, p.whatsapp_opt_in
+                 group by r.party_id, p.name, w.whatsapp_opt_in
                  order by due, p.name limit 500""",
                 (rs, i) -> new Due(rs.getObject("party_id", UUID.class), rs.getString("name"),
                         rs.getObject("due", LocalDate.class), rs.getLong("medicines"),

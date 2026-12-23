@@ -20,7 +20,7 @@ test.describe("return inspection", () => {
     await page.goto("/returns/inspection/");
     await expect(page.getByRole("heading", { level: 1, name: "Return inspection" })).toBeVisible();
     await expect(page.getByText("No returned items waiting for inspection.")).toBeVisible();
-    await expect(page.getByTestId("ri-not-built")).toContainText("Recording the result does not move stock. Putting stock back and the damaged-stock bucket are not built yet.");
+    await expect(page.getByTestId("ri-not-built")).toContainText("Recording the result does not move stock: saleable lines go back when the return is posted.");
     await expect(tab(page, /^Pending \(0\)$/)).toBeVisible();
   });
 

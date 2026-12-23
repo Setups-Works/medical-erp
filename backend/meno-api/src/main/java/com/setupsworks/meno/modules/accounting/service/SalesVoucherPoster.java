@@ -99,7 +99,9 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
             add(lines, money(tenantId, sale, sale.paymentMode(), userId), sale.grandTotal());
         } else {
             for (var paid : sale.payments()) {
-                add(lines, money(tenantId, sale, paid.tender(), userId), paid.amount());
+                add(lines, "VOUCHER".equals(paid.tender())
+                        ? vouchers.systemLedger(tenantId, rules.code(tenantId, "GIFT_VOUCHER", "OUTSTANDING", sale.docDate()), userId, now)
+                        : money(tenantId, sale, paid.tender(), userId), paid.amount());
             }
         }
         credit(lines, tenantId, rules.code(tenantId, EVENT, "SALES", sale.docDate()), sale.taxable(), userId);

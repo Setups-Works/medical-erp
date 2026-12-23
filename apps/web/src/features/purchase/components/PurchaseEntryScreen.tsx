@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useController, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { GoodsReceiptDetail } from "@meno/api-client";
-import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Kbd, PageHeader, Select, Skeleton, Textarea, formatDate, isoDateInZone } from "@meno/ui";
+import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Kbd, PageHeader, Select, Skeleton, Textarea, formatDate, formatMoney, isoDateInZone } from "@meno/ui";
 import { purchaseEntryForm, type PurchaseEntryForm } from "@meno/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { usePartyOptions, useSupplier, useSuppliers } from "@/features/party/queries";
@@ -16,7 +16,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreatePurchaseInvoice, useLineItems, useMedicineSearch } from "../entryQueries";
-import { addDays, estimateEntry } from "../entryTotals";
+import { addDays, checkBillTotal, estimateEntry } from "../entryTotals";
 import { useGoodsReceipt } from "../grnQueries";
 import { canInvoiceGrn, grnErrorMessage, invoiceLinesFromGrn } from "../grnUtils";
 import { useOrderOptions, useRateLookup } from "../queries";
@@ -111,6 +111,10 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
 
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
+    // A bill total that was typed must agree with the lines; leaving it empty skips the check.
+    const check = checkBillTotal(billTotal, estimate.total);
+    if (check.state === "invalid") return setFormError("Enter the supplier's bill total in rupees, up to 2 decimals, or leave it empty.");
+    if (check.state === "differs" && estimate.complete) return setFormError(`The lines differ from the supplier's bill total by ${formatMoney(check.by)}. Correct the lines, or clear the bill total to save anyway.`);
     try {
       const saved = await create.mutateAsync({
         idempotencyKey: key.get(),
@@ -287,7 +291,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
             <Field label="Other charges" optional hint="Packing, loading and the like." error={errors.otherCharges?.message}>
               <Input inputMode="decimal" maxLength={12} autoComplete="off" placeholder="0.00" className="text-right font-mono" data-testid="purchase-other-charges" {...form.register("otherCharges")} />
             </Field>
-            <Field label="Supplier bill total" optional hint="Only checks your typing; it isn't saved.">
+            <Field label="Supplier bill total" optional hint="If entered, it must match the lines. It isn't saved.">
               <Input inputMode="decimal" maxLength={15} autoComplete="off" placeholder="As printed" className="text-right font-mono" value={billTotal} onChange={(e) => setBillTotal(e.target.value)} data-testid="purchase-bill-total" />
             </Field>
             <ReadOnly label="Supplier bill scan or PDF" value="Attach it after saving" />

@@ -178,3 +178,5 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - A made batch never expires after the earliest batch used; the cost taken is shared over what is made by MRP value (`JournalCosting`). Reversal only while the made stock is still there.
 
 - `inventory_movement.reason` (INV-18, `V202612281000`): why the counter passed over an earlier-expiry batch. Set on insert only; the ledger stays insert-only.
+
+`IdleStock` (`inventory::api`) gives other modules the dead and slow stock of the dead stock report, and what is on the shelf. It checks no permission: the caller does.

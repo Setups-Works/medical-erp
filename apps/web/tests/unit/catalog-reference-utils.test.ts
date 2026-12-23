@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { mrpHint, referenceToForm } from "@/features/catalog/addUtils";
+import { blanksFrom, emptyAddForm, formToCreateRequest, mrpHint, newMasterOptions, referenceToForm } from "@/features/catalog/addUtils";
 
 describe("referenceToForm", () => {
   it("maps the reference product to the form's fields", () => {
     expect(
       referenceToForm({ name: "Dolo 650 Tablet", composition: "Paracetamol (650mg)", manufacturer: "Micro Labs Ltd", dosageForm: "Tablet", packType: "Strip", packQuantity: 15, packaging: "strip of 15 tablets" }),
     ).toEqual({
-      name: "Dolo 650 Tablet", printName: "Dolo 650 Tablet", brand: "Dolo 650", genericName: "Paracetamol", composition: "Paracetamol (650mg)", manufacturerName: "Micro Labs Ltd", dosageForm: "Tablet", packType: "Strip", packQuantity: "15", packLabel: "strip of 15 tablets",
+      name: "Dolo 650 Tablet", printName: "Dolo 650 Tablet", brand: "Dolo 650", genericName: "Paracetamol", composition: "Paracetamol (650mg)", manufacturerName: "Micro Labs Ltd", dosageForm: "Tablet", packType: "Strip", packQuantity: "15", packLabel: "strip of 15 tablets", packUnitId: "NEW:Strip",
     });
   });
 
@@ -16,15 +16,29 @@ describe("referenceToForm", () => {
     expect(r.brand).toBe("Crocin Pain Relief");
   });
 
-  it("fills therapeutic class, pack unit and use only from matching masters", () => {
-    const lists = { therapeuticClasses: [{ id: "c1", name: "Pain Analgesics" }], units: [{ id: "u1", code: "STRIP", name: "Strip" }] };
+  it("picks matching masters and marks the missing ones as new", () => {
+    const lists = { categories: [{ id: "g1", name: "Pain analgesics" }], therapeuticClasses: [{ id: "c1", name: "Pain Analgesics" }], units: [{ id: "u1", code: "STRIP", name: "Strip" }] };
     const r = referenceToForm({ name: "Dolo", packType: "Strip", therapeuticClass: "PAIN ANALGESICS", primaryUse: ["Pain relief", "Fever"] }, lists);
     expect(r.therapeuticClassId).toBe("c1");
+    expect(r.categoryId).toBe("g1");
     expect(r.packUnitId).toBe("u1");
     expect(r.remarks).toBe("Used for: Pain relief, Fever");
     const none = referenceToForm({ name: "Dolo", packType: "Bottle", therapeuticClass: "Unknown class" }, lists);
-    expect(none.packUnitId).toBeUndefined();
-    expect(none.therapeuticClassId).toBeUndefined();
+    expect(none.packUnitId).toBe("NEW:Bottle");
+    expect(none.categoryId).toBe("NEW:Unknown class");
+    expect(none.therapeuticClassId).toBe("NEW:Unknown class");
+  });
+
+  it("sends a new master by name and an existing one by id", () => {
+    const body = formToCreateRequest({ ...emptyAddForm, name: "Dolo", categoryId: "NEW:Analgesics", therapeuticClassId: "c1", packUnitId: "NEW:Strip" });
+    expect(body).toMatchObject({ categoryName: "Analgesics", therapeuticClassId: "c1", packUnitName: "Strip" });
+    expect(body.categoryId).toBeUndefined();
+    expect(body.therapeuticClassName).toBeUndefined();
+    expect(body.packUnitId).toBeUndefined();
+  });
+
+  it("offers each new name once and never an id", () => {
+    expect(newMasterOptions("NEW:Strip", "NEW:Strip", "u1", "", undefined)).toEqual([{ value: "NEW:Strip", label: "Strip (new)" }]);
   });
 
   it("leaves out what the provider doesn't know, so typed values stay", () => {
@@ -39,6 +53,13 @@ describe("referenceToForm", () => {
   it("never fills barcode, HSN, GST, schedule or Rx", () => {
     const keys = Object.keys(referenceToForm({ name: "x", composition: "y", manufacturer: "z" }));
     for (const k of ["barcodes", "hsnCode", "taxRateId", "schedule", "rxRequired"]) expect(keys).not.toContain(k);
+  });
+});
+
+describe("blanksFrom", () => {
+  it("fills only what is empty on an existing medicine", () => {
+    const current = { brand: "Our brand", genericName: " ", composition: "", manufacturerName: "", dosageForm: "", packType: "", packQuantity: "10", packLabel: "", categoryId: "", therapeuticClassId: "c1", packUnitId: "" };
+    expect(blanksFrom({ name: "Dolo", brand: "Dolo", genericName: "Paracetamol", packQuantity: "15", categoryId: "NEW:Pain", therapeuticClassId: "c2" }, current)).toEqual({ genericName: "Paracetamol", categoryId: "NEW:Pain" });
   });
 });
 

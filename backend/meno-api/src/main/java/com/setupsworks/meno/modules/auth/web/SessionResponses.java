@@ -7,7 +7,9 @@ import java.util.UUID;
 import com.setupsworks.meno.modules.auth.service.AuthService;
 import com.setupsworks.meno.modules.auth.service.AuthService.AuthResult;
 import com.setupsworks.meno.modules.auth.service.AuthService.ClientInfo;
+import com.setupsworks.meno.modules.identity.api.LoginAccount;
 import com.setupsworks.meno.modules.subscription.api.LicenseCertificates;
+import com.setupsworks.meno.security.JwtTokenService.AccessToken;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -36,16 +38,18 @@ class SessionResponses {
 
     ResponseEntity<TokenResponse> withRefreshCookie(AuthResult result, HttpStatus status) {
         var account = result.account();
-        TokenResponse body = new TokenResponse(result.accessToken().value(), "Bearer",
-                result.accessToken().expiresInSeconds(),
-                new UserView(account.userId(), account.tenantId(), account.email(), account.fullName(),
-                        account.roles()),
-                certificates.forTenant(account.tenantId()).orElse(null));
+        TokenResponse body = body(account, result.accessToken());
         return ResponseEntity.status(status)
                 .header(HttpHeaders.SET_COOKIE,
                         refreshCookie(result.refreshToken(), authService.refreshTokenTtl()).toString())
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(body);
+    }
+
+    TokenResponse body(LoginAccount account, AccessToken token) {
+        return new TokenResponse(token.value(), "Bearer", token.expiresInSeconds(),
+                new UserView(account.userId(), account.tenantId(), account.email(), account.fullName(), account.roles()),
+                certificates.forTenant(account.tenantId()).orElse(null));
     }
 
     ResponseCookie clearedRefreshCookie() {

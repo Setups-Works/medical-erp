@@ -19,3 +19,5 @@ Rules: add shadcn components with the CLI, then replace any default colours/radi
 
 ## BarcodeSvg (INV-15, Hub #1295)
 `BarcodeSvg` draws a barcode as inline SVG (bars in `currentColor`, scales to its parent) from the pure encoder in `src/barcode.ts` (`barcodeSymbol`, `encodeEan13`, `encodeCode128`; tests `barcode.test.ts`). EAN-13 only for exactly 13 digits with a right GS1 check digit, Code 128 set B (printable ASCII) for every other code. No other symbology (QR is not built) and no dependency.
+
+`src/jsx-runtime.ts`, `src/jsx-dev-runtime.ts` and `src/i18n/translate.ts` translate the web app's text (PLT-18, ADR-0025). They run for every element of every screen: keep them small, and never let them touch `value` or `defaultValue`.

@@ -2,25 +2,24 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { d } from "@meno/billing-engine";
 import { isApiError, type SalesReturnDetail, type SalesReturnLine } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, Card, ConfirmDialog, Field, PageHeader, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useSalesReturn } from "../salesReturnQueries";
-import { NOT_BUILT_YET, SALES_RETURNS_HREF, SALES_RETURN_PERMISSION, customerLabel, plainNumber, restockMark, salesReturnErrorMessage } from "../salesReturnUtils";
+import { usePostSalesReturn, useSalesReturn, useSalesReturnOptions } from "../salesReturnQueries";
+import { SALES_RETURNS_HREF, SALES_RETURN_PERMISSION, customerLabel, plainNumber, restockMark, salesReturnErrorMessage } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 
-const NOT_BUILT_ACTIONS = ["Post return", "Issue credit note", "Print", "Cancel return"];
-
 /**
- * Sales return details (/sales/returns/[id], RET-01 "Return history"), served at /sales/returns/detail?id= because the static
- * export can't pre-render ids (ADR-0003). Read only: the return's header (number, date, status, branch, customer or walk-in,
- * reason, notes, the invoice it goes against as plain text, there is no invoice page yet), every line with a mark of whether
- * it goes back to stock, the totals and, for a cancelled return, why. Posting, the credit note, printing and cancelling are not
- * built, so they are shown disabled under "Not built yet", and nothing is restocked by this page. Needs returns.sales.view;
- * the API checks every call. Esc goes back to the list.
+ * Sales return details (/sales/returns/[id], RET-01), served at /sales/returns/detail?id= because the static
+ * export can't pre-render ids (ADR-0003): the return's header (number, date, status, branch, customer or walk-in,
+ * reason, notes, the invoice it goes against), every line with a mark of whether
+ * it goes back to stock and the totals. A draft is posted here (returns.sales.manage). Needs returns.sales.view; the API
+ * checks every call. Esc goes back to the list.
  */
 export function SalesReturnDetailsScreen() {
   const id = useSearchParams().get("id") ?? "";
@@ -126,7 +125,10 @@ export function SalesReturnDetailsScreen() {
       <Summary ret={r} />
       <Lines ret={r} />
       <Totals ret={r} />
-      <NotBuilt />
+      {r.status === "DRAFT" && <PostReturn ret={r} />}
+      <Link href={SALES_RETURNS_HREF} className="text-[13px] text-ink underline" data-testid="sr-back-bottom">
+        Back to sales returns
+      </Link>
     </div>
   );
 }
@@ -252,7 +254,7 @@ function Lines({ ret: r }: { ret: SalesReturnDetail }) {
         </ul>
       )}
       <p className="text-[12.5px] text-ink-3" data-testid="sr-restock-note">
-        Stock goes back only for lines marked saleable, and only when the return is posted. Posting is not built yet, so nothing has been restocked.
+        Stock goes back only for lines marked saleable, and only when the return is posted. {r.status === "POSTED" ? "This return is posted." : "Nothing has been restocked yet."}
       </p>
     </section>
   );
@@ -299,22 +301,61 @@ function Row({ label, value, testid }: { label: string; value?: string; testid: 
   );
 }
 
-/** The detail carries no list of actions, so there is no API reason to quote: a plain note, and the buttons stay disabled. */
-function NotBuilt() {
+/** Post a draft: how the customer is settled, then stock back and the credit note. A posted return can't be changed. */
+function PostReturn({ ret: r }: { ret: SalesReturnDetail }) {
+  const canManage = usePermissions().has("returns.sales.manage");
+  const options = useSalesReturnOptions(canManage);
+  const post = usePostSalesReturn();
+  const key = useIdempotencyKey();
+  const [settle, setSettle] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = (r.lines ?? []).some((l) => l.restockState === "PENDING");
+  // A walk-in has no account, so only a refund is offered.
+  const modes = (options.data?.settleModes ?? []).filter((m) => r.partyId || m.code === "REFUND");
+
+  if (!canManage) return null;
   return (
-    <section className="flex flex-col gap-2" aria-label={NOT_BUILT_YET} data-testid="sr-not-built">
-      <h2 className="text-[13.5px] font-medium text-ink">{NOT_BUILT_YET}</h2>
-      <div className="flex flex-wrap gap-2">
-        {NOT_BUILT_ACTIONS.map((label) => (
-          <Button key={label} variant="outline" disabled title={NOT_BUILT_YET} data-testid={`sr-action-${label.toLowerCase().replaceAll(" ", "-")}`}>
-            {label}
+    <Card className="flex flex-col items-start gap-3" data-testid="sr-post">
+      <h2 className="text-[13.5px] font-medium text-ink">Post this return</h2>
+      {pending ? (
+        <p className="text-[13px] text-ink-2">
+          Mark every line saleable or not saleable in{" "}
+          <Link href="/returns/inspection/" className="underline hover:text-ink">
+            Return inspection
+          </Link>{" "}
+          first.
+        </p>
+      ) : (
+        <>
+          {error && <Callout tone="critical">{error}</Callout>}
+          <Field label="How is the customer settled?" required className="w-full sm:max-w-sm">
+            <Select value={settle} onValueChange={setSettle} options={modes.map((m) => ({ value: m.code ?? "", label: m.label ?? "" }))} placeholder="Choose" />
+          </Field>
+          <Button onClick={() => setConfirming(true)} disabled={!settle} loading={post.isPending} data-testid="sr-post-submit">
+            Post return
           </Button>
-        ))}
-      </div>
-      <p className="text-[12.5px] text-ink-3">Posting a return, the credit note, printing and cancelling are not built yet.</p>
-      <Link href={SALES_RETURNS_HREF} className="text-[13px] text-ink underline" data-testid="sr-back-bottom">
-        Back to sales returns
-      </Link>
-    </section>
+        </>
+      )}
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Post ${r.returnNo}?`}
+        description="Saleable lines go back into stock and a credit note is raised. A posted return can't be edited or deleted."
+        confirmLabel="Post return"
+        pending={post.isPending}
+        onConfirm={async () => {
+          setError(null);
+          try {
+            await post.mutateAsync({ id: r.id ?? "", version: r.version ?? 0, settleMode: settle, idempotencyKey: key.get() });
+            key.reset();
+            toast.success(`Return ${r.returnNo} posted.`);
+          } catch (e) {
+            setError(salesReturnErrorMessage(e, "Couldn't post the return."));
+          }
+          setConfirming(false);
+        }}
+      />
+    </Card>
   );
 }

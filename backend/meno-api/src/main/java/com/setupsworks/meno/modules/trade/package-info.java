@@ -4,5 +4,5 @@
  * business, and only through a link that is active; see AGENTS.md here.
  */
 @org.springframework.modulith.ApplicationModule(id = "trade", allowedDependencies = { "audit::api", "catalog::api",
-        "identity::api", "party::api", "purchase::api", "sales::api", "tenancy::api" })
+        "identity::api", "party::api", "payment::api", "purchase::api", "sales::api", "tenancy::api" })
 package com.setupsworks.meno.modules.trade;

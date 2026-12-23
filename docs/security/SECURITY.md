@@ -11,6 +11,8 @@ Owner: Nitheesh (application), Jeeva (infrastructure), Ashok (testing). Threat m
 - Edge protection (SEC-10, 13-12-2026): per-IP ceiling, per-user and per-tenant ceilings (token-derived), JSON body cap (413) and nginx config with zones, timeouts and security headers; all values configurable. Azure WAF, bot checks and abuse alerts are still open. Runbook: `docs/runbooks/api-edge-protection.md`.
 - Rate limits per client IP in the API itself (App Service has no nginx): login, refresh, sign-up, email verify / resend → 429 `COMMON_RATE_LIMITED` (`meno.rate-limit.*`, built 26-11-2026). Client IP via Tomcat RemoteIpValve (`forward-headers-strategy: native`), so only trusted proxies can set X-Forwarded-For.
 - Offline desktop login: PIN hash, valid N days since last online login (see OFFLINE_SYNC.md).
+- **Retailer portal** (`/portal`, WHS-10) is a separate sign-in for a distributor's customers: shop code and password, opaque session token (hash stored) in an HttpOnly, SameSite=Strict cookie limited to `/api/v1/public/portal`. It reaches one customer of one business, and is never accepted by any other endpoint. Wrong passwords lock the shop code for a while; sign-in and link endpoints are rate limited.
+- **Salesman orders offline** (`/wholesale/salesman-orders`, MOB-02): on request the browser keeps one day in IndexedDB: the salesman's own customers with phone, credit and usual prices. It is **not encrypted**, so anyone holding the unlocked phone can read it. It expires after `meno.fieldsales` offline hours (24) and is deleted on sign-out. No token is stored. Without a sign-in the page only reads this copy and queues visits; nothing reaches the API until the same user signs in. The service worker (`public/field-sw.js`) is limited to this page and never caches `/api`.
 
 ## Authorisation
 
@@ -105,3 +107,10 @@ Record data key → wrapped by the business's key (`tenant_data_key`) → wrappe
 - `MENO_SECURITY_VAULT_PERTENANT` / `meno.security.vault.per-tenant` (default **false**): new rows use business keys; each business's "rotate keys" moves old rows.
 - `meno.security.vault.shred-on-exit` (default **false**): destroys a leaving business's keys, only when no retained record is sealed with them. **Cannot be undone.**
 - Turn these on only after the backend tests pass and a database backup exists. Losing a master key still loses the data.
+
+## Single sign-on and provisioning (PLT-33, PLT-34)
+- A provider signs in only people of the business that configured it; an email held by another business is refused. People are created at sign-in only for listed domains, never with the break-glass permission.
+- OIDC: authorization code with PKCE; ID token signature, issuer, audience, expiry and nonce checked; unverified emails refused. SAML: service-provider initiated only; signatures and conditions checked by Spring Security (OpenSAML); every subject confirmation must answer the request sent.
+- State is single use, stored hashed and bound to the browser by a cookie. Provider addresses must be public https (DNS is checked when used; a rebinding between check and call is not covered).
+- Enforced SSO blocks password sign-in except for holders of `security.sso.breakglass`. SSO sign-ins rely on the provider's own second factor; MENO's new-device step-up is not applied to them.
+- SCIM: per-business bearer token stored as a hash, revocable; delete switches a person off and keeps records.

@@ -212,8 +212,8 @@ public class SalesInvoiceStore {
                        coalesce((select hr.rate from hsn_tax h
                                   join tax_rate hr on hr.id = h.tax_rate_id and hr.tenant_id = h.tenant_id
                                  where h.tenant_id = :tenantId and h.hsn = i.hsn_code
-                                   and h.valid_from <= current_date
-                                   and (h.valid_to is null or h.valid_to >= current_date)
+                                   and h.valid_from <= (now() at time zone 'Asia/Kolkata')::date
+                                   and (h.valid_to is null or h.valid_to >= (now() at time zone 'Asia/Kolkata')::date)
                                  order by h.valid_from desc limit 1), 0) as gst_rate
                   from item i
                  where i.tenant_id = :tenantId and i.id = :id and i.is_active

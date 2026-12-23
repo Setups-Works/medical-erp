@@ -6,7 +6,7 @@ import { Icon } from "../icons/icon";
 /** Plain table parts for dense data (DESIGN_LANGUAGE §7): hairline rows, tinted header, numbers right-aligned in mono. */
 export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
+    <div className="relative overflow-x-auto rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
       <table className={cn("w-full border-collapse text-left text-[13.5px] text-ink", className)} {...props} />
     </div>
   );
@@ -97,7 +97,16 @@ export function DataTable<T>({ rows, getKey, columns, sort, onSortChange, onRowC
             className={onRowClick ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" : undefined}
             tabIndex={onRowClick ? 0 : undefined}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
-            onKeyDown={onRowClick ? (e) => e.key === "Enter" && onRowClick(row) : undefined}
+            onKeyDown={
+              onRowClick
+                ? (e) => {
+                    // Only the row itself: Enter on a link inside it follows the link. Without preventDefault the same key press also clicks the close button of the panel it opened.
+                    if (e.key !== "Enter" || e.target !== e.currentTarget) return;
+                    e.preventDefault();
+                    onRowClick(row);
+                  }
+                : undefined
+            }
           >
             {columns.map((c) => (
               <Td key={c.key} numeric={c.numeric} className={c.className}>

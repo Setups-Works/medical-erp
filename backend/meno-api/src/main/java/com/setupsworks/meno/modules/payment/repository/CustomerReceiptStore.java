@@ -55,7 +55,8 @@ public class CustomerReceiptStore {
             LocalDate chequeDate, String chequeBank, String idempotencyKey, String requestHash) {
     }
 
-    public record Filter(UUID customerId, String status, LocalDate from, LocalDate to, String q) {
+    /** {@code createdBy} null = everyone's; set for a field collector, who sees only their own. */
+    public record Filter(UUID customerId, String status, LocalDate from, LocalDate to, String q, UUID createdBy) {
     }
 
     public record Page(List<Header> rows, long total) {
@@ -227,6 +228,9 @@ public class CustomerReceiptStore {
         if (f.customerId() != null) {
             w.append(" and p.customer_id = :customerId");
         }
+        if (f.createdBy() != null) {
+            w.append(" and p.created_by = :createdBy");
+        }
         if (withStatus && f.status() != null) {
             w.append(" and p.status = :status");
         }
@@ -247,6 +251,9 @@ public class CustomerReceiptStore {
         MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId);
         if (f.customerId() != null) {
             p.addValue("customerId", f.customerId());
+        }
+        if (f.createdBy() != null) {
+            p.addValue("createdBy", f.createdBy());
         }
         if (f.status() != null) {
             p.addValue("status", f.status());

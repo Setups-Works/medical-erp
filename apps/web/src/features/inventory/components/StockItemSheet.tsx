@@ -39,7 +39,7 @@ function SheetBody({ itemId }: { itemId: string }) {
   );
 }
 
-function BatchesTab({ itemId }: { itemId: string }) {
+export function BatchesTab({ itemId }: { itemId: string }) {
   const batches = useStockBatches(itemId);
   if (batches.isError) {
     return (
@@ -103,7 +103,7 @@ function Fact({ label, value, hint, muted }: { label: string; value: string; hin
   );
 }
 
-function MovementsTab({ itemId, active }: { itemId: string; active: boolean }) {
+export function MovementsTab({ itemId, active }: { itemId: string; active: boolean }) {
   const [page, setPage] = useState(0);
   const movements = useStockMovements(itemId, page, active);
   if (movements.isError) {

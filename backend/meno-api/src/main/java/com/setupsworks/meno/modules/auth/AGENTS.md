@@ -41,3 +41,14 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Login history (ADM-05, `/admin/login-history`, Hub BE #1530 / FE #1531)
 - No endpoint of its own: history is `GET /api/v1/audit-events?action=SIGN_IN|SIGN_OUT_ALL` (`audit.log.view`), sessions are `GET/DELETE /api/v1/auth/sessions`.
 - Failed sign-ins are not in the audit log (no tenant is known for them); they raise a security signal only.
+
+## Single sign-on (PLT-33, PLT-34; `/admin/sso`)
+`SsoAdminService` (set-up), `SsoFlowService` with `OidcProtocol` / `SamlProtocol`, `ScimService`, `SsoPolicy` (enforce). People are created and switched off only through `identity::api` `DirectoryUsers`. Never accept an IdP-initiated SAML response, never hand-write signature checks, never log tokens or assertions. Settings: `meno.auth.sso.*`.
+
+## Fast user switch at the counter (PLT-10, Hub #161)
+- `GET /api/v1/auth/switch-users` and `POST /api/v1/auth/switch-user` `{userId, pin}`: bearer of a signed-in person of the business plus `X-Meno-Device` naming an ACTIVE registered device of it. Support sessions and API keys are refused.
+- Success is an ordinary sign-in (access token, refresh cookie, login protection, `SIGN_IN` audit) and ends the session behind the cookie this computer held.
+- Never answers 401 for a PIN (the client would renew and retry). Unknown person, another business, no PIN and wrong PIN all answer 400 `AUTH_PIN_INVALID`. Also `AUTH_PIN_LOCKED` (423), `AUTH_COUNTER_DEVICE_REQUIRED`, `AUTH_ACCOUNT_DISABLED`, `AUTH_PIN_NOT_ALLOWED`, `AUTH_SSO_REQUIRED` (403).
+- Rate limit `switch-user` 15/min per IP.
+- The device id is the registration the desktop app remembers, not a signature: the PIN, its lock and the signed-in session are what protect the switch.
+- Not built: unlocking with a PIN while offline (OFFLINE_SYNC.md, P5 sync). Offline, the idle lock signs out as before.

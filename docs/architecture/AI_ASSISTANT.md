@@ -1,6 +1,9 @@
 # AI assistant (AIA, P7)
 
-> Status: **planned for P7 (last phase)**. Decision record: [ADR-0017](../decisions/0017-ai-assistant-shared-llm.md) (Proposed). Source: the "Multi-Tenant Store AI Assistant" blueprint (Spring Boot, PostgreSQL, Groq), adapted here to MENO's existing tenancy, modules and rules. Features AIA-01 … AIA-12 in [FEATURES.md](../product/FEATURES.md) §22.7; owners in [OWNERSHIP_MATRIX.md](../team/OWNERSHIP_MATRIX.md).
+> Status: **built** (24-12-2026), AIA-12 (documents) included. Ships off: the owner accepts the notice and switches it on, and the server needs a provider key and model.
+>
+> As built, different from the plan below: the branch is sent in the request body and checked against the person's branches; question rows are in `ai_question_log` (usage and quotas come from it, there is no `ai_usage_daily`); daily quotas come from `meno.assistant.default-daily-quota` or a plan feature in `ai_plan_quota`; the settings are in `ai_setting` with the notice in `ai_notice`; sales totals need `reporting.salesregister.view` and top items `reporting.sales.view`.
+> Original plan status: planned for P7. Decision record: [ADR-0017](../decisions/0017-ai-assistant-shared-llm.md) (Proposed). Source: the "Multi-Tenant Store AI Assistant" blueprint (Spring Boot, PostgreSQL, Groq), adapted here to MENO's existing tenancy, modules and rules. Features AIA-01 … AIA-12 in [FEATURES.md](../product/FEATURES.md) §22.7; owners in [OWNERSHIP_MATRIX.md](../team/OWNERSHIP_MATRIX.md).
 
 ## 1. What it is, in one paragraph
 
@@ -223,3 +226,6 @@ Permissions: `assistant.chat.use`, `assistant.settings.manage`, `assistant.docum
 ## 15. Disclaimer
 
 This is a design, not a certified implementation. Before production: the LLM provider's terms, DPDP notice and consent, access control, audit and how long messages are kept must be confirmed (R-52) (⚠ items above), and the security test pack (§11) must pass.
+
+## Documents as built (AIA-12, V202612302500)
+`/admin/assistant/documents` and `/api/v1/admin/assistant/documents` (list, add, rename, remove, `search`, `search-setting`). Differences from the plan above: embeddings are `real[]` compared by exact cosine similarity (`ai_cosine`), not pgvector, because a business keeps at most a few thousand pieces and no database extension is then needed (move to pgvector with an index if that limit is raised far); the uploaded file is not kept, only the redacted text, so removal removes everything; without an embedding provider, search is by words. The owner switches document search on separately (off by default). Permissions `assistant.documents.read` / `.manage`.

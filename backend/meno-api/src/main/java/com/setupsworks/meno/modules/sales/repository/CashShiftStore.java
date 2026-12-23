@@ -22,11 +22,16 @@ import org.springframework.stereotype.Repository;
 public class CashShiftStore {
 
     public record Header(UUID id, UUID branchId, String branchName, String status, Instant openedAt, UUID openedBy, BigDecimal openingFloat, Instant closedAt, UUID closedBy, Integer billsCount,
-            BigDecimal salesTotal, BigDecimal expectedCash, BigDecimal countedCash, BigDecimal variance, String closeNote, UUID idempotencyKey, long version, BigDecimal cashRefunds) {
+            BigDecimal salesTotal, BigDecimal expectedCash, BigDecimal countedCash, BigDecimal variance, String closeNote, UUID idempotencyKey, long version, BigDecimal cashRefunds, BigDecimal voucherCash) {
     }
 
     /** Bills posted in a window: how many, their total and per tender what came in (CASH = bill total less what was paid another way). */
-    public record Live(int bills, BigDecimal salesTotal, Map<String, BigDecimal> tenders, BigDecimal refunds) {
+    public record Live(int bills, BigDecimal salesTotal, Map<String, BigDecimal> tenders, BigDecimal refunds, BigDecimal voucherCash) {
+
+        /** What the drawer should hold above the float. */
+        public BigDecimal cash() {
+            return tenders.get("CASH").add(voucherCash).subtract(refunds);
+        }
     }
 
     public record Count(int denomination, int notes, BigDecimal amount) {
@@ -45,7 +50,7 @@ public class CashShiftStore {
         return new Header(rs.getObject("id", UUID.class), rs.getObject("branch_id", UUID.class), rs.getString("branch_name"), rs.getString("status"), rs.getTimestamp("opened_at").toInstant(),
                 rs.getObject("opened_by", UUID.class), rs.getBigDecimal("opening_float"), closed == null ? null : closed.toInstant(), rs.getObject("closed_by", UUID.class),
                 (Integer) rs.getObject("bills_count"), rs.getBigDecimal("sales_total"), rs.getBigDecimal("expected_cash"), rs.getBigDecimal("counted_cash"), rs.getBigDecimal("variance"),
-                rs.getString("close_note"), rs.getObject("idempotency_key", UUID.class), rs.getLong("version"), rs.getBigDecimal("cash_refunds"));
+                rs.getString("close_note"), rs.getObject("idempotency_key", UUID.class), rs.getLong("version"), rs.getBigDecimal("cash_refunds"), rs.getBigDecimal("voucher_cash"));
     }
 
     public long count(UUID tenantId, Collection<UUID> branches, String status) {
@@ -100,7 +105,10 @@ public class CashShiftStore {
         // Cash refunds: posted credit notes of the branch settled as REFUND in the window (a credit note has no time of day other than when it was posted).
         BigDecimal refunds = jdbc.queryForObject("select coalesce(sum(cn.grand_total), 0) from sales_credit_note cn where cn.tenant_id = :t and cn.branch_id = :b and cn.status = 'POSTED' and cn.settle_mode = 'REFUND' "
                 + "and cn.posted_at >= :from and (cast(:to as timestamptz) is null or cn.posted_at <= :to)", p, BigDecimal.class);
-        return new Live(((Number) total.get("n")).intValue(), (BigDecimal) total.get("total"), tenders, refunds == null ? BigDecimal.ZERO : refunds);
+        // Gift vouchers sold for cash, less those refunded in cash (CRM-09).
+        BigDecimal vouchers = jdbc.queryForObject("select coalesce(sum(case kind when 'SALE' then amount else -amount end), 0) from gift_voucher_entry e where e.tenant_id = :t and e.branch_id = :b and e.tender = 'CASH' "
+                + "and e.created_at >= :from and (cast(:to as timestamptz) is null or e.created_at <= :to)", p, BigDecimal.class);
+        return new Live(((Number) total.get("n")).intValue(), (BigDecimal) total.get("total"), tenders, refunds == null ? BigDecimal.ZERO : refunds, vouchers == null ? BigDecimal.ZERO : vouchers);
     }
 
     public record Transaction(UUID id, String docNo, Instant postedAt, String customerName, BigDecimal total, BigDecimal cash, String paymentLabel) {
@@ -125,9 +133,9 @@ public class CashShiftStore {
     }
 
     public void close(UUID tenantId, UUID id, UUID userId, Instant now, Live live, BigDecimal expected, BigDecimal counted, String note, List<Count> counts) {
-        jdbc.update("update cash_shift set status = 'CLOSED', closed_at = :now, closed_by = :u, bills_count = :n, sales_total = :sales, cash_refunds = :ref, expected_cash = :exp, counted_cash = :cnt, variance = :var, close_note = :note, "
+        jdbc.update("update cash_shift set status = 'CLOSED', closed_at = :now, closed_by = :u, bills_count = :n, sales_total = :sales, cash_refunds = :ref, voucher_cash = :voucher, expected_cash = :exp, counted_cash = :cnt, variance = :var, close_note = :note, "
                 + "updated_at = :now, updated_by = :u, version = version + 1 where tenant_id = :t and id = :id",
-                new MapSqlParameterSource("t", tenantId).addValue("id", id).addValue("now", Timestamp.from(now)).addValue("u", userId).addValue("n", live.bills()).addValue("sales", live.salesTotal()).addValue("ref", live.refunds())
+                new MapSqlParameterSource("t", tenantId).addValue("id", id).addValue("now", Timestamp.from(now)).addValue("u", userId).addValue("n", live.bills()).addValue("sales", live.salesTotal()).addValue("ref", live.refunds()).addValue("voucher", live.voucherCash())
                         .addValue("exp", expected).addValue("cnt", counted).addValue("var", counted.subtract(expected)).addValue("note", note));
         for (Count c : counts) {
             jdbc.update("insert into cash_shift_count (id, tenant_id, shift_id, denomination, notes_count, amount) values (:i, :t, :s, :d, :n, :a)",

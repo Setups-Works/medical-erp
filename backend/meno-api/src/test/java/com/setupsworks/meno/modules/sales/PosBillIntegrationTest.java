@@ -121,6 +121,20 @@ class PosBillIntegrationTest {
         get(owner.bearer(), "/api/v1/dashboard/finance").andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles[?(@.key == 'CASH')].value").value("124.00"))
                 .andExpect(jsonPath("$.tiles[?(@.key == 'BANK')].value").value("100.00"));
+        // DSH-02: the retail dashboard reads the same bill; the change given back is not a collection.
+        get(owner.bearer(), "/api/v1/dashboard/retail").andExpect(status().isOk())
+                .andExpect(jsonPath("$.tiles[0].value").value("224.00"))
+                .andExpect(jsonPath("$.tiles[1].value").value("1"))
+                .andExpect(jsonPath("$.tiles[2].value").value("224.00"))
+                .andExpect(jsonPath("$.tiles[2].parts[0].label").value("Cash"))
+                .andExpect(jsonPath("$.tiles[2].parts[0].value").value("124.00"))
+                .andExpect(jsonPath("$.tiles[2].parts[1].value").value("100.00"))
+                .andExpect(jsonPath("$.tiles[3].value").value("0.00"))
+                .andExpect(jsonPath("$.tiles[4].parts[0].value").value("224.00"));
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "posownx", "pos-terms");
+        get(stranger.bearer(), "/api/v1/dashboard/retail").andExpect(status().isOk())
+                .andExpect(jsonPath("$.tiles[0].value").value("0.00"))
+                .andExpect(jsonPath("$.tiles[4].parts.length()").value(0));
         assertThat(one(owner, "select count(*) from audit_log where entity_type = 'SALES_INVOICE'", Long.class))
                 .isEqualTo(1);
     }

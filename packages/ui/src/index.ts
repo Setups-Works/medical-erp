@@ -1,4 +1,5 @@
 export { cn } from "./cn";
+export { phraseKey, setDictionary, translate, type Dictionary } from "./i18n/translate";
 export { Button, type ButtonProps } from "./components/button";
 export { Input, PasswordInput, Textarea, Checkbox, controlClass, type InputProps } from "./components/input";
 export { Field, FieldGroup } from "./components/field";

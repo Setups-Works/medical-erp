@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { DeliveryOrder, DeliveryRider } from "@meno/api-client";
@@ -8,7 +9,8 @@ import { Badge, Button, Callout, Card, Checkbox, Field, Input, PageHeader, Selec
 import { deliveryOrderForm, deliveryRiderForm, type DeliveryOrderValues } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useAddRider, useCreateOrder, useDeliveryBoard, useMoveOrder, useRiderActive, useSettle } from "../queries";
+import { useAddRider, useCreateOrder, useDeliveryBoard, useDeliveryQuote, useMoveOrder, useRiderActive, useSettle } from "../queries";
+import { LinkShare } from "./LinkShare";
 
 const STATUS: Record<string, string> = { NEW: "New", ASSIGNED: "Assigned", OUT: "Out for delivery", DELIVERED: "Delivered", FAILED: "Not delivered", CANCELLED: "Cancelled" };
 
@@ -27,7 +29,7 @@ export function DeliveryScreen() {
   if (!permissions.isPending && !permissions.has("sales.delivery.view")) return <Callout tone="critical">You don&rsquo;t have permission to see home deliveries.</Callout>;
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Home delivery" description="Take orders, send riders and collect the cash." />
+      <PageHeader title="Home delivery" description="Take orders, send riders and collect the cash." actions={permissions.has("sales.fleet.view") && <Link className="text-[13px] underline underline-offset-2" href="/delivery/fleet/">Fleet and riders</Link>} />
       {(first.isError || board.isError) && <Callout tone="critical">{problemMessage(first.error ?? board.error, "Couldn't load the deliveries.")}</Callout>}
       {first.isPending && <Skeleton className="h-32" />}
       {first.data && branches.length === 0 && <Callout tone="info">Add a branch before taking delivery orders.</Callout>}
@@ -56,17 +58,19 @@ export function DeliveryScreen() {
   );
 }
 
-const EMPTY: DeliveryOrderValues = { billNo: "", customerName: "", phone: "", address: "", amount: "", cashOnDelivery: true };
+const EMPTY: DeliveryOrderValues = { billNo: "", customerName: "", phone: "", address: "", amount: "", cashOnDelivery: true, pincode: "" };
 
 function OrderForm({ branchId }: { branchId: string }) {
   const create = useCreateOrder();
   const form = useForm<DeliveryOrderValues>({ resolver: zodResolver(deliveryOrderForm), defaultValues: EMPTY });
   const errors = form.formState.errors;
   const [error, setError] = useState<string | null>(null);
+  const [pincode, amount] = form.watch(["pincode", "amount"]);
+  const quote = useDeliveryQuote(branchId, pincode.trim(), amount.trim()).data;
   const submit = form.handleSubmit(async (v) => {
     setError(null);
     try {
-      await create.mutateAsync({ ...v, branchId, billNo: v.billNo || undefined, amount: v.amount || undefined });
+      await create.mutateAsync({ ...v, branchId, billNo: v.billNo || undefined, amount: v.amount || undefined, pincode: v.pincode || undefined });
       form.reset(EMPTY);
     } catch (e) {
       setError(applyApiError(e, form.setError));
@@ -94,6 +98,12 @@ function OrderForm({ branchId }: { branchId: string }) {
         <Field label="Address" error={errors.address?.message}>
           <Textarea rows={2} maxLength={500} {...form.register("address")} />
         </Field>
+        <div className="grid items-end gap-3 sm:grid-cols-2">
+          <Field label="PIN code" error={errors.pincode?.message}>
+            <Input inputMode="numeric" maxLength={6} {...form.register("pincode")} />
+          </Field>
+          {quote && <p className="pb-2 text-[13px] text-ink-2" role="status">{!quote.zoneName ? "No delivery area has this PIN code." : Number(quote.charge) > 0 ? `${quote.zoneName}: put a delivery charge of ${formatMoney(quote.charge)} on the bill.` : `${quote.zoneName}: free delivery.`}</p>}
+        </div>
         <label className="flex items-center gap-2 text-[13px] text-ink">
           <Controller control={form.control} name="cashOnDelivery" render={({ field }) => <Checkbox checked={field.value} onChange={(e) => field.onChange(e.target.checked)} />} />
           Cash on delivery
@@ -120,7 +130,7 @@ function OrderRow({ order, riders, manage }: { order: DeliveryOrder; riders: Del
         <span className="min-w-0 flex-1 basis-48 text-[13.5px] text-ink">{`#${order.number} ${order.customerName} · ${formatMoney(order.amount)}${order.cashOnDelivery ? " cash" : ""}`}</span>
         <Badge tint={status === "FAILED" ? "red" : status === "DELIVERED" ? "green" : undefined}>{STATUS[status] ?? status}</Badge>
       </div>
-      <p className="text-[12.5px] text-ink-3">{[order.phone, order.address, order.billNo, order.riderName && `Rider: ${order.riderName}`].filter(Boolean).join(" · ")}</p>
+      <p className="text-[12.5px] text-ink-3">{[order.phone, order.address, order.billNo, order.riderName && `Rider: ${order.riderName}`, order.zoneName && `${order.zoneName}, delivery charge ${formatMoney(order.deliveryCharge)}`].filter(Boolean).join(" · ")}</p>
       {move.isError && <Callout tone="critical">{problemMessage(move.error, "Couldn't update the order.")}</Callout>}
       {manage && (
         <div className="flex flex-wrap items-center gap-2">
@@ -131,7 +141,7 @@ function OrderRow({ order, riders, manage }: { order: DeliveryOrder; riders: Del
                 value={status === "ASSIGNED" ? (order.riderId ?? "") : ""}
                 onValueChange={(riderId) => go("ASSIGNED", riderId)}
                 placeholder="Assign a rider"
-                options={riders.filter((r) => r.active).map((r) => ({ value: r.id ?? "", label: r.name ?? "" }))}
+                options={riders.filter((r) => r.active).map((r) => ({ value: r.id ?? "", label: `${r.name ?? ""}${r.onShift === false ? " (off shift)" : ""}` }))}
               />
             </div>
           )}
@@ -155,6 +165,7 @@ function OrderRow({ order, riders, manage }: { order: DeliveryOrder; riders: Del
               Cancel order
             </Button>
           )}
+          {status !== "DELIVERED" && status !== "CANCELLED" && <LinkShare kind="order" id={id} label="Tracking link" message="Follow your order here:" />}
         </div>
       )}
     </li>
@@ -197,6 +208,7 @@ function Riders({ branchId, riders, manage, canSettle }: { branchId: string; rid
                 {r.active ? "Switch off" : "Switch on"}
               </Button>
             )}
+            {manage && r.active && <LinkShare kind="rider" id={r.id ?? ""} label="Location link" message="Share your location during deliveries here. Earlier links no longer work:" />}
           </li>
         ))}
       </ul>

@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Counter closing (POS-14): a shift is one cash-drawer session at a branch counter. Open it with a float; at close count the cash by
  * denomination. Expected cash = float + the cash kept from the bills posted in the shift (bill total less what was paid by UPI, card,
- * wallet or credit) - the cash refunds paid out (posted credit notes of the branch settled as REFUND in the window). The difference is stored and needs a note when it is not zero. Closing freezes a snapshot (bills, sales, per tender,
+ * wallet or credit) + the cash taken for gift vouchers (less voucher refunds) - the cash refunds paid out (posted credit notes of the branch settled as REFUND in the window). The difference is stored and needs a note when it is not zero. Closing freezes a snapshot (bills, sales, per tender,
  * expected, counted) as the day-end report; an open shift's figures are live. One open shift per branch; denominations come from the
  * {@code cash_denomination} list. Needs sales.shift.view; opening and closing need sales.shift.manage at a branch the person works at. Builder's rules, confidence C.
  */
@@ -81,7 +81,7 @@ public class CashShiftService {
 
     @Schema(name = "CashShiftReport")
     public record Report(UUID id, UUID branchId, String branchName, String status, Instant openedAt, UUID openedBy, Instant closedAt, UUID closedBy, String openingFloat, int bills, String salesTotal,
-            List<TenderLine> tenders, String cashSales, String expectedCash, String countedCash, String variance, String closeNote, List<CountLine> counts, boolean live, long version, String cashRefunds) {
+            List<TenderLine> tenders, String cashSales, String expectedCash, String countedCash, String variance, String closeNote, List<CountLine> counts, boolean live, long version, String cashRefunds, String voucherCash) {
     }
 
     public record CountEntry(Integer denomination, Integer count) {
@@ -250,7 +250,7 @@ public class CashShiftService {
         }
         Instant now = clock.instant();
         CashShiftStore.Live live = store.live(tenantId, h.branchId(), h.openedAt(), now);
-        BigDecimal expected = h.openingFloat().add(live.tenders().get("CASH")).subtract(live.refunds());
+        BigDecimal expected = h.openingFloat().add(live.cash());
         BigDecimal variance = counted.subtract(expected);
         String note = noteText == null || noteText.isBlank() ? null : noteText.trim().replaceAll("\\s+", " ");
         if (note != null && (note.length() < 3 || note.length() > NOTE_MAX || note.chars().anyMatch(Character::isISOControl))) {
@@ -282,26 +282,29 @@ public class CashShiftService {
         BigDecimal sales;
         BigDecimal expected;
         BigDecimal refunds;
+        BigDecimal vouchers;
         if (live) {
             CashShiftStore.Live l = store.live(tenantId, h.branchId(), h.openedAt(), null);
             tenders = l.tenders();
             bills = l.bills();
             sales = l.salesTotal();
-            expected = h.openingFloat().add(l.tenders().get("CASH")).subtract(l.refunds());
+            expected = h.openingFloat().add(l.cash());
             refunds = l.refunds();
+            vouchers = l.voucherCash();
         } else {
             tenders = store.tenders(tenantId, h.id());
             bills = h.billsCount() == null ? 0 : h.billsCount();
             sales = h.salesTotal();
             expected = h.expectedCash();
             refunds = h.cashRefunds();
+            vouchers = h.voucherCash();
         }
         Map<String, String> labels = new LinkedHashMap<>();
         lookups.options("pos_tender").forEach(o -> labels.put(o.code(), o.label()));
         List<TenderLine> lines = tenders.entrySet().stream().map(e -> new TenderLine(e.getKey(), labels.getOrDefault(e.getKey(), e.getKey()), money(e.getValue()))).toList();
         List<CountLine> counts = store.counts(tenantId, h.id()).stream().map(c -> new CountLine(c.denomination(), c.notes(), money(c.amount()))).toList();
         return new Report(h.id(), h.branchId(), h.branchName(), h.status(), h.openedAt(), h.openedBy(), h.closedAt(), h.closedBy(), money(h.openingFloat()), bills, money(sales), lines, money(tenders.getOrDefault("CASH", BigDecimal.ZERO)),
-                money(expected), h.countedCash() == null ? null : money(h.countedCash()), h.variance() == null ? null : money(h.variance()), h.closeNote(), counts, live, h.version(), money(refunds));
+                money(expected), h.countedCash() == null ? null : money(h.countedCash()), h.variance() == null ? null : money(h.variance()), h.closeNote(), counts, live, h.version(), money(refunds), money(vouchers));
     }
 
     private static BigDecimal amount(String text) {

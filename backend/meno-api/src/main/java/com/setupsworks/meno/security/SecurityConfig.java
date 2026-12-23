@@ -33,9 +33,19 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableMethodSecurity
 class SecurityConfig {
 
+    /** PLT-34: a directory's SCIM token is not one of our JWTs, so this path has its own chain; ScimService checks the token. */
     @Bean
+    @org.springframework.core.annotation.Order(1)
+    SecurityFilterChain scimSecurity(HttpSecurity http) throws Exception {
+        http.securityMatcher("/scim/**").csrf(csrf -> csrf.disable()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+        return http.build();
+    }
+
+    @Bean
+    @org.springframework.core.annotation.Order(2)
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, AccountantAccessGate accountantGate, TenantPolicyGate policyGate,
+            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, ApiClientGate apiClients, ApiIdempotency idempotency, AccountantAccessGate accountantGate, TenantPolicyGate policyGate,
             org.springframework.core.env.Environment env,
             org.springframework.context.ApplicationEventPublisher events) throws Exception {
         // Metrics (Hub #137) are open only when they live on a separate management port, which is never published
@@ -53,8 +63,12 @@ class SecurityConfig {
                 .authorizeHttpRequests(auth -> { if (separateManagementPort) { auth.requestMatchers("/actuator/prometheus").permitAll(); } auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh",
                                 "/api/v1/auth/logout", "/api/v1/auth/step-up", "/api/v1/auth/signup", "/api/v1/auth/verify-email",
-                                "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll()
+                                "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset", "/api/v1/auth/sso/saml/*/acs").permitAll()
+                        // Single sign-on (PLT-33): nobody is signed in until the identity provider answers.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/sso/*/start", "/api/v1/auth/sso/oidc/callback", "/api/v1/auth/sso/saml/*/metadata").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/signup/options").permitAll()
+                        // API keys (ADM-12): the key id and secret in the request are the sign-in.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/oauth/token").permitAll()
                         // Accept invitation (PLT-06): the invitee has no account yet; the link token is the key.
                         .requestMatchers(HttpMethod.GET, "/api/v1/invitations/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/invitations/*/accept").permitAll()
@@ -62,6 +76,13 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invoice-verification/*").permitAll()
                         // Meta's delivery reports: verified by verify token and request signature in the service.
                         .requestMatchers("/api/v1/public/whatsapp/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/feedback/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/feedback/*").permitAll()
+                        // Order tracking (DLV-02): the random token picks the order or the rider.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/delivery/tracking/*", "/api/v1/public/delivery/riders/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/delivery/riders/*").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/public/delivery/riders/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/stores/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/accessibility").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/trust-centre").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/security-disclosure", "/.well-known/security.txt").permitAll()
@@ -71,6 +92,11 @@ class SecurityConfig {
                         // Party self-registration (PTY-33): the party has no account; the link token is the key.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/party-registration/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/party-registration/*").permitAll()
+                        // Retailer portal (WHS-10): the retailer is not a MENO user. A one-time link, then its own HttpOnly
+                        // session cookie, checked by the portal service; it opens nothing outside this path.
+                        .requestMatchers("/api/v1/public/portal/**").permitAll()
+                        // OMN-02: the business's own order page; the shop key and order reference are the secrets.
+                        .requestMatchers("/api/v1/public/shop/**").permitAll()
                         // Platform staff (ADR-0020): their own login, and their tokens work only under /platform.
                         .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login", "/api/v1/platform/auth/mfa/verify",
                                 "/api/v1/platform/auth/break-glass").permitAll()
@@ -86,8 +112,10 @@ class SecurityConfig {
                 .addFilterAfter(new TenantStatusFilter(tenantStatus), TenantContextFilter.class)
                 // A support session may only read, and only while the owner's grant is active (PLT-15).
                 .addFilterAfter(new SupportSessionFilter(supportGate), TenantStatusFilter.class)
+                // An API key opens only the paths of its scopes, at its own pace, while it is valid (ADM-12).
+                .addFilterAfter(new ApiClientFilter(apiClients, idempotency, clock), SupportSessionFilter.class)
                 // An external accountant may only read, only while the access is open, and every read is recorded (PLT-27).
-                .addFilterAfter(new AccountantAccessFilter(accountantGate), SupportSessionFilter.class)
+                .addFilterAfter(new AccountantAccessFilter(accountantGate), ApiClientFilter.class)
                 // The business's own policies: a passkey-only role must register one, bills only from a registered counter device (PLT-35).
                 .addFilterAfter(new PolicyFilter(policyGate, clock), AccountantAccessFilter.class)
                 // Per user / per tenant ceilings need the verified token, so they sit after TenantContextFilter.

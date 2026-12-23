@@ -1,5 +1,6 @@
 import { isApiError, type ItemListOptions, type DrugSchedule, ScheduleRuleRequest, Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Unit, NewUnitRequest, UnitUpdateRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
+import { idOf, newMasterName } from "./addUtils";
 import { problemMessage } from "@/lib/problem";
 import type { UnitForm, ScheduleRuleForm, ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
 
@@ -61,6 +62,9 @@ export function itemToForm(item: ItemDetail): ItemForm {
     rxRequired: item.rxRequired == null ? "UNSET" : item.rxRequired ? "YES" : "NO",
     hsnCode: item.hsnCode ?? "",
     active: item.active ?? true,
+    categoryId: item.category?.id ?? "",
+    therapeuticClassId: item.therapeuticClass?.id ?? "",
+    packUnitId: item.packUnit?.id ?? "",
   };
 }
 
@@ -84,6 +88,14 @@ export function formToItemRequest(v: ItemForm): ItemUpdateRequest {
     rxRequired: v.rxRequired === "UNSET" ? undefined : v.rxRequired === "YES",
     hsnCode: t(v.hsnCode),
     active: v.active,
+    classification: {
+      categoryId: idOf(v.categoryId),
+      categoryName: newMasterName(v.categoryId),
+      therapeuticClassId: idOf(v.therapeuticClassId),
+      therapeuticClassName: newMasterName(v.therapeuticClassId),
+      packUnitId: idOf(v.packUnitId),
+      packUnitName: newMasterName(v.packUnitId),
+    },
   };
 }
 
@@ -112,6 +124,9 @@ export const FIELD_LABELS: Record<string, string> = {
   rxRequired: "Prescription required",
   hsnCode: "HSN code",
   active: "Status",
+  category: "Category",
+  therapeuticClass: "Therapeutic class",
+  packUnit: "Pack unit",
 };
 
 export function valueText(key: string, v: unknown): string {

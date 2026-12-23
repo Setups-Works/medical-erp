@@ -24,6 +24,12 @@ public interface BillingItems {
 
     List<Item> find(UUID tenantId, Collection<UUID> itemIds);
 
+    /** The barcodes of each of these medicines (lower case); a medicine without one is left out. */
+    java.util.Map<UUID, List<String>> barcodes(UUID tenantId, Collection<UUID> itemIds);
+
+    /** The active, not discontinued medicines by name, for a list kept on a phone (MOB-02). */
+    List<Item> all(UUID tenantId, int limit);
+
     /** Active medicines with the same salts, strength and dosage form as {@code itemId} (CAT-09), by name. */
     List<Item> substitutes(UUID tenantId, UUID itemId, int limit);
 

@@ -46,7 +46,7 @@ class StaffPerformanceService implements StaffPerformance {
         String returnJoin = by == By.SALESMAN ? "left join customer_sales_setup rcs on rcs.party_id = r.party_id and rcs.tenant_id = r.tenant_id" : "";
         String sql = """
                 with x (k, kind, gross, total, discount, taxable) as (
-                    select %1$s, 'S', i.gross_total, i.grand_total, i.discount_total + i.bill_discount_total, i.taxable_total
+                    select %1$s, 'S', i.gross_total, i.grand_total, i.discount_total, i.taxable_total
                       from sales_invoice i %3$s
                      where i.tenant_id = :t and i.status = 'POSTED' and i.doc_date between :from and :to and (cast(:branchId as uuid) is null or i.branch_id = :branchId)
                     union all

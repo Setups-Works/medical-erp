@@ -10,8 +10,7 @@ import { returnStatus } from "../utils";
 /**
  * Read-only look at one sales return in the side drawer: the customer and branch, the date and reason, the invoice it goes
  * against (plain text: there is no invoice page yet), every line (medicine, batch, quantity, rate, GST, total and whether it
- * goes back to stock) and the totals. Fetched only while open. A return can't be edited here; posting, the credit note and
- * putting stock back are not built, so nothing here has moved stock.
+ * goes back to stock) and the totals. Fetched only while open. A return can't be edited here; a draft is posted on its details page.
  */
 export function SalesReturnDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const ret = useSalesReturn(id);
@@ -89,7 +88,12 @@ export function SalesReturnDrawer({ id, onClose }: { id: string | null; onClose:
               {formatMoney(r.net)}
             </dd>
           </dl>
-          <p className="text-[12.5px] text-ink-3">Stock goes back only for lines marked saleable, and only when the return is posted. Posting, the credit note and putting stock back are not built yet.</p>
+          <p className="text-[12.5px] text-ink-3">Stock goes back only for lines marked saleable, and only when the return is posted.</p>
+          {r.status === "DRAFT" && (
+            <Link href={`/sales/returns/detail/?id=${r.id}`} className="self-start text-[13px] text-ink underline">
+              Open to post
+            </Link>
+          )}
         </div>
       )}
     </Sheet>

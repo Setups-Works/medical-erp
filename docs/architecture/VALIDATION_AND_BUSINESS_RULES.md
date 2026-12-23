@@ -72,7 +72,7 @@ Prakalya maintains the full catalogue in [FRS-validation-catalogue.md](../busine
 | Phone (India) | 10 digits starting 6–9 (store E.164 `+91…`) |
 | Email | RFC-compliant, lower-cased, max 254 |
 | PIN code | 6 digits, not starting with 0; must exist in the PIN directory (PLT-22), which fills state, district and city. Looked up in MENO's list, then India Post's online directory (ADR-0021). In forms today an unknown PIN shows "We don't know this PIN" and the person types city and district (saving is not blocked) |
-| IFSC | `^[A-Z]{4}0[A-Z0-9]{6}$`; must exist in the IFSC directory (PLT-22) |
+| IFSC | `^[A-Z]{4}0[A-Z0-9]{6}$`; looked up in the IFSC directory (PLT-22), which fills bank and branch: MENO's list, then ifsc.razorpay.com (ADR-0027). An unknown IFSC, or a lookup that fails, asks the person to type the bank and branch (saving is not blocked) |
 | Bank account no. | 9–18 digits, entered twice to confirm; stored encrypted, shown as last 4 |
 | Udyam (MSME) no. | `^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$` |
 | FSSAI licence no. | 14 digits |

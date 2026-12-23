@@ -93,6 +93,28 @@ class BillingItemQueries implements BillingItems {
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.Map<UUID, List<String>> barcodes(UUID tenantId, Collection<UUID> itemIds) {
+        java.util.Map<UUID, List<String>> out = new java.util.HashMap<>();
+        if (!itemIds.isEmpty()) {
+            jdbc.query("select item_id, lower(code) as code from barcode where tenant_id = :tenantId and item_id in (:ids) order by code",
+                    new MapSqlParameterSource("tenantId", tenantId).addValue("ids", itemIds),
+                    rs -> {
+                        out.computeIfAbsent(rs.getObject("item_id", UUID.class), k -> new java.util.ArrayList<>()).add(rs.getString("code"));
+                    });
+        }
+        return out;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Item> all(UUID tenantId, int limit) {
+        return jdbc.query(SELECT + " and i.discontinued_at is null order by lower(i.name), i.id limit :limit",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("limit", limit).addValue("q", ""),
+                BillingItemQueries::item);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Item> substitutes(UUID tenantId, UUID itemId, int limit) {
         return jdbc.query(SELECT + """
                   and i.id <> :item and exists (select 1 from item src where src.tenant_id = i.tenant_id and src.id = :item

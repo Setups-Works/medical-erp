@@ -26,15 +26,24 @@ tests/             Vitest for offline/sync logic; Playwright-Electron smoke (Ash
 
 - `src/main/index.ts`: single window; loads the `apps/web` static export through a private `meno://app` origin (not `file://`), so `/_next/...` assets, deep links and refresh work like under Nginx. CSP set on every response; `contextIsolation`, `sandbox`, no Node in the renderer; external links go to the system browser; permission requests denied.
 - `/api/*` on that origin is forwarded to meno-api (`src/main/config.ts`): `MENO_API_URL`, else `config.json` in the user-data folder (`{ "apiUrl": "https://…" }`), else `http://localhost:8080` (developers). The web build keeps `NEXT_PUBLIC_API_BASE_URL=""` (same origin). Never put secrets in the config.
-- `src/main/menu.ts`: native menu; **Go** is generated from the web sidebar table (`scripts/build.mjs` writes `dist/nav.json` from `apps/web/src/config/nav.generated.ts`), live screens only. Clicking sends `meno:navigate`; `apps/web/src/components/DesktopBridge.tsx` routes it inside the SPA.
+- `src/main/menu.ts` + `menuTemplate.ts` (NAV-03): the web app sends the signed-in person's edition- and permission-filtered menu (`window.meno.menu.set`, validated in `parseMenuData`); **Go** and **New** come from it, File / Edit / View / Window / Help send `meno:command` (answered by `apps/web/src/components/layout/DesktopMenuSync.tsx`). Signed out, no screen is named.
 - `src/preload/index.ts`: `window.meno.app`, `window.meno.onNavigate` and `window.meno.print` (silent printing, `src/devices/printer/silentPrint.ts`).
 - `src/updater/index.ts`: auto-update from GitHub Releases (`electron-updater`, checks at start and every 4 h, "Restart now / Later"; Help → Check for updates). Active only in the installed app. **macOS applies updates only to a signed + notarised app**: until a Developer ID certificate is added (secrets in `.github/workflows/desktop-release.yml`) Mac users install the new DMG by hand.
 - Icon: `resources/icons/icon.svg` → `pnpm --filter desktop icons` regenerates `icon.png` / `icon.icns`.
 - Installers: `pnpm --filter desktop dist` (after `pnpm --filter web build`) → `apps/desktop/release/` (.dmg/.zip, Windows .exe). CI: `.github/workflows/desktop-release.yml`; release = `git tag desktop-vX.Y.Z && git push origin desktop-vX.Y.Z` or `gh workflow run "Desktop release" -f version=X.Y.Z`; add `-f publish=false` for a test build.
 - Auth pages (`AuthShell`) show a brand panel + vertically centred form from 1024 px up, one column below.
-- Not yet (later phases): File / New / Help menus beyond the basics and permission-based menu filtering, SQLite + sync, printing, scanners, device registration, auto-update, code signing / notarisation (Jeeva), `packages/types/src/desktop.ts`.
+- Not yet: SQLite + sync, code signing / notarisation (certificates are outside the repo), `packages/types/src/desktop.ts`.
 
 Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop start`. Dev against `pnpm dev:web`: `pnpm --filter desktop dev` (`MENO_DESKTOP_DEV_URL`, ignored when packaged). Packaging copies `apps/web/out` to `resources/web`.
+
+## Offline backup and licence (DSK-06, LIC-07)
+
+- `src/devices/backup.ts`: File → Export offline backup… writes the waiting signed bills to a passphrase-protected file (scrypt + AES-256-GCM); restore queues them again (the server checks signatures and duplicates).
+- `src/devices/clock.ts`: the latest `Date` the API answered with, kept in the vault. The web app (`lib/offlineLicense.ts`) refuses a new offline bill when the clock was set back, the certificate is older than its lifetime, or the grace days have passed. An unreadable certificate does not restrict: the server enforces (ADR-0015).
+
+## Cash drawer and pole display (POS-13)
+
+`src/devices/hardware/`: `window.meno.hardware.{get,set,openDrawer,display}`. Where they are plugged in is kept on the computer (`hardware.json`), validated in `config.ts`. Drawer: ESC/POS pulse to a network printer (port 9100) or a system printer (CUPS raw; on Windows the printer must be shared under its own name). Display: ESC/POS VFD frames to a serial port or the network. Set up under Devices; the counter opens the drawer after a cash bill on a counter marked "has cash drawer". Not tried on physical hardware yet.
 
 ## Device bridge (DSK-05, part of SEC-09)
 
@@ -42,7 +51,8 @@ Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop star
 - Idle lock: `config.json` `idleLockMinutes` (default 15, 0 = off) or a locked screen sends `meno:idle-lock`; the web app signs out.
 - Packaging fuses: asar only, asar integrity validation, no `runAsNode` / inspect arguments. Code signing needs the certificate secrets (outside the repo).
 - SEC-02: `signing.ts` (Ed25519, key kept through the vault) and `outbox.ts` (signed bills, encrypted, removed only when the server answers): `window.meno.offline.{add,pending,remove}`.
-- Not yet: the offline catalogue and pricing (DSK-02) and SQLCipher (local files are encrypted with the OS keystore instead).
+- DSK-02 (ADR-0029): `offlineStore.ts` keeps the branch copy and who is signed in, encrypted by the vault: `window.meno.catalogue.{save,load,clear}` and `window.meno.session.{save,load,clear}`. Input is size- and shape-checked. Search, pricing and the sync loop live in `apps/web` (`features/pos/offline`, `features/offline`).
+- No SQLite or SQLCipher: local files are encrypted with the OS keystore.
 
 ## Rules
 

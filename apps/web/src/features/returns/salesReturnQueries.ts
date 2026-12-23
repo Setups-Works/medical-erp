@@ -27,6 +27,16 @@ export function useSalesReturns(filter: SalesReturnFilter, page: number, enabled
 export const useSalesReturn = (id: string | null) =>
   useQuery({ queryKey: keys.sales.returnDetail(id ?? ""), queryFn: () => api.get("/api/v1/sales-returns/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id), retry: false });
 
+/** Posts a draft under the version seen: saleable stock goes back and the credit note is raised. */
+export function usePostSalesReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, settleMode, idempotencyKey }: { id: string; version: number; settleMode: string; idempotencyKey: string }) =>
+      api.post("/api/v1/sales-returns/{id}/post", { params: { id }, ifMatch: version, idempotencyKey, body: { settleMode } }),
+    onSettled: (_data, _error, { id }) => Promise.all([["sales", "returns"], keys.sales.returnDetail(id), keys.inventory.all, keys.pos.all].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+  });
+}
+
 /** The reasons and statuses for the filters: never hard-coded in the screen. */
 export const useSalesReturnOptions = (enabled = true) =>
   useQuery({ queryKey: keys.sales.returnOptions, queryFn: () => api.get("/api/v1/sales-returns/options"), staleTime: 5 * 60_000, enabled });

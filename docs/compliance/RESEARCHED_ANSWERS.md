@@ -181,6 +181,9 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 ### R-17 Gift vouchers — confidence A
 - Circular 243/37/2024-GST (31-12-2024): vouchers are **neither goods nor services**; GST arises on the underlying supply at redemption; unredeemed value (breakage) is not taxable; fees for voucher services are taxable.
 - Source: GST Council copy of the circular.
+- **Added 23-12-2026 (CRM-09, decided by the AI):**
+  - A voucher that works only at the business that sold it, with no cash withdrawal, is a closed system instrument: RBI doesn't classify it as a payment system that needs approval (RBI Master Direction on PPIs, https://rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12156). Confidence B: read through search summaries, not the full text. So MENO's vouchers work only within the company that sold them, and a used voucher is never paid out.
+  - Expiry (confidence C, one secondary source: https://www.aaptaxlaw.com/civil-law/gift-card-and-voucher-expiry-consumer-rights.html): a very short validity or terms that weren't shown can be an unfair trade practice. So the validity is a setting (12 months to start with), the slip prints the last day and the terms, a voucher can be extended, and an expired balance becomes income only when a person closes it.
 
 ### R-18 Schedule H / H1 / X — confidence B
 - Rule 65(9)(a): Schedule H, H1 and X drugs are sold by retail **only on prescription**.
@@ -206,6 +209,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 ### R-22 Online sale of medicines — confidence B
 - The **2018 draft e-pharmacy rules were never notified**; online sale sits under the Drugs and Cosmetics Act and Rules and the Pharmacy Act, a legal grey zone with court cases. Keep OMN features (customer app, marketplaces) behind a legal sign-off and the licence + prescription checks.
 - Sources: LSHTM report (July 2026); IJME articles (2025); Business Standard.
+- Built as (23-12-2026, decided by the AI): each channel on `/orders/online` is off until the business confirms it has checked its licences and the law; a prescription is asked for on the order page (every order by default, always for scheduled medicines); nothing is sold online: an accepted order is a draft bill checked and billed at the counter.
 
 ### R-23 DPDP Act and Rules — confidence B
 - **DPDP Rules 2025 notified 13-11-2025**, phased; most obligations, including breach reporting, reported to apply from **13-05-2027** (computed date, unconfirmed).
@@ -244,7 +248,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 - Income-tax depreciation uses block rates (WDV) and Companies Act uses useful lives (Schedule II); MENO keeps rates per asset class as configuration. CA to supply the default table.
 
 ### R-30 Public reference data licences — confidence B
-- **PIN directory**: "All India Pincode Directory" on data.gov.in (India Post), published under the **Government Open Data License – India** (reuse with attribution). **IFSC**: RBI publishes NEFT / RTGS branch lists as Excel files; community mirrors (e.g. Razorpay's) track them. Store the source and download date; check RBI's terms before redistributing.
+- **PIN directory**: "All India Pincode Directory" on data.gov.in (India Post), published under the **Government Open Data License – India** (reuse with attribution). **IFSC**: RBI publishes NEFT / RTGS branch lists as Excel files; community mirrors (e.g. Razorpay's) track them. Store the source and download date; check RBI's terms before redistributing. **Online IFSC lookup** (23-12-2026, ADR-0027): codes missing from the list are asked of `https://ifsc.razorpay.com/{ifsc}`, keyless; Razorpay's repository states MIT for the code and public domain for the dataset (https://github.com/razorpay/ifsc, README "License"). Answers are not stored in `ref_ifsc`; no published SLA found.
 - A commercial medicine database (CAT-10) needs a written licence from its provider.
 - Sources: data.gov.in pincode catalogue; RBI IFSC pages and RTGS member list; Razorpay IFSC repository.
 
@@ -286,7 +290,11 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 - Built 2026-12-23 (researched, decided by the AI): SAC, rate and MENO's GST details are effective-dated data staff enter, with no default, so nothing is invoiced until they do. Place of supply: GSTIN state, else the buyer's state on the invoice (R-54). A re-check of official pages on that day could not load them; confidence is unchanged.
 
 ### R-37 Advance tax — confidence B
-- Advance-tax instalments (non-presumptive taxpayers): 15 % by 15 June, 45 % by 15 September, 75 % by 15 December, 100 % by 15 March; presumptive (44AD) taxpayers pay 100 % by 15 March. Store as reminder schedule configuration; CA to confirm under the Income Tax Act 2025 numbering.
+- **Tax years from 1-4-2026: Income-tax Act 2025.** Section 404: advance tax is payable when the tax for the year, after tax deducted or collected, is Rs 10,000 or more. Section 408(1): 15 % by 15 June, 45 % by 15 September, 75 % by 15 December, 100 % by 15 March. Section 408(2): presumptive taxpayers (section 58) pay 100 % by 15 March. Section 408(3): what is paid up to 31 March counts as advance tax of that year.
+- **Earlier years: Income-tax Act 1961**, sections 208 and 211: the same minimum, dates and shares.
+- Not taken over in MENO: the exemption for resident senior citizens without business income (section 403; a pharmacy has business income) and interest on late payment (sections 424 and 425, formerly 234B and 234C), so MENO shows no interest amount.
+- Sources (23-12-2026): [Section 408](https://www.incometaxindia.gov.in/w/section-408-6), [Section 404](https://www.incometaxindia.gov.in/w/section-404-6) and the [department's FAQ on advance tax](https://www.incometaxindia.gov.in/documents/d/guest/faq-on-advance-tax), seen only through search results because the site refused automated reading; [Taxguru](https://taxguru.in/income-tax/advance-tax-income-tax-act-2025-liability-due-dates-interest.html) (read); [Taxmann](https://www.taxmann.com/post/blog/advance-tax-income-tax-act-2025). They agree, but the primary text was not read, so the confidence stays B.
+- Built 23-12-2026 (researched, decided by the AI) as effective-dated rows in `advance_tax_rule` and `advance_tax_instalment`. MENO never works out the income tax: the owner enters their accountant's estimate.
 
 ## Proposed team decisions (Nitheesh accepts or changes; no outside source can decide these)
 
@@ -339,6 +347,7 @@ Each proposal follows common practice seen in the five products and MENO's own r
 
 ### R-49 Distributor marketplace — proposed
 - Post-pilot (P7), only after MKT-03 ERP-to-ERP ordering works with real distributors; needs commercial agreements, not just software.
+- Built 2026-12-23 (decided by the AI; a product decision, no tax or drug-law rule is involved and no outside source was needed): distributors on MENO are live; the others are compared by the price list they send or the agreed rate contract, which needs no partner agreement. The best offer is the lowest cost per pack received, free packs included, after offers known to be short of stock. A price list counts for `meno.purchase.offers.valid-days` (7) unless it states a date. ⚠ stays: a live connector to a distributor's own system needs that distributor's agreement and API.
 
 ### R-50 GST rate change roll-over — proposed (CA to confirm)
 - Tax follows the **time of supply**: invoices dated on or after the effective date use the new rate, whatever the purchase rate was. Drafts and open orders are re-priced on that date; stock bought at the old rate keeps its cost; MRP re-stickering prompts are shown where the label MRP changes. This matches how the September 2025 change was applied.
@@ -876,3 +885,44 @@ Services at the counter (POS-26) follow R-34: MENO seeds no service and no rate;
 ## Payment link connection and controlled stock (ADM-01, CMP-10), 2026-12-23
 - Razorpay APIs use HTTP Basic auth with key id and secret: https://razorpay.com/docs/api/authentication.md . Testing with `GET /v1/payment_links` is an inference, not yet tried against a real account. Confidence B.
 - Which schedules are "controlled" is not confirmed: default H1 and X, configuration `meno.compliance.controlled.schedules`. Confidence C.
+
+## Offers and coupons (CRM-05, PRC-15), 2026-12-23 (search summaries; primary texts not opened)
+- GST: a discount shown on the invoice reduces the taxable value (CGST Act s.15(3)(a), see R-05). "Buy one, get one free" is two supplies for one price, not a free supply, and input credit stays available (CBIC Circular 92/11/2019-GST, 7 March 2019). So MENO bills every pack and takes the free one off as a discount. Confidence B. Sources: https://gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-92.pdf - https://www.pwc.in/assets/pdfs/services/tax/indirect_news_alert/2019/pwc_news_flash_8_march_2019_cbic_clarifies_treatment_of_sales_promotion_schemes.pdf
+- Advertising discounts on medicines: some state pharmacy councils and FDAs act against shops with discount boards, citing the Pharmacy Practice Regulations 2015. Whether giving a discount is itself barred is not confirmed. Confidence C: prescription medicines get no offer unless the tenant setting `pricing.offers_on_prescription_items` is turned on (default off), and the page carries a caution. Sources: https://goaspc.org/wp-content/uploads/2025/02/Public-Notice-GSPC-10Feb2025.pdf - https://telanganatoday.com/medical-shops-in-hyderabad-flout-drug-discount-rules - https://thehealthmaster.com/2024/03/05/no-more-discount-banners-for-pharmacies-in-maharashtra/
+
+## Feedback link with a bill (ENG-02)
+
+- Answer: a WhatsApp message needs the customer's opt-in and an approved template (WhatsApp Business Messaging Policy); the DPDP Act 2023 asks that personal data be used only for the purpose consented to and kept no longer than needed. Decided: the link goes only with a bill message, to a customer with WhatsApp consent, is off until the business switches it on with its own approved template (a request for feedback may be classed as marketing by Meta: the business chooses the category when it gets the template approved), the page shows only shop name, bill number and date, asks the customer to leave out health details, and only the hash of the token is kept.
+- Source: WhatsApp Business Messaging Policy (business.whatsapp.com/policy); DPDP Act 2023 ss.5-8; general reading. Date 2026-12-23. Confidence C (design choice; ships off).
+
+## Dose reminders to patients (NTF-06)
+
+- Answer: what a person takes and when is health information; the DPDP Act 2023 s.6 asks for consent that is free, specific, informed and unambiguous, for a stated purpose, withdrawable as easily as given (s.6(4)) and followed by erasure when the purpose ends (s.8(7)); s.9 asks for verifiable consent of a parent for a person under 18; DPDP Rules 2025 phase these duties in. WhatsApp's Business policy also needs opt-in and an approved template. Decided: a separate, recorded consent per reminder naming who gave it (patient or guardian), withdrawal stops messages at once and erases the medicine name, the name is sealed and left out of messages unless the business switches that on, a time more than 30 minutes past is not sent, and the whole feature ships off.
+- Source: Digital Personal Data Protection Act 2023 ss.6, 8, 9 (meity.gov.in); DPDP Rules 2025; WhatsApp Business Messaging Policy; general reading, not re-read line by line. Date 2026-12-23. Confidence C (ships off behind a business setting).
+
+## Customer and product flags (ANX-04, ANX-10)
+
+- Answer: there is no statutory or agreed rule for "may be leaving", "buying less" or "due for a refill". Decided by the AI: compare each customer with their own habit (the middle gap between bill days, at least three days billed); away longer than 200% of it is a risk; 20% down on the 90 days before is declining. All are settings. A refill date is only an expectation, so the page says to ask first and sends nothing.
+- Medicines a person buys are health information: shown only with the permissions of the customer history page, with no download.
+- Source: design choice, no source. Date 2026-12-23. Confidence C (information only; nothing is blocked, billed or sent because of it).
+
+## Tamil and Hindi screens (PLT-18)
+
+- Answer: no rule found that a pharmacy's software must be in a state language; English is used by default. Decided by the AI: legal papers stay in English, screens follow the person's choice. The translations were written by an AI and need a native speaker's reading, above all the billing words.
+- Source: design choice, no source opened. Date 2026-12-23. Confidence C (off until a person or the business chooses the language).
+
+## AI assistant: provider, notice and what is sent (R-52, AIA-03, AIA-08, AIA-10)
+
+- Answer: Groq's chat completions API is OpenAI-compatible with tool calling (`https://api.groq.com/openai/v1/chat/completions`); its terms on retention, training use and region change and must be read by the operator before a key is set. DPDP Act 2023: consent after a notice (ss.5-6), purpose limitation, erasure when no longer needed (s.8(7)), reasonable safeguards (s.8(5)); processing by a provider outside India is allowed unless the government restricts that country (s.16). Decided: off by default; the owner accepts a versioned notice (a new version switches it off until accepted again); personal identifiers and patient and doctor names removed before anything is stored or sent; 90-day retention of redacted text; default 50 questions a person a day and 10 a minute per business; plan features `assistant-plus` / `assistant-pro` raise the daily number. The provider, model and key are the operator's configuration: none is chosen in code.
+- Source: console.groq.com/docs (API compatibility, tool use); DPDP Act 2023 (meity.gov.in); general reading, the provider's current terms were not re-read for this change. Date 2026-12-24. Confidence C (ships off).
+
+## AI assistant: embedding provider and store documents (R-52, AIA-12)
+
+- Question: which embedding provider may receive a business's document text, and on what terms? Answer: the OpenAI-compatible `/v1/embeddings` shape is supported; no provider is chosen in code. As one reference, OpenAI's "Your data" guide says API data is not used for training unless the customer opts in and abuse-monitoring logs are kept up to 30 days (zero retention needs approval); the operator must read the chosen provider's current terms. Decided: document search is off until the owner turns it on; text is redacted before storing or sending; the file is not kept; removal deletes the text; without a provider the search is by words.
+- Source: https://developers.openai.com/api/docs/guides/your-data (read through a web search summary, not the page itself). Date 2026-12-23. Confidence B for the quoted terms; the choice of provider is unconfirmed, so it ships off.
+
+### R-77 GSP / IRP and e-way bill response fields — confidence B (searched 23-12-2026)
+- e-Invoice (IRN) response: `Irn` (64 characters), `AckNo`, `AckDt` (`yyyy-MM-dd HH:mm:ss`), `SignedQRCode`. Sources (provider documentation of the government-compatible API; NIC's own sandbox page was not read): https://docs.cleartax.in/cleartax-docs/e-invoicing-api/e-invoicing-api-reference/govt-compatible-apis/generate-irn · https://docs.logitax.in/Docs/Generate_IRN
+- e-Way bill response: `ewayBillNo`, `ewayBillDate`, `validUpto` (`dd/MM/yyyy hh:mm:ss a`); the invoice-portal form is `EwbNo`, `EwbDt`, `EwbValidTill`. Sources: https://docs.mastersindia.co/eway/generate-e-way-bill · https://docs.atlas.vayana.com/reference/generateewaybill
+- Built as: the `GSP` e-invoice provider and the e-way address of the business's own connection (`/admin/integrations`). Nothing is sent until the business enters its account and chooses the provider. A provider that wraps the answer differently from `data` / `result`, or signs in by a token exchange instead of a fixed header key, needs its own adapter. Not tried against a real GSP.
+- ABDM (R-32): MENO accepts FHIR R4 bundles from the business's ABDM integrator; it does not call ABDM and is not certified.

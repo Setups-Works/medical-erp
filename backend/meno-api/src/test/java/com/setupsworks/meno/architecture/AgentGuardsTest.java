@@ -44,6 +44,7 @@ class AgentGuardsTest {
     /** Services that write but have nothing a tenant would audit, with why. */
     private static final Map<String, String> NOT_AUDITED = Map.ofEntries(
             Map.entry("audit.service.AuditRecorderService", "it is the audit trail"),
+            Map.entry("sales.service.OfflineCatalogueService", "a read for the desktop counter; its only write is the computer's own last-synced time (sync::api)"),
             Map.entry("sales.service.RetailerOrderingService", "every write goes through SalesOrderService, which records it"),
             Map.entry("subscription.service.LicenseConsoleService", "MENO staff realm: every change goes to license_event (insert-only, with staff and reason) and platform_change"),
             Map.entry("subscription.service.LicenseInvoiceService", "MENO staff realm: invoices are insert-only with created_by, and every write goes to platform_change"),
@@ -71,7 +72,10 @@ class AgentGuardsTest {
             Map.entry("platform.service.CustomerStatusService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PlatformChangeLogService", "writes platform_change itself: the staff realm audit"),
             Map.entry("identity.service.UserShortcutService", "a person's own key preferences, not business data"),
+            Map.entry("tenancy.service.MyLanguageService", "a person's own screen language, not business data"),
             Map.entry("inventory.service.SaleStockService", "ledger writes inside a sale, which is audited as the invoice"),
+            Map.entry("inventory.service.StockReturnService", "ledger writes inside a return posting, which is audited as the return"),
+            Map.entry("pricing.service.OfferEngine", "writes offer_use inside a counter sale; the invoice audit entry lists each offer and what it took off"),
             Map.entry("inventory.service.StockReceiptService", "ledger writes inside a purchase, which is audited as the document"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.OnboardingPipelineService", "MENO staff changes go to platform_change, not a tenant audit"),
@@ -90,6 +94,8 @@ class AgentGuardsTest {
 
     /** Controller base paths without a tenant (public or MENO staff), with why. */
     private static final Map<String, String> NO_TENANT = Map.ofEntries(
+            Map.entry("/api/v1/auth/sso", "single sign-on round trip: nobody is signed in until the identity provider's answer passes (SingleSignOnIntegrationTest)"),
+            Map.entry("/scim/v2", "a directory's own token, not a user's; its business comes from the token (SingleSignOnIntegrationTest)"),
             Map.entry("/api/v1/auth", "public sign-in / refresh / verification: before a tenant is known"),
             Map.entry("/api/v1/auth/password", "public password reset by link"),
             Map.entry("/api/v1/auth/signup", "public sign-up creates the tenant"),
@@ -108,7 +114,10 @@ class AgentGuardsTest {
             Map.entry("/api/v1/public/security-disclosure", "public disclosure policy and hall of fame (configuration and published credits; no tenant data)"),
             Map.entry("/.well-known/security.txt", "public security.txt (RFC 9116; configuration only)"),
             Map.entry("/api/v1/public/accessibility", "public accessibility statement (configuration text; no tenant data)"),
-            Map.entry("/api/v1/public/invoice-verification/{token}", "public invoice QR page (the random token picks the invoice; shows no customer data)"));
+            Map.entry("/api/v1/public/invoice-verification/{token}", "public invoice QR page (the random token picks the invoice; shows no customer data)"),
+            Map.entry("/api/v1/public/stores/{slug}", "public page of a branch, shown only when the business published it (StorePageIntegrationTest)"),
+            Map.entry("/api/v1/public/delivery", "public order tracking and rider pages (the random token picks the order or rider; DeliveryTrackingIntegrationTest)"),
+            Map.entry("/api/v1/public/feedback/{token}", "public feedback form behind the link on a bill (the random token picks the bill; shows the shop name, bill number and date only)"));
 
     @Test
     void servicesThatWriteRecordAnAuditEntry() {

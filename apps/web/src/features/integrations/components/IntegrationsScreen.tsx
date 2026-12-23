@@ -7,6 +7,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
+import { GspCard } from "./GspCard";
 import { PaymentLinksCard } from "./PaymentLinksCard";
 
 type State = { label: string; on?: boolean; lastError?: string; lastOkAt?: string };
@@ -46,13 +47,15 @@ export function IntegrationsScreen() {
         {has("accounting.integration.manage") && <Service name="Zoho Books" error={zoho.error} state={zoho.data && { label: !zoho.data.connected ? "Not set up" : zoho.data.enabled ? "On" : "Off", on: zoho.data.enabled, lastError: zoho.data.lastError, lastOkAt: zoho.data.lastOkAt }} href="/admin/integrations/accounting/" />}
         <Service name="GST e-invoice provider" error={einvoice.error} state={{ label: !provider?.enabled ? "Not set up" : provider.provider === "TEST" ? "Test only" : (provider.provider ?? "Not set up"), on: false }} href="/gst/e-invoices/" />
         {has("payment.gateway.manage") && <PaymentLinksCard />}
-        <p className="text-[12.5px] text-ink-3 sm:col-span-2">Only the test e-invoice provider exists: nothing is registered with the government. Upload real invoices on the GST portal.</p>
+        {has("hospital.ip.view") && <Service name="Hospital system (HMIS)" href="/admin/integrations/hospital/" note="Admissions, ward indents and IP bills. The hospital system connects with an API key." />}
+        {has("hospital.rx.view") && <Service name="Clinic software and ABDM" href="/admin/integrations/prescriptions/" note="Prescriptions sent to you. MENO is not an ABDM-certified system: an ABDM integrator sends them on with an API key." />}
+        {has("sales.gsp.manage") && <GspCard />}
       </div>
     </div>
   );
 }
 
-function Service({ name, state, error, href, action }: { name: string; state?: State; error?: unknown; href?: string; action?: React.ReactNode }) {
+function Service({ name, state, error, href, action, note }: { name: string; state?: State; error?: unknown; href?: string; action?: React.ReactNode; note?: string }) {
   return (
     <Card className="flex flex-col gap-2 p-4" data-testid={`integration-${name}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -60,13 +63,14 @@ function Service({ name, state, error, href, action }: { name: string; state?: S
         {state && <Badge tint={state.on ? "green" : undefined}>{state.on === undefined ? "Unavailable" : state.label}</Badge>}
       </div>
       {state && state.on === undefined && <p className="text-[12.5px] text-ink-3">{state.label}</p>}
+      {note && <p className="text-[12.5px] text-ink-3">{note}</p>}
       {Boolean(error) && <Callout tone="critical">{problemMessage(error, "Couldn't load the status.")}</Callout>}
       {state?.lastError && <p className="text-[12.5px] text-ink-2">Last error: {state.lastError}</p>}
       {state?.lastOkAt && <p className="text-[12.5px] text-ink-3">Last worked {formatDate(state.lastOkAt)}</p>}
       <div className="flex flex-wrap items-center gap-3">
         {href && (
           <Link href={href} className="text-[13px] font-medium text-ink underline">
-            Settings
+            {note ? "Open" : "Settings"}
           </Link>
         )}
         {action}

@@ -1,4 +1,4 @@
-export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
+export { ApiError, createApiClient, isApiError, isNoAnswerStatus, type ApiClient, type ApiClientConfig, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
 export type { BranchDetails, Branches, BranchView, SignupOptions } from "./overrides";
 import type { components as Built } from "./generated/meno-api";
 
@@ -72,6 +72,8 @@ export type CompanyProfileView = S["CompanyProfileView"];
 export type CompanyProfileOptions = S["CompanyProfileOptions"];
 export type CompanyProfileRequest = S["CompanyProfileRequest"];
 export type BranchSettingsView = S["BranchSettingsView"];
+export type StorePageRequest = S["StorePageRequest"];
+export type StorePageSettings = S["StorePageSettings"];
 export type BranchSettingsPage = S["BranchPage"];
 export type BranchSettingsOptions = S["BranchOptions"];
 export type BranchSettingsRequest = S["BranchSettingsRequest"];
@@ -348,6 +350,14 @@ export type StockMovementPage = S["StockMovementPage"];
 export type FreeQtyScheme = S["FreeQtyScheme"];
 export type FreeQtySchemePage = S["FreeQtySchemePage"];
 // Trade schemes (PRC-05, PRC-10, WHS-08)
+export type Offer = S["Offer"];
+export type OfferPage = S["OfferPage"];
+export type OfferOptions = S["OfferOptions"];
+export type OfferUsage = S["OfferUsage"];
+export type OfferRequest = S["OfferRequest"];
+export type GiftVoucher = S["GiftVoucher"];
+export type GiftVoucherOptions = S["GiftVoucherOptions"];
+export type GiftVoucherSaleRequest = S["GiftVoucherSaleRequest"];
 export type TradeScheme = S["TradeScheme"];
 export type TradeSchemePage = S["TradeSchemePage"];
 export type TradeSchemeEvaluation = S["SchemeEvaluation"];
@@ -455,6 +465,12 @@ export type CustomerSalesRow = S["CustomerSalesRow"];
 export type SalesPerformance = S["SalesPerformance"];
 export type SalesPerformanceRow = S["SalesPerformanceRow"];
 export type FinalAccounts = S["FinalAccounts"];
+export type AdvanceTaxEstimate = S["AdvanceTaxEstimate"];
+export type AdvanceTaxEstimateRequest = S["AdvanceTaxEstimateRequest"];
+export type AdvanceTaxInstalment = S["AdvanceTaxInstalment"];
+export type AdvanceTaxPayment = S["AdvanceTaxPayment"];
+export type AdvanceTaxPaymentRequest = S["AdvanceTaxPaymentRequest"];
+export type IncomeTaxOverview = S["IncomeTaxOverview"];
 export type FinalAccountsLine = S["FinalAccountsLine"];
 export type FinalAccountsSide = S["FinalAccountsSide"];
 export type SmsIntegration = S["SmsIntegration"];
@@ -872,6 +888,8 @@ export type PosItem = S["PosItem"];
 export type PosLastBill = S["PosLastBill"];
 export type PosLastRate = S["PosLastRate"];
 export type PosQuote = S["PosQuote"];
+export type OfflineCatalogue = S["OfflineCatalogue"];
+export type OfflineItem = S["OfflineItem"];
 export type PosTotals = S["PosTotals"];
 export type PosBill = S["PosBill"];
 export type PosBillRequest = S["PosBillRequest"];
@@ -1013,6 +1031,15 @@ export type SupportTicket = S["SupportTicket"];
 export type SupportThread = S["SupportThread"];
 export type DeliveryOrder = S["DeliveryOrder"];
 export type DeliveryRider = S["DeliveryRider"];
+export type Fleet = S["Fleet"];
+export type DeliveryLink = S["DeliveryLink"];
+export type DeliveryTracking = S["DeliveryTracking"];
+export type RiderSharing = S["RiderSharing"];
+export type FleetRider = S["FleetRider"];
+export type FleetVehicle = S["FleetVehicle"];
+export type FleetShift = S["FleetShift"];
+export type FleetZone = S["FleetZone"];
+export type RiderPerformance = S["RiderPerformance"];
 export type BackupStatus = S["BackupStatus"];
 export type Branding = S["Branding"];
 export type SandboxStatus = S["SandboxStatus"];
@@ -1043,6 +1070,28 @@ export type TradeQuoteLine = S["TradeQuoteLine"];
 export type TradeOrderDetail = S["TradeOrderDetail"];
 export type TradeOrderSummary = S["TradeOrderSummary"];
 export type TradeOrderRequest = S["TradeOrderRequest"];
+export type FieldMe = S["FieldMe"];
+export type FieldDay = S["FieldDay"];
+export type FieldItem = S["FieldItem"];
+export type FieldItemName = S["FieldItemName"];
+export type FieldCustomerSheet = S["FieldCustomerSheet"];
+export type FieldVisit = S["FieldVisit"];
+export type FieldVisitRequest = S["FieldVisitRequest"];
+export type PortalAccess = S["PortalAccess"];
+export type PortalLink = S["PortalLink"];
+export type PortalLinkView = S["PortalLinkView"];
+export type PortalMe = S["PortalMe"];
+export type PortalItem = S["PortalItem"];
+export type PortalOrder = S["PortalOrder"];
+export type PortalOrderRequest = S["PortalOrderRequest"];
+export type MarketplaceItem = S["MarketplaceItem"];
+export type MarketplaceOffer = S["MarketplaceOffer"];
+export type MarketplaceOrder = S["MarketplaceOrder"];
+export type MarketplaceAskLine = S["MarketplaceAskLine"];
+export type MarketplaceOrderRequest = S["MarketplaceOrderRequest"];
+export type SupplierOfferList = S["SupplierOfferList"];
+export type SupplierOfferLine = S["SupplierOfferLine"];
+export type SupplierOfferListRequest = S["SupplierOfferListRequest"];
 export type GstCompany = S["GstCompany"];
 export type GstSummary = S["GstSummary"];
 export type Gstr2bLine = S["Gstr2bLine"];
@@ -1085,3 +1134,74 @@ export type SchemeClaim = S["SchemeClaim"];
 export type SchemeClaimPage = S["SchemeClaimPage"];
 export type SchemeClaimRequest = S["SchemeClaimRequest"];
 export type SchemeSettleRequest = S["SchemeSettleRequest"];
+
+// Customer feedback (ENG-02)
+export type FeedbackPage = S["FeedbackPage"];
+export type FeedbackRow = S["FeedbackRow"];
+export type FeedbackSettings = S["FeedbackSettings"];
+export type PublicFeedbackForm = S["PublicFeedbackForm"];
+
+// Dose reminders (NTF-06)
+export type DosePlan = S["DosePlan"];
+export type DosePlanPage = S["DosePlanPage"];
+export type DoseSettings = S["DoseSettings"];
+
+// Customer support tickets (CRM-07)
+export type CustomerTicket = S["Ticket"];
+export type CustomerTicketDetail = S["TicketDetail"];
+export type CustomerTicketOptions = S["TicketOptions"];
+export type CustomerTicketPage = S["TicketPage"];
+
+// My language (PLT-18)
+export type MyLanguage = S["MyLanguage"];
+
+// Customer and product intelligence (ANX-04, ANX-10)
+export type IntelligenceBill = S["IntelligenceBill"];
+export type IntelligenceBranch = S["IntelligenceBranch"];
+export type IntelligenceCustomer = S["IntelligenceCustomer"];
+export type IntelligenceMedicine = S["IntelligenceMedicine"];
+export type IntelligenceRefill = S["IntelligenceRefill"];
+export type IntelligenceRulesUsed = S["IntelligenceRulesUsed"];
+// AI assistant (AIA)
+export type AssistantHome = S["AssistantHome"];
+export type AssistantAnswer = S["AssistantAnswer"];
+export type AssistantMessage = S["AssistantMessage"];
+export type AssistantCard = S["AssistantCard"];
+export type AssistantConversationDetail = S["AssistantConversationDetail"];
+export type AssistantSettings = S["AssistantSettings"];
+export type AssistantDocuments = S["AssistantDocuments"];
+export type AssistantDocument = S["AssistantDocument"];
+export type AssistantDocumentHit = S["AssistantDocumentHit"];
+
+// Staff training (ADM-13)
+export type MyTraining = S["MyTraining"];
+export type TrainingLesson = S["TrainingLesson"];
+export type TrainingQuestion = S["TrainingQuestion"];
+export type TrainingResult = S["TrainingResult"];
+export type TrainingCertificate = S["TrainingCertificate"];
+export type TrainingStaffRow = S["TrainingStaffRow"];
+export type SsoSettings = S["SsoSettings"];
+export type SsoNewScimToken = S["SsoNewScimToken"];
+
+// API keys (ADM-12)
+export type ApiKey = S["ApiKey"];
+export type ApiKeyList = S["ApiKeyList"];
+export type ApiKeyScope = S["ApiKeyScope"];
+export type ApiKeySecret = S["ApiKeySecret"];
+export type Webhook = S["Webhook"];
+export type WebhookList = S["WebhookList"];
+export type WebhookSecret = S["WebhookSecret"];
+export type WebhookMessage = S["WebhookMessage"];
+export type HospitalAdmission = S["HospitalAdmission"];
+export type HospitalAdmissionDetail = S["HospitalAdmissionDetail"];
+export type HospitalClaim = S["HospitalClaim"];
+export type HospitalPayer = S["HospitalPayer"];
+export type HospitalPayers = S["HospitalPayers"];
+export type Eprescription = S["Eprescription"];
+export type GspConnection = S["GspConnection"];
+export type OnlineOrderPage = S["OnlineOrderPage"];
+export type OnlineOrderDetail = S["OnlineOrderDetail"];
+export type OnlineChannels = S["OnlineChannels"];
+export type OnlineChannel = S["OnlineChannel"];
+export type ShopProduct = S["ShopProduct"];
+export type ShopTracked = S["ShopTracked"];

@@ -371,7 +371,7 @@ class SalesOrderIntegrationTest {
         call(get(BASE + "?source=VISIT"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(visit));
         call(get(BASE + "?source=WHATSAPP&incoming=true"), owner).andExpect(jsonPath("$.totalItems").value(1));
         call(get(BASE + "?source=NOPE"), owner).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_ORDER_SOURCE_INVALID"));
-        call(get(BASE + "/sources"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5)).andExpect(jsonPath("$[?(@.code=='MENO')].incoming").value(true)).andExpect(jsonPath("$[?(@.code=='PHONE')].incoming").value(true))
+        call(get(BASE + "/sources"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(6)).andExpect(jsonPath("$[?(@.code=='MENO')].incoming").value(true)).andExpect(jsonPath("$[?(@.code=='PORTAL')].incoming").value(true)).andExpect(jsonPath("$[?(@.code=='PHONE')].incoming").value(true))
                 .andExpect(jsonPath("$[?(@.code=='VISIT')].incoming").value(false));
         assertThat(phone).isNotBlank();
 

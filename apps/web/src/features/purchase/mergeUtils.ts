@@ -34,3 +34,9 @@ export function pendingByMedicine(lines: readonly PendingOrderLine[]): { itemId:
   }
   return [...totals].map(([itemId, v]) => ({ itemId, itemName: v.itemName, qty: fixed(v.total, 3).replace(/\.?0+$/, "") }));
 }
+
+/** Whether an order's expected date (yyyy-MM-dd) is before today on this device's calendar. */
+export function isLate(expectedDate: string, now = new Date()): boolean {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return expectedDate < today;
+}

@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { isApiError } from "@meno/api-client";
 import type { Substitute } from "@meno/api-client";
 import { Badge, Button, Callout, Card, EmptyState, Icon, PageHeader, Skeleton } from "@meno/ui";
+import { StockItemSheet } from "@/features/inventory/components/StockItemSheet";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useItemSubstitutes } from "../queries";
 import { itemHref, scheduleBadge } from "../utils";
 
@@ -15,13 +17,15 @@ const LIST = "/masters/items/";
  * Substitute medicines (/masters/items/[id]/substitutes, CAT-09), served at /masters/items/substitutes?id= because the
  * static export can't pre-render ids (ADR-0003). Lists the business's other active medicines with the same salts and
  * strengths in the same dosage form (the API decides; the match rule is the builder's, Prakalya to confirm). A medicine
- * with no composition or dosage form says what to fill in instead of an empty list. Stock per substitute and showing
- * them at the counter when a medicine is out of stock wait for inventory and billing. Needs catalog.item.view. Esc goes back.
+ * with no composition or dosage form says what to fill in instead of an empty list. With inventory.stock.view each row opens
+ * that medicine's batches and movements; counter billing offers substitutes itself (POS-16). Needs catalog.item.view. Esc goes back.
  */
 export function SubstitutesScreen() {
   const id = useSearchParams().get("id") ?? "";
   const router = useRouter();
   const subs = useItemSubstitutes(id);
+  const canStock = usePermissions().has("inventory.stock.view");
+  const [stockOf, setStockOf] = useState<{ itemId?: string; itemName?: string } | null>(null);
   const back = id ? itemHref(id) : LIST;
 
   useEffect(() => {
@@ -124,7 +128,7 @@ export function SubstitutesScreen() {
           </h2>
           <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="substitute-list">
             {items.map((s) => (
-              <SubstituteRow key={s.id ?? s.name} s={s} />
+              <SubstituteRow key={s.id ?? s.name} s={s} onStock={canStock ? () => setStockOf({ itemId: s.id, itemName: s.name }) : undefined} />
             ))}
           </ul>
           {truncated && (
@@ -134,21 +138,12 @@ export function SubstitutesScreen() {
           )}
         </section>
       )}
-
-      <Card className="flex flex-col gap-2" data-testid="substitutes-not-built">
-        <div className="flex items-center gap-2">
-          <h2 className="text-[13.5px] font-medium text-ink">At the counter</h2>
-          <Badge tint="slate">Not built yet</Badge>
-        </div>
-        <p className="text-[13px] text-ink-3">
-          Stock of each substitute, and offering them at billing when this medicine is out of stock, need the inventory ledger and counter billing.
-        </p>
-      </Card>
+      <StockItemSheet item={stockOf} onClose={() => setStockOf(null)} />
     </div>
   );
 }
 
-function SubstituteRow({ s }: { s: Substitute }) {
+function SubstituteRow({ s, onStock }: { s: Substitute; onStock?: () => void }) {
   const schedule = scheduleBadge(s);
   const detail = [s.brand, s.manufacturerName, s.packLabel].filter(Boolean).join(" · ");
   return (
@@ -160,6 +155,11 @@ function SubstituteRow({ s }: { s: Substitute }) {
         {s.code ? <span className="font-mono text-[12.5px] text-ink-4">{s.code}</span> : null}
         <Badge tint={schedule.tint}>{schedule.label}</Badge>
         {s.discontinued ? <Badge tint="amber">Discontinued</Badge> : null}
+        {onStock && (
+          <Button variant="outline" size="sm" className="ml-auto" onClick={onStock} data-testid="substitute-stock">
+            Stock<span className="sr-only"> of {s.name}</span>
+          </Button>
+        )}
       </div>
       {detail ? <p className="text-[12.5px] text-ink-3">{detail}</p> : null}
       {s.scheduleDiffers ? (

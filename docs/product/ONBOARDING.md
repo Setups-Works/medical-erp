@@ -20,7 +20,7 @@ Sources: Marg care article on company creation (care.margcompusoft.com), third-p
 2. **Required vs optional.** Required: account, company & GST, licences (pharmacy editions), first branch, financial year, billing preferences. Optional: team, data import, devices, practice. Optional steps can be skipped and done later from Settings.
 3. **Nothing hard-coded.** Every list (business types, states, registration types, document series formats, roles) comes from the API; defaults come from configuration seeds (rule 13).
 4. **One tenant, created once.** Sign-up creates the tenant + owner in one transaction; re-submitting returns the same tenant (idempotency key from the device).
-5. **Practice never mixes with real data.** Practice bills live in a separate practice company that go-live deletes (AUT-12, AUT-13).
+5. **Practice never mixes with real data.** Practice bills live in a separate practice company that go-live closes (AUT-12, AUT-13).
 6. **Everything audited**, including support access during assisted onboarding (AUT-14).
 7. Works at 375 px (owners often sign up on a phone) and fully by keyboard.
 
@@ -134,7 +134,7 @@ A **practice company** with sample medicines, a supplier and a customer. Guided 
 
 ### Step 14 — Go-live (`/onboarding/go-live`, AUT-13)
 
-Readiness checks (each a link back to its step): company & GST complete · licences valid · first branch · FY and books · opening balances balanced · billing preferences · at least one printer tested (if desktop) · stock imported or "start fresh" chosen · plan / license active · email verified. Then: pick the go-live date (books start date ≤ go-live ≤ today + 7), confirm → practice company deleted, opening balances locked (edit later needs permission + audit), document series start at 1, owner daily digest switched on (NTF-07), welcome message with the first-week checklist.
+Readiness checks (each a link back to its step): company & GST complete · licences valid · first branch · FY and books · opening balances balanced · billing preferences · at least one printer tested (if desktop) · stock imported or "start fresh" chosen · plan / license active · email verified. Then: pick the go-live date (books start date ≤ go-live ≤ today + 7), confirm → practice company closed (kept, never erased: posted documents are immutable), opening balances locked (edit later needs permission + audit), document series start at 1, owner daily digest switched on (NTF-07), welcome message with the first-week checklist.
 
 ### Help at any step (`/onboarding/help`, AUT-14)
 

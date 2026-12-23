@@ -13,18 +13,23 @@ Rules:
 | Group | Menu item | Route | Edition | Feature IDs | Section | Shortcut | Permission |
 |---|---|---|---|---|---|---|---|
 | Dashboard | Home dashboard | /dashboard | B | RPT-01, DSH-01, DSH-08 |  | `G H` | `all` |
+| Dashboard | Ask the assistant | /assistant | B | AIA-01 |  |  | `assistant.chat.use` |
 | Dashboard | Retail dashboard | /dashboard/retail | R | DSH-02 |  |  | `sales.dashboard.view` |
 | Dashboard | Wholesale dashboard | /dashboard/wholesale | W | DSH-03 |  |  | `sales.wholesale.view` |
 | Dashboard | Inventory dashboard | /dashboard/inventory | B | DSH-04 |  |  | `inventory.dashboard.view` |
 | Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  | `finance.reports.view` |
+| Dashboard | Income-tax overview | /dashboard/income-tax | B | ACX-10 |  |  | `accounting.incometax.view` |
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10, RPT-10 |  |  | `reporting.branch.view` |
+| Dashboard | Owner Overview | /dashboard/owner | B | MOB-01 |  |  | `approval.request.decide` |
 | Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` | `compliance.prescription.link` |
 | Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
 | Sales | Dosage Labels | /sales/labels | B | INV-21 |  |  | `sales.invoice.print` |
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` | `sales.order.view` |
+| Sales | Online Orders | /orders/online | R | OMN-02, OMN-03, OMN-04, INT-06 |  |  | `online.order.view` |
 | Sales | Cash Register | /sales/cash-register | R | POS-14 |  |  | `sales.shift.view` |
 | Sales | Home Delivery | /delivery | R | DLV-01, POS-18 |  |  | `sales.delivery.view` |
+| Sales | Fleet and riders | /delivery/fleet | B | DLV-03 |  |  | `sales.fleet.view` |
 | Sales | Counter Closing | /sales/counter-closing | R | POS-14 |  |  | `sales.shift.view` |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  | `sales.quotation.view` |
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  | `sales.challan.view` |
@@ -42,6 +47,7 @@ Rules:
 | Purchase | Purchase Inbox | /purchase/inbox | B | PUR-21 |  |  | `purchase.inbox.manage` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
 | Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
+| Purchase | Distributor Marketplace | /purchase/marketplace | B | PUR-18 |  |  | `purchase.order.manage` |
 | Purchase | Price Analysis | /purchase/price-analysis | B | PUR-09, PUR-15 |  |  | `purchase.supplierprice.view` |
 | Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` | `inventory.stock.view` |
 | Inventory | Stock Movements | /inventory/movements | B | INV-02, RPT-04 |  |  | `inventory.stock.view` |
@@ -96,6 +102,8 @@ Rules:
 | Wholesale | Customer Claims | /wholesale/claims | W | WHS-13 |  |  | `returns.customerclaim.view` |
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  | `sales.challan.view` |
 | Wholesale | Dispatch | /wholesale/dispatch | W | WHS-05, WHS-20 |  |  | `sales.challan.view` |
+| Wholesale | Salesman Orders | /wholesale/salesman-orders | W | MOB-02 |  |  | `fieldsales.visit.manage` |
+| Wholesale | Collect Payments | /wholesale/collect | W | MOB-03 |  |  | `payment.collection.record` |
 | Wholesale | Sales Targets | /wholesale/targets | W | WHS-22 |  |  | `sales.target.view` |
 | Wholesale | Sub-stockists | /wholesale/sub-stockists | W | WHS-18 |  |  | `sales.substockist.view` |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` | `accounting.books.view` |
@@ -129,6 +137,10 @@ Rules:
 | CRM & Engagement | Greetings | /crm/greetings | B | CRM-12 |  |  | `crm.greeting.manage` |
 | CRM & Engagement | Memberships | /crm/memberships | R | CRM-08 |  |  | `crm.membership.view` |
 | CRM & Engagement | Segments | /crm/segments | B | CRM-10 |  |  | `crm.segment.view` |
+| CRM & Engagement | Offers & Coupons | /crm/offers | R | CRM-05, PRC-15 |  |  | `pricing.offer.view` |
+| CRM & Engagement | Gift Vouchers | /crm/vouchers | R | CRM-09 |  |  | `sales.voucher.view` |
+| CRM & Engagement | Feedback | /crm/feedback | B | ENG-02 |  |  | `crm.feedback.view` |
+| CRM & Engagement | Support Tickets | /crm/tickets | B | CRM-07 |  |  | `crm.ticket.view` |
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  | `crm.complaint.view` |
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  | `all` |
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |
@@ -140,6 +152,7 @@ Rules:
 | Reports | Cash Flow | /reports/cash-flow | B | ACX-12 |  |  | `reporting.cashflow.view` |
 | Reports | Commission & TDS | /reports/commissions | B | RPT-21 |  |  | `reporting.commission.view` |
 | Reports | Customer Retention | /reports/retention | B | ANX-09 |  |  | `reporting.retention.view` |
+| Reports | Customer & Product Intelligence | /reports/intelligence | B | ANX-04, ANX-10 |  |  | `reporting.intelligence.view` |
 | Reports | Fraud Alerts | /reports/fraud-alerts | B | SEC-05 |  |  | `reporting.fraud.view` |
 | Reports | Salesman Report | /reports/salesmen | W | WHS-09 |  |  | `reporting.salesman.view` |
 | Reports | Outstanding Report | /reports/outstanding | B | RPT-07, RPT-17 |  |  | `party.outstanding.view` |
@@ -186,6 +199,11 @@ Rules:
 | Administration | Custom Fields | /admin/custom-fields | B | PLT-30 |  |  | `customfield.field.view` |
 | Administration | Head-office Control | /admin/central-control | B | PLT-29 |  |  | `central.control.view` |
 | Administration | Data & Residency | /admin/data | B | PLT-37 |  |  | `data.exit.view` |
+| Administration | Assistant settings | /admin/assistant | B | AIA-08, AIA-10, AIA-11 |  |  | `assistant.settings.manage` |
+| Administration | Assistant documents | /admin/assistant/documents | B | AIA-12 |  |  | `assistant.documents.manage` |
+| Administration | Hospital pharmacy | /admin/integrations/hospital | B | INT-09, INT-13, INT-14 |  |  | `hospital.ip.view` |
+| Administration | Received prescriptions | /admin/integrations/prescriptions | B | INT-07, INT-08 |  |  | `hospital.rx.view` |
+| Administration | Single sign-on | /admin/sso | B | PLT-33, PLT-34 |  |  | `security.sso.manage` |
 | Administration | Security Policies | /admin/security | B | PLT-35, PLT-36 |  |  | `security.policy.view` |
 | Administration | Security Centre | /admin/security-center | B | SEC-12, SEC-13 |  |  | `security.centre.view` |
 | Administration | Owner Digest | /admin/notifications/digest | B | NTF-07 |  |  | `reporting.digest.view` |
@@ -204,6 +222,10 @@ Rules:
 | Administration | Branding | /admin/branding | B | ADM-20 |  |  | `tenancy.branding.manage` |
 | Administration | Backups | /admin/backups | B | ADM-08 |  |  | `data.exit.manage` |
 | Administration | Help & Support | /help | B | ADM-11, ADM-17 |  |  | `tenancy.support.use` |
+| Administration | Staff Training | /help/training | B | ADM-13 |  |  | `all` |
+| Administration | API Keys | /admin/api-keys | B | ADM-12, INT-05 |  |  | `developer.key.view` |
+| Administration | Webhooks | /admin/webhooks | B | ADM-12, INT-05 |  |  | `developer.webhook.view` |
+| Administration | Developer Portal | /developers | B | INT-16, ADM-12 |  |  | `developer.key.view` |
 | Administration | Data Retention | /admin/retention | B | ADM-09, CMP-07 |  |  | `compliance.retention.view` |
 | Administration | Billing & Invoices | /admin/billing | B | ADM-10 |  |  | `subscription.billing.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  | `notification.whatsapp.manage` |

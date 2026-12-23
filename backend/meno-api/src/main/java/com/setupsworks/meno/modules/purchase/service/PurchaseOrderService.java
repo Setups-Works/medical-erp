@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -185,6 +186,14 @@ public class PurchaseOrderService {
     public OrderDetail get(UUID id) {
         permissions.require(VIEW);
         return detail(TenantContext.requireTenantId(), find(TenantContext.requireTenantId(), id, false));
+    }
+
+    /** The order an earlier create with this Idempotency-Key made. */
+    @Transactional(readOnly = true)
+    public Optional<OrderDetail> placed(UUID idempotencyKey) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        return store.findByIdempotencyKey(tenantId, idempotencyKey).map(o -> detail(tenantId, o));
     }
 
     @Transactional(readOnly = true)

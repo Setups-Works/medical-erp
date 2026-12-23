@@ -16,7 +16,39 @@ export const emptyAddForm: ItemAddForm = {
   leadTimeDays: "", supplier1: "", supplier2: "", supplier3: "", defaultInWarehouseId: "", defaultOutWarehouseId: "",
 };
 
+/**
+ * A category, class or unit that isn't in the masters yet: the dropdown holds "NEW:<name>" instead of an id, and the API
+ * adds it with the medicine.
+ */
+const NEW_PREFIX = "NEW:";
+export const newMaster = (name: string) => `${NEW_PREFIX}${name}`;
+/** The name inside a "NEW:<name>" value, or undefined for an id or nothing. */
+export const newMasterName = (value: string | undefined) => (value?.startsWith(NEW_PREFIX) ? value.slice(NEW_PREFIX.length) : undefined);
+
+/** The extra dropdown choices for names that will be added on save (each once). */
+export function newMasterOptions(...values: (string | undefined)[]): { value: string; label: string }[] {
+  return [...new Set(values)].flatMap((value) => {
+    const name = newMasterName(value);
+    return value && name ? [{ value, label: `${name} (new)` }] : [];
+  });
+}
+
 const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
+
+type Choice = { value: string; label: string };
+/** The last choice of a dropdown that can create its own entries without leaving the page. */
+export const ADD_NEW = "__ADD_NEW__";
+export const withNew = (list: Choice[], noun: string): Choice[] => [...list, { value: ADD_NEW, label: `+ Add new ${noun}…` }];
+export const choose = (list: Choice[], none: string): Choice[] => [{ value: NOTHING, label: none }, ...list];
+
+/** Categories or classes as dropdown choices: each top group, then its sub-groups as "Top › Sub". */
+export function groupChoices(rows: readonly { id?: string; name?: string; parentId?: string }[] = []): Choice[] {
+  return rows.filter((r) => !r.parentId).flatMap((t) => [{ value: t.id ?? "", label: t.name ?? "" }, ...rows.filter((r) => r.parentId === t.id).map((c) => ({ value: c.id ?? "", label: `${t.name} › ${c.name}` }))]);
+}
+export const unitChoices = (units: readonly { id?: string; code?: string; name?: string }[] = []): Choice[] => units.map((u) => ({ value: u.id ?? "", label: `${u.name} (${u.code})` }));
+
+/** What a dropdown sends as an id: nothing when it holds a new name. */
+export const idOf = (s: string) => (newMasterName(s) === undefined ? blank(s) : undefined);
 
 /** The request the API takes: blank = not set, Rx UNSET = unknown, ids only when chosen. */
 export function formToCreateRequest(v: ItemAddForm): ItemCreateRequest {
@@ -39,10 +71,13 @@ export function formToCreateRequest(v: ItemAddForm): ItemCreateRequest {
     active: v.active,
     department: blank(v.department),
     nature: blank(v.nature),
-    categoryId: blank(v.categoryId),
-    therapeuticClassId: blank(v.therapeuticClassId),
+    categoryId: idOf(v.categoryId),
+    categoryName: newMasterName(v.categoryId),
+    therapeuticClassId: idOf(v.therapeuticClassId),
+    therapeuticClassName: newMasterName(v.therapeuticClassId),
     storageConditionId: blank(v.storageConditionId),
-    packUnitId: blank(v.packUnitId),
+    packUnitId: idOf(v.packUnitId),
+    packUnitName: newMasterName(v.packUnitId),
     looseUnitId: blank(v.looseUnitId),
     taxRateId: blank(v.taxRateId),
     taxInclusive: v.taxInclusive,
@@ -114,11 +149,11 @@ export function gstSourceText(source: string | undefined): string {
 }
 
 /** The form fields a reference product can fill (barcode, HSN, GST, schedule and Rx are never filled: the pharmacist decides). */
-export const REFERENCE_FIELDS = ["name", "printName", "brand", "genericName", "composition", "manufacturerName", "dosageForm", "packType", "packQuantity", "packLabel", "packUnitId", "therapeuticClassId", "remarks"] as const;
+export const REFERENCE_FIELDS = ["name", "printName", "brand", "genericName", "composition", "manufacturerName", "dosageForm", "packType", "packQuantity", "packLabel", "packUnitId", "categoryId", "therapeuticClassId", "remarks"] as const;
 export type ReferenceField = (typeof REFERENCE_FIELDS)[number];
 
-/** The master lists a reference value is matched against (by name, never invented: no match leaves the field empty). */
-export type ReferenceLists = { therapeuticClasses?: readonly { id?: string; name?: string }[]; units?: readonly { id?: string; code?: string; name?: string }[] };
+/** The master lists a reference value is matched against by name; a value without a match is added when the medicine is saved. */
+export type ReferenceLists = { categories?: readonly { id?: string; name?: string }[]; therapeuticClasses?: readonly { id?: string; name?: string }[]; units?: readonly { id?: string; code?: string; name?: string }[] };
 
 /** "15.0000" → "15" (the form shows a pack size the way a person writes it). */
 function plainNumber(v: number | string | undefined): string {
@@ -128,6 +163,23 @@ function plainNumber(v: number | string | undefined): string {
 }
 
 const same = (a?: string, b?: string) => Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase());
+
+/** Longest category / class name the masters hold; a longer one is left for the user to shorten. */
+const GROUP_NAME_MAX = 100;
+
+/** The id of the group with this name, or the name marked as new. */
+function groupValue(name: string | undefined, list: ReferenceLists["categories"]): string | undefined {
+  const n = name?.trim().replace(/\s+/g, " ");
+  if (!n || n.length > GROUP_NAME_MAX) return undefined;
+  return list?.find((c) => same(c.name, n))?.id ?? newMaster(n);
+}
+
+/** The id of the unit with this name or code, or the name marked as new (it needs a letter or digit to get a code). */
+function unitValue(packType: string | undefined, list: ReferenceLists["units"]): string | undefined {
+  const n = packType?.trim().replace(/\s+/g, " ");
+  if (!n || !/[a-z0-9]/i.test(n)) return undefined;
+  return (list?.find((u) => same(u.name, n)) ?? list?.find((u) => same(u.code, n)))?.id ?? newMaster(n);
+}
 
 /** "Dolo 650 Tablet" → "Dolo 650": the brand is the name without its trailing dosage form. */
 function brandOf(name?: string, dosageForm?: string): string | undefined {
@@ -146,8 +198,8 @@ function genericOf(composition?: string): string | undefined {
 
 /**
  * What a picked reference product puts in the form, field by field. Empty values are left out so a field the provider
- * doesn't know keeps what the user already typed. The MRP is a hint on screen only, never a form value. Therapeutic
- * class and pack unit are filled only when a master of the same name exists.
+ * doesn't know keeps what the user already typed. The MRP is a hint on screen only, never a form value. The reference
+ * has one grouping, the therapeutic class, so it fills the category too; the user can change either.
  */
 export function referenceToForm(
   p: { name?: string; composition?: string; manufacturer?: string; dosageForm?: string; packType?: string; packQuantity?: number | string; packaging?: string; primaryUse?: string[]; therapeuticClass?: string },
@@ -164,12 +216,22 @@ export function referenceToForm(
     packType: p.packType?.trim(),
     packQuantity: plainNumber(p.packQuantity),
     packLabel: p.packaging?.trim(),
-    packUnitId: lists.units?.find((u) => same(u.name, p.packType) || same(u.code, p.packType))?.id,
-    therapeuticClassId: lists.therapeuticClasses?.find((c) => same(c.name, p.therapeuticClass))?.id,
+    packUnitId: unitValue(p.packType, lists.units),
+    categoryId: groupValue(p.therapeuticClass, lists.categories),
+    therapeuticClassId: groupValue(p.therapeuticClass, lists.therapeuticClasses),
     remarks: p.primaryUse && p.primaryUse.length > 0 ? `Used for: ${p.primaryUse.join(", ")}` : undefined,
   };
   for (const k of REFERENCE_FIELDS) if (!out[k]) delete out[k];
   return out;
+}
+
+/** The Edit medicine fields a picked reference product may fill. */
+const EDIT_FILL = ["brand", "genericName", "composition", "manufacturerName", "dosageForm", "packType", "packQuantity", "packLabel", "categoryId", "therapeuticClassId", "packUnitId"] as const;
+export type EditFillField = (typeof EDIT_FILL)[number];
+
+/** On an existing medicine a reference product only fills what is still empty; nothing the pharmacy entered is replaced. */
+export function blanksFrom(filled: Partial<Record<ReferenceField, string>>, current: Record<EditFillField, string>): Partial<Record<EditFillField, string>> {
+  return Object.fromEntries(EDIT_FILL.filter((k) => filled[k] && !current[k].trim()).map((k) => [k, filled[k]]));
 }
 
 /** "₹32.28" hint for the reference's MRP (display only; the real MRP is entered per batch at purchase). */

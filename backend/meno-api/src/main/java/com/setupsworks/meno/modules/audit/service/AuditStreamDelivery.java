@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.setupsworks.meno.modules.audit.domain.StreamUrlGuard;
+import com.setupsworks.meno.common.web.PublicUrlGuard;
 import com.setupsworks.meno.modules.audit.repository.AuditChainStore;
 import com.setupsworks.meno.modules.audit.repository.AuditChainStore.ChainedRow;
 import com.setupsworks.meno.modules.audit.repository.AuditStreamStore;
@@ -97,7 +97,7 @@ public class AuditStreamDelivery {
             endpoints.release(e.tenantId(), e.id(), now);
             return 0;
         }
-        String problem = StreamUrlGuard.problem(e.url(), streams.allowInsecure());
+        String problem = PublicUrlGuard.problem(e.url(), streams.allowInsecure());
         if (problem != null) {
             return fail(e, now, "Address refused: " + problem);
         }

@@ -172,6 +172,7 @@ tests/e2e/                                      Playwright (Ashok; devs add happ
 | `/admin/imports/templates` | `features/admin/imports` | `/api/v1/imports/templates`, `/templates/{code}/download`, `/templates/{code}/validate`, `/jobs/{jobId}/failed-rows` (PLT-32) |
 
 - **PIN lookup** (PLT-22, ADR-0021): `features/reference` (`usePincode`, `citySuggestions`, `PinLookup`). Address forms (`CompanyStep`, `BranchesStep`) show the PIN's district and state under the address, fill District / State only when empty (State stays locked to the GSTIN; a branch keeps the company's state), warn when the PIN is in another state, and make City a `<SuggestInput>` of the PIN's post offices. Every new address form (customers, suppliers, doctors, company settings) uses the same three pieces.
+- **IFSC lookup** (PLT-22, ADR-0027): every form with an IFSC field uses `useIfscLookup` + `<IfscLookup>` (`features/reference/components/IfscLookup.tsx`; today `BankAccountsSection`, `SupplierBankCard`). It shows bank, branch and address under the field, and `typeIt` shows the bank and branch inputs when nobody knows the code or the lookup failed. Never call ifsc.razorpay.com from the browser: the API does (`GET /api/v1/reference/ifsc/{ifsc}`).
 - `/invite` uses `?token=` (not `/invite/[token]`) and Edit medicine uses `/masters/items/edit?id=`: a static export can't pre-render unknown tokens or ids (ADR-0003).
 - Session: access token in memory only (`lib/session.ts`); `meno_refresh` HttpOnly cookie restores it on reload via `/auth/refresh` (single-flight in `@meno/api-client`). Dev proxies `/api` to `MENO_API_ORIGIN` so the cookie is same-origin.
 - Updates of versioned resources pass `ifMatch: version` to `@meno/api-client` (sent as `If-Match: "3"`, API_GUIDELINES.md).
@@ -184,7 +185,8 @@ The sidebar menu is defined in `docs/design/NAVIGATION.md` (Dashboard + 10 group
 
 - Shell: `app/(app)/layout.tsx` → `RequireSession` + `components/layout/AppShell` (`ShellFrame` = `Sidebar` + `TopBar`; `BranchPicker` asks for the branch after sign-in when there is more than one (browser-only choice, `stores/activeBranch`), `TopBarStatus` its edition and the unread count, and `UserMenu` sits at the sidebar foot, or in the top bar on a phone). MENO staff pages (`app/platform/(staff)`) use the same `ShellFrame` with `PLATFORM_ITEMS` and a staff account menu. Every signed-in workspace page goes under `app/(app)/`; onboarding keeps its own frame.
 - Sidebar prefs (rail / open, open groups) live in `stores/sidebar.ts` (localStorage). ≥ 1280 px the panel pushes the page; narrower it covers it; < 768 px it opens from the top bar.
-- Edition filtering is ready (`CompanyEdition`) but shows both editions until `company.edition` ships (PLT-02).
+- Edition: `features/edition/queries.ts` reads `GET /api/v1/me/edition`; the sidebar, command search and `G` keys show only that edition's pages (use `useNavItems()`, not `NAV_ITEMS`, for anything the person picks a page from). MENO staff pages show everything.
+- Practice company (AUT-12): `stores/practice.ts` remembers per tab that the person is practising; `lib/api.ts` then swaps every renewed session for the practice token. Enter and leave only through `enterPractice` / `leavePractice` (a full page load), so nothing cached crosses over. Anything kept on the computer (offline bills, branch choice, field visits, licence) must check `isPractising()`. `PracticeBar` shows the tour on every page.
 - `G` go-to keys come from the Shortcut column (`hooks/useGoToShortcuts.ts`); the rest of the registry is NAV-04.
 
 ## Feature ownership
@@ -509,3 +511,80 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 ## Sub-stockists (WHS-18)
 
 `features/subStockists` renders `/wholesale/sub-stockists`: list, then one sub-stockist's tabs (stock held, their sales, sent, claims, settlements). Claims are raised on `/wholesale/claims`; supplies are wholesale bills. Permissions `sales.substockist.view` / `.manage`.
+
+## Distributor marketplace (`/purchase/marketplace`, PUR-18)
+`features/trade/components/Marketplace*`. The basket is priced by `POST /marketplace/compare` on every change and can be placed only when the prices shown are for exactly that basket. The Idempotency-Key lives in `MarketplaceCompare`: every edit resets it, a partial failure keeps it so a retry can't order twice. Price list files are read in the browser with `purchase/importUtils` and `pdfTable`. Mock flags (`meno.mock.trade`): `changed`, `fail`.
+
+## Retailer portal (`/portal`, WHS-10)
+`features/portal`, outside `(app)`: no MENO session, menu or permissions. All its calls go through `lib/portalApi.ts` (cookie only; never `api`), and its data lives under `keys.portal`, cleared on every sign-in and sign-out. A 401 shows the sign-in. The distributor's side is `PortalAccessSection` on Distributor orders → Retailers, which uses `api` and `keys.trade.portal`. Mock: `/portal/?link=mock-portal-link`, then shop code `K7QM-2XRA-9TBD`, password `sample shop 24`.
+
+## Field collection and camera count (MOB-03, MOB-05, ADR-0028)
+
+- `/wholesale/collect` is `features/payment/components/CollectScreen.tsx`; the shared text is `features/payment/collect.ts`.
+- The stock audit drawer has `features/counts/components/CountScanner.tsx`; reading and batch matching are pure in `features/counts/scan.ts`. The camera needs `BarcodeDetector` and a `Permissions-Policy` with `camera=(self)`.
+
+## Salesman orders (`/wholesale/salesman-orders`, MOB-02)
+`features/fieldSales`. Every read goes through `liveOrSaved` (`queries.ts`): the API when it can be reached, else the day saved in IndexedDB (`device.ts`). Rules to keep:
+- Queries use `networkMode: "always"` and keep the last answer while the connection changes, so an order being typed is never closed.
+- `isUnreachable` decides between "keep the visit on the phone" and "the API refused it". A refused visit stays, marked, until the salesman acts. Visits are never dropped by the app, not on sign-out either; only the saved day is.
+- Amounts without a connection are an estimate and say so. `netRate` / `freeScheme` sent with a line are what the customer was shown.
+- `RequireSession` shows `offline` content for the pages in `lib/offlinePage.ts` when the session restore got no answer (`api.isUnreachable`, not `navigator.onLine`, which is often wrong), and asks again unless a visit is open. `public/field-sw.js` (production only) lets the page open then; it must never cache `/api`.
+- Mock flags (`meno.mock.field`): `changed`, `unlinked`.
+
+## Income-tax overview (`/dashboard/income-tax`, ACX-10)
+`features/incomeTax`. All amounts due and statuses come from the API; the screen only picks which date to call out (`nextToPay`). Never show a worked-out tax or interest. The payment id is made once per open dialog, so a retry is not a second payment.
+
+## Offers and coupons (`/crm/offers`, CRM-05, PRC-15)
+`features/offers`. The kinds share one dialog; `toRequest` sends only what the kind uses. At the counter `PosOffers` shows what the quote says was taken off and holds the coupon code. Never work out an offer in the browser.
+
+## Gift vouchers and flash sales (`/crm/vouchers`, CRM-09)
+`features/giftVouchers` (`features/vouchers` is the stock vouchers screen, something else). The voucher id is made once per open dialog, so a retry sells one voucher. At the counter `VoucherCodeField` asks what is left; saving the bill checks again. A bill with a voucher is never kept offline (`offlineQueue`). Flash sales use the offers API with `flash=true`. Balances have `staleTime: 0`.
+
+## Customer and product intelligence (`/reports/intelligence`, ANX-04, ANX-10)
+`features/intelligence`: three tabs (customers, refills, medicines) that share `ListControls` and `useListState`. Flags, dates and thresholds come from the API; `utils.ts` only words them. The refill tab and a customer's bills need `party.customer.view` and `sales.invoice.view` too.
+
+## Customer feedback (ENG-02)
+`/crm/feedback` is `features/crm/components/FeedbackScreen.tsx` (summary, list, follow-up, `FeedbackSettingsCard`). `/feedback?t=` (outside the signed-in shell) is `PublicFeedbackScreen.tsx`, the page behind the link on a bill.
+
+## Dose reminders (NTF-06)
+`/crm/reminders?type=dose` is the third tab of `RemindersScreen`: `DoseReminders.tsx` (list, messages sent, stop on the patient's word), `DosePlanForm.tsx` (consent and who gave it), `DoseSettingsCard.tsx`.
+
+## Customer support tickets (CRM-07)
+`/crm/tickets` is `features/crm/components/TicketsScreen.tsx` with `NewTicketForm` and `TicketDetailPanel` (status, assignee, resolution, history and notes).
+
+## API keys (ADM-12)
+`/admin/api-keys` is `features/developer`: `ApiKeysScreen` (table), `ApiKeyForm` (new and change), `ApiKeySheet` (use, example calls, renew, revoke) and `SecretNotice` (a secret, shown once; never keep it in the query cache or storage).
+`/admin/webhooks` is in the same folder: `WebhooksScreen`, `WebhookForm`, `WebhookSheet` (test, new secret, remove) and `WebhookMessages` (what was sent; read again every 5 s while something waits).
+`/developers` is `DeveloperPortalScreen` with one component per tab (`PortalStart`, `PortalCalls`, `PortalMessages`, `PortalPractice`). `openApi.ts` turns the public OpenAPI document into calls and fields; don't list calls by hand.
+
+## Staff training (ADM-13)
+`/help/training` is `features/training`: `MyLessons` (cards, progress, `CertificateCard`), `LessonSheet` (steps, quiz, marks from the server) and `StaffProgress` (`identity.user.view`). `CertificatePrint` prints through `PrintOnly` and stays in English. Lesson text comes from the API and is not in the phrase book.
+
+## Screen languages (PLT-18, ADR-0025)
+Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-runtime`, which translates whole phrases with `src/locales/phrases.ts` when the person chose another language (`features/language`). For a new screen add its phrases there, all columns, one line each. Keep a phrase whole (`"Bill saved"`, not `"Bill " + word`). A file that prints a legal paper starts with `/** @jsxImportSource react */`; `translate="no"` keeps one element in English.
+
+## AI assistant (AIA-01, AIA-08, AIA-10)
+`features/assistant`: `/assistant` (`AssistantScreen`: suggestions, thread, figures as tables in `AnswerCard`, ratings; disabled offline) and `/admin/assistant` (`AssistantSettingsScreen`: notice and consent, switch, party names, daily quota, usage).
+`/admin/assistant/documents` (`AssistantDocumentsScreen`, AIA-12: search switch, upload, rename, remove, try a search).
+
+## Single sign-on (PLT-33, PLT-34)
+`features/sso` (`/admin/sso`); the sign-in page shows the SSO button for `?sso=<key>` and explains `?ssoError=`.
+
+## Integrations (ADM-01, INT-01..14)
+`features/integrations` (overview, GSP card), `features/hospital` (`/admin/integrations/hospital`, `/prescriptions`); the e-way list offers "Send to GST provider" when an e-way address is saved.
+## Fleet and riders (DLV-03)
+`/delivery/fleet` is `features/delivery` `FleetScreen` (one tab per list), `FleetForms` (four forms in the shared `FleetSheet`), `RiderPerformancePanel`; words and paper states in `fleet.ts`. `/delivery` asks for the PIN code and shows the area's charge to put on the bill.
+
+## Online orders (OMN-02..04, INT-06)
+`features/onlineOrders`: `/orders/online` (staff) and `/shop` (public, `portalApi`, no sign-in attached; `shopQueries.ts`).
+## Order tracking (DLV-02)
+`/track/?t=` (`OrderTrackingScreen`) and `/track/rider/?t=` (`RiderSharingScreen`, `usePositionSharing`) are public pages outside the app shell; staff make the links on `/delivery` with `LinkShare`. The rider page needs `geolocation=(self)` in the server's Permissions-Policy (`infrastructure/nginx/snippets/security-headers.conf`). The CSP allows no outside frames or images, so the map is a link.
+
+## Store page (OMN-01)
+`/store/?s=` (`features/branches` `StorePageScreen`) is a public page outside the app shell; `StorePageForm` on `/admin/branches` sets it up. Hours are typed as text and read by `parseHours` in `@meno/validation`.
+
+- Search-as-you-type that acts on a result (the POS counter): while the list still answers the previous text (`keepPreviousData` + debounce) nothing in it may be picked; an early Enter waits for the answer (`PosSearch`).
+
+## Owner overview (MOB-01, ADR-0030)
+- `/dashboard/owner` is `features/ownerPhone`. It adds no endpoint: it composes the dashboard, approvals, notifications, inventory and credit hooks; `ApprovalDetail` from the approvals screen decides a request. Permissions per part.
+- Phone alerts (`usePhoneAlerts`, pure rules in `alerts.ts`) work only while the page is open. `public/owner-sw.js` (production only) just opens the page when a notification is tapped; it has no fetch handler. No Web Push.

@@ -60,12 +60,12 @@ class ChartIntegrationTest {
         SignedUp b = CrossTenantSupport.signUp(mvc, "chartb", "items-terms");
 
         String chart = call(get(BASE + "/chart"), a).andExpect(status().isOk())
-                .andExpect(jsonPath("$.groups.length()").value(24)).andExpect(jsonPath("$.ledgers.length()").value(47))
+                .andExpect(jsonPath("$.groups.length()").value(24)).andExpect(jsonPath("$.ledgers.length()").value(52))
                 .andExpect(jsonPath("$.ledgers[?(@.system == false)]").isEmpty())
                 .andReturn().getResponse().getContentAsString();
         // Reading it again writes nothing.
-        call(get(BASE + "/chart"), a).andExpect(jsonPath("$.ledgers.length()").value(47));
-        assertThat(count(a, "select count(*) from ledger_account")).isEqualTo(47);
+        call(get(BASE + "/chart"), a).andExpect(jsonPath("$.ledgers.length()").value(52));
+        assertThat(count(a, "select count(*) from ledger_account")).isEqualTo(52);
         assertThat(count(a, "select count(*) from audit_log where summary = 'Created the default chart of accounts'"))
                 .isEqualTo(1);
         assertThat(count(a, "select count(*) from ledger_account where group_id is null")).isZero();

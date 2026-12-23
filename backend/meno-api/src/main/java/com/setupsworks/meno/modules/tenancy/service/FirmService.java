@@ -42,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
  * or of any firm that has a GSTIN, never changes here: a new GSTIN is a new firm; the primary firm's legal name is
  * changed under Company profile; a firm's state can't change while it has branches (a branch must be in its firm's
  * state); a firm is switched off, never deleted, and the primary firm and any firm with branches can't be; every firm
- * starts its own books (financial year and books start date) when it is added. The edition is stored and shown, nothing
+ * starts its own books (financial year and books start date) when it is added. The edition picks the menus and landing page ({@link EditionService}), nothing
  * enforces it yet (EditionGuard and LIC-05 are not built).
  */
 @Service

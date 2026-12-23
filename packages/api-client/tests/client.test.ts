@@ -13,6 +13,15 @@ function json(status: number, body: unknown, type = "application/json") {
 }
 
 describe("api client", () => {
+  it("tells no connection from signed out", async () => {
+    const fetch = vi.fn();
+    const api = createApiClient({ baseUrl: "", getAccessToken: () => null, onSession: () => {}, fetch });
+    fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect([await api.refresh(), api.isUnreachable()]).toEqual([null, true]);
+    fetch.mockResolvedValueOnce(json(401, { code: "AUTH_REFRESH_INVALID" }));
+    expect([await api.refresh(), api.isUnreachable()]).toEqual([null, false]);
+  });
+
   it("maps Problem Details to ApiError with field errors", async () => {
     const fetch = vi.fn().mockResolvedValue(
       json(422, { status: 422, code: "TENANCY_GSTIN_STATE_MISMATCH", errors: [{ field: "address.stateCode", code: "MISMATCH" }] }, "application/problem+json"),

@@ -120,7 +120,7 @@ class SalesReturnDraftServiceTest {
         verify(writes).lockInvoice(tenant, invoiceId);
         verify(writes).insert(header.capture(), lines.capture());
         SalesReturnWriteStore.NewLine l = lines.getValue().get(0);
-        assertThat(l.taxable()).isEqualTo(d("10.0000"));                 // 1 x 10.0000
+        assertThat(l.taxable()).isEqualTo(d("16.6667"));                 // the line's 50 x 1 / 3
         assertThat(l.cgst()).isEqualTo(d("1.0000"));                    // 3.0000 x 1 / 3
         assertThat(l.lineTotal()).isEqualTo(d("18.6667"));              // 56 / 3 = 18.66667 half up
         assertThat(l.restockState()).isEqualTo("SALEABLE");
@@ -129,7 +129,7 @@ class SalesReturnDraftServiceTest {
         assertThat(header.getValue().branchId()).isEqualTo(branch);
         assertThat(header.getValue().customerName()).isEqualTo("Asha");
         assertThat(header.getValue().grandTotal()).isEqualTo(d("18.6667"));
-        assertThat(header.getValue().taxableTotal()).isEqualTo(d("10.0000"));
+        assertThat(header.getValue().taxableTotal()).isEqualTo(d("16.6667"));
     }
 
     @Test

@@ -84,6 +84,24 @@ public class UnitStore {
         return Boolean.TRUE.equals(taken);
     }
 
+    /** The unit whose name (case and spacing ignored) or code is this text; a name match and an active one first. */
+    public Optional<Row> byNameOrCode(UUID tenantId, String text) {
+        return jdbc.query(SELECT + " and (lower(regexp_replace(btrim(name), '\\s+', ' ', 'g')) = lower(:text)"
+                + " or code = upper(:text)) order by is_active desc, (code = upper(:text)), id limit 1",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("text", text), ROW).stream().findFirst();
+    }
+
+    /** Adds the unit; empty when its name or code is already there. */
+    public Optional<UUID> insertIfNew(UUID tenantId, Values v, UUID userId, Instant now) {
+        UUID id = Uuids.v7();
+        int rows = jdbc.update("""
+                insert into unit (id, tenant_id, code, name, allows_decimal, is_active, created_at, created_by,
+                                  updated_at, updated_by)
+                values (:id, :tenantId, :code, :name, :allowsDecimal, :active, :now, :userId, :now, :userId)
+                on conflict do nothing""", params(tenantId, id, v, userId, now));
+        return rows == 1 ? Optional.of(id) : Optional.empty();
+    }
+
     public UUID insert(UUID tenantId, Values v, UUID userId, Instant now) {
         UUID id = Uuids.v7();
         jdbc.update("""

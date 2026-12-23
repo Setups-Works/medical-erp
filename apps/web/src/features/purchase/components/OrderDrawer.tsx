@@ -91,7 +91,7 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
           <p className="text-right text-[14px] font-medium text-ink">
             Subtotal <span className="ml-2 font-mono tabular-nums" data-testid="po-drawer-subtotal">{formatMoney(o.subtotal)}</span>
           </p>
-          <p className="text-[12.5px] text-ink-3">Rates are before GST. Sending the order by email or WhatsApp, editing a draft and receiving goods are not built yet.</p>
+          <p className="text-[12.5px] text-ink-3">Rates are before GST. Sending the order by email or WhatsApp and editing a draft are not built yet.</p>
         </div>
       )}
     </Sheet>

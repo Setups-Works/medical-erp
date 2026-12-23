@@ -80,7 +80,7 @@ export function CloneScreen() {
             <DataList items={preview.data?.kinds ?? []} getKey={(k) => k.code ?? ""} columns={previewCols} loading={preview.isPending} emptyTitle="Nothing to show."
               stacked={(k) => (<><span className="flex items-center gap-2">{previewCols[0]?.cell(k)}<span className="font-medium">{k.label}</span></span><span className="text-[12.5px] text-ink-3">{k.inSource} in the source, {k.inTarget} in the new branch</span>{previewCols[3]?.cell(k)}</>)} data-testid="clone-preview" />
           )}
-          {canManage && <div><Button onClick={submit} loading={clone.isPending} disabled={!source || !target} data-testid="clone-run">Clone set-up</Button></div>}
+          {canManage && <div><Button onClick={submit} loading={clone.isPending} data-testid="clone-run">Clone set-up</Button></div>}
           {result && (
             <Card className="flex flex-col gap-2 p-4" data-testid="clone-result">
               <h2 className="text-[13px] font-medium text-ink">Cloned {result.sourceName} to {result.targetName}: {formatCount(result.copied ?? 0)} rows</h2>

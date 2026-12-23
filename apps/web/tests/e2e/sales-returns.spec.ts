@@ -20,7 +20,7 @@ test.describe("sales returns", () => {
     await expect(page.getByText("No sales returns yet. Returns appear here once counter billing and returns are in.")).toBeVisible();
     await expect(figures(page)).toContainText("Returns");
     await expect(figures(page)).toContainText("₹0.00");
-    await expect(page.getByTestId("sr-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("sr-not-built")).toContainText("Exchange is not built yet");
     await expect(page.getByTestId("sr-header-actions").getByRole("link", { name: "New sales return" })).toHaveAttribute("href", "/sales/returns/new/");
     await expect(page.getByTestId("sr-header-actions").getByRole("button", { name: "Exchange" })).toBeDisabled();
   });
@@ -134,7 +134,7 @@ test.describe("sales returns", () => {
     await expect(page.getByTestId("sr-header-actions").getByRole("button", { name: "Exchange" })).toBeDisabled();
     await expect(actions).toContainText("Not built yet");
     await expect(actions.getByTestId("sr-action-new_return")).toHaveCount(0);
-    await expect(actions.getByTestId("sr-action-exchange")).toContainText("An exchange needs counter billing");
+    await expect(actions.getByTestId("sr-action-exchange")).toContainText("An exchange is not built yet");
   });
 
   test("a failed load shows a friendly error and Try again", async ({ page }) => {

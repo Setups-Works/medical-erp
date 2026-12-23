@@ -56,6 +56,25 @@ spring:
     detection-strategy: explicitly-annotated
 
 meno:
+  # AIA-03: the shared language model. No key or model = the assistant says it isn't available. The key is a secret (Key Vault / env).
+  ai:
+    # AIA-12: any OpenAI-compatible embeddings endpoint. Empty = documents are searched by words only.
+    embedding:
+      url: ${MENO_AI_EMBEDDING_URL:}
+      api-key: ${MENO_AI_EMBEDDING_API_KEY:}
+      model: ${MENO_AI_EMBEDDING_MODEL:}
+    url: ${MENO_AI_URL:https://api.groq.com/openai/v1/chat/completions}
+    api-key: ${MENO_AI_GROQ_API_KEY:}
+    model: ${MENO_AI_MODEL:}
+    timeout-seconds: ${MENO_AI_TIMEOUT_SECONDS:30}
+    max-tokens: ${MENO_AI_MAX_TOKENS:800}
+    retries: ${MENO_AI_RETRIES:1}
+  # AIA-10: limits and how long redacted conversations are kept. A plan feature can raise a person's daily questions (ai_plan_quota).
+  assistant:
+    default-daily-quota: ${MENO_ASSISTANT_DAILY_QUOTA:50}
+    tenant-per-minute: ${MENO_ASSISTANT_PER_MINUTE:10}
+    max-tool-rounds: ${MENO_AI_MAX_TOOL_ROUNDS:3}
+    retention-days: ${MENO_ASSISTANT_RETENTION_DAYS:90}
   # Data residency and exit (PLT-37). The regions the operator runs in come from the environment; indian-regions is the list of provider region ids that are in India.
   residency:
     provider: ${MENO_RESIDENCY_PROVIDER:}
@@ -97,6 +116,9 @@ meno:
       cron: ${MENO_INVENTORY_RECONCILIATION_CRON:0 30 2 * * *}
       zone: ${MENO_INVENTORY_RECONCILIATION_ZONE:Asia/Kolkata}
   tenancy:
+    # OMN-01: the public page of a branch (its address name is appended).
+    store-page:
+      link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/store/?s=
     # Set-up help (AUT-14): call-request windows (code + words shown), how far ahead a call may be asked for, and the
     # hours a support access grant may last. Builder's choices, Prakalya / Nitheesh to confirm (tenancy AGENTS.md).
     help:
@@ -120,6 +142,18 @@ meno:
   sales:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
+    # DSH-02: how many medicines the Retail dashboard's top sellers tile lists.
+    dashboard-top-items: ${MENO_SALES_DASHBOARD_TOP_ITEMS:5}
+    # DLV-02: the pages the customer's and the rider's links open (the token is appended), how long a link works, how old a
+    # position may be and how often the pages ask again. The map link gets {lat} and {lng}.
+    delivery-tracking:
+      customer-link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/track/?t=
+      rider-link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/track/rider/?t=
+      link-ttl: ${MENO_TRACKING_LINK_TTL:14d}
+      closed-after: ${MENO_TRACKING_CLOSED_AFTER:24h}
+      location-max-age: ${MENO_TRACKING_LOCATION_MAX_AGE:5m}
+      refresh: ${MENO_TRACKING_REFRESH:20s}
+      map-link: "https://www.openstreetmap.org/?mlat={lat}&mlon={lng}#map=16/{lat}/{lng}"
   subscription:
     license:
       # Secret that keys the hash of every license key (base64 of at least 32 random bytes: openssl rand -base64 32).
@@ -184,6 +218,11 @@ meno:
       public-key-pem: ${MENO_JWT_PUBLIC_KEY:}
       allow-ephemeral-key: false
   auth:
+    # PLT-33: the public addresses the identity provider and the browser are sent back to.
+    sso:
+      api-base: ${MENO_PUBLIC_API_URL:http://localhost:8080}
+      web-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}
+      attempt-ttl: ${MENO_SSO_ATTEMPT_TTL:10m}
     refresh-token-ttl: ${MENO_JWT_REFRESH_TTL:P30D}
     refresh-cookie-secure: ${MENO_COOKIE_SECURE:true}
     password-reset:
@@ -203,6 +242,12 @@ meno:
       sms-ttl: ${MENO_SMS_OTP_TTL:PT5M}
       sms-resend-cooldown: ${MENO_SMS_OTP_RESEND_COOLDOWN:PT30S}
       sms-max-attempts: ${MENO_SMS_OTP_MAX_ATTEMPTS:3}
+    # Counter PIN (PLT-10): digits only, its own attempt count and lock, separate from the password's.
+    pin:
+      min-length: ${MENO_PIN_MIN_LENGTH:4}
+      max-length: ${MENO_PIN_MAX_LENGTH:6}
+      max-attempts: ${MENO_PIN_MAX_ATTEMPTS:5}
+      lock-duration: ${MENO_PIN_LOCK_DURATION:PT15M}
     # Staff invitations (AUT-09 Team step). ⚠ 7-day link lifetime is a starting value to confirm.
     invitation:
       ttl: ${MENO_INVITATION_TTL:P7D}
@@ -483,13 +528,43 @@ meno:
       provider: ${MENO_PINCODE_PROVIDER:postalpincode}
       base-url: ${MENO_PINCODE_BASE_URL:https://api.postalpincode.in}
       timeout: ${MENO_PINCODE_TIMEOUT:PT5S}
+    ifsc:
+      # Online IFSC directory for codes missing from MENO's own list (ADR-0027): razorpay (default) | none.
+      provider: ${MENO_IFSC_PROVIDER:razorpay}
+      base-url: ${MENO_IFSC_BASE_URL:https://ifsc.razorpay.com}
+      timeout: ${MENO_IFSC_TIMEOUT:PT5S}
   crm:
+    # NTF-06: how often due dose reminders are sent, and how late one may still go out.
+    dose:
+      cron: "${MENO_CRM_DOSE_CRON:0 */10 * * * *}"
+      grace-minutes: ${MENO_CRM_DOSE_GRACE_MINUTES:30}
+    # ENG-02: the public page a feedback link opens (the token is appended).
+    feedback:
+      link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/feedback/?t=
     # Customer history (CRM-01): how far back the refill pattern looks, how many purchase days a medicine needs before it
     # is listed (at least 2: one purchase has no gap) and how many medicines are listed. Builder's choice, to confirm.
     history:
       refill-window-months: ${MENO_CRM_HISTORY_REFILL_WINDOW_MONTHS:12}
       refill-min-purchases: ${MENO_CRM_HISTORY_REFILL_MIN_PURCHASES:2}
       refill-top: ${MENO_CRM_HISTORY_REFILL_TOP:10}
+  # Field sales (MOB-02): how many usual medicines per customer and medicine names a phone keeps, for how long, and how late a visit may be sent.
+  fieldsales:
+    max-lines: ${MENO_FIELD_MAX_LINES:200}
+    usual-items: ${MENO_FIELD_USUAL_ITEMS:60}
+    offline-items: ${MENO_FIELD_OFFLINE_ITEMS:5000}
+    offline-hours: ${MENO_FIELD_OFFLINE_HOURS:24}
+    late-days: ${MENO_FIELD_LATE_DAYS:7}
+  trade:
+    # Retailer portal (WHS-10): the page a one-time link opens (the token is appended), how long the link and a sign-in last,
+    # and when wrong passwords lock the shop code.
+    portal:
+      link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/portal/?link=
+      link-ttl: ${MENO_PORTAL_LINK_TTL:7d}
+      session-ttl: ${MENO_PORTAL_SESSION_TTL:14d}
+      password-min-length: ${MENO_PORTAL_PASSWORD_MIN_LENGTH:10}
+      max-failed-attempts: ${MENO_PORTAL_MAX_FAILED_ATTEMPTS:5}
+      lock-duration: ${MENO_PORTAL_LOCK_DURATION:15m}
+      cookie-secure: ${MENO_COOKIE_SECURE:true}
   party:
     # Party self-registration links (PTY-33): how long a link works, the web page it opens (the token is appended), links per page.
     registration:
@@ -516,6 +591,11 @@ meno:
     rules:
       login: { method: POST, path: /api/v1/auth/login, capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
       platform-login: { method: POST, path: /api/v1/platform/auth/login, capacity: "${MENO_RATE_LIMIT_PLATFORM_LOGIN:5}", window: PT1M }
+      shop-order: { method: POST, path: "/api/v1/public/shop/*/orders", capacity: "${MENO_RATE_LIMIT_SHOP_ORDER:10}", window: PT10M }
+      api-token: { method: POST, path: /api/v1/oauth/token, capacity: "${MENO_RATE_LIMIT_API_TOKEN:30}", window: PT1M }
+      switch-user: { method: POST, path: /api/v1/auth/switch-user, capacity: "${MENO_RATE_LIMIT_SWITCH_USER:15}", window: PT1M }
+      counter-pin-set: { method: PUT, path: /api/v1/me/counter-pin, capacity: "${MENO_RATE_LIMIT_COUNTER_PIN:10}", window: PT10M }
+      counter-pin-remove: { method: POST, path: /api/v1/me/counter-pin/remove, capacity: "${MENO_RATE_LIMIT_COUNTER_PIN:10}", window: PT10M }
       refresh: { method: POST, path: /api/v1/auth/refresh, capacity: "${MENO_RATE_LIMIT_REFRESH:30}", window: PT1M }
       signup: { method: POST, path: /api/v1/auth/signup, capacity: "${MENO_RATE_LIMIT_SIGNUP:5}", window: PT10M }
       verify-email: { method: POST, path: /api/v1/auth/verify-email, capacity: "${MENO_RATE_LIMIT_VERIFY:10}", window: PT10M }
@@ -530,7 +610,18 @@ meno:
       security-txt: { method: GET, path: "/.well-known/security.txt", capacity: "${MENO_RATE_LIMIT_DISCLOSURE:120}", window: PT10M }
       status-page: { method: GET, path: /api/v1/public/status, capacity: "${MENO_RATE_LIMIT_STATUS:240}", window: PT10M }
       accessibility-statement: { method: GET, path: /api/v1/public/accessibility, capacity: "${MENO_RATE_LIMIT_ACCESSIBILITY:120}", window: PT10M }
+      feedback-view: { method: GET, path: "/api/v1/public/feedback/*", capacity: "${MENO_RATE_LIMIT_FEEDBACK_VIEW:60}", window: PT10M }
+      feedback-send: { method: POST, path: "/api/v1/public/feedback/*", capacity: "${MENO_RATE_LIMIT_FEEDBACK_SEND:20}", window: PT10M }
+      # Both pages ask every 20 seconds, and many phones share an address of the mobile network.
+      delivery-tracking: { method: GET, path: "/api/v1/public/delivery/tracking/*", capacity: "${MENO_RATE_LIMIT_TRACKING:600}", window: PT10M }
+      delivery-rider-view: { method: GET, path: "/api/v1/public/delivery/riders/*", capacity: "${MENO_RATE_LIMIT_TRACKING:600}", window: PT10M }
+      delivery-rider-share: { method: POST, path: "/api/v1/public/delivery/riders/*", capacity: "${MENO_RATE_LIMIT_TRACKING:600}", window: PT10M }
+      delivery-rider-stop: { method: DELETE, path: "/api/v1/public/delivery/riders/*", capacity: "${MENO_RATE_LIMIT_TRACKING_STOP:60}", window: PT10M }
+      store-page: { method: GET, path: "/api/v1/public/stores/*", capacity: "${MENO_RATE_LIMIT_STORE_PAGE:240}", window: PT10M }
       invoice-verification: { method: GET, path: "/api/v1/public/invoice-verification/*", capacity: "${MENO_RATE_LIMIT_INVOICE_VERIFICATION:60}", window: PT10M }
+      portal-sign-in: { method: POST, path: /api/v1/public/portal/sign-in, capacity: "${MENO_RATE_LIMIT_PORTAL_SIGN_IN:10}", window: PT1M }
+      portal-link-view: { method: GET, path: "/api/v1/public/portal/links/*", capacity: "${MENO_RATE_LIMIT_PORTAL_LINK:30}", window: PT10M }
+      portal-link-use: { method: POST, path: "/api/v1/public/portal/links/*", capacity: "${MENO_RATE_LIMIT_PORTAL_LINK:30}", window: PT10M }
       invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }
       # Per IP on top of the per-business limit in the license activation itself (generous: one office shares an IP).
       license-activate: { method: POST, path: /api/v1/license/activate, capacity: "${MENO_RATE_LIMIT_LICENSE_ACTIVATE:30}", window: PT15M }

@@ -88,7 +88,7 @@ class SettingsPageIntegrationTest {
                         "pricing.discount_caps_enabled", "pricing.discount_order",
                         "pricing.near_expiry_discount_enabled", "pricing.near_expiry_discount_percent",
                         "pricing.recommend_expiry_weight", "pricing.recommend_margin_weight",
-                        "pricing.convert_prescription_items")))
+                        "pricing.convert_prescription_items", "pricing.offers_on_prescription_items")))
                 .andExpect(jsonPath("$.groups[2].settings[*].key").value(contains("invoice.paper_size",
                         "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id",
                         "invoice.declaration")))

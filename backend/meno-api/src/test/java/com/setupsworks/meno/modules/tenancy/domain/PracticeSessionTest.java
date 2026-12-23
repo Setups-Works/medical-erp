@@ -13,11 +13,12 @@ class PracticeSessionTest {
 
     private static final Instant T0 = Instant.parse("2026-12-06T10:00:00Z");
     private static final UUID TENANT = UUID.randomUUID();
+    private static final UUID PRACTICE = UUID.randomUUID();
     private static final UUID USER = UUID.randomUUID();
 
     @Test
     void aNewSessionIsActiveAndRemembersWhoStartedIt() {
-        PracticeSession s = PracticeSession.start(TENANT, USER, T0);
+        PracticeSession s = PracticeSession.start(TENANT, PRACTICE, USER, T0);
         assertThat(s.isActive()).isTrue();
         assertThat(s.getStatus()).isEqualTo(PracticeSession.Status.ACTIVE);
         assertThat(s.getTenantId()).isEqualTo(TENANT);
@@ -29,7 +30,7 @@ class PracticeSessionTest {
 
     @Test
     void endingRecordsWhen() {
-        PracticeSession s = PracticeSession.start(TENANT, USER, T0);
+        PracticeSession s = PracticeSession.start(TENANT, PRACTICE, USER, T0);
         s.end(USER, T0.plusSeconds(60));
         assertThat(s.isActive()).isFalse();
         assertThat(s.getStatus()).isEqualTo(PracticeSession.Status.ENDED);
@@ -38,7 +39,7 @@ class PracticeSessionTest {
 
     @Test
     void anEndedSessionCannotEndAgain() {
-        PracticeSession s = PracticeSession.start(TENANT, null, T0);
+        PracticeSession s = PracticeSession.start(TENANT, PRACTICE, null, T0);
         s.end(null, T0);
         assertThatThrownBy(() -> s.end(null, T0)).isInstanceOf(IllegalStateException.class);
     }

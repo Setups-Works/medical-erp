@@ -13,6 +13,8 @@ test.describe("auth", () => {
     await expect(page).toHaveURL(/\/onboarding\//);
 
     await page.goto("/dashboard/");
+    // Signing out forgets the branch, so the next sign-in asks for it again.
+    await page.getByRole("dialog").getByRole("button", { name: "All branches" }).click();
     await signOut(page);
     await signIn(page, "+91 98765 43210");
     await expect(page).toHaveURL(/\/onboarding\//);

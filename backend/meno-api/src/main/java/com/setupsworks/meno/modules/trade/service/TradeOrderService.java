@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -155,6 +156,11 @@ public class TradeOrderService {
     public QuoteView quote(UUID connectionId, List<NewLine> lines) {
         permissions.require(MANAGE);
         return priced(gateway.link(connectionId), quantities(lines)).view();
+    }
+
+    /** The order an earlier {@link #place} with this key made. */
+    Optional<Detail> placed(UUID key) {
+        return store.findByKey(TenantContext.requireTenantId(), key).map(this::detail);
     }
 
     public Detail place(NewOrder cmd, UUID key) {
@@ -343,7 +349,7 @@ public class TradeOrderService {
             }
             gateway.as(link, () -> tx.execute(s -> {
                 if (store.lockWaiting(link.distributorId(), order.id())) {
-                    RetailerOrdering.Placed so = ordering.place(link.branchId(), link.customerId(), order.expectedDate(), note,
+                    RetailerOrdering.Placed so = ordering.place(RetailerOrdering.SOURCE, link.branchId(), link.customerId(), order.expectedDate(), note,
                             lines.stream().map(l -> new RetailerOrdering.Line(l.distributorItemId(), l.qty(), l.freeQty(),
                                     l.rate(), l.discountPct())).toList(), order.id());
                     store.sent(link.distributorId(), order.id(), so.id(), so.docNo(), clock.instant());

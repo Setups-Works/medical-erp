@@ -1,3 +1,4 @@
+import { translate } from "@meno/ui";
 import { canOpen, type NavItemSpec } from "@/config/nav";
 
 /** One line in command search. `href` is always an in-app route; `kind` groups the results. */
@@ -28,8 +29,10 @@ export function matchPages(items: readonly NavItemSpec[], has: (permission: stri
   const scored = openable
     .map((i, order) => {
       const label = norm(i.label);
-      const hay = norm(`${i.label} ${i.group} ${i.section ?? ""}`);
-      const score = !q ? 2 : label.startsWith(q) ? 0 : hay.includes(q) ? 1 : -1;
+      // The menu may be shown in another language: both names find the page.
+      const shown = norm(translate(i.label));
+      const hay = norm(`${i.label} ${shown} ${i.group} ${i.section ?? ""}`);
+      const score = !q ? 2 : label.startsWith(q) || shown.startsWith(q) ? 0 : hay.includes(q) ? 1 : -1;
       return { i, order, score };
     })
     .filter((x) => x.score >= 0)

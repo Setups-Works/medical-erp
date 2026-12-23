@@ -104,4 +104,15 @@ public class NonMovingStore {
         return jdbc.query(CTE + "select class, count(*), coalesce(sum(value), 0) from classed" + where(noClass) + " group by class",
                 params(tenantId, deadFrom, windowFrom, windowDays, coverDays, noClass), (rs, n) -> new Object[] { rs.getString(1), rs.getLong(2), rs.getBigDecimal(3) });
     }
+
+    /** Units and landed cost on the shelf per branch and medicine (recalled batches left out, as above). */
+    public List<com.setupsworks.meno.modules.inventory.api.IdleStock.OnShelf> onShelf(UUID tenantId, Collection<UUID> branches) {
+        return jdbc.query("""
+                select b.branch_id, b.item_id, sum(s.qty) as qty, sum(s.qty * coalesce(b.landed_cost, 0)) as value
+                  from batch b join stock_balance s on s.batch_id = b.id and s.tenant_id = b.tenant_id
+                 where b.tenant_id = :t and b.branch_id in (:branches) and s.qty > 0 and b.status <> 'RECALLED' group by b.branch_id, b.item_id""",
+                new MapSqlParameterSource("t", tenantId).addValue("branches", branches.isEmpty() ? List.of(new UUID(0, 0)) : branches),
+                (rs, n) -> new com.setupsworks.meno.modules.inventory.api.IdleStock.OnShelf(rs.getObject("branch_id", UUID.class), rs.getObject("item_id", UUID.class), rs.getBigDecimal("qty"),
+                        rs.getBigDecimal("value")));
+    }
 }

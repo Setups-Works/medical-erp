@@ -238,9 +238,9 @@ class AuditChainExportStreamIntegrationTest {
         call(post(STREAMS), owner.bearer(), """
                 {"label":"Dup","url":"https://user:pw@example.com/h"}""").andExpect(status().isBadRequest());
         call(get(STREAMS), "Bearer not-a-token", null).andExpect(status().isUnauthorized());
-        assertThat(com.setupsworks.meno.modules.audit.domain.StreamUrlGuard.problem("https://127.0.0.1/h", false))
+        assertThat(com.setupsworks.meno.common.web.PublicUrlGuard.problem("https://127.0.0.1/h", false))
                 .contains("private network");
-        assertThat(com.setupsworks.meno.modules.audit.domain.StreamUrlGuard.problem("http://example.com/h", false))
+        assertThat(com.setupsworks.meno.common.web.PublicUrlGuard.problem("http://example.com/h", false))
                 .contains("https://");
     }
 

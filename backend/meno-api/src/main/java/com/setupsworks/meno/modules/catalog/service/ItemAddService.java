@@ -78,13 +78,15 @@ public class ItemAddService {
     private final ItemDefaultsStore defaultsStore;
     private final WarehouseDirectory warehouses;
     private final ItemImageProperties imageProperties;
+    private final ItemMastersService masters;
 
     ItemAddService(ItemStore store, ItemQueries queries, ItemProfileQueries profileQueries, ItemEditService edits,
             ItemProfileService profiles, BarcodeService barcodes, BarcodeProperties barcodeProperties,
             CategoryStore categories, StorageConditionStore storage, UnitStore units, UnitConversions conversions,
             TaxRateDirectory taxRates, PermissionChecker permissions, AuditRecorder audit, Clock clock,
             SupplierLookup suppliers, ItemDefaultsStore defaultsStore, WarehouseDirectory warehouses,
-            ItemImageProperties imageProperties) {
+            ItemImageProperties imageProperties, ItemMastersService masters) {
+        this.masters = masters;
         this.imageProperties = imageProperties;
         this.warehouses = warehouses;
         this.suppliers = suppliers;
@@ -139,6 +141,20 @@ public class ItemAddService {
             UUID looseUnitId, UUID taxRateId, boolean taxInclusive, Integer shelfLifeMonths, Integer warrantyMonths,
             boolean barcodeEnabled, boolean batchEnabled, String remarks, List<String> barcodes,
             boolean generateBarcode, String referenceId, String marketedBy) {
+
+        NewItem withMasters(UUID category, UUID therapeuticClass, UUID packUnit) {
+            return new NewItem(code, name, printName, brand, genericName, composition, manufacturerName, dosageForm,
+                    packType, packQuantity, packLabel, schedule, rxRequired, hsnCode, active, department, nature,
+                    category, therapeuticClass, storageConditionId, packUnit, looseUnitId, taxRateId, taxInclusive,
+                    shelfLifeMonths, warrantyMonths, barcodeEnabled, batchEnabled, remarks, barcodes, generateBarcode,
+                    referenceId, marketedBy);
+        }
+    }
+
+    /** Groups and unit given by name because they may not exist yet; each is used only when its id is not given. */
+    public record MasterNames(String category, String therapeuticClass, String packUnit) {
+
+        static final MasterNames NONE = new MasterNames(null, null, null);
     }
 
     /** The saved medicine, its profile (GST in force, barcodes) and its version (= the ETag). */
@@ -182,12 +198,21 @@ public class ItemAddService {
     /** A new medicine without price or stock defaults (the importer). */
     @Transactional
     public Created create(NewItem n) {
-        return create(n, null);
+        return create(n, null, MasterNames.NONE);
     }
 
+    /** Masters the medicine names that don't exist yet are added in this transaction ({@link ItemMastersService}). */
     @Transactional
-    public Created create(NewItem n, ItemDefaultsRules.Typed typedDefaults) {
+    public Created create(NewItem typedItem, ItemDefaultsRules.Typed typedDefaults, MasterNames names) {
         permissions.require(ItemEditService.MANAGE);
+        NewItem n = typedItem.withMasters(
+                typedItem.categoryId() != null || names.category() == null ? typedItem.categoryId()
+                        : masters.category(CategoryService.KIND_CATEGORY, names.category()),
+                typedItem.therapeuticClassId() != null || names.therapeuticClass() == null
+                        ? typedItem.therapeuticClassId()
+                        : masters.category(CategoryService.KIND_THERAPEUTIC_CLASS, names.therapeuticClass()),
+                typedItem.packUnitId() != null || names.packUnit() == null ? typedItem.packUnitId()
+                        : masters.unit(names.packUnit()));
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
         Instant now = clock.instant();
@@ -228,13 +253,14 @@ public class ItemAddService {
         UUID manufacturerId = null;
         String manufacturerName = null;
         if (n.manufacturerName() != null) {
-            ItemStore.Manufacturer m = store.findOrAddManufacturer(tenantId, n.manufacturerName(), userId, now);
-            if (m.created()) {
-                audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.MANUFACTURER, m.id(),
-                        "Added manufacturer " + m.name()).after(Map.of("name", m.name())));
-            }
+            ItemStore.Manufacturer m = masters.manufacturer(n.manufacturerName());
             manufacturerId = m.id();
             manufacturerName = m.name();
+        }
+        masters.brand(n.brand(), manufacturerId, n.marketedBy());
+        if (n.referenceId() != null && n.composition() != null) {
+            // Only the reference's composition has a known shape; free text would put noise in the salt master.
+            masters.composition(n.composition());
         }
 
         ItemStore.Values values = new ItemStore.Values(n.code(), n.name(), n.printName(), n.brand(), n.genericName(),
@@ -298,34 +324,26 @@ public class ItemAddService {
                     "Pharma medicines are always tracked by batch.");
         }
         if (n.categoryId() != null) {
-            checkCategory(tenantId, n.categoryId(), "CATEGORY", "CATALOG_CATEGORY_NOT_FOUND",
-                    "Choose one of your active categories.");
+            masters.activeGroup(CategoryService.KIND_CATEGORY, n.categoryId());
         }
         if (n.therapeuticClassId() != null) {
-            checkCategory(tenantId, n.therapeuticClassId(), "THERAPEUTIC_CLASS", "CATALOG_CLASS_NOT_FOUND",
-                    "Choose one of your active therapeutic classes.");
+            masters.activeGroup(CategoryService.KIND_THERAPEUTIC_CLASS, n.therapeuticClassId());
         }
         if (n.storageConditionId() != null
                 && storage.find(tenantId, n.storageConditionId(), false).filter(s -> s.values().active()).isEmpty()) {
             throw bad("CATALOG_STORAGE_NOT_FOUND", "Choose one of your active storage conditions.");
         }
-        checkUnits(tenantId, n);
+        checkUnits(n);
         checkTax(n, department);
         return new ItemStore.Extras(department, nature, n.categoryId(), n.therapeuticClassId(), n.storageConditionId(),
                 n.packUnitId(), n.looseUnitId(), n.taxRateId(), n.taxInclusive(), n.shelfLifeMonths(),
                 n.warrantyMonths(), n.barcodeEnabled(), n.batchEnabled(), n.remarks());
     }
 
-    private void checkCategory(UUID tenantId, UUID id, String kind, String code, String message) {
-        if (categories.find(tenantId, id, false).filter(c -> c.kind().equals(kind) && c.active()).isEmpty()) {
-            throw bad(code, message);
-        }
-    }
-
-    private void checkUnits(UUID tenantId, NewItem n) {
+    private void checkUnits(NewItem n) {
         for (UUID unitId : new UUID[] { n.packUnitId(), n.looseUnitId() }) {
-            if (unitId != null && units.find(tenantId, unitId, false).filter(u -> u.values().active()).isEmpty()) {
-                throw bad("CATALOG_UNIT_NOT_FOUND", "Choose one of your active units.");
+            if (unitId != null) {
+                masters.activeUnit(unitId);
             }
         }
         if (n.looseUnitId() == null) {

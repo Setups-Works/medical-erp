@@ -69,6 +69,9 @@ export function isApiError(e: unknown): e is ApiError {
   return e instanceof ApiError;
 }
 
+/** No answer from the API itself: no network (0), or a proxy that could not reach it (the desktop app answers 502). */
+export const isNoAnswerStatus = (status: number) => status === 0 || status === 502 || status === 503 || status === 504;
+
 export type TokenResponse = Response<"/api/v1/auth/login", "post">;
 
 /** A file answer: the bytes and the raw Content-Disposition header (null when the server sent none). */
@@ -90,6 +93,8 @@ export type ApiClientConfig = {
    */
   refreshOnUnauthorized?: boolean;
   onUnauthorized?: () => void;
+  /** Runs on every renewed session before it is used: practice mode swaps it for the practice company's token. Throwing ends the session. */
+  afterRefresh?: (tokens: TokenResponse) => Promise<TokenResponse>;
 };
 
 type RequestOptions<O> = {
@@ -113,6 +118,7 @@ const NO_REFRESH = new Set(["/api/v1/auth/login", "/api/v1/auth/refresh", "/api/
 export function createApiClient(config: ApiClientConfig) {
   const doFetch = config.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   let refreshing: Promise<TokenResponse | null> | null = null;
+  let unreachable = false;
 
   function buildUrl(path: string, params?: Record<string, unknown>, query?: RequestOptions<unknown>["query"]) {
     let url = path.replace(/\{(\w+)\}/g, (_, k: string) => encodeURIComponent(String(params?.[k] ?? "")));
@@ -178,10 +184,13 @@ export function createApiClient(config: ApiClientConfig) {
   function refresh(): Promise<TokenResponse | null> {
     refreshing ??= (async () => {
       try {
-        const tokens = (await send("post", "/api/v1/auth/refresh", {}, true)) as TokenResponse;
+        const renewed = (await send("post", "/api/v1/auth/refresh", {}, true)) as TokenResponse;
+        const tokens = config.afterRefresh ? await config.afterRefresh(renewed) : renewed;
+        unreachable = false;
         config.onSession(tokens);
         return tokens;
-      } catch {
+      } catch (e) {
+        unreachable = e instanceof ApiError && isNoAnswerStatus(e.status);
         config.onSession(null);
         return null;
       } finally {
@@ -209,6 +218,8 @@ export function createApiClient(config: ApiClientConfig) {
       return send("get", path as string, { ...opts, responseType: "file" } as RequestOptions<unknown>, false) as Promise<DownloadedFile>;
     },
     refresh,
+    /** The last refresh got no answer at all, so whether there is a session is unknown (not "signed out"). */
+    isUnreachable: () => unreachable,
   };
 }
 

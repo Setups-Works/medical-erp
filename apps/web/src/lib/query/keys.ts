@@ -25,6 +25,13 @@ export const keys = {
     thread: (staff: boolean, id: string) => ["support", "thread", staff, id] as const,
   },
   delivery: (branchId: string) => ["sales", "delivery", branchId] as const,
+  tracking: { order: (token: string) => ["tracking", "order", token] as const, rider: (token: string) => ["tracking", "rider", token] as const },
+  fleet: {
+    all: ["sales", "delivery", "fleet"] as const,
+    one: (branchId: string) => ["sales", "delivery", "fleet", branchId] as const,
+    performance: (branchId: string, from: string, to: string) => ["sales", "delivery", "fleet", branchId, "performance", from, to] as const,
+    quote: (branchId: string, pincode: string, amount: string) => ["sales", "delivery", "fleet", branchId, "quote", pincode, amount] as const,
+  },
   backups: ["admin", "backups"] as const,
   branding: ["admin", "branding"] as const,
   sandbox: ["admin", "sandbox"] as const,
@@ -35,11 +42,16 @@ export const keys = {
   licenseStatus: ["admin", "license", "status"] as const,
   loyaltyProgram: ["crm", "loyalty-program"] as const,
   loyaltyEntries: (partyId: string) => ["crm", "loyalty-entries", partyId] as const,
+  offers: { all: ["crm", "offers"] as const, options: ["crm", "offers", "options"] as const, list: (filter: Record<string, unknown>, page: number) => ["crm", "offers", "list", filter, page] as const, usage: (from: string, to: string) => ["crm", "offers", "usage", from, to] as const },
+  giftVouchers: { all: ["crm", "vouchers"] as const, options: ["crm", "vouchers", "options"] as const, list: (filter: Record<string, unknown>, page: number) => ["crm", "vouchers", "list", filter, page] as const, one: (id: string) => ["crm", "vouchers", "one", id] as const },
   segments: ["crm", "segments"] as const,
   segmentMembers: (id: string) => ["crm", "segments", id, "members"] as const,
   memberships: ["crm", "memberships"] as const,
   crmDashboard: (days: number) => ["crm", "dashboard", days] as const,
   complaints: ["crm", "complaints"] as const,
+  tickets: { all: ["crm", "tickets"] as const, options: ["crm", "tickets", "options"] as const, list: (f: Record<string, string>, page: number) => ["crm", "tickets", "list", f, page] as const, one: (id: string) => ["crm", "tickets", "one", id] as const },
+  dose: { all: ["crm", "dose"] as const, settings: ["crm", "dose", "settings"] as const, list: (q: string, page: number) => ["crm", "dose", "list", q, page] as const, suggestions: (partyId: string) => ["crm", "dose", "suggestions", partyId] as const, messages: (id: string) => ["crm", "dose", "messages", id] as const },
+  feedback: { all: ["crm", "feedback"] as const, settings: ["crm", "feedback", "settings"] as const, list: (status: string, maxRating: string, page: number) => ["crm", "feedback", "list", status, maxRating, page] as const, form: (token: string) => ["crm", "feedback", "form", token] as const },
   customerBenefits: (id: string) => ["crm", "benefits", id] as const,
   campaigns: ["crm", "campaigns"] as const,
   followUps: ["crm", "follow-ups"] as const,
@@ -158,6 +170,8 @@ export const keys = {
   branches: {
     all: ["branches"] as const,
     options: ["branches", "options"] as const,
+    storePage: (id: string) => ["branches", "store-page", id] as const,
+    publicPage: (slug: string) => ["store-page", slug] as const,
     list: (companyId: string | undefined, page: number) => ["branches", "list", companyId, page] as const,
   },
   numberSeries: {
@@ -256,7 +270,6 @@ export const keys = {
     saltOptions: ["catalog", "salt-options"] as const,
     salts: (filter: Record<string, string | number | boolean | undefined>, page: number) => ["catalog", "salts", filter, page] as const,
     compositions: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "compositions", filter, page] as const,
-    formOptions: ["catalog", "form-options"] as const,
   },
 
   // inventory dashboard (inventory /api/v1/dashboard/inventory, DSH-04) — Meyyarivu
@@ -335,6 +348,8 @@ export const keys = {
     bounce: (id: string) => ["receipt", "bounce", id] as const,
     bounces: (customerId: string) => ["receipt", "bounces", customerId] as const,
     bounceOptions: ["receipt", "bounce-options"] as const,
+    collectCustomers: ["receipt", "collect", "customers"] as const,
+    collectInvoices: (customerId: string, branchId: string) => ["receipt", "collect", "invoices", customerId, branchId] as const,
   },
   // customer history, "customer 360" (reporting /api/v1/customers/{id}/history, CRM-01)
   crm: {
@@ -447,6 +462,29 @@ export const keys = {
   branchClone: { all: ["branch-clone"] as const, options: ["branch-clone", "options"] as const, preview: (s: string, t: string) => ["branch-clone", "preview", s, t] as const, history: (page: number) => ["branch-clone", "history", page] as const },
   customFields: { all: ["custom-fields"] as const, list: (target: string | undefined) => ["custom-fields", "list", target] as const, options: ["custom-fields", "options"] as const, values: (target: string, recordId: string) => ["custom-fields", "values", target, recordId] as const },
   centralControl: { all: ["central-control"] as const, status: ["central-control", "status"] as const, pushes: (entity: string | undefined, branchId: string | undefined, page: number) => ["central-control", "pushes", entity, branchId, page] as const, overrides: (branchId: string | undefined, entity: string | undefined) => ["central-control", "overrides", branchId, entity] as const, records: (entity: string, q: string) => ["central-control", "records", entity, q] as const },
+  assistant: { all: ["assistant"] as const, home: ["assistant", "home"] as const, conversation: (id: string) => ["assistant", "conversation", id] as const, settings: ["assistant", "settings"] as const, documents: ["assistant", "documents"] as const, documentSearch: (q: string) => ["assistant", "documents", "search", q] as const },
+  hospital: {
+    all: ["hospital"] as const,
+    admissions: (status: string, q: string, page: number) => ["hospital", "admissions", status, q, page] as const,
+    admission: (id: string) => ["hospital", "admission", id] as const,
+    payers: ["hospital", "payers"] as const,
+    claims: ["hospital", "claims"] as const,
+    prescriptions: (status: string, page: number) => ["hospital", "prescriptions", status, page] as const,
+  },
+  gsp: ["gstProvider"] as const,
+  online: {
+    all: ["online"] as const,
+    orders: (status: string, page: number) => ["online", "orders", status, page] as const,
+    order: (id: string) => ["online", "order", id] as const,
+    channels: ["online", "channels"] as const,
+    listings: (code: string) => ["online", "listings", code] as const,
+  },
+  shop: {
+    info: (key: string) => ["shop", key] as const,
+    items: (key: string, q: string) => ["shop", key, "items", q] as const,
+    order: (key: string, ref: string) => ["shop", key, "order", ref] as const,
+  },
+  sso: { settings: ["sso", "settings"] as const, roles: ["sso", "roles"] as const },
   dataResidency: { all: ["data-residency"] as const, status: ["data-residency", "status"] as const, certificate: (id: string) => ["data-residency", "certificate", id] as const },
   securityPolicy: { all: ["security-policy"] as const, policy: ["security-policy", "policy"] as const, protection: ["security-policy", "protection"] as const },
   fraudAlerts: { all: ["fraud-alerts"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["fraud-alerts", "list", filter, page] as const, one: (id: string) => ["fraud-alerts", "one", id] as const, rules: ["fraud-alerts", "rules"] as const },
@@ -458,11 +496,17 @@ export const keys = {
   exportCentre: { all: ["export-centre"] as const, options: ["export-centre", "options"] as const, fields: ["export-centre", "fields"] as const, schedules: ["export-centre", "schedules"] as const, jobs: (filter: Record<string, string | undefined>, page: number) => ["export-centre", "jobs", filter, page] as const },
   stockRequests: { all: ["stock-requests"] as const, options: ["stock-requests", "options"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["stock-requests", "list", filter, page] as const },
   sms: { all: ["sms"] as const },
+  incomeTax: { all: ["income-tax"] as const, one: (pan: string | undefined, taxYear: number | undefined) => ["income-tax", pan, taxYear] as const },
   finalAccounts: { all: ["final-accounts"] as const, one: (from: string, to: string) => ["final-accounts", from, to] as const },
   customerSales: { all: ["customer-sales"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["customer-sales", filter, page] as const },
   manufacturerReport: { all: ["manufacturer-report"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["manufacturer-report", filter, page] as const },
   staffPerformance: { all: ["staff-performance"] as const, list: (by: string, filter: Record<string, string | undefined>, page: number) => ["staff-performance", by, filter, page] as const, counters: (filter: Record<string, string | undefined>, page: number) => ["staff-performance", "counters", filter, page] as const },
   salesPerformance: { all: ["sales-performance"] as const, list: (view: string, filter: Record<string, string | undefined>, page: number) => ["sales-performance", view, filter, page] as const },
+  intelligence: {
+    all: ["intelligence"] as const,
+    list: (tab: string, filter: Record<string, string | undefined>, page: number) => ["intelligence", tab, filter, page] as const,
+    one: (kind: string, id: string, branch?: string) => ["intelligence", kind, id, branch] as const,
+  },
   salesmanReport: { all: ["salesman-report"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["salesman-report", filter, page] as const },
   destruction: { all: ["destruction"] as const, options: ["destruction", "options"] as const, candidates: (q: string) => ["destruction", "candidates", q] as const, list: (filter: Record<string, string | undefined>, page: number) => ["destruction", "list", filter, page] as const, one: (id: string) => ["destruction", "one", id] as const },
   yearClosing: { all: ["year-closing"] as const, years: ["year-closing", "years"] as const, one: (id: string) => ["year-closing", "one", id] as const },
@@ -553,6 +597,7 @@ export const keys = {
   },
   counts: {
     all: ["stock-counts"] as const,
+    barcode: (code: string) => ["stock-counts", "barcode", code] as const,
     options: ["stock-counts", "options"] as const,
     list: (status: string, branch: string, page: number) => ["stock-counts", "list", status, branch, page] as const,
     detail: (id: string) => ["stock-counts", "detail", id] as const,
@@ -628,6 +673,12 @@ export const keys = {
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
   // the keys a person changed (identity /api/v1/me/shortcuts, MKT-08)
   shortcuts: ["shortcuts"] as const,
+  // the language a person sees MENO in (tenancy /api/v1/me/language, PLT-18)
+  myLanguage: ["my-language"] as const,
+  // the counter PIN and who can be switched to (PLT-10)
+  counterPin: ["counter-pin"] as const,
+  counterPeople: ["counter-pin", "people"] as const,
+  myEdition: ["my-edition"] as const,
   purchase: {
     // purchase invoice entry (/purchase/invoices/new)
     all: ["purchase"] as const,
@@ -860,5 +911,56 @@ export const keys = {
     items: (connectionId: string, q: string) => ["trade", "items", connectionId, q] as const,
     quote: (connectionId: string, lines: { distributorItemId: string; qty: string }[]) => ["trade", "quote", connectionId, lines] as const,
     quotesAll: ["trade", "quote"] as const,
+    // distributor marketplace (/purchase/marketplace, PUR-18)
+    marketAll: ["trade", "market"] as const,
+    market: (q: string) => ["trade", "market", "items", q] as const,
+    marketCompare: (lines: { itemId: string; qty: string; offerKeys: string[] }[]) => ["trade", "market", "compare", lines] as const,
+    offerLists: ["trade", "market", "lists"] as const,
+    offerLines: (supplierId: string, unmatched: boolean, page: number) => ["trade", "market", "lines", supplierId, unmatched, page] as const,
+    portal: ["trade", "portal-accesses"] as const,
+  },
+
+  // field sales (/wholesale/salesman-orders, MOB-02). `online` is in the reading keys, so a new connection reads again
+  fieldSales: {
+    all: ["fieldSales"] as const,
+    me: (user: string | undefined, online: boolean) => ["fieldSales", "me", user, online] as const,
+    day: (user: string | undefined, online: boolean) => ["fieldSales", "day", user, online] as const,
+    sheet: (user: string | undefined, online: boolean, customerId: string, branchId: string | undefined) => ["fieldSales", "sheet", user, online, customerId, branchId] as const,
+    savedAll: ["fieldSales", "saved"] as const,
+    saved: (user: string | undefined) => ["fieldSales", "saved", user] as const,
+    items: (customerId: string, branchId: string | undefined, q: string) => ["fieldSales", "items", customerId, branchId, q] as const,
+    quote: (customerId: string, branchId: string | undefined, lines: { itemId: string; qty: string }[]) => ["fieldSales", "quote", customerId, branchId, lines] as const,
+    waitingAll: ["fieldSales", "waiting"] as const,
+    waiting: (user: string | undefined) => ["fieldSales", "waiting", user] as const,
+    visits: (filter: Record<string, string | boolean | undefined>, page: number) => ["fieldSales", "visits", filter, page] as const,
+    visit: (id: string) => ["fieldSales", "visit", id] as const,
+    team: (date: string) => ["fieldSales", "team", date] as const,
+    logins: ["fieldSales", "logins"] as const,
+  },
+
+  // retailer portal, the retailer's own side (/portal, WHS-10): never mixed with a MENO sign-in's data
+  portal: {
+    all: ["portal"] as const,
+    me: ["portal", "me"] as const,
+    link: (token: string) => ["portal", "link", token] as const,
+    items: (q: string) => ["portal", "items", q] as const,
+    quote: (lines: { itemId: string; qty: string }[]) => ["portal", "quote", lines] as const,
+    orders: ["portal", "orders"] as const,
+    orderList: (page: number) => ["portal", "orders", "list", page] as const,
+    order: (id: string) => ["portal", "orders", "one", id] as const,
+    outstanding: ["portal", "outstanding"] as const,
+  },
+  training: {
+    all: ["training"] as const,
+    mine: ["training", "mine"] as const,
+    staff: (q: string, page: number) => ["training", "staff", q, page] as const,
+  },
+  developer: {
+    all: ["developer"] as const,
+    apiKeys: ["developer", "api-keys"] as const,
+    webhooks: ["developer", "webhooks"] as const,
+    publicApi: ["developer", "public-api"] as const,
+    allMessages: (webhookId: string, event: string, status: string, page: number) => ["developer", "webhooks", "all", webhookId, event, status, page] as const,
+    webhookMessages: (id: string, status: string, page: number) => ["developer", "webhooks", id, status, page] as const,
   },
 };

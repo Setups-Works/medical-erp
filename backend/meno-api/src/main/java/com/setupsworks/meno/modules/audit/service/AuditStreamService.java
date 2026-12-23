@@ -5,13 +5,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.setupsworks.meno.common.web.PublicUrlGuard;
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.persistence.Uuids;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
-import com.setupsworks.meno.modules.audit.domain.StreamUrlGuard;
 import com.setupsworks.meno.modules.audit.repository.AuditChainStore;
 import com.setupsworks.meno.modules.audit.repository.AuditStreamStore;
 import com.setupsworks.meno.modules.audit.repository.AuditStreamStore.Endpoint;
@@ -159,7 +159,7 @@ public class AuditStreamService {
     }
 
     private String checkedUrl(String url) {
-        String problem = StreamUrlGuard.problem(url, allowInsecure);
+        String problem = PublicUrlGuard.problem(url, allowInsecure);
         if (problem != null) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "AUDIT_STREAM_URL_INVALID", problem);
         }

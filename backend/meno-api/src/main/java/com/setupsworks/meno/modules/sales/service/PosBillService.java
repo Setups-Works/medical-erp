@@ -4,7 +4,9 @@ import com.setupsworks.meno.modules.party.api.CustomerDues;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,11 +36,13 @@ import com.setupsworks.meno.modules.party.api.CustomerLookup;
 import com.setupsworks.meno.modules.party.api.CustomerLookup.CustomerRef;
 import com.setupsworks.meno.modules.pricing.api.DiscountLimit;
 import com.setupsworks.meno.modules.pricing.api.Margin;
+import com.setupsworks.meno.modules.pricing.api.Offers;
 import com.setupsworks.meno.modules.sales.api.DispensingFacts;
 import com.setupsworks.meno.modules.sales.api.DispensingFacts.DoctorRef;
 import com.setupsworks.meno.modules.sales.api.DispensingFacts.Warning;
 import com.setupsworks.meno.modules.sales.api.PrescriptionCheck;
 import com.setupsworks.meno.modules.sales.domain.CounterChoices;
+import com.setupsworks.meno.modules.sales.domain.GiftVoucherRules;
 import com.setupsworks.meno.modules.sales.domain.HeldBillRules;
 import com.setupsworks.meno.modules.sales.domain.PosMaths;
 import com.setupsworks.meno.modules.sales.repository.PosBillStore;
@@ -109,6 +113,8 @@ public class PosBillService {
     private final ServiceItemStore serviceItems;
 
     private final com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants;
+    private final Offers offers;
+    private final GiftVoucherService giftVouchers;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
@@ -117,7 +123,9 @@ public class PosBillService {
             Clock clock,
             ApplicationEventPublisher events, com.setupsworks.meno.modules.inventory.api.StockReservations reservations,
             DispensingFacts facts, ServiceItemStore serviceItems,
-            com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants) {
+            com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants, Offers offers, GiftVoucherService giftVouchers) {
+        this.offers = offers;
+        this.giftVouchers = giftVouchers;
         this.tenants = tenants;
         this.store = store;
         this.items = items;
@@ -199,7 +207,13 @@ public class PosBillService {
 
     public record NewBill(UUID branchId, UUID partyId, String customerName, UUID prescriptionId,
             String billDiscountPct, List<NewLine> lines, List<NewPayment> payments, WalkIn walkIn, UUID doctorId,
-            List<NewService> services, List<String> safetyConfirmed) {
+            List<NewService> services, List<String> safetyConfirmed, String couponCode, boolean withOffers) {
+
+        /** Without offers: a quotation keeps the price it promised. */
+        public NewBill(UUID branchId, UUID partyId, String customerName, UUID prescriptionId, String billDiscountPct, List<NewLine> lines,
+                List<NewPayment> payments, WalkIn walkIn, UUID doctorId, List<NewService> services, List<String> safetyConfirmed) {
+            this(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, walkIn, doctorId, services, safetyConfirmed, null, false);
+        }
 
         public NewBill {
             lines = lines == null ? List.of() : lines;
@@ -212,25 +226,35 @@ public class PosBillService {
             this(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, null, null, null, null);
         }
 
+        /** A bill priced offline got no offers at the counter, so it gets none when it is posted (DSK-02). */
+        public NewBill withoutOffers() {
+            return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, walkIn,
+                    doctorId, services, safetyConfirmed, null, false);
+        }
+
         NewBill withLines(List<NewLine> next) {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct, next, payments, walkIn,
-                    doctorId, services, safetyConfirmed);
+                    doctorId, services, safetyConfirmed, couponCode, withOffers);
         }
 
         NewBill withSafetyConfirmed(List<String> keys) {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, walkIn,
-                    doctorId, services, keys);
+                    doctorId, services, keys, couponCode, withOffers);
         }
     }
 
     public record PosLineView(UUID itemId, UUID batchId, String itemName, String packLabel, String manufacturerName,
             String hsnCode, String schedule, String batchNo, LocalDate expiryDate, String qty, String looseQty,
             String mrp, String rate, String discountPct, String discount, String billDiscount, String taxable,
-            String gstRate, String gst, String cess, String total) {
+            String gstRate, String gst, String cess, String total, String offerDiscount) {
     }
 
     public record PosTotals(String subTotal, String itemDiscount, String billDiscount, String taxable, String cgst,
-            String sgst, String igst, String cess, String roundOff, String grandTotal, String services) {
+            String sgst, String igst, String cess, String roundOff, String grandTotal, String services, String offerDiscount) {
+    }
+
+    /** An offer on the bill (PRC-15); {@code couponCode} when a code brought it. */
+    public record PosOffer(UUID offerId, String name, String couponCode, String discount) {
     }
 
     /** A service on the bill as priced (POS-26). */
@@ -238,8 +262,12 @@ public class PosBillService {
             String gstRate, String gst, String total) {
     }
 
-    /** {@code interState}: IGST is charged, because the place of supply is another state than the shop's (GST-01). */
-    public record PosQuote(List<PosLineView> lines, PosTotals totals, List<PosServiceView> services, boolean interState) {
+    /**
+     * {@code interState}: IGST is charged, because the place of supply is another state than the shop's (GST-01).
+     * {@code couponProblem}: why the typed code takes nothing off; the bill can't be saved with such a code.
+     */
+    public record PosQuote(List<PosLineView> lines, PosTotals totals, List<PosServiceView> services, boolean interState, List<PosOffer> offers,
+            String couponProblem) {
     }
 
     public record PosBill(UUID id, String docNo, LocalDate docDate, String grandTotal, String tendered,
@@ -522,29 +550,41 @@ public class PosBillService {
     public PosQuote quote(NewBill bill, UUID approvalKey) {
         permissions.require(CREATE);
         UUID tenantId = TenantContext.requireTenantId();
-        Priced priced = price(tenantId, branch(tenantId, bill.branchId()), bill, approvalKey);
+        Priced priced = price(tenantId, branch(tenantId, bill.branchId()), bill, approvalKey, now(), true);
         return new PosQuote(priced.lines().stream().map(PosBillService::view).toList(), view(priced.totals(), priced.servicesTotal()),
-                priced.services().stream().map(PosBillService::view).toList(), priced.interState());
+                priced.services().stream().map(PosBillService::view).toList(), priced.interState(),
+                priced.offers().applied().stream().map(o -> new PosOffer(o.offerId(), o.name(), o.couponCode(), amount(o.discount()))).toList(),
+                priced.offers().couponProblem());
     }
 
     // ------------------------------------------------------------------ post
 
     @Transactional
     public PosBill post(NewBill bill, UUID idempotencyKey) {
-        return post(bill, idempotencyKey, today(), true);
+        return post(bill, idempotencyKey, now(), true, null);
     }
 
-    /** A bill issued offline earlier is dated that day: its number and financial year follow that date. */
+    /** A bill issued offline earlier is dated that day: its number, financial year and offers follow that moment. */
     @Transactional
-    public PosBill post(NewBill bill, UUID idempotencyKey, LocalDate docDate) {
-        return post(bill, idempotencyKey, docDate, false);
+    public PosBill post(NewBill bill, UUID idempotencyKey, Instant issuedAt) {
+        return post(bill, idempotencyKey, LocalDateTime.ofInstant(issuedAt, INDIA), false, null);
+    }
+
+    /**
+     * As {@link #post(NewBill, UUID, Instant)}, refused with {@code SALES_POS_OFFLINE_TOTAL_MISMATCH} when the server
+     * does not come to the total the counter took from the customer.
+     */
+    @Transactional
+    public PosBill post(NewBill bill, UUID idempotencyKey, Instant issuedAt, BigDecimal counterTotal) {
+        return post(bill, idempotencyKey, LocalDateTime.ofInstant(issuedAt, INDIA), false, counterTotal);
     }
 
     /**
      * {@code atCounter} false: the medicines were already handed over offline, so nobody can confirm a safety warning or
      * ask the patient's name any more. What was missed goes in the audit entry instead of blocking the bill.
      */
-    private PosBill post(NewBill bill, UUID idempotencyKey, LocalDate docDate, boolean atCounter) {
+    private PosBill post(NewBill bill, UUID idempotencyKey, LocalDateTime issuedAt, boolean atCounter, BigDecimal counterTotal) {
+        LocalDate docDate = issuedAt.toLocalDate();
         permissions.require(CREATE);
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElseThrow(() -> new MenoException(HttpStatus.UNAUTHORIZED,
@@ -564,8 +604,16 @@ public class PosBillService {
                 : HeldBillRules.text(bill.customerName(), HeldBillRules.CUSTOMER_NAME_MAX,
                         "SALES_POS_CUSTOMER_NAME_INVALID", "customerName", "customer name");
         WalkIn walkIn = walkIn(bill.walkIn(), customer);
-        Priced priced = price(tenantId, branchId, bill, idempotencyKey);
+        Priced priced = price(tenantId, branchId, bill, idempotencyKey, issuedAt, atCounter);
+        if (atCounter && priced.offers().couponProblem() != null) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_COUPON_NOT_USED", priced.offers().couponProblem()).setProperty("field", "couponCode");
+        }
         PosMaths.Totals t = priced.totals();
+        if (counterTotal != null && counterTotal.compareTo(t.grandTotal()) != 0) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_OFFLINE_TOTAL_MISMATCH",
+                    "The counter billed ₹" + amount(counterTotal) + " offline but the server comes to ₹" + amount(t.grandTotal())
+                            + ". Check the prices and GST rates before posting it.");
+        }
         List<UUID> billed = priced.lines().stream().map(l -> l.item().id()).distinct().toList();
         prescriptions.enforce(branchId, billed, bill.prescriptionId());
         List<String> missed = new ArrayList<>();
@@ -599,21 +647,21 @@ public class PosBillService {
             PosMaths.Priced p = l.priced();
             lines.add(new PosBillStore.Line(lineId, no++, l.item().id(), l.item().name(), l.batch().id(),
                     l.batch().batchNo(), l.batch().expiryDate(), p.stockPacks(), l.looseQty(), l.batch().mrp(),
-                    p.unitRate(), l.discountPct(), p.itemDiscount().add(p.billDiscount()), p.billDiscount(),
+                    p.unitRate(), l.discountPct(), p.itemDiscount().add(p.offerDiscount()).add(p.billDiscount()), p.billDiscount(),
                     l.gstRate(), l.cessRate(), p.taxable(), p.cgst(), p.sgst(), p.igst(), p.cess(), p.total(),
                     l.item().hsnCode(), l.item().manufacturerName(), l.item().packLabel(), l.item().schedule(),
                     l.fefoReason(), l.convertedFrom() == null ? null : l.convertedFrom().id(),
-                    l.convertedFrom() == null ? null : l.convertedFrom().name()));
+                    l.convertedFrom() == null ? null : l.convertedFrom().name(), p.offerDiscount()));
             takes.add(new SaleStock.Take(lineId, l.batch().id(), p.stockPacks(), l.fefoReason()));
         }
         try {
             store.insert(tenantId, new PosBillStore.Header(id, branchId, companyId, year.id(), docNo, docDate,
                     customer == null ? null : customer.id(), customerName, money.label(), bill.prescriptionId(),
-                    t.gross(), t.itemDiscount().add(t.billDiscount()), t.billDiscount(), t.taxable(), t.cgst(),
+                    t.gross(), t.itemDiscount().add(t.offerDiscount()).add(t.billDiscount()), t.billDiscount(), t.taxable(), t.cgst(),
                     t.sgst(), t.igst(), t.cess(), t.roundOff(), t.grandTotal(), money.tendered(), money.change(),
                     idempotencyKey, walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(),
                     priced.customerGstin(), priced.placeOfSupply(), doctor == null ? null : doctor.id(), doctor == null ? null : doctor.name(),
-                    priced.servicesTotal()), lines, money.payments(), userId, clock.instant());
+                    priced.servicesTotal(), t.offerDiscount()), lines, money.payments(), userId, clock.instant());
         } catch (DuplicateKeyException e) {
             throw new MenoException(HttpStatus.CONFLICT, "COMMON_IDEMPOTENCY_IN_PROGRESS",
                     "This bill is already being saved. Try again in a moment.");
@@ -624,12 +672,16 @@ public class PosBillService {
         if (!takes.isEmpty()) {
             stock.sell(tenantId, branchId, id, takes, userId);
         }
+        for (VoucherPart v : money.vouchers()) {
+            giftVouchers.redeem(tenantId, branchId, v.code(), v.amount(), id, docDate, v.field());
+        }
+        offers.record(priced.ask(), id, docDate, t.grandTotal(), priced.offers().applied());
         events.publishEvent(new SalePosted(tenantId, id));
         if (bill.prescriptionId() != null) {
             prescriptions.attach(bill.prescriptionId(), id, docNo);
         }
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_INVOICE, id, "Billed " + docNo)
-                .after(snapshot(docNo, t, lines, money, priced.services(), warnings, missed)));
+                .after(snapshot(docNo, t, lines, money, priced.services(), warnings, missed, priced.offers().applied())));
         return new PosBill(id, docNo, docDate, amount(t.grandTotal()), amount(money.tendered()), amount(money.change()),
                 money.label(), false);
     }
@@ -637,11 +689,16 @@ public class PosBillService {
     // ------------------------------------------------------------------ pricing
 
     private record PricedLine(Item item, Batch batch, BigDecimal looseQty, BigDecimal discountPct, BigDecimal gstRate,
-            BigDecimal cessRate, String fefoReason, Item convertedFrom, PosMaths.Priced priced) {
+            BigDecimal cessRate, String fefoReason, Item convertedFrom, PosMaths.Line asked, PosMaths.Priced priced) {
+
+        PricedLine withOffer(BigDecimal amount, PriceMode mode, boolean intraState) {
+            return amount.signum() == 0 ? this : new PricedLine(item, batch, looseQty, discountPct, gstRate, cessRate, fefoReason, convertedFrom, asked,
+                    PosMaths.price(asked.withOffer(amount), mode, intraState));
+        }
     }
 
     private record Priced(List<PricedLine> lines, List<PosBillStore.ServiceLine> services, BigDecimal servicesTotal,
-            PosMaths.Totals totals, String customerGstin, String placeOfSupply, boolean interState) {
+            PosMaths.Totals totals, String customerGstin, String placeOfSupply, boolean interState, Offers.Ask ask, Offers.Outcome offers) {
     }
 
     // ------------------------------------------------------------------ people and safety (POS-05, POS-30, CMP-13)
@@ -692,7 +749,7 @@ public class PosBillService {
         return found;
     }
 
-    private Priced price(UUID tenantId, UUID branchId, NewBill bill, UUID approvalKey) {
+    private Priced price(UUID tenantId, UUID branchId, NewBill bill, UUID approvalKey, LocalDateTime moment, boolean checkLimits) {
         if (bill.lines().isEmpty() && bill.services().isEmpty()) {
             throw bad("SALES_POS_LINES_REQUIRED", "lines", "Add at least one medicine or service to the bill.");
         }
@@ -765,8 +822,8 @@ public class PosBillService {
                         "There is no GST rate for " + item.name() + ". Set its HSN code and rate first.")
                         .setProperty("field", at + "itemId");
             }
-            PosMaths.Priced p = PosMaths.price(new PosMaths.Line(packRate(batch), batch.mrp(), item.unitsPerPack(),
-                    qty, loose, pct, billPct, rate.rate(), rate.cess()), mode, intraState);
+            PosMaths.Line asked = new PosMaths.Line(packRate(batch), batch.mrp(), item.unitsPerPack(), qty, loose, pct, billPct, rate.rate(), rate.cess());
+            PosMaths.Priced p = PosMaths.price(asked, mode, intraState);
             if (p.aboveMrp()) {
                 throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_ABOVE_MRP",
                         item.name() + " would be billed above its MRP.").setProperty("field", at + "batchId");
@@ -788,13 +845,33 @@ public class PosBillService {
                         .setProperty("field", at + "qty");
             }
             out.add(new PricedLine(item, batch, loose, pct, rate.rate(), rate.cess(),
-                    fefo(l.fefoReason(), batch, batches.get(0), item, at), convertedFrom(tenantId, l, at), p));
+                    fefo(l.fefoReason(), batch, batches.get(0), item, at), convertedFrom(tenantId, l, at), asked, p));
+        }
+        Offers.Ask ask = offerAsk(tenantId, branchId, bill, out, moment, checkLimits);
+        Offers.Outcome offered = bill.withOffers() ? offers.evaluate(ask) : new Offers.Outcome(List.of(), List.of(), null);
+        if (!offered.applied().isEmpty()) {
+            for (int i = 0; i < out.size(); i++) {
+                out.set(i, out.get(i).withOffer(offered.lineDiscounts().get(i), mode, intraState));
+            }
         }
         List<PosMaths.Priced> priced = new ArrayList<>(out.stream().map(PricedLine::priced).toList());
         List<PosBillStore.ServiceLine> services = services(tenantId, bill.services(), mode, intraState, priced);
         BigDecimal servicesTotal = services.stream().map(PosBillStore.ServiceLine::total).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Priced(out, services, servicesTotal, PosMaths.totals(priced, settings.flag("pricing.round_grand_total")),
-                buyer == null ? null : buyer.gstin(), place, !intraState);
+                buyer == null ? null : buyer.gstin(), place, !intraState, ask, offered);
+    }
+
+    /** What the offers look at: every line, with a prescription medicine's worth nothing unless the business lets offers count for them. */
+    private Offers.Ask offerAsk(UUID tenantId, UUID branchId, NewBill bill, List<PricedLine> lines, LocalDateTime moment, boolean checkLimits) {
+        Set<UUID> left = !bill.withOffers() || lines.isEmpty() || settings.flag("pricing.offers_on_prescription_items") ? Set.of()
+                : facts.needPrescription(lines.stream().map(l -> l.item().id()).distinct().toList());
+        List<Offers.Line> asked = lines.stream().map(l -> {
+            PosMaths.Priced p = l.priced();
+            boolean out = left.contains(l.item().id());
+            return new Offers.Line(l.item().id(), p.stockPacks(), l.looseQty() == null && !out, out ? BigDecimal.ZERO : p.gross().subtract(p.itemDiscount()),
+                    l.batch().expiryDate(), out || l.discountPct().signum() > 0);
+        }).toList();
+        return new Offers.Ask(tenantId, branchId, bill.partyId(), moment, bill.couponCode(), asked, from -> store.spentSince(tenantId, bill.partyId(), from), checkLimits);
     }
 
     /** POS-26: the price and GST come from the service, and the bill discount is for medicines only. Adds to {@code priced}. */
@@ -856,7 +933,10 @@ public class PosBillService {
 
     // ------------------------------------------------------------------ payments (POS-07)
 
-    private record Money(List<PosBillStore.Payment> payments, BigDecimal tendered, BigDecimal change,
+    private record VoucherPart(String code, BigDecimal amount, String field) {
+    }
+
+    private record Money(List<PosBillStore.Payment> payments, List<VoucherPart> vouchers, BigDecimal tendered, BigDecimal change,
             BigDecimal credit, String label) {
     }
 
@@ -868,6 +948,7 @@ public class PosBillService {
         BigDecimal other = BigDecimal.ZERO;
         BigDecimal onCredit = BigDecimal.ZERO;
         List<PosBillStore.Payment> out = new ArrayList<>();
+        List<VoucherPart> vouchers = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             NewPayment p = list.get(i);
             String at = "payments[" + i + "].";
@@ -891,6 +972,16 @@ public class PosBillService {
                 }
                 onCredit = onCredit.add(value);
             }
+            if ("VOUCHER".equals(p.tender())) {
+                String code = GiftVoucherRules.code(p.reference());
+                if (code == null) {
+                    throw bad("SALES_VOUCHER_CODE_INVALID", at + "reference", "Enter the 12 letters and digits on the gift voucher.");
+                }
+                vouchers.add(new VoucherPart(code, value, at + "reference"));
+                // The whole code is as good as cash, so the bill keeps only its end.
+                out.add(new PosBillStore.Payment(p.tender(), value, GiftVoucherRules.masked(code)));
+                continue;
+            }
             out.add(new PosBillStore.Payment(p.tender(), value, HeldBillRules.text(p.reference(), 40,
                     "SALES_POS_REFERENCE_INVALID", at + "reference", "reference")));
         }
@@ -913,10 +1004,14 @@ public class PosBillService {
         if (label.isEmpty()) {
             label = labels.get("CASH");
         }
-        return new Money(out, tendered, change, onCredit, label.length() > 50 ? label.substring(0, 50) : label);
+        return new Money(out, vouchers, tendered, change, onCredit, label.length() > 50 ? label.substring(0, 50) : label);
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock.withZone(INDIA));
+    }
 
     private LocalDate today() {
         return LocalDate.now(clock.withZone(INDIA));
@@ -1034,7 +1129,7 @@ public class PosBillService {
                 l.batch().expiryDate(), plain(p.stockPacks()), plain(l.looseQty()), amount(l.batch().mrp()),
                 plain(p.unitRate()), plain(l.discountPct()), amount(p.itemDiscount()), amount(p.billDiscount()),
                 amount(p.taxable()), plain(l.gstRate()), amount(p.cgst().add(p.sgst()).add(p.igst())),
-                amount(p.cess()), amount(p.total()));
+                amount(p.cess()), amount(p.total()), amount(p.offerDiscount()));
     }
 
     private static PosServiceView view(PosBillStore.ServiceLine s) {
@@ -1045,7 +1140,7 @@ public class PosBillService {
     private static PosTotals view(PosMaths.Totals t, BigDecimal services) {
         return new PosTotals(amount(t.gross()), amount(t.itemDiscount()), amount(t.billDiscount()),
                 amount(t.taxable()), amount(t.cgst()), amount(t.sgst()), amount(t.igst()), amount(t.cess()),
-                amount(t.roundOff()), amount(t.grandTotal()), amount(services));
+                amount(t.roundOff()), amount(t.grandTotal()), amount(services), amount(t.offerDiscount()));
     }
 
     private static String cut(String text, int max) {
@@ -1061,7 +1156,8 @@ public class PosBillService {
     }
 
     private static Map<String, Object> snapshot(String docNo, PosMaths.Totals t, List<PosBillStore.Line> lines,
-            Money money, List<PosBillStore.ServiceLine> services, List<Warning> warnings, List<String> missed) {
+            Money money, List<PosBillStore.ServiceLine> services, List<Warning> warnings, List<String> missed,
+            List<Offers.Applied> offers) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("docNo", docNo);
         m.put("grandTotal", amount(t.grandTotal()));
@@ -1079,6 +1175,9 @@ public class PosBillService {
             }
             return line;
         }).toList());
+        if (!offers.isEmpty()) {
+            m.put("offers", offers.stream().map(o -> o.name() + (o.couponCode() == null ? "" : " (" + o.couponCode() + ")") + ": " + amount(o.discount())).toList());
+        }
         if (!services.isEmpty()) {
             m.put("services", services.stream().map(s -> s.name() + " x " + plain(s.qty())).toList());
         }

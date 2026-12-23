@@ -17,6 +17,9 @@ InvoicePosted, InvoiceCancelled, OrderConfirmed
 ## Allowed dependencies
 catalog::api, party::api, pricing::api, taxation::api, inventory::api, compliance::api, tenancy::api
 
+## Built so far (Retail dashboard figures, DSH-02, Hub #986)
+- `GET /api/v1/dashboard/retail` -> `{ date, tiles: [{ key, status: "READY", kind: MONEY|COUNT|TOP, value, count, parts: [{label, value}] }] }`: today's (India date) POSTED RETAIL bills of the branches the person works at. COUNTER_SALES (billed), BILLS_TODAY, COLLECTIONS_BY_MODE (`sales_payment` without CREDIT), RETURNS (port `sales.api.DayReturns`, implemented by `returns`), TOP_ITEMS (by line value, `meno.sales.dashboard-top-items`, default 5). A day without bills is a real zero. Replaces the placeholder tiles below.
+
 ## Built so far (walk-in details, POS-30, Hub BE #1298, 23-12-2026)
 - `sales_invoice.walkin_*` (V202612271100): optional mobile, age, gender (lookup `gender`) and address snapshot on a bill with no customer; a mobile needs consent (service + CHECK). `POST /pos/bills` takes `walkIn`; the invoice list search matches the mobile. Not yet: printing them, repeat-visit list (CRM-10), and erasure of walk-in details on a DPDP request.
 
@@ -237,3 +240,36 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - `/api/v1/sub-stockists` (V202612300400): `SubStockistController` / `Service` / `Store` / `Rules`. Permissions `sales.substockist.view|manage` (OWNER, BRANCH_MANAGER, ACCOUNTANT). Audit `SUB_STOCKIST*`. Party merge re-points `sub_stockist`.
 - Stock sent is the ordinary posted WHOLESALE bill; claims are read from `customer_claim` (returns). Held = bills − their returns − secondary sales, never stored.
 - Rules chosen by the builder (not from a source; BA to confirm): a sub-stockist must be a RETAILER party; secondary sales cannot exceed what is held per medicine (batch is free text); free goods have no value; settlement commission = percent × the period's secondary sales value; open claims block a settlement; periods don't overlap; a settled period's sales are frozen; the settlement records a credit note number and posts nothing (no GST or voucher rule was assumed).
+
+## Field selling (MOB-02, for `fieldsales`)
+- `api.FieldSelling`: a salesman's customers with route and visit days, a customer's credit figures, usual medicines, prices and offers. `api.RetailerOrdering` also places orders with source `VISIT`; the visit id is the idempotency key. Both price with the same rules as the sales order screen. They check no permission: the calling module does.
+
+## Offers at the counter (PRC-15)
+`PosBillService.price` asks `pricing.api.Offers` after the typed line discounts and before the bill discount. A quote answers `offers` and `couponProblem`; posting with a coupon that gives nothing is refused (`SALES_POS_COUPON_NOT_USED`). `offer_discount` is part of `discount`, so reports must not add it again (nor `bill_discount_total`). Offline bills are judged at the time they were made; use limits and coupon problems don't refuse them. Quotations get no offers.
+
+## Gift vouchers (CRM-09, `/crm/vouchers`)
+- `/api/v1/gift-vouchers` (`GiftVoucherService`, `GiftVoucherStore`, pure `domain/GiftVoucherRules`); `sales.voucher.view|manage`, and `/check` for `sales.bill.create`. The balance moves only with a `gift_voucher_entry`, with the voucher row locked.
+- The code is as good as cash: show it only to `sales.voucher.manage` on one voucher; lists, audit, books and `sales_payment.reference` keep its last four letters. It never goes in a URL path.
+- A bill pays with tender `VOUCHER` and the code as the reference; `PosBillService` calls `redeem` in the bill's transaction, so a refused voucher refuses the bill.
+- Sale, refund and expiry publish `api.GiftVoucherPosted`; accounting posts them (`GiftVoucherPoster`). Cash ones are part of `CashShiftStore.live`.
+
+## Fleet and riders (DLV-03, `/delivery/fleet`)
+- `/api/v1/sales/fleet/**` (`sales.fleet.view|manage`, owner and branch manager), branch-checked; `DeliveryFleetService`. Riders, vehicles, shifts and delivery areas are switched off, never deleted. Changes need If-Match.
+- A PIN code belongs to one area of a branch (primary key of `delivery_zone_pincode`). `GET /sales/delivery/quote` gives the area's charge; an order keeps it in `delivery_charge`.
+- **The delivery charge is never added to what the rider collects.** It belongs on the bill, where it carries GST (invoice charges, DOC-06). The screens say so.
+- `delivery_order_event` keeps every step with its rider. Performance and customer tracking read it; write to it whenever an order moves.
+- An off-shift rider, or a vehicle whose papers ended, is shown but not blocked.
+- Codes: `SALES_FLEET_NOT_FOUND`, `SALES_FLEET_TAKEN`, `SALES_FLEET_PINCODE_TAKEN`, `SALES_FLEET_KIND`, `SALES_FLEET_SHIFT_TIMES`, `SALES_FLEET_VEHICLE`, `SALES_FLEET_SHIFT`, `SALES_FLEET_PERIOD`.
+
+## Order tracking (DLV-02, `/track/`, `/track/rider/`)
+- `DeliveryTrackingService`: staff with `sales.delivery.manage` make a customer link (`POST /sales/delivery/orders/{id}/tracking-link`; several may exist per order) and a rider link (`/riders/{id}/location-link`; a new one ends the old). Only hashes are stored.
+- Public, by token: `/api/v1/public/delivery/tracking/{token}` and `/riders/{token}`. Never return a customer's name, address or phone, or the rider's phone.
+- **A rider's position is personal data.** The rider starts sharing; it is kept only while they have an order `OUT`, only the last one, and `HomeDeliveryService.move` removes it when the last trip ends. Don't add a history.
+- Times, link bases and the map link: `meno.sales.delivery-tracking.*`.
+- Codes: `SALES_TRACKING_NOT_FOUND`, `SALES_TRACKING_CLOSED`, `SALES_DELIVERY_FINISHED`.
+
+## Offline billing (DSK-02, POS-15)
+
+- `OfflineCatalogueService` / `GET /api/v1/pos/offline-catalogue`: the branch copy the desktop counter bills from. Permission `sales.bill.create`; no customer, patient or cost data. `blockReason` (PRESCRIPTION, REGISTER, NO_TAX_RATE) tells the counter what it must not sell offline: keep it in step with `DispensingGate`.
+- An offline payload may carry `offline: {priced, total}`. `priced` bills are posted without offers; a different total raises `SALES_POS_OFFLINE_TOTAL_MISMATCH` and the bill is quarantined. A retry of a quarantined bill posts it at today's prices.
+- The counter's maths is `@meno/billing-engine` `counterBill`, the twin of `PosMaths`; both run `contracts/test-vectors/pricing/counter.json`. Change the vectors first.

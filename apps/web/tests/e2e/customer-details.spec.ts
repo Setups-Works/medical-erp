@@ -3,7 +3,7 @@ import { signUpThroughForm } from "./fixtures";
 
 /**
  * Customer details happy path (PTY-02) on the MSW mocks: the owner opens a customer or retailer from the list, sees the
- * profile and business values, an inactive customer, the not-built-yet block, a friendly not-found, and uses the keyboard.
+ * profile and business values, an inactive customer, a friendly not-found, and uses the keyboard.
  * The customers are synthetic.
  */
 test.describe("customer details", () => {
@@ -24,10 +24,8 @@ test.describe("customer details", () => {
     await expect(business).toContainText("Active");
     await expect(business).toContainText("Last updated");
 
-    // What the API cannot hold yet is said plainly; there is no edit.
-    const notBuilt = page.getByTestId("customer-not-built");
-    await expect(notBuilt).toContainText("Not built yet");
-    for (const t of ["Sales history and outstanding"]) await expect(notBuilt).toContainText(t);
+    // There is no edit, and nothing on the page is claimed to be missing.
+    await expect(page.getByTestId("customer-not-built")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /edit/i })).toHaveCount(0);
   });
 

@@ -30,6 +30,7 @@ import com.setupsworks.meno.modules.party.api.CreditGate;
 import com.setupsworks.meno.modules.party.api.CustomerLookup;
 import com.setupsworks.meno.modules.party.api.PartyDiscounts;
 import com.setupsworks.meno.modules.party.api.CustomerLookup.CustomerRef;
+import com.setupsworks.meno.modules.sales.api.FieldSelling;
 import com.setupsworks.meno.modules.sales.api.RetailerOrdering;
 import com.setupsworks.meno.modules.sales.api.SalesOrderAnswered;
 import com.setupsworks.meno.modules.sales.domain.SalesOrderRules;
@@ -268,7 +269,7 @@ public class SalesOrderService {
                 properties.maxLines(), SalesOrderRules.NOTES_MAX, SalesOrderRules.REASON_MAX,
                 Arrays.stream(SalesOrderStatus.values()).map(Enum::name).toList(),
                 // An order sent from MENO is made by the retailer's own order, never typed here.
-                lookups.options(SOURCE_LIST).stream().filter(o -> !RetailerOrdering.SOURCE.equals(o.code())).map(o -> new SourceOption(o.code(), o.label())).toList());
+                lookups.options(SOURCE_LIST).stream().filter(o -> !RetailerOrdering.ONLINE_SOURCES.contains(o.code())).map(o -> new SourceOption(o.code(), o.label())).toList());
     }
 
     // ------------------------------------------------------------------ writes
@@ -277,7 +278,7 @@ public class SalesOrderService {
     public Created create(NewOrder cmd, UUID idempotencyKey) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        if (cmd.source() != null && RetailerOrdering.SOURCE.equalsIgnoreCase(cmd.source().trim())) {
+        if (cmd.source() != null && RetailerOrdering.ONLINE_SOURCES.contains(cmd.source().trim().toUpperCase(java.util.Locale.ROOT))) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "SALES_ORDER_SOURCE_INVALID",
                     "Choose how the order came in.").setProperty("field", "source");
         }
@@ -402,7 +403,7 @@ public class SalesOrderService {
         }
         store.markCancelled(tenantId, id, reason, null, clock.instant());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
-                "The retailer withdrew sales order " + order.docNo()).before(statusSnapshot(order.status(), null, null))
+                "Sales order " + order.docNo() + " was taken back before it was answered").before(statusSnapshot(order.status(), null, null))
                 .after(statusSnapshot(SalesOrderStatus.CANCELLED.name(), null, reason)));
         return true;
     }
@@ -423,22 +424,26 @@ public class SalesOrderService {
         UUID tenantId = TenantContext.requireTenantId();
         CustomerRef customer = customers.find(tenantId, customerId).orElseThrow(() -> new MenoException(
                 HttpStatus.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));
-        BigDecimal outstanding = dues.of(tenantId, customerId).outstanding();
-        BigDecimal open = store.confirmedValue(tenantId, customerId, new UUID(0, 0));
-        // The limit is read through the gate with a zero bill: it reports the effective limit (own or group's).
-        CreditGate.Decision d = credit.enforce(tenantId, customerId, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                null);
-        BigDecimal limit = d.limit();
-        String available = limit == null ? null : money(limit.subtract(outstanding).subtract(open).max(BigDecimal.ZERO));
+        FieldSelling.Credit c = credit(tenantId, customerId);
         PartyDiscounts.Defaults dd = discounts.of(tenantId, customerId).orElse(null);
-        return new CustomerTerms(customer.id(), customer.name(), limit == null ? null : money(limit), money(outstanding),
-                money(open), available, dd == null || dd.discountPct() == null ? null : pct(dd.discountPct()),
+        return new CustomerTerms(customer.id(), customer.name(), c.limit() == null ? null : money(c.limit()), money(c.outstanding()),
+                money(c.openOrders()), c.available() == null ? null : money(c.available()), dd == null || dd.discountPct() == null ? null : pct(dd.discountPct()),
                 dd == null || dd.maxDiscountPct() == null ? null : pct(dd.maxDiscountPct()),
                 customerPriceLists.priceListOf(tenantId, customerId)
                         .flatMap(id -> priceRates.name(tenantId, id)).orElse(null));
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** What they owe, their confirmed orders and what is left of the limit. No permission check. */
+    FieldSelling.Credit credit(UUID tenantId, UUID customerId) {
+        BigDecimal outstanding = dues.of(tenantId, customerId).outstanding();
+        BigDecimal open = store.confirmedValue(tenantId, customerId, new UUID(0, 0));
+        // The limit is read through the gate with a zero bill: it reports the effective limit (own or group's).
+        BigDecimal limit = credit.enforce(tenantId, customerId, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, null).limit();
+        return new FieldSelling.Credit(limit, outstanding, open,
+                limit == null ? null : limit.subtract(outstanding).subtract(open).max(BigDecimal.ZERO));
+    }
 
     private String source(String code) {
         String c = code == null ? "" : code.trim().toUpperCase(java.util.Locale.ROOT);

@@ -126,6 +126,24 @@ public class DrugReferenceService implements DrugReference {
         return new Interactions(List.copyOf(found), complete);
     }
 
+    @Override
+    public List<SaltPair> cachedInteractions(Collection<String> salts) {
+        List<String> all = salts.stream().distinct().sorted().toList();
+        Map<String, String> us = queries.usNames(all);
+        List<SaltPair> found = new ArrayList<>();
+        for (String salt : all) {
+            String text = label(us.getOrDefault(salt, salt), true).map(Cached::label).map(Label::leaflet)
+                    .map(DrugLabelReference.Leaflet::interactions).orElse(null);
+            if (text == null) {
+                continue;
+            }
+            String lower = text.toLowerCase(Locale.ROOT);
+            all.stream().filter(o -> !o.equals(salt) && (names(lower, o) || names(lower, us.getOrDefault(o, o))))
+                    .forEach(o -> found.add(new SaltPair(salt, o)));
+        }
+        return found;
+    }
+
     private static boolean names(String text, String salt) {
         return java.util.regex.Pattern.compile("(^|[^a-z])" + java.util.regex.Pattern.quote(salt) + "([^a-z]|$)")
                 .matcher(text).find();

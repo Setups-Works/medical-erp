@@ -21,12 +21,11 @@ export type PublicKeys = Record<string, string>;
 const bytes = (b64: string) => Uint8Array.from(atob(b64.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const json = (part: string) => JSON.parse(new TextDecoder().decode(bytes(part))) as Record<string, unknown>;
 
-/** The claims when the signature, key, business and lifetime are all good; otherwise null. */
-export async function verifyLicenseCertificate(
+/** The claims when the signature, key and business are good, whatever the dates say; otherwise null. */
+export async function readLicenseCertificate(
   certificate: string,
   tenantId: string,
   keys: PublicKeys = bundled as PublicKeys,
-  now: number = Date.now(),
 ): Promise<LicenseClaims | null> {
   try {
     const [head, body, signature] = certificate.split(".");
@@ -38,8 +37,14 @@ export async function verifyLicenseCertificate(
     const good = await crypto.subtle.verify("Ed25519", key, bytes(signature), new TextEncoder().encode(`${head}.${body}`));
     if (!good) return null;
     const claims = json(body) as unknown as LicenseClaims;
-    return claims.tid === tenantId && claims.exp * 1000 > now ? claims : null;
+    return claims.tid === tenantId ? claims : null;
   } catch {
     return null;
   }
+}
+
+/** The claims when the signature, key, business and lifetime are all good; otherwise null. */
+export async function verifyLicenseCertificate(certificate: string, tenantId: string, keys: PublicKeys = bundled as PublicKeys, now: number = Date.now()): Promise<LicenseClaims | null> {
+  const claims = await readLicenseCertificate(certificate, tenantId, keys);
+  return claims && claims.exp * 1000 > now ? claims : null;
 }

@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld("meno", {
       ipcRenderer.invoke(PRINT_SILENT, { deviceName: request?.deviceName, copies: request?.copies }),
     printers: (): Promise<string[]> => ipcRenderer.invoke(PRINT_LIST),
   },
+  /** The counter's cash drawer and customer pole display (POS-13); where they are plugged in stays on this computer. */
+  hardware: {
+    get: (): Promise<unknown> => ipcRenderer.invoke("meno:hardware-get"),
+    set: (config: unknown): Promise<unknown> => ipcRenderer.invoke("meno:hardware-set", config),
+    openDrawer: (): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:drawer-open"),
+    display: (first: string, second: string): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:display-show", [first, second]),
+  },
   /** This computer's registration, kept encrypted by the OS keystore (DSK-05); wipe when the server retires it. */
   device: {
     get: (): Promise<{ id: string; name: string } | null> => ipcRenderer.invoke("meno:device-get"),
@@ -29,6 +36,25 @@ contextBridge.exposeInMainWorld("meno", {
     pending: (): Promise<{ deviceId: string; key: string; issuedAt: string; payload: string; signature: string }[]> => ipcRenderer.invoke("meno:offline-pending"),
     remove: (key: string): Promise<boolean> => ipcRenderer.invoke("meno:offline-remove", key),
   },
+  /** The read-only copy of the counter's branch for billing offline (DSK-02), kept encrypted on this computer. */
+  catalogue: {
+    save: (json: string): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-save", json),
+    load: (): Promise<string | null> => ipcRenderer.invoke("meno:catalogue-load"),
+    clear: (): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-clear"),
+  },
+  /** Who is signed in, so a restart without a connection stays signed in until they sign out. No password or token. */
+  session: {
+    save: (json: string): Promise<boolean> => ipcRenderer.invoke("meno:session-save", json),
+    load: (): Promise<string | null> => ipcRenderer.invoke("meno:session-load"),
+    clear: (): Promise<boolean> => ipcRenderer.invoke("meno:session-clear"),
+  },
+  /** The latest time the server told this computer (LIC-07), in milliseconds. */
+  serverTime: (): Promise<number | null> => ipcRenderer.invoke("meno:server-time"),
+  /** Emergency backup of the waiting bills (DSK-06), protected by a passphrase. */
+  backup: {
+    export: (passphrase: string): Promise<{ ok: boolean; reason?: string; bills?: number }> => ipcRenderer.invoke("meno:backup-export", passphrase),
+    restore: (passphrase: string): Promise<{ ok: boolean; reason?: string; bills?: number }> => ipcRenderer.invoke("meno:backup-restore", passphrase),
+  },
   /** The signed license certificate (LIC-04), kept for offline use; the web app verifies it. */
   license: {
     save: (certificate: string): Promise<boolean> => ipcRenderer.invoke("meno:license-save", certificate),
@@ -39,6 +65,18 @@ contextBridge.exposeInMainWorld("meno", {
     const listener = () => handler();
     ipcRenderer.on("meno:idle-lock", listener);
     return () => ipcRenderer.removeListener("meno:idle-lock", listener);
+  },
+  /** The menu bar follows the signed-in person's menu (NAV-03); null when nobody is signed in. */
+  menu: {
+    set: (data: unknown): void => ipcRenderer.send("meno:menu-set", data),
+  },
+  /** Native menu → an app command (command search, theme, sign out…). Returns an unsubscribe function. */
+  onCommand(handler: (command: string) => void): () => void {
+    const listener = (_e: unknown, command: unknown) => {
+      if (typeof command === "string") handler(command);
+    };
+    ipcRenderer.on("meno:command", listener);
+    return () => ipcRenderer.removeListener("meno:command", listener);
   },
   /** Native menu → SPA route change (NAV-03). Returns an unsubscribe function. */
   onNavigate(handler: (route: string) => void): () => void {

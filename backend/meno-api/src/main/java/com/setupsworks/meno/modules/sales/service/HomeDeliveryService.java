@@ -50,14 +50,22 @@ public class HomeDeliveryService {
 
     @Schema(name = "DeliveryRider")
     public record Rider(UUID id, String name, String phone, boolean active,
-            @JsonFormat(shape = JsonFormat.Shape.STRING) @Schema(type = "string") BigDecimal cashHeld) {
+            @JsonFormat(shape = JsonFormat.Shape.STRING) @Schema(type = "string") BigDecimal cashHeld, String shiftName,
+            Boolean onShift) {
     }
 
     @Schema(name = "DeliveryOrder")
     public record Order(UUID id, long number, String billNo, String customerName, String phone, String address,
             @JsonFormat(shape = JsonFormat.Shape.STRING) @Schema(type = "string") BigDecimal amount,
             boolean cashOnDelivery, String status, UUID riderId, String riderName, String note, Instant createdAt,
-            boolean settled) {
+            boolean settled, String zoneName,
+            @JsonFormat(shape = JsonFormat.Shape.STRING) @Schema(type = "string") BigDecimal deliveryCharge) {
+    }
+
+    /** {@code zoneName} null: no delivery area has this PIN code. */
+    @Schema(name = "DeliveryQuote")
+    public record Quote(String zoneName, @JsonFormat(shape = JsonFormat.Shape.STRING) @Schema(type = "string") BigDecimal charge,
+            @JsonFormat(shape = JsonFormat.Shape.STRING) @Schema(type = "string") BigDecimal freeFrom) {
     }
 
     @Schema(name = "DeliveryBoard")
@@ -65,7 +73,7 @@ public class HomeDeliveryService {
     }
 
     public record NewOrder(UUID branchId, String billNo, String customerName, String phone, String address,
-            BigDecimal amount, boolean cashOnDelivery, String note) {
+            BigDecimal amount, boolean cashOnDelivery, String note, String pincode) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -99,18 +107,21 @@ public class HomeDeliveryService {
         requireBranch(tenantId, branchId);
         var params = new MapSqlParameterSource("tenantId", tenantId).addValue("branch", branchId);
         List<Rider> riders = jdbc.query("""
-                select r.*, coalesce((select sum(o.amount) from delivery_order o
+                select r.*, s.name as shift_name, s.starts_at, s.ends_at, s.days, coalesce((select sum(o.amount) from delivery_order o
                          where o.tenant_id = r.tenant_id and o.rider_id = r.id and o.status = 'DELIVERED'
                            and o.cash_on_delivery and o.settlement_id is null), 0) as cash_held
                   from delivery_rider r
+                  left join delivery_shift s on s.tenant_id = r.tenant_id and s.id = r.shift_id and s.is_active
                  where r.tenant_id = :tenantId and r.branch_id = :branch
                  order by r.is_active desc, r.name""", params,
                 (rs, i) -> new Rider(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("phone"),
-                        rs.getBoolean("is_active"), rs.getBigDecimal("cash_held")));
+                        rs.getBoolean("is_active"), rs.getBigDecimal("cash_held"), rs.getString("shift_name"),
+                        ShiftClock.onShift(rs, clock)));
         List<Order> orders = jdbc.query("""
-                select o.*, r.name as rider_name
+                select o.*, r.name as rider_name, z.name as zone_name
                   from delivery_order o
                   left join delivery_rider r on r.tenant_id = o.tenant_id and r.id = o.rider_id
+                  left join delivery_zone z on z.tenant_id = o.tenant_id and z.id = o.zone_id
                  where o.tenant_id = :tenantId and o.branch_id = :branch
                  order by (o.status in ('DELIVERED', 'CANCELLED')), o.created_at desc
                  limit 200""", params,
@@ -118,7 +129,8 @@ public class HomeDeliveryService {
                         rs.getString("customer_name"), rs.getString("phone"), rs.getString("address"),
                         rs.getBigDecimal("amount"), rs.getBoolean("cash_on_delivery"), rs.getString("status"),
                         rs.getObject("rider_id", UUID.class), rs.getString("rider_name"), rs.getString("note"),
-                        rs.getTimestamp("created_at").toInstant(), rs.getObject("settlement_id") != null));
+                        rs.getTimestamp("created_at").toInstant(), rs.getObject("settlement_id") != null, rs.getString("zone_name"),
+                        rs.getBigDecimal("delivery_charge")));
         return new Board(choices, riders, orders);
     }
 
@@ -180,15 +192,22 @@ public class HomeDeliveryService {
             throw new MenoException(HttpStatus.BAD_REQUEST, "SALES_DELIVERY_AMOUNT", "Enter the bill number or the amount.");
         }
         UUID id = Uuids.v7();
+        ZoneCharge zone = order.pincode() == null || order.pincode().isBlank() ? null
+                : zone(tenantId, order.branchId(), order.pincode()).orElse(null);
         jdbc.update("""
                 insert into delivery_order (id, tenant_id, branch_id, bill_no, customer_name, phone, address, amount,
-                    cash_on_delivery, note, created_at, created_by, updated_at, updated_by)
-                values (:id, :tenantId, :branch, :bill, :name, :phone, :address, :amount, :cod, :note, :at, :by, :at, :by)""",
+                    cash_on_delivery, note, pincode, zone_id, delivery_charge, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :branch, :bill, :name, :phone, :address, :amount, :cod, :note, :pincode, :zone, :charge,
+                    :at, :by, :at, :by)""",
                 stamp(tenantId).addValue("id", id).addValue("branch", order.branchId()).addValue("bill", billNo)
                         .addValue("name", order.customerName().trim()).addValue("phone", order.phone())
                         .addValue("address", order.address().trim()).addValue("amount", amount)
                         .addValue("cod", order.cashOnDelivery())
-                        .addValue("note", order.note() == null || order.note().isBlank() ? null : order.note().trim()));
+                        .addValue("note", order.note() == null || order.note().isBlank() ? null : order.note().trim())
+                        .addValue("pincode", order.pincode() == null || order.pincode().isBlank() ? null : order.pincode())
+                        .addValue("zone", zone == null ? null : zone.id(), java.sql.Types.OTHER)
+                        .addValue("charge", zone == null ? null : zone.chargeFor(amount), java.sql.Types.NUMERIC));
+        event(tenantId, id, "NEW", null);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.DELIVERY_ORDER, id, "Delivery order taken"));
     }
 
@@ -226,6 +245,16 @@ public class HomeDeliveryService {
                     updated_at = :at, updated_by = :by, version = version + 1
                  where tenant_id = :tenantId and id = :id""",
                 key.addValue("status", status).addValue("rider", rider, java.sql.Types.OTHER));
+        event(tenantId, orderId, status, rider);
+        if ("OUT".equals(current[1]) && rider != null) {
+            // The trip is over: with no other order out, where the rider is stops being anyone's business (DLV-02).
+            var riderKey = new MapSqlParameterSource("tenantId", tenantId).addValue("rider", rider);
+            jdbc.queryForList("select id from delivery_rider where tenant_id = :tenantId and id = :rider for update", riderKey, UUID.class);
+            jdbc.update("""
+                    delete from delivery_rider_location where tenant_id = :tenantId and rider_id = :rider
+                       and not exists (select 1 from delivery_order where tenant_id = :tenantId and rider_id = :rider and status = 'OUT')""",
+                    riderKey);
+        }
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DELIVERY_ORDER, orderId,
                 "Delivery order marked " + status));
     }
@@ -269,6 +298,42 @@ public class HomeDeliveryService {
                 params);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.DELIVERY_ORDER, id,
                 "Rider cash settled: " + held.toPlainString()));
+    }
+
+    /** What delivery to a PIN code costs, for the person taking the order to put on the bill (DLV-03). */
+    @Transactional(readOnly = true)
+    public Quote quote(UUID branchId, String pincode, BigDecimal amount) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        requireBranch(tenantId, branchId);
+        return zone(tenantId, branchId, pincode).map(z -> new Quote(z.name(), z.chargeFor(amount), z.freeFrom()))
+                .orElse(new Quote(null, null, null));
+    }
+
+    private record ZoneCharge(UUID id, String name, BigDecimal charge, BigDecimal freeFrom) {
+
+        BigDecimal chargeFor(BigDecimal amount) {
+            return freeFrom != null && amount != null && amount.compareTo(freeFrom) >= 0 ? BigDecimal.ZERO : charge;
+        }
+    }
+
+    private java.util.Optional<ZoneCharge> zone(UUID tenantId, UUID branchId, String pincode) {
+        return jdbc.query("""
+                select z.id, z.name, z.charge, z.free_from from delivery_zone_pincode p
+                  join delivery_zone z on z.tenant_id = p.tenant_id and z.id = p.zone_id
+                 where p.tenant_id = :tenantId and p.branch_id = :branch and p.pincode = :pincode and z.is_active""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("branch", branchId).addValue("pincode", pincode),
+                (rs, i) -> new ZoneCharge(rs.getObject(1, UUID.class), rs.getString(2), rs.getBigDecimal(3),
+                        rs.getBigDecimal(4))).stream().findFirst();
+    }
+
+    /** Every step is kept with its time and rider: a failed trip still counts after someone else delivers the order. */
+    private void event(UUID tenantId, UUID orderId, String status, UUID riderId) {
+        jdbc.update("""
+                insert into delivery_order_event (id, tenant_id, order_id, status, rider_id, at, by_user)
+                values (:id, :tenantId, :order, :status, :rider, :at, :by)""",
+                stamp(tenantId).addValue("id", Uuids.v7()).addValue("order", orderId).addValue("status", status)
+                        .addValue("rider", riderId, java.sql.Types.OTHER));
     }
 
     private Set<UUID> mine(UUID tenantId) {

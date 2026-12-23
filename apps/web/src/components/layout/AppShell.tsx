@@ -1,18 +1,23 @@
 "use client";
 
+import { LockScreen } from "@/features/counterPin/components/LockScreen";
 import { useApplyMyShortcuts } from "@/features/shortcuts/queries";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { NAV_ITEMS } from "@/config/nav.generated";
 import { buildMenu, locate, type NavGroup, type NavItemSpec } from "@/config/nav";
+import { useCompanyEdition, useMyEdition } from "@/features/edition/queries";
 import { CommandPalette } from "@/features/search/components/CommandPalette";
+import { PracticeBar } from "@/features/practice/components/PracticeBar";
 import { ShortcutSheet } from "@/features/shortcuts/components/ShortcutSheet";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useGoToShortcuts } from "@/hooks/useGoToShortcuts";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PHONE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { BranchPicker } from "./BranchPicker";
+import { DesktopMenuSync } from "./DesktopMenuSync";
 import { DeviceGuard } from "./DeviceGuard";
+import { OfflineAgent } from "@/features/offline/OfflineAgent";
 import { StatusBanner } from "./StatusBanner";
 import { SupportBanner } from "./SupportBanner";
 import { Sidebar } from "./Sidebar";
@@ -33,6 +38,7 @@ export function ShellFrame({ menu, items, home, label, account, status, children
       <Sidebar menu={menu} active={active} home={home} label={label} account={phone ? undefined : account} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <SupportBanner />
+        <PracticeBar />
         <StatusBanner />
         <TopBar here={active} status={status} account={phone ? account(false) : undefined} />
         <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-[22px] pb-12 md:px-8 md:pt-9 md:pb-[72px] has-[[data-full-bleed]]:flex has-[[data-full-bleed]]:min-h-0 has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:flex-col has-[[data-full-bleed]]:p-0!">
@@ -49,12 +55,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useGlobalShortcuts();
   useApplyMyShortcuts();
   const permissions = usePermissions();
-  // Edition is unknown until company.edition ships (PLT-02): both editions show.
-  const menu = useMemo(() => buildMenu(null, permissions.has), [permissions]);
+  const edition = useCompanyEdition();
+  // Until the edition is known no page shows, the same as while permissions load: a retailer never sees wholesale pages flash by.
+  const waiting = useMyEdition().isPending;
+  const menu = useMemo(() => (waiting ? [] : buildMenu(edition, permissions.has)), [waiting, edition, permissions]);
   return (
     <ShellFrame menu={menu} items={NAV_ITEMS} home="/dashboard/" label="Main" status={<TopBarStatus />} account={(row) => <UserMenu row={row} />}>
+      <DesktopMenuSync menu={menu} has={permissions.has} />
       {children}
       <DeviceGuard />
+      <OfflineAgent />
+      <LockScreen />
       <BranchPicker />
       <ShortcutSheet />
       <CommandPalette />

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { loadApiOrigin, loadIdleLockMinutes } from "./config";
 import { registerDeviceHandlers } from "../devices/register";
 import { initUpdater } from "../updater";
+import { registerHardwareHandlers } from "../devices/hardware/register";
 import { registerPrintHandlers } from "../devices/printer/silentPrint";
 import { installMenu } from "./menu";
 import { resolveStaticFile } from "./staticPath";
@@ -39,7 +40,7 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-function registerAppProtocol(apiOrigin: string): void {
+function registerAppProtocol(apiOrigin: string, serverTime: (header: string | null) => void): void {
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url);
     if (url.hostname !== "app") return new Response("Not found", { status: 404 });
@@ -57,6 +58,7 @@ function registerAppProtocol(apiOrigin: string): void {
           credentials: "include",
           bypassCustomProtocolHandlers: true,
         } as RequestInit);
+        serverTime(res.headers.get("date"));
         // net.fetch already decoded the body: drop the encoding / length headers or the renderer fails to read it.
         const out = new Headers(res.headers);
         out.delete("content-encoding");
@@ -96,7 +98,10 @@ function createWindow(): void {
   });
   mainWindow = win;
   win.once("ready-to-show", () => win.show());
-  win.on("closed", () => (mainWindow = null));
+  win.on("focus", () => (mainWindow = win));
+  win.on("closed", () => {
+    if (mainWindow === win) mainWindow = BrowserWindow.getAllWindows().find((w) => w !== win) ?? null;
+  });
   // Never let the window leave the app: external links open in the system browser (http/https only).
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url) && !isAppUrl(url)) void shell.openExternal(url);
@@ -113,14 +118,11 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  registerAppProtocol(loadApiOrigin());
-  installMenu(
-    () => mainWindow,
-    (route) => mainWindow?.webContents.send("meno:navigate", route),
-    !app.isPackaged,
-  );
+  installMenu({ window: () => mainWindow, newWindow: createWindow, isDev: !app.isPackaged });
   registerPrintHandlers(() => mainWindow);
-  registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
+  registerHardwareHandlers((sender) => BrowserWindow.fromWebContents(sender) !== null, () => mainWindow);
+  const clock = registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
+  registerAppProtocol(loadApiOrigin(), (header) => clock.note(header));
   createWindow();
   initUpdater(() => mainWindow);
   app.on("activate", () => {

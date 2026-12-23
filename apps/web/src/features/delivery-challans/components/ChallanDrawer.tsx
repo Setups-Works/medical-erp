@@ -1,3 +1,5 @@
+/** @jsxImportSource react */
+// Printed papers stay in English (PLT-18, ADR-0025).
 "use client";
 
 import type { DeliveryChallanDetail } from "@meno/api-client";
@@ -83,9 +85,9 @@ export function ChallanDrawer({ id, onClose, canManage, onDispatch, onLr, onDeli
           <Table aria-label="Challan lines" data-testid="dc-drawer-lines">
             <THead>
               <tr>
-                <Th>Medicine</Th>
-                <Th numeric>Qty</Th>
-                <Th numeric>Free</Th>
+                <Th translate="no">Medicine</Th>
+                <Th translate="no" numeric>Qty</Th>
+                <Th translate="no" numeric>Free</Th>
               </tr>
             </THead>
             <TBody>

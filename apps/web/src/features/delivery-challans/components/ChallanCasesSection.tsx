@@ -1,3 +1,5 @@
+/** @jsxImportSource react */
+// Printed papers stay in English (PLT-18, ADR-0025).
 "use client";
 
 import { useEffect, useState } from "react";

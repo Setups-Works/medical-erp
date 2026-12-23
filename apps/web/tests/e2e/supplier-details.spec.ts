@@ -3,7 +3,7 @@ import { signUpThroughForm } from "./fixtures";
 
 /**
  * Supplier details happy path (PTY-01) on the MSW mocks: the owner opens a supplier from the list, sees the profile and
- * business values, an inactive supplier, the not-built-yet block, a friendly not-found, and uses the keyboard.
+ * business values, an inactive supplier, a friendly not-found, and uses the keyboard.
  * The suppliers are synthetic.
  */
 test.describe("supplier details", () => {
@@ -25,10 +25,8 @@ test.describe("supplier details", () => {
     await expect(business).toContainText("Last updated");
     await expect(page.getByText("Inactive", { exact: true })).toHaveCount(0);
 
-    // What the API cannot hold yet is said plainly; there is no edit.
-    const notBuilt = page.getByTestId("supplier-not-built");
-    await expect(notBuilt).toContainText("Not built yet");
-    for (const t of ["More than one bank account"]) await expect(notBuilt).toContainText(t);
+    // There is no edit, and nothing on the page is claimed to be missing.
+    await expect(page.getByTestId("supplier-not-built")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /edit/i })).toHaveCount(0);
   });
 

@@ -1,0 +1,10 @@
+{
+  "name": "MENO owner overview",
+  "short_name": "MENO",
+  "start_url": "/dashboard/owner/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#111111",
+  "icons": [{ "src": "/owner-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

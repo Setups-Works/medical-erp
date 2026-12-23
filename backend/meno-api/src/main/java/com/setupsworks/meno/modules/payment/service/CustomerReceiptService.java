@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import com.setupsworks.meno.modules.party.api.CustomerTerms;
+import com.setupsworks.meno.modules.payment.api.CollectorScope;
+import com.setupsworks.meno.modules.tenancy.api.CompanyDirectory;
 import com.setupsworks.meno.modules.payment.api.CustomerOpenInvoices;
 import com.setupsworks.meno.modules.payment.api.CustomerOpenInvoices.Open;
 import java.util.ArrayList;
@@ -61,6 +63,8 @@ public class CustomerReceiptService {
 
     public static final String VIEW = "payment.customer.view";
     public static final String MANAGE = "payment.customer.manage";
+    /** MOB-03: record a receipt only. Without MANAGE it is held to {@link CollectorScope} and to the person's own receipts. */
+    public static final String COLLECT = "payment.collection.record";
 
     /** The document type of the number series (a code in the platform {@code document_type} list, V202612171500). */
     static final String DOC_TYPE = "RCT";
@@ -85,11 +89,13 @@ public class CustomerReceiptService {
     private final AuditPeople people;
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final CollectorScope collectors;
+    private final CompanyDirectory companies;
 
     CustomerReceiptService(CustomerReceiptStore store, SupplierPaymentProperties properties, CustomerTerms customers,
             CustomerOpenInvoices openInvoices, PaymentModeLookup modes, BranchDirectory branches, FinancialYearLookup years, NumberSeriesFacade numbers,
             PermissionChecker permissions, AuditRecorder audit, AuditPeople people, Clock clock,
-            org.springframework.context.ApplicationEventPublisher events) {
+            org.springframework.context.ApplicationEventPublisher events, CollectorScope collectors, CompanyDirectory companies) {
         this.store = store;
         this.properties = properties;
         this.customers = customers;
@@ -103,6 +109,8 @@ public class CustomerReceiptService {
         this.people = people;
         this.clock = clock;
         this.events = events;
+        this.collectors = collectors;
+        this.companies = companies;
     }
 
     // ------------------------------------------------------------------ views
@@ -123,7 +131,7 @@ public class CustomerReceiptService {
     /** {@code chequeModesConfigured} false = the master marks no cheque mode, so cheque details are optional for every mode. */
     @Schema(name = "CustomerReceiptOptions")
     public record Options(List<ModeOption> modes, boolean chequeModesConfigured, List<BranchOption> branches,
-            Limits limits, LocalDate today, boolean countPdcBeforeClearance) {
+            Limits limits, LocalDate today, boolean countPdcBeforeClearance, String businessName) {
     }
 
     @Schema(name = "CustomerReceiptSummaryRow")
@@ -172,32 +180,68 @@ public class CustomerReceiptService {
 
     // ------------------------------------------------------------------ read
 
+    @Schema(name = "CollectionCustomer", description = "A customer the signed-in field collector may take money from")
+    public record CollectionCustomer(UUID id, String name, String phone, String route) {
+    }
+
+    @Schema(name = "CollectionInvoice", description = "An open posted invoice; money is text with 4 decimals")
+    public record CollectionInvoice(UUID invoiceId, UUID branchId, String docNo, LocalDate docDate, LocalDate dueDate, String open) {
+    }
+
+    /** MOB-03: the collector's own customers. Empty for a login that is nobody's salesman (office staff search instead). */
+    @Transactional(readOnly = true)
+    public List<CollectionCustomer> collectionCustomers() {
+        requireCollector();
+        return collectors.of(TenantContext.requireTenantId(), userId()).customers().stream()
+                .map(c -> new CollectionCustomer(c.id(), c.name(), c.phone(), c.route())).toList();
+    }
+
+    /** MOB-03: what a customer still owes at one branch, oldest due first, from the same maths as the allocation check. */
+    @Transactional(readOnly = true)
+    public List<CollectionInvoice> collectionInvoices(UUID customerId, UUID branchId) {
+        requireCollector();
+        UUID tenantId = TenantContext.requireTenantId();
+        if (scoped()) {
+            CollectorScope.Scope scope = collectors.of(tenantId, userId());
+            requireInScope(scope, customerId, branchId);
+        } else if (customers.find(tenantId, customerId).isEmpty()) {
+            throw customerNotFound();
+        }
+        return openInvoices.openInvoices(tenantId, customerId).stream().filter(o -> o.branchId().equals(branchId))
+                .map(o -> new CollectionInvoice(o.invoiceId(), o.branchId(), o.docNo(), o.docDate(), o.dueDate(), money(o.open())))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public Options options() {
-        requireAny();
+        requireReader();
         UUID tenantId = TenantContext.requireTenantId();
         Set<String> cheque = Set.copyOf(properties.chequeModeCodes());
         List<ModeOption> modeOptions = modes.activeModes(tenantId).stream()
                 .map(m -> new ModeOption(m.code(), m.name(), cheque.contains(m.code()))).toList();
+        CollectorScope.Scope scope = scoped() ? collectors.of(tenantId, userId()) : null;
         List<BranchOption> branchOptions = branches.branches(tenantId).stream()
+                .filter(b -> scope == null || scope.branchIds().contains(b.id()))
                 .map(b -> new BranchOption(b.id(), b.name(), b.headOffice())).toList();
+        String business = companies.registrations().stream().findFirst()
+                .map(c -> c.tradeName() == null || c.tradeName().isBlank() ? c.legalName() : c.tradeName()).orElse(null);
         return new Options(modeOptions, !cheque.isEmpty(), branchOptions,
                 new Limits(properties.maxFutureDays(), properties.maxPdcDays(), properties.maxAllocations(),
                         REFERENCE_MAX, CHEQUE_NO_MAX, CHEQUE_BANK_MAX, REASON_MAX),
-                today(), properties.countPdcBeforeClearance());
+                today(), properties.countPdcBeforeClearance(), business);
     }
 
     @Transactional(readOnly = true)
     public ReceiptPage list(UUID customerId, CustomerReceiptStatus status, LocalDate from, LocalDate to, String q,
             int page, int size) {
-        requireAny();
+        requireReader();
         UUID tenantId = TenantContext.requireTenantId();
         if (from != null && to != null && from.isAfter(to)) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "RECEIPT_DATE_RANGE_INVALID",
                     "The 'from' date must not be after the 'to' date.");
         }
         String search = search(q);
-        Filter filter = new Filter(customerId, status == null ? null : status.name(), from, to, search);
+        Filter filter = new Filter(customerId, status == null ? null : status.name(), from, to, search, scoped() ? userId() : null);
         long offset = (long) page * size; // long maths: page * size from the query string must not wrap
         CustomerReceiptStore.Page rows = store.page(tenantId, filter, (int) Math.min(offset, Integer.MAX_VALUE), size);
         CustomerReceiptStore.Summary s = store.summary(tenantId, filter);
@@ -212,16 +256,23 @@ public class CustomerReceiptService {
 
     @Transactional(readOnly = true)
     public ReceiptView get(UUID id) {
-        requireAny();
+        requireReader();
         UUID tenantId = TenantContext.requireTenantId();
-        return view(tenantId, store.find(tenantId, id, false).orElseThrow(CustomerReceiptService::notFound));
+        Header h = store.find(tenantId, id, false).orElseThrow(CustomerReceiptService::notFound);
+        if (scoped() && !h.createdBy().equals(userId())) {
+            throw notFound();
+        }
+        return view(tenantId, h);
     }
 
     // ------------------------------------------------------------------ create
 
     @Transactional
     public Created create(NewReceiptRequest cmd, String idempotencyKey) {
-        permissions.require(MANAGE);
+        boolean scoped = scoped();
+        if (!scoped) {
+            permissions.require(MANAGE);
+        }
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElseThrow(() -> new IllegalStateException("No signed-in person"));
 
@@ -238,6 +289,16 @@ public class CustomerReceiptService {
                             "This Idempotency-Key was already used for a different payment.");
                 }
                 return new Created(view(tenantId, earlier.get()), true); // the original, never a second payment
+            }
+        }
+
+        CollectorScope.Scope scope = scoped ? collectors.of(tenantId, userId) : null;
+        if (scope != null) {
+            requireInScope(scope, in.customerId(), in.branchId());
+            if (in.receiptDate().isBefore(scope.earliestDate())) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "RECEIPT_DATE_INVALID",
+                        "A collection can be dated " + scope.earliestDate() + " or later. Ask the office to enter an older one.")
+                        .setProperty("field", "receiptDate");
             }
         }
 
@@ -508,6 +569,40 @@ public class CustomerReceiptService {
         if (!permissions.has(VIEW) && !permissions.has(MANAGE)) {
             permissions.require(VIEW); // answers 403 COMMON_PERMISSION_DENIED
         }
+    }
+
+    /** A field collector: may record, but is not office staff who manage receipts. */
+    private boolean scoped() {
+        return !permissions.has(MANAGE) && permissions.has(COLLECT);
+    }
+
+    private void requireReader() {
+        if (!permissions.has(COLLECT)) {
+            requireAny();
+        }
+    }
+
+    private void requireCollector() {
+        if (!permissions.has(MANAGE)) {
+            permissions.require(COLLECT);
+        }
+    }
+
+    private static UUID userId() {
+        return TenantContext.userId().orElseThrow(() -> new IllegalStateException("No signed-in person"));
+    }
+
+    private static void requireInScope(CollectorScope.Scope scope, UUID customerId, UUID branchId) {
+        if (scope.customers().stream().noneMatch(c -> c.id().equals(customerId))) {
+            throw customerNotFound();
+        }
+        if (!scope.branchIds().contains(branchId)) {
+            throw new MenoException(HttpStatus.NOT_FOUND, "RECEIPT_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+        }
+    }
+
+    private static MenoException customerNotFound() {
+        return new MenoException(HttpStatus.NOT_FOUND, "RECEIPT_SUPPLIER_NOT_FOUND", "This customer doesn't exist.");
     }
 
     private static String search(String q) {

@@ -16,6 +16,8 @@
 
 	<properties>
 		<java.version>21</java.version>
+		<!-- Tests take "today" from India's date like the app (ClockConfig), so they also pass between 00:00 and 05:30 IST. -->
+		<argLine>-Duser.timezone=Asia/Kolkata</argLine>
 		<!-- CVE-2026-118028 (critical): remove once the Spring Boot parent ships 11.0.29 or later -->
 		<tomcat.version>11.0.29</tomcat.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
@@ -80,6 +82,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		</dependency>
+		<!-- PLT-33: SAML 2.0 responses are validated by Spring Security's service provider (never by hand). -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-saml2-service-provider</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -220,6 +227,15 @@
 			</dependency>
 		</dependencies>
 	</dependencyManagement>
+
+	<repositories>
+		<repository>
+			<!-- OpenSAML (used by spring-security-saml2-service-provider) is published only here. -->
+			<id>shibboleth</id>
+			<url>https://build.shibboleth.net/maven/releases/</url>
+			<snapshots><enabled>false</enabled></snapshots>
+		</repository>
+	</repositories>
 
 	<build>
 		<plugins>

@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /**
- * /onboarding/practice (AUT-12) on the MSW mocks: start, the guided tour with every step blocked (no module exists yet),
- * the honest "not built" note, a step that is available, end with a confirm, start again, an error with Try again and the
- * no-permission notice. Only the session and the tour list are real in the API; no sample data. Fake data only.
+ * /onboarding/practice (AUT-12) on the MSW mocks: start, open a step in the practice company, the practice
+ * bar with the tour and the way out, a reload that stays in practice, end with a confirm, start again, an error with Try
+ * again and the no-permission notice. The mocks have no second company: only the bar and the tour differ. Fake data only.
  */
 async function openPractice(page: Page) {
   await page.goto("/onboarding/practice/");
@@ -15,66 +15,66 @@ const steps = (page: Page) => page.getByTestId("tour-step");
 const status = (page: Page) => page.getByTestId("practice-status");
 
 test.describe("practice step", () => {
-  test("not started: says plainly what is not built and lists the tour as unavailable", async ({ page }) => {
+  test("not started: explains the practice company and lists the tour, nothing to open yet", async ({ page }) => {
     await signUpThroughForm(page);
     await openPractice(page);
     await expect(status(page)).toHaveAttribute("data-status", "NOT_STARTED");
-    await expect(page.getByText("Not started", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("practice-not-built")).toContainText("come with billing and purchase (not built yet)");
-    await expect(page.getByTestId("practice-not-built")).toContainText("Nothing practice-related is added to your real data");
-
+    await expect(page.getByTestId("practice-company")).toContainText("PRACTICE - NOT A TAX INVOICE");
     await expect(steps(page)).toHaveCount(4);
     await expect(steps(page).nth(0)).toContainText("Make a purchase");
-    await expect(steps(page).nth(0)).toContainText("Not available yet: needs purchase");
     await expect(steps(page).nth(1)).toContainText("Bill at the counter with F2, F9, F10");
     await expect(steps(page).nth(2)).toContainText("Return an item");
     await expect(steps(page).nth(3)).toContainText("See the day book");
-    await expect(page.getByRole("button", { name: /Mark .* done/ })).toHaveCount(0);
-    await expect(page.getByTestId("practice-end")).toBeHidden();
+    await expect(page.getByText("Not available yet")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Open / })).toHaveCount(0);
   });
 
-  test("start, tour stays blocked, end with a confirm, start again", async ({ page }) => {
+  test("open a step, tick the day book by looking at it, reload, leave", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.practice", "billed"));
+    await openPractice(page);
+    await page.getByTestId("practice-start").click();
+    await expect(status(page)).toHaveAttribute("data-status", "ACTIVE");
+    await expect(page.getByTestId("practice-bar")).toHaveCount(0); // still the real business
+
+    await page.getByRole("button", { name: "Open See the day book" }).click();
+    await expect(page).toHaveURL(/\/finance\/day-book\/$/);
+    const bar = page.getByTestId("practice-bar");
+    await expect(bar).toContainText("Nothing here is real");
+    await expect(page.getByTestId("practice-step-BILL")).toHaveAttribute("data-done", "true");
+    await expect(page.getByTestId("practice-step-DAY_BOOK")).toHaveAttribute("data-done", "true");
+    await expect(page.getByTestId("practice-step-RETURN")).toHaveAttribute("data-done", "false");
+
+    await page.reload();
+    await expect(bar).toBeVisible();
+    await page.getByTestId("practice-leave").click();
+    await expect(page).toHaveURL(/\/onboarding\/practice\/$/);
+    await expect(page.getByText("3 of 4 done")).toBeVisible();
+    await expect(page.getByTestId("practice-bar")).toHaveCount(0);
+  });
+
+  test("end with a confirm, start again", async ({ page }) => {
     await signUpThroughForm(page);
     await openPractice(page);
-
     await page.getByTestId("practice-start").click();
-    await expect(page.getByText("Practice is on")).toBeVisible();
     await expect(status(page)).toHaveAttribute("data-status", "ACTIVE");
     await expect(status(page)).toContainText("Started");
     await expect(page.getByTestId("practice-start")).toBeHidden();
-    await expect(page.getByRole("button", { name: /Mark .* done/ })).toHaveCount(0);
-    await expect(steps(page).nth(1)).toHaveAttribute("data-state", "blocked");
 
     // End asks first; Cancel keeps practice on.
     await page.getByTestId("practice-end").click();
     const dialog = page.getByRole("dialog", { name: "End practice?" });
-    await expect(dialog).toContainText("Nothing else is cleared");
+    await expect(dialog).toContainText("can't be opened again");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(status(page)).toHaveAttribute("data-status", "ACTIVE");
 
     await page.getByTestId("practice-end").click();
-    await page.getByRole("dialog", { name: "End practice?" }).getByRole("button", { name: "End practice" }).click();
+    await dialog.getByRole("button", { name: "End practice" }).click();
     await expect(page.getByText("Practice ended")).toBeVisible();
-    await expect(status(page)).toContainText("Ended");
     await expect(page.getByText("Saved", { exact: true })).toBeVisible(); // the checklist marks the Practice step done
 
     await page.getByTestId("practice-start").click();
     await expect(page.getByText("Practice is on")).toBeVisible();
-  });
-
-  test("a step whose module exists can be marked done, once", async ({ page }) => {
-    await signUpThroughForm(page);
-    await page.evaluate(() => sessionStorage.setItem("meno.mock.practice", "available"));
-    await openPractice(page);
-    await expect(steps(page).nth(3)).toHaveAttribute("data-state", "ready");
-    await expect(page.getByRole("button", { name: /Mark .* done/ })).toHaveCount(0); // practice is not on yet
-
-    await page.getByTestId("practice-start").click();
-    await page.getByRole("button", { name: "Mark See the day book done" }).click();
-    await expect(steps(page).nth(3)).toHaveAttribute("data-state", "done");
-    await expect(steps(page).nth(3)).toContainText("Done");
-    await expect(page.getByText("1 of 4 done")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Mark .* done/ })).toHaveCount(0);
   });
 
   test("skip for now moves on, and a failed load offers Try again", async ({ page }) => {

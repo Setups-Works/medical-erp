@@ -1,0 +1,51 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { isStorable, registerOfflineStore } from "../src/devices/offlineStore";
+import { Vault, type Keystore } from "../src/devices/vault";
+
+const keystore: Keystore = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from([...Buffer.from(s)].map((b) => b ^ 0x5a)), decryptString: (b) => Buffer.from([...b].map((x) => x ^ 0x5a)).toString() };
+const dirs: string[] = [];
+afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+const id = "0192f3a4-0000-7000-8000-000000000001";
+const catalogue = JSON.stringify({ catalogue: { tenantId: id, branchId: id, items: [{ name: "Paracetamol" }] } });
+const session = JSON.stringify({ user: { id, tenantId: id }, me: {}, savedAt: 1 });
+
+function store(keys: Keystore = keystore) {
+  const root = mkdtempSync(join(tmpdir(), "meno-offline-"));
+  dirs.push(root);
+  const at = join(root, "vault");
+  const vault = new Vault(at, keys);
+  const handlers = new Map<string, (event: unknown, value?: unknown) => unknown>();
+  registerOfflineStore({ handle: (channel: string, fn: (event: unknown, value?: unknown) => unknown) => void handlers.set(channel, fn) } as never, vault);
+  return { at, vault, call: async (channel: string, value?: unknown) => handlers.get(channel)!(null, value) };
+}
+
+describe("the offline copy on disk", () => {
+  it("is encrypted, comes back whole, can be cleared, and goes with a wipe", async () => {
+    const s = store();
+    expect(await s.call("meno:catalogue-save", catalogue)).toBe(true);
+    expect(readFileSync(join(s.at, "catalogue.bin")).toString()).not.toContain("Paracetamol");
+    expect(await s.call("meno:catalogue-load")).toBe(catalogue);
+    expect(await s.call("meno:session-save", session)).toBe(true);
+    expect(await s.call("meno:session-clear")).toBe(true);
+    expect(await s.call("meno:session-load")).toBeNull();
+    s.vault.wipe();
+    expect(await s.call("meno:catalogue-load")).toBeNull();
+  });
+
+  it("keeps nothing without a keystore", async () => {
+    expect(await store({ ...keystore, isEncryptionAvailable: () => false }).call("meno:catalogue-save", catalogue)).toBe(false);
+  });
+
+  it("takes only what it expects from the renderer", () => {
+    expect(isStorable("catalogue", catalogue)).toBe(true);
+    expect(isStorable("session", session)).toBe(true);
+    expect(isStorable("catalogue", session)).toBe(false);
+    expect(isStorable("catalogue", "not json")).toBe(false);
+    expect(isStorable("catalogue", 4)).toBe(false);
+    expect(isStorable("session", JSON.stringify({ ...JSON.parse(session), me: "x".repeat(300_000) }))).toBe(false);
+  });
+});

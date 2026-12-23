@@ -132,14 +132,16 @@ public class SalesPrintStore {
                         rs.getString("einvoice_signed_qr"))).stream().findFirst();
     }
 
-    /** By token alone, across businesses (run as the system). Drafts and unprinted invoices have no token. */
+    /** By token alone, across businesses (run as the system). Drafts and unprinted invoices have no token;
+     * a practice bill is never confirmed as real. */
     public Optional<Verification> verify(String token) {
         return jdbc.query("""
                 select i.doc_no, i.doc_date, i.status, i.grand_total, b.name as branch_name, c.legal_name
                   from sales_invoice i
                   join branch b on b.id = i.branch_id and b.tenant_id = i.tenant_id
                   join company c on c.id = i.company_id and c.tenant_id = i.tenant_id
-                 where i.verify_token = :t and i.status <> 'DRAFT'""",
+                 where i.verify_token = :t and i.status <> 'DRAFT'
+                   and not exists (select 1 from tenant_sandbox x where x.tenant_id = i.tenant_id)""",
                 new MapSqlParameterSource("t", token),
                 (rs, i) -> new Verification(rs.getString("doc_no"), rs.getObject("doc_date", LocalDate.class),
                         rs.getString("status"), rs.getBigDecimal("grand_total"), rs.getString("branch_name"),

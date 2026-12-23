@@ -27,9 +27,12 @@ class PasswordAccountService implements PasswordAccounts {
     private final AuditRecorder audit;
     private final Clock clock;
     private final TenantSecurityPolicyService policies;
+    private final com.setupsworks.meno.modules.identity.repository.UserPinStore pins;
 
     PasswordAccountService(AppUserRepository users, PasswordEncoder passwordEncoder, IdentityProperties properties,
-            AuditRecorder audit, Clock clock, TenantSecurityPolicyService policies) {
+            AuditRecorder audit, Clock clock, TenantSecurityPolicyService policies,
+            com.setupsworks.meno.modules.identity.repository.UserPinStore pins) {
+        this.pins = pins;
         this.policies = policies;
         this.audit = audit;
         this.users = users;
@@ -54,6 +57,8 @@ class PasswordAccountService implements PasswordAccounts {
         // The business's own password rules (PLT-35); the standard minimum length when it has none.
         policies.checkPassword(user.getTenantId(), rawPassword);
         user.changePassword(passwordEncoder.encode(rawPassword), clock.instant());
+        // A reset often follows a leaked password: the counter PIN set with it goes too (PLT-10).
+        pins.delete(user.getTenantId(), user.getId());
         // Only the reset link calls this today; it runs before a tenant is in the request.
         audit.record(AuditEvent.of(AuditAction.PASSWORD_RESET, AuditEntity.USER, user.getId(),
                 user.getFullName() + " reset their password").by(user.getTenantId(), user.getId()));

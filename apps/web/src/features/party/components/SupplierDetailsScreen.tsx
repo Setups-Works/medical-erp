@@ -21,9 +21,6 @@ import { PartyTransportCard } from "./PartyTransportCard";
 
 const LIST = "/masters/suppliers/";
 
-/** What the API can't hold yet; they arrive with the Add supplier page (PTY-01, PTY-15 to PTY-24). */
-const NOT_BUILT = ["More than one bank account, and a UPI ID"];
-
 /**
  * Supplier details (/masters/suppliers/[id], PTY-01), served at /masters/suppliers/detail?id= because the static export
  * can't pre-render ids (ADR-0003). Read-only profile and business details; contacts, licences, bank, tax and purchase
@@ -176,7 +173,6 @@ export function SupplierDetailsScreen() {
       <PartyTaxCard id={id} supplier={true} />
       <PartyReminderCard id={id} customer={false} />
       <PartyRoleLinkCard id={id} customer={false} />
-      <NotBuilt />
     </div>
   );
 }
@@ -216,20 +212,6 @@ function Business({ supplier }: { supplier: SupplierDetail }) {
         <Fact label="Added">{supplier.createdAt ? formatDate(supplier.createdAt) : ""}</Fact>
         <Fact label="Last updated">{supplier.updatedAt ? formatDate(supplier.updatedAt) : ""}</Fact>
       </dl>
-    </Card>
-  );
-}
-
-function NotBuilt() {
-  return (
-    <Card className="flex flex-col gap-2" data-testid="supplier-not-built">
-      <h2 className="text-[13.5px] font-medium text-ink">Not built yet</h2>
-      <ul className="list-disc pl-5 text-[13px] text-ink-2">
-        {NOT_BUILT.map((n) => (
-          <li key={n}>{n}</li>
-        ))}
-      </ul>
-      <p className="text-[13px] text-ink-3">These come with later pages.</p>
     </Card>
   );
 }

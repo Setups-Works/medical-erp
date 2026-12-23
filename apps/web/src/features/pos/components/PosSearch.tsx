@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import type { PosBundle, PosItem } from "@meno/api-client";
+import type { PosBundle, PosItem, PosItems } from "@meno/api-client";
 import { BarcodeInput, Badge, Icon, Kbd, cn, formatMoney } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -25,20 +25,29 @@ type Props = {
   onUnknownBarcode: (code: string) => void;
   /** F1 on the highlighted medicine. */
   onInfo: (item: PosItem) => void;
+  /** Cut off: search this computer's copy instead of the server (DSK-02). */
+  local?: (q: string) => PosItems;
 };
 
 /** Barcode-first search (POS-01, POS-02, POS-22): type or scan, arrow to a medicine, Enter adds its first-expiry batch. */
-export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch({ branchId, onPick, onPickBundle, onNoStock, onIntoLines, onUnknownBarcode, onInfo }, ref) {
+export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch({ branchId, onPick, onPickBundle, onNoStock, onIntoLines, onUnknownBarcode, onInfo, local }, ref) {
   // The scanner field is uncontrolled (packages/ui BarcodeInput); `text` only follows it for the search.
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current!, []);
   const [text, setText] = useState("");
   const [index, setIndex] = useState(0);
   const [scanned, setScanned] = useState("");
+  /** Enter was pressed before the answer for the typed name arrived: pick when it does. */
+  const [waitingEnter, setWaitingEnter] = useState(false);
   const debounced = useDebouncedValue(text, 120);
   const q = scanned || (text.trim() ? debounced : "");
-  const results = usePosItems(branchId, q);
+  const server = usePosItems(branchId, local ? "" : q);
+  const results = local
+    ? { data: q.trim().length >= 2 ? local(q) : undefined, isPlaceholderData: false, isFetching: false, isError: false as const, error: null }
+    : server;
   const searching = q.trim().length >= 2;
+  // What is listed may still answer the previous name: nothing may be billed from it.
+  const stale = searching && (results.isPlaceholderData || (!scanned && debounced !== text));
   const items = searching ? (results.data?.items ?? []) : [];
   const kits = searching ? (results.data?.bundles ?? []) : [];
   const choices: Choice[] = [...kits.map((kit) => ({ kind: "kit" as const, kit })), ...items.map((item) => ({ kind: "item" as const, item }))];
@@ -52,10 +61,11 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
     setText("");
     setScanned("");
     setIndex(-1);
+    setWaitingEnter(false);
   };
   const sellable = (c: Choice) => (c.kind === "kit" ? Boolean(c.kit.sellable) : (c.item.batches ?? []).length > 0);
   const pick = (c: Choice | undefined) => {
-    if (!c) return;
+    if (!c || stale) return;
     if (!sellable(c)) {
       if (c.kind === "item") {
         reset();
@@ -76,6 +86,13 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
     else if (choices.length === 0 || similar) queueMicrotask(() => { reset(); onUnknownBarcode(scanned); });
   }
 
+  if (waitingEnter && !stale && results.data && !results.isFetching) {
+    queueMicrotask(() => {
+      setWaitingEnter(false);
+      pick(choices[active]);
+    });
+  }
+
   const open = searching && (results.isError || results.data !== undefined);
   return (
     <div className="relative border-b border-line px-4 py-2.5 sm:px-5">
@@ -92,12 +109,13 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
             setText(e.currentTarget.value);
             setScanned("");
             setIndex(-1);
+            setWaitingEnter(false);
           }}
           onScan={(code) => {
             setText("");
             setScanned(code);
           }}
-          onSubmitText={() => pick(choices[active])}
+          onSubmitText={() => (stale || (searching && results.isFetching && !results.data) ? setWaitingEnter(true) : pick(choices[active]))}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               if (e.altKey) return;
@@ -106,7 +124,7 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
               if (choices.length > 0) setIndex(active < 0 ? (by === 1 ? 0 : choices.length - 1) : (active + by + choices.length) % choices.length);
               else if (!e.currentTarget.value) onIntoLines(by);
             } else if (e.key === "F1") {
-              const at = choices[active];
+              const at = stale ? undefined : choices[active];
               if (at?.kind !== "item") return;
               e.preventDefault();
               onInfo(at.item);
@@ -121,7 +139,7 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
             <p role="alert" className="px-3.5 py-3 text-[13px] text-critical">{problemMessage(results.error, "Couldn't search. Try again.")}</p>
           ) : choices.length === 0 ? (
             <p className="px-3.5 py-3 text-[13px] text-ink-3" role="status" data-testid="pos-no-results">
-              No medicine matches &ldquo;{q}&rdquo;. Try the salt name, or <a className="font-medium text-ink underline underline-offset-2" href="/masters/items/new/">add it</a>.
+              No medicine matches &ldquo;{q}&rdquo;{local ? " in the offline copy, which holds medicines with stock." : <>. Try the salt name, or <a className="font-medium text-ink underline underline-offset-2" href="/masters/items/new/">add it</a>.</>}
             </p>
           ) : (
             <>
@@ -136,7 +154,7 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
                       type="button"
                       tabIndex={-1}
                       aria-current={i === active}
-                      disabled={c.kind === "kit" && !sellable(c)}
+                      disabled={stale || (c.kind === "kit" && !sellable(c))}
                       ref={(el) => { if (i === active && index >= 0) el?.scrollIntoView({ block: "nearest" }); }}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => pick(c)}

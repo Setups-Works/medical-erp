@@ -33,7 +33,7 @@ Run each field on both a party form and the API. Boundary rows give the last val
 | TC-VAL-13 | Phone (India) | B | H | 10 digits starting 6, 7, 8, 9; stored as `+91…` | starts with 5; 9 digits; 11 digits; letters | Field error; stored value is E.164 | Not run |
 | TC-VAL-14 | Email | B | M | `A@Example.com` saved as lower-case | no `@`; 255 chars; spaces | Field error; stored lower-case | Not run |
 | TC-VAL-15 | PIN code | N/B | M | `600001` | 5 digits; 7 digits; starts with 0; unknown PIN | Unknown PIN shows "We don't know this PIN", saving is **not** blocked (VALIDATION §4); other cases block | Not run |
-| TC-VAL-16 | IFSC | N | M | `HDFC0001234` | `HDFC1001234` (5th char not 0); lowercase; 10 chars; code not in the directory | Field error | Not run |
+| TC-VAL-16 | IFSC | N | M | `HDFC0001234` | `HDFC1001234` (5th char not 0); 10 chars | Field error (lowercase is upper-cased; an unknown code asks for bank and branch, ADR-0027) | Not run |
 | TC-VAL-17 | Bank account number | B | M | 9 and 18 digits, typed twice the same | 8 digits; 19 digits; the two entries differ; letters | Field error; list shows last 4 only; DB value is encrypted (no plain digits in the column) | Not run |
 | TC-VAL-18 | Udyam number | N | L | `UDYAM-TN-01-0000001` | `UDYAM-TN-1-0000001`; missing prefix; 6-digit tail | Field error | Not run |
 | TC-VAL-19 | FSSAI licence number | B | L | 14 digits | 13 digits; 15 digits; letters | Field error | Not run |

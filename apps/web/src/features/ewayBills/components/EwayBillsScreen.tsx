@@ -10,7 +10,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
-import { EWAY_PAGE_SIZE, useEwayList, useEwayOptions, useExportEway } from "../queries";
+import { EWAY_PAGE_SIZE, useEwayList, useEwayOptions, useExportEway, useGspConnection, useSendEway } from "../queries";
 import { EWAY_MANAGE, EWAY_NOTE, EWAY_VIEW, ewayStatus } from "../utils";
 import { EwayDialog, type EwayAction } from "./EwayDialog";
 
@@ -36,6 +36,8 @@ export function EwayBillsScreen() {
   const options = useEwayOptions(!denied);
   const list = useEwayList({ status: status === "ALL" ? undefined : status, q, from: from || undefined, to: to || undefined }, page, !denied);
   const exporter = useExportEway();
+  const provider = useGspConnection(permissions.has("sales.gsp.manage"));
+  const send = useSendEway();
   const reset = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
     setPage(0);
@@ -70,6 +72,12 @@ export function EwayBillsScreen() {
           <>
             <Button size="sm" variant="outline" onClick={() => void open(r, "edit")} data-testid="ew-edit">Transport</Button>
             <Button size="sm" onClick={() => void open(r, "generated")} data-testid="ew-record">Record number</Button>
+            {provider.data?.ewayUrl && (
+              <Button size="sm" variant="outline" loading={send.isPending} data-testid="ew-send"
+                onClick={() => send.mutate(r.billId ?? "", { onSuccess: (bill) => toast.success(`E-way bill ${bill.ewbNo} made.`), onError: (e) => toast.error(problemMessage(e, "Couldn’t send it.")) })}>
+                Send to GST provider
+              </Button>
+            )}
           </>
         )}
         {(r.status === "PREPARED" || r.status === "GENERATED") && <Button size="sm" variant="ghost" onClick={() => void open(r, "cancel")} data-testid="ew-cancel">Cancel</Button>}
