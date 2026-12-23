@@ -8,6 +8,7 @@ test("shows key versions and the secret inventory", async ({ page }) => {
   await page.getByTestId("platform-login-password").fill("platform-pass-12");
   await page.getByTestId("platform-login-submit").click();
   await expect(page.getByTestId("key-rings")).toContainText("k1 (in use)");
+  await expect(page.getByTestId("tenant-keys")).toContainText("Off");
   await expect(page.getByTestId("secret-inventory")).toContainText("MENO_DB_PASSWORD");
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

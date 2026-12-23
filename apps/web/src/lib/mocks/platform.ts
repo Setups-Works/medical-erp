@@ -88,6 +88,7 @@ export const platformHandlers = [
   http.get(`${API}/platform/keys`, () =>
     HttpResponse.json({
       rotationDays: 365,
+      tenantKeys: { enabled: false, shredOnExit: false, businesses: 0, destroyed: 0 },
       rings: [{ name: "Business bank accounts", activeKeyId: "k1", keyIds: ["k1"] }],
       rotations: [],
       secrets: [{ name: "Database password", variable: "MENO_DB_PASSWORD", configured: true }],
