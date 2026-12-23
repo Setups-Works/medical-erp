@@ -561,3 +561,6 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 
 ## Single sign-on (PLT-33, PLT-34)
 `features/sso` (`/admin/sso`); the sign-in page shows the SSO button for `?sso=<key>` and explains `?ssoError=`.
+
+## Integrations (ADM-01, INT-01..14)
+`features/integrations` (overview, GSP card), `features/hospital` (`/admin/integrations/hospital`, `/prescriptions`); the e-way list offers "Send to GST provider" when an e-way address is saved.

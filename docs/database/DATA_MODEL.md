@@ -610,3 +610,7 @@ No table: it reads posted bills, stock and credit figures. Adds the permissions 
 
 ### Single sign-on (PLT-33, PLT-34, V202612302700)
 `sso_config` (one per tenant: protocol OIDC | SAML, enabled, enforced, jit, default_role, allowed_domains, provider fields, sealed client secret, login_key), `sso_attempt` (hashed state, single use), `scim_token` (hash only), `scim_link` (directory id of a person), all with RLS. Permissions `security.sso.manage`, `security.sso.breakglass` (owner).
+
+### Integrations: GST provider, hospital pharmacy, received prescriptions (INT-01, INT-07..09, INT-13, INT-14, V202612302900)
+`gsp_connection` (one per tenant, sealed key, last ok / error), `hospital_payer`, `hospital_admission` (patient sealed; frozen `final_statement` on discharge), `hospital_indent` + `hospital_indent_line`, `hospital_admission_bill` (a bill on at most one admission), `hospital_claim` (one per admission, DRAFT → SUBMITTED → APPROVED / REJECTED → SETTLED), `inbound_prescription` (payload sealed, unique source + external ref). All with RLS. No stock or money is posted here: ward issues are ordinary `sales_invoice` bills and their returns.
+Permissions `hospital.ip.view|manage`, `hospital.claim.manage`, `hospital.rx.view|manage`, `sales.gsp.manage`; API scopes `eprescriptions.write`, `hospital.write`, `ipbills.read`.
