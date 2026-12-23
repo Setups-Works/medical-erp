@@ -141,13 +141,23 @@ public class ItemStore {
      * unique index makes two people adding the same new maker at once end with one row.
      */
     public Manufacturer findOrAddManufacturer(UUID tenantId, String name, UUID userId, Instant now) {
+        return findOrAddCompany(tenantId, name, false, userId, now);
+    }
+
+    /** The same for the company that sells a medicine: a new one is a marketer, an existing one keeps its roles. */
+    public Manufacturer findOrAddMarketer(UUID tenantId, String name, UUID userId, Instant now) {
+        return findOrAddCompany(tenantId, name, true, userId, now);
+    }
+
+    private Manufacturer findOrAddCompany(UUID tenantId, String name, boolean marketer, UUID userId, Instant now) {
         UUID id = Uuids.v7();
         int inserted = jdbc.update("""
-                insert into manufacturer (id, tenant_id, name, created_at, created_by, updated_at, updated_by)
-                values (:id, :tenantId, :name, :now, :userId, :now, :userId)
+                insert into manufacturer (id, tenant_id, name, is_manufacturer, is_marketer, created_at, created_by,
+                                          updated_at, updated_by)
+                values (:id, :tenantId, :name, not :marketer, :marketer, :now, :userId, :now, :userId)
                 on conflict (tenant_id, lower(name)) do nothing""",
                 new MapSqlParameterSource("id", id).addValue("tenantId", tenantId).addValue("name", name)
-                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+                        .addValue("marketer", marketer).addValue("now", Timestamp.from(now)).addValue("userId", userId));
         if (inserted == 1) {
             return new Manufacturer(id, name, true);
         }

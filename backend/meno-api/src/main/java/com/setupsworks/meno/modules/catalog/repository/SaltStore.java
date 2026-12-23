@@ -81,6 +81,24 @@ public class SaltStore {
         return Boolean.TRUE.equals(taken);
     }
 
+    /** The salt with this name, ignoring case and spacing, active or not. */
+    public Optional<SaltRow> saltByName(UUID tenantId, String name) {
+        return jdbc.query(SALT_SELECT + " and lower(regexp_replace(btrim(name), '\\s+', ' ', 'g')) = lower(:name)",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("name", name), SALT).stream().findFirst();
+    }
+
+    /** Adds the salt; empty when the name is already there (also when another save adds it at once). */
+    public Optional<UUID> insertSaltIfNew(UUID tenantId, String name, UUID userId, Instant now) {
+        UUID id = Uuids.v7();
+        int rows = jdbc.update("""
+                insert into salt (id, tenant_id, name, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :name, :now, :userId, :now, :userId)
+                on conflict do nothing""",
+                new MapSqlParameterSource("id", id).addValue("tenantId", tenantId).addValue("name", name)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+        return rows == 1 ? Optional.of(id) : Optional.empty();
+    }
+
     public UUID insertSalt(UUID tenantId, String name, UUID userId, Instant now) {
         UUID id = Uuids.v7();
         jdbc.update("""
@@ -157,6 +175,28 @@ public class SaltStore {
                 values (:id, :tenantId, :key, :now, :userId, :now, :userId)""",
                 new MapSqlParameterSource("id", id).addValue("tenantId", tenantId).addValue("key", key)
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+        insertLines(tenantId, id, lines);
+        return id;
+    }
+
+    /** Adds the composition with its lines; empty when the same composition is already there. */
+    public Optional<UUID> insertCompositionIfNew(UUID tenantId, String key, List<NewLine> lines, UUID userId,
+            Instant now) {
+        UUID id = Uuids.v7();
+        int rows = jdbc.update("""
+                insert into composition (id, tenant_id, composition_key, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :key, :now, :userId, :now, :userId)
+                on conflict do nothing""",
+                new MapSqlParameterSource("id", id).addValue("tenantId", tenantId).addValue("key", key)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+        if (rows == 0) {
+            return Optional.empty();
+        }
+        insertLines(tenantId, id, lines);
+        return Optional.of(id);
+    }
+
+    private void insertLines(UUID tenantId, UUID id, List<NewLine> lines) {
         for (NewLine l : lines) {
             jdbc.update("""
                     insert into composition_line (composition_id, salt_id, tenant_id, strength, unit_code)
@@ -164,7 +204,6 @@ public class SaltStore {
                     new MapSqlParameterSource("id", id).addValue("saltId", l.saltId()).addValue("tenantId", tenantId)
                             .addValue("strength", l.strength()).addValue("unit", l.unitCode()));
         }
-        return id;
     }
 
     public void setCompositionActive(UUID tenantId, UUID id, boolean active, UUID userId, Instant now) {

@@ -133,11 +133,15 @@ class ItemController {
                     + "or scanned codes, plus an own-label EAN-13 when generateBarcode is true) and the audit entry. "
                     + "Only the name is required; schedule, Rx, HSN and GST can wait for the pharmacist. The HSN's GST "
                     + "mapping wins; only a non-pharma medicine without one may carry its own taxRateId. "
+                    + "Masters that don't exist yet are added with it: the manufacturer, marketer and brand by name, "
+                    + "categoryName / therapeuticClassName / packUnitName when the matching id is not sent, and the "
+                    + "salts and composition when referenceId is sent. "
                     + "Needs catalog.item.manage.")
     @ApiResponse(responseCode = "201", description = "Added; ETag = its version, Location = the medicine")
     @ApiResponse(responseCode = "400", description = "Field errors, CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, "
             + "CATALOG_DEPARTMENT_UNKNOWN, CATALOG_NATURE_UNKNOWN, CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, "
-            + "CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID")
+            + "CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID, "
+            + "CATALOG_CATEGORY_INACTIVE, CATALOG_CLASS_INACTIVE, CATALOG_UNIT_INACTIVE, CATALOG_UNIT_NAME_INVALID")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "409", description = "CATALOG_ITEM_CODE_TAKEN, CATALOG_ITEM_DUPLICATE, "
             + "CATALOG_DUPLICATE_BARCODE, CATALOG_BARCODE_GENERATE_FAILED")
@@ -156,7 +160,8 @@ class ItemController {
                 r.shelfLifeMonths(), r.warrantyMonths(), r.barcodeEnabled() == null || r.barcodeEnabled(),
                 r.batchEnabled() == null || r.batchEnabled(), text(r.remarks()),
                 r.barcodes() == null ? List.of() : r.barcodes(), Boolean.TRUE.equals(r.generateBarcode()),
-                text(r.referenceId()), text(r.marketedBy())), r.defaults() == null ? null : r.defaults().typed());
+                text(r.referenceId()), text(r.marketedBy())), r.defaults() == null ? null : r.defaults().typed(),
+                new ItemAddService.MasterNames(text(r.categoryName()), text(r.therapeuticClassName()), text(r.packUnitName())));
         return ResponseEntity.created(URI.create("/api/v1/items/" + created.item().id()))
                 .header(HttpHeaders.ETAG, Versions.etag(created.item().version())).body(created);
     }
@@ -246,9 +251,12 @@ class ItemController {
             @Size(max = 50) String department,
             @Size(max = 50) String nature,
             UUID categoryId,
+            @Size(max = 100) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String categoryName,
             UUID therapeuticClassId,
+            @Size(max = 100) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String therapeuticClassName,
             UUID storageConditionId,
             UUID packUnitId,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packUnitName,
             UUID looseUnitId,
             UUID taxRateId,
             Boolean taxInclusive,

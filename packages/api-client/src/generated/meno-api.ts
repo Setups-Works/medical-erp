@@ -9629,7 +9629,7 @@ export interface paths {
         put?: never;
         /**
          * Add a medicine
-         * @description One transaction: the medicine with its identity, control and tax fields, its barcodes (typed or scanned codes, plus an own-label EAN-13 when generateBarcode is true) and the audit entry. Only the name is required; schedule, Rx, HSN and GST can wait for the pharmacist. The HSN's GST mapping wins; only a non-pharma medicine without one may carry its own taxRateId. Needs catalog.item.manage.
+         * @description One transaction: the medicine with its identity, control and tax fields, its barcodes (typed or scanned codes, plus an own-label EAN-13 when generateBarcode is true) and the audit entry. Only the name is required; schedule, Rx, HSN and GST can wait for the pharmacist. The HSN's GST mapping wins; only a non-pharma medicine without one may carry its own taxRateId. Masters that don't exist yet are added with it: the manufacturer, marketer and brand by name, categoryName / therapeuticClassName / packUnitName when the matching id is not sent, and the salts and composition when referenceId is sent. Needs catalog.item.manage.
          */
         post: operations["createItem"];
         delete?: never;
@@ -32828,6 +32828,7 @@ export interface components {
             brand?: string;
             /** Format: uuid */
             categoryId?: string;
+            categoryName?: string;
             code?: string;
             composition?: string;
             defaults?: components["schemas"]["ItemDefaultsRequest"];
@@ -32847,6 +32848,7 @@ export interface components {
             packType?: string;
             /** Format: uuid */
             packUnitId?: string;
+            packUnitName?: string;
             printName?: string;
             referenceId?: string;
             remarks?: string;
@@ -32861,6 +32863,7 @@ export interface components {
             taxRateId?: string;
             /** Format: uuid */
             therapeuticClassId?: string;
+            therapeuticClassName?: string;
             /** Format: int32 */
             warrantyMonths?: number;
         };
@@ -66687,7 +66690,7 @@ export interface operations {
                     "application/json": components["schemas"]["Created"];
                 };
             };
-            /** @description Field errors, CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, CATALOG_DEPARTMENT_UNKNOWN, CATALOG_NATURE_UNKNOWN, CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID */
+            /** @description Field errors, CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, CATALOG_DEPARTMENT_UNKNOWN, CATALOG_NATURE_UNKNOWN, CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID, CATALOG_CATEGORY_INACTIVE, CATALOG_CLASS_INACTIVE, CATALOG_UNIT_INACTIVE, CATALOG_UNIT_NAME_INVALID */
             400: {
                 headers: {
                     [name: string]: unknown;
