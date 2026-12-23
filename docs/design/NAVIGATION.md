@@ -121,6 +121,9 @@ Rules:
 | Reports | Customer-wise Sales | /reports/sales/customers | B | RPT-02, ANX-03 |  |  | `reporting.salesregister.view` |
 | Reports | Manufacturer-wise Reports | /reports/manufacturers | B | RPT-20 |  |  | `reporting.manufacturer.view` |
 | Reports | Staff Performance | /reports/staff-performance | B | ANX-08 |  |  | `reporting.staff.view` |
+| Reports | Cash Flow | /reports/cash-flow | B | ACX-12 |  |  | `reporting.cashflow.view` |
+| Reports | Commission & TDS | /reports/commissions | B | RPT-21 |  |  | `reporting.commission.view` |
+| Reports | Customer Retention | /reports/retention | B | ANX-09 |  |  | `reporting.retention.view` |
 | Reports | Fraud Alerts | /reports/fraud-alerts | B | SEC-05 |  |  | `reporting.fraud.view` |
 | Reports | Salesman Report | /reports/salesmen | W | WHS-09 |  |  | `reporting.salesman.view` |
 | Reports | Outstanding Report | /reports/outstanding | B | RPT-07, RPT-17 |  |  | `party.outstanding.view` |
@@ -130,7 +133,7 @@ Rules:
 | Reports | Dead Stock Report | /reports/dead-stock | B | INV-13 |  |  | `inventory.nonmoving.view` |
 | Reports | Expiry Reports | /reports/expiry | B | RPT-05 |  |  | `inventory.stock.view` |
 | Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  | `reporting.profit.view` |
-| Reports | GST Reports | /reports/gst | B | GST-03, GST-04, GST-05, RPT-08 |  |  |  |
+| Reports | GST Reports | /reports/gst | B | GST-03, GST-04, GST-05, RPT-08 |  |  | `reporting.gst.view` |
 | Reports | Financial Reports | /reports/financial | B | ACX-07, RPT-07 |  |  | `accounting.books.view` |
 | Reports | Exception Report | /reports/exceptions | B | RPT-18 |  |  | `reporting.exceptions.view` |
 | Reports | Group Register | /reports/groups | B | RPT-22 |  |  | `reporting.groups.view` |
