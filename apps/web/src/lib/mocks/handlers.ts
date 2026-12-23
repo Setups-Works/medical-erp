@@ -1283,6 +1283,7 @@ function auditEntries(t: MockTenant) {
     .sort((a, b) => b.at.localeCompare(a.at));
 }
 const mockTickets: Record<string, unknown>[] = [];
+let mockSandbox: { practiceCopy: boolean; exists: boolean; ownerEmail?: string } = { practiceCopy: false, exists: false };
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -15535,6 +15536,12 @@ export const builtHandlers = [
   http.put(`${API}/branding`, async ({ request }) => {
     mockBranding = (await request.json()) as Record<string, string>;
     return HttpResponse.json(mockBranding);
+  }),
+  http.get(`${API}/sandbox`, () => HttpResponse.json(mockSandbox)),
+  http.post(`${API}/sandbox`, async ({ request }) => {
+    const body = (await request.json()) as { email: string };
+    mockSandbox = { practiceCopy: false, exists: true, ownerEmail: body.email };
+    return HttpResponse.json(mockSandbox);
   }),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
