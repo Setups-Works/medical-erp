@@ -14244,6 +14244,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Branches, riders and orders */
+        get: operations["getDeliveryBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/delivery/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a delivery order */
+        post: operations["createDeliveryOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/delivery/orders/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign or update an order */
+        post: operations["moveDeliveryOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/delivery/riders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a rider */
+        post: operations["addDeliveryRider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/delivery/riders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch a rider on or off */
+        put: operations["setDeliveryRiderActive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/delivery/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the cash a rider holds */
+        post: operations["settleDeliveryCash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/held-bills": {
         parameters: {
             query?: never;
@@ -22143,6 +22245,16 @@ export interface components {
             status?: string;
             decisionNote?: string;
         };
+        DeliveryBoard: {
+            branches?: components["schemas"]["DeliveryBranch"][];
+            riders?: components["schemas"]["DeliveryRider"][];
+            orders?: components["schemas"]["DeliveryOrder"][];
+        };
+        DeliveryBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         DeliveryChallanBranchOption: {
             code?: string;
             headOffice?: boolean;
@@ -22335,6 +22447,64 @@ export interface components {
             vehicleNo?: string;
             /** Format: int64 */
             version?: number;
+        };
+        DeliveryOrder: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            number?: number;
+            billNo?: string;
+            customerName?: string;
+            phone?: string;
+            address?: string;
+            amount?: string;
+            cashOnDelivery?: boolean;
+            status?: string;
+            /** Format: uuid */
+            riderId?: string;
+            riderName?: string;
+            note?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            settled?: boolean;
+        };
+        DeliveryOrderRequest: {
+            /** Format: uuid */
+            branchId: string;
+            billNo?: string;
+            customerName: string;
+            phone: string;
+            address: string;
+            amount?: string;
+            cashOnDelivery?: boolean;
+            note?: string;
+        };
+        DeliveryRider: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            phone?: string;
+            active?: boolean;
+            cashHeld?: string;
+        };
+        DeliveryRiderRequest: {
+            /** Format: uuid */
+            branchId: string;
+            name: string;
+            phone: string;
+        };
+        DeliveryRiderState: {
+            active?: boolean;
+        };
+        DeliverySettlementRequest: {
+            /** Format: uuid */
+            riderId: string;
+            amount: string;
+        };
+        DeliveryStatusRequest: {
+            status: string;
+            /** Format: uuid */
+            riderId?: string;
         };
         DesktopRelease: {
             appVersion?: string;
@@ -68552,6 +68722,144 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CashShiftTransactionPage"];
                 };
+            };
+        };
+    };
+    getDeliveryBoard: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryBoard"];
+                };
+            };
+        };
+    };
+    createDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    moveDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addDeliveryRider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryRiderRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setDeliveryRiderActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryRiderState"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    settleDeliveryCash: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliverySettlementRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

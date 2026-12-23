@@ -124,3 +124,4 @@ export * from "./dosageLabel";
 export * from "./loginHistory";
 export * from "./platformLicense";
 export * from "./bankClear";
+export * from "./delivery";
