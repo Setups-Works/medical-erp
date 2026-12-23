@@ -34,8 +34,8 @@ class CommissionVoucherController {
     @Schema(name = "CommissionVoucherRequest")
     record Request(@NotNull UUID id, @NotBlank @Pattern(regexp = "SALESMAN|AGENT") String payeeType,
             UUID salesmanId, @Size(max = 100) String agentName, LocalDate date, @NotNull LocalDate from,
-            @NotNull LocalDate to, @DecimalMin("0.01") @DecimalMax("9999999999") BigDecimal baseAmount,
-            @DecimalMin("0.01") @DecimalMax("100") BigDecimal percent, UUID agentId) {
+            @NotNull LocalDate to, @DecimalMin("0.01") @DecimalMax("9999999999") @Schema(type = "string") BigDecimal baseAmount,
+            @DecimalMin("0.01") @DecimalMax("100") @Schema(type = "string") BigDecimal percent, UUID agentId) {
     }
 
     @Schema(name = "CommissionCancelRequest")

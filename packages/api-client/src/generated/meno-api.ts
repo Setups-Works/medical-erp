@@ -4,70 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/stock-journals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listStockJournals"];
-        put?: never;
-        post: operations["createStockJournal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/stock-journals/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getStockJournalOptions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/stock-journals/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getStockJournal"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/stock-journals/{id}/reverse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reverseStockJournal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/accountant-access": {
         parameters: {
             query?: never;
@@ -377,10 +313,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Vouchers and payees */
         get: operations["getCommissionVouchers"];
         put?: never;
-        /** Post a commission voucher */
         post: operations["postCommissionVoucher"];
         delete?: never;
         options?: never;
@@ -397,7 +331,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel a commission voucher */
         post: operations["cancelCommissionVoucher"];
         delete?: never;
         options?: never;
@@ -3771,7 +3704,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** CRM dashboard figures */
         get: operations["getCrmDashboard"];
         put?: never;
         post?: never;
@@ -3788,10 +3720,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Points history */
         get: operations["listLoyaltyEntries"];
         put?: never;
-        /** Redeem or adjust points */
         post: operations["addLoyaltyEntry"];
         delete?: never;
         options?: never;
@@ -3806,9 +3736,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the loyalty rules */
         get: operations["getLoyaltyProgram"];
-        /** Change the loyalty rules */
         put: operations["updateLoyaltyProgram"];
         post?: never;
         delete?: never;
@@ -3824,10 +3752,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Plans and members */
         get: operations["getMemberships"];
         put?: never;
-        /** Add a member */
         post: operations["addMembership"];
         delete?: never;
         options?: never;
@@ -3844,7 +3770,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create or change a plan */
         post: operations["saveMembershipPlan"];
         delete?: never;
         options?: never;
@@ -3861,7 +3786,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel a membership */
         post: operations["cancelMembership"];
         delete?: never;
         options?: never;
@@ -3876,10 +3800,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Customer segments */
         get: operations["listCustomerSegments"];
         put?: never;
-        /** Create or change a segment */
         post: operations["saveCustomerSegment"];
         delete?: never;
         options?: never;
@@ -3894,7 +3816,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Customers in a segment */
         get: operations["listSegmentMembers"];
         put?: never;
         post?: never;
@@ -5429,13 +5350,13 @@ export interface paths {
         };
         /**
          * Masters of one kind (page envelope)
-         * @description kind: salesmen, transporters, terms-and-conditions, narrations or payment-modes. q finds names (and codes) containing it, those starting with it first; active = true / false filters.
+         * @description kind: salesmen, transporters, terms-and-conditions, narrations, payment-modes, routes or agents. q finds names (and codes) containing it, those starting with it first; active = true / false filters.
          */
         get: operations["listDocumentMasters"];
         put?: never;
         /**
          * Add a master
-         * @description Fields the kind doesn't carry are ignored: code (salesmen, payment-modes), mobile (salesmen, transporters), email and commissionPercent (salesmen), gstin (transporters), body (terms-and-conditions). The name must be free ignoring case and extra spaces.
+         * @description Fields the kind doesn't carry are ignored: code (salesmen, payment-modes, agents), mobile (salesmen, transporters, agents), email and commissionPercent (salesmen, agents), gstin (transporters, agents), pan (agents), body (terms-and-conditions). The name must be free ignoring case and extra spaces.
          */
         post: operations["createDocumentMaster"];
         delete?: never;
@@ -7879,7 +7800,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The signed license certificate */
         get: operations["getLicenseCertificate"];
         put?: never;
         post?: never;
@@ -7896,7 +7816,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The licenses bound to the business */
         get: operations["getLicenseHistory"];
         put?: never;
         post?: never;
@@ -7913,7 +7832,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Where the license stands */
         get: operations["getLicenseStatus"];
         put?: never;
         post?: never;
@@ -13214,7 +13132,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** CashFlow report */
         get: operations["getCashFlowReport"];
         put?: never;
         post?: never;
@@ -13231,7 +13148,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the CashFlow report */
         get: operations["exportCashFlowReport"];
         put?: never;
         post?: never;
@@ -13248,7 +13164,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Commission report */
         get: operations["getCommissionReport"];
         put?: never;
         post?: never;
@@ -13265,7 +13180,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the Commission report */
         get: operations["exportCommissionReport"];
         put?: never;
         post?: never;
@@ -13447,7 +13361,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Gst report */
         get: operations["getGstReport"];
         put?: never;
         post?: never;
@@ -13464,7 +13377,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the Gst report */
         get: operations["exportGstReport"];
         put?: never;
         post?: never;
@@ -13840,7 +13752,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Retention report */
         get: operations["getRetentionReport"];
         put?: never;
         post?: never;
@@ -13857,7 +13768,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the Retention report */
         get: operations["exportRetentionReport"];
         put?: never;
         post?: never;
@@ -16067,6 +15977,81 @@ export interface paths {
          * @description Needs compliance.destruction.manage. If-Match = the record's version; the reason is kept and the quantities can be recorded again.
          */
         post: operations["cancelStockDestruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-journals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock journals, newest first */
+        get: operations["listStockJournals"];
+        put?: never;
+        /**
+         * Post a stock journal
+         * @description Send an Idempotency-Key.
+         */
+        post: operations["createStockJournal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-journals/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Branches and what the person may do */
+        get: operations["getStockJournalOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-journals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One journal with what it took and made */
+        get: operations["getStockJournal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-journals/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a posted journal
+         * @description If-Match = version.
+         */
+        post: operations["reverseStockJournal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18658,98 +18643,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        StockJournalSummary: {
-            /** Format: uuid */
-            id?: string;
-            docNo?: string;
-            /** Format: date */
-            docDate?: string;
-            /** Format: uuid */
-            branchId?: string;
-            branchName?: string;
-            status?: string;
-        };
-        StockJournalPage: {
-            items?: components["schemas"]["StockJournalSummary"][];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            totalItems?: number;
-            /** Format: int32 */
-            totalPages?: number;
-        };
-        StockJournalLine: {
-            side?: string;
-            /** Format: int32 */
-            lineNo?: number;
-            /** Format: uuid */
-            itemId?: string;
-            itemName?: string;
-            /** Format: uuid */
-            batchId?: string;
-            batchNo?: string;
-            /** Format: date */
-            expiry?: string;
-            mrp?: string;
-            unitCost?: string;
-            qty?: string;
-        };
-        StockJournalDetail: {
-            /** Format: uuid */
-            id?: string;
-            docNo?: string;
-            /** Format: date */
-            docDate?: string;
-            /** Format: uuid */
-            branchId?: string;
-            branchName?: string;
-            notes?: string;
-            status?: string;
-            /** Format: date-time */
-            reversedAt?: string;
-            reverseReason?: string;
-            /** Format: int64 */
-            version?: number;
-            lines?: components["schemas"]["StockJournalLine"][];
-        };
-        StockJournalTake: {
-            /** Format: uuid */
-            batchId?: string;
-            qty?: string;
-        };
-        StockJournalMake: {
-            /** Format: uuid */
-            itemId?: string;
-            batchNo?: string;
-            /** Format: date */
-            expiry?: string;
-            mrp?: string;
-            qty?: string;
-        };
-        StockJournalNew: {
-            /** Format: uuid */
-            branchId?: string;
-            notes?: string;
-            takes?: components["schemas"]["StockJournalTake"][];
-            makes?: components["schemas"]["StockJournalMake"][];
-        };
-        StockJournalBranch: {
-            /** Format: uuid */
-            id?: string;
-            name?: string;
-            code?: string;
-        };
-        StockJournalOptions: {
-            branches?: components["schemas"]["StockJournalBranch"][];
-            /** Format: int32 */
-            maxLines?: number;
-            canManage?: boolean;
-        };
-        StockJournalReverseRequest: {
-            reason?: string;
-        };
         AcceptInvitationRequest: {
             fullName: string;
             mobile: string;
@@ -18958,6 +18851,57 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        AgentCommissionCustomer: {
+            /** Format: int64 */
+            bills?: number;
+            commission?: string;
+            /** Format: uuid */
+            customerId?: string;
+            name?: string;
+            netSales?: string;
+            percent?: string;
+        };
+        AgentCommissionReport: {
+            commissionOn?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["AgentCommissionRow"][];
+            /** Format: int32 */
+            page?: number;
+            payeeType?: string;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["AgentCommissionTotals"];
+        };
+        AgentCommissionRow: {
+            active?: boolean;
+            /** Format: int64 */
+            bills?: number;
+            code?: string;
+            commission?: string;
+            customers?: components["schemas"]["AgentCommissionCustomer"][];
+            name?: string;
+            netSales?: string;
+            /** Format: uuid */
+            payeeId?: string;
+            percent?: string;
+            returned?: string;
+            sales?: string;
+        };
+        AgentCommissionTotals: {
+            /** Format: int64 */
+            bills?: number;
+            commission?: string;
+            netSales?: string;
+            returned?: string;
+            sales?: string;
+        };
         AgingBucket: {
             /** Format: int64 */
             batches?: number;
@@ -19041,13 +18985,13 @@ export interface components {
             enabled: boolean;
         };
         AnalyticsReport: {
+            columns?: string[];
             /** Format: date */
             from?: string;
+            note?: string;
+            rows?: string[][];
             /** Format: date */
             to?: string;
-            note?: string;
-            columns?: string[];
-            rows?: string[][];
             totals?: components["schemas"]["ReportFigure"][];
         };
         ApprovalDecisionRequest: {
@@ -21289,7 +21233,7 @@ export interface components {
             total?: string;
         };
         CommissionCancelRequest: {
-            reason?: string;
+            reason: string;
         };
         CommissionPayee: {
             /** Format: uuid */
@@ -21298,77 +21242,26 @@ export interface components {
             payeeType?: string;
             percent?: string;
         };
-        AgentCommissionReport: {
-            commissionOn?: string;
-            /** Format: date */
-            from?: string;
-            items?: components["schemas"]["AgentCommissionRow"][];
-            /** Format: int32 */
-            page?: number;
-            payeeType?: string;
-            /** Format: int32 */
-            size?: number;
-            /** Format: date */
-            to?: string;
-            /** Format: int64 */
-            totalItems?: number;
-            /** Format: int32 */
-            totalPages?: number;
-            totals?: components["schemas"]["AgentCommissionTotals"];
-        };
-        AgentCommissionCustomer: {
-            /** Format: int64 */
-            bills?: number;
-            commission?: string;
-            /** Format: uuid */
-            customerId?: string;
-            name?: string;
-            netSales?: string;
-            percent?: string;
-        };
-        AgentCommissionRow: {
-            active?: boolean;
-            /** Format: int64 */
-            bills?: number;
-            code?: string;
-            commission?: string;
-            customers?: components["schemas"]["AgentCommissionCustomer"][];
-            name?: string;
-            netSales?: string;
-            /** Format: uuid */
-            payeeId?: string;
-            percent?: string;
-            returned?: string;
-            sales?: string;
-        };
-        AgentCommissionTotals: {
-            /** Format: int64 */
-            bills?: number;
-            commission?: string;
-            netSales?: string;
-            returned?: string;
-            sales?: string;
-        };
         CommissionVoucher: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: int32 */
-            number?: number;
-            payeeType?: string;
-            payeeName?: string;
+            baseAmount?: string;
+            commission?: string;
             /** Format: date */
             date?: string;
             /** Format: date */
             from?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            number?: number;
+            payable?: string;
+            payeeName?: string;
+            payeeType?: string;
+            percent?: string;
+            status?: string;
+            tdsAmount?: string;
+            tdsPercent?: string;
             /** Format: date */
             to?: string;
-            baseAmount?: string;
-            percent?: string;
-            commission?: string;
-            tdsPercent?: string;
-            tdsAmount?: string;
-            payable?: string;
-            status?: string;
         };
         CommissionVoucherRequest: {
             /** Format: uuid */
@@ -21378,15 +21271,15 @@ export interface components {
             /** Format: date */
             date?: string;
             /** Format: date */
-            from?: string;
+            from: string;
             /** Format: uuid */
-            id?: string;
-            payeeType?: string;
+            id: string;
+            payeeType: string;
             percent?: string;
             /** Format: uuid */
             salesmanId?: string;
             /** Format: date */
-            to?: string;
+            to: string;
         };
         CommissionVouchers: {
             items?: components["schemas"]["CommissionVoucher"][];
@@ -22002,18 +21895,18 @@ export interface components {
             reason: string;
         };
         CrmDashboard: {
+            /** Format: int64 */
+            activeCustomers?: number;
             /** Format: int32 */
             days?: number;
             /** Format: int64 */
-            activeCustomers?: number;
-            /** Format: int64 */
-            refillsDue?: number;
+            members?: number;
             /** Format: int64 */
             pointsEarned?: number;
             /** Format: int64 */
             pointsRedeemed?: number;
             /** Format: int64 */
-            members?: number;
+            refillsDue?: number;
         };
         CustomFieldDef: {
             active?: boolean;
@@ -22876,39 +22769,39 @@ export interface components {
             walkInSales?: string;
         };
         CustomerSegment: {
+            active?: boolean;
             /** Format: uuid */
             id?: string;
-            name?: string;
             /** Format: int32 */
-            withinDays?: number;
+            inactiveDays?: number;
             /** Format: int32 */
             minBills?: number;
             minSpend?: string;
-            /** Format: int32 */
-            inactiveDays?: number;
+            name?: string;
             scheduleCode?: string;
-            active?: boolean;
             /** Format: int64 */
             version?: number;
+            /** Format: int32 */
+            withinDays?: number;
         };
         CustomerSegmentList: {
             items?: components["schemas"]["CustomerSegment"][];
         };
         CustomerSegmentRequest: {
+            active?: boolean;
             /** Format: uuid */
-            id?: string;
-            name?: string;
+            id: string;
             /** Format: int32 */
-            withinDays?: number;
+            inactiveDays?: number;
             /** Format: int32 */
             minBills?: number;
             minSpend?: string;
-            /** Format: int32 */
-            inactiveDays?: number;
+            name: string;
             scheduleCode?: string;
-            active?: boolean;
             /** Format: int64 */
             version?: number;
+            /** Format: int32 */
+            withinDays?: number;
         };
         CustomerSummary: {
             active?: boolean;
@@ -23582,10 +23475,10 @@ export interface components {
             name: string;
         };
         DeviceStatus: {
-            licenseCertificate?: string;
             active?: boolean;
             /** Format: uuid */
             id?: string;
+            licenseCertificate?: string;
         };
         DeviceUpdateRequest: {
             active: boolean;
@@ -26938,15 +26831,15 @@ export interface components {
             items?: components["schemas"]["LicenseHistoryEntry"][];
         };
         LicenseHistoryEntry: {
-            proRataCredit?: number;
-            planName?: string;
             edition?: string;
-            keyLast4?: string;
-            status?: string;
-            /** Format: date */
-            startsOn?: string;
             /** Format: date */
             expiresOn?: string;
+            keyLast4?: string;
+            planName?: string;
+            proRataCredit?: number;
+            /** Format: date */
+            startsOn?: string;
+            status?: string;
         };
         LicenseInvoice: {
             buyerAddress?: string;
@@ -27015,10 +26908,10 @@ export interface components {
             reason: string;
         };
         LicenseState: {
-            certificate?: string;
             activated?: boolean;
             /** Format: date-time */
             activatedAt?: string;
+            certificate?: string;
             features?: string[];
             /** Format: int32 */
             graceDays?: number;
@@ -27035,11 +26928,11 @@ export interface components {
             version?: number;
         };
         LicenseStatus: {
-            state?: string;
             /** Format: int64 */
             daysLeft?: number;
-            restricted?: boolean;
             renewalAllowed?: boolean;
+            restricted?: boolean;
+            state?: string;
         };
         LicenseTransferRequest: {
             reason: string;
@@ -27206,49 +27099,49 @@ export interface components {
             outCount?: number;
         };
         LoyaltyEntry: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            partyId?: string;
-            customer?: string;
-            type?: string;
-            /** Format: int32 */
-            points?: number;
-            value?: string;
-            note?: string;
             /** Format: date-time */
             at?: string;
+            customer?: string;
+            /** Format: uuid */
+            id?: string;
+            note?: string;
+            /** Format: uuid */
+            partyId?: string;
+            /** Format: int32 */
+            points?: number;
+            type?: string;
+            value?: string;
         };
         LoyaltyEntryRequest: {
             /** Format: uuid */
-            id?: string;
+            id: string;
+            note?: string;
             /** Format: uuid */
-            partyId?: string;
-            type?: string;
+            partyId: string;
             /** Format: int32 */
             points?: number;
-            note?: string;
+            type: string;
         };
         LoyaltyLedger: {
-            items?: components["schemas"]["LoyaltyEntry"][];
             /** Format: int64 */
             balance?: number;
+            items?: components["schemas"]["LoyaltyEntry"][];
         };
         LoyaltyProgram: {
             enabled?: boolean;
-            pointsPerHundred?: string;
-            pointValue?: string;
             /** Format: int32 */
             minRedeemPoints?: number;
+            pointValue?: string;
+            pointsPerHundred?: string;
             /** Format: int64 */
             version?: number;
         };
         LoyaltyProgramRequest: {
             enabled?: boolean;
-            pointsPerHundred?: string;
-            pointValue?: string;
             /** Format: int32 */
             minRedeemPoints?: number;
+            pointValue: string;
+            pointsPerHundred: string;
             /** Format: int64 */
             version?: number;
         };
@@ -27396,58 +27289,58 @@ export interface components {
             source?: string;
         };
         Membership: {
+            customer?: string;
+            /** Format: date */
+            endsOn?: string;
+            fee?: string;
             /** Format: uuid */
             id?: string;
             /** Format: uuid */
             partyId?: string;
-            customer?: string;
             planName?: string;
-            fee?: string;
             /** Format: date */
             startsOn?: string;
-            /** Format: date */
-            endsOn?: string;
             status?: string;
         };
         MembershipBook: {
-            plans?: components["schemas"]["MembershipPlan"][];
             members?: components["schemas"]["Membership"][];
+            plans?: components["schemas"]["MembershipPlan"][];
         };
         MembershipPlan: {
+            active?: boolean;
+            discountPercent?: string;
+            fee?: string;
+            freeDelivery?: boolean;
             /** Format: uuid */
             id?: string;
             name?: string;
-            fee?: string;
             /** Format: int32 */
             validityDays?: number;
-            discountPercent?: string;
-            freeDelivery?: boolean;
-            active?: boolean;
             /** Format: int64 */
             version?: number;
         };
         MembershipPlanRequest: {
+            active?: boolean;
+            discountPercent: string;
+            fee: string;
+            freeDelivery?: boolean;
             /** Format: uuid */
-            id?: string;
-            name?: string;
-            fee?: string;
+            id: string;
+            name: string;
             /** Format: int32 */
             validityDays?: number;
-            discountPercent?: string;
-            freeDelivery?: boolean;
-            active?: boolean;
             /** Format: int64 */
             version?: number;
         };
         MembershipRequest: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** Format: uuid */
-            partyId?: string;
+            partyId: string;
             /** Format: uuid */
-            planId?: string;
+            planId: string;
             /** Format: date */
-            startsOn?: string;
+            startsOn: string;
         };
         MergeResult: {
             item?: components["schemas"]["ItemDetail"];
@@ -33652,14 +33545,14 @@ export interface components {
             patchDays?: number;
         };
         SegmentMember: {
-            /** Format: uuid */
-            id?: string;
-            name?: string;
             /** Format: int64 */
             bills?: number;
-            spend?: string;
+            /** Format: uuid */
+            id?: string;
             /** Format: date */
             lastBill?: string;
+            name?: string;
+            spend?: string;
         };
         SegmentMemberList: {
             items?: components["schemas"]["SegmentMember"][];
@@ -34411,6 +34304,98 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        StockJournalBranch: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        StockJournalDetail: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            lines?: components["schemas"]["StockJournalLine"][];
+            notes?: string;
+            reverseReason?: string;
+            /** Format: date-time */
+            reversedAt?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        StockJournalLine: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: date */
+            expiry?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            mrp?: string;
+            qty?: string;
+            side?: string;
+            unitCost?: string;
+        };
+        StockJournalMake: {
+            batchNo?: string;
+            /** Format: date */
+            expiry?: string;
+            /** Format: uuid */
+            itemId?: string;
+            mrp?: string;
+            qty?: string;
+        };
+        StockJournalNew: {
+            /** Format: uuid */
+            branchId?: string;
+            makes?: components["schemas"]["StockJournalMake"][];
+            notes?: string;
+            takes?: components["schemas"]["StockJournalTake"][];
+        };
+        StockJournalOptions: {
+            branches?: components["schemas"]["StockJournalBranch"][];
+            canManage?: boolean;
+            /** Format: int32 */
+            maxLines?: number;
+        };
+        StockJournalPage: {
+            items?: components["schemas"]["StockJournalSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        StockJournalReverseRequest: {
+            reason?: string;
+        };
+        StockJournalSummary: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            status?: string;
+        };
+        StockJournalTake: {
+            /** Format: uuid */
+            batchId?: string;
+            qty?: string;
         };
         StockLine: {
             /** Format: int64 */
@@ -35945,10 +35930,10 @@ export interface components {
             userName?: string;
         };
         TokenResponse: {
-            licenseCertificate?: string;
             accessToken?: string;
             /** Format: int64 */
             expiresIn?: number;
+            licenseCertificate?: string;
             tokenType?: string;
             user?: components["schemas"]["UserView"];
         };
@@ -36670,135 +36655,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    listStockJournals: {
-        parameters: {
-            query?: {
-                q?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockJournalPage"];
-                };
-            };
-        };
-    };
-    createStockJournal: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StockJournalNew"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockJournalDetail"];
-                };
-            };
-            /** @description OK */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockJournalDetail"];
-                };
-            };
-        };
-    };
-    getStockJournalOptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockJournalOptions"];
-                };
-            };
-        };
-    };
-    getStockJournal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockJournalDetail"];
-                };
-            };
-        };
-    };
-    reverseStockJournal: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StockJournalReverseRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockJournalDetail"];
-                };
-            };
-        };
-    };
     listAccountantAccess: {
         parameters: {
             query?: {
@@ -37241,7 +37097,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -37265,7 +37121,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -37291,7 +37147,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -39444,7 +39300,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -39493,7 +39349,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -44982,7 +44838,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45004,7 +44860,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45028,7 +44884,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45048,7 +44904,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45072,7 +44928,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45092,7 +44948,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45116,7 +44972,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45140,7 +44996,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45162,7 +45018,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45182,7 +45038,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45206,7 +45062,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45228,7 +45084,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -47078,7 +46934,7 @@ export interface operations {
                     "application/json": components["schemas"]["SalesSetup"];
                 };
             };
-            /** @description SALES_RATE_LEVEL_INVALID, SALES_ROUTE_INVALID, SALES_SALESMAN_INVALID */
+            /** @description SALES_RATE_LEVEL_INVALID, SALES_ROUTE_INVALID, SALES_SALESMAN_INVALID, SALES_AGENT_INVALID, SALES_COMMISSION_INVALID */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -55269,7 +55125,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -55289,7 +55145,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -55309,7 +55165,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -67675,7 +67531,7 @@ export interface operations {
     getAgentCommissionReport: {
         parameters: {
             query?: {
-                type?: "AGENT" | "SALESMAN";
+                type?: "SALESMAN" | "AGENT";
                 from?: string;
                 to?: string;
                 q?: string;
@@ -67702,7 +67558,7 @@ export interface operations {
     exportAgentCommissionReport: {
         parameters: {
             query?: {
-                type?: "AGENT" | "SALESMAN";
+                type?: "SALESMAN" | "AGENT";
                 from?: string;
                 to?: string;
                 q?: string;
@@ -67767,7 +67623,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -67791,14 +67647,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "text/csv": string;
-                };
+                content?: never;
             };
         };
     };
@@ -67815,7 +67669,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -67839,14 +67693,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "text/csv": string;
-                };
+                content?: never;
             };
         };
     };
@@ -68172,7 +68024,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -68196,14 +68048,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "text/csv": string;
-                };
+                content?: never;
             };
         };
     };
@@ -68897,7 +68747,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -68921,14 +68771,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "text/csv": string;
-                };
+                content?: never;
             };
         };
     };
@@ -73662,6 +73510,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockDestruction"];
+                };
+            };
+        };
+    };
+    listStockJournals: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalPage"];
+                };
+            };
+        };
+    };
+    createStockJournal: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockJournalNew"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalDetail"];
+                };
+            };
+        };
+    };
+    getStockJournalOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalOptions"];
+                };
+            };
+        };
+    };
+    getStockJournal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalDetail"];
+                };
+            };
+        };
+    };
+    reverseStockJournal: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockJournalReverseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalDetail"];
                 };
             };
         };
