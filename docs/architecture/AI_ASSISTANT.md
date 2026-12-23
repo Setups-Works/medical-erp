@@ -227,5 +227,5 @@ Permissions: `assistant.chat.use`, `assistant.settings.manage`, `assistant.docum
 
 This is a design, not a certified implementation. Before production: the LLM provider's terms, DPDP notice and consent, access control, audit and how long messages are kept must be confirmed (R-52) (⚠ items above), and the security test pack (§11) must pass.
 
-## Documents as built (AIA-12, V202612302300)
+## Documents as built (AIA-12, V202612302500)
 `/admin/assistant/documents` and `/api/v1/admin/assistant/documents` (list, add, rename, remove, `search`, `search-setting`). Differences from the plan above: embeddings are `real[]` compared by exact cosine similarity (`ai_cosine`), not pgvector, because a business keeps at most a few thousand pieces and no database extension is then needed (move to pgvector with an index if that limit is raised far); the uploaded file is not kept, only the redacted text, so removal removes everything; without an embedding provider, search is by words. The owner switches document search on separately (off by default). Permissions `assistant.documents.read` / `.manage`.
