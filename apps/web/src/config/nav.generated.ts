@@ -39,6 +39,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Inventory","label":"Batch Management","route":"/inventory/batches","edition":"B","features":["INV-01","INV-03"],"permission":"inventory.stock.view","live":true},
   {"group":"Inventory","label":"Batch Recalls","route":"/inventory/recalls","edition":"B","features":["INV-20","RPT-14"],"permission":"inventory.stock.view","live":true},
   {"group":"Inventory","label":"Stock Vouchers","route":"/inventory/stock-vouchers","edition":"B","features":["IJX-01"],"permission":"inventory.voucher.view","live":true},
+  {"group":"Inventory","label":"Stock Journal","route":"/inventory/stock-journal","edition":"B","features":["IJX-02"],"permission":"inventory.journal.view","live":true},
   {"group":"Inventory","label":"Stock Reallocation","route":"/inventory/reallocation","edition":"B","features":["INV-22"],"permission":"inventory.reallocation.view","live":true},
   {"group":"Inventory","label":"Stock Transfers","route":"/inventory/transfers","edition":"B","features":["INV-08"],"permission":"inventory.transfer.view","live":true},
   {"group":"Inventory","label":"Stock Adjustments","route":"/inventory/adjustments","edition":"B","features":["INV-07","MKT-04"],"permission":"inventory.adjustment.view","also":["/inventory/damaged"],"live":true},

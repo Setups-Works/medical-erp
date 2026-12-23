@@ -538,6 +538,12 @@ export const keys = {
     list: (status: string, branch: string, page: number) => ["stock-counts", "list", status, branch, page] as const,
     detail: (id: string) => ["stock-counts", "detail", id] as const,
   },
+  stockJournals: {
+    all: ["stock-journals"] as const,
+    options: ["stock-journals", "options"] as const,
+    list: (q: string, page: number) => ["stock-journals", "list", q, page] as const,
+    detail: (id: string) => ["stock-journals", "detail", id] as const,
+  },
   vouchers: {
     all: ["stock-vouchers"] as const,
     options: ["stock-vouchers", "options"] as const,

@@ -95,7 +95,12 @@ public class StockVoucherStore {
 
     /** Adds to the balance and writes the ledger row. */
     public void credit(UUID tenantId, UUID branchId, UUID batchId, BigDecimal qty, String type, UUID voucherId, UUID lineId, UUID by, Instant at) {
-        MapSqlParameterSource p = movement(tenantId, branchId, batchId, qty, type, voucherId, lineId, by, at);
+        credit("STOCK_VOUCHER", tenantId, branchId, batchId, qty, type, voucherId, lineId, by, at);
+    }
+
+    /** The same for another stock document of this module; {@code source} names it on the ledger row. */
+    public void credit(String source, UUID tenantId, UUID branchId, UUID batchId, BigDecimal qty, String type, UUID voucherId, UUID lineId, UUID by, Instant at) {
+        MapSqlParameterSource p = movement(tenantId, branchId, batchId, qty, type, voucherId, lineId, by, at).addValue("source", source);
         jdbc.update("""
                 insert into stock_balance (batch_id, tenant_id, branch_id, qty, created_at, created_by, updated_at, updated_by)
                 values (:batch, :t, :branch, :qty, :at, :by, :at, :by)
@@ -106,7 +111,11 @@ public class StockVoucherStore {
 
     /** Takes from the balance (false when it no longer holds that much) and writes the ledger row. */
     public boolean debit(UUID tenantId, UUID branchId, UUID batchId, BigDecimal qty, String type, UUID voucherId, UUID lineId, UUID by, Instant at) {
-        MapSqlParameterSource p = movement(tenantId, branchId, batchId, qty.negate(), type, voucherId, lineId, by, at);
+        return debit("STOCK_VOUCHER", tenantId, branchId, batchId, qty, type, voucherId, lineId, by, at);
+    }
+
+    public boolean debit(String source, UUID tenantId, UUID branchId, UUID batchId, BigDecimal qty, String type, UUID voucherId, UUID lineId, UUID by, Instant at) {
+        MapSqlParameterSource p = movement(tenantId, branchId, batchId, qty.negate(), type, voucherId, lineId, by, at).addValue("source", source);
         p.addValue("take", qty);
         if (jdbc.update("""
                 update stock_balance set qty = qty - :take, updated_at = :at, updated_by = :by, version = version + 1
@@ -126,7 +135,7 @@ public class StockVoucherStore {
         jdbc.update("""
                 insert into inventory_movement (id, tenant_id, branch_id, batch_id, qty_change, movement_type, source_type, source_id, source_line_id,
                        occurred_at, created_at, created_by)
-                values (:mv, :t, :branch, :batch, :qty, :type, 'STOCK_VOUCHER', :src, :line, :at, :at, :by)""", p);
+                values (:mv, :t, :branch, :batch, :qty, :type, :source, :src, :line, :at, :at, :by)""", p);
     }
 
     private static final String HEADER = """

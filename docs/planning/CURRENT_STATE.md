@@ -217,3 +217,6 @@ Built: `/platform/licenses` (LIC-02 issue, LIC-08 list, detail and changes). Sta
 
 ## License page completion (Hub #1624 / #1625)
 LIC-04, 05, 06, 09, 10 built. Restricted mode, renewal and pro-rata ship off (R-38). Not run locally: backend tests, web tests, Playwright (owner instruction). Production needs a signing key pair before certificates are issued.
+
+## Stock journal page (Hub #1638 / #1639)
+IJX-02 built. Not run locally: backend tests, web tests, Playwright (owner instruction). OpenAPI edited by hand.

@@ -18,6 +18,7 @@ export * from "./purchase";
 export * from "./indent";
 export * from "./stockTransfer";
 export * from "./stockVoucher";
+export * from "./stockJournal";
 export * from "./stockCount";
 export * from "./nonMoving";
 export * from "./fastMoving";

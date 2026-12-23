@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/api/v1/stock-journals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStockJournals"];
+        put?: never;
+        post: operations["createStockJournal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-journals/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStockJournalOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-journals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStockJournal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-journals/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reverseStockJournal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accountant-access": {
         parameters: {
             query?: never;
@@ -18594,6 +18658,98 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StockJournalSummary: {
+            /** Format: uuid */
+            id?: string;
+            docNo?: string;
+            /** Format: date */
+            docDate?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            status?: string;
+        };
+        StockJournalPage: {
+            items?: components["schemas"]["StockJournalSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        StockJournalLine: {
+            side?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: date */
+            expiry?: string;
+            mrp?: string;
+            unitCost?: string;
+            qty?: string;
+        };
+        StockJournalDetail: {
+            /** Format: uuid */
+            id?: string;
+            docNo?: string;
+            /** Format: date */
+            docDate?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            notes?: string;
+            status?: string;
+            /** Format: date-time */
+            reversedAt?: string;
+            reverseReason?: string;
+            /** Format: int64 */
+            version?: number;
+            lines?: components["schemas"]["StockJournalLine"][];
+        };
+        StockJournalTake: {
+            /** Format: uuid */
+            batchId?: string;
+            qty?: string;
+        };
+        StockJournalMake: {
+            /** Format: uuid */
+            itemId?: string;
+            batchNo?: string;
+            /** Format: date */
+            expiry?: string;
+            mrp?: string;
+            qty?: string;
+        };
+        StockJournalNew: {
+            /** Format: uuid */
+            branchId?: string;
+            notes?: string;
+            takes?: components["schemas"]["StockJournalTake"][];
+            makes?: components["schemas"]["StockJournalMake"][];
+        };
+        StockJournalBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            code?: string;
+        };
+        StockJournalOptions: {
+            branches?: components["schemas"]["StockJournalBranch"][];
+            /** Format: int32 */
+            maxLines?: number;
+            canManage?: boolean;
+        };
+        StockJournalReverseRequest: {
+            reason?: string;
+        };
         AcceptInvitationRequest: {
             fullName: string;
             mobile: string;
@@ -36514,6 +36670,135 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listStockJournals: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalPage"];
+                };
+            };
+        };
+    };
+    createStockJournal: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockJournalNew"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalDetail"];
+                };
+            };
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalDetail"];
+                };
+            };
+        };
+    };
+    getStockJournalOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalOptions"];
+                };
+            };
+        };
+    };
+    getStockJournal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalDetail"];
+                };
+            };
+        };
+    };
+    reverseStockJournal: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockJournalReverseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockJournalDetail"];
+                };
+            };
+        };
+    };
     listAccountantAccess: {
         parameters: {
             query?: {

@@ -820,3 +820,7 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: an agent's or salesman's commission is a contract matter, not a statutory rate, so it follows "Salesman commission basis (WHS-09)" above: net sales before GST (configuration), on bills and returns. Decided: a customer may have their own commission % for their salesman and for their agent, which counts over the master's; agents apply to customers (sales), not suppliers. TDS on a posted voucher stays the RPT-21 setting; PAN is stored for it and deducts nothing by itself.
 - Source: none beyond WHS-09 (builder's choice, not re-read). Date 2026-12-23. Confidence C; configuration (every percent is master data, none set by default). Nothing waits on sign-off.
+
+### R-73 Repacking medicines (IJX-02) — confidence B
+- Repacking drugs for sale needs a licence in Form 25-B from the state licensing authority (Drugs Rules, 1945, Rules 69-A to 74-A), under supervision of an approved person. MENO records the journal and tells the user this; it does not check the licence.
+- Sources: https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2022/drug_rules/Drugs%20Rules,%201945.pdf , https://drugs.delhi.gov.in/sites/default/files/inline-files/3_forms_and_fees.pdf (read as search summaries, 23-12-2026).

@@ -55,6 +55,7 @@ public enum AuditEntity {
     INDENT("Indent"),
     STOCK_TRANSFER("Stock transfer"),
     STOCK_VOUCHER("Stock voucher"),
+    STOCK_JOURNAL("Stock journal"),
     STOCK_COUNT("Stock count"),
     STOCK_RESERVATION("Stock reservation"),
     PURCHASE_INVOICE("Purchase invoice"),

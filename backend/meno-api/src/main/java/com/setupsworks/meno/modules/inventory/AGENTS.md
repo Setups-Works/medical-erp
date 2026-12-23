@@ -172,3 +172,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `GET /api/v1/stock-statements` (JSON page, or CSV with `Accept: text/csv` through the shared `ReportExporter`) and `POST /api/v1/stock-statements/email`. `StockStatementStore` replays `inventory_movement` for one month; no table of its own.
 - Sales = SALE movements minus the free units (`sales_line.free_qty` of the lines that left stock that month, each line counted once); the other movement types (adjustments, counts, transfers, vouchers, opening) are one net column so Closing always equals the ledger.
 - Emailing goes only to `manufacturer.email` of the named company, never an address from the request; refused with `INVENTORY_STATEMENT_NO_EMAIL` / `INVENTORY_STATEMENT_EMAIL_OFF`. It needs `inventory.statement.send` and is audited.
+
+## Stock journal (IJX-02, `/inventory/stock-journal`, BE #1638)
+- `stock_journal` + `stock_journal_line` (V202612271000); `/api/v1/stock-journals` (`inventory.journal.view|manage`); movements `JOURNAL_OUT` / `JOURNAL_IN`; number series `SJ`; codes `INVENTORY_JOURNAL_*`.
+- A made batch never expires after the earliest batch used; the cost taken is shared over what is made by MRP value (`JournalCosting`). Reversal only while the made stock is still there.
