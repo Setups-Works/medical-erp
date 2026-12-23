@@ -267,7 +267,9 @@ class PlatformSecurityIntegrationTest {
         post(staff, BASE + "/alerts/" + UUID.randomUUID() + "/handle", "{\"status\":\"RESOLVED\"}").andExpect(status().isNotFound());
 
         // A switched-off rule stays quiet; limits are validated.
-        String rules = get(staff, BASE + "/detection-rules").andExpect(jsonPath("$.items.length()").value(7)).andReturn().getResponse().getContentAsString();
+        String rules = get(staff, BASE + "/detection-rules").andExpect(jsonPath("$.items[*].code").value(org.hamcrest.Matchers.containsInAnyOrder("BRUTE_FORCE",
+                "TOKEN_REUSE", "IMPOSSIBLE_TRAVEL", "MASS_EXPORT", "CROSS_TENANT_ATTEMPT", "ADMIN_OUTSIDE_HOURS", "BREAK_GLASS",
+                "BREAK_GLASS_UNREVIEWED"))).andReturn().getResponse().getContentAsString();
         long ver = ((Number) first(rules, "$.items[?(@.code=='MASS_EXPORT')].version")).longValue();
         put(staff, BASE + "/detection-rules/MASS_EXPORT", "{\"enabled\":true,\"threshold\":0,\"windowMinutes\":60}", "\"" + ver + "\"")
                 .andExpect(status().isBadRequest());
