@@ -1156,6 +1156,9 @@ export type AssistantMessage = S["AssistantMessage"];
 export type AssistantCard = S["AssistantCard"];
 export type AssistantConversationDetail = S["AssistantConversationDetail"];
 export type AssistantSettings = S["AssistantSettings"];
+export type AssistantDocuments = S["AssistantDocuments"];
+export type AssistantDocument = S["AssistantDocument"];
+export type AssistantDocumentHit = S["AssistantDocumentHit"];
 
 // Staff training (ADM-13)
 export type MyTraining = S["MyTraining"];

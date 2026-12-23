@@ -16,7 +16,7 @@ import com.setupsworks.meno.security.TenantContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** API keys of a business and MENO's list of scopes (V202612302500). */
+/** API keys of a business and MENO's list of scopes (V202612302600). */
 @Repository
 public class ApiClientStore {
 

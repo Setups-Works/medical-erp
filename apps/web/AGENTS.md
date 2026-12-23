@@ -556,3 +556,4 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 
 ## AI assistant (AIA-01, AIA-08, AIA-10)
 `features/assistant`: `/assistant` (`AssistantScreen`: suggestions, thread, figures as tables in `AnswerCard`, ratings; disabled offline) and `/admin/assistant` (`AssistantSettingsScreen`: notice and consent, switch, party names, daily quota, usage).
+`/admin/assistant/documents` (`AssistantDocumentsScreen`, AIA-12: search switch, upload, rename, remove, try a search).

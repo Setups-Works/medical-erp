@@ -6,7 +6,7 @@
 Lets other programs use a business's data: API keys, the token endpoint, and the list of what a key may open.
 
 ## Owns tables
-`api_client`, `api_client_usage` (tenant, RLS); `api_scope`, `api_scope_endpoint` (MENO's list, no tenant). V202612302500.
+`api_client`, `api_client_usage` (tenant, RLS); `api_scope`, `api_scope_endpoint` (MENO's list, no tenant). V202612302600.
 
 ## API keys (`/admin/api-keys`)
 - `ApiKeyService` / `ApiKeyController` (`/api/v1/api-keys`): list with 30 days of use, make, change (If-Match), renew the secret, revoke. Permissions `developer.key.view` / `developer.key.manage` (OWNER).
