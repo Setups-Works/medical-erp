@@ -250,7 +250,8 @@ public class TradeConnectionService {
         return row;
     }
 
-    private List<BranchSummary> usable(UUID tenantId) {
+    /** The branches the signed-in person works at. */
+    List<BranchSummary> usable(UUID tenantId) {
         List<BranchSummary> all = branches.branches(tenantId);
         Set<UUID> mine = branchAccess.usable(tenantId, TenantContext.userId().orElse(null), all.stream().map(BranchSummary::id).toList());
         return all.stream().filter(b -> mine.contains(b.id())).toList();

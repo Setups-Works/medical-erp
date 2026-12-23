@@ -349,7 +349,7 @@ public class TradeOrderService {
             }
             gateway.as(link, () -> tx.execute(s -> {
                 if (store.lockWaiting(link.distributorId(), order.id())) {
-                    RetailerOrdering.Placed so = ordering.place(link.branchId(), link.customerId(), order.expectedDate(), note,
+                    RetailerOrdering.Placed so = ordering.place(RetailerOrdering.SOURCE, link.branchId(), link.customerId(), order.expectedDate(), note,
                             lines.stream().map(l -> new RetailerOrdering.Line(l.distributorItemId(), l.qty(), l.freeQty(),
                                     l.rate(), l.discountPct())).toList(), order.id());
                     store.sent(link.distributorId(), order.id(), so.id(), so.docNo(), clock.instant());

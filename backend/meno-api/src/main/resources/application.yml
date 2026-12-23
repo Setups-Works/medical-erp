@@ -490,6 +490,17 @@ meno:
       refill-window-months: ${MENO_CRM_HISTORY_REFILL_WINDOW_MONTHS:12}
       refill-min-purchases: ${MENO_CRM_HISTORY_REFILL_MIN_PURCHASES:2}
       refill-top: ${MENO_CRM_HISTORY_REFILL_TOP:10}
+  trade:
+    # Retailer portal (WHS-10): the page a one-time link opens (the token is appended), how long the link and a sign-in last,
+    # and when wrong passwords lock the shop code.
+    portal:
+      link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/portal/?link=
+      link-ttl: ${MENO_PORTAL_LINK_TTL:7d}
+      session-ttl: ${MENO_PORTAL_SESSION_TTL:14d}
+      password-min-length: ${MENO_PORTAL_PASSWORD_MIN_LENGTH:10}
+      max-failed-attempts: ${MENO_PORTAL_MAX_FAILED_ATTEMPTS:5}
+      lock-duration: ${MENO_PORTAL_LOCK_DURATION:15m}
+      cookie-secure: ${MENO_COOKIE_SECURE:true}
   party:
     # Party self-registration links (PTY-33): how long a link works, the web page it opens (the token is appended), links per page.
     registration:
@@ -531,6 +542,9 @@ meno:
       status-page: { method: GET, path: /api/v1/public/status, capacity: "${MENO_RATE_LIMIT_STATUS:240}", window: PT10M }
       accessibility-statement: { method: GET, path: /api/v1/public/accessibility, capacity: "${MENO_RATE_LIMIT_ACCESSIBILITY:120}", window: PT10M }
       invoice-verification: { method: GET, path: "/api/v1/public/invoice-verification/*", capacity: "${MENO_RATE_LIMIT_INVOICE_VERIFICATION:60}", window: PT10M }
+      portal-sign-in: { method: POST, path: /api/v1/public/portal/sign-in, capacity: "${MENO_RATE_LIMIT_PORTAL_SIGN_IN:10}", window: PT1M }
+      portal-link-view: { method: GET, path: "/api/v1/public/portal/links/*", capacity: "${MENO_RATE_LIMIT_PORTAL_LINK:30}", window: PT10M }
+      portal-link-use: { method: POST, path: "/api/v1/public/portal/links/*", capacity: "${MENO_RATE_LIMIT_PORTAL_LINK:30}", window: PT10M }
       invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }
       # Per IP on top of the per-business limit in the license activation itself (generous: one office shares an IP).
       license-activate: { method: POST, path: /api/v1/license/activate, capacity: "${MENO_RATE_LIMIT_LICENSE_ACTIVATE:30}", window: PT15M }

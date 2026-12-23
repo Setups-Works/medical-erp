@@ -512,3 +512,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Distributor marketplace (`/purchase/marketplace`, PUR-18)
 `features/trade/components/Marketplace*`. The basket is priced by `POST /marketplace/compare` on every change and can be placed only when the prices shown are for exactly that basket. The Idempotency-Key lives in `MarketplaceCompare`: every edit resets it, a partial failure keeps it so a retry can't order twice. Price list files are read in the browser with `purchase/importUtils` and `pdfTable`. Mock flags (`meno.mock.trade`): `changed`, `fail`.
+
+## Retailer portal (`/portal`, WHS-10)
+`features/portal`, outside `(app)`: no MENO session, menu or permissions. All its calls go through `lib/portalApi.ts` (cookie only; never `api`), and its data lives under `keys.portal`, cleared on every sign-in and sign-out. A 401 shows the sign-in. The distributor's side is `PortalAccessSection` on Distributor orders → Retailers, which uses `api` and `keys.trade.portal`. Mock: `/portal/?link=mock-portal-link`, then shop code `K7QM-2XRA-9TBD`, password `sample shop 24`.

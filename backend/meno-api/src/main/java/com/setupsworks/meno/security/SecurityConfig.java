@@ -71,6 +71,9 @@ class SecurityConfig {
                         // Party self-registration (PTY-33): the party has no account; the link token is the key.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/party-registration/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/party-registration/*").permitAll()
+                        // Retailer portal (WHS-10): the retailer is not a MENO user. A one-time link, then its own HttpOnly
+                        // session cookie, checked by the portal service; it opens nothing outside this path.
+                        .requestMatchers("/api/v1/public/portal/**").permitAll()
                         // Platform staff (ADR-0020): their own login, and their tokens work only under /platform.
                         .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login", "/api/v1/platform/auth/mfa/verify",
                                 "/api/v1/platform/auth/break-glass").permitAll()

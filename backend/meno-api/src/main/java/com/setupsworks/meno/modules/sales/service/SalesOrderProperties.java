@@ -7,5 +7,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("meno.sales.order")
 public record SalesOrderProperties(@DefaultValue("200") int maxLines,
         /** WHS-01: the order sources that mean a retailer asked from outside (the Retailer orders inbox shows these). Builder's choice: phone and WhatsApp. */
-        @DefaultValue({ "PHONE", "WHATSAPP", "MENO" }) java.util.List<String> incomingSources) {
+        @DefaultValue({ "PHONE", "WHATSAPP", "MENO", "PORTAL" }) java.util.List<String> incomingSources) {
 }

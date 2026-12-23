@@ -71,7 +71,7 @@ class SalesOrderController {
             description = "Orders of every branch of the tenant, newest first. Filters (all optional): status "
                     + "(DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q (order number or customer name, 2+ "
                     + "characters), from / to (order date, inclusive), source (PHONE, WHATSAPP, VISIT, OTHER, MENO), incoming=true (only the sources "
-                    + "configured as incoming, meno.sales.order.incoming-sources, default PHONE, WHATSAPP and MENO: the Retailer orders inbox). Needs sales.order.view.")
+                    + "configured as incoming, meno.sales.order.incoming-sources, default PHONE, WHATSAPP, MENO and PORTAL: the Retailer orders inbox). Needs sales.order.view.")
     @ApiResponse(responseCode = "200", description = "One page of orders")
     @ApiResponse(responseCode = "400", description = "SALES_SEARCH_TOO_SHORT, SALES_ORDER_STATUS_INVALID, "
             + "SALES_ORDER_DATE_RANGE_INVALID, field errors")

@@ -16,6 +16,7 @@ import com.setupsworks.meno.modules.party.api.PartiesMerged;
 import com.setupsworks.meno.modules.party.api.PartyLinkCounter;
 import com.setupsworks.meno.modules.purchase.api.PurchaseOrderCancelling;
 import com.setupsworks.meno.modules.sales.api.SalesOrderAnswered;
+import com.setupsworks.meno.modules.trade.repository.PortalAccessStore;
 import com.setupsworks.meno.modules.trade.repository.TradeConnectionStore;
 import com.setupsworks.meno.modules.trade.repository.TradeItemMapStore;
 import com.setupsworks.meno.modules.trade.repository.TradeOrderStore;
@@ -27,12 +28,15 @@ class TradeOrderEvents implements PartyLinkCounter {
     private final TradeOrderStore orders;
     private final TradeConnectionStore connections;
     private final TradeItemMapStore maps;
+    private final PortalAccessStore portal;
     private final Clock clock;
 
-    TradeOrderEvents(TradeOrderStore orders, TradeConnectionStore connections, TradeItemMapStore maps, Clock clock) {
+    TradeOrderEvents(TradeOrderStore orders, TradeConnectionStore connections, TradeItemMapStore maps,
+            PortalAccessStore portal, Clock clock) {
         this.orders = orders;
         this.connections = connections;
         this.maps = maps;
+        this.portal = portal;
         this.clock = clock;
     }
 
@@ -62,6 +66,11 @@ class TradeOrderEvents implements PartyLinkCounter {
         e.moved("trade_connection", "Online ordering links", "SUPPLIER".equals(e.kind())
                 ? connections.repointSupplier(e.tenantId(), e.keepId(), e.mergedId())
                 : connections.repointCustomer(e.tenantId(), e.keepId(), e.mergedId()));
+        // A customer has one open portal access: the kept customer's own wins.
+        if (portal.openFor(e.tenantId(), e.keepId()).isPresent()) {
+            portal.openFor(e.tenantId(), e.mergedId()).ifPresent(a -> portal.end(e.tenantId(), a.id(), null, clock.instant()));
+        }
+        e.moved("portal_access", "Retailer portal access", portal.repointCustomer(e.tenantId(), e.keepId(), e.mergedId()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
@@ -71,6 +80,7 @@ class TradeOrderEvents implements PartyLinkCounter {
 
     @Override
     public List<Link> count(UUID tenantId, UUID partyId) {
-        return List.of(new Link("trade_connection", "Online ordering links", connections.countParty(tenantId, partyId), true));
+        return List.of(new Link("trade_connection", "Online ordering links", connections.countParty(tenantId, partyId), true),
+                new Link("portal_access", "Retailer portal access", portal.countCustomer(tenantId, partyId), true));
     }
 }
