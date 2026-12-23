@@ -78,6 +78,10 @@ class SecurityConfig {
                         .requestMatchers("/api/v1/public/whatsapp/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/feedback/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/feedback/*").permitAll()
+                        // Order tracking (DLV-02): the random token picks the order or the rider.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/delivery/tracking/*", "/api/v1/public/delivery/riders/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/delivery/riders/*").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/public/delivery/riders/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/accessibility").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/trust-centre").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/security-disclosure", "/.well-known/security.txt").permitAll()
