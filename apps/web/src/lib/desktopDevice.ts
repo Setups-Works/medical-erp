@@ -5,6 +5,9 @@ export type BackupResult = { ok: boolean; reason?: string; bills?: number };
 export type DeviceBridge = {
   device: { get(): Promise<DeviceRecord | null>; set(record: DeviceRecord): Promise<boolean>; wipe(): Promise<boolean>; publicKey?(): Promise<string | null> };
   offline?: { add(bill: { key: string; payload: string }): Promise<boolean>; pending(): Promise<SignedBill[]>; remove(key: string): Promise<boolean> };
+  /** DSK-02: the read-only copy of the counter's branch, and who is signed in, both encrypted on this computer. */
+  catalogue?: { save(json: string): Promise<boolean>; load(): Promise<string | null>; clear(): Promise<boolean> };
+  session?: { save(json: string): Promise<boolean>; load(): Promise<string | null>; clear(): Promise<boolean> };
   /** LIC-04: the last signed license certificate, kept for offline use. */
   license?: { save(certificate: string): Promise<boolean>; get(): Promise<string | null> };
   /** LIC-07: the latest server time this computer has seen. */

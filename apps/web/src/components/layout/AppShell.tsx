@@ -16,6 +16,7 @@ import { PHONE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { BranchPicker } from "./BranchPicker";
 import { DesktopMenuSync } from "./DesktopMenuSync";
 import { DeviceGuard } from "./DeviceGuard";
+import { OfflineAgent } from "@/features/offline/OfflineAgent";
 import { StatusBanner } from "./StatusBanner";
 import { SupportBanner } from "./SupportBanner";
 import { Sidebar } from "./Sidebar";
@@ -62,6 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <DesktopMenuSync menu={menu} has={permissions.has} />
       {children}
       <DeviceGuard />
+      <OfflineAgent />
       <BranchPicker />
       <ShortcutSheet />
       <CommandPalette />

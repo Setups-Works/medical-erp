@@ -48,6 +48,10 @@ export class Vault {
     return true;
   }
 
+  removeSecret(name: string): void {
+    rmSync(join(this.dir, `${name}.bin`), { force: true });
+  }
+
   read(): DeviceRecord | null {
     const raw = this.readSecret("device");
     return raw ? parseDeviceRecord(JSON.parse(raw)) : null;

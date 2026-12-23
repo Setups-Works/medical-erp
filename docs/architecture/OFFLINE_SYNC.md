@@ -2,6 +2,18 @@
 
 > The hardest part of MENO. Read fully before touching `apps/desktop/src/offline`, `packages/billing-engine` or the backend `sync` module. Owner: Nitheesh (design) + Kamesh (server) + Meyyarivu (client).
 
+## 0. What is built (DSK-02, POS-15, 24-12-2026)
+
+Sections 1 to 8 are the design. This is what the code does today (ADR-0028).
+
+- **Copy:** `GET /api/v1/pos/offline-catalogue` (`sales.bill.create`, the registered device's branch): medicines with sellable batches, rates, GST and cess, barcodes, salts and listed interactions, the person's discount limit per medicine, counter settings. Kept encrypted by the vault, refreshed while online (every 5 minutes, after a bill and on Sync now). Not billable from after 72 hours or with the clock set back.
+- **Counter:** when the server doesn't answer, search and pricing come from the copy (`@meno/billing-engine` `counterBill`, vectors `pricing/counter.json`). Waiting bills reduce the stock shown. Walk-in bills with cash, UPI or card only.
+- **Refused offline** because only the server can check or price them: medicines needing a prescription or a schedule register, medicines with no GST rate or whose rate has ended, saved customers, credit, gift vouchers, coupons, offers, loyalty and member benefits, services, kits, substitutes, held bills, discount approval, returns.
+- **Bill:** signed, kept in the outbox, printed as a provisional slip with no number. The server numbers it when it arrives; it applies no offers to a bill priced offline, and holds it back (quarantine) if its total differs.
+- **Restart without a connection:** stays signed in as before (no offline password).
+- **Status bar:** online/offline, the copy's time, waiting bills, Sync now (Ctrl+Alt+S), sync issues (Ctrl+Alt+Y).
+- **Not built:** SQLite / SQLCipher, delta pull and `/sync/push`, a number series per device, offline held bills, returns and day-end, credit sales, the conflict policies of §5 (today a bill the server can't post is quarantined for a manager), PIN sign-in.
+
 ## 1. Scope — what works offline
 
 | Works offline (desktop only) | Online only |

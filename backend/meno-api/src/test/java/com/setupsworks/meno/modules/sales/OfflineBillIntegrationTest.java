@@ -56,6 +56,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class OfflineBillIntegrationTest {
 
     private static final String OFFLINE = "/api/v1/pos/offline-bills";
+    private static final String CATALOGUE = "/api/v1/pos/offline-catalogue";
 
     @Autowired
     MockMvc mvc;
@@ -128,6 +129,70 @@ class OfflineBillIntegrationTest {
                 .andExpect(jsonPath("$.status").value("DISMISSED"));
         get(owner.bearer(), OFFLINE).andExpect(jsonPath("$.items").isEmpty());
     }
+
+    /** DSK-02: the counter's offline copy is this business's and this branch's, and a bill priced from it posts only at its total. */
+    @Test
+    void theOfflineCatalogueIsScopedAndAWrongOfflineTotalIsHeldBack() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "offc", "pos-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "offd", "pos-terms");
+        Shop shop = shop(owner);
+        KeyPair keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        String device = JsonPath.read(send(owner.bearer(), "/api/v1/sync/devices",
+                "{\"branchId\":\"" + shop.branch() + "\",\"name\":\"Counter 2\"}", null)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(put("/api/v1/sync/devices/" + device + "/key").header("Authorization", owner.bearer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"publicKey\":\"" + Base64.getEncoder().encodeToString(keys.getPublic().getEncoded()) + "\"}"))
+                .andExpect(status().isNoContent());
+
+        get(owner.bearer(), CATALOGUE + "?deviceId=" + device).andExpect(status().isOk())
+                .andExpect(jsonPath("$.branchId").value(shop.branch().toString()))
+                .andExpect(jsonPath("$.tenantId").value(owner.tenantId().toString()))
+                .andExpect(jsonPath("$.truncated").value(false))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].name").value("Feverfix 500"))
+                .andExpect(jsonPath("$.items[0].barcodes[0]").value("8901234567890"))
+                .andExpect(jsonPath("$.items[0].salts[0]").value("paracetamol"))
+                .andExpect(jsonPath("$.items[0].gstRate").value("12"))
+                .andExpect(jsonPath("$.items[0].blockReason").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.items[0].batches[0].batchNo").value("EARLY"))
+                .andExpect(jsonPath("$.items[0].batches[0].onHandQty").value("10"))
+                .andExpect(jsonPath("$.items[0].batches[0].rate").value("112"))
+                .andExpect(jsonPath("$.tenders[*].code").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("CREDIT"))))
+                .andExpect(jsonPath("$.tenders[*].code").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("VOUCHER"))));
+        assertThat(one(owner, "select last_sync_at is not null from device where id = '" + device + "'", Boolean.class)).isTrue();
+        get(owner.bearer(), CATALOGUE).andExpect(jsonPath("$.branchId").value(shop.branch().toString()));
+
+        // Another business can read neither by the branch nor by the computer.
+        get(other.bearer(), CATALOGUE + "?branchId=" + shop.branch()).andExpect(status().isNotFound());
+        get(other.bearer(), CATALOGUE + "?deviceId=" + device).andExpect(status().isNotFound());
+        get(staff(owner, "ACCOUNTANT"), CATALOGUE + "?branchId=" + shop.branch()).andExpect(status().isForbidden());
+
+        // A medicine that needs a prescription is named, so the counter refuses it offline.
+        TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update item set rx_required = true where id = ?", shop.item()));
+        get(owner.bearer(), CATALOGUE + "?deviceId=" + device).andExpect(jsonPath("$.items[0].blockReason").value("PRESCRIPTION"));
+        TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update item set rx_required = false where id = ?", shop.item()));
+
+        String lines = "\"branchId\":\"" + shop.branch() + "\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"")
+                + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"112.00\"}]";
+        String right = "{" + lines + ",\"offline\":{\"priced\":true,\"total\":\"112.00\"}}";
+        send(owner.bearer(), OFFLINE, envelope(keys, device, UUID.randomUUID(), right, right), null)
+                .andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("9");
+
+        // The counter took less than the server now comes to (a price or rate changed): kept, nothing moves.
+        String stale = "{" + lines + ",\"offline\":{\"priced\":true,\"total\":\"100.00\"}}";
+        UUID held = UUID.randomUUID();
+        send(owner.bearer(), OFFLINE, envelope(keys, device, held, stale, stale), null)
+                .andExpect(jsonPath("$.status").value("QUARANTINED"))
+                .andExpect(jsonPath("$.reasonCode").value("SALES_POS_OFFLINE_TOTAL_MISMATCH"));
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("9");
+        send(owner.bearer(), OFFLINE + "/" + held + "/retry", "{}", null).andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("8");
+    }
+
 
     private String version(SignedUp who, String device) {
         return "\"" + one(who, "select version from device where id = '" + device + "'", Long.class) + "\"";

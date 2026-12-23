@@ -7,13 +7,16 @@ import { useCurrentShift } from "@/features/cashshift/queries";
 import { useOnline } from "@/hooks/useOnline";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSessionUser } from "@/lib/session";
+import { useReachable } from "@/stores/connection";
 
 /** Who is billing, where, and in which shift. The bill's number is given by the server when it is saved. */
 export function PosInfoStrip({ branchId, counter, heldCount, onRecall }: { branchId: string | undefined; counter: React.ReactNode; heldCount: number; onRecall: () => void }) {
   const canSeeShift = usePermissions().has("sales.shift.view");
   const shift = useCurrentShift(canSeeShift ? (branchId ?? "") : "");
   const user = useSessionUser();
-  const online = useOnline();
+  const network = useOnline();
+  const reachable = useReachable();
+  const online = network && reachable;
 
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line px-4 py-2 text-[12.5px] text-ink-3 sm:px-5">

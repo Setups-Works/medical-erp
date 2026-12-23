@@ -1,0 +1,404 @@
+[
+  {
+    "name": "two strips at MRP, GST 12%",
+    "featureId": "POS-15",
+    "status": "draft",
+    "source": "Independent Python implementation (scripts/vectors/generate_counter_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "input": {
+      "fn": "counterBill",
+      "mode": "MRP_INCLUSIVE",
+      "intraState": true,
+      "roundToRupee": true,
+      "lines": [
+        {
+          "packRate": "112.00",
+          "packMrp": "112.00",
+          "gstRate": "12",
+          "qty": "2"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "112",
+          "stockPacks": "2",
+          "itemDiscount": "0.00",
+          "billDiscount": "0.00",
+          "taxable": "200.00",
+          "gst": "24.00",
+          "cess": "0.00",
+          "total": "224.00",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "224.00",
+        "itemDiscount": "0.00",
+        "billDiscount": "0.00",
+        "taxable": "200.00",
+        "cgst": "12.00",
+        "sgst": "12.00",
+        "igst": "0.00",
+        "cess": "0.00",
+        "roundOff": "0.00",
+        "grandTotal": "224.00"
+      }
+    }
+  },
+  {
+    "name": "3 loose of a strip of 15, GST 5%",
+    "featureId": "POS-15",
+    "status": "draft",
+    "source": "Independent Python implementation (scripts/vectors/generate_counter_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "input": {
+      "fn": "counterBill",
+      "mode": "MRP_INCLUSIVE",
+      "intraState": true,
+      "roundToRupee": true,
+      "lines": [
+        {
+          "packRate": "33.60",
+          "packMrp": "33.60",
+          "gstRate": "5",
+          "unitsPerPack": "15",
+          "looseQty": "3"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "2.24",
+          "stockPacks": "0.2",
+          "itemDiscount": "0.00",
+          "billDiscount": "0.00",
+          "taxable": "6.40",
+          "gst": "0.32",
+          "cess": "0.00",
+          "total": "6.72",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "6.72",
+        "itemDiscount": "0.00",
+        "billDiscount": "0.00",
+        "taxable": "6.40",
+        "cgst": "0.16",
+        "sgst": "0.16",
+        "igst": "0.00",
+        "cess": "0.00",
+        "roundOff": "0.28",
+        "grandTotal": "7.00"
+      }
+    }
+  },
+  {
+    "name": "item discount then bill discount",
+    "featureId": "POS-15",
+    "status": "draft",
+    "source": "Independent Python implementation (scripts/vectors/generate_counter_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "input": {
+      "fn": "counterBill",
+      "mode": "MRP_INCLUSIVE",
+      "intraState": true,
+      "roundToRupee": true,
+      "lines": [
+        {
+          "packRate": "112.00",
+          "packMrp": "112.00",
+          "gstRate": "12",
+          "qty": "3",
+          "discountPct": "10",
+          "billDiscountPct": "5"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "112",
+          "stockPacks": "3",
+          "itemDiscount": "33.60",
+          "billDiscount": "15.12",
+          "taxable": "256.50",
+          "gst": "30.78",
+          "cess": "0.00",
+          "total": "287.28",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "336.00",
+        "itemDiscount": "33.60",
+        "billDiscount": "15.12",
+        "taxable": "256.50",
+        "cgst": "15.39",
+        "sgst": "15.39",
+        "igst": "0.00",
+        "cess": "0.00",
+        "roundOff": "-0.28",
+        "grandTotal": "287.00"
+      }
+    }
+  },
+  {
+    "name": "odd paisa and two rates, rounded to the rupee",
+    "featureId": "POS-15",
+    "status": "draft",
+    "source": "Independent Python implementation (scripts/vectors/generate_counter_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "input": {
+      "fn": "counterBill",
+      "mode": "MRP_INCLUSIVE",
+      "intraState": true,
+      "roundToRupee": true,
+      "lines": [
+        {
+          "packRate": "99.99",
+          "packMrp": "99.99",
+          "gstRate": "18",
+          "qty": "1",
+          "billDiscountPct": "2.5"
+        },
+        {
+          "packRate": "10.35",
+          "packMrp": "10.35",
+          "gstRate": "5",
+          "qty": "3",
+          "billDiscountPct": "2.5"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "99.99",
+          "stockPacks": "1",
+          "itemDiscount": "0.00",
+          "billDiscount": "2.50",
+          "taxable": "82.62",
+          "gst": "14.87",
+          "cess": "0.00",
+          "total": "97.49",
+          "aboveMrp": false
+        },
+        {
+          "unitRate": "10.35",
+          "stockPacks": "3",
+          "itemDiscount": "0.00",
+          "billDiscount": "0.78",
+          "taxable": "28.83",
+          "gst": "1.44",
+          "cess": "0.00",
+          "total": "30.27",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "131.04",
+        "itemDiscount": "0.00",
+        "billDiscount": "3.28",
+        "taxable": "111.45",
+        "cgst": "8.16",
+        "sgst": "8.15",
+        "igst": "0.00",
+        "cess": "0.00",
+        "roundOff": "0.24",
+        "grandTotal": "128.00"
+      }
+    }
+  },
+  {
+    "name": "cess inside an MRP-inclusive price",
+    "featureId": "POS-15",
+    "status": "draft",
+    "source": "Independent Python implementation (scripts/vectors/generate_counter_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "input": {
+      "fn": "counterBill",
+      "mode": "MRP_INCLUSIVE",
+      "intraState": true,
+      "roundToRupee": true,
+      "lines": [
+        {
+          "packRate": "140.00",
+          "packMrp": "140.00",
+          "gstRate": "28",
+          "qty": "1",
+          "cessPct": "12"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "140",
+          "stockPacks": "1",
+          "itemDiscount": "0.00",
+          "billDiscount": "0.00",
+          "taxable": "100.00",
+          "gst": "28.00",
+          "cess": "12.00",
+          "total": "140.00",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "140.00",
+        "itemDiscount": "0.00",
+        "billDiscount": "0.00",
+        "taxable": "100.00",
+        "cgst": "14.00",
+        "sgst": "14.00",
+        "igst": "0.00",
+        "cess": "12.00",
+        "roundOff": "0.00",
+        "grandTotal": "140.00"
+      }
+    }
+  },
+  {
+    "name": "part pack as a quantity, no rupee rounding",
+    "featureId": "POS-15",
+    "status": "draft",
+    "source": "Independent Python implementation (scripts/vectors/generate_counter_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "input": {
+      "fn": "counterBill",
+      "mode": "MRP_INCLUSIVE",
+      "intraState": true,
+      "roundToRupee": false,
+      "lines": [
+        {
+          "packRate": "57.45",
+          "packMrp": "57.45",
+          "gstRate": "5",
+          "qty": "0.5",
+          "discountPct": "7.5"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "57.45",
+          "stockPacks": "0.5",
+          "itemDiscount": "2.15",
+          "billDiscount": "0.00",
+          "taxable": "25.30",
+          "gst": "1.27",
+          "cess": "0.00",
+          "total": "26.57",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "28.73",
+        "itemDiscount": "2.15",
+        "billDiscount": "0.00",
+        "taxable": "25.30",
+        "cgst": "0.64",
+        "sgst": "0.63",
+        "igst": "0.00",
+        "cess": "0.00",
+        "roundOff": "0.00",
+        "grandTotal": "26.57"
+      }
+    }
+  },
+  {
+    "name": "price above MRP is flagged",
+    "featureId": "POS-15",
+    "status": "draft",
+    "source": "Independent Python implementation (scripts/vectors/generate_counter_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "input": {
+      "fn": "counterBill",
+      "mode": "MRP_INCLUSIVE",
+      "intraState": true,
+      "roundToRupee": true,
+      "lines": [
+        {
+          "packRate": "120.00",
+          "packMrp": "110.00",
+          "gstRate": "12",
+          "qty": "1"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "120",
+          "stockPacks": "1",
+          "itemDiscount": "0.00",
+          "billDiscount": "0.00",
+          "taxable": "107.14",
+          "gst": "12.86",
+          "cess": "0.00",
+          "total": "120.00",
+          "aboveMrp": true
+        }
+      ],
+      "totals": {
+        "subTotal": "120.00",
+        "itemDiscount": "0.00",
+        "billDiscount": "0.00",
+        "taxable": "107.14",
+        "cgst": "6.43",
+        "sgst": "6.43",
+        "igst": "0.00",
+        "cess": "0.00",
+        "roundOff": "0.00",
+        "grandTotal": "120.00"
+      }
+    }
+  },
+  {
+    "name": "exclusive prices add GST and cess",
+    "featureId": "POS-15",
+    "status": "draft",
+    "source": "Independent Python implementation (scripts/vectors/generate_counter_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "input": {
+      "fn": "counterBill",
+      "mode": "EXCLUSIVE",
+      "intraState": true,
+      "roundToRupee": true,
+      "lines": [
+        {
+          "packRate": "100.00",
+          "packMrp": "150.00",
+          "gstRate": "18",
+          "qty": "2",
+          "discountPct": "3",
+          "cessPct": "1"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "100",
+          "stockPacks": "2",
+          "itemDiscount": "6.00",
+          "billDiscount": "0.00",
+          "taxable": "194.00",
+          "gst": "34.92",
+          "cess": "1.94",
+          "total": "230.86",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "200.00",
+        "itemDiscount": "6.00",
+        "billDiscount": "0.00",
+        "taxable": "194.00",
+        "cgst": "17.46",
+        "sgst": "17.46",
+        "igst": "0.00",
+        "cess": "1.94",
+        "roundOff": "0.14",
+        "grandTotal": "231.00"
+      }
+    }
+  }
+]

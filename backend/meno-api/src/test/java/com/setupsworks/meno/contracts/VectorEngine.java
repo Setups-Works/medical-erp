@@ -15,6 +15,7 @@ import com.setupsworks.meno.modules.pricing.api.Margin;
 import com.setupsworks.meno.modules.pricing.api.PricingEngine;
 import com.setupsworks.meno.modules.sales.api.CombinedBill;
 import com.setupsworks.meno.modules.sales.api.Tender;
+import com.setupsworks.meno.modules.sales.domain.PosMaths;
 import com.setupsworks.meno.common.gst.GstCalculator;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -47,6 +48,7 @@ final class VectorEngine {
             Map.entry("invoiceCess", VectorEngine::invoiceCess),
             Map.entry("placeOfSupply", VectorEngine::placeOfSupply),
             Map.entry("looseSale", VectorEngine::looseSale),
+            Map.entry("counterBill", VectorEngine::counterBill),
             Map.entry("allocateBillDiscount", VectorEngine::allocateBillDiscount),
             Map.entry("landedCost", VectorEngine::landedCost),
             Map.entry("suggestedPtr", VectorEngine::suggestedPtr),
@@ -232,5 +234,39 @@ final class VectorEngine {
                 .put("charges", fixed(r.charges(), 2)).put("chargesGst", fixed(r.chargesGst(), 2)).put("cgst", fixed(r.cgst(), 2))
                 .put("sgst", fixed(r.sgst(), 2)).put("igst", fixed(r.igst(), 2)).put("total", fixed(r.total(), 4))
                 .put("roundOff", fixed(r.roundOff(), 2)).put("grandTotal", fixed(r.grandTotal(), 2));
+    }
+
+    private static JsonNode counterBill(JsonNode in) {
+        boolean intra = in.path("intraState").asBoolean();
+        GstCalculator.PriceMode mode = GstCalculator.PriceMode.valueOf(in.path("mode").asString(""));
+        ObjectNode out = JSON.createObjectNode();
+        ArrayNode lines = out.putArray("lines");
+        List<PosMaths.Priced> priced = new ArrayList<>();
+        for (JsonNode l : in.path("lines")) {
+            PosMaths.Priced p = PosMaths.price(new PosMaths.Line(decimal(l, "packRate"), decimal(l, "packMrp"), decimal(l, "unitsPerPack"),
+                    decimal(l, "qty"), decimal(l, "looseQty"), zeroIfAbsent(l, "discountPct"), zeroIfAbsent(l, "billDiscountPct"),
+                    decimal(l, "gstRate"), zeroIfAbsent(l, "cessPct")), mode, intra);
+            priced.add(p);
+            lines.addObject().put("unitRate", p.unitRate().stripTrailingZeros().toPlainString())
+                    .put("stockPacks", p.stockPacks().stripTrailingZeros().toPlainString())
+                    .put("itemDiscount", fixed(p.itemDiscount(), 2)).put("billDiscount", fixed(p.billDiscount(), 2))
+                    .put("taxable", fixed(p.taxable(), 2)).put("gst", fixed(p.cgst().add(p.sgst()).add(p.igst()), 2))
+                    .put("cess", fixed(p.cess(), 2)).put("total", fixed(p.total(), 2)).put("aboveMrp", p.aboveMrp());
+        }
+        PosMaths.Totals t = PosMaths.totals(priced, in.path("roundToRupee").asBoolean());
+        out.putObject("totals").put("subTotal", fixed(t.gross(), 2)).put("itemDiscount", fixed(t.itemDiscount(), 2))
+                .put("billDiscount", fixed(t.billDiscount(), 2)).put("taxable", fixed(t.taxable(), 2)).put("cgst", fixed(t.cgst(), 2))
+                .put("sgst", fixed(t.sgst(), 2)).put("igst", fixed(t.igst(), 2)).put("cess", fixed(t.cess(), 2))
+                .put("roundOff", fixed(t.roundOff(), 2)).put("grandTotal", fixed(t.grandTotal(), 2));
+        return out;
+    }
+
+    private static BigDecimal decimal(JsonNode node, String field) {
+        return node.hasNonNull(field) ? new BigDecimal(node.get(field).asString()) : null;
+    }
+
+    private static BigDecimal zeroIfAbsent(JsonNode node, String field) {
+        BigDecimal v = decimal(node, field);
+        return v == null ? BigDecimal.ZERO : v;
     }
 }
