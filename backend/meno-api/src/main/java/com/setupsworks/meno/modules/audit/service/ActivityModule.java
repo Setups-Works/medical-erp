@@ -27,7 +27,7 @@ public enum ActivityModule {
             AuditEntity.BRAND, AuditEntity.SCHEDULE_RULE)),
     PARTIES("Suppliers and customers", EnumSet.of(AuditEntity.SUPPLIER, AuditEntity.CUSTOMER, AuditEntity.MEMBERSHIP_PLAN, AuditEntity.MEMBERSHIP, AuditEntity.CUSTOMER_SEGMENT, AuditEntity.LOYALTY_ENTRY, AuditEntity.LOYALTY_PROGRAM, AuditEntity.PARTY_REGISTRATION, AuditEntity.CUSTOMER_GROUP, AuditEntity.PRICE_LIST, AuditEntity.PRICE_RULE, AuditEntity.COMPANY_DISCOUNT, AuditEntity.CUSTOMER_CREDIT,
             AuditEntity.SUPPLIER_PRICE, AuditEntity.RATE_CONTRACT)),
-    DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.TRANSPORTER,
+    DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.AGENT, AuditEntity.TRANSPORTER,
             AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE, AuditEntity.SALES_ROUTE,
             AuditEntity.CUSTOMER_SALES_SETUP)),
     COMPLIANCE("Compliance", EnumSet.of(AuditEntity.DOCTOR, AuditEntity.PHARMACIST, AuditEntity.BANNED_DRUG, AuditEntity.CEILING_PRICE, AuditEntity.RETENTION_POLICY, AuditEntity.DATA_DELETION_REQUEST)),

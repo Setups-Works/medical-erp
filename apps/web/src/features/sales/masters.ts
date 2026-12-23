@@ -18,6 +18,7 @@ export const MASTER_KINDS: readonly MasterKindInfo[] = [
   { kind: "terms-and-conditions", tab: "Terms and conditions", noun: "terms entry", nameLabel: "Title", nameHint: "For example Return policy.", empty: "Add the terms a purchase order or invoice can carry, such as the return policy." },
   { kind: "narrations", tab: "Narrations", noun: "narration", nameLabel: "Narration", nameHint: "The line a voucher can start from.", empty: "Add the standard lines vouchers can use, so nobody retypes them." },
   { kind: "payment-modes", tab: "Payment modes", noun: "payment mode", nameLabel: "Name", empty: "Add the ways customers pay and you pay: your pharmacy's own list. Nothing is pre-loaded." },
+  { kind: "agents", tab: "Agents", noun: "agent", nameLabel: "Name", empty: "Add the commission agents who bring you business, with the commission each one earns." },
   { kind: "routes", tab: "Routes", noun: "route", nameLabel: "Name", nameHint: "A delivery round or beat, for example North side.", empty: "Add your delivery routes, then set one on each wholesale customer." },
 ];
 
@@ -35,6 +36,7 @@ export function masterToForm(m: DocumentMaster): DocumentMasterFormInput {
     commissionPercent: m.commissionPercent ?? "",
     gstin: m.gstin ?? "",
     body: m.body ?? "",
+    pan: m.pan ?? "",
     active: m.active ?? true,
   };
 }
@@ -45,7 +47,7 @@ export const blankMasterForm = (): DocumentMasterFormInput => ({ ...emptyDocumen
 export function formToRequest(kind: DocumentMasterKind, v: DocumentMasterFormInput): NewDocumentMasterRequest {
   const carries = DOCUMENT_MASTER_FIELDS[kind];
   const text = (field: (typeof DOCUMENT_MASTER_FIELDS)[DocumentMasterKind][number]) => (carries.includes(field) && v[field].trim() ? v[field].trim() : undefined);
-  return { name: v.name.trim(), code: text("code"), mobile: text("mobile"), email: text("email"), commissionPercent: text("commissionPercent"), gstin: text("gstin"), body: text("body") };
+  return { name: v.name.trim(), code: text("code"), mobile: text("mobile"), email: text("email"), commissionPercent: text("commissionPercent"), gstin: text("gstin"), body: text("body"), pan: text("pan") };
 }
 
 export const formToUpdateRequest = (kind: DocumentMasterKind, v: DocumentMasterFormInput): DocumentMasterUpdateRequest => ({ ...formToRequest(kind, v), active: v.active });

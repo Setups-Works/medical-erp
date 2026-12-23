@@ -47,6 +47,7 @@ public class DocumentMasterService {
     private static final Pattern MOBILE = Pattern.compile("^[6-9][0-9]{9}$");
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+$");
     private static final Pattern PERCENT = Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
+    private static final Pattern PAN = Pattern.compile("^[A-Z]{5}[0-9]{4}[A-Z]$");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
     private static final int BODY_MAX = 2000;
 
@@ -64,7 +65,8 @@ public class DocumentMasterService {
 
     /** One master as the API returns it; fields the kind doesn't carry are null. The commission is exact text. */
     public record DocumentMaster(UUID id, String code, String name, String mobile, String email,
-            String commissionPercent, String gstin, String body, boolean active, Instant updatedAt, long version) {
+            String commissionPercent, String gstin, String body, boolean active, Instant updatedAt, long version,
+            String pan) {
     }
 
     /** API_GUIDELINES.md page envelope. */
@@ -73,7 +75,7 @@ public class DocumentMasterService {
 
     /** The whole set of values (create and PUT) as the client sent them; the service tidies and checks them. */
     public record MasterChange(String code, String name, String mobile, String email, String commissionPercent,
-            String gstin, String body, boolean active, long version) {
+            String gstin, String body, boolean active, long version, String pan) {
     }
 
     @Transactional(readOnly = true)
@@ -161,7 +163,8 @@ public class DocumentMasterService {
         BigDecimal commission = kind.has(Field.COMMISSION) ? commission(c.commissionPercent()) : null;
         String gstin = kind.has(Field.GSTIN) ? gstin(c.gstin()) : null;
         String body = kind.has(Field.BODY) ? body(c.body()) : null;
-        return new Values(code, name, mobile, email, commission, gstin, body, c.active());
+        String pan = kind.has(Field.PAN) ? pan(c.pan(), gstin) : null;
+        return new Values(code, name, mobile, email, commission, gstin, body, c.active(), pan);
     }
 
     private static String nameLabel(MasterKind kind) {
@@ -229,6 +232,21 @@ public class DocumentMasterService {
         return g;
     }
 
+    /** Income-tax PAN; when a GSTIN is given too, its characters 3 to 12 are the same PAN. */
+    private static String pan(String raw, String gstin) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String p = raw.trim().toUpperCase(Locale.ROOT);
+        if (!PAN.matcher(p).matches()) {
+            throw bad("SALES_MASTER_PAN_INVALID", "Enter the 10-character PAN, for example AAJCN0778N.");
+        }
+        if (gstin != null && !gstin.substring(2, 12).equals(p)) {
+            throw bad("SALES_MASTER_PAN_INVALID", "The PAN doesn't match the one inside the GSTIN.");
+        }
+        return p;
+    }
+
     private static String body(String raw) {
         String b = raw == null ? "" : raw.trim().replace("\r\n", "\n");
         if (b.isEmpty()) {
@@ -265,6 +283,7 @@ public class DocumentMasterService {
         put(m, "commissionPercent", v.commissionPercent() == null ? null : v.commissionPercent().toPlainString());
         put(m, "gstin", v.gstin());
         put(m, "body", v.body());
+        put(m, "pan", v.pan());
         m.put("active", v.active());
         return m;
     }
@@ -279,7 +298,7 @@ public class DocumentMasterService {
         Values v = r.values();
         return new DocumentMaster(r.id(), v.code(), v.name(), v.mobile(), v.email(),
                 v.commissionPercent() == null ? null : v.commissionPercent().toPlainString(), v.gstin(), v.body(),
-                v.active(), r.updatedAt(), r.version());
+                v.active(), r.updatedAt(), r.version(), v.pan());
     }
 
     private static MenoException bad(String code, String message) {

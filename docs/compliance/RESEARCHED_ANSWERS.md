@@ -813,3 +813,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 - Answer: WhatsApp's business rules ask for the person's opt-in before a business sends them template messages. MENO's sign-up does not ask for it, so WhatsApp reminders from the onboarding pipeline ship OFF (`meno.platform.onboarding.whatsapp-enabled`); email reminders about the owner's own account set-up are on.
 - Source: [Meta, template categorization](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-categorization), [RapidXAI guide](https://rapidxai.com/guides/whatsapp-message-templates-and-opt-in/), [Ozonetel guide](https://ozonetel.com/whatsapp-for-marketing/); read as search summaries, not the full pages. Date 2026-12-23. Confidence C. Researched, decided by the AI.
 - Also decided (builder's choices, configuration): stuck after 7 days without a move, one message per business in 24 hours, funnel periods of 30 / 90 / 365 days, the funnel ends at 100 posted bills.
+
+## Agent commission basis (PTY-28)
+
+- Answer: an agent's or salesman's commission is a contract matter, not a statutory rate, so it follows "Salesman commission basis (WHS-09)" above: net sales before GST (configuration), on bills and returns. Decided: a customer may have their own commission % for their salesman and for their agent, which counts over the master's; agents apply to customers (sales), not suppliers. TDS on a posted voucher stays the RPT-21 setting; PAN is stored for it and deducts nothing by itself.
+- Source: none beyond WHS-09 (builder's choice, not re-read). Date 2026-12-23. Confidence C; configuration (every percent is master data, none set by default). Nothing waits on sign-off.

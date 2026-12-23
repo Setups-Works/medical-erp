@@ -13083,6 +13083,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/agent-commission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Commission of each agent or salesman for a period
+         * @description Needs reporting.commission.view. type defaults to AGENT, from / to to the last 30 days. Commission = the customer's own percent, else the master's, on net sales. Money is a decimal string.
+         */
+        get: operations["getAgentCommissionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/agent-commission/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the commission report as a CSV file
+         * @description The same filters as the list. Needs reporting.commission.export; audited.
+         */
+        get: operations["exportAgentCommissionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/branches/export": {
         parameters: {
             query?: never;
@@ -21099,7 +21139,59 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+            payeeType?: string;
             percent?: string;
+        };
+        AgentCommissionReport: {
+            commissionOn?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["AgentCommissionRow"][];
+            /** Format: int32 */
+            page?: number;
+            payeeType?: string;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["AgentCommissionTotals"];
+        };
+        AgentCommissionCustomer: {
+            /** Format: int64 */
+            bills?: number;
+            commission?: string;
+            /** Format: uuid */
+            customerId?: string;
+            name?: string;
+            netSales?: string;
+            percent?: string;
+        };
+        AgentCommissionRow: {
+            active?: boolean;
+            /** Format: int64 */
+            bills?: number;
+            code?: string;
+            commission?: string;
+            customers?: components["schemas"]["AgentCommissionCustomer"][];
+            name?: string;
+            netSales?: string;
+            /** Format: uuid */
+            payeeId?: string;
+            percent?: string;
+            returned?: string;
+            sales?: string;
+        };
+        AgentCommissionTotals: {
+            /** Format: int64 */
+            bills?: number;
+            commission?: string;
+            netSales?: string;
+            returned?: string;
+            sales?: string;
         };
         CommissionVoucher: {
             /** Format: uuid */
@@ -21124,19 +21216,21 @@ export interface components {
         };
         CommissionVoucherRequest: {
             /** Format: uuid */
-            id?: string;
-            payeeType?: string;
-            /** Format: uuid */
-            salesmanId?: string;
+            agentId?: string;
             agentName?: string;
+            baseAmount?: string;
             /** Format: date */
             date?: string;
             /** Format: date */
             from?: string;
+            /** Format: uuid */
+            id?: string;
+            payeeType?: string;
+            percent?: string;
+            /** Format: uuid */
+            salesmanId?: string;
             /** Format: date */
             to?: string;
-            baseAmount?: string;
-            percent?: string;
         };
         CommissionVouchers: {
             items?: components["schemas"]["CommissionVoucher"][];
@@ -23649,6 +23743,7 @@ export interface components {
             id?: string;
             mobile?: string;
             name?: string;
+            pan?: string;
             /** Format: date-time */
             updatedAt?: string;
             /** Format: int64 */
@@ -23675,6 +23770,7 @@ export interface components {
             gstin?: string;
             mobile?: string;
             name: string;
+            pan?: string;
         };
         DriftLine: {
             balanceQty?: string;
@@ -27422,6 +27518,7 @@ export interface components {
             gstin?: string;
             mobile?: string;
             name: string;
+            pan?: string;
         };
         NewFirmRequest: {
             /** Format: date */
@@ -32923,11 +33020,16 @@ export interface components {
             returnCount?: number;
         };
         SalesSetup: {
+            agentCommissionPercent?: string;
+            /** Format: uuid */
+            agentId?: string;
+            agents?: components["schemas"]["Choice"][];
             rateLevel?: string;
             rateLevels?: components["schemas"]["Level"][];
             /** Format: uuid */
             routeId?: string;
             routes?: components["schemas"]["Choice"][];
+            salesmanCommissionPercent?: string;
             /** Format: uuid */
             salesmanId?: string;
             salesmen?: components["schemas"]["Choice"][];
@@ -32935,9 +33037,13 @@ export interface components {
             version?: number;
         };
         SalesSetupRequest: {
+            agentCommissionPercent?: number;
+            /** Format: uuid */
+            agentId?: string;
             rateLevel?: string;
             /** Format: uuid */
             routeId?: string;
+            salesmanCommissionPercent?: number;
             /** Format: uuid */
             salesmanId?: string;
         };
@@ -67274,6 +67380,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getAgentCommissionReport: {
+        parameters: {
+            query?: {
+                type?: "AGENT" | "SALESMAN";
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentCommissionReport"];
+                };
+            };
+        };
+    };
+    exportAgentCommissionReport: {
+        parameters: {
+            query?: {
+                type?: "AGENT" | "SALESMAN";
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
             };
         };
     };
