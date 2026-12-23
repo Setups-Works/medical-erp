@@ -57,6 +57,7 @@ class BankDashboardIntegrationTest {
     void balancesUnreconciledEntriesAndClearedMarks() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "bankdash", "items-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "bankdashb", "items-terms");
+        body(get(BOOKS + "/chart"), a); // opening the chart creates the default ledgers, the bank account among them
         String options = body(get(BOOKS + "/journal/options"), a);
         String bank = JsonPath.<List<String>>read(options, "$.ledgers[?(@.money == true && @.name != 'Cash')].id").getFirst();
         String bankName = JsonPath.<List<String>>read(options, "$.ledgers[?(@.id == '" + bank + "')].name").getFirst();

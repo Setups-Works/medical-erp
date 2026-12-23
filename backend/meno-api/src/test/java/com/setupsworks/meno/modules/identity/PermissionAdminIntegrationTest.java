@@ -84,17 +84,22 @@ class PermissionAdminIntegrationTest {
         call(get("/api/v1/admin/roles/PHARMACIST"), bearer, null)
                 .andExpect(jsonPath("$.customised").value(true))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains(
-                        "catalog.item.discontinue", "catalog.item.view", "catalog.rack.view", "catalog.schedule.manage", "compliance.alerts.view",
-                        "compliance.banned.manage", "compliance.banned.view", "compliance.ceiling.manage", "compliance.ceiling.view",
-                        "compliance.doctor.manage", "compliance.doctor.view", "compliance.patient.manage", "compliance.patient.read",
-                        "compliance.prescription.attach", "compliance.prescription.link", "compliance.prescription.manage",
-                        "compliance.prescription.read", "compliance.prescription.view", "compliance.register.view", "identity.user.view",
-                        "inventory.adjustment.create", "inventory.adjustment.view", "inventory.lowstock.view", "inventory.stock.view",
-                        "party.customer.view", "pricing.discount.evaluate", "returns.inspection.manage", "returns.inspection.view",
-                        "returns.sales.manage", "returns.sales.view",
-                        "sales.bill.create", "sales.bill.fefo-override", "sales.dashboard.view", "sales.held.manage", "sales.held.view",
-                        "sales.invoice.create", "sales.invoice.post", "sales.invoice.print", "sales.invoice.view",
-                        "tenancy.practice.view")));
+                        "approval.credit.request", "approval.discount.request", "approval.request.view",
+                        "catalog.item.discontinue", "catalog.item.view", "catalog.rack.view", "catalog.schedule.manage",
+                        "compliance.alerts.view", "compliance.banned.manage", "compliance.banned.view",
+                        "compliance.ceiling.manage", "compliance.ceiling.view", "compliance.destruction.manage",
+                        "compliance.destruction.view", "compliance.doctor.manage", "compliance.doctor.view",
+                        "compliance.patient.manage", "compliance.patient.read", "compliance.prescription.attach",
+                        "compliance.prescription.link", "compliance.prescription.manage", "compliance.prescription.read",
+                        "compliance.prescription.view", "compliance.register.view", "crm.stockrequest.manage",
+                        "crm.stockrequest.view", "customfield.field.view", "identity.user.view", "inventory.adjustment.create",
+                        "inventory.adjustment.view", "inventory.count.manage", "inventory.count.view",
+                        "inventory.lowstock.view", "inventory.stock.view", "party.customer.view", "pricing.discount.evaluate",
+                        "returns.inspection.manage", "returns.inspection.view", "returns.sales.manage", "returns.sales.view",
+                        "sales.bill.create", "sales.bill.fefo-override", "sales.dashboard.view", "sales.held.manage",
+                        "sales.held.view", "sales.invoice.create", "sales.invoice.post", "sales.invoice.print",
+                        "sales.invoice.view", "sales.quotation.manage", "sales.quotation.view", "tenancy.practice.view",
+                        "tenancy.support.use")));
 
         call(delete(CELL.formatted("identity.user.view", "PHARMACIST")), bearer)
                 .andExpect(status().isOk())

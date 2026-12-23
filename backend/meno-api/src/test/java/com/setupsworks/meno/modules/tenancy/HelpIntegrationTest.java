@@ -408,17 +408,26 @@ class HelpIntegrationTest {
     @Test
     void aGrantOpensNoWayToReadData() {
         // The grant is a consent record: the only platform (MENO staff) routes that mention support are the two that
-        // check it (PLT-15: whether the owner allowed it, and opening a read-only session), and the only help routes
-        // are the owner's own, under /api/v1/onboarding/help.
+        // check it (PLT-15: whether the owner allowed it, and opening a read-only session) and the ticket desk (ADM-17),
+        // which shows only what a business wrote to MENO. The only help routes are the owner's own, under
+        // /api/v1/onboarding/help, and the help centre's articles.
         List<String> platform = handlerMapping.getHandlerMethods().keySet().stream().map(RequestMappingInfo::toString)
                 .filter(s -> s.contains("/api/v1/platform")).toList();
         assertThat(platform).noneMatch(s -> s.contains("help") || s.contains("impersonat"));
-        assertThat(platform.stream().filter(s -> s.contains("support")).toList()).hasSize(2)
-                .allMatch(s -> s.contains("/support-access") || s.contains("/support-session"));
+        assertThat(platform.stream().filter(s -> s.contains("support")).map(HelpIntegrationTest::route))
+                .containsExactlyInAnyOrder("GET /api/v1/platform/customers/{id}/support-access",
+                        "POST /api/v1/platform/customers/{id}/support-session",
+                        "GET /api/v1/platform/support/tickets", "GET /api/v1/platform/support/tickets/{id}",
+                        "POST /api/v1/platform/support/tickets/{id}/messages");
         List<String> helpRoutes = handlerMapping.getHandlerMethods().keySet().stream().map(RequestMappingInfo::toString)
                 .filter(s -> !s.contains("/api/v1/platform"))
                 .filter(s -> s.contains("support-access") || s.contains("support-events") || s.contains("/help")).toList();
-        assertThat(helpRoutes).isNotEmpty().allMatch(s -> s.contains("/api/v1/onboarding/help"));
+        assertThat(helpRoutes).isNotEmpty().allMatch(s -> s.contains("/api/v1/onboarding/help") || route(s).equals("GET /api/v1/support/help"));
+    }
+
+    /** "{GET [/path], produces [...]}" as "GET /path". */
+    private static String route(String mapping) {
+        return mapping.replaceFirst("^\\{(\\w+) \\[([^\\]]+)].*$", "$1 $2");
     }
 
     // ------------------------------------------------------------------ helpers

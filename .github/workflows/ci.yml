@@ -71,7 +71,7 @@ jobs:
   backend:
     name: Backend verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40 # the full suite passed 20 minutes on 2026-12-23 (run 51242661836)
     defaults:
       run:
         working-directory: backend/meno-api
@@ -83,7 +83,8 @@ jobs:
           java-version: "21"
           cache: maven
       # Unit + Modulith boundaries + PostgreSQL 17 integration tests (Docker is available on the runner).
-      - run: ./mvnw -B -ntp verify
+      # Two test JVMs, each with its own database containers: every test still runs, in less time.
+      - run: ./mvnw -B -ntp verify -DforkCount=2 -DreuseForks=true
       # OpenApiExportTest rewrote the spec; a diff means the PR changed the API without committing it (rule 9).
       - name: OpenAPI spec is committed
         working-directory: .

@@ -575,7 +575,8 @@ class DeliveryChallanIntegrationTest {
         call(get(CHECKS + "?status=COMPLETED"), owner).andExpect(jsonPath("$.items.length()").value(1));
         call(get(CHECKS + "?status=OPEN"), owner).andExpect(jsonPath("$.items.length()").value(0));
         call(get(CHECKS + "?status=LOST"), owner).andExpect(status().isBadRequest());
-        assertThat(auditCount(owner, "DISPATCH_CHECK")).isGreaterThanOrEqualTo(8);
+        // One entry each: started, 4 accepted scans, 1 removed scan, completed. Refused calls and re-opening record nothing.
+        assertThat(auditCount(owner, "DISPATCH_CHECK")).isEqualTo(7);
         // A dispatched challan can't be checked.
         String packed2 = pack(w, cline(w.amoxLineId(), "1", null));
         call(post(BASE + "/" + packed2 + "/dispatch").contentType(JSON).header("If-Match", "\"0\"").content("{}"), owner)
