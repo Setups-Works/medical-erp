@@ -7,29 +7,81 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.UUID;
 
+import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.security.TenantContext;
+import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
+import com.setupsworks.meno.support.TestcontainersConfiguration;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
-import com.setupsworks.meno.support.AbstractAuthIntegrationTest;
+/** CRM-08: plans and members belong to one business (cross-tenant). */
+@Testcontainers(disabledWithoutDocker = true)
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "meno.security.jwt.allow-ephemeral-key=true",
+        "meno.auth.refresh-cookie-secure=false",
+        "meno.signup.terms-version=crm-terms",
+        "meno.rate-limit.enabled=false"
+})
+@AutoConfigureMockMvc
+class MembershipIntegrationTest {
 
-/** CRM-08: plans belong to one business (cross-tenant). */
-class MembershipIntegrationTest extends AbstractAuthIntegrationTest {
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Test
-    void plansBelongToOneBusiness() throws Exception {
-        String a = bearer();
-        String b = bearer();
-        mvc.perform(post("/api/v1/crm/memberships/plans").header("Authorization", "Bearer " + a)
-                .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"id":"%s","name":"Gold","fee":500,"validityDays":365,"discountPercent":5,"freeDelivery":true,
-                         "active":true,"version":-1}""".formatted(UUID.randomUUID())))
+    void plansAndMembersBelongToOneBusiness() throws Exception {
+        SignedUp a = signUp("crmma");
+        SignedUp b = signUp("crmmb");
+        UUID plan = UUID.randomUUID();
+        UUID member = UUID.randomUUID();
+        as(a, post("/api/v1/crm/memberships/plans").content("""
+                {"id":"%s","name":"Gold","fee":500,"validityDays":365,"discountPercent":5,"freeDelivery":true,
+                 "active":true,"version":-1}""".formatted(plan)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.plans.length()").value(1));
-        mvc.perform(get("/api/v1/crm/memberships").header("Authorization", "Bearer " + b))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.plans.length()").value(0));
+        as(a, post("/api/v1/crm/memberships").content(join(member, customer(a), plan))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.members.length()").value(1));
+
+        as(b, get("/api/v1/crm/memberships")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.plans.length()").value(0)).andExpect(jsonPath("$.members.length()").value(0));
+        // Another business's plan can't be sold, and its membership can't be cancelled.
+        as(b, post("/api/v1/crm/memberships").content(join(UUID.randomUUID(), customer(b), plan)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("CRM_PLAN_NOT_FOUND"));
+        as(b, post("/api/v1/crm/memberships/{id}/cancel", member)).andExpect(status().isOk());
+        as(a, get("/api/v1/crm/memberships")).andExpect(jsonPath("$.members[0].status").value("ACTIVE"));
     }
 
-    private String bearer() throws Exception {
-        var owner = register("crm." + UUID.randomUUID() + "@example.com", PASSWORD, "CRM-08 Medicals");
-        return body(login(owner.email(), PASSWORD).andReturn()).get("accessToken").asString();
+    private static String join(UUID id, UUID customer, UUID plan) {
+        return """
+                {"id":"%s","partyId":"%s","planId":"%s","startsOn":"2026-12-01"}""".formatted(id, customer, plan);
+    }
+
+    private SignedUp signUp(String label) throws Exception {
+        return CrossTenantSupport.signUp(mvc, label, "crm-terms");
+    }
+
+    private UUID customer(SignedUp who) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into party (id, tenant_id, party_type, name, is_active, created_at, updated_at)
+                values (?, ?, 'CUSTOMER', 'Test Customer', true, now(), now())""", id, who.tenantId()));
+        return id;
+    }
+
+    private ResultActions as(SignedUp who, MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header("Authorization", who.bearer()).contentType(MediaType.APPLICATION_JSON));
     }
 }
