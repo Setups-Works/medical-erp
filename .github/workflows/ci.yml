@@ -2,7 +2,7 @@
 # branch protection: "Backend verify" and "API image + scan".
 # "Frontend checks" (typecheck, test, check:design, check:hardcode) runs whenever apps/web has a package.json (it does
 # since PR #57). "Guards" runs check:hardcode and the commit-message rule on every PR, whatever tool wrote the code.
-# "E2E (shard n of 6)" runs the Playwright suite, split across runners.
+# "E2E (shard n of 12)" runs the Playwright suite, split across runners.
 # "Calculation parity" (Hub #377) runs every contracts/test-vectors case in Java and TypeScript and fails if either misses one.
 # CodeQL is its own workflow (codeql.yml).
 # Rollback: delete this file or disable it in the Actions tab; nothing else depends on it.
@@ -233,7 +233,7 @@ jobs:
     strategy:
       fail-fast: false # every shard reports its own failures
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: web
