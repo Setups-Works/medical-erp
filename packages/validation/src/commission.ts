@@ -6,6 +6,8 @@ const amount = z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, "Enter an amount.");
 export const commissionForm = z
   .object({
     payeeType: z.enum(["SALESMAN", "AGENT"]),
+    /** An agent's commission is on sales or on purchases; a salesman's is on sales. */
+    side: z.enum(["SALES", "PURCHASE"]),
     salesmanId: z.string(),
     /** An agent of the master, or "" to type the figures of one who isn't on it. */
     agentId: z.string(),
@@ -22,9 +24,10 @@ export const commissionForm = z
       if (!v.salesmanId) fail("salesmanId", "Choose a salesman.");
       return;
     }
-    if (v.agentId) return;
-    if (!v.agentName) fail("agentName", "Enter the agent's name.");
-    if (!amount.safeParse(v.baseAmount).success || Number(v.baseAmount) <= 0) fail("baseAmount", "Enter the sales amount.");
+    const purchase = v.side === "PURCHASE";
+    if (v.agentId && !purchase) return;
+    if (!v.agentId && !v.agentName) fail("agentName", "Enter the agent's name.");
+    if (!amount.safeParse(v.baseAmount).success || Number(v.baseAmount) <= 0) fail("baseAmount", purchase ? "Enter the purchase amount." : "Enter the sales amount.");
     if (!amount.safeParse(v.percent).success || Number(v.percent) <= 0 || Number(v.percent) > 100) fail("percent", "Enter a percent up to 100.");
   });
 export type CommissionValues = z.infer<typeof commissionForm>;

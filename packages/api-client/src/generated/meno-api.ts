@@ -21204,6 +21204,7 @@ export interface components {
             date?: string;
             /** Format: date */
             from?: string;
+            side?: string;
             /** Format: date */
             to?: string;
             baseAmount?: string;
@@ -21229,6 +21230,7 @@ export interface components {
             percent?: string;
             /** Format: uuid */
             salesmanId?: string;
+            side?: string;
             /** Format: date */
             to?: string;
         };

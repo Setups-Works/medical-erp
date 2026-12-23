@@ -11,6 +11,10 @@ test("validates an agent's voucher", async ({ page }) => {
   await page.getByRole("option", { name: "Agent" }).click();
   await card.getByRole("button", { name: "Post voucher" }).click();
   await expect(card).toContainText("Enter the agent's name.");
+  await card.getByRole("combobox", { name: "Commission on" }).click();
+  await page.getByRole("option", { name: "Purchases" }).click();
+  await card.getByRole("button", { name: "Post voucher" }).click();
+  await expect(card).toContainText("Enter the purchase amount.");
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
