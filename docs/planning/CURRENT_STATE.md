@@ -24,6 +24,7 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 | Cash flow report `/reports/cash-flow` (ACX-12) | built, backend not verified | Table, totals and CSV download. |
 | Commission & TDS register `/reports/commissions` (RPT-21) | built, backend not verified | Computed register; commission vouchers and agents are not built. |
 | Customer retention `/reports/retention` (ANX-09) | built, backend not verified | Table, totals and CSV download. |
+| License `/admin/license` (LIC-09) | built in part, backend not verified | Plan, dates, usage, masked key, history. LIC-04, 05, 06 and 10 are not finished. |
 | Data health `/admin/data-health` (ADM-14) | built, backend not verified | Run five checks (stock vs ledger, unbalanced vouchers, medicines without HSN, duplicate parties, batches below zero), each finding linking to the screen that fixes it. |
 | Login history `/admin/login-history` (ADM-05) | built | Sign-ins and sign-outs-everywhere from the audit log (person and date filters), your own active sessions, sign out one or all others. Auditor role gets `audit.log.view`. Failed sign-ins are not listed. |
 | Dosage labels `/sales/labels` (INV-21) | built | Print labels from a posted bill: patient, quantity, dose, frequency, timing, instructions, register number, external-use words. Nothing about the patient is stored; the print is audited. No schema change. Pharmacist review of the sample layout is still advised. |

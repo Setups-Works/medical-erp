@@ -29,6 +29,7 @@ export const keys = {
   branding: ["admin", "branding"] as const,
   sandbox: ["admin", "sandbox"] as const,
   analyticsReport: (kind: string, filters: Record<string, string | undefined>) => ["reports", "analytics", kind, filters] as const,
+  licenseHistory: ["admin", "license", "history"] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,

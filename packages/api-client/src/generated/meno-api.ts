@@ -7633,6 +7633,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/license/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The licenses bound to the business */
+        get: operations["getLicenseHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/manufacturers": {
         parameters: {
             query?: never;
@@ -26350,6 +26367,19 @@ export interface components {
             /** Format: date */
             expiresAt: string;
             reason: string;
+        };
+        LicenseHistory: {
+            items?: components["schemas"]["LicenseHistoryEntry"][];
+        };
+        LicenseHistoryEntry: {
+            planName?: string;
+            edition?: string;
+            keyLast4?: string;
+            status?: string;
+            /** Format: date */
+            startsOn?: string;
+            /** Format: date */
+            expiresOn?: string;
         };
         LicenseInvoice: {
             buyerAddress?: string;
@@ -54059,6 +54089,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LicenseState"];
+                };
+            };
+        };
+    };
+    getLicenseHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseHistory"];
                 };
             };
         };
