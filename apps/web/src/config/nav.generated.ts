@@ -175,6 +175,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"live":false},
   {"group":"Administration","label":"SMS Integration","route":"/admin/integrations/sms","edition":"B","features":["NTF-04"],"permission":"notification.sms.view","live":true},
   {"group":"Administration","label":"Subscriptions","route":"/admin/subscription","edition":"B","features":["PLT-14"],"permission":"subscription.plan.view","live":true},
+  {"group":"Administration","label":"License","route":"/admin/license","edition":"B","features":["LIC-09"],"permission":"subscription.license.view","live":true},
   {"group":"Administration","label":"Tenant Health","route":"/admin/health","edition":"B","features":["PLT-40"],"permission":"tenancy.health.view","live":true},
 ];
 
