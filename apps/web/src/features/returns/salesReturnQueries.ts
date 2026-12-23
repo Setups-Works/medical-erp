@@ -59,3 +59,13 @@ export function useCreateSalesReturn() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sales", "returns"] }),
   });
 }
+
+/** Posts a draft: saleable stock goes back and the credit note is raised. One key per attempt, so a retry can't post twice. */
+export function usePostSalesReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, settleMode, idempotencyKey }: { id: string; version: number; settleMode: string; idempotencyKey: string }) =>
+      api.post("/api/v1/sales-returns/{id}/post", { params: { id }, ifMatch: version, idempotencyKey, body: { settleMode } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sales"] }),
+  });
+}

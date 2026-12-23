@@ -6,13 +6,13 @@ import { d, fixed } from "@meno/billing-engine";
 import { Badge, Button, Callout, Field, Textarea, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { useCancelReturn, useReturn } from "../queries";
+import { useCancelReturn, usePostReturn, useReturn } from "../queries";
 import { returnStatus } from "../utils";
 
 /**
  * Read-only look at one purchase return in the side drawer: the supplier and branch, the date and reason, the invoice it
  * goes against, every line (medicine, batch, expiry, quantity, rate, GST, total) and the totals. Fetched only while open.
- * A return can't be edited. A draft can be cancelled with a reason (returns.purchase.manage); posting is not built.
+ * A return can't be edited. A draft can be posted (stock out and debit note) or cancelled with a reason (returns.purchase.manage).
  * A return that was never posted has no GST: the column is left out and the GST line says so.
  */
 export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -50,6 +50,7 @@ export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () =
             <Row label="Reason" value={r.reasonLabel} />
             <Row label="Against invoice" value={r.invoice ? [r.invoice.docNo, r.invoice.supplierInvoiceNo ? `supplier bill ${r.invoice.supplierInvoiceNo}` : null].filter(Boolean).join(" · ") : "None"} />
             {r.postedAt && <Row label="Posted" value={formatDate(r.postedAt)} />}
+            {r.debitNoteNo && <Row label="Debit note" value={r.debitNoteNo} />}
             {r.cancelledAt && <Row label="Cancelled" value={formatDate(r.cancelledAt)} />}
             {r.cancelReason && <Row label="Cancel reason" value={r.cancelReason} />}
             {r.notes && <Row label="Notes" value={r.notes} />}
@@ -93,12 +94,57 @@ export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () =
             <dd className="text-right font-mono font-medium tabular-nums text-ink" data-testid="ret-drawer-total">{formatMoney(r.grandTotal)}</dd>
           </dl>
           <p className="text-[12.5px] text-ink-3">
-            {draft ? "A draft is a record only: no stock has left and there is no debit note. The total is before GST." : posted ? "Posting a return and its debit note are not built yet." : "This draft was cancelled. No stock left and there is no debit note."}
+            {draft ? "A draft is a record only: no stock has left and there is no debit note. The total is before GST, which posting adds from the purchase invoice." : posted ? "Posted: the stock has left and the debit note is raised. A posted return can't be changed." : "This draft was cancelled. No stock left and there is no debit note."}
           </p>
+          {draft && canManage && r.id && <PostDraft key={`post-${r.id}`} id={r.id} version={r.version ?? 0} />}
           {draft && canManage && r.id && <CancelDraft key={r.id} id={r.id} version={r.version ?? 0} docNo={r.docNo ?? ""} />}
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** Post a draft. The button asks once more, because a posted return can't be changed. */
+function PostDraft({ id, version }: { id: string; version: number }) {
+  const post = usePostReturn();
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [key] = useState(() => crypto.randomUUID());
+  const submit = async () => {
+    setError(null);
+    try {
+      const posted = await post.mutateAsync({ id, version, idempotencyKey: key });
+      toast.success(`Return posted. Debit note ${posted.debitNoteNo ?? ""} raised.`);
+    } catch (e) {
+      setAsking(false);
+      setError(problemMessage(e, "Couldn't post the return. Try again."));
+    }
+  };
+  return (
+    <div className="flex flex-col items-start gap-2 border-t border-line pt-4" data-testid="ret-post">
+      {error && (
+        <div role="alert" data-testid="ret-post-error">
+          <Callout tone="critical">{error}</Callout>
+        </div>
+      )}
+      {asking ? (
+        <>
+          <p className="text-[13px] text-ink">The stock leaves your batches and a debit note is raised. This can&rsquo;t be undone.</p>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => void submit()} disabled={post.isPending} data-testid="ret-post-confirm">
+              Post now
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setAsking(false)} disabled={post.isPending}>
+              Not yet
+            </Button>
+          </div>
+        </>
+      ) : (
+        <Button size="sm" onClick={() => setAsking(true)} data-testid="ret-post-start">
+          Post return
+        </Button>
+      )}
+    </div>
   );
 }
 

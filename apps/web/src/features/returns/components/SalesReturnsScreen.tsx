@@ -23,8 +23,7 @@ const FALLBACK_STATUSES = ["DRAFT", "POSTED", "CANCELLED"];
  * letters) and return date, with server paging and the Returns / Net refunded / Drafts figures of the whole filtered set.
  * Zod `salesReturnFilter` checks from <= to. A row opens a read-only drawer with its lines. Needs returns.sales.view; the
  * API checks every call. "/" focuses search. "New sales return" is a link to /sales/returns/new when the API says it is
- * available (returns.sales.manage); it saves a draft. Not built yet: posting (stock back only if saleable, credit note,
- * GST) and exchange. Exchange is disabled with the API's reason.
+ * available (returns.sales.manage); it saves a draft, posted from its details page. Not built yet: exchange. Exchange is disabled with the API's reason.
  */
 export function SalesReturnsScreen() {
   const permissions = usePermissions();
@@ -158,7 +157,7 @@ export function SalesReturnsScreen() {
             ))}
           </ul>
           <p className="text-[12.5px] text-ink-3" data-testid="sr-not-built">
-            Not built yet: posting a return (stock back only if saleable, credit note, GST) and exchange. A new return saves a draft only. This list is read only.
+            A new return saves a draft. Open it to post it: saleable stock goes back and the credit note is raised. Exchange is not built yet.
           </p>
         </section>
       </ReportPage>

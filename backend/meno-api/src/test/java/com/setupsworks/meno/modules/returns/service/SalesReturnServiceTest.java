@@ -19,9 +19,13 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.returns.repository.RateNoteStore;
 import com.setupsworks.meno.modules.returns.repository.SalesReturnStore;
+import com.setupsworks.meno.modules.returns.repository.RateNoteStore;
 import com.setupsworks.meno.modules.returns.repository.SalesReturnStore.Header;
+import com.setupsworks.meno.modules.returns.repository.RateNoteStore;
 import com.setupsworks.meno.modules.returns.repository.SalesReturnStore.Reason;
+import com.setupsworks.meno.modules.returns.repository.RateNoteStore;
 import com.setupsworks.meno.modules.returns.repository.SalesReturnStore.Summary;
 import com.setupsworks.meno.modules.returns.service.SalesReturnService.Filters;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -37,7 +41,7 @@ class SalesReturnServiceTest {
     private final UUID user = UUID.randomUUID();
     private final SalesReturnStore store = mock(SalesReturnStore.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20));
+    private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20), mock(RateNoteStore.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);
@@ -59,7 +63,7 @@ class SalesReturnServiceTest {
                 LocalDate.of(2026, 12, 3), null, "Asha", null, null, null, "WRONG_ITEM", "Wrong item given", null,
                 status, new BigDecimal("100"), new BigDecimal("6"), new BigDecimal("6"), BigDecimal.ZERO,
                 BigDecimal.ZERO, new BigDecimal("0.5"), new BigDecimal("112.5"), null, null, null,
-                java.time.Instant.now(), 0, 2);
+                java.time.Instant.now(), 0, 2, null);
     }
 
     @Test

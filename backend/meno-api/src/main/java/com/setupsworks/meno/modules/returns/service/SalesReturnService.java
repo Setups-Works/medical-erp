@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.returns.domain.SalesReturnRules;
 import com.setupsworks.meno.modules.returns.domain.SalesReturnStatus;
+import com.setupsworks.meno.modules.returns.repository.RateNoteStore;
 import com.setupsworks.meno.modules.returns.repository.SalesReturnStore;
 import com.setupsworks.meno.modules.returns.repository.SalesReturnStore.Header;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -64,7 +65,11 @@ public class SalesReturnService {
     private final PermissionChecker permissions;
     private final SalesReturnProperties properties;
 
-    SalesReturnService(SalesReturnStore store, PermissionChecker permissions, SalesReturnProperties properties) {
+    private final RateNoteStore settlements;
+
+    SalesReturnService(SalesReturnStore store, PermissionChecker permissions, SalesReturnProperties properties,
+            RateNoteStore settlements) {
+        this.settlements = settlements;
         this.store = store;
         this.permissions = permissions;
         this.properties = properties;
@@ -107,7 +112,8 @@ public class SalesReturnService {
             UUID fyId, UUID partyId, String customerName, InvoiceLink invoice, String reasonCode,
             String reasonLabel, String notes, String status, String taxableTotal, String cgstTotal,
             String sgstTotal, String igstTotal, String cessTotal, String roundOff, String net, Instant postedAt,
-            Instant cancelledAt, String cancelReason, Instant createdAt, long version, List<ReturnLine> lines) {
+            Instant cancelledAt, String cancelReason, Instant createdAt, long version, List<ReturnLine> lines,
+            String creditNoteNo) {
     }
 
     @Schema(name = "SalesReturnReasonOption")
@@ -120,7 +126,11 @@ public class SalesReturnService {
      */
     @Schema(name = "SalesReturnOptions")
     public record ReturnOptions(List<ReasonOption> reasons, List<String> statuses, List<String> restockStates,
-            int maxLines, int invoiceSearchLimit, int notesMaxLength, int cancelReasonMaxLength) {
+            int maxLines, int invoiceSearchLimit, int notesMaxLength, int cancelReasonMaxLength,
+            List<SettleMode> settleModes) {
+    }
+
+    public record SettleMode(String code, String label) {
     }
 
     /** The list filters as the API receives them (all optional). */
@@ -201,7 +211,8 @@ public class SalesReturnService {
                 Arrays.stream(SalesReturnStatus.values()).map(Enum::name).toList(),
                 Arrays.stream(SalesReturnRules.RestockState.values()).map(Enum::name).toList(),
                 properties.maxLines(), properties.invoiceSearchLimit(), SalesReturnRules.NOTES_MAX,
-                SalesReturnRules.CANCEL_REASON_MAX);
+                SalesReturnRules.CANCEL_REASON_MAX,
+                settlements.settleOptions().stream().map(s -> new SettleMode(s.code(), s.label())).toList());
     }
 
     // ------------------------------------------------------------------ mapping
@@ -230,7 +241,7 @@ public class SalesReturnService {
                 lines.stream().map(l -> new ReturnLine(l.lineNo(), l.salesLineId(), l.itemId(), l.itemName(),
                         l.batchId(), l.batchNo(), money(l.qty()), money(l.rate()), money(l.gstRate()),
                         money(l.taxable()), money(l.cgst()), money(l.sgst()), money(l.igst()), money(l.lineTotal()),
-                        l.restockState())).toList());
+                        l.restockState())).toList(), h.creditNoteNo());
     }
 
     private static String money(BigDecimal v) {

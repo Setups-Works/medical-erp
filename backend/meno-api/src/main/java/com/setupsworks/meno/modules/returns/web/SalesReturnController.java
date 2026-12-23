@@ -11,6 +11,7 @@ import com.setupsworks.meno.modules.returns.service.SalesReturnDraftService;
 import com.setupsworks.meno.modules.returns.service.SalesReturnInvoiceService;
 import com.setupsworks.meno.modules.returns.service.SalesReturnInvoiceService.ReturnableInvoiceDetail;
 import com.setupsworks.meno.modules.returns.service.SalesReturnInvoiceService.ReturnableInvoices;
+import com.setupsworks.meno.modules.returns.service.SalesReturnPostingService;
 import com.setupsworks.meno.modules.returns.service.SalesReturnService;
 import com.setupsworks.meno.modules.returns.service.SalesReturnService.Filters;
 import com.setupsworks.meno.modules.returns.service.SalesReturnService.ReturnDetail;
@@ -61,8 +62,12 @@ class SalesReturnController {
     private final SalesReturnDraftService drafts;
     private final SalesReturnInvoiceService invoices;
 
+    private final SalesReturnPostingService posting;
+
     SalesReturnController(SalesReturnService service, SalesReturnDraftService drafts,
-            SalesReturnInvoiceService invoices) {
+            SalesReturnInvoiceService invoices,
+            SalesReturnPostingService posting) {
+        this.posting = posting;
         this.service = service;
         this.drafts = drafts;
         this.invoices = invoices;
@@ -100,6 +105,27 @@ class SalesReturnController {
         ResponseEntity.BodyBuilder reply = c.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.created(URI.create("/api/v1/sales-returns/" + r.id()));
         return reply.header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
+    }
+
+    @Operation(summary = "Post a draft sales return",
+            description = "Needs returns.sales.manage and If-Match. Saleable goods go back into their batches, the "
+                    + "credit note is raised and accounts and GST pick it up. A posted return can't be changed. After "
+                    + "the CGST section 34 date the credit note carries no tax.")
+    @ApiResponse(responseCode = "200", description = "Posted, or the same key again")
+    @ApiResponse(responseCode = "400", description = "RETURNS_SALES_SETTLE_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return)")
+    @ApiResponse(responseCode = "409", description = "RETURNS_SALES_NOT_POSTABLE, RETURNS_SALES_APPROVAL_PENDING, "
+            + "COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "422", description = "RETURNS_SALES_CONDITION_PENDING, "
+            + "RETURNS_SALES_EXPIRED_NOT_SALEABLE, RETURNS_SALES_SETTLE_NEEDS_CUSTOMER, "
+            + "RETURNS_SALES_NO_FINANCIAL_YEAR")
+    @PostMapping(path = "/{id}/post", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<ReturnDetail> post(@PathVariable UUID id, @Valid @RequestBody SalesReturnPostRequest body,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
+        ReturnDetail r = posting.post(id, body.settleMode(), ifMatch, idempotencyKey);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
     }
 
     @Operation(summary = "Cancel a draft sales return",
@@ -210,6 +236,11 @@ class SalesReturnController {
             @Schema(description = "Above 0, up to 4 decimals, decimal text") String qty,
             @Size(max = 12) @Schema(description = "SALEABLE, NOT_SALEABLE or PENDING (default)")
             String restockState) {
+    }
+
+    @Schema(name = "SalesReturnPostRequest")
+    record SalesReturnPostRequest(
+            @NotNull @Size(min = 1, max = 30) @Schema(description = "A code from settleModes in /options") String settleMode) {
     }
 
     @Schema(name = "SalesReturnCancelRequest")

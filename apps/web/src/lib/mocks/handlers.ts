@@ -10996,13 +10996,21 @@ const salesReturnWriteHandlers = [
     }),
   ),
 ];
+const SALES_RETURN_POSTED_KEY = "meno.mock-sales-returns-posted.v1";
+const postedSalesReturns = (): Record<string, Json> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(SALES_RETURN_POSTED_KEY) ?? "{}") as Record<string, Json>;
+  } catch {
+    return {};
+  }
+};
 const salesReturnHandlers = [
   http.get(
     `${API}/sales-returns/options`,
     withAuth(({ user }) => {
       if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.sales.view")) return denied();
-      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], restockStates: ["SALEABLE", "NOT_SALEABLE", "PENDING"], maxLines: 200, invoiceSearchLimit: 20, notesMaxLength: 500, cancelReasonMaxLength: 200 });
+      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], restockStates: ["SALEABLE", "NOT_SALEABLE", "PENDING"], maxLines: 200, invoiceSearchLimit: 20, notesMaxLength: 500, cancelReasonMaxLength: 200, settleModes: [{ code: "REFUND", label: "Refund" }, { code: "ADJUST_OUTSTANDING", label: "Adjust against outstanding" }, { code: "CARRY_FORWARD", label: "Use on future bills" }] });
     }),
   ),
   http.get(
@@ -11038,7 +11046,26 @@ const salesReturnHandlers = [
       if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.sales.view")) return denied();
       const r = salesReturnFlag() === "many" ? SAMPLE_SALES_RETURNS.find((x) => x.id === params.id) : undefined;
-      return r ? HttpResponse.json(salesReturnDetail(r), { headers: { ETag: '"0"' } }) : problem(404, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
+      if (!r) return problem(404, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
+      const posted = postedSalesReturns()[r.id];
+      const detail = salesReturnDetail(r);
+      return HttpResponse.json(posted ? { ...detail, ...posted } : detail, { headers: { ETag: posted ? '"1"' : '"0"' } });
+    }),
+  ),
+  http.post(
+    `${API}/sales-returns/:id/post`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("returns.sales.manage")) return denied();
+      const r = salesReturnFlag() === "many" ? SAMPLE_SALES_RETURNS.find((x) => x.id === params.id) : undefined;
+      if (!r) return problem(404, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
+      if (r.status !== "DRAFT" || postedSalesReturns()[r.id]) return returnProblem(409, "RETURNS_SALES_NOT_POSTABLE", "Only a draft return can be posted.");
+      const { settleMode } = (await request.json()) as { settleMode?: string };
+      if (!["REFUND", "ADJUST_OUTSTANDING", "CARRY_FORWARD"].includes(settleMode ?? "")) return returnProblem(400, "RETURNS_SALES_SETTLE_INVALID", "Choose how the customer is settled.", "settleMode");
+      const detail = salesReturnDetail(r);
+      if (detail.lines.some((l) => l.restockState === "PENDING")) return returnProblem(422, "RETURNS_SALES_CONDITION_PENDING", "Inspect the pending lines first: they aren't marked saleable or not saleable.");
+      const change = { status: "POSTED", postedAt: new Date().toISOString(), creditNoteNo: "CN/26-27/000001", version: 1 };
+      sessionStorage.setItem(SALES_RETURN_POSTED_KEY, JSON.stringify({ ...postedSalesReturns(), [r.id]: change }));
+      return HttpResponse.json({ ...detail, ...change }, { headers: { ETag: '"1"' } });
     }),
   ),
 ];
@@ -11294,7 +11321,7 @@ const returnFlag = () => {
     return "";
   }
 };
-type MockReturn = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode: string; invoiceId?: string; invoiceDocNo?: string; supplierInvoiceNo?: string; reason: string; status: "DRAFT" | "POSTED" | "CANCELLED"; notes?: string; cancelReason?: string; grandTotal: string; version: number; lines: { lineNo: number; itemId: string; itemCode: string; itemName: string; batchId: string; batchNo: string; expiryDate: string; qty: string; rate: string; taxable: string; gstRate: string; cgst: string; sgst: string; igst: string; lineTotal: string }[] };
+type MockReturn = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode: string; invoiceId?: string; invoiceDocNo?: string; supplierInvoiceNo?: string; reason: string; status: "DRAFT" | "POSTED" | "CANCELLED"; notes?: string; cancelReason?: string; debitNoteNo?: string; grandTotal: string; version: number; lines: { lineNo: number; itemId: string; itemCode: string; itemName: string; batchId: string; batchNo: string; expiryDate: string; qty: string; rate: string; taxable: string; gstRate: string; cgst: string; sgst: string; igst: string; lineTotal: string }[] };
 const SAMPLE_RETURNS: MockReturn[] = [
   {
     id: "00000000-0000-4000-8000-000000000f01", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PR/26-27/900002", docDate: "2026-12-03",
@@ -11342,6 +11369,7 @@ const returnDetail = (r: MockReturn) => {
     postedAt: posted ? "2026-12-03T10:00:00.000Z" : undefined,
     cancelledAt: r.status === "CANCELLED" ? new Date().toISOString() : undefined,
     cancelReason: r.cancelReason,
+    debitNoteNo: r.debitNoteNo,
     createdAt: "2026-11-12T09:00:00.000Z",
     lines: r.lines,
   };
@@ -11471,6 +11499,19 @@ const purchaseReturnHandlers = [
       };
       sessionStorage.setItem(RETURN_STORE_KEY, JSON.stringify({ ...savedReturns(), [tenant.id]: { returns: [...mine.returns, saved], keys: key ? { ...mine.keys, [key]: saved.id } : mine.keys } }));
       return returnReply(saved, 201);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-returns/:id/post`,
+    withAuth(async ({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("returns.purchase.manage")) return denied();
+      const mine = savedReturns()[tenant.id] ?? { returns: [], keys: {} };
+      const r = mine.returns.find((x) => x.id === params.id);
+      if (!r) return problem(404, "RETURNS_PURCHASE_RETURN_NOT_FOUND", "This return isn't there.");
+      if (r.status !== "DRAFT") return returnProblem(409, "RETURNS_NOT_POSTABLE", "Only a draft return can be posted.");
+      const next: MockReturn = { ...r, status: "POSTED", debitNoteNo: `DN/26-27/${String(mine.returns.filter((x) => x.status === "POSTED").length + 1).padStart(6, "0")}`, version: r.version + 1 };
+      sessionStorage.setItem(RETURN_STORE_KEY, JSON.stringify({ ...savedReturns(), [tenant.id]: { ...mine, returns: mine.returns.map((x) => (x.id === r.id ? next : x)) } }));
+      return returnReply(next);
     }),
   ),
   http.post(

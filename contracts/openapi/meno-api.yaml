@@ -275,6 +275,11 @@ tags:
   name: Wholesale planning
 - description: "The business's own details, changed after set-up."
   name: Company profile
+- description: "Goods returned to a supplier. A return is batch-wise. Status: DRAFT,\
+    \ POSTED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal\
+    \ text with 3. A draft is a record until it is posted, which takes the stock out\
+    \ and raises the debit note."
+  name: Purchase returns
 - description: "Pending orders, pick lists and invoices raised from an order (partial\
     \ fulfilment)."
   name: Order fulfilment
@@ -495,11 +500,6 @@ tags:
     \ PACKED, DISPATCHED, DELIVERED, CANCELLED. Quantities are decimal text with 3\
     \ decimals."
   name: Delivery challans
-- description: "Goods returned to a supplier. A return is batch-wise. Status: DRAFT,\
-    \ POSTED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal\
-    \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
-    \ posting is not built."
-  name: Purchase returns
 - description: "What each warehouse of a branch holds, and moving stock between them."
   name: Stock locations
 - description: "Manual journal, contra, receipt and payment vouchers with narration\
@@ -22005,10 +22005,10 @@ paths:
         \ picks your manufacturer with that name (ignoring case) or adds it. Saving\
         \ without changes keeps the version. Audited with the changed values. A new\
         \ marketer and brand are added too, and the salts and composition when the\
-        \ medicine came from the reference or referenceId is sent. classification files\
-        \ the medicine under a category, therapeutic class and pack unit by id, or by\
-        \ name (added when new); without it they stay as they are. A pack unit can\
-        \ be set once, not changed."
+        \ medicine came from the reference or referenceId is sent. classification\
+        \ files the medicine under a category, therapeutic class and pack unit by\
+        \ id, or by name (added when new); without it they stay as they are. A pack\
+        \ unit can be set once, not changed."
       operationId: updateItem
       parameters:
       - in: path
@@ -34700,6 +34700,66 @@ paths:
       summary: Cancel a draft purchase return
       tags:
       - Purchase returns
+  /api/v1/purchase-returns/{id}/post:
+    post:
+      description: "Needs returns.purchase.manage and If-Match. The stock leaves its\
+        \ batches and the debit note is raised against the posted purchase invoice\
+        \ that billed them, at that invoice's GST rate. A posted return can't be changed."
+      operationId: post_2
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: "Posted, or the same key again"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: "RETURNS_NOT_POSTABLE, INVENTORY_STOCK_SHORT, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: "RETURNS_PURCHASE_NOT_BILLED, RETURNS_PURCHASE_QTY_EXCEEDS_BILLED,\
+            \ RETURNS_PURCHASE_SPLIT_INVOICES, RETURNS_PURCHASE_RATE_ABOVE_INVOICE,\
+            \ RETURNS_NO_FINANCIAL_YEAR"
+      summary: Post a draft purchase return
+      tags:
+      - Purchase returns
   /api/v1/purchase/price-analysis/items:
     get:
       operationId: items_2
@@ -40558,6 +40618,79 @@ paths:
                 $ref: "#/components/schemas/SalesReturnDetail"
           description: "RETURNS_SALES_NOT_CANCELLABLE, COMMON_VERSION_CONFLICT"
       summary: Cancel a draft sales return
+      tags:
+      - Sales returns
+  /api/v1/sales-returns/{id}/post:
+    post:
+      description: "Needs returns.sales.manage and If-Match. Saleable goods go back\
+        \ into their batches, the credit note is raised and accounts and GST pick\
+        \ it up. A posted return can't be changed. After the CGST section 34 date\
+        \ the credit note carries no tax."
+      operationId: post_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesReturnPostRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "Posted, or the same key again"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: RETURNS_SALES_SETTLE_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "RETURNS_SALES_NOT_POSTABLE, RETURNS_SALES_APPROVAL_PENDING,\
+            \ COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "RETURNS_SALES_CONDITION_PENDING, RETURNS_SALES_EXPIRED_NOT_SALEABLE,\
+            \ RETURNS_SALES_SETTLE_NEEDS_CUSTOMER, RETURNS_SALES_NO_FINANCIAL_YEAR"
+      summary: Post a draft sales return
       tags:
       - Sales returns
   /api/v1/sales-targets:
@@ -84943,6 +85076,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        debitNoteNo:
+          type: string
         docDate:
           type: string
           format: date
@@ -86859,6 +86994,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        creditNoteNo:
+          type: string
         customerName:
           type: string
         fyId:
@@ -86994,6 +87131,10 @@ components:
           type: array
           items:
             type: string
+        settleModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettleMode"
         statuses:
           type: array
           items:
@@ -87023,6 +87164,16 @@ components:
         totalPages:
           type: integer
           format: int32
+    SalesReturnPostRequest:
+      type: object
+      properties:
+        settleMode:
+          type: string
+          description: A code from settleModes in /options
+          maxLength: 30
+          minLength: 1
+      required:
+      - settleMode
     SalesReturnReasonOption:
       type: object
       properties:
@@ -88690,6 +88841,13 @@ components:
         version:
           type: integer
           format: int64
+    SettleMode:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     ShipmentPage:
       type: object
       properties:

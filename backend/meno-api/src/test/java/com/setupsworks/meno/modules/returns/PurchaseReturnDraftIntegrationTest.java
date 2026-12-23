@@ -68,6 +68,79 @@ class PurchaseReturnDraftIntegrationTest {
     @MockitoBean
     EmailSender emailSender;
 
+    @Test
+    void postingSendsTheStockBackAndRaisesTheDebitNoteOnThePurchaseInvoice() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "prd-post", "items-terms");
+        Books books = books(owner);
+        UUID supplier = party(owner, "Kumar Distributors", true);
+        UUID item = item(owner, "Amoxicillin 250");
+        UUID batch = batch(owner, books.branch(), item, "AMX-09", "20");
+        series(owner, books);
+        call(post("/api/v1/number-series").contentType(JSON).content(
+                "{\"branchId\":\"%s\",\"docType\":\"DN\",\"fyId\":\"%s\",\"prefix\":\"DN\",\"padding\":5}"
+                        .formatted(books.branch(), books.fy())), owner).andExpect(status().isCreated());
+
+        // Nothing billed this batch yet.
+        String id = draft(owner, body(supplier, "EXPIRED", line(batch, "4", "10")));
+        postReturn(owner, id, UUID.randomUUID()).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_PURCHASE_NOT_BILLED"));
+
+        // 10 billed at 10 a unit, 12% within the state.
+        UUID invoice = Uuids.v7();
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            jdbc.update("insert into purchase_invoice (id, tenant_id, branch_id, fy_id, doc_no, doc_date, party_id, supplier_invoice_no, supplier_invoice_date, status, taxable_total, cgst_total, sgst_total, grand_total, posted_at, created_at, updated_at) values (?, ?, ?, ?, 'PI/1', current_date - 10, ?, 'S-1', current_date - 10, 'POSTED', 100, 6, 6, 112, now(), now(), now())",
+                    invoice, owner.tenantId(), books.branch(), books.fy(), supplier);
+            jdbc.update("insert into purchase_line (id, tenant_id, invoice_id, line_no, item_id, batch_id, qty, rate, taxable, gst_rate, cgst, sgst, line_total, created_at, updated_at) values (?, ?, ?, 1, ?, ?, 10, 10, 100, 12, 6, 6, 112, now(), now())",
+                    Uuids.v7(), owner.tenantId(), invoice, item, batch);
+            return null;
+        });
+
+        // Dearer than billed, then more than billed.
+        String dear = draft(owner, body(supplier, "EXPIRED", line(batch, "1", "11")));
+        postReturn(owner, dear, UUID.randomUUID()).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_PURCHASE_RATE_ABOVE_INVOICE"));
+        String many = draft(owner, body(supplier, "EXPIRED", line(batch, "11", "10")));
+        postReturn(owner, many, UUID.randomUUID()).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_PURCHASE_QTY_EXCEEDS_BILLED"));
+
+        UUID key = UUID.randomUUID();
+        postReturn(owner, id, key).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("POSTED"))
+                .andExpect(jsonPath("$.debitNoteNo").value(org.hamcrest.Matchers.startsWith("DN")))
+                .andExpect(jsonPath("$.invoice.docNo").value("PI/1"))
+                .andExpect(jsonPath("$.taxableTotal").value("40.0000"))
+                .andExpect(jsonPath("$.cgstTotal").value("2.4000"))
+                .andExpect(jsonPath("$.grandTotal").value("44.8000"));
+        postReturn(owner, id, key).andExpect(status().isOk());
+        assertThat(number(owner, "select qty from stock_balance where batch_id = ?", batch)).isEqualByComparingTo("16");
+        assertThat(number(owner, "select sum(qty_change) from inventory_movement where source_id = ? and movement_type = 'PURCHASE_RETURN'",
+                UUID.fromString(id))).isEqualByComparingTo("-4");
+        assertThat(number(owner, "select count(*) from voucher v join purchase_debit_note n on n.id = v.source_id where n.return_id = ?",
+                UUID.fromString(id))).isEqualByComparingTo("1");
+
+        // What went back once can't go back again: 6 of the 10 billed are left.
+        String rest = draft(owner, body(supplier, "EXPIRED", line(batch, "7", "10")));
+        postReturn(owner, rest, UUID.randomUUID()).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_PURCHASE_QTY_EXCEEDS_BILLED"));
+
+        SignedUp other = CrossTenantSupport.signUp(mvc, "prd-post-other", "items-terms");
+        postReturn(other, id, UUID.randomUUID()).andExpect(status().isNotFound());
+    }
+
+    private String draft(SignedUp who, String body) throws Exception {
+        return com.jayway.jsonpath.JsonPath.read(call(post(BASE).contentType(JSON).content(body), who)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private ResultActions postReturn(SignedUp who, String id, UUID key) throws Exception {
+        return call(post(BASE + "/" + id + "/post").header("If-Match", "\"0\"")
+                .header("Idempotency-Key", key.toString()), who);
+    }
+
+    private java.math.BigDecimal number(SignedUp who, String sql, UUID id) {
+        return TenantContext.callAs(who.tenantId(), who.userId(),
+                () -> jdbc.queryForObject(sql, java.math.BigDecimal.class, id));
+    }
+
     private record Books(UUID company, UUID branch, UUID fy) {
     }
 

@@ -21,8 +21,8 @@ const header = (
 
 /**
  * Create sales return (/sales/returns/new, RET-01, POS-12): pick a posted invoice, say how much of each line comes back,
- * why, and whether it goes back on the shelf. It saves a draft only: stock and the credit note are not touched, because
- * posting a return is not built yet. Needs returns.sales.manage; the API checks everything again. Not here: a return
+ * why, and whether it goes back on the shelf. It saves a draft only: stock and the credit note are not touched until the
+ * draft is posted from its details page. Needs returns.sales.manage; the API checks everything again. Not here: a return
  * without the original bill (RET-09, the rule is not confirmed) and exchange.
  */
 export function NewSalesReturnScreen() {

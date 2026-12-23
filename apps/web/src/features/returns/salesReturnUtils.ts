@@ -53,7 +53,7 @@ export function restockMark(state: string | undefined): string {
     case "NOT_SALEABLE":
       return "Not saleable, stays out";
     case "PENDING":
-      return "Decide at posting";
+      return "Needs inspection";
     default:
       return restockLabel(state);
   }
@@ -87,7 +87,7 @@ export function restockChoiceLabel(state: string | undefined): string {
     case "NOT_SALEABLE":
       return "Not saleable";
     case "PENDING":
-      return "Decide at posting";
+      return "Decide after inspection";
     default:
       return restockLabel(state);
   }

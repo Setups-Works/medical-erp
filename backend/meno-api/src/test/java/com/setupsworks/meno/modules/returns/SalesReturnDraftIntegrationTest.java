@@ -93,6 +93,94 @@ class SalesReturnDraftIntegrationTest {
                 .andExpect(jsonPath("$.items[0].summary").value(org.hamcrest.Matchers.containsString("Sales return")));
     }
 
+    @Test
+    void postingTakesSaleableStockBackRaisesTheCreditNoteAndBooksIt() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "srd-post", "items-terms");
+        Books books = books(owner);
+        UUID item = item(owner, "Amoxicillin 250");
+        UUID batch = batch(owner, books.branch(), item, "AMX-03", "10");
+        Sold sold = invoice(owner, books, "INV/26-27/00001", "Asha Customer", "POSTED", item, batch);
+        series(owner, books);
+        noteSeries(owner, books);
+        String id = draft(owner, body(sold.invoice(), "DAMAGED", null, line(sold.line1(), "2", "SALEABLE"),
+                line(sold.line2(), "1.5", "PENDING")));
+
+        // A walk-in bill has no account, and a line nobody has looked at can't be posted.
+        postReturn(owner, id, "ADJUST_OUTSTANDING", "0", UUID.randomUUID()).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_SALES_SETTLE_NEEDS_CUSTOMER"));
+        postReturn(owner, id, "REFUND", "0", UUID.randomUUID()).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_SALES_CONDITION_PENDING"));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                "update sales_return_line set restock_state = 'NOT_SALEABLE' where return_id = ? and line_no = 2",
+                UUID.fromString(id)));
+
+        UUID key = UUID.randomUUID();
+        // line 1 is 22.4 and line 2 11.8125: 34.2125, rounded to 34.21.
+        postReturn(owner, id, "REFUND", "0", key).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("POSTED"))
+                .andExpect(jsonPath("$.creditNoteNo").value(org.hamcrest.Matchers.startsWith("CN")))
+                .andExpect(jsonPath("$.net").value("34.2100"))
+                .andExpect(jsonPath("$.roundOff").value("-0.0026"));
+        assertThat(number(owner, "select qty from stock_balance where batch_id = ?", batch)).isEqualByComparingTo("12");
+        assertThat(number(owner, "select sum(qty_change) from inventory_movement where source_id = ? and movement_type = 'SALES_RETURN'",
+                UUID.fromString(id))).isEqualByComparingTo("2");
+        assertThat(number(owner, "select grand_total from sales_credit_note where sales_return_id = ?", UUID.fromString(id)))
+                .isEqualByComparingTo("34.21");
+        assertThat(number(owner, "select count(*) from voucher v join sales_credit_note n on n.id = v.source_id where n.sales_return_id = ?",
+                UUID.fromString(id))).isEqualByComparingTo("1");
+
+        // The same key is answered; anything else finds it already posted.
+        postReturn(owner, id, "REFUND", "0", key).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("POSTED"));
+        postReturn(owner, id, "REFUND", "1", UUID.randomUUID()).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RETURNS_SALES_NOT_POSTABLE"));
+        assertThat(number(owner, "select qty from stock_balance where batch_id = ?", batch)).isEqualByComparingTo("12");
+
+        SignedUp other = CrossTenantSupport.signUp(mvc, "srd-post-other", "items-terms");
+        postReturn(other, id, "REFUND", "1", UUID.randomUUID()).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aCreditNoteAfterTheSection34DateCarriesNoTax() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "srd-late", "items-terms");
+        Books books = books(owner);
+        UUID item = item(owner, "Amoxicillin 250");
+        UUID batch = batch(owner, books.branch(), item, "AMX-04", "10");
+        Sold sold = invoice(owner, books, "INV/22-23/00001", "Asha Customer", "POSTED", item, batch);
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                "update sales_invoice set doc_date = current_date - 1100 where id = ?", sold.invoice()));
+        series(owner, books);
+        noteSeries(owner, books);
+        String id = draft(owner, body(sold.invoice(), "DAMAGED", null, line(sold.line1(), "2", "SALEABLE")));
+        postReturn(owner, id, "REFUND", "0", UUID.randomUUID()).andExpect(status().isOk());
+        assertThat(number(owner, "select cgst_total + sgst_total + igst_total from sales_credit_note where sales_return_id = ?",
+                UUID.fromString(id))).isEqualByComparingTo("0");
+        assertThat(number(owner, "select taxable_total from sales_credit_note where sales_return_id = ?", UUID.fromString(id)))
+                .isEqualByComparingTo("22.4");
+        assertThat(number(owner, "select count(*) from sales_credit_note where sales_return_id = ? and not gst_adjusted",
+                UUID.fromString(id))).isEqualByComparingTo("1");
+    }
+
+    private String draft(SignedUp who, String body) throws Exception {
+        return JsonPath.read(call(post(BASE).contentType(JSON).content(body), who).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private ResultActions postReturn(SignedUp who, String id, String settle, String version, UUID key) throws Exception {
+        return call(post(BASE + "/" + id + "/post").contentType(JSON).header("If-Match", "\"" + version + "\"")
+                .header("Idempotency-Key", key.toString()).content("{\"settleMode\":\"" + settle + "\"}"), who);
+    }
+
+    private java.math.BigDecimal number(SignedUp who, String sql, UUID id) {
+        return TenantContext.callAs(who.tenantId(), who.userId(),
+                () -> jdbc.queryForObject(sql, java.math.BigDecimal.class, id));
+    }
+
+    private void noteSeries(SignedUp owner, Books books) throws Exception {
+        call(post("/api/v1/number-series").contentType(JSON).content(
+                "{\"branchId\":\"%s\",\"docType\":\"CN\",\"fyId\":\"%s\",\"prefix\":\"CN\",\"padding\":5}"
+                        .formatted(books.branch(), books.fy())), owner).andExpect(status().isCreated());
+    }
+
     private record Books(UUID company, UUID branch, UUID fy) {
     }
 

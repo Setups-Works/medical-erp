@@ -40,12 +40,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Writes and cancels draft sales returns (RET-01, POS-12). A draft is a record only: no inventory_movement, no credit
- * note, nothing is posted and no GST is recomputed (each line is a pro-rated snapshot of the sold line).
+ * note (see SalesReturnPostingService) and no GST is recomputed (each line is a pro-rated snapshot of the sold line).
  *
  * <p>Rules set here, Prakalya to confirm: a return is made against one POSTED invoice of a branch the person works
  * at (this build never returns without an invoice, RET-09 is unconfirmed); the return belongs to the invoice's branch
  * and keeps its customer; one line per sold line; the quantity is above 0, 4 decimals, at most what is still
- * returnable (sold minus DRAFT and POSTED returns); taxable = quantity x rate and each tax and the line total is the
+ * returnable (sold minus DRAFT and POSTED returns); the taxable value, each tax and the line total are the
  * sold line's amount x returned / sold, 4 decimals, HALF_UP (CALCULATIONS.md); the number comes from the branch's
  * {@code SR} series of the financial year that contains today; the return date is today; a line not marked is PENDING;
  * only a draft can be cancelled.
@@ -264,7 +264,7 @@ public class SalesReturnDraftService {
                         path + ".qty");
             }
             out.add(new SalesReturnWriteStore.NewLine(s.id(), s.itemId(), s.itemName(), s.batchId(), s.batchNo(),
-                    w.qty(), s.rate(), s.gstRate(), SalesReturnRules.taxable(w.qty(), s.rate()),
+                    w.qty(), s.rate(), s.gstRate(), SalesReturnRules.prorate(s.taxable(), w.qty(), s.qty()),
                     SalesReturnRules.prorate(s.cgst(), w.qty(), s.qty()),
                     SalesReturnRules.prorate(s.sgst(), w.qty(), s.qty()),
                     SalesReturnRules.prorate(s.igst(), w.qty(), s.qty()),

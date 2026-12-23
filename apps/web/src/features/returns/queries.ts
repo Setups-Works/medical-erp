@@ -48,3 +48,13 @@ export function useCancelReturn() {
     onSettled: () => qc.invalidateQueries({ queryKey: ["purchase", "returns"] }),
   });
 }
+
+/** Posts a draft: the stock leaves its batches and the debit note is raised. One key per attempt. */
+export function usePostReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, idempotencyKey }: { id: string; version: number; idempotencyKey: string }) =>
+      api.post("/api/v1/purchase-returns/{id}/post", { params: { id }, ifMatch: version, idempotencyKey }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["purchase"] }),
+  });
+}

@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.returns.service.PurchaseReturnPostingService;
 import com.setupsworks.meno.modules.returns.service.PurchaseReturnService;
 import com.setupsworks.meno.modules.returns.service.PurchaseReturnService.Filters;
 import com.setupsworks.meno.modules.returns.service.PurchaseReturnService.ReturnDetail;
@@ -50,14 +51,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(path = "/api/v1/purchase-returns", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Purchase returns", description = "Goods returned to a supplier. A return is batch-wise. Status: DRAFT, "
         + "POSTED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal text with 3. A draft is a "
-        + "record only (no stock out, no debit note, no GST); posting is not built.")
+        + "record until it is posted, which takes the stock out and raises the debit note.")
 class PurchaseReturnController {
 
     private final PurchaseReturnService service;
 
     private final PurchaseReturnDraftService drafts;
 
-    PurchaseReturnController(PurchaseReturnService service, PurchaseReturnDraftService drafts) {
+    private final PurchaseReturnPostingService posting;
+
+    PurchaseReturnController(PurchaseReturnService service, PurchaseReturnDraftService drafts,
+            PurchaseReturnPostingService posting) {
+        this.posting = posting;
         this.service = service;
         this.drafts = drafts;
     }
@@ -91,6 +96,26 @@ class PurchaseReturnController {
         ResponseEntity.BodyBuilder reply = c.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.created(URI.create("/api/v1/purchase-returns/" + r.id()));
         return reply.header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
+    }
+
+    @Operation(summary = "Post a draft purchase return",
+            description = "Needs returns.purchase.manage and If-Match. The stock leaves its batches and the debit note "
+                    + "is raised against the posted purchase invoice that billed them, at that invoice's GST rate. "
+                    + "A posted return can't be changed.")
+    @ApiResponse(responseCode = "200", description = "Posted, or the same key again")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return)")
+    @ApiResponse(responseCode = "409", description = "RETURNS_NOT_POSTABLE, INVENTORY_STOCK_SHORT, "
+            + "COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "422", description = "RETURNS_PURCHASE_NOT_BILLED, "
+            + "RETURNS_PURCHASE_QTY_EXCEEDS_BILLED, RETURNS_PURCHASE_SPLIT_INVOICES, "
+            + "RETURNS_PURCHASE_RATE_ABOVE_INVOICE, RETURNS_NO_FINANCIAL_YEAR")
+    @PostMapping(path = "/{id}/post")
+    ResponseEntity<ReturnDetail> post(@PathVariable UUID id,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
+        ReturnDetail r = posting.post(id, ifMatch, idempotencyKey);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
     }
 
     @Operation(summary = "Cancel a draft purchase return",

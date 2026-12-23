@@ -46,8 +46,8 @@ test.describe("sales return details", () => {
     await expect(lines(page).nth(0)).toContainText("Goes back to stock");
     await expect(lines(page).nth(1)).toContainText("Not saleable, stays out");
     await expect(lines(page).nth(1)).toContainText("No batch");
-    await expect(lines(page).nth(2)).toContainText("Decide at posting");
-    await expect(page.getByTestId("sr-restock-note")).toContainText("nothing has been restocked");
+    await expect(lines(page).nth(2)).toContainText("Needs inspection");
+    await expect(page.getByTestId("sr-restock-note")).toContainText("only when the return is posted");
   });
 
   test("totals show CGST and SGST only when they are not zero, round off and net", async ({ page }) => {
@@ -94,13 +94,41 @@ test.describe("sales return details", () => {
     await expect(page.getByTestId("sr-cancelled")).toHaveCount(0);
   });
 
-  test("Post return, Issue credit note, Print and Cancel return are disabled under Not built yet", async ({ page }) => {
+  test("a walk-in draft is posted by refund and shows its credit note", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "many");
+    await page.goto(urlOf(15));
+    const area = page.getByTestId("sr-post");
+    // A walk-in has no account, so refund is the only choice and is already picked.
+    await expect(area.getByRole("combobox")).toContainText("Refund");
+    await area.getByRole("button", { name: "Post return" }).click();
+    await expect(area).toContainText("This can’t be undone.");
+    await area.getByRole("button", { name: "Post now" }).click();
+    await expect(page.getByTestId("sr-credit-note")).toHaveText("CN/26-27/000001");
+    await expect(page.getByTestId("sr-post")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Posted");
+  });
+
+  test("a line nobody inspected is flagged and posting is refused", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "many");
+    await page.goto(urlOf(5));
+    const area = page.getByTestId("sr-post");
+    await expect(page.getByTestId("sr-post-pending")).toContainText("Inspect them");
+    await area.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Refund" }).click();
+    await area.getByRole("button", { name: "Post return" }).click();
+    await area.getByRole("button", { name: "Post now" }).click();
+    await expect(page.getByTestId("sr-post-error")).toContainText("Inspect the pending lines first");
+  });
+
+  test("Print and Cancel return are disabled under Not built yet", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto(urlOf(5));
     const area = page.getByTestId("sr-not-built");
     await expect(area).toContainText("Not built yet");
-    for (const name of ["Post return", "Issue credit note", "Print", "Cancel return"]) {
+    for (const name of ["Print", "Cancel return"]) {
       await expect(area.getByRole("button", { name })).toBeDisabled();
     }
     await expect(area.getByRole("link", { name: "Back to sales returns" })).toBeVisible();

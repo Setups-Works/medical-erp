@@ -80,7 +80,7 @@ public class PurchaseReturnService {
             ReturnSupplier supplier, ReturnInvoice invoice, String reason, String reasonLabel, String notes,
             String status, String taxableTotal, String cgstTotal, String sgstTotal, String igstTotal,
             String cessTotal, String roundOff, String grandTotal, Instant postedAt, Instant cancelledAt,
-            String cancelReason, Instant createdAt, long version, List<ReturnLine> lines) {
+            String cancelReason, Instant createdAt, long version, List<ReturnLine> lines, String debitNoteNo) {
     }
 
     public record ReasonOption(String code, String label) {
@@ -185,7 +185,7 @@ public class PurchaseReturnService {
                 lines.stream().map(l -> new ReturnLine(l.lineNo(), l.itemId(), l.itemCode(), l.itemName(),
                         l.batchId(), l.batchNo(), l.expiryDate(), qty(l.qty()), money(l.rate()), money(l.taxable()),
                         money(l.gstRate()), money(l.cgst()), money(l.sgst()), money(l.igst()), money(l.lineTotal())))
-                        .toList());
+                        .toList(), h.debitNoteNo());
     }
 
     private static String money(BigDecimal v) {

@@ -73,7 +73,7 @@ describe("restockMark", () => {
   it("says in words whether a line goes back to stock", () => {
     expect(restockMark("SALEABLE")).toBe("Goes back to stock");
     expect(restockMark("NOT_SALEABLE")).toBe("Not saleable, stays out");
-    expect(restockMark("PENDING")).toBe("Decide at posting");
+    expect(restockMark("PENDING")).toBe("Needs inspection");
     expect(restockMark("QUARANTINE")).toBe("Quarantine");
     expect(restockMark(undefined)).toBe("Unknown");
   });
@@ -90,7 +90,7 @@ describe("new sales return helpers", () => {
   it("names the restock choices", () => {
     expect(restockChoiceLabel("SALEABLE")).toBe("Goes back to stock");
     expect(restockChoiceLabel("NOT_SALEABLE")).toBe("Not saleable");
-    expect(restockChoiceLabel("PENDING")).toBe("Decide at posting");
+    expect(restockChoiceLabel("PENDING")).toBe("Decide after inspection");
   });
   it("estimates a line as quantity x rate plus GST, in exact decimals", () => {
     expect(estimatedLineRefund("2", "10.0000", "12.0000")).toBe("22.4000");

@@ -112,7 +112,7 @@ class SalesReturnDraftServiceTest {
         when(reads.read(eq(tenant), any())).thenReturn(new SalesReturnService.ReturnDetail(UUID.randomUUID(), "SR/1",
                 LocalDate.of(2026, 12, 8), branch, "Main", UUID.randomUUID(), null, "Asha", null, "DAMAGED",
                 "Damaged", null, "DRAFT", "0", "0", "0", "0", "0", "0", "0", null, null, null, Instant.now(), 0,
-                List.of()));
+                List.of(), null));
         asUser(() -> service.create(cmd(new NewLine(lineId, "1", "saleable")), null));
         ArgumentCaptor<SalesReturnWriteStore.NewReturn> header = ArgumentCaptor.forClass(SalesReturnWriteStore.NewReturn.class);
         @SuppressWarnings("unchecked")
@@ -120,7 +120,7 @@ class SalesReturnDraftServiceTest {
         verify(writes).lockInvoice(tenant, invoiceId);
         verify(writes).insert(header.capture(), lines.capture());
         SalesReturnWriteStore.NewLine l = lines.getValue().get(0);
-        assertThat(l.taxable()).isEqualTo(d("10.0000"));                 // 1 x 10.0000
+        assertThat(l.taxable()).isEqualTo(d("16.6667"));                 // the line's 50 x 1 / 3
         assertThat(l.cgst()).isEqualTo(d("1.0000"));                    // 3.0000 x 1 / 3
         assertThat(l.lineTotal()).isEqualTo(d("18.6667"));              // 56 / 3 = 18.66667 half up
         assertThat(l.restockState()).isEqualTo("SALEABLE");
@@ -129,7 +129,7 @@ class SalesReturnDraftServiceTest {
         assertThat(header.getValue().branchId()).isEqualTo(branch);
         assertThat(header.getValue().customerName()).isEqualTo("Asha");
         assertThat(header.getValue().grandTotal()).isEqualTo(d("18.6667"));
-        assertThat(header.getValue().taxableTotal()).isEqualTo(d("10.0000"));
+        assertThat(header.getValue().taxableTotal()).isEqualTo(d("16.6667"));
     }
 
     @Test
@@ -198,7 +198,7 @@ class SalesReturnDraftServiceTest {
                         LocalDate.of(2026, 12, 1)), "DAMAGED", "Damaged", null, "DRAFT", "0", "0", "0", "0", "0", "0",
                 "0", null, null, null, Instant.now(), 0, List.of(new SalesReturnService.ReturnLine(1, lineId,
                         UUID.randomUUID(), "Amoxicillin", null, null, "1", "1", "12", "1", "0", "0", "0", "1",
-                        "PENDING")));
+                        "PENDING")), null);
         when(reads.read(tenant, earlier)).thenReturn(detail);
         var replay = asUser(() -> service.create(cmd(new NewLine(lineId, "1", null)), key));
         assertThat(replay.replayed()).isTrue();
@@ -216,7 +216,7 @@ class SalesReturnDraftServiceTest {
         when(writes.lock(tenant, id)).thenReturn(true);
         var posted = new SalesReturnService.ReturnDetail(id, "SR/1", LocalDate.of(2026, 12, 8), branch, "Main",
                 UUID.randomUUID(), null, "Asha", null, "DAMAGED", "Damaged", null, "POSTED", "0", "0", "0", "0", "0",
-                "0", "0", Instant.now(), null, null, Instant.now(), 3, List.of());
+                "0", "0", Instant.now(), null, null, Instant.now(), 3, List.of(), null);
         when(reads.read(tenant, id)).thenReturn(posted);
         assertCode(() -> asUser(() -> service.cancel(id, "Entered twice", "\"9\"")), "COMMON_VERSION_CONFLICT", 409);
         assertCode(() -> asUser(() -> service.cancel(id, "Entered twice", "\"3\"")),

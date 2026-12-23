@@ -29,7 +29,7 @@ public class PurchaseReturnStore {
             String supplierInvoiceNo, String reason, String reasonLabel, String notes, String status,
             BigDecimal taxableTotal, BigDecimal cgstTotal, BigDecimal sgstTotal, BigDecimal igstTotal,
             BigDecimal cessTotal, BigDecimal roundOff, BigDecimal grandTotal, Instant postedAt, Instant cancelledAt,
-            String cancelReason, Instant createdAt, long version, int lineCount) {
+            String cancelReason, Instant createdAt, long version, int lineCount, String debitNoteNo) {
     }
 
     public record Line(int lineNo, UUID itemId, String itemCode, String itemName, UUID batchId, String batchNo,
@@ -52,7 +52,9 @@ public class PurchaseReturnStore {
                    r.cgst_total, r.sgst_total, r.igst_total, r.cess_total, r.round_off, r.grand_total, r.posted_at,
                    r.cancelled_at, r.cancel_reason, r.created_at, r.version,
                    (select count(*) from purchase_return_line l
-                     where l.tenant_id = r.tenant_id and l.return_id = r.id) as line_count
+                     where l.tenant_id = r.tenant_id and l.return_id = r.id) as line_count,
+                   (select n.doc_no from purchase_debit_note n
+                     where n.tenant_id = r.tenant_id and n.return_id = r.id and n.status = 'POSTED') as debit_note_no
               from purchase_return r
               join branch b on b.id = r.branch_id and b.tenant_id = r.tenant_id
               join party p on p.id = r.party_id and p.tenant_id = r.tenant_id
@@ -163,7 +165,7 @@ public class PurchaseReturnStore {
                 rs.getBigDecimal("igst_total"), rs.getBigDecimal("cess_total"), rs.getBigDecimal("round_off"),
                 rs.getBigDecimal("grand_total"), instant(rs, "posted_at"), instant(rs, "cancelled_at"),
                 rs.getString("cancel_reason"), instant(rs, "created_at"), rs.getLong("version"),
-                rs.getInt("line_count"));
+                rs.getInt("line_count"), rs.getString("debit_note_no"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

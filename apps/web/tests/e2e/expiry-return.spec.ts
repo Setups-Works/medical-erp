@@ -5,7 +5,7 @@ import { signUpThroughForm } from "./fixtures";
  * Expiry return (RET-04, /purchase/returns/new?type=expiry) on the MSW mocks: the normal form's title and reason stay as
  * they were, the expiry variant locks the reason to the API's "expired" option and lists only expired batches that still
  * have stock (the picker asks the API with expiredOnly), an empty state, a draft saved through the keyboard, an unknown
- * type reading as the normal form, and the phone width. Suppliers and medicines are synthetic. Posting is not built.
+ * type reading as the normal form, and the phone width. Suppliers and medicines are synthetic. Posting is covered below.
  */
 const EXPIRY = "/purchase/returns/new/?type=expiry";
 const setFlag = (page: Page, key: string, value: string | null) =>
@@ -85,6 +85,14 @@ test.describe("expiry return", () => {
     // The toast shows as the draft is saved and lasts a few seconds; the list page can take longer than that to compile.
     await expect(page.getByText(/Draft return PR\/.* saved/)).toBeVisible();
     await expect(page).toHaveURL(/\/purchase\/returns\/$/);
+
+    // The saved draft is posted from its drawer: the debit note is raised and nothing more can be done to it.
+    await page.getByText(/^PR\/26-27\//).first().click();
+    await page.getByTestId("ret-post-start").click();
+    await page.getByTestId("ret-post-confirm").click();
+    await expect(page.getByTestId("ret-drawer")).toContainText("DN/26-27/000001");
+    await expect(page.getByTestId("ret-post")).toHaveCount(0);
+    await expect(page.getByTestId("ret-cancel")).toHaveCount(0);
   });
 
   test("works at the phone width without sideways scroll", async ({ page }) => {

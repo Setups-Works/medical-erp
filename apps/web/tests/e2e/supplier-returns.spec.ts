@@ -14,12 +14,12 @@ const list = (page: Page) => page.locator('[data-testid="ret-table"], [data-test
 const SUPPLIER_A = "00000000-0000-4000-8000-000000000a01";
 
 test.describe("supplier returns", () => {
-  test("an empty history says so and that posting a return is not built yet", async ({ page }) => {
+  test("an empty history says so and that a draft is posted from the list", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/returns/");
     await expect(page.getByRole("heading", { level: 1, name: "Supplier returns" })).toBeVisible();
     await expect(page.getByText("No returns to suppliers yet.")).toBeVisible();
-    await expect(page.getByTestId("ret-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("ret-not-built")).toContainText("Open it to post it");
   });
 
   test("sample returns list, filter by status and reason, and open a read-only drawer", async ({ page }) => {

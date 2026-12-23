@@ -51,7 +51,7 @@ public class GstReturnQueries {
             select true, n.id, n.credit_note_no, n.note_date, n.customer_gstin, o.place_of_supply, n.grand_total,
                    o.grand_total, n.cess_total, l.hsn, l.qty, l.gst_rate, l.taxable, l.cgst, l.sgst, l.igst
               from scope c
-              join sales_credit_note n on n.tenant_id = c.tenant and n.status = 'POSTED'
+              join sales_credit_note n on n.tenant_id = c.tenant and n.status = 'POSTED' and n.gst_adjusted
                    and n.note_date between c.d1 and c.d2
               join branch b on b.id = n.branch_id and b.tenant_id = n.tenant_id and b.company_id = c.company
               left join sales_invoice o on o.id = n.sales_invoice_id and o.tenant_id = n.tenant_id

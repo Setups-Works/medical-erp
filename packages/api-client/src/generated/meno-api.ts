@@ -15951,6 +15951,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-returns/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a draft purchase return
+         * @description Needs returns.purchase.manage and If-Match. The stock leaves its batches and the debit note is raised against the posted purchase invoice that billed them, at that invoice's GST rate. A posted return can't be changed.
+         */
+        post: operations["post_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase/price-analysis/items": {
         parameters: {
             query?: never;
@@ -18298,6 +18318,26 @@ export interface paths {
          * @description Needs returns.sales.manage and If-Match. Only a draft; the reason is kept and the quantities it held become returnable again.
          */
         post: operations["cancel_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-returns/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a draft sales return
+         * @description Needs returns.sales.manage and If-Match. Saleable goods go back into their batches, the credit note is raised and accounts and GST pick it up. A posted return can't be changed. After the CGST section 34 date the credit note carries no tax.
+         */
+        post: operations["post_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -39525,6 +39565,7 @@ export interface components {
             cgstTotal?: string;
             /** Format: date-time */
             createdAt?: string;
+            debitNoteNo?: string;
             /** Format: date */
             docDate?: string;
             docNo?: string;
@@ -40549,6 +40590,7 @@ export interface components {
             cgstTotal?: string;
             /** Format: date-time */
             createdAt?: string;
+            creditNoteNo?: string;
             customerName?: string;
             /** Format: uuid */
             fyId?: string;
@@ -40622,6 +40664,7 @@ export interface components {
             notesMaxLength?: number;
             reasons?: components["schemas"]["SalesReturnReasonOption"][];
             restockStates?: string[];
+            settleModes?: components["schemas"]["SettleMode"][];
             statuses?: string[];
         };
         SalesReturnPage: {
@@ -40636,6 +40679,10 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        SalesReturnPostRequest: {
+            /** @description A code from settleModes in /options */
+            settleMode: string;
         };
         SalesReturnReasonOption: {
             code?: string;
@@ -41504,6 +41551,10 @@ export interface components {
             groups?: components["schemas"]["SettingGroup"][];
             /** Format: int64 */
             version?: number;
+        };
+        SettleMode: {
+            code?: string;
+            label?: string;
         };
         ShipmentPage: {
             items?: components["schemas"]["ShipmentRow"][];
@@ -81172,6 +81223,67 @@ export interface operations {
             };
         };
     };
+    post_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posted, or the same key again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description RETURNS_NOT_POSTABLE, INVENTORY_STOCK_SHORT, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description RETURNS_PURCHASE_NOT_BILLED, RETURNS_PURCHASE_QTY_EXCEEDS_BILLED, RETURNS_PURCHASE_SPLIT_INVOICES, RETURNS_PURCHASE_RATE_ABOVE_INVOICE, RETURNS_NO_FINANCIAL_YEAR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+        };
+    };
     items_2: {
         parameters: {
             query?: {
@@ -85701,6 +85813,80 @@ export interface operations {
             };
             /** @description RETURNS_SALES_NOT_CANCELLABLE, COMMON_VERSION_CONFLICT */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+        };
+    };
+    post_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReturnPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Posted, or the same key again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_SALES_SETTLE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_SALES_NOT_POSTABLE, RETURNS_SALES_APPROVAL_PENDING, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_SALES_CONDITION_PENDING, RETURNS_SALES_EXPIRED_NOT_SALEABLE, RETURNS_SALES_SETTLE_NEEDS_CUSTOMER, RETURNS_SALES_NO_FINANCIAL_YEAR */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

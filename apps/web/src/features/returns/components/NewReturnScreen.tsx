@@ -320,7 +320,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
           </div>
         </Card>
         <p className="text-[12.5px] text-ink-3">
-          A draft does not take stock out, raise a debit note or work out GST. Posting is not built yet. A saved draft can&rsquo;t be edited; cancel it and write it again.
+          A draft does not take stock out, raise a debit note or work out GST. Post it from the returns list when it is right. A saved draft can&rsquo;t be edited; cancel it and write it again.
         </p>
       </FormPage>
       <ConfirmDialog

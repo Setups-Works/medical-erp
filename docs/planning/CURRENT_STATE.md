@@ -34,6 +34,7 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 | License `/admin/license` (LIC-09) | built in part, backend not verified | Plan, dates, usage, masked key, history. LIC-04, 05, 06 and 10 are not finished. |
 | Loyalty programme `/crm/loyalty` | Reward rules (PTY-08), off by default; points and member discounts are given at the billing counter as bill discount. Java not compiled or tested. |
 | Loyalty transactions `/crm/loyalty/transactions` | Points ledger (CRM-04): earned on posted bills, redeemed or adjusted by hand. Returns do not reverse points. Java not compiled or tested. |
+| Posting sales and purchase returns (RET-01 to RET-03) | built | Post from the return: stock moves in the ledger, credit or debit note, voucher and GST. Not built: reversing a posted return, exchange, return without a bill. |
 | Customer segments `/crm/segments` | Rule-based groups with their customers (CRM-10). Not yet used by offers or campaigns. Java not compiled or tested. |
 | Memberships `/crm/memberships` | Plans, members, staff renewal alerts, member discount at the counter (CRM-08). The fee is recorded, not posted to the books. Java not compiled or tested. |
 | CRM dashboard `/crm` | Active customers, refills due, open complaints, loyalty, members (CRM-03). Java not compiled or tested. |
