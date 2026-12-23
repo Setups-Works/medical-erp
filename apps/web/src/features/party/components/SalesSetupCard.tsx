@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Controller, useForm } from "react-hook-form";
 import type { CustomerSalesSetup } from "@meno/api-client";
-import { Button, Callout, Card, Field, Select, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, Field, Input, Select, Skeleton } from "@meno/ui";
+import { salesSetupForm, type SalesSetupValues } from "@meno/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -11,33 +14,67 @@ import { useSalesSetup, useSaveSalesSetup } from "../salesSetupQueries";
 const NONE = "NONE";
 const options = (items: readonly { id?: string; name?: string }[] | undefined) => [{ value: NONE, label: "Not set" }, ...(items ?? []).map((i) => ({ value: i.id ?? "", label: i.name ?? "" }))];
 const picked = (v: string) => (v === NONE ? undefined : v);
+const withPercent = (name: string | undefined, percent: string | undefined) => (name && percent ? `${name} (${Number(percent)}%)` : name);
 
 function SalesSetupForm({ customerId, current, onDone }: { customerId: string; current: CustomerSalesSetup; onDone: () => void }) {
   const save = useSaveSalesSetup(customerId);
-  const [rateLevel, setRateLevel] = useState(current.rateLevel ?? NONE);
-  const [routeId, setRouteId] = useState(current.routeId ?? NONE);
-  const [salesmanId, setSalesmanId] = useState(current.salesmanId ?? NONE);
+  const form = useForm<SalesSetupValues>({
+    resolver: zodResolver(salesSetupForm),
+    defaultValues: {
+      rateLevel: current.rateLevel ?? NONE,
+      routeId: current.routeId ?? NONE,
+      salesmanId: current.salesmanId ?? NONE,
+      salesmanCommissionPercent: current.salesmanCommissionPercent ?? "",
+      agentId: current.agentId ?? NONE,
+      agentCommissionPercent: current.agentCommissionPercent ?? "",
+    },
+  });
+  const errors = form.formState.errors;
+  const salesmanId = form.watch("salesmanId");
+  const agentId = form.watch("agentId");
   const levels = [{ value: NONE, label: "Not set" }, ...(current.rateLevels ?? []).map((l) => ({ value: l.code ?? "", label: l.label ?? "" }))];
+  const picker = (name: "rateLevel" | "routeId" | "salesmanId" | "agentId", list: { value: string; label: string }[]) => (
+    <Controller control={form.control} name={name} render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={list} />} />
+  );
+  const percentOf = (person: string, value: string) => (person === NONE || value === "" ? undefined : Number(value));
 
   return (
     <form
       noValidate
       className="flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate({ body: { rateLevel: picked(rateLevel), routeId: picked(routeId), salesmanId: picked(salesmanId) }, version: current.version ?? undefined }, { onSuccess: onDone });
-      }}
+      onSubmit={form.handleSubmit((v) =>
+        save.mutate(
+          {
+            body: { rateLevel: picked(v.rateLevel), routeId: picked(v.routeId), salesmanId: picked(v.salesmanId), agentId: picked(v.agentId), salesmanCommissionPercent: percentOf(v.salesmanId, v.salesmanCommissionPercent), agentCommissionPercent: percentOf(v.agentId, v.agentCommissionPercent) },
+            version: current.version ?? undefined,
+          },
+          { onSuccess: onDone },
+        ),
+      )}
     >
       {save.isError && <Callout tone="critical">{problemMessage(save.error, "Couldn't save the route and salesman.")}</Callout>}
       <Field label="Price level" optional>
-        <Select value={rateLevel} onValueChange={setRateLevel} options={levels} />
+        {picker("rateLevel", levels)}
       </Field>
       <Field label="Route" hint="Routes are kept under Masters, Salesman management." optional>
-        <Select value={routeId} onValueChange={setRouteId} options={options(current.routes)} />
+        {picker("routeId", options(current.routes))}
       </Field>
       <Field label="Salesman" optional>
-        <Select value={salesmanId} onValueChange={setSalesmanId} options={options(current.salesmen)} />
+        {picker("salesmanId", options(current.salesmen))}
       </Field>
+      {salesmanId !== NONE && (
+        <Field label="Salesman commission %" hint="Leave empty to use the salesman's own percent." error={errors.salesmanCommissionPercent?.message} optional>
+          <Input inputMode="decimal" data-testid="sales-setup-salesman-pct" {...form.register("salesmanCommissionPercent")} />
+        </Field>
+      )}
+      <Field label="Agent" hint="Agents are kept under Masters, Agents." optional>
+        {picker("agentId", options(current.agents))}
+      </Field>
+      {agentId !== NONE && (
+        <Field label="Agent commission %" hint="Leave empty to use the agent's own percent." error={errors.agentCommissionPercent?.message} optional>
+          <Input inputMode="decimal" data-testid="sales-setup-agent-pct" {...form.register("agentCommissionPercent")} />
+        </Field>
+      )}
       <div className="flex items-center justify-end gap-1">
         <Button variant="ghost" size="sm" onClick={onDone}>
           Cancel
@@ -58,7 +95,8 @@ export function SalesSetupCard({ customerId }: { customerId: string }) {
   const rows: [string, string | undefined][] = [
     ["Price level", data?.rateLevels?.find((l) => l.code === data.rateLevel)?.label],
     ["Route", data?.routes?.find((r) => r.id === data.routeId)?.name],
-    ["Salesman", data?.salesmen?.find((s) => s.id === data.salesmanId)?.name],
+    ["Salesman", withPercent(data?.salesmen?.find((s) => s.id === data.salesmanId)?.name, data?.salesmanCommissionPercent)],
+    ["Agent", withPercent(data?.agents?.find((a) => a.id === data.agentId)?.name, data?.agentCommissionPercent)],
   ];
 
   return (

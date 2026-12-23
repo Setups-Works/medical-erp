@@ -821,6 +821,7 @@ export type PartyInterestView = S["PartyInterestTermsView"];
 export type CustomerInterestReport = S["CustomerInterestReport"];
 export type PartyRoleLinkView = S["PartyRoleLinkView"];
 export type PartyNetPosition = S["PartyNetPosition"];
+export type AgentCommissionRow = S["AgentCommissionRow"];
 export type CustomerSalesSetup = S["SalesSetup"];
 export type CustomerSalesSetupRequest = S["SalesSetupRequest"];
 

@@ -11,6 +11,8 @@ import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
 
+const OTHER = "OTHER";
+
 /** RPT-21: post a period's commission to the books, or cancel it with a reversal. */
 export function CommissionVouchers() {
   const permissions = usePermissions();
@@ -23,8 +25,9 @@ export function CommissionVouchers() {
   const post = useMutation({
     mutationFn: (v: CommissionValues) => {
       const salesman = v.payeeType === "SALESMAN";
+      const listed = salesman || Boolean(v.agentId);
       return api.post("/api/v1/accounting/commission-vouchers", {
-        body: { id: voucherId, payeeType: v.payeeType, salesmanId: salesman ? v.salesmanId : undefined, agentName: salesman ? undefined : v.agentName, from: v.from, to: v.to, baseAmount: salesman ? undefined : v.baseAmount, percent: salesman ? undefined : v.percent },
+        body: { id: voucherId, payeeType: v.payeeType, salesmanId: salesman ? v.salesmanId : undefined, agentId: salesman ? undefined : v.agentId || undefined, agentName: listed ? undefined : v.agentName, from: v.from, to: v.to, baseAmount: listed ? undefined : v.baseAmount, percent: listed ? undefined : v.percent },
       });
     },
     onSettled: refresh,
@@ -33,9 +36,11 @@ export function CommissionVouchers() {
     mutationFn: (id: string) => api.post("/api/v1/accounting/commission-vouchers/{id}/cancel", { params: { id }, body: { reason: "Cancelled from the register" } }),
     onSettled: refresh,
   });
-  const form = useForm<CommissionValues>({ resolver: zodResolver(commissionForm), defaultValues: { payeeType: "SALESMAN", salesmanId: "", agentName: "", from: "", to: "", baseAmount: "", percent: "" } });
+  const form = useForm<CommissionValues>({ resolver: zodResolver(commissionForm), defaultValues: { payeeType: "SALESMAN", salesmanId: "", agentId: "", agentName: "", from: "", to: "", baseAmount: "", percent: "" } });
   const errors = form.formState.errors;
   const type = form.watch("payeeType");
+  const agentId = form.watch("agentId");
+  const payees = (kind: "SALESMAN" | "AGENT") => (data.data?.payees ?? []).filter((p) => p.payeeType === kind).map((p) => ({ value: p.id ?? "", label: p.percent ? `${p.name} (${p.percent}%)` : (p.name ?? "") }));
   const submit = form.handleSubmit(async (v) => {
     setError(null);
     try {
@@ -60,19 +65,26 @@ export function CommissionVouchers() {
           </Field>
           {type === "SALESMAN" ? (
             <Field label="Salesman" error={errors.salesmanId?.message}>
-              <Controller control={form.control} name="salesmanId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} placeholder="Choose" options={(data.data?.payees ?? []).map((p) => ({ value: p.id ?? "", label: `${p.name} (${p.percent}%)` }))} />} />
+              <Controller control={form.control} name="salesmanId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} placeholder="Choose" options={payees("SALESMAN")} />} />
             </Field>
           ) : (
             <>
-              <Field label="Agent name" error={errors.agentName?.message}>
-                <Input maxLength={100} {...form.register("agentName")} />
+              <Field label="Agent">
+                <Controller control={form.control} name="agentId" render={({ field }) => <Select value={field.value || OTHER} onValueChange={(v) => field.onChange(v === OTHER ? "" : v)} options={[{ value: OTHER, label: "Not on the list" }, ...payees("AGENT")]} />} />
               </Field>
-              <Field label="Sales amount" error={errors.baseAmount?.message}>
-                <Input inputMode="decimal" {...form.register("baseAmount")} />
-              </Field>
-              <Field label="Commission %" error={errors.percent?.message}>
-                <Input inputMode="decimal" {...form.register("percent")} />
-              </Field>
+              {!agentId && (
+                <>
+                  <Field label="Agent name" error={errors.agentName?.message}>
+                    <Input maxLength={100} {...form.register("agentName")} />
+                  </Field>
+                  <Field label="Sales amount" error={errors.baseAmount?.message}>
+                    <Input inputMode="decimal" {...form.register("baseAmount")} />
+                  </Field>
+                  <Field label="Commission %" error={errors.percent?.message}>
+                    <Input inputMode="decimal" {...form.register("percent")} />
+                  </Field>
+                </>
+              )}
             </>
           )}
           <Field label="Period from" error={errors.from?.message}>

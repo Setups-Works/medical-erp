@@ -73,3 +73,4 @@ The `/finance/cash-book` and `/finance/day-book` routes (ACC-06) are screens onl
 ## Commission vouchers (RPT-21)
 - `CommissionVoucherService`: `/api/v1/accounting/commission-vouchers` (view `reporting.commission.view`, post / cancel `accounting.commission.post`). DR commission expense, CR commission payable and TDS payable; cancel posts the reversal.
 - A salesman's base is worked out by the server; an agent's sales and percent are typed (there is no agent master). TDS follows the yearly threshold (`accounting.api.Tds`).
+- PTY-28: an agent of the master (`agentId`) is worked out by the server like a salesman, using each customer's own percent; typed figures remain for someone not on the master (supersedes "there is no agent master" above). With several percents the voucher stores the effective one. Overlap and the TDS total match on the payee id as well as the name.

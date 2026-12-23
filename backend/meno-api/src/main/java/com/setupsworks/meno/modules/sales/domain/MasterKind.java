@@ -25,11 +25,13 @@ public enum MasterKind {
     PAYMENT_MODES("payment-modes", "payment_mode", "name", "PAYMENT_MODE", "payment mode", AuditEntity.PAYMENT_MODE, 60,
             EnumSet.of(Field.CODE)),
     ROUTES("routes", "sales_route", "name", "ROUTE", "route", AuditEntity.SALES_ROUTE, 100,
-            EnumSet.noneOf(Field.class));
+            EnumSet.noneOf(Field.class)),
+    AGENTS("agents", "agent", "name", "AGENT", "agent", AuditEntity.AGENT, 100,
+            EnumSet.of(Field.CODE, Field.MOBILE, Field.EMAIL, Field.COMMISSION, Field.GSTIN, Field.PAN));
 
     /** The optional columns a kind may carry besides its name and active flag. */
     public enum Field {
-        CODE, MOBILE, EMAIL, COMMISSION, GSTIN, BODY
+        CODE, MOBILE, EMAIL, COMMISSION, GSTIN, BODY, PAN
     }
 
     private final String path;

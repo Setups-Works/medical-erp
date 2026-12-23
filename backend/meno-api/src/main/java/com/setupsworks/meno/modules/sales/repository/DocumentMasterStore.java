@@ -27,7 +27,7 @@ public class DocumentMasterStore {
 
     /** What a master holds; text is already tidied by the service. Fields a kind doesn't carry stay null. */
     public record Values(String code, String name, String mobile, String email, BigDecimal commissionPercent,
-            String gstin, String body, boolean active) {
+            String gstin, String body, boolean active, String pan) {
     }
 
     public record Row(UUID id, Values values, Instant updatedAt, long version) {
@@ -50,14 +50,14 @@ public class DocumentMasterStore {
         return "select id, " + col(k, Field.CODE, "code") + ", " + k.nameColumn() + " as name, "
                 + col(k, Field.MOBILE, "mobile") + ", " + col(k, Field.EMAIL, "email") + ", "
                 + col(k, Field.COMMISSION, "commission_percent") + ", " + col(k, Field.GSTIN, "gstin") + ", "
-                + col(k, Field.BODY, "body") + ", is_active, updated_at, version from " + k.table()
+                + col(k, Field.BODY, "body") + ", " + col(k, Field.PAN, "pan") + ", is_active, updated_at, version from " + k.table()
                 + " where tenant_id = :tenantId";
     }
 
     private static final RowMapper<Row> ROW = (rs, n) -> new Row(rs.getObject("id", UUID.class),
             new Values(rs.getString("code"), rs.getString("name"), rs.getString("mobile"), rs.getString("email"),
                     rs.getBigDecimal("commission_percent"), rs.getString("gstin"), rs.getString("body"),
-                    rs.getBoolean("is_active")),
+                    rs.getBoolean("is_active"), rs.getString("pan")),
             rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
 
     /** Names (and codes, for kinds that have one) containing {@code q}, those starting with it first, then by name. */
@@ -133,6 +133,7 @@ public class DocumentMasterStore {
             case COMMISSION -> "commission_percent";
             case GSTIN -> "gstin";
             case BODY -> "body";
+            case PAN -> "pan";
         };
     }
 
@@ -147,7 +148,7 @@ public class DocumentMasterStore {
         return new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("name", v.name())
                 .addValue("active", v.active()).addValue("code", v.code()).addValue("mobile", v.mobile())
                 .addValue("email", v.email()).addValue("commission", v.commissionPercent())
-                .addValue("gstin", v.gstin()).addValue("body", v.body()).addValue("now", Timestamp.from(now))
+                .addValue("gstin", v.gstin()).addValue("body", v.body()).addValue("pan", v.pan()).addValue("now", Timestamp.from(now))
                 .addValue("userId", userId);
     }
 

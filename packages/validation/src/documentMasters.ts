@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { GSTIN_MESSAGES, INDIAN_MOBILE_PATTERN, checkGstin } from "./fields";
 
-export const DOCUMENT_MASTER_KINDS = ["salesmen", "transporters", "terms-and-conditions", "narrations", "payment-modes", "routes"] as const;
+export const DOCUMENT_MASTER_KINDS = ["salesmen", "transporters", "terms-and-conditions", "narrations", "payment-modes", "routes", "agents"] as const;
 export type DocumentMasterKind = (typeof DOCUMENT_MASTER_KINDS)[number];
 
 /** The longest name (title, text) per kind: the width of its column. */
@@ -19,22 +19,26 @@ export const DOCUMENT_MASTER_NAME_MAX: Record<DocumentMasterKind, number> = {
   narrations: 200,
   "payment-modes": 60,
   routes: 100,
+  agents: 100,
 };
 
 /** Which optional fields a kind carries. */
-export const DOCUMENT_MASTER_FIELDS: Record<DocumentMasterKind, readonly ("code" | "mobile" | "email" | "commissionPercent" | "gstin" | "body")[]> = {
+export const DOCUMENT_MASTER_FIELDS: Record<DocumentMasterKind, readonly ("code" | "mobile" | "email" | "commissionPercent" | "gstin" | "body" | "pan")[]> = {
   salesmen: ["code", "mobile", "email", "commissionPercent"],
   transporters: ["gstin", "mobile"],
   "terms-and-conditions": ["body"],
   narrations: [],
   "payment-modes": ["code"],
   routes: [],
+  agents: ["code", "mobile", "email", "commissionPercent", "gstin", "pan"],
 };
 
 export const DOCUMENT_MASTER_BODY_MAX = 2000;
 export const MASTER_CODE_PATTERN = /^[A-Z0-9]{1,10}$/;
 export const COMMISSION_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
 export const COMMISSION_MESSAGE = "Enter a percent from 0 to 100, with up to 2 decimals.";
+export const MASTER_PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+export const MASTER_PAN_MESSAGE = "Enter the 10-character PAN, for example AAJCN0778N.";
 export const MASTER_MOBILE_MESSAGE = "Enter a 10-digit mobile number starting with 6, 7, 8 or 9.";
 
 // eslint-disable-next-line no-control-regex
@@ -55,12 +59,13 @@ export const documentMasterFormShape = z.object({
   commissionPercent: z.string(),
   gstin: z.string(),
   body: z.string(),
+  pan: z.string(),
   active: z.boolean(),
 });
 export type DocumentMasterFormInput = z.input<typeof documentMasterFormShape>;
 export type DocumentMasterFormValues = z.output<typeof documentMasterFormShape>;
 
-export const emptyDocumentMasterForm: DocumentMasterFormInput = { code: "", name: "", mobile: "", email: "", commissionPercent: "", gstin: "", body: "", active: true };
+export const emptyDocumentMasterForm: DocumentMasterFormInput = { code: "", name: "", mobile: "", email: "", commissionPercent: "", gstin: "", body: "", pan: "", active: true };
 
 /** The rules of one kind; the same words as the API. */
 export function documentMasterForm(kind: DocumentMasterKind) {
@@ -86,6 +91,11 @@ export function documentMasterForm(kind: DocumentMasterKind) {
     if (carries("gstin") && gstin) {
       const problem = checkGstin(gstin);
       if (problem) issue("gstin", GSTIN_MESSAGES[problem]);
+    }
+    const pan = v.pan.trim().toUpperCase();
+    if (carries("pan") && pan) {
+      if (!MASTER_PAN_PATTERN.test(pan)) issue("pan", MASTER_PAN_MESSAGE);
+      else if (gstin.length === 15 && gstin.slice(2, 12) !== pan) issue("pan", "The PAN doesn't match the one inside the GSTIN.");
     }
     if (carries("body")) {
       const body = v.body.trim();

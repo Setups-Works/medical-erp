@@ -30,6 +30,7 @@ export const keys = {
   sandbox: ["admin", "sandbox"] as const,
   analyticsReport: (kind: string, filters: Record<string, string | undefined>) => ["reports", "analytics", kind, filters] as const,
   licenseHistory: ["admin", "license", "history"] as const,
+  commissionReport: (filter: Record<string, string | undefined>, page: number) => ["commission-report", filter, page] as const,
   commissionVouchers: ["accounting", "commission-vouchers"] as const,
   licenseStatus: ["admin", "license", "status"] as const,
   loyaltyProgram: ["crm", "loyalty-program"] as const,

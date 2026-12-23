@@ -208,3 +208,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Analytics reports (RPT-08, ACX-12, RPT-21, ANX-09)
 - `AnalyticsReportService`: `GET /api/v1/reports/{gst,cash-flow,commissions,retention}[/export]`, one table shape, branch-limited through `identity::api BranchAccess`.
 - TDS on commission is off until `reporting.commission_tds_basis_points` is set. Commission is a computed register: no commission vouchers are posted and there is no agent master yet (RPT-21 stays open).
+
+## Agent commission report (PTY-28, the second tab of `/masters/agents`)
+- `GET /api/v1/reports/agent-commission?type=AGENT|SALESMAN&from&to&q&page&size` and `/export` (CSV, audited): `reporting.commission.view|export` (owner, accountant). Figures from `sales.api.CommissionFigures`, customer by customer. Defaults: agents, last 30 days, at most 732 (`meno.reporting.commission-report`).

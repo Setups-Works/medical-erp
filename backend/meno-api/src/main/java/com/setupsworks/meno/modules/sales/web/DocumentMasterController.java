@@ -60,7 +60,7 @@ class DocumentMasterController {
     }
 
     @Operation(summary = "Masters of one kind (page envelope)", description = "kind: salesmen, transporters, "
-            + "terms-and-conditions, narrations or payment-modes. q finds names (and codes) containing it, those "
+            + "terms-and-conditions, narrations, payment-modes, routes or agents. q finds names (and codes) containing it, those "
             + "starting with it first; active = true / false filters.")
     @ApiResponse(responseCode = "200", description = "One page of masters")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
@@ -74,8 +74,8 @@ class DocumentMasterController {
     }
 
     @Operation(summary = "Add a master", description = "Fields the kind doesn't carry are ignored: code (salesmen, "
-            + "payment-modes), mobile (salesmen, transporters), email and commissionPercent (salesmen), gstin "
-            + "(transporters), body (terms-and-conditions). The name must be free ignoring case and extra spaces.")
+            + "payment-modes, agents), mobile (salesmen, transporters, agents), email and commissionPercent (salesmen, agents), gstin "
+            + "(transporters, agents), pan (agents), body (terms-and-conditions). The name must be free ignoring case and extra spaces.")
     @ApiResponse(responseCode = "201", description = "Added; ETag = its version")
     @ApiResponse(responseCode = "400", description = "Field errors (COMMON_VALIDATION_FAILED) or SALES_MASTER_* field codes")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
@@ -85,7 +85,7 @@ class DocumentMasterController {
     ResponseEntity<DocumentMaster> createDocumentMaster(@PathVariable String kind,
             @Valid @RequestBody NewDocumentMasterRequest r) {
         DocumentMaster m = service.create(kind(kind), change(r.code(), r.name(), r.mobile(), r.email(),
-                r.commissionPercent(), r.gstin(), r.body(), true, 0));
+                r.commissionPercent(), r.gstin(), r.body(), true, 0, r.pan()));
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(m.version())).body(m);
     }
 
@@ -103,7 +103,7 @@ class DocumentMasterController {
             @Valid @RequestBody DocumentMasterUpdateRequest r) {
         long version = Versions.fromIfMatch(ifMatch);
         DocumentMaster m = service.update(kind(kind), id, change(r.code(), r.name(), r.mobile(), r.email(),
-                r.commissionPercent(), r.gstin(), r.body(), r.active(), version));
+                r.commissionPercent(), r.gstin(), r.body(), r.active(), version, r.pan()));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(m.version())).body(m);
     }
 
@@ -113,8 +113,8 @@ class DocumentMasterController {
     }
 
     private static MasterChange change(String code, String name, String mobile, String email, String commission,
-            String gstin, String body, boolean active, long version) {
-        return new MasterChange(code, name, mobile, email, commission, gstin, body, active, version);
+            String gstin, String body, boolean active, long version, String pan) {
+        return new MasterChange(code, name, mobile, email, commission, gstin, body, active, version, pan);
     }
 
     /** Limits follow the tables (V202612074000); the service applies the per-kind limits (name length, required code). */
@@ -125,7 +125,8 @@ class DocumentMasterController {
             @Size(max = 254) @Email(message = "Enter a valid email address.") String email,
             @Size(max = 10) @Pattern(regexp = "\\s*(\\d{1,3}(\\.\\d{1,2})?)?\\s*", message = COMMISSION_MESSAGE) String commissionPercent,
             @Size(max = 20) String gstin,
-            @Size(max = 2000, message = "Keep it under 2000 characters.") String body) {
+            @Size(max = 2000, message = "Keep it under 2000 characters.") String body,
+            @Size(max = 20) String pan) {
     }
 
     record DocumentMasterUpdateRequest(
@@ -136,6 +137,7 @@ class DocumentMasterController {
             @Size(max = 10) @Pattern(regexp = "\\s*(\\d{1,3}(\\.\\d{1,2})?)?\\s*", message = COMMISSION_MESSAGE) String commissionPercent,
             @Size(max = 20) String gstin,
             @Size(max = 2000, message = "Keep it under 2000 characters.") String body,
-            @NotNull Boolean active) {
+            @NotNull Boolean active,
+            @Size(max = 20) String pan) {
     }
 }

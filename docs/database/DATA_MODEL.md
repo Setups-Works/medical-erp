@@ -492,3 +492,8 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 
 ### Onboarding pipeline (PLT-28, V202612262300)
 - `onboarding_step.label varchar(60) not null` (the step's name for staff and messages). Platform data (no tenant token reads it, RLS `platform_only`): `onboarding_case(tenant_id pk, helper_id → platform_user, audit cols, version)` (no row = no helper), `onboarding_nudge_template(code, audience VERIFY|SETUP|GO_LIVE|LIVE, label, subject, body, whatsapp_template, sort_order unique, active)`, `onboarding_nudge(id from the client, tenant_id, template_code, channel EMAIL|WHATSAPP, stage, sent_to masked, sent_by, sent_at)` append-only (select and insert policies only). Security-definer functions, empty outside the platform realm: `platform_onboarding_pipeline(p_bills)`, `platform_onboarding_contact(p_tenant)`. Permission `platform.onboarding.manage`, given to holders of `platform.customer.manage`.
+
+## Agents and commission (PTY-28, `V202612270900`)
+- `agent` (tenant, RLS): `code` (unique per tenant), `name` (unique ignoring case and spaces), `mobile`, `email`, `pan`, `gstin` (characters 3 to 12 = `pan` when both), `commission_percent` numeric(5,2) 0 to 100, `is_active`, audit columns, `version`.
+- `customer_sales_setup` adds `agent_id` (FK `(tenant_id, agent_id)`), `agent_commission_percent`, `salesman_commission_percent` (each only with its person).
+- `commission_voucher` adds `agent_id` (only for payee type AGENT).
