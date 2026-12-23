@@ -33,6 +33,12 @@ class CrmMessenger {
 
     /** Returns false when this customer already has a message for this occasion. */
     boolean send(UUID tenantId, UUID partyId, String kind, String refKey, UUID campaignId, String template) {
+        return send(tenantId, partyId, kind, refKey, campaignId, template, List.of());
+    }
+
+    /** {@code extra} fills the template's placeholders after the customer's name. */
+    boolean send(UUID tenantId, UUID partyId, String kind, String refKey, UUID campaignId, String template,
+            List<String> extra) {
         UUID id = UUID.randomUUID();
         // The row goes in first: a second run finds it and does not send again.
         if (jdbc.update("""
@@ -56,7 +62,7 @@ class CrmMessenger {
         } else {
             try {
                 // Only the name goes out: nothing about medicines or health.
-                whatsapp.send(new WhatsAppSender.OutgoingWhatsApp(contact.phone(), template, List.of(contact.name()),
+                whatsapp.send(new WhatsAppSender.OutgoingWhatsApp(contact.phone(), template, java.util.stream.Stream.concat(java.util.stream.Stream.of(contact.name()), extra.stream()).toList(),
                         kind.toLowerCase(java.util.Locale.ROOT) + " message"));
                 status = "SENT";
                 reason = null;

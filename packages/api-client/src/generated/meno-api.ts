@@ -3971,6 +3971,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/invoice-shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a bill on WhatsApp */
+        post: operations["shareInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/invoice-shares/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bill message template */
+        get: operations["getInvoiceShareSettings"];
+        /** Change the bill message template */
+        put: operations["updateInvoiceShareSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/loyalty-entries": {
         parameters: {
             query?: never;
@@ -18693,6 +18728,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/whatsapp-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WhatsApp connection */
+        get: operations["getWhatsAppConnection"];
+        /** Connect WhatsApp */
+        put: operations["connectWhatsApp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp-connection/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test the connection */
+        post: operations["testWhatsAppConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/whatsapp-usage": {
         parameters: {
             query?: never;
@@ -26772,6 +26842,17 @@ export interface components {
         InvoiceLinkRequest: {
             /** Format: uuid */
             invoiceId: string;
+        };
+        InvoiceShareRequest: {
+            /** Format: uuid */
+            invoiceId?: string;
+        };
+        InvoiceShareResult: {
+            sent?: boolean;
+            reason?: string;
+        };
+        InvoiceShareSettings: {
+            template?: string;
         };
         IssueLicenseRequest: {
             buyerEmail: string;
@@ -36924,6 +37005,32 @@ export interface components {
             /** Format: int64 */
             usedMessages?: number;
         };
+        WhatsAppConnection: {
+            connected?: boolean;
+            enabled?: boolean;
+            phoneNumberId?: string;
+            language?: string;
+            webhookPath?: string;
+            /** Format: date-time */
+            lastOkAt?: string;
+            lastError?: string;
+            /** Format: int64 */
+            accepted?: number;
+            /** Format: int64 */
+            delivered?: number;
+            /** Format: int64 */
+            read?: number;
+            /** Format: int64 */
+            failed?: number;
+        };
+        WhatsAppConnectionRequest: {
+            phoneNumberId?: string;
+            language?: string;
+            accessToken?: string;
+            appSecret?: string;
+            verifyToken?: string;
+            enabled?: boolean;
+        };
         WhatsAppMessage: {
             branch?: string;
             category?: string;
@@ -45893,6 +46000,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GreetingBook"];
+                };
+            };
+        };
+    };
+    shareInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceShareResult"];
+                };
+            };
+        };
+    };
+    getInvoiceShareSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceShareSettings"];
+                };
+            };
+        };
+    };
+    updateInvoiceShareSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceShareSettings"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceShareSettings"];
                 };
             };
         };
@@ -81409,6 +81584,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Warehouse"];
+                };
+            };
+        };
+    };
+    getWhatsAppConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnection"];
+                };
+            };
+        };
+    };
+    connectWhatsApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnection"];
+                };
+            };
+        };
+    };
+    testWhatsAppConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnection"];
                 };
             };
         };

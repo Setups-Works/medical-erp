@@ -31,7 +31,7 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 | Memberships `/crm/memberships` | Plans, members, staff renewal alerts, member discount at the counter (CRM-08). The fee is recorded, not posted to the books. Java not compiled or tested. |
 | CRM dashboard `/crm` | Active customers, refills due, open complaints, loyalty, members (CRM-03). Java not compiled or tested. |
 | Complaints `/crm/complaints` | Register with type, owner, due date, resolution and bill number (CRM-02). Java not compiled or tested. |
-| WhatsApp `/admin/integrations/whatsapp` | Partial: campaigns with a result per message (ENG-01). No real provider connection yet, so nothing is delivered. Java not compiled or tested. |
+| WhatsApp `/admin/integrations/whatsapp` | Each business connects its own WhatsApp Business (Meta Cloud API): test, status, delivery reports, campaigns, bill sharing (NTF-03, ENG-01, ADM-01). Never tried with a live account. Java not compiled or tested. |
 | Follow-up reminders `/crm/reminders?type=follow-up` | Staff follow-ups with due date, owner and overdue mark (CRM-06). Java not compiled or tested. |
 | Prescription reminders `/crm/reminders?type=refill` | Refills due, consent, template, send now or every morning (PTY-09). Delivers nothing until a WhatsApp provider exists. Java not compiled or tested. |
 | Greetings `/crm/greetings` | Birthdays, anniversaries, festivals, consent, send today or every morning (CRM-12). Delivers nothing until a WhatsApp provider exists. Java not compiled or tested. |
