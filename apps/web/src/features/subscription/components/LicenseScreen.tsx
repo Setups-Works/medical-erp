@@ -11,6 +11,8 @@ import { indiaToday } from "@/features/platform/utils";
 import { useLicense, usePlanCatalogue } from "../queries";
 import { editionLabel, meterInfo, meterPercent } from "../utils";
 import { LicenseActivation } from "./LicenseActivation";
+import { useLicenseStatus } from "./LicenseBanner";
+import { RenewForm } from "./RenewForm";
 
 /** Whole days from today (India) until the date; negative once it has passed. */
 const daysLeft = (until: string) => {
@@ -26,6 +28,7 @@ export function LicenseScreen() {
   const catalogue = usePlanCatalogue(permissions.has("subscription.plan.view"));
   const history = useQuery({ queryKey: keys.licenseHistory, queryFn: () => api.get("/api/v1/license/history"), enabled: mayView });
   if (!permissions.isPending && !mayView) return <Callout tone="critical">You don&rsquo;t have permission to see the license.</Callout>;
+  const status = useLicenseStatus();
   const data = license.data;
   const left = data?.validUntil ? daysLeft(data.validUntil) : null;
   return (
@@ -51,6 +54,7 @@ export function LicenseScreen() {
         </Card>
       )}
       {data && !data.activated && <LicenseActivation onContinue={() => license.refetch()} />}
+      {data?.activated && status.data?.renewalAllowed && permissions.has("subscription.license.activate") && <RenewForm />}
       {(catalogue.data?.meters ?? []).length > 0 && (
         <Card className="flex flex-col gap-3 p-4" data-testid="license-usage">
           <h2 className="text-[14px] font-medium text-ink">Limits and usage</h2>

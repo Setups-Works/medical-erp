@@ -7668,6 +7668,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/license/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed license certificate */
+        get: operations["getLicenseCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/license/history": {
         parameters: {
             query?: never;
@@ -7677,6 +7694,23 @@ export interface paths {
         };
         /** The licenses bound to the business */
         get: operations["getLicenseHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/license/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the license stands */
+        get: operations["getLicenseStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -26356,6 +26390,11 @@ export interface components {
             sourceIp?: string;
             tenantName?: string;
         };
+        LicenseCertificate: {
+            certificate?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
         LicenseEvent: {
             /** Format: date-time */
             at?: string;
@@ -26466,6 +26505,13 @@ export interface components {
             validUntil?: string;
             /** Format: int64 */
             version?: number;
+        };
+        LicenseStatus: {
+            state?: string;
+            /** Format: int64 */
+            daysLeft?: number;
+            restricted?: boolean;
+            renewalAllowed?: boolean;
         };
         LicenseTransferRequest: {
             reason: string;
@@ -54045,6 +54091,26 @@ export interface operations {
             };
         };
     };
+    getLicenseCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseCertificate"];
+                };
+            };
+        };
+    };
     getLicenseHistory: {
         parameters: {
             query?: never;
@@ -54061,6 +54127,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LicenseHistory"];
+                };
+            };
+        };
+    };
+    getLicenseStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseStatus"];
                 };
             };
         };
