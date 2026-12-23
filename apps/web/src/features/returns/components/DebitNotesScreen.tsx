@@ -16,7 +16,7 @@ const ALL = "ALL";
 /**
  * Debit notes (/purchase/debit-notes, RET-03): what has been debited to suppliers, newest first, filtered by status,
  * text (note number or supplier name, 2+ letters) and note date, with server paging; a row opens a read-only drawer.
- * Needs returns.debitnote.view; the API checks every call. "/" focuses search. Not built: raising a debit note.
+ * Needs returns.debitnote.view; the API checks every call. "/" focuses search. A note is raised by posting a purchase return.
  */
 export function DebitNotesScreen() {
   const permissions = usePermissions();
@@ -85,7 +85,7 @@ export function DebitNotesScreen() {
           <DebitNotesList rows={notes.data?.items ?? []} loading={notes.isPending} filtered={filtered} onOpen={(r) => setOpenId(r.id ?? null)} />
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="dn-not-built">
-          Not built yet: raising a debit note when a purchase return is posted, with its GST and the supplier&rsquo;s ledger entry. Until then this list stays empty.
+          A debit note is raised when a purchase return is posted.
         </p>
       </ListPage>
 

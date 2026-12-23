@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.returns.domain.SalesReturnRules;
 import com.setupsworks.meno.modules.returns.domain.SalesReturnStatus;
+import com.setupsworks.meno.modules.returns.repository.RateNoteStore;
 import com.setupsworks.meno.modules.returns.repository.SalesReturnStore;
 import com.setupsworks.meno.modules.returns.repository.SalesReturnStore.Header;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -51,7 +52,7 @@ public class SalesReturnService {
      */
     public enum ActionKey {
         NEW_RETURN("You don't have permission to make a sales return."),
-        EXCHANGE("An exchange needs counter billing and sales returns to be posted, which are not built yet.");
+        EXCHANGE("An exchange is not built yet.");
 
         private final String reason;
 
@@ -64,7 +65,11 @@ public class SalesReturnService {
     private final PermissionChecker permissions;
     private final SalesReturnProperties properties;
 
-    SalesReturnService(SalesReturnStore store, PermissionChecker permissions, SalesReturnProperties properties) {
+    private final RateNoteStore settlements;
+
+    SalesReturnService(SalesReturnStore store, PermissionChecker permissions, SalesReturnProperties properties,
+            RateNoteStore settlements) {
+        this.settlements = settlements;
         this.store = store;
         this.permissions = permissions;
         this.properties = properties;
@@ -114,13 +119,17 @@ public class SalesReturnService {
     public record ReasonOption(String code, String label) {
     }
 
+    @Schema(name = "SalesReturnSettleOption")
+    public record SettleOption(String code, String label) {
+    }
+
     /**
-     * What the screens need, never hard-coded in them: the reasons, statuses and restock marks, and the limits of a
-     * new return.
+     * What the screens need, never hard-coded in them: the reasons, statuses, restock marks and settle modes, and the
+     * limits of a new return.
      */
     @Schema(name = "SalesReturnOptions")
     public record ReturnOptions(List<ReasonOption> reasons, List<String> statuses, List<String> restockStates,
-            int maxLines, int invoiceSearchLimit, int notesMaxLength, int cancelReasonMaxLength) {
+            int maxLines, int invoiceSearchLimit, int notesMaxLength, int cancelReasonMaxLength, List<SettleOption> settleModes) {
     }
 
     /** The list filters as the API receives them (all optional). */
@@ -201,7 +210,8 @@ public class SalesReturnService {
                 Arrays.stream(SalesReturnStatus.values()).map(Enum::name).toList(),
                 Arrays.stream(SalesReturnRules.RestockState.values()).map(Enum::name).toList(),
                 properties.maxLines(), properties.invoiceSearchLimit(), SalesReturnRules.NOTES_MAX,
-                SalesReturnRules.CANCEL_REASON_MAX);
+                SalesReturnRules.CANCEL_REASON_MAX,
+                settlements.settleOptions().stream().map(c -> new SettleOption(c.code(), c.label())).toList());
     }
 
     // ------------------------------------------------------------------ mapping

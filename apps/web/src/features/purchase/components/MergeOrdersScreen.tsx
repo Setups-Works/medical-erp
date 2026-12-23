@@ -160,7 +160,7 @@ export function MergeOrdersScreen() {
         <div className="flex flex-col gap-3">
           <Pagination page={page} size={size} totalItems={lines.data?.totalItems ?? 0} totalPages={lines.data?.totalPages ?? 0} onPageChange={setPage} busy={lines.isFetching} noun="lines" />
           <p className="text-[12.5px] text-ink-3">
-            Pending = ordered less what goods received notes recorded (damaged and free goods don&rsquo;t count). Stock is not updated and a purchase invoice can&rsquo;t be made from orders yet.
+            Pending = ordered less what goods received notes recorded (damaged and free goods don&rsquo;t count). Stock is added when the purchase invoice made from the note is posted.
           </p>
         </div>
       }

@@ -134,7 +134,7 @@ export function BatchSalesScreen() {
       getKey={(r) => `${r.itemId}-${(r.batchNo ?? "").toLowerCase()}`}
       columns={columns}
       loading={!rangeBad && query.isPending}
-      emptyTitle={filtered ? "No batches match." : "No batch has been sold yet. Billing is not built yet."}
+      emptyTitle={filtered ? "No batches match." : "No batch has been sold yet."}
       data-testid="batch-sales"
     />
   );

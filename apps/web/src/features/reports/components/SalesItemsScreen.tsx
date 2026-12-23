@@ -93,7 +93,7 @@ export function SalesItemsScreen() {
       getKey={(r) => r.itemId ?? r.itemName ?? ""}
       columns={COLUMNS}
       loading={!rangeBad && query.isPending}
-      emptyTitle={filtered ? "No sales match." : "Nothing has been sold yet. Billing is not built yet."}
+      emptyTitle={filtered ? "No sales match." : "Nothing has been sold yet."}
       data-testid="sales-items"
     />
   );

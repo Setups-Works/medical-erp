@@ -18,13 +18,12 @@ const TAX_LINES = [
 /**
  * Read-only look at one credit note in the side drawer: the customer and branch, the date, the sales return and invoice it
  * belongs to (plain text: there are no details pages to link to yet), how the customer is settled, and the totals. Fetched
- * only while open. Settling it (refund, adjust against outstanding, keep for future bills) is not built, so the drawer says so.
+ * only while open. The settlement is chosen when the sales return is posted.
  */
 export function SalesCreditNoteDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const note = useSalesCreditNote(id);
   const n = note.data;
   const status = returnStatus(n?.status);
-  const notBuilt = ["REFUND", "ADJUST_OUTSTANDING", "CARRY_FORWARD"].map((k) => creditNoteActionLabel(k));
   return (
     <Sheet open={id !== null} onOpenChange={(open) => !open && onClose()} title={n?.creditNoteNo ? `Credit note ${n.creditNoteNo}` : "Credit note"} description={n ? customerLabel(n.customerName) : undefined}>
       {note.isError ? (
@@ -70,7 +69,7 @@ export function SalesCreditNoteDrawer({ id, onClose }: { id: string | null; onCl
             </dd>
           </dl>
           <p className="text-[12.5px] text-ink-3" data-testid="scn-drawer-not-built">
-            Not built yet: {notBuilt.join(", ").toLowerCase()}, printing and GST. This credit note is read only.
+            The settlement was chosen when the return was posted. Printing is not built yet. This credit note is read only.
           </p>
         </div>
       )}

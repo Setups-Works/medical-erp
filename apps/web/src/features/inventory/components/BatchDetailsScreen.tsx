@@ -146,7 +146,7 @@ export function BatchDetailsScreen() {
       {permissions.has(BATCH_BLOCK_PERMISSION) && <StatusForm key={`${data.id}-${data.status}`} batch={data} />}
       <Ledger id={id} />
       <p className="text-[12.5px] text-ink-3" data-testid="batch-not-built">
-        Not built yet: who bought this batch, changing its MRP and returning it to the supplier. Counter billing is not built, so nothing stops a blocked batch being sold outside MENO.
+        Not built yet: who bought this batch, changing its MRP and returning it to the supplier. A blocked or expired batch can&rsquo;t be billed in MENO.
       </p>
     </>,
     "batch-details",

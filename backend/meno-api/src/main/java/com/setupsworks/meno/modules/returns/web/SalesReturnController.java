@@ -11,6 +11,7 @@ import com.setupsworks.meno.modules.returns.service.SalesReturnDraftService;
 import com.setupsworks.meno.modules.returns.service.SalesReturnInvoiceService;
 import com.setupsworks.meno.modules.returns.service.SalesReturnInvoiceService.ReturnableInvoiceDetail;
 import com.setupsworks.meno.modules.returns.service.SalesReturnInvoiceService.ReturnableInvoices;
+import com.setupsworks.meno.modules.returns.service.ReturnPostingService;
 import com.setupsworks.meno.modules.returns.service.SalesReturnService;
 import com.setupsworks.meno.modules.returns.service.SalesReturnService.Filters;
 import com.setupsworks.meno.modules.returns.service.SalesReturnService.ReturnDetail;
@@ -61,8 +62,12 @@ class SalesReturnController {
     private final SalesReturnDraftService drafts;
     private final SalesReturnInvoiceService invoices;
 
+    private final ReturnPostingService posting;
+
     SalesReturnController(SalesReturnService service, SalesReturnDraftService drafts,
-            SalesReturnInvoiceService invoices) {
+            SalesReturnInvoiceService invoices,
+            ReturnPostingService posting) {
+        this.posting = posting;
         this.service = service;
         this.drafts = drafts;
         this.invoices = invoices;
@@ -115,6 +120,31 @@ class SalesReturnController {
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
         ReturnDetail r = drafts.cancel(id, body.reason(), ifMatch);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
+    }
+
+    @Operation(summary = "Post a draft sales return",
+            description = "Needs returns.sales.manage and If-Match. Every line must be inspected. In one transaction the "
+                    + "saleable lines go back to their batches, a credit note is raised with the chosen settlement and "
+                    + "its voucher is posted. Send an Idempotency-Key (UUID) to repeat safely.")
+    @ApiResponse(responseCode = "200", description = "Posted")
+    @ApiResponse(responseCode = "400", description = "RETURNS_SETTLE_MODE_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return)")
+    @ApiResponse(responseCode = "409", description = "RETURNS_NOT_POSTABLE, RETURNS_APPROVAL_PENDING, "
+            + "RETURNS_SALES_INVOICE_NOT_POSTED, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_*")
+    @ApiResponse(responseCode = "422", description = "RETURNS_INSPECTION_PENDING, RETURNS_BATCH_UNKNOWN, "
+            + "RETURNS_SETTLE_NEEDS_CUSTOMER, RETURNS_CREDIT_NOTE_TOO_LATE, RETURNS_NO_FINANCIAL_YEAR")
+    @PostMapping(path = "/{id}/post", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<ReturnDetail> post(@PathVariable UUID id, @Valid @RequestBody SalesReturnPostRequest body,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
+        ReturnDetail r = posting.postSales(id, body.settleMode(), ifMatch, idempotencyKey);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
+    }
+
+    @Schema(name = "SalesReturnPostRequest")
+    record SalesReturnPostRequest(@NotNull @Size(min = 1, max = 30)
+            @Schema(description = "REFUND, ADJUST_OUTSTANDING or CARRY_FORWARD") String settleMode) {
     }
 
     @Operation(summary = "Posted invoices a return can be made against",

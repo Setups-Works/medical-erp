@@ -94,18 +94,6 @@ test.describe("sales return details", () => {
     await expect(page.getByTestId("sr-cancelled")).toHaveCount(0);
   });
 
-  test("Post return, Issue credit note, Print and Cancel return are disabled under Not built yet", async ({ page }) => {
-    await signUpThroughForm(page);
-    await setFlag(page, "many");
-    await page.goto(urlOf(5));
-    const area = page.getByTestId("sr-not-built");
-    await expect(area).toContainText("Not built yet");
-    for (const name of ["Post return", "Issue credit note", "Print", "Cancel return"]) {
-      await expect(area.getByRole("button", { name })).toBeDisabled();
-    }
-    await expect(area.getByRole("link", { name: "Back to sales returns" })).toBeVisible();
-  });
-
   test("a return that isn't there says so and links back", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
