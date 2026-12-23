@@ -7882,7 +7882,11 @@ const emailSettingHandlers = [
 // ---- the business's bank accounts and IFSC lookup (ADM-02). Kept per business in memory; only the last four digits are stored.
 type MockBankAccount = { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; active: boolean; version: number; fingerprint: string };
 const mockBankAccounts: Record<string, MockBankAccount[]> = {};
-const MOCK_IFSC: Record<string, { bank: string; branch: string }> = { HDFC0001234: { bank: "HDFC Bank", branch: "Anna Nagar" } };
+const MOCK_IFSC: Record<string, { bank: string; branch: string; address?: string; city?: string; district?: string; state?: string }> = {
+  HDFC0001234: { bank: "HDFC Bank", branch: "Anna Nagar" },
+  // Not in MENO's own list: the shape the online directory gives (ADR-0027).
+  KKBK0000469: { bank: "Kotak Mahindra Bank", branch: "ANNA NAGAR", address: "BLOCK Q-100, 3RD AVENUE, ANNA NAGAR, CHENNAI 600040, TAMILNADU", city: "CHENNAI", district: "CHENNAI", state: "TAMIL NADU" },
+};
 const publicAccount = (a: MockBankAccount) => ({ id: a.id, holderName: a.holderName, ifsc: a.ifsc, bankName: a.bankName, branchName: a.branchName, accountLast4: a.accountLast4, active: a.active, version: a.version });
 const bankHandlers = [
   http.get(

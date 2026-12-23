@@ -63,7 +63,12 @@ export function DatasetCard({ dataset: d, canLoad }: { dataset: ReferenceDataset
       {!later && d.onlineLookup && (
         <div data-testid={`online-${code}`}>
           <Callout tone="info">
-            {d.loadedAt ? "PIN codes missing from this list" : "Until a file is loaded, PIN codes"} are looked up online in India Post’s directory (api.postalpincode.in), so address forms still fill the state and district. The desktop app works offline only with a loaded list.
+            {code === "IFSC" ? (
+              <>{d.loadedAt ? "IFSC codes missing from this list" : "Until a file is loaded, IFSC codes"} are looked up online in Razorpay’s IFSC directory (ifsc.razorpay.com), so bank forms still fill the bank and branch.</>
+            ) : (
+              <>{d.loadedAt ? "PIN codes missing from this list" : "Until a file is loaded, PIN codes"} are looked up online in India Post’s directory (api.postalpincode.in), so address forms still fill the state and district.</>
+            )}{" "}
+            The desktop app works offline only with a loaded list.
           </Callout>
         </div>
       )}
