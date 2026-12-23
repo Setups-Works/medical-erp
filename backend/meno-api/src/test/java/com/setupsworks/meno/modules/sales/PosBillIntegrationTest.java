@@ -333,6 +333,19 @@ class PosBillIntegrationTest {
         get(other.bearer(), ITEMS + "/" + shop.item() + "/substitutes").andExpect(status().isNotFound());
     }
 
+    @Test
+    void aWalkInsDetailsAreKeptOnTheBillOnlyWithConsent() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "poswalk", "pos-terms");
+        Shop shop = shop(owner);
+        String body = "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"") + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"112\"}],"
+                + "\"walkIn\":{\"mobile\":\"9876500022\",\"age\":40,\"gender\":\"FEMALE\",\"consent\":";
+        refused(owner, body + "false}}", "SALES_POS_WALKIN_CONSENT_REQUIRED");
+        send(owner.bearer(), BILLS, body + "true}}", UUID.randomUUID()).andExpect(status().isCreated());
+        assertThat(one(owner, "select walkin_mobile from sales_invoice", String.class)).isEqualTo("9876500022");
+        get(owner.bearer(), "/api/v1/sales/invoices?q=9876500022").andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1));
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private void refused(SignedUp who, String body, String code) throws Exception {

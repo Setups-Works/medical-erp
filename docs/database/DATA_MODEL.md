@@ -1,5 +1,7 @@
 # Data model
 
+> `sales_invoice` also has `walkin_mobile`, `walkin_age`, `walkin_gender`, `walkin_address`, `walkin_consent_at` (POS-30, V202612271100): only on bills without a customer; a mobile needs consent.
+
 > Database: **PostgreSQL 17 only** (ADR-0013). Validation and no-hard-coding rules: [VALIDATION_AND_BUSINESS_RULES.md](../architecture/VALIDATION_AND_BUSINESS_RULES.md).
 
 > v1 draft (P0). Kamesh owns this file; update it in the same PR as every migration. Tables are grouped by module; a module only writes its own tables.

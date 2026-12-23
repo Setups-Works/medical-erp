@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.sales.web;
 
+import com.setupsworks.meno.modules.sales.service.PosBillService.WalkIn;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import com.setupsworks.meno.modules.sales.service.PosBillService.PosLastRates;
 import com.setupsworks.meno.modules.sales.service.PosBillService.PosLastBill;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -60,9 +63,13 @@ class PosController {
             @Size(max = 40) String reference) {
     }
 
+    record PosWalkInRequest(@Size(max = 10) String mobile, @Min(0) @Max(130) Integer age, @Size(max = 10) String gender,
+            @Size(max = 300) String address, boolean consent) {
+    }
+
     record PosBillRequest(UUID branchId, UUID partyId, @Size(max = 200) String customerName, UUID prescriptionId,
             @Size(max = 6) String billDiscountPct, @NotEmpty @Size(max = 100) List<@Valid PosLineRequest> lines,
-            @Size(max = 10) List<@Valid PosPaymentRequest> payments) {
+            @Size(max = 10) List<@Valid PosPaymentRequest> payments, @Valid PosWalkInRequest walkIn) {
 
         NewBill toBill() {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct,
@@ -70,7 +77,8 @@ class PosController {
                             l.discountPct(), l.fefoReason())).toList(),
                     payments == null ? List.of()
                             : payments.stream().map(p -> new NewPayment(p.tender(), p.amount(), p.reference()))
-                                    .toList());
+                                    .toList(),
+                    walkIn == null ? null : new WalkIn(walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(), walkIn.consent()));
         }
     }
 

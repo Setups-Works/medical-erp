@@ -29713,6 +29713,7 @@ export interface components {
             payments?: components["schemas"]["PosPaymentRequest"][];
             /** Format: uuid */
             prescriptionId?: string;
+            walkIn?: components["schemas"]["PosWalkInRequest"];
         };
         PosBundle: {
             barcodeMatch?: boolean;
@@ -29818,6 +29819,7 @@ export interface components {
         PosOptions: {
             branches?: components["schemas"]["PosOption"][];
             fefoOverride?: boolean;
+            genders?: components["schemas"]["PosOption"][];
             looseSale?: boolean;
             maxDiscountPct?: string;
             tenders?: components["schemas"]["PosOption"][];
@@ -29843,6 +29845,14 @@ export interface components {
             sgst?: string;
             subTotal?: string;
             taxable?: string;
+        };
+        PosWalkInRequest: {
+            address?: string;
+            /** Format: int32 */
+            age?: number;
+            consent?: boolean;
+            gender?: string;
+            mobile?: string;
         };
         PostingRuleEvent: {
             event?: string;

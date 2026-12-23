@@ -1,5 +1,7 @@
 "use client";
 
+import { NO_WALK_IN, type WalkInDetails } from "../walkIn";
+import { WalkInFields } from "./WalkInFields";
 import { useState } from "react";
 import { Button, Callout, Input, Popover, PopoverContent, PopoverTrigger } from "@meno/ui";
 import { INDIAN_MOBILE_PATTERN } from "@meno/validation";
@@ -25,13 +27,16 @@ type Props = {
   canAdd: boolean;
   onNew: (typed: string) => void;
   onDone: () => void;
+  walkIn: WalkInDetails;
+  genders: { code?: string; label?: string }[];
+  onWalkInChange: (next: WalkInDetails) => void;
 };
 
 /**
  * The customer of the bill (F3; optional). Choosing one runs the sale check (PTY-15): a GSTIN the GST portal last showed as
  * cancelled or suspended gives a warning. It only warns; the sale is never blocked.
  */
-export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSearch, canAdd, onNew, onDone }: Props) {
+export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSearch, canAdd, onNew, onDone, walkIn, genders, onWalkInChange }: Props) {
   const check = useSaleCheck(customer.id);
   const [naming, setNaming] = useState(false);
   const choose = (next: BillCustomer) => {
@@ -80,10 +85,26 @@ export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSea
           data-testid="pos-walk-in-name"
         />
       )}
+      {!customer.id && (
+        <details className="text-[12px]" open={walkIn !== NO_WALK_IN || undefined}>
+          <summary className="cursor-pointer py-1 text-ink-2" data-testid="pos-walk-in-more">Walk-in details</summary>
+          <WalkInFields value={walkIn} genders={genders} onChange={onWalkInChange} onSaveAsCustomer={canAdd ? () => onNew(walkIn.mobile) : undefined} />
+          <SavedMatch mobile={walkIn.mobile} enabled={canSearch} onPick={choose} />
+        </details>
+      )}
       {check.isError && <Callout tone="warning">{problemMessage(check.error, "Couldn't check this customer's GST status.")}</Callout>}
       {check.data?.warning && <Callout tone="warning"><span data-testid="pos-customer-warning">{check.data.warning}</span></Callout>}
     </PosPanel>
   );
+}
+
+/** A typed mobile that belongs to a saved customer offers to put the bill on their record. */
+function SavedMatch({ mobile, enabled, onPick }: { mobile: string; enabled: boolean; onPick: (customer: BillCustomer) => void }) {
+  const q = enabled && INDIAN_MOBILE_PATTERN.test(mobile) ? mobile : "";
+  const hits = useCustomers({ q, active: true }, 0);
+  const hit = q ? hits.data?.items?.[0] : undefined;
+  if (!hit) return null;
+  return <Button variant="outline" size="sm" className="mt-1.5" onClick={() => onPick({ id: hit.id ?? "", name: hit.name ?? "", phone: hit.phone })} data-testid="pos-walk-in-match">Link to {hit.name}</Button>;
 }
 
 function CustomerSearch({ onPick, onNew }: { onPick: (customer: BillCustomer) => void; onNew?: (typed: string) => void }) {
