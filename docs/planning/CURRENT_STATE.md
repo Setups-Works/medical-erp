@@ -262,6 +262,8 @@ IJX-02 built. Not run locally: backend tests, web tests, Playwright (owner instr
 
 **Gift vouchers and flash sales (`/crm/vouchers`, CRM-09, Hub BE #1718 / FE #1719, V202612302000, 23-12-2026):** sell a voucher for money, print it, spend it on one or more counter bills of the same company, refund it while unused, give it a later last day, and close it once expired. The money is booked as owed until then and is part of the counter closing. Flash sales give each medicine its own price from one moment to another. Vouchers need a connection at the counter. Not tried on staging.
 
+**Customer and product intelligence (`/reports/intelligence`, ANX-04 + ANX-10, Hub BE #1728 / FE #1729, V202612302100, 23-12-2026):** customers close to their credit limit, lapsed, late against their own habit or buying less; when each customer is expected to need a medicine again; dead, slow and falling medicines with the money in them. Each opens its bills. Plain sums over posted bills, not a trained model. Its integration, unit and Playwright tests were written but not run before the merge (owner decision).
+
 Customer feedback (ENG-02, `/crm/feedback`, Hub BE #1720 / FE #1721): a private link on the WhatsApp bill (off by default), one answer per bill, staff list with average and follow-up.
 
 Dose reminders (NTF-06, `/crm/reminders?type=dose`, Hub BE #1722 / FE #1725): opt-in only reminders with recorded consent, sealed medicine names, off until switched on.

@@ -1138,3 +1138,11 @@ export type CustomerTicket = S["Ticket"];
 export type CustomerTicketDetail = S["TicketDetail"];
 export type CustomerTicketOptions = S["TicketOptions"];
 export type CustomerTicketPage = S["TicketPage"];
+
+// Customer and product intelligence (ANX-04, ANX-10)
+export type IntelligenceBill = S["IntelligenceBill"];
+export type IntelligenceBranch = S["IntelligenceBranch"];
+export type IntelligenceCustomer = S["IntelligenceCustomer"];
+export type IntelligenceMedicine = S["IntelligenceMedicine"];
+export type IntelligenceRefill = S["IntelligenceRefill"];
+export type IntelligenceRulesUsed = S["IntelligenceRulesUsed"];

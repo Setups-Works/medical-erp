@@ -204,6 +204,8 @@ export type ReportExportPath =
   | "/api/v1/reports/manufacturers/export"
   | "/api/v1/reports/staff-performance/export"
   | "/api/v1/reports/salesmen/export"
+  | "/api/v1/reports/intelligence/customers/export"
+  | "/api/v1/reports/intelligence/medicines/export"
   | "/api/v1/reports/sales-performance/export"
   | "/api/v1/finance/ledgers/suppliers/export"
   | "/api/v1/reports/discounts/export/items"

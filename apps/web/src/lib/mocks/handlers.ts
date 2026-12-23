@@ -6108,6 +6108,47 @@ const salesPerformanceHandlers = [
   })),
 ];
 
+// ---- customer and product intelligence (ANX-04, ANX-10): fixed rows; flag and search are the API's.
+const INTEL_RULES = { compareDays: 90, lapsedDays: 90, churnGapPct: 200, declinePct: 20, refillGracePct: 20, nearLimitPct: "80" };
+const INTEL_CUSTOMERS = [
+  { id: "ic1", code: "C-101", name: "Corner Medicals", flags: ["NEAR_LIMIT", "DECLINING"], visits: 14, lastBill: "2026-12-18", daysSince: 5, usualGapDays: 14, recent: "18000.00", previous: "31000.00", changePct: "-42", outstanding: "46000.00", creditLimit: "50000.00" },
+  { id: "ic2", code: "C-102", name: "Meena Test", flags: ["AT_RISK"], visits: 9, lastBill: "2026-10-14", daysSince: 70, usualGapDays: 30, recent: "640.00", previous: "1900.00", changePct: "-66" },
+  { id: "ic3", code: "C-103", name: "Suresh Test", flags: ["LAPSED"], visits: 4, lastBill: "2026-08-20", daysSince: 125, usualGapDays: 28, recent: "0.00", previous: "820.00", changePct: "-100" },
+];
+const INTEL_REFILLS = [
+  { customerId: "ic2", customerName: "Meena Test", phone: "9000000102", itemId: "ii1", itemName: "Metformin 500", purchases: 8, lastPurchase: "2026-11-15", usualGapDays: 30, expected: "2026-12-15", state: "LATE" },
+  { customerId: "ic4", customerName: "Lakshmi Test", phone: "9000000104", itemId: "ii2", itemName: "Amlodipine 5", purchases: 6, lastPurchase: "2026-11-27", usualGapDays: 30, expected: "2026-12-27", state: "DUE" },
+  { customerId: "ic3", customerName: "Suresh Test", phone: "9000000103", itemId: "ii1", itemName: "Metformin 500", purchases: 4, lastPurchase: "2026-08-20", usualGapDays: 28, expected: "2026-09-17", state: "STOPPED" },
+];
+const INTEL_MEDICINES = [
+  { branchId: "ib1", branchName: "Main shop", itemId: "ii3", itemCode: "CS100", itemName: "Cough Syrup 100 ml", flag: "DEAD", onHand: "24", value: "1200.00", lastSale: "2026-04-02" },
+  { branchId: "ib1", branchName: "Main shop", itemId: "ii4", itemCode: "VC500", itemName: "Vitamin C 500", flag: "DECLINING", onHand: "90", value: "450.00", lastSale: "2026-12-20", recent: "40", previous: "160", changePct: "-75" },
+  { branchId: "ib1", branchName: "Main shop", itemId: "ii5", itemCode: "BD01", itemName: "Bandage 6 cm", flag: "SLOW", onHand: "300", value: "300.00", lastSale: "2026-12-01" },
+];
+const INTEL_BILLS = [{ invoiceId: "iv101", docNo: "INV/26-27/000101", date: "2026-12-18", branchName: "Main shop", qty: "10", amount: "1450.00" }];
+const intelPage = <T,>(url: string, rows: T[], names: (r: T) => string[], flagsOf: (r: T) => string[], all: string[], key: string) => {
+  const u = new URL(url);
+  const q = (u.searchParams.get("q") ?? "").toLowerCase();
+  const flag = u.searchParams.get(key);
+  const found = rows.filter((r) => !q || names(r).some((n) => n.toLowerCase().includes(q)));
+  const items = found.filter((r) => !flag || flagsOf(r).includes(flag));
+  return { items, counts: Object.fromEntries(all.map((f) => [f, found.filter((r) => flagsOf(r).includes(f)).length])), rules: INTEL_RULES, branches: [{ id: "ib1", name: "Main shop" }], page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 };
+};
+const intelligenceHandlers = [
+  http.get(`${API}/reports/intelligence/customers`, withAuth(({ user, request }) =>
+    permissionsOf(user).includes("reporting.intelligence.view") ? HttpResponse.json({ ...intelPage(request.url, INTEL_CUSTOMERS, (r) => [r.name, r.code], (r) => r.flags, ["OVER_LIMIT", "NEAR_LIMIT", "LAPSED", "AT_RISK", "DECLINING"], "flag"), creditVisible: true }) : denied())),
+  http.get(`${API}/reports/intelligence/customers/export`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.intelligence.export") ? csvFile("customer-flags-20261223.csv", ["Customer"], [INTEL_CUSTOMERS[0]?.name ?? ""]) : denied()))),
+  http.get(`${API}/reports/intelligence/customers/:id`, withAuth(({ user, params }) =>
+    ["reporting.intelligence.view", "party.customer.view", "sales.invoice.view"].every((p) => permissionsOf(user).includes(p)) ? HttpResponse.json({ id: params.id, bills: INTEL_BILLS.map((b) => ({ ...b, qty: undefined })), medicines: [{ itemId: "ii1", itemName: "Metformin 500", recent: "200.00", previous: "900.00", lastBought: "2026-12-18" }], compareDays: 90 }) : denied())),
+  http.get(`${API}/reports/intelligence/refills`, withAuth(({ user, request }) =>
+    ["reporting.intelligence.view", "party.customer.view", "sales.invoice.view"].every((p) => permissionsOf(user).includes(p)) ? HttpResponse.json({ ...intelPage(request.url, INTEL_REFILLS, (r) => [r.customerName, r.itemName], (r) => [r.state], ["LATE", "DUE", "UPCOMING", "STOPPED"], "state"), soonDays: 7 }) : denied())),
+  http.get(`${API}/reports/intelligence/medicines`, withAuth(({ user, request }) =>
+    permissionsOf(user).includes("reporting.intelligence.view") ? HttpResponse.json({ ...intelPage(request.url, INTEL_MEDICINES, (r) => [r.itemName, r.itemCode], (r) => [r.flag], ["DEAD", "DECLINING", "SLOW"], "flag"), values: { DEAD: "1200.00", DECLINING: "450.00", SLOW: "300.00" }, cutShort: false }) : denied())),
+  http.get(`${API}/reports/intelligence/medicines/export`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.intelligence.export") ? csvFile("medicine-flags-20261223.csv", ["Medicine"], [INTEL_MEDICINES[0]?.itemName ?? ""]) : denied()))),
+  http.get(`${API}/reports/intelligence/medicines/:id`, withAuth(({ user, params }) =>
+    ["reporting.intelligence.view", "sales.invoice.view"].every((p) => permissionsOf(user).includes(p)) ? HttpResponse.json({ id: params.id, name: INTEL_MEDICINES.find((m) => m.itemId === params.id)?.itemName ?? "Medicine", months: [{ month: "2026-10", qty: "60" }, { month: "2026-11", qty: "25" }, { month: "2026-12", qty: "15" }], bills: INTEL_BILLS }) : denied())),
+];
+
 // ---- manufacturer-wise reports (RPT-20): fixed rows; search is the API's.
 const MANUFACTURER_ROWS = [
   { manufacturerId: "m1", name: "Acme Pharma", bills: 1, soldQty: "7.00", soldAmount: "20.00", returnedQty: "1.00", returnedAmount: "10.00", returnRatePct: "50.00", netAmount: "10.00", stockQty: "13.00", stockValue: "65.00", expiredValue: "15.00", nearExpiryValue: "0.00", batches: 2 },
@@ -17459,6 +17500,7 @@ export const builtHandlers = [
   ...incomeTaxHandlers,
   ...customerSalesHandlers,
   ...salesPerformanceHandlers,
+  ...intelligenceHandlers,
   ...manufacturerReportHandlers,
   ...staffPerformanceHandlers,
   ...salesmanReportHandlers,

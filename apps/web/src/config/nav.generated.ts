@@ -138,6 +138,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Reports","label":"Cash Flow","route":"/reports/cash-flow","edition":"B","features":["ACX-12"],"permission":"reporting.cashflow.view","live":true},
   {"group":"Reports","label":"Commission & TDS","route":"/reports/commissions","edition":"B","features":["RPT-21"],"permission":"reporting.commission.view","live":true},
   {"group":"Reports","label":"Customer Retention","route":"/reports/retention","edition":"B","features":["ANX-09"],"permission":"reporting.retention.view","live":true},
+  {"group":"Reports","label":"Customer & Product Intelligence","route":"/reports/intelligence","edition":"B","features":["ANX-04","ANX-10"],"permission":"reporting.intelligence.view","live":true},
   {"group":"Reports","label":"Fraud Alerts","route":"/reports/fraud-alerts","edition":"B","features":["SEC-05"],"permission":"reporting.fraud.view","live":true},
   {"group":"Reports","label":"Salesman Report","route":"/reports/salesmen","edition":"W","features":["WHS-09"],"permission":"reporting.salesman.view","live":true},
   {"group":"Reports","label":"Outstanding Report","route":"/reports/outstanding","edition":"B","features":["RPT-07","RPT-17"],"permission":"party.outstanding.view","live":true},

@@ -147,6 +147,7 @@ Rules:
 | Reports | Cash Flow | /reports/cash-flow | B | ACX-12 |  |  | `reporting.cashflow.view` |
 | Reports | Commission & TDS | /reports/commissions | B | RPT-21 |  |  | `reporting.commission.view` |
 | Reports | Customer Retention | /reports/retention | B | ANX-09 |  |  | `reporting.retention.view` |
+| Reports | Customer & Product Intelligence | /reports/intelligence | B | ANX-04, ANX-10 |  |  | `reporting.intelligence.view` |
 | Reports | Fraud Alerts | /reports/fraud-alerts | B | SEC-05 |  |  | `reporting.fraud.view` |
 | Reports | Salesman Report | /reports/salesmen | W | WHS-09 |  |  | `reporting.salesman.view` |
 | Reports | Outstanding Report | /reports/outstanding | B | RPT-07, RPT-17 |  |  | `party.outstanding.view` |
