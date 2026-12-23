@@ -188,6 +188,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Data & Residency","route":"/admin/data","edition":"B","features":["PLT-37"],"permission":"data.exit.view","live":true},
   {"group":"Administration","label":"Assistant settings","route":"/admin/assistant","edition":"B","features":["AIA-08","AIA-10","AIA-11"],"permission":"assistant.settings.manage","live":true},
   {"group":"Administration","label":"Assistant documents","route":"/admin/assistant/documents","edition":"B","features":["AIA-12"],"permission":"assistant.documents.manage","live":true},
+  {"group":"Administration","label":"Single sign-on","route":"/admin/sso","edition":"B","features":["PLT-33","PLT-34"],"permission":"security.sso.manage","live":true},
   {"group":"Administration","label":"Security Policies","route":"/admin/security","edition":"B","features":["PLT-35","PLT-36"],"permission":"security.policy.view","live":true},
   {"group":"Administration","label":"Security Centre","route":"/admin/security-center","edition":"B","features":["SEC-12","SEC-13"],"permission":"security.centre.view","live":true},
   {"group":"Administration","label":"Owner Digest","route":"/admin/notifications/digest","edition":"B","features":["NTF-07"],"permission":"reporting.digest.view","live":true},

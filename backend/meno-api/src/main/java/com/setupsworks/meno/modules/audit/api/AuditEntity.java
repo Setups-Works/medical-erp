@@ -142,6 +142,7 @@ public enum AuditEntity {
     CUSTOMER_TICKET("Customer support ticket"),
     ASSISTANT_SETTING("Assistant settings"),
     ASSISTANT_DOCUMENT("Assistant document"),
+    SSO_SETTING("Single sign-on"),
     FOLLOW_UP("Follow-up"),
     WHATSAPP_CAMPAIGN("WhatsApp campaign"),
     COMPLAINT("Complaint"),

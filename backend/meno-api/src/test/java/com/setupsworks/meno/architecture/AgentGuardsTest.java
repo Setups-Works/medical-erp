@@ -92,6 +92,8 @@ class AgentGuardsTest {
 
     /** Controller base paths without a tenant (public or MENO staff), with why. */
     private static final Map<String, String> NO_TENANT = Map.ofEntries(
+            Map.entry("/api/v1/auth/sso", "single sign-on round trip: nobody is signed in until the identity provider's answer passes (SingleSignOnIntegrationTest)"),
+            Map.entry("/scim/v2", "a directory's own token, not a user's; its business comes from the token (SingleSignOnIntegrationTest)"),
             Map.entry("/api/v1/auth", "public sign-in / refresh / verification: before a tenant is known"),
             Map.entry("/api/v1/auth/password", "public password reset by link"),
             Map.entry("/api/v1/auth/signup", "public sign-up creates the tenant"),

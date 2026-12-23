@@ -1167,3 +1167,5 @@ export type TrainingQuestion = S["TrainingQuestion"];
 export type TrainingResult = S["TrainingResult"];
 export type TrainingCertificate = S["TrainingCertificate"];
 export type TrainingStaffRow = S["TrainingStaffRow"];
+export type SsoSettings = S["SsoSettings"];
+export type SsoNewScimToken = S["SsoNewScimToken"];
