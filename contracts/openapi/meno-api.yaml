@@ -18539,6 +18539,19 @@ paths:
       summary: Activate a license key
       tags:
       - License
+  /api/v1/license/certificate:
+    get:
+      operationId: getLicenseCertificate
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseCertificate"
+          description: Success
+      summary: The signed license certificate
+      tags:
+      - License
   /api/v1/license/history:
     get:
       operationId: getLicenseHistory
@@ -18550,6 +18563,19 @@ paths:
                 $ref: "#/components/schemas/LicenseHistory"
           description: Success
       summary: The licenses bound to the business
+      tags:
+      - License
+  /api/v1/license/status:
+    get:
+      operationId: getLicenseStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseStatus"
+          description: Success
+      summary: Where the license stands
       tags:
       - License
   /api/v1/manufacturers:
@@ -59853,6 +59879,14 @@ components:
           type: string
         tenantName:
           type: string
+    LicenseCertificate:
+      type: object
+      properties:
+        certificate:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
     LicenseEvent:
       type: object
       properties:
@@ -60074,6 +60108,18 @@ components:
         version:
           type: integer
           format: int64
+    LicenseStatus:
+      type: object
+      properties:
+        state:
+          type: string
+        daysLeft:
+          type: integer
+          format: int64
+        restricted:
+          type: boolean
+        renewalAllowed:
+          type: boolean
     LicenseTransferRequest:
       type: object
       properties:

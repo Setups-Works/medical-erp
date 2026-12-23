@@ -8,5 +8,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * pepper is read by {@code LicenseKeyHasher} so it never sits in a record that could be printed.
  */
 @ConfigurationProperties("meno.subscription.license")
-public record LicenseProperties(@DefaultValue("5") int maxAttempts, @DefaultValue("15") int windowMinutes) {
+public record LicenseProperties(@DefaultValue("5") int maxAttempts, @DefaultValue("15") int windowMinutes,
+        @DefaultValue("false") boolean renewalEnabled) {
 }

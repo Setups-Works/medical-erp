@@ -15556,6 +15556,7 @@ export const builtHandlers = [
     mockCommissions.unshift(made);
     return HttpResponse.json(made);
   }),
+  http.get(`${API}/license/status`, () => HttpResponse.json({ state: "EXPIRING", daysLeft: 5, restricted: false, renewalAllowed: false })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",
