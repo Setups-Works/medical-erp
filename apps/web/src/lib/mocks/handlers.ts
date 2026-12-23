@@ -14232,7 +14232,7 @@ const POS_ITEMS = [
   { id: "a1000000-0000-4000-8000-000000000003", name: "Tempdown 500", composition: "Paracetamol 500 mg", manufacturerName: "Nimbus Generics", barcode: "8901234567920", packLabel: "Strip of 10", unitsPerPack: "10", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
     batches: [{ id: "b1000000-0000-4000-8000-000000000004", batchNo: "TD1", expiryDate: "2027-01-31", mrp: "80.00", rate: "80.00", onHandQty: "20", suggestedDiscountPct: "10" }] },
 ];
-type PosMockBill = { couponCode?: string; branchId?: string; partyId?: string; customerName?: string; billDiscountPct?: string; doctorId?: string; services?: { serviceId: string; qty: string }[]; safetyConfirmed?: string[]; walkIn?: { mobile?: string }; lines: { itemId: string; batchId: string; qty?: string; looseQty?: string; discountPct?: string; fefoReason?: string }[]; payments?: { tender: string; amount: string }[] };
+type PosMockBill = { couponCode?: string; branchId?: string; partyId?: string; customerName?: string; billDiscountPct?: string; doctorId?: string; services?: { serviceId: string; qty: string }[]; safetyConfirmed?: string[]; walkIn?: { mobile?: string }; lines: { itemId: string; batchId: string; qty?: string; looseQty?: string; discountPct?: string; fefoReason?: string }[]; payments?: { tender: string; amount: string; reference?: string }[] };
 const posPaise = (v: string) => {
   const [r = "0", f = ""] = v.split(".");
   return BigInt(r) * 100n + BigInt((f + "00").slice(0, 2));
@@ -14240,14 +14240,25 @@ const posPaise = (v: string) => {
 const posText = (v: bigint) => `${v < 0n ? "-" : ""}${(v < 0n ? -v : v) / 100n}.${String((v < 0n ? -v : v) % 100n).padStart(2, "0")}`;
 const posRound = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);
 /** Offers (/crm/offers); the demo counter applies whole-bill and medicine offers, the real rules are the API's. */
-type MockCounterOffer = Record<string, unknown> & { id: string; name: string; kind: string; benefit?: string; value: string; couponCode?: string; validFrom: string; validTo?: string; active: boolean; priority: number; version: number; targets: { type: string; id: string }[]; uses: number; given: bigint };
+type MockCounterOffer = Record<string, unknown> & { id: string; name: string; kind: string; benefit?: string; value: string; couponCode?: string; validFrom: string; validTo?: string; active: boolean; priority: number; version: number; targets: { type: string; id: string; name?: string; price?: string }[]; fromTime?: string; toTime?: string; uses: number; given: bigint };
 const offerStore: MockCounterOffer[] = [];
 const offerToday = () => new Date().toISOString().slice(0, 10);
-const offerState = (o: MockCounterOffer) => (!o.active ? "OFF" : o.validFrom > offerToday() ? "UPCOMING" : o.validTo && o.validTo < offerToday() ? "ENDED" : "CURRENT");
-const offerView = ({ given, ...o }: MockCounterOffer) => ({ ...o, state: offerState({ given, ...o }), discountGiven: posText(given), canEdit: true, summary: o.kind === "BUY_GET" ? `Buy ${String(o.buyQty)}, get ${String(o.getQty)} more` : `${o.benefit === "PERCENT" ? `${o.value}%` : `₹${o.value}`} off ${o.kind === "BILL" ? "the bill" : o.kind === "COMBO" ? "each set" : "medicines"}` });
+/** A flash sale runs from one moment to another, in the pharmacy's time. */
+const flashState = (o: MockCounterOffer) => {
+  const now = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 16).replace("T", " ");
+  return now < `${o.validFrom} ${o.fromTime ?? ""}` ? "UPCOMING" : now < `${o.validTo ?? ""} ${o.toTime ?? ""}` ? "CURRENT" : "ENDED";
+};
+const offerState = (o: MockCounterOffer) => (!o.active ? "OFF" : o.kind === "FLASH" ? flashState(o) : o.validFrom > offerToday() ? "UPCOMING" : o.validTo && o.validTo < offerToday() ? "ENDED" : "CURRENT");
+const offerView = ({ given, ...o }: MockCounterOffer) => ({ ...o, state: offerState({ given, ...o }), discountGiven: posText(given), canEdit: true, summary: o.kind === "FLASH" ? o.targets.map((t) => `${POS_ITEMS.find((i) => i.id === t.id)?.name ?? t.name ?? "Medicine"} at ₹${t.price ?? ""}`).join(", ") : o.kind === "BUY_GET" ? `Buy ${String(o.buyQty)}, get ${String(o.getQty)} more` : `${o.benefit === "PERCENT" ? `${o.value}%` : `₹${o.value}`} off ${o.kind === "BILL" ? "the bill" : o.kind === "COMBO" ? "each set" : "medicines"}` });
 function offerCut(offers: MockCounterOffer[], itemId: string, value: bigint, packs: bigint) {
   let left = value;
   for (const o of offers) {
+    if (o.kind === "FLASH") {
+      const price = o.targets.find((t) => t.id === itemId)?.price;
+      const flash = price ? posRound(posPaise(price) * packs, 100n) : left;
+      if (flash < left) left = flash;
+      continue;
+    }
     if (o.kind === "ITEM" && o.targets.length > 0 && !o.targets.some((t) => t.id === itemId)) continue;
     const cut = o.benefit === "PERCENT" ? posRound(left * posPaise(o.value), 10000n) : posRound(posPaise(o.value) * packs, 100n);
     left -= cut > left ? left : cut;
@@ -14260,7 +14271,7 @@ const offerHandlers = [
     const p = new URL(request.url).searchParams;
     const q = (p.get("q") ?? "").toLowerCase();
     const state = p.get("state") ?? "ALL";
-    return HttpResponse.json(pageOf(offerStore.filter((o) => (state === "ALL" || offerState(o) === state) && (p.get("coupon") !== "true" || o.couponCode) && `${o.name} ${o.couponCode ?? ""}`.toLowerCase().includes(q)).sort((a, b) => a.priority - b.priority).map(offerView), p));
+    return HttpResponse.json(pageOf(offerStore.filter((o) => (o.kind === "FLASH") === (p.get("flash") === "true") && (state === "ALL" || offerState(o) === state) && (p.get("coupon") !== "true" || o.couponCode) && `${o.name} ${o.couponCode ?? ""}`.toLowerCase().includes(q)).sort((a, b) => a.priority - b.priority).map(offerView), p));
   })),
   http.get(`${API}/offers/options`, withAuth(({ user, tenant }) => (permissionsOf(user).includes("pricing.offer.view")
     ? HttpResponse.json({ branches: teamBranches(tenant).map((b) => ({ id: b.id, name: b.name })), everyBranch: true, segments: mockSegments.map((s) => ({ id: s.id, name: s.name })), categories: [{ id: "ca000000-0000-4000-8000-000000000001", name: "Skin care" }], prescriptionItems: false })
@@ -14291,7 +14302,7 @@ const offerHandlers = [
   })),
 ];
 function posPrice(body: PosMockBill) {
-  const running = offerStore.filter((o) => offerState(o) === "CURRENT" && (o.kind === "BILL" || o.kind === "ITEM") && (!o.couponCode || o.couponCode === body.couponCode)).sort((a, b) => a.priority - b.priority);
+  const running = offerStore.filter((o) => offerState(o) === "CURRENT" && (o.kind === "BILL" || o.kind === "ITEM" || o.kind === "FLASH") && (!o.couponCode || o.couponCode === body.couponCode)).sort((a, b) => a.priority - b.priority);
   const couponProblem = body.couponCode && !running.some((o) => o.couponCode === body.couponCode) ? "There is no offer with this code." : undefined;
   let offerSum = 0n;
   const lines = [];
@@ -14328,6 +14339,75 @@ function posPrice(body: PosMockBill) {
   const cgst = posRound(gstSum, 2n);
   return { lines, services, grand, couponProblem, offers: offerSum > 0n ? running.slice(0, 1).map((x) => ({ offerId: x.id, name: x.name, couponCode: x.couponCode, discount: posText(offerSum) })) : [], totals: { offerDiscount: posText(offerSum), services: posText(servicesTotal), subTotal: posText(sub), itemDiscount: posText(itemDisc), billDiscount: posText(billDisc), taxable: posText(taxableSum), cgst: posText(cgst), sgst: posText(gstSum - cgst), igst: "0.00", cess: "0.00", roundOff: posText(grand - total), grandTotal: posText(grand) } };
 }
+/** Gift vouchers (/crm/vouchers, CRM-09): a new page load starts without any. */
+type MockGiftVoucher = { id: string; code: string; branchName: string; value: bigint; balance: bigint; soldOn: string; expiresOn: string; recipient?: string; status: string; version: number; entries: Record<string, unknown>[] };
+const giftVoucherStore: MockGiftVoucher[] = [];
+const voucherByCode = (typed: string | undefined) => giftVoucherStore.find((v) => v.code === (typed ?? "").replace(/[\s-]/g, "").toUpperCase());
+const giftVoucherState = (v: MockGiftVoucher) => (v.status !== "ACTIVE" ? v.status : v.balance === 0n ? "USED" : v.expiresOn < offerToday() ? "EXPIRED" : "ACTIVE");
+const voucherProblem = (v: MockGiftVoucher) => ({ USED: "This voucher has nothing left on it.", EXPIRED: "This voucher has expired.", CANCELLED: "This voucher was refunded.", CLOSED: "This voucher expired and is closed." })[giftVoucherState(v)];
+const voucherMove = (v: MockGiftVoucher, kind: string, amount: bigint, more: Record<string, unknown> = {}) => {
+  if (kind !== "SALE") Object.assign(v, { balance: v.balance - amount, version: v.version + 1 });
+  v.entries.push({ id: newId(), kind, amount: posText(amount), balanceAfter: posText(v.balance), on: offerToday(), ...more });
+};
+const giftVoucherView = (v: MockGiftVoucher, whole: boolean) => ({ id: v.id, last4: v.code.slice(8), code: whole ? v.code.replace(/(.{4})(.{4})/, "$1-$2-") : undefined, branchName: v.branchName, value: posText(v.value), balance: posText(v.balance), soldOn: v.soldOn, expiresOn: v.expiresOn, recipient: v.recipient, state: giftVoucherState(v), version: v.version, entries: whole ? v.entries : undefined });
+const giftVoucherBranches = (tenant: Parameters<typeof teamBranches>[0]) => (teamBranches(tenant).length > 0 ? teamBranches(tenant).map((b) => ({ code: b.id, label: b.name })) : [{ code: heldBranch(tenant).id, label: "Main shop" }]);
+const giftVoucherTenders = [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"]].map(([code, label]) => ({ code, label }));
+const giftVoucherChange = (path: string, method: "post" | "put", change: (v: MockGiftVoucher, body: Record<string, string>) => Response | undefined) =>
+  http[method](`${API}/gift-vouchers/:id/${path}`, withAuth<{ id: string }>(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("sales.voucher.manage")) return denied();
+    const v = giftVoucherStore.find((x) => x.id === params.id);
+    if (!v) return problem(404, "SALES_VOUCHER_NOT_FOUND", "This gift voucher doesn't exist.");
+    const text = await request.text();
+    return change(v, text ? (JSON.parse(text) as Record<string, string>) : {}) ?? HttpResponse.json(giftVoucherView(v, true));
+  }));
+const giftVoucherHandlers = [
+  http.get(`${API}/gift-vouchers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.voucher.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").toLowerCase();
+    const state = p.get("state") ?? "ALL";
+    const sum = (wanted: string) => posText(giftVoucherStore.filter((v) => giftVoucherState(v) === wanted).reduce((n, v) => n + v.balance, 0n));
+    const found = giftVoucherStore.filter((v) => (state === "ALL" || giftVoucherState(v) === state) && (!q || (v.recipient ?? "").toLowerCase().includes(q) || v.code.slice(8).toLowerCase() === q || voucherByCode(q) === v));
+    return HttpResponse.json({ ...pageOf(found.map((v) => giftVoucherView(v, false)).reverse(), p), outstanding: sum("ACTIVE"), expiredBalance: sum("EXPIRED"), expiredCount: 0 });
+  })),
+  http.get(`${API}/gift-vouchers/options`, withAuth(({ user, tenant }) => (permissionsOf(user).includes("sales.voucher.view")
+    ? HttpResponse.json({ branches: giftVoucherBranches(tenant), tenders: giftVoucherTenders, maxValue: "10000", expiresOn: `${Number(offerToday().slice(0, 4)) + 1}${offerToday().slice(4).replace("-02-29", "-02-28")}` })
+    : denied()))),
+  http.get(`${API}/gift-vouchers/:id`, withAuth<{ id: string }>(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.voucher.view")) return denied();
+    const v = giftVoucherStore.find((x) => x.id === params.id);
+    return v ? HttpResponse.json(giftVoucherView(v, true)) : problem(404, "SALES_VOUCHER_NOT_FOUND", "This gift voucher doesn't exist.");
+  })),
+  http.post(`${API}/gift-vouchers/check`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.bill.create")) return denied();
+    const v = voucherByCode(((await request.json()) as { code: string }).code);
+    return v ? HttpResponse.json({ last4: v.code.slice(8), balance: posText(v.balance), expiresOn: v.expiresOn, problem: voucherProblem(v) }) : problem(404, "SALES_VOUCHER_NOT_FOUND", "There is no gift voucher with this code.");
+  })),
+  http.post(`${API}/gift-vouchers`, withAuth(async ({ user, tenant, request }) => {
+    if (!permissionsOf(user).includes("sales.voucher.manage")) return denied();
+    const body = (await request.json()) as { id: string; branchId?: string; value: string; tender: string; reference?: string; recipient?: string; expiresOn: string };
+    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => letters[n % letters.length]).join("");
+    const v: MockGiftVoucher = { id: body.id, code, branchName: giftVoucherBranches(tenant).find((b) => b.code === body.branchId)?.label ?? "Main shop", value: posPaise(body.value), balance: posPaise(body.value), soldOn: offerToday(), expiresOn: body.expiresOn, recipient: body.recipient, status: "ACTIVE", version: 0, entries: [] };
+    voucherMove(v, "SALE", v.value, { tender: body.tender, reference: body.reference });
+    giftVoucherStore.push(v);
+    return HttpResponse.json(giftVoucherView(v, true), { status: 201 });
+  })),
+  giftVoucherChange("refund", "post", (v, body) => {
+    if (v.status !== "ACTIVE" || v.balance !== v.value) return problem(409, "SALES_VOUCHER_NOT_REFUNDABLE", "Only a voucher nobody has used can be refunded.");
+    voucherMove(v, "REFUND", v.balance, { tender: body.tender, note: body.reason });
+    v.status = "CANCELLED";
+  }),
+  giftVoucherChange("expiry", "put", (v, body) => {
+    Object.assign(v, { expiresOn: body.expiresOn, version: v.version + 1 });
+    return undefined;
+  }),
+  giftVoucherChange("close", "post", (v) => {
+    if (giftVoucherState(v) !== "EXPIRED") return problem(409, "SALES_VOUCHER_NOT_EXPIRED", "Only an expired voucher with money left can be closed.");
+    voucherMove(v, "EXPIRE", v.balance);
+    v.status = "CLOSED";
+  }),
+];
 const posBillsByKey = new Map<string, unknown>();
 /** POS-26: synthetic services; a new page load starts from these again. */
 type PosMockService = { id: string; name: string; sacCode: string; rate: string; gstRate: string; gstExempt: boolean; active: boolean; version: number };
@@ -14340,7 +14420,7 @@ const posSafety = (itemIds: string[]) => {
 const canBill = (user: MockUser) => permissionsOf(user).includes("sales.bill.create");
 const posHandlers = [
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
-    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them." })
+    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"], ["VOUCHER", "Gift voucher"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them." })
     : denied()))),
   http.get(`${API}/pos/items`, withAuth(({ user, request }) => {
     if (!canBill(user)) return denied();
@@ -14424,9 +14504,15 @@ const posHandlers = [
     if (open.length > 0) return problem(422, "SALES_POS_SAFETY_UNCONFIRMED", `Confirm the safety warning first: ${open[0]!.message}`, { warnings: open.map((w) => w.key) });
     const tendered = (body.payments ?? []).reduce((sum, p) => sum + posPaise(p.amount), 0n);
     if (tendered < priced.grand) return problem(400, "SALES_POS_UNDERPAID", "The payments are less than the bill.");
-    const labels = [...new Set((body.payments ?? []).map((p) => (p.tender === "CASH" ? "Cash" : p.tender === "UPI" ? "UPI" : p.tender)))].join(" + ");
+    for (const p of (body.payments ?? []).filter((x) => x.tender === "VOUCHER")) {
+      const voucher = voucherByCode(p.reference);
+      const why = !voucher ? "There is no gift voucher with this code." : voucherProblem(voucher) ?? (posPaise(p.amount) > voucher.balance ? `This voucher has only ₹${posText(voucher.balance)} left.` : undefined);
+      if (!voucher || why) return problem(422, "SALES_VOUCHER_NOT_USABLE", why ?? "");
+    }
+    const labels = [...new Set((body.payments ?? []).map((p) => (p.tender === "CASH" ? "Cash" : p.tender === "UPI" ? "UPI" : p.tender === "VOUCHER" ? "Gift voucher" : p.tender)))].join(" + ");
     const bill = { id: newId(), docNo: `INV/26-27/${String(posBillsByKey.size + 1).padStart(6, "0")}`, docDate: new Date().toISOString().slice(0, 10), grandTotal: posText(priced.grand), tendered: posText(tendered), changeDue: posText(tendered - priced.grand), paymentLabel: labels, replayed: false };
     posBillsByKey.set(key, bill);
+    for (const p of (body.payments ?? []).filter((x) => x.tender === "VOUCHER")) voucherMove(voucherByCode(p.reference)!, "REDEEM", posPaise(p.amount), { docNo: bill.docNo });
     for (const used of priced.offers ?? []) {
       const offer = offerStore.find((o) => o.id === used.offerId);
       if (offer) Object.assign(offer, { uses: offer.uses + 1, given: offer.given + posPaise(used.discount) });
@@ -16612,6 +16698,7 @@ const marketplaceHandlers = [
 export const builtHandlers = [
   ...posHandlers,
   ...offerHandlers,
+  ...giftVoucherHandlers,
   ...purchaseImportHandlers,
   ...shortcutHandlers,
   // before the item routes: /items/search must not be read as /items/:id

@@ -263,7 +263,7 @@ function QuotationSheet({ id, canManage }: { id: string; canManage: boolean }) {
         />
       )}
       {pos.data && (
-        <PaymentDialog open={paying} onOpenChange={setPaying} onClosed={() => undefined} total={d.grandTotal ?? "0"} tenders={pos.data.tenders ?? []} hasCustomer={Boolean(d.partyId)} pending={convert.isPending} error={payError} onSave={pay} />
+        <PaymentDialog branchId={d.branchId} open={paying} onOpenChange={setPaying} onClosed={() => undefined} total={d.grandTotal ?? "0"} tenders={pos.data.tenders ?? []} hasCustomer={Boolean(d.partyId)} pending={convert.isPending} error={payError} onSave={pay} />
       )}
       <ConfirmDialog
         open={cancelling}

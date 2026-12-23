@@ -527,6 +527,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
             onChange={setTender}
             total={total}
             hasCustomer={Boolean(customer.id)}
+            branchId={branchId}
             onSplit={() => setLayer("split")}
             splitDisabled={total === undefined}
             onSave={saveNow}
@@ -569,6 +570,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
           total={total ?? quote.data?.totals?.grandTotal ?? "0"}
           tenders={tenders}
           hasCustomer={Boolean(customer.id)}
+          branchId={branchId}
           pending={post.isPending}
           error={post.isError ? problemMessage(post.error, "Couldn't save the bill. Try again.") : null}
           onSave={(payments) => void save(payments)}

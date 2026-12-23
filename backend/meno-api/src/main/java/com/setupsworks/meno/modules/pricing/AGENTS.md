@@ -56,3 +56,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `V202612301600`: `offer`, `offer_target`, `offer_use`. `/api/v1/offers` (`OfferController`, `OfferService`, `OfferStore`); permissions `pricing.offer.view|manage`. Offers are switched off, never deleted; the kind can't change. Someone who doesn't work at every branch keeps only their own branches' offers.
 - `pricing.api.Offers`: `evaluate` (called for every counter quote and bill) and `record` (inside the bill's transaction; locks the offers and checks the limits again). The maths is pure in `domain/OfferRules`; the order is in CALCULATIONS.md section 23.
 - `pricing.api.CustomerSegments` is implemented by crm, so pricing never reads crm tables.
+
+## Flash sales (CRM-09, on `/crm/vouchers`)
+An offer of kind `FLASH`: benefit `PRICE`, a price a pack on each target, one stretch of time (`OfferRules.state(Offer, LocalDateTime)`). `OfferRules.apply` takes it before the others. `GET /offers` leaves them out unless `flash=true`; usage includes them.

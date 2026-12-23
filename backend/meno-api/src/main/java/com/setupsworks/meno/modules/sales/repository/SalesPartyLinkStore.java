@@ -31,6 +31,14 @@ public class SalesPartyLinkStore {
         return count("customer_sales_setup", tenantId, partyId);
     }
 
+    public long countVouchers(UUID tenantId, UUID partyId) {
+        return count("gift_voucher", tenantId, partyId);
+    }
+
+    public int repointVouchers(UUID tenantId, UUID keepId, UUID mergedId) {
+        return repoint("gift_voucher", tenantId, keepId, mergedId);
+    }
+
     public int repointInvoices(UUID tenantId, UUID keepId, UUID mergedId) {
         return repoint("sales_invoice", tenantId, keepId, mergedId);
     }

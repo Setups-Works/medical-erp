@@ -3,10 +3,12 @@
 import { useState } from "react";
 import type { PosOptions } from "@meno/api-client";
 import { Button, Callout, Dialog, DialogContent, Field, Input, formatMoney } from "@meno/ui";
-import { AMOUNT, paise, rupees, wholeBill, type Payment } from "../payment";
+import { voucherCode } from "@meno/validation";
+import { AMOUNT, VOUCHER, VOUCHER_CODE_NEEDED, paise, rupees, wholeBill, type Payment } from "../payment";
+import { VoucherCodeField } from "./VoucherCodeField";
 
 /** POS-07: several modes on one bill; cash may be more than the bill and the change is shown. */
-export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, hasCustomer, pending, error, onSave }: {
+export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, hasCustomer, branchId, pending, error, onSave }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Where focus goes afterwards: the search box, ready for the next scan. */
@@ -14,25 +16,29 @@ export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, ha
   total: string;
   tenders: NonNullable<PosOptions["tenders"]>;
   hasCustomer: boolean;
+  branchId: string | undefined;
   pending: boolean;
   error: string | null;
   onSave: (payments: Payment[]) => void;
 }) {
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [reference, setReference] = useState("");
+  const [voucher, setVoucher] = useState("");
   const entered = tenders.filter((t) => (amounts[t.code!] ?? "") !== "");
   const invalid = entered.some((t) => !AMOUNT.test(amounts[t.code!]!));
   const due = paise(total || "0");
   const paid = invalid ? 0n : entered.reduce((sum, t) => sum + paise(amounts[t.code!]!), 0n);
+  const usesVoucher = entered.some((t) => t.code === VOUCHER);
+  const noCode = usesVoucher && voucherCode(voucher) === null;
   // Nothing typed means the whole bill in cash.
   const short = entered.length > 0 && paid < due;
   const change = entered.length > 0 && paid > due ? paid - due : 0n;
 
   const save = () => {
-    if (invalid || short || pending) return;
+    if (invalid || short || noCode || pending) return;
     onSave(entered.length === 0
       ? wholeBill("CASH", total)
-      : entered.filter((t) => paise(amounts[t.code!]!) > 0n).map((t) => ({ tender: t.code!, amount: amounts[t.code!]!, reference: t.code === "CASH" ? undefined : reference.trim() || undefined })));
+      : entered.filter((t) => paise(amounts[t.code!]!) > 0n).map((t) => ({ tender: t.code!, amount: amounts[t.code!]!, reference: t.code === "CASH" ? undefined : t.code === VOUCHER ? voucher : reference.trim() || undefined })));
   };
 
   return (
@@ -47,7 +53,7 @@ export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, ha
         footer={
           <>
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>Cancel</Button>
-            <Button onClick={save} loading={pending} disabled={invalid || short} data-testid="pos-save-bill">Save bill (F10)</Button>
+            <Button onClick={save} loading={pending} disabled={invalid || short || noCode} data-testid="pos-save-bill">Save bill (F10)</Button>
           </>
         }
       >
@@ -74,6 +80,12 @@ export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, ha
               />
             </Field>
           ))}
+          {usesVoucher && (
+            <>
+              <VoucherCodeField value={voucher} onChange={setVoucher} branchId={branchId} amount={amounts[VOUCHER]} />
+              {noCode && voucher !== "" && <p role="alert" className="text-[12px] text-critical">{VOUCHER_CODE_NEEDED}</p>}
+            </>
+          )}
           <Field label="Reference (UPI / card)">
             <Input value={reference} maxLength={40} onChange={(e) => setReference(e.target.value)} />
           </Field>

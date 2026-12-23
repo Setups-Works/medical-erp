@@ -108,6 +108,7 @@ public enum AuditEntity {
     PRICE_RULE("Price rule"),
     COMPANY_DISCOUNT("Company discount"),
     OFFER("Offer"),
+    GIFT_VOUCHER("Gift voucher"),
     BANNED_DRUG("Banned or recalled drug"),
     ITEM_BUNDLE("Bundle or kit"),
     RETURN_INSPECTION("Return inspection"),

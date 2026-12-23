@@ -81,3 +81,6 @@ The `/finance/cash-book` and `/finance/day-book` routes (ACC-06) are screens onl
 - MENO never works out the income tax or interest: the estimate is typed. Dates, shares and the minimum come from `advance_tax_rule` / `advance_tax_instalment` (R-37), never from code; the arithmetic is in `AdvanceTaxSchedule`.
 - Kept per PAN, since firms can share one. The books figures are the whole business.
 - `AdvanceTaxAlertSource` feeds the alert rule `ADVANCE_TAX_DUE`; that is why accounting may use `notification::api`.
+
+## Gift vouchers (CRM-09)
+`GiftVoucherPoster` listens to `sales.api.GiftVoucherPosted` (source type `GIFT_VOUCHER`); ledgers come from the posting event `GIFT_VOUCHER`. `SalesVoucherPoster` debits its `OUTSTANDING` ledger for tender `VOUCHER`.

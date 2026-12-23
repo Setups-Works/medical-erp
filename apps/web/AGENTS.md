@@ -530,6 +530,9 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 ## Offers and coupons (`/crm/offers`, CRM-05, PRC-15)
 `features/offers`. The kinds share one dialog; `toRequest` sends only what the kind uses. At the counter `PosOffers` shows what the quote says was taken off and holds the coupon code. Never work out an offer in the browser.
 
+## Gift vouchers and flash sales (`/crm/vouchers`, CRM-09)
+`features/giftVouchers` (`features/vouchers` is the stock vouchers screen, something else). The voucher id is made once per open dialog, so a retry sells one voucher. At the counter `VoucherCodeField` asks what is left; saving the bill checks again. A bill with a voucher is never kept offline (`offlineQueue`). Flash sales use the offers API with `flash=true`. Balances have `staleTime: 0`.
+
 ## Customer feedback (ENG-02)
 `/crm/feedback` is `features/crm/components/FeedbackScreen.tsx` (summary, list, follow-up, `FeedbackSettingsCard`). `/feedback?t=` (outside the signed-in shell) is `PublicFeedbackScreen.tsx`, the page behind the link on a bill.
 

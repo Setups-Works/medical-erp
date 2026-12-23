@@ -126,6 +126,8 @@ outstanding    = Σ debits − Σ credits on the party ledger (not stored, deriv
 ```
 Split payment: Σ modes = bill total exactly; card/UPI amounts post to `CARD_UPI_CLEARING`.
 
+**Gift vouchers (CRM-09):** no GST when sold (R-17). Sold: Dr cash or clearing, Cr `GIFT_VOUCHERS`. Pays a bill: Dr `GIFT_VOUCHERS` in the bill's own voucher; the bill's GST is worked out as for any other payment. Refund (unused only): Dr `GIFT_VOUCHERS`, Cr cash or clearing. Expired and closed by a person: Dr `GIFT_VOUCHERS`, Cr `VOUCHERS_EXPIRED`. balance = value − Σ entries after the sale. A return of a bill paid with a voucher uses the normal refund choices; the voucher is not filled up again. Counter closing: expected cash = float + cash sales + cash for vouchers − voucher refunds in cash − cash refunds.
+
 ## 14. Credit limit check (at save)
 
 `exposure = outstanding + unposted held/ordered value + this bill`; block or ask approval when `exposure > credit_limit` (PTY-07), and when any invoice is older than `credit_days` if the setting `credit.block_on_overdue` is on.
@@ -203,3 +205,4 @@ Order on a line: price × quantity → item discount → **offers** → bill dis
 - A line with a typed discount gets no medicine offer. Loose units don't count as packs. Prescription medicines are left out unless `pricing.offers_on_prescription_items` is on.
 - Only the server works offers out (`pricing.domain.OfferRules`); the counter shows its quote and an offline bill is priced again when it is sent, at the time it was made. There is no TypeScript twin.
 - Quotations and wholesale invoices get no offers.
+- **Flash sale (CRM-09):** worked out before every other offer. Discount on a line = its value − flash price × packs (a loose unit at its share of a pack), never below 0. It runs without a break from its first day and time to its last; the end moment is not included. One that can't be combined is the only offer on the bill.

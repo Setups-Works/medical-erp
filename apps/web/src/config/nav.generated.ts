@@ -124,6 +124,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"CRM & Engagement","label":"Memberships","route":"/crm/memberships","edition":"R","features":["CRM-08"],"permission":"crm.membership.view","live":true},
   {"group":"CRM & Engagement","label":"Segments","route":"/crm/segments","edition":"B","features":["CRM-10"],"permission":"crm.segment.view","live":true},
   {"group":"CRM & Engagement","label":"Offers & Coupons","route":"/crm/offers","edition":"R","features":["CRM-05","PRC-15"],"permission":"pricing.offer.view","live":true},
+  {"group":"CRM & Engagement","label":"Gift Vouchers","route":"/crm/vouchers","edition":"R","features":["CRM-09"],"permission":"sales.voucher.view","live":true},
   {"group":"CRM & Engagement","label":"Feedback","route":"/crm/feedback","edition":"B","features":["ENG-02"],"permission":"crm.feedback.view","live":true},
   {"group":"CRM & Engagement","label":"Support Tickets","route":"/crm/tickets","edition":"B","features":["CRM-07"],"permission":"crm.ticket.view","live":true},
   {"group":"CRM & Engagement","label":"Complaints","route":"/crm/complaints","edition":"B","features":["CRM-02"],"permission":"crm.complaint.view","live":true},

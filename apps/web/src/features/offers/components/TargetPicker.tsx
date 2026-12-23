@@ -93,7 +93,7 @@ export function TargetPicker({ label, hint, reward, combo, categories, targets, 
 
 type SearchProps = { testId: string; onPick: (id: string, name: string) => void };
 
-function ItemSearch({ testId, onPick }: SearchProps) {
+export function ItemSearch({ testId, onPick }: SearchProps) {
   const [text, setText] = useState("");
   const q = searchTerm(useDebouncedValue(text));
   const hits = useItems({ q, status: "ACTIVE" }, 0);

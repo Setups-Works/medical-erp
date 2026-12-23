@@ -62,8 +62,8 @@ public class OfferService {
     private static final Pattern CODE = Pattern.compile("^[A-Z0-9-]{3,20}$");
     private static final int MAX_TARGETS = 200;
 
-    @Schema(name = "OfferTarget", description = "type ITEM, CATEGORY or MANUFACTURER. qty: packs of it in one combo. reward: what a buy-and-get offer gives.")
-    public record TargetView(String type, UUID id, String name, Integer qty, boolean reward) {
+    @Schema(name = "OfferTarget", description = "type ITEM, CATEGORY or MANUFACTURER. qty: packs of it in one combo. reward: what a buy-and-get offer gives. price: a pack, in a flash sale.")
+    public record TargetView(String type, UUID id, String name, Integer qty, boolean reward, String price) {
     }
 
     @Schema(name = "Offer", description = "weekdays: 1 Monday to 7 Sunday. summary: the offer in words.")
@@ -94,7 +94,7 @@ public class OfferService {
     public record Usage(LocalDate from, LocalDate to, List<UsageView> items, String totalDiscount) {
     }
 
-    public record NewTarget(String type, UUID id, Integer qty, boolean reward) {
+    public record NewTarget(String type, UUID id, Integer qty, boolean reward, String price) {
     }
 
     public record Save(UUID id, String name, String kind, UUID branchId, Integer priority, boolean combinable, String benefit, String value, String maxDiscount, String minBill,
@@ -128,11 +128,11 @@ public class OfferService {
     // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)
-    public Page list(String q, String state, Boolean coupon, int page, int size) {
+    public Page list(String q, String state, Boolean coupon, boolean flash, int page, int size) {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         String wanted = state == null || state.isBlank() || state.equalsIgnoreCase("ALL") ? null : choice(State.class, state, "PRICING_OFFER_STATE_INVALID", "state", "Choose a state from the list.").name();
-        OfferStore.Filter f = new OfferStore.Filter(q, wanted, coupon, today());
+        OfferStore.Filter f = new OfferStore.Filter(q, wanted, coupon, flash, now());
         long total = store.count(tenantId, f);
         long offset = (long) page * size;
         return new Page(offset >= total ? List.of() : views(tenantId, store.page(tenantId, f, offset, size)), page, size, total, (int) ((total + size - 1) / size));
@@ -229,8 +229,9 @@ public class OfferService {
         if (before == null || !java.util.Objects.equals(before.branchId(), in.branchId())) {
             requireBranch(tenantId, in.branchId());
         }
-        Benefit benefit = kind == Kind.BUY_GET ? Benefit.PERCENT : choice(Benefit.class, in.benefit(), "PRICING_OFFER_BENEFIT_INVALID", "benefit", "Choose a percentage or an amount.");
-        BigDecimal value = amount(in.value(), "value", true);
+        boolean flash = kind == Kind.FLASH;
+        Benefit benefit = flash ? Benefit.PRICE : kind == Kind.BUY_GET ? Benefit.PERCENT : choice(Benefit.class, in.benefit(), "PRICING_OFFER_BENEFIT_INVALID", "benefit", "Choose a percentage or an amount.");
+        BigDecimal value = flash ? BigDecimal.ZERO : amount(in.value(), "value", true);
         if (benefit == Benefit.PERCENT && value.compareTo(BigDecimal.valueOf(100)) > 0) {
             throw bad("PRICING_OFFER_VALUE_INVALID", "value", "Enter a percentage above 0, up to 100.");
         }
@@ -245,24 +246,27 @@ public class OfferService {
         }
         LocalTime start = time(in.fromTime(), "fromTime");
         LocalTime end = time(in.toTime(), "toTime");
-        if ((start == null) != (end == null) || start != null && !start.isBefore(end)) {
+        if (flash && (start == null || end == null || in.validTo() == null || !from.atTime(start).isBefore(in.validTo().atTime(end)))) {
+            throw bad("PRICING_OFFER_HOURS_INVALID", "toTime", "Enter when the flash sale starts and ends, the end after the start.");
+        }
+        if (!flash && ((start == null) != (end == null) || start != null && !start.isBefore(end))) {
             throw bad("PRICING_OFFER_HOURS_INVALID", "toTime", "Enter both times, the end after the start.");
         }
-        UUID segment = in.segmentId();
+        UUID segment = flash ? null : in.segmentId();
         if (segment != null && (before == null || !segment.equals(before.segmentId())) && segments.all(tenantId).stream().noneMatch(s -> s.active() && s.id().equals(segment))) {
             throw new MenoException(HttpStatus.NOT_FOUND, "PRICING_OFFER_SEGMENT_NOT_FOUND", "This customer segment doesn't exist or is switched off.").setProperty("field", "segmentId");
         }
-        Integer spendDays = whole(in.spendDays(), 1, 3650, "spendDays");
-        BigDecimal spendMin = amount(in.spendMin(), "spendMin", false);
+        Integer spendDays = flash ? null : whole(in.spendDays(), 1, 3650, "spendDays");
+        BigDecimal spendMin = flash ? null : amount(in.spendMin(), "spendMin", false);
         if ((spendDays == null) != (spendMin == null)) {
             throw bad("PRICING_OFFER_SPEND_INVALID", spendDays == null ? "spendDays" : "spendMin", "Enter both the amount and the number of days.");
         }
-        String code = in.couponCode() == null || in.couponCode().isBlank() ? null : in.couponCode().strip().toUpperCase(Locale.ROOT);
+        String code = flash || in.couponCode() == null || in.couponCode().isBlank() ? null : in.couponCode().strip().toUpperCase(Locale.ROOT);
         if (code != null && !CODE.matcher(code).matches()) {
             throw bad("PRICING_OFFER_CODE_INVALID", "couponCode", "Use 3 to 20 letters, digits or hyphens.");
         }
-        return new Offer(id, name, kind, in.branchId(), required(whole(in.priority(), 1, 999, "priority"), "priority"), in.combinable(), benefit, value, amount(in.maxDiscount(), "maxDiscount", false),
-                amount(in.minBill(), "minBill", false), minQty, buy, get, near, from, in.validTo(), weekdays(in.weekdays()), start, end, segment, spendDays, spendMin, code,
+        return new Offer(id, name, kind, in.branchId(), required(whole(in.priority(), 1, 999, "priority"), "priority"), in.combinable(), benefit, value,
+                flash ? null : amount(in.maxDiscount(), "maxDiscount", false), flash ? null : amount(in.minBill(), "minBill", false), minQty, buy, get, near, from, in.validTo(), flash ? 127 : weekdays(in.weekdays()), start, end, segment, spendDays, spendMin, code,
                 whole(in.maxUses(), 1, 1_000_000, "maxUses"), whole(in.maxUsesPerCustomer(), 1, 1000, "maxUsesPerCustomer"), in.active(), targets(kind, in.targets(), before));
     }
 
@@ -273,6 +277,9 @@ public class OfferService {
         }
         if (kind == Kind.COMBO && in.size() < 2) {
             throw bad("PRICING_OFFER_TARGETS_INVALID", "targets", "Choose at least two medicines for a combo.");
+        }
+        if (kind == Kind.FLASH && in.isEmpty()) {
+            throw bad("PRICING_OFFER_TARGETS_INVALID", "targets", "Choose at least one medicine for the flash sale.");
         }
         Set<UUID> known = before == null ? Set.of()
                 : before.targets().stream().map(t -> t.itemId() != null ? t.itemId() : t.categoryId() != null ? t.categoryId() : t.manufacturerId()).collect(Collectors.toSet());
@@ -287,10 +294,11 @@ public class OfferService {
             if (!seen.add(t.id() + "/" + reward)) {
                 throw bad("PRICING_OFFER_TARGETS_INVALID", at, "This is in the list twice.");
             }
-            if (kind == Kind.COMBO && !"ITEM".equals(t.type())) {
-                throw bad("PRICING_OFFER_TARGETS_INVALID", at, "A combo is made of medicines.");
+            if ((kind == Kind.COMBO || kind == Kind.FLASH) && !"ITEM".equals(t.type())) {
+                throw bad("PRICING_OFFER_TARGETS_INVALID", at, kind == Kind.COMBO ? "A combo is made of medicines." : "A flash sale is made of medicines.");
             }
             Integer qty = kind == Kind.COMBO ? required(whole(t.qty(), 1, 999, at + ".qty"), at + ".qty") : null;
+            BigDecimal price = kind == Kind.FLASH ? amount(t.price(), at + ".price", true) : null;
             boolean exists = t.id() != null && t.type() != null && (known.contains(t.id()) || switch (t.type()) {
                 case "ITEM" -> catalog.findItem(t.id()).filter(CatalogFacade.ItemRef::active).isPresent();
                 case "CATEGORY" -> categories.contains(t.id());
@@ -301,7 +309,7 @@ public class OfferService {
                 throw new MenoException(HttpStatus.NOT_FOUND, "PRICING_OFFER_TARGET_NOT_FOUND", "This medicine, category or manufacturer doesn't exist or is switched off.").setProperty("field", at);
             }
             out.add(switch (t.type()) {
-                case "ITEM" -> new Target(t.id(), null, null, qty, reward);
+                case "ITEM" -> new Target(t.id(), null, null, qty, reward, price);
                 case "CATEGORY" -> new Target(null, t.id(), null, null, reward);
                 default -> new Target(null, null, t.id(), null, reward);
             });
@@ -390,6 +398,10 @@ public class OfferService {
         return new MenoException(HttpStatus.BAD_REQUEST, code, message).setProperty("field", field);
     }
 
+    private java.time.LocalDateTime now() {
+        return java.time.LocalDateTime.now(clock.withZone(INDIA));
+    }
+
     private LocalDate today() {
         return LocalDate.now(clock.withZone(INDIA));
     }
@@ -404,10 +416,10 @@ public class OfferService {
         Map<UUID, String> segmentNames = segments.all(tenantId).stream().collect(Collectors.toMap(CustomerSegments.SegmentRef::id, CustomerSegments.SegmentRef::name));
         Set<UUID> mine = mine(tenantId);
         boolean manage = permissions.has(MANAGE);
-        LocalDate today = today();
+        java.time.LocalDateTime now = now();
         Function<Target, TargetView> target = t -> {
             UUID id = t.itemId() != null ? t.itemId() : t.categoryId() != null ? t.categoryId() : t.manufacturerId();
-            return new TargetView(t.itemId() != null ? "ITEM" : t.categoryId() != null ? "CATEGORY" : "MANUFACTURER", id, names.get(id), t.qty(), t.reward());
+            return new TargetView(t.itemId() != null ? "ITEM" : t.categoryId() != null ? "CATEGORY" : "MANUFACTURER", id, names.get(id), t.qty(), t.reward(), money(t.price()));
         };
         return found.stream().map(s -> {
             Offer o = s.offer();
@@ -417,7 +429,7 @@ public class OfferService {
                     plain(o.value()), money(o.maxDiscount()), money(o.minBill()), o.minQty(), o.buyQty(), o.getQty(), o.nearExpiryDays(), o.validFrom(), o.validTo(),
                     IntStream.rangeClosed(1, 7).filter(d -> (o.weekdays() >> (d - 1) & 1) == 1).boxed().toList(), o.fromTime() == null ? null : o.fromTime().toString(),
                     o.toTime() == null ? null : o.toTime().toString(), o.segmentId(), o.segmentId() == null ? null : segmentNames.get(o.segmentId()), o.spendDays(), money(o.spendMin()), o.couponCode(),
-                    o.maxUses(), o.maxUsesPerCustomer(), targets, o.active(), OfferRules.state(o.active(), o.validFrom(), o.validTo(), today).name(), u.bills(), money(u.discount()),
+                    o.maxUses(), o.maxUsesPerCustomer(), targets, o.active(), OfferRules.state(o, now).name(), u.bills(), money(u.discount()),
                     summary(o, targets), manage && (o.branchId() == null ? mine.size() == branchNames.size() : mine.contains(o.branchId())), s.version());
         }).toList();
     }
@@ -432,6 +444,7 @@ public class OfferService {
             case BUY_GET -> "Buy " + o.buyQty() + " of " + on + ", get " + o.getQty() + (targets.stream().anyMatch(TargetView::reward)
                     ? " of " + words(targets.stream().filter(TargetView::reward).toList(), "") : " more") + (o.value().compareTo(BigDecimal.valueOf(100)) == 0 ? " free" : " at " + off);
             case COMBO -> off + " " + targets.stream().map(t -> t.qty() + " " + t.name()).collect(Collectors.joining(" + "));
+            case FLASH -> targets.stream().limit(2).map(t -> t.name() + " at ₹" + t.price()).collect(Collectors.joining(", ")) + (targets.size() > 2 ? " and " + (targets.size() - 2) + " more" : "");
         };
         return text + (o.nearExpiryDays() == null ? "" : ", expiring within " + o.nearExpiryDays() + " days") + (o.minBill() == null ? "" : ", bills from ₹" + plain(o.minBill()))
                 + (o.maxDiscount() == null ? "" : ", at most ₹" + plain(o.maxDiscount()));

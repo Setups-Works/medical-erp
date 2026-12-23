@@ -71,7 +71,7 @@ class PostingRulesIntegrationTest {
         SignedUp b = CrossTenantSupport.signUp(mvc, "postb", "items-terms");
         LocalDate today = LocalDate.now(IST);
         // The defaults reproduce the engine as it was.
-        String list = call(get(BASE), a).andExpect(status().isOk()).andExpect(jsonPath("$.events.length()").value(11)).andExpect(jsonPath("$.events[0].event").value("SALE"))
+        String list = call(get(BASE), a).andExpect(status().isOk()).andExpect(jsonPath("$.events.length()").value(12)).andExpect(jsonPath("$.events[0].event").value("SALE"))
                 .andExpect(jsonPath("$.events[0].roles[0].current.ledgerCode").value("SALES")).andExpect(jsonPath("$.events[0].roles[0].current.own").value(false)).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<List<Object>>>read(list, "$.events[?(@.event == 'RECEIPT')].roles").getFirst()).isEmpty();
         assertThat(JsonPath.<List<String>>read(list, "$.ledgers[*].code")).contains("PURCHASE_RETURN", "SALES");

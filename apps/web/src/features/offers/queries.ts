@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
 export const OFFER_PAGE_SIZE = 25;
-export type OfferFilter = { q?: string; state?: string; coupon?: boolean };
+export type OfferFilter = { q?: string; state?: string; coupon?: boolean; flash?: boolean };
 
 export const useOffers = (filter: OfferFilter, page: number) =>
   useQuery({

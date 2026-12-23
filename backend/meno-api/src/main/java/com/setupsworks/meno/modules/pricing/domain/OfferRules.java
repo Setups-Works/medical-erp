@@ -27,14 +27,18 @@ public final class OfferRules {
     private OfferRules() {
     }
 
-    public enum Kind { BILL, ITEM, BUY_GET, COMBO }
+    public enum Kind { BILL, ITEM, BUY_GET, COMBO, FLASH }
 
-    public enum Benefit { PERCENT, AMOUNT }
+    public enum Benefit { PERCENT, AMOUNT, PRICE }
 
     public enum State { OFF, UPCOMING, CURRENT, ENDED }
 
-    /** Exactly one id. {@code qty} only in a combo; {@code reward}: what a BUY_GET gives. */
-    public record Target(UUID itemId, UUID categoryId, UUID manufacturerId, Integer qty, boolean reward) {
+    /** Exactly one id. {@code qty} only in a combo; {@code price} a pack only in a flash sale; {@code reward}: what a BUY_GET gives. */
+    public record Target(UUID itemId, UUID categoryId, UUID manufacturerId, Integer qty, boolean reward, BigDecimal price) {
+
+        public Target(UUID itemId, UUID categoryId, UUID manufacturerId, Integer qty, boolean reward) {
+            this(itemId, categoryId, manufacturerId, qty, reward, null);
+        }
     }
 
     public record Offer(UUID id, String name, Kind kind, UUID branchId, int priority, boolean combinable, Benefit benefit, BigDecimal value,
@@ -61,8 +65,19 @@ public final class OfferRules {
         return day.isBefore(from) ? State.UPCOMING : to != null && day.isAfter(to) ? State.ENDED : State.CURRENT;
     }
 
+    /** A flash sale is one stretch of time, from its first day and time to its last; anything else follows its dates. */
+    public static State state(Offer o, LocalDateTime at) {
+        if (o.kind() != Kind.FLASH || !o.active()) {
+            return state(o.active(), o.validFrom(), o.validTo(), at.toLocalDate());
+        }
+        return at.isBefore(o.validFrom().atTime(o.fromTime())) ? State.UPCOMING : at.isBefore(o.validTo().atTime(o.toTime())) ? State.CURRENT : State.ENDED;
+    }
+
     /** The date, the weekday and the hours; the end time is not part of the offer. */
     public static boolean runsAt(Offer o, LocalDateTime at) {
+        if (o.kind() == Kind.FLASH) {
+            return state(o, at) == State.CURRENT;
+        }
         LocalTime time = at.toLocalTime();
         return state(o.active(), o.validFrom(), o.validTo(), at.toLocalDate()) == State.CURRENT
                 && (o.weekdays() >> (at.getDayOfWeek().getValue() - 1) & 1) == 1
@@ -75,8 +90,18 @@ public final class OfferRules {
         BigDecimal[] off = IntStream.range(0, left.length).mapToObj(i -> BigDecimal.ZERO).toArray(BigDecimal[]::new);
         BigDecimal billValue = sum(List.of(left));
         List<Used> used = new ArrayList<>();
-        for (Offer o : offers.stream().sorted(Comparator.comparingInt(Offer::priority).thenComparing(Offer::id)).toList()) {
+        for (Offer o : offers.stream().sorted(Comparator.comparing((Offer o) -> o.kind() != Kind.FLASH).thenComparingInt(Offer::priority).thenComparing(Offer::id)).toList()) {
             if (!used.isEmpty() && !o.combinable() || o.minBill() != null && billValue.compareTo(o.minBill()) < 0) {
+                continue;
+            }
+            if (o.kind() == Kind.FLASH) {
+                BigDecimal given = flash(o, lines, left, off);
+                if (given.signum() > 0) {
+                    used.add(new Used(o, given));
+                    if (!o.combinable()) {
+                        break;
+                    }
+                }
                 continue;
             }
             List<Integer> covered = new ArrayList<>();
@@ -103,6 +128,22 @@ public final class OfferRules {
         return new Result(List.of(off), used);
     }
 
+    /** Each medicine at its flash price a pack (a loose unit at its share). A price above what it costs anyway changes nothing. */
+    private static BigDecimal flash(Offer o, List<Line> lines, BigDecimal[] left, BigDecimal[] off) {
+        BigDecimal given = BigDecimal.ZERO;
+        for (int i = 0; i < left.length; i++) {
+            Line l = lines.get(i);
+            Target t = l.typedDiscount() ? null : o.targets().stream().filter(x -> l.itemId().equals(x.itemId())).findFirst().orElse(null);
+            BigDecimal cut = t == null ? BigDecimal.ZERO : left[i].subtract(t.price().multiply(l.packs()).setScale(2, RoundingMode.HALF_UP));
+            if (cut.signum() > 0) {
+                left[i] = left[i].subtract(cut);
+                off[i] = off[i].add(cut);
+                given = given.add(cut);
+            }
+        }
+        return given;
+    }
+
     private static BigDecimal discount(Offer o, List<Line> lines, BigDecimal[] left, List<Integer> covered, LocalDate day) {
         return switch (o.kind()) {
             case BILL -> {
@@ -124,6 +165,7 @@ public final class OfferRules {
             }
             case BUY_GET -> buyGet(o, lines, left, covered, day);
             case COMBO -> combo(o, lines, left, covered);
+            case FLASH -> BigDecimal.ZERO; // priced line by line in flash()
         };
     }
 

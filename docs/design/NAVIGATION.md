@@ -133,6 +133,7 @@ Rules:
 | CRM & Engagement | Memberships | /crm/memberships | R | CRM-08 |  |  | `crm.membership.view` |
 | CRM & Engagement | Segments | /crm/segments | B | CRM-10 |  |  | `crm.segment.view` |
 | CRM & Engagement | Offers & Coupons | /crm/offers | R | CRM-05, PRC-15 |  |  | `pricing.offer.view` |
+| CRM & Engagement | Gift Vouchers | /crm/vouchers | R | CRM-09 |  |  | `sales.voucher.view` |
 | CRM & Engagement | Feedback | /crm/feedback | B | ENG-02 |  |  | `crm.feedback.view` |
 | CRM & Engagement | Support Tickets | /crm/tickets | B | CRM-07 |  |  | `crm.ticket.view` |
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  | `crm.complaint.view` |
