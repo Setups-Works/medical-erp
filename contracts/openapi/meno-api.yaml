@@ -11107,6 +11107,19 @@ paths:
         \ exit status"
       tags:
       - Data residency
+  /api/v1/data-residency/backups:
+    get:
+      operationId: getBackupStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupStatus"
+          description: Success
+      summary: When MENO's backups last ran
+      tags:
+      - Data residency
   /api/v1/data-residency/exit:
     post:
       description: Needs data.exit.manage. The id makes a retry safe; the data can
@@ -44603,6 +44616,26 @@ components:
           format: int32
         url:
           type: string
+    BackupRunSummary:
+      type: object
+      properties:
+        finishedAt:
+          type: string
+          format: date-time
+        succeeded:
+          type: boolean
+        copiedOffsite:
+          type: boolean
+    BackupStatus:
+      type: object
+      properties:
+        lastSuccessAt:
+          type: string
+          format: date-time
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupRunSummary"
     Balance:
       type: object
       properties:

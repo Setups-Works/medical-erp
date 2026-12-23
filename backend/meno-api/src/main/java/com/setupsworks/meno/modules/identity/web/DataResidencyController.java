@@ -41,7 +41,11 @@ class DataResidencyController {
 
     private final DataExitService service;
 
-    DataResidencyController(DataExitService service) {
+    private final com.setupsworks.meno.modules.identity.service.BackupStatusService backupStatus;
+
+    DataResidencyController(DataExitService service,
+            com.setupsworks.meno.modules.identity.service.BackupStatusService backupStatus) {
+        this.backupStatus = backupStatus;
         this.service = service;
     }
 
@@ -80,6 +84,12 @@ class DataResidencyController {
     @GetMapping(path = "/full-export", produces = MediaType.ALL_VALUE)
     ResponseEntity<byte[]> fullExport() {
         return file(service.fullExport());
+    }
+
+    @Operation(operationId = "getBackupStatus", summary = "When MENO's backups last ran", description = "Needs data.exit.manage.")
+    @GetMapping("/backups")
+    com.setupsworks.meno.modules.identity.service.BackupStatusService.Status backups() {
+        return backupStatus.status();
     }
 
     @Operation(operationId = "completeExit", summary = "Erase the data and issue the deletion certificate", description = "Needs data.exit.manage, the full export, the end of the cooling-off period and the business name typed in.")
