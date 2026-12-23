@@ -1121,3 +1121,20 @@ export type SchemeClaim = S["SchemeClaim"];
 export type SchemeClaimPage = S["SchemeClaimPage"];
 export type SchemeClaimRequest = S["SchemeClaimRequest"];
 export type SchemeSettleRequest = S["SchemeSettleRequest"];
+
+// Customer feedback (ENG-02)
+export type FeedbackPage = S["FeedbackPage"];
+export type FeedbackRow = S["FeedbackRow"];
+export type FeedbackSettings = S["FeedbackSettings"];
+export type PublicFeedbackForm = S["PublicFeedbackForm"];
+
+// Dose reminders (NTF-06)
+export type DosePlan = S["DosePlan"];
+export type DosePlanPage = S["DosePlanPage"];
+export type DoseSettings = S["DoseSettings"];
+
+// Customer support tickets (CRM-07)
+export type CustomerTicket = S["Ticket"];
+export type CustomerTicketDetail = S["TicketDetail"];
+export type CustomerTicketOptions = S["TicketOptions"];
+export type CustomerTicketPage = S["TicketPage"];

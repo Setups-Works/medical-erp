@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Gift vouchers and flash sales (/crm/vouchers, CRM-09): mirrors GiftVoucherController / GiftVoucherService, OfferService (kind FLASH) and the constraints of V202612301700. */
+/** Gift vouchers and flash sales (/crm/vouchers, CRM-09): mirrors GiftVoucherController / GiftVoucherService, OfferService (kind FLASH) and the constraints of V202612302000. */
 export const VOUCHER_CODE_LENGTH = 12;
 
 const MONEY = /^\d{1,9}(\.\d{1,2})?$/;

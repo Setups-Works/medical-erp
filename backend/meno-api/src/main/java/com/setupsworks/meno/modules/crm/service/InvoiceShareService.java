@@ -52,8 +52,11 @@ public class InvoiceShareService {
     private final AuditRecorder audit;
     private final Clock clock;
 
+    private final FeedbackService feedback;
+
     InvoiceShareService(JdbcTemplate jdbc, CrmMessenger messenger, MessageSettingService settings,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock, FeedbackService feedback) {
+        this.feedback = feedback;
         this.jdbc = jdbc;
         this.messenger = messenger;
         this.settings = settings;
@@ -114,8 +117,16 @@ public class InvoiceShareService {
         jdbc.update("""
                 delete from crm_message_log where tenant_id = ? and kind = 'INVOICE' and ref_key = ?
                    and status <> 'SENT'""", tenantId, in.invoiceId().toString());
-        boolean fresh = messenger.send(tenantId, bill.partyId(), "INVOICE", in.invoiceId().toString(), null, template,
-                List.of(bill.docNo(), bill.total().setScale(2, RoundingMode.HALF_UP).toPlainString()));
+        String total = bill.total().setScale(2, RoundingMode.HALF_UP).toPlainString();
+        // ENG-02: with feedback on, the bill goes with its own template and private link. A bill already sent keeps its link.
+        boolean alreadySent = jdbc.queryForObject("""
+                select count(*) from crm_message_log where tenant_id = ? and kind = 'INVOICE' and ref_key = ?""",
+                Long.class, tenantId, in.invoiceId().toString()) > 0;
+        var link = alreadySent ? java.util.Optional.<FeedbackService.Link>empty()
+                : feedback.linkFor(tenantId, in.invoiceId(), bill.partyId());
+        boolean fresh = messenger.send(tenantId, bill.partyId(), "INVOICE", in.invoiceId().toString(), null,
+                link.map(FeedbackService.Link::template).orElse(template),
+                link.map(l -> List.of(bill.docNo(), total, l.url())).orElseGet(() -> List.of(bill.docNo(), total)));
         var outcome = jdbc.queryForMap("""
                 select status, reason from crm_message_log where tenant_id = ? and kind = 'INVOICE' and ref_key = ?""",
                 tenantId, in.invoiceId().toString());

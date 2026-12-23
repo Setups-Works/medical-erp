@@ -260,4 +260,10 @@ IJX-02 built. Not run locally: backend tests, web tests, Playwright (owner instr
 
 **Offers & coupons (`/crm/offers`, CRM-05, PRC-15, Hub BE #1716 / FE #1717, V202612301600, 23-12-2026):** offers on medicines, on the whole bill, buy some get some, and combos, for chosen branches, days, hours, customer segments or past spending, with or without a coupon code and with use limits. The counter takes them off by itself and shows each one; the page also shows what every offer gave. Prescription medicines get none unless the business turns that on. Not tried on staging.
 
-**Gift vouchers and flash sales (`/crm/vouchers`, CRM-09, Hub BE #1718 / FE #1719, V202612301700, 23-12-2026):** sell a voucher for money, print it, spend it on one or more counter bills of the same company, refund it while unused, give it a later last day, and close it once expired. The money is booked as owed until then and is part of the counter closing. Flash sales give each medicine its own price from one moment to another. Vouchers need a connection at the counter. Not tried on staging.
+**Gift vouchers and flash sales (`/crm/vouchers`, CRM-09, Hub BE #1718 / FE #1719, V202612302000, 23-12-2026):** sell a voucher for money, print it, spend it on one or more counter bills of the same company, refund it while unused, give it a later last day, and close it once expired. The money is booked as owed until then and is part of the counter closing. Flash sales give each medicine its own price from one moment to another. Vouchers need a connection at the counter. Not tried on staging.
+
+Customer feedback (ENG-02, `/crm/feedback`, Hub BE #1720 / FE #1721): a private link on the WhatsApp bill (off by default), one answer per bill, staff list with average and follow-up.
+
+Dose reminders (NTF-06, `/crm/reminders?type=dose`, Hub BE #1722 / FE #1725): opt-in only reminders with recorded consent, sealed medicine names, off until switched on.
+
+Support tickets (CRM-07, `/crm/tickets`, Hub BE #1726 / FE #1727): customer issues with priority deadlines, assignee, history and resolution.

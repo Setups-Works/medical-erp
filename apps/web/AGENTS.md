@@ -532,3 +532,12 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Gift vouchers and flash sales (`/crm/vouchers`, CRM-09)
 `features/giftVouchers` (`features/vouchers` is the stock vouchers screen, something else). The voucher id is made once per open dialog, so a retry sells one voucher. At the counter `VoucherCodeField` asks what is left; saving the bill checks again. A bill with a voucher is never kept offline (`offlineQueue`). Flash sales use the offers API with `flash=true`. Balances have `staleTime: 0`.
+
+## Customer feedback (ENG-02)
+`/crm/feedback` is `features/crm/components/FeedbackScreen.tsx` (summary, list, follow-up, `FeedbackSettingsCard`). `/feedback?t=` (outside the signed-in shell) is `PublicFeedbackScreen.tsx`, the page behind the link on a bill.
+
+## Dose reminders (NTF-06)
+`/crm/reminders?type=dose` is the third tab of `RemindersScreen`: `DoseReminders.tsx` (list, messages sent, stop on the patient's word), `DosePlanForm.tsx` (consent and who gave it), `DoseSettingsCard.tsx`.
+
+## Customer support tickets (CRM-07)
+`/crm/tickets` is `features/crm/components/TicketsScreen.tsx` with `NewTicketForm` and `TicketDetailPanel` (status, assignee, resolution, history and notes).
