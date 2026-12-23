@@ -34,6 +34,8 @@ src/main/resources/
 src/test/java/com/setupsworks/meno/
   architecture/   ModulithTest, ArchUnit rules
   support/        Testcontainers base, CrossTenantAccessTest, fixtures, fixed Clock
+                  (each distinct test context owns a PostgreSQL container; src/test/resources/spring.properties
+                  caps the idle ones, so do not raise it: the CI runner ran out of memory at Spring's default of 32)
   modules/<m>/    Unit + integration tests per module
   scenarios/      Cross-module business scenarios (Ashok + Kamesh)
 ```
