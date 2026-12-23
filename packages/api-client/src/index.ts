@@ -1124,3 +1124,8 @@ export type FeedbackPage = S["FeedbackPage"];
 export type FeedbackRow = S["FeedbackRow"];
 export type FeedbackSettings = S["FeedbackSettings"];
 export type PublicFeedbackForm = S["PublicFeedbackForm"];
+
+// Dose reminders (NTF-06)
+export type DosePlan = S["DosePlan"];
+export type DosePlanPage = S["DosePlanPage"];
+export type DoseSettings = S["DoseSettings"];

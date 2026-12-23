@@ -484,6 +484,10 @@ meno:
       base-url: ${MENO_PINCODE_BASE_URL:https://api.postalpincode.in}
       timeout: ${MENO_PINCODE_TIMEOUT:PT5S}
   crm:
+    # NTF-06: how often due dose reminders are sent, and how late one may still go out.
+    dose:
+      cron: "${MENO_CRM_DOSE_CRON:0 */10 * * * *}"
+      grace-minutes: ${MENO_CRM_DOSE_GRACE_MINUTES:30}
     # ENG-02: the public page a feedback link opens (the token is appended).
     feedback:
       link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/feedback/?t=

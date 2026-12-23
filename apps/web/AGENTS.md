@@ -532,3 +532,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Customer feedback (ENG-02)
 `/crm/feedback` is `features/crm/components/FeedbackScreen.tsx` (summary, list, follow-up, `FeedbackSettingsCard`). `/feedback?t=` (outside the signed-in shell) is `PublicFeedbackScreen.tsx`, the page behind the link on a bill.
+
+## Dose reminders (NTF-06)
+`/crm/reminders?type=dose` is the third tab of `RemindersScreen`: `DoseReminders.tsx` (list, messages sent, stop on the patient's word), `DosePlanForm.tsx` (consent and who gave it), `DoseSettingsCard.tsx`.

@@ -583,3 +583,6 @@ Also: permissions `accounting.incometax.view`, `accounting.incometax.manage` (OW
 
 ### Customer feedback (ENG-02, V202612301700)
 - `crm_feedback_setting(tenant_id pk, enabled default false, template, link_days 1..365, question ≤200)` (on only with a template) and `crm_feedback(id, tenant_id, branch_id, invoice_id unique per tenant, party_id, token_hash unique, created_at, expires_at, rating 1..5, comment ≤1000, submitted_at, status NEW|SEEN|RESOLVED, staff_note ≤300, handled_by/at, version)`, both RLS. Only the SHA-256 of the link's token is stored. Permissions `crm.feedback.view|manage` (owner, branch manager).
+
+### Dose reminders (NTF-06, V202612301800)
+- `crm_dose_setting(tenant_id pk, enabled default false, template, name_medicine default false)` and `crm_dose_plan(id, tenant_id, party_id, medicine (envelope-sealed: ciphertext, nonce, wrapped key, key id), times varchar(5)[] 1..6, start_date, end_date within a year, consent_given_by PATIENT|GUARDIAN, consent_at/by, withdrawn_at/by, active, version)`, RLS; a withdrawn row is inactive with the medicine erased (check). Sends are rows of `crm_message_log` with kind `DOSE` (one per plan, day and time). Permissions `crm.dose.view|manage` (owner, branch manager, pharmacist).
