@@ -31,6 +31,7 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 | Memberships `/crm/memberships` | Plans, members, staff renewal alerts, member discount at the counter (CRM-08). The fee is recorded, not posted to the books. Java not compiled or tested. |
 | CRM dashboard `/crm` | Active customers, refills due, open complaints, loyalty, members (CRM-03). Java not compiled or tested. |
 | Complaints `/crm/complaints` | Register with type, owner, due date, resolution and bill number (CRM-02). Java not compiled or tested. |
+| WhatsApp `/admin/integrations/whatsapp` | Partial: campaigns with a result per message (ENG-01). No real provider connection yet, so nothing is delivered. Java not compiled or tested. |
 | Data health `/admin/data-health` (ADM-14) | built, backend not verified | Run five checks (stock vs ledger, unbalanced vouchers, medicines without HSN, duplicate parties, batches below zero), each finding linking to the screen that fixes it. |
 | Login history `/admin/login-history` (ADM-05) | built | Sign-ins and sign-outs-everywhere from the audit log (person and date filters), your own active sessions, sign out one or all others. Auditor role gets `audit.log.view`. Failed sign-ins are not listed. |
 | Dosage labels `/sales/labels` (INV-21) | built | Print labels from a posted bill: patient, quantity, dose, frequency, timing, instructions, register number, external-use words. Nothing about the patient is stored; the print is audited. No schema change. Pharmacist review of the sample layout is still advised. |

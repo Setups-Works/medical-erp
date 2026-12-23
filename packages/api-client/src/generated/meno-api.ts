@@ -3697,6 +3697,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WhatsApp campaigns */
+        get: operations["listCampaigns"];
+        put?: never;
+        /** Send a campaign */
+        post: operations["sendCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/complaints": {
         parameters: {
             query?: never;
@@ -20282,6 +20300,32 @@ export interface components {
             planOptions?: components["schemas"]["PlanOption"][];
             subscription?: components["schemas"]["Subscription"];
             usage?: components["schemas"]["Usage"];
+        };
+        Campaign: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            template?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: int64 */
+            sent?: number;
+            /** Format: int64 */
+            failed?: number;
+            /** Format: int64 */
+            notSent?: number;
+        };
+        CampaignBook: {
+            connected?: boolean;
+            items?: components["schemas"]["Campaign"][];
+        };
+        CampaignRequest: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            template?: string;
+            /** Format: uuid */
+            segmentId?: string;
         };
         CaptureRequest: {
             /** Format: uuid */
@@ -45004,6 +45048,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+        };
+    };
+    listCampaigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignBook"];
+                };
+            };
+        };
+    };
+    sendCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignBook"];
                 };
             };
         };

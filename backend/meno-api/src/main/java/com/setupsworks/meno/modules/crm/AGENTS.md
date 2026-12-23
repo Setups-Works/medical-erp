@@ -7,3 +7,4 @@ Loyalty, segments, memberships and the CRM dashboard. Reads party and sales tabl
 - `GET /api/v1/crm/dashboard?days=` (CRM-03): active customers, refills due, points, members. Includes unresolved complaints.
 - `GET/POST /api/v1/crm/complaints` (CRM-02): register with status, owner, due date, resolution and bill number.
 - `GET /api/v1/crm/customers/{partyId}/benefits`: the counter offers the member discount as the bill discount and points as extra bill discount; the redemption is written to the ledger after the bill posts (not one transaction).
+- `GET/POST /api/v1/crm/campaigns` (ENG-01): approved template, consenting customers, 500 at most, result per message. `CrmMessenger` is the only way crm sends. No real provider exists yet (`meno.whatsapp.provider` none or log).

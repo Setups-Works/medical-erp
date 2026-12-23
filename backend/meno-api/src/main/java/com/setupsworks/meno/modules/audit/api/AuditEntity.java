@@ -122,6 +122,7 @@ public enum AuditEntity {
     PERIOD_LOCK("Period lock"),
     JOURNAL("Journal voucher"),
     COMMISSION_VOUCHER("Commission voucher"),
+    WHATSAPP_CAMPAIGN("WhatsApp campaign"),
     COMPLAINT("Complaint"),
     MEMBERSHIP_PLAN("Membership plan"),
     MEMBERSHIP("Membership"),
