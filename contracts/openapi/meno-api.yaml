@@ -49908,9 +49908,7 @@ components:
           maxLength: 100
           minLength: 0
         baseAmount:
-          type: number
-          maximum: 9999999999
-          minimum: 0.01
+          type: string
         date:
           type: string
           format: date
@@ -49925,9 +49923,7 @@ components:
           minLength: 1
           pattern: SALESMAN|AGENT
         percent:
-          type: number
-          maximum: 100
-          minimum: 0.01
+          type: string
         salesmanId:
           type: string
           format: uuid
@@ -53023,8 +53019,7 @@ components:
           maximum: 10000
           minimum: 1
         minSpend:
-          type: number
-          minimum: 0.01
+          type: string
         name:
           type: string
           maxLength: 100
@@ -61627,13 +61622,9 @@ components:
           maximum: 1000000
           minimum: 0
         pointValue:
-          type: number
-          maximum: 10000
-          minimum: 0
+          type: string
         pointsPerHundred:
-          type: number
-          maximum: 10000
-          minimum: 0
+          type: string
         version:
           type: integer
           format: int64
@@ -61985,12 +61976,9 @@ components:
         active:
           type: boolean
         discountPercent:
-          type: number
-          maximum: 100
-          minimum: 0
+          type: string
         fee:
-          type: number
-          minimum: 0
+          type: string
         freeDelivery:
           type: boolean
         id:

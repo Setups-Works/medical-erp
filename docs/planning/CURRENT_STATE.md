@@ -221,3 +221,5 @@ LIC-04, 05, 06, 09, 10 built. Restricted mode, renewal and pro-rata ship off (R-
 
 ## Stock journal page (Hub #1638 / #1639)
 IJX-02 built. Not run locally: backend tests, web tests, Playwright (owner instruction). OpenAPI edited by hand.
+
+**POS billing, counter lookups (23-12-2026):** substitutes for an out-of-stock medicine (POS-16), repeat the last bill (POS-17) and last rate / discount per line (MKT-05). Still open on the page: POS-23, POS-24, POS-26, POS-30, MKT-07, CMP-13, CAT-21, CAT-22 and parts of PRC-06, GST-01 and POS-31.

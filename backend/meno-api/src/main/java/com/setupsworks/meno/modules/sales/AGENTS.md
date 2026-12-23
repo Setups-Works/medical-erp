@@ -17,6 +17,10 @@ InvoicePosted, InvoiceCancelled, OrderConfirmed
 ## Allowed dependencies
 catalog::api, party::api, pricing::api, taxation::api, inventory::api, compliance::api, tenancy::api
 
+## Built so far (counter lookups, POS-16 / POS-17 / MKT-05, Hub BE #1298, 23-12-2026)
+- `GET /api/v1/pos/items/{itemId}/substitutes` (same salts, strength and form, stocked first, `catalog::api BillingItems.substitutes`), `GET /api/v1/pos/customers/{partyId}/last-bill` (last POSTED bill with today's sellable batches) and `.../last-rates?itemId=a,b` (last rate and discount per medicine). All need `sales.bill.create`; read only, no schema change. Discounts are not carried into a repeated bill.
+- Screen: a medicine with no stock opens substitutes; `Alt+R` repeats the customer's last bill; each line shows the customer's last price.
+
 ## Built so far (P4, Discount report read side, RPT-15, Hub BE #1264, 09-12-2026)
 - **Public API `sales.api.SalesDiscountHistory`** (`byItem` / `byItemCount`, `byUser` / `byUserCount`, filter `DiscountFilter(branchId, from, to, q)`): POSTED invoices only, rows with a discount only. By medicine: sum of line `discount` against `sum(qty x rate)`, discounted lines and distinct bills. By user: sum of invoice `discount_total` against `gross_total`, grouped by `created_by` (name from `app_user`; bills with no recorded user form one row). Biggest discount first. `SalesDiscountHistoryService` over `SalesDiscountQueries` (JDBC under RLS, tenant filtered too). No permission check: reporting does that (`reporting.discount.view`). No schema change. `sales.api` is a named interface (`package-info`).
 ## Built so far (P4, Batch-wise sales read side, RPT-14, Hub BE #1262, 09-12-2026)

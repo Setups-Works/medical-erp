@@ -21334,7 +21334,7 @@ export interface components {
             /** Format: uuid */
             agentId?: string;
             agentName?: string;
-            baseAmount?: number;
+            baseAmount?: string;
             /** Format: date */
             date?: string;
             /** Format: date */
@@ -21342,7 +21342,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             payeeType: string;
-            percent?: number;
+            percent?: string;
             /** Format: uuid */
             salesmanId?: string;
             /** Format: date */
@@ -22909,7 +22909,7 @@ export interface components {
             inactiveDays?: number;
             /** Format: int32 */
             minBills?: number;
-            minSpend?: number;
+            minSpend?: string;
             name: string;
             scheduleCode?: string;
             /** Format: int64 */
@@ -27254,8 +27254,8 @@ export interface components {
             enabled?: boolean;
             /** Format: int32 */
             minRedeemPoints?: number;
-            pointValue: number;
-            pointsPerHundred: number;
+            pointValue: string;
+            pointsPerHundred: string;
             /** Format: int64 */
             version?: number;
         };
@@ -27435,8 +27435,8 @@ export interface components {
         };
         MembershipPlanRequest: {
             active?: boolean;
-            discountPercent: number;
-            fee: number;
+            discountPercent: string;
+            fee: string;
             freeDelivery?: boolean;
             /** Format: uuid */
             id: string;

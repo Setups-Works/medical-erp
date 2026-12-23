@@ -94,7 +94,8 @@ export type ApiClientConfig = {
 
 type RequestOptions<O> = {
   params?: PathParams<O>;
-  query?: Record<string, string | number | boolean | undefined>;
+  /** A list is sent comma-separated, which the API reads back as a list. */
+  query?: Record<string, string | number | boolean | readonly string[] | undefined>;
   body?: RequestBody<O>;
   formData?: FormData;
   /** "text" for endpoints that answer a file (CSV): the body comes back as a string instead of parsed JSON. */
