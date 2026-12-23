@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Tables of V202612303300. Every statement is scoped to the current tenant; row-level security is the second net. */
+/** Tables of V202612303400. Every statement is scoped to the current tenant; row-level security is the second net. */
 @Repository
 public class OnlineStore {
 
