@@ -1,4 +1,4 @@
-package com.setupsworks.meno.modules.taxation.api;
+package com.setupsworks.meno.common.gst;
 
 /**
  * Intra- or inter-state supply, CALCULATIONS.md section 24 and RESEARCHED_ANSWERS R-54. Pure rule, no database. Java twin

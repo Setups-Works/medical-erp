@@ -9,7 +9,7 @@ GST calculation, HSN rates, e-invoice/e-way bill via GSP, GSTR exports.
 tax_rate, hsn_tax, hsn_rate_change, hsn_rate_change_line (built); einvoice_request, gstr_export (planned)
 
 ## Public API (`taxation.api`)
-GstCalculator.calculate(TaxRequest), EInvoiceService
+EInvoiceService (planned). The pure GST maths (`GstCalculator`, `PlaceOfSupply`) is in `common.gst`, not here: `subscription` needs it for license invoices, and a dependency on this module would close a cycle (tenancy → subscription → taxation → catalog → imports → tenancy).
 
 ## Events published
 —
@@ -18,7 +18,7 @@ GstCalculator.calculate(TaxRequest), EInvoiceService
 audit::api (every write is recorded), tenancy::api (`CompanyDirectory`: the GST registrations list)
 
 ## Cess and place of supply (GST-01, Hub #1298 / #1299, 15-12-2026)
-- `taxation.api` `GstCalculator.lineWithCess` / `invoiceWithCess` (cess on the taxable value, never split; with cess 0 identical to `line`) and `PlaceOfSupply.determine(branchState, gstin, stateCode)` (GSTIN state, else state on record, else the branch's). TypeScript twins in `packages/billing-engine` (`calcLineWithCess`, `placeOfSupply`). Vectors `gst/cess.json` (8) and `gst/place-of-supply.json` (6), written first by `scripts/vectors/generate_cess_vectors.py`; both engines pass all 86. Rules R-54 / R-55 (⚠ CA).
+- `common.gst` `GstCalculator.lineWithCess` / `invoiceWithCess` (cess on the taxable value, never split; with cess 0 identical to `line`) and `PlaceOfSupply.determine(branchState, gstin, stateCode)` (GSTIN state, else state on record, else the branch's). TypeScript twins in `packages/billing-engine` (`calcLineWithCess`, `placeOfSupply`). Vectors `gst/cess.json` (8) and `gst/place-of-supply.json` (6), written first by `scripts/vectors/generate_cess_vectors.py`; both engines pass all 86. Rules R-54 / R-55 (⚠ CA).
 - Not wired into a screen: there is no POS billing yet. Purchase entry still decides intra / inter-state itself and refuses a medicine whose rate carries cess.
 
 ## Error codes
@@ -75,7 +75,7 @@ marked "mine" is this task's own choice; Prakalya to confirm (open questions go 
   should be once rates exist).
 
 ## GST calculator (Hub #377)
-`api/GstCalculator` (pure static, BigDecimal, no Spring): `line` and `invoice`, CALCULATIONS.md sections 2-4, twin of `calcLine` / `calcInvoice`. Rates, the CGST/SGST odd-paisa head and grand-total rounding are parameters. Passes `gst/`, `pricing/exclusive.json` and `schemes/free-and-scheme.json` via `TestVectorsTest`. Other engine functions: `docs/architecture/BACKEND_IMPLEMENTATION.md` section 4.
+`common/gst/GstCalculator` (pure static, BigDecimal, no Spring): `line` and `invoice`, CALCULATIONS.md sections 2-4, twin of `calcLine` / `calcInvoice`. Rates, the CGST/SGST odd-paisa head and grand-total rounding are parameters. Passes `gst/`, `pricing/exclusive.json` and `schemes/free-and-scheme.json` via `TestVectorsTest`. Other engine functions: `docs/architecture/BACKEND_IMPLEMENTATION.md` section 4.
 
 ## Implements `catalog.api.TaxRateDirectory` (Add medicine, Hub BE #1176)
 `service/TaxRateDirectoryService` (read only) answers catalog's questions "which GST does this HSN carry on this date", "this rate id" and "rates in force" from `HsnRateStore` / `TaxRateStore`. catalog depends on its own interface, not on taxation (taxation already depends on `catalog::api`), so the module graph stays acyclic.

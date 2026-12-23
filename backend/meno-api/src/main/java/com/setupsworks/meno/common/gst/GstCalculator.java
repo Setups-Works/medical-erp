@@ -1,4 +1,4 @@
-package com.setupsworks.meno.modules.taxation.api;
+package com.setupsworks.meno.common.gst;
 
 import static com.setupsworks.meno.common.money.Decimals.div;
 import static com.setupsworks.meno.common.money.Decimals.orZero;

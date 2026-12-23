@@ -1,13 +1,13 @@
-package com.setupsworks.meno.modules.taxation.api;
+package com.setupsworks.meno.common.gst;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.setupsworks.meno.modules.inventory.api.Expiry;
 import com.setupsworks.meno.modules.pricing.api.Allocation;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator.LineInput;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator.PriceMode;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator.SplitRounding;
+import com.setupsworks.meno.common.gst.GstCalculator.LineInput;
+import com.setupsworks.meno.common.gst.GstCalculator.PriceMode;
+import com.setupsworks.meno.common.gst.GstCalculator.SplitRounding;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;

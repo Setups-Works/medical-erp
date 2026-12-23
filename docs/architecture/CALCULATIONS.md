@@ -166,7 +166,7 @@ Every section above gets test vectors under `contracts/test-vectors/<section>/` 
 
 | Where | Implementation |
 |---|---|
-| Server (truth) | `modules/taxation` `GstCalculator`, `modules/pricing` `PricingEngine` (Java, BigDecimal) |
+| Server (truth) | `common/gst` `GstCalculator`, `PlaceOfSupply`, `modules/pricing` `PricingEngine` (Java, BigDecimal) |
 | Offline desktop + live preview in UI | `packages/billing-engine` (TS, decimal.js) |
 | Contract | `contracts/test-vectors/{gst,pricing,schemes}/*.json` — `{ name, input, expected }` |
 

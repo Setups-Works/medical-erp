@@ -4,7 +4,7 @@ import static com.setupsworks.meno.common.money.Decimals.div;
 import static com.setupsworks.meno.common.money.Decimals.round;
 import static com.setupsworks.meno.common.money.Decimals.sum;
 
-import com.setupsworks.meno.modules.taxation.api.GstCalculator;
+import com.setupsworks.meno.common.gst.GstCalculator;
 import java.math.BigDecimal;
 import java.util.List;
 

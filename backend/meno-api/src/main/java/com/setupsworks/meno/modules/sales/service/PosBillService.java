@@ -37,7 +37,7 @@ import com.setupsworks.meno.modules.sales.api.PrescriptionCheck;
 import com.setupsworks.meno.modules.sales.domain.HeldBillRules;
 import com.setupsworks.meno.modules.sales.domain.PosMaths;
 import com.setupsworks.meno.modules.sales.repository.PosBillStore;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator.PriceMode;
+import com.setupsworks.meno.common.gst.GstCalculator.PriceMode;
 import com.setupsworks.meno.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.meno.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.meno.modules.tenancy.api.BranchFiscalYear;

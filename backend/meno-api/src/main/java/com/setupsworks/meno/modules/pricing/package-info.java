@@ -5,6 +5,6 @@
  * is built for PRC-06.
  */
 @org.springframework.modulith.ApplicationModule(id = "pricing", allowedDependencies = {
-        "approval::api", "audit::api", "catalog::api", "identity::api", "party::api", "taxation::api", "tenancy::api"
+        "approval::api", "audit::api", "catalog::api", "identity::api", "party::api", "tenancy::api"
 })
 package com.setupsworks.meno.modules.pricing;

@@ -5,12 +5,12 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.function.Function;
 
-import com.setupsworks.meno.modules.taxation.api.GstCalculator;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator.CessInput;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator.CessLineResult;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator.LineInput;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator.PriceMode;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator.SplitRounding;
+import com.setupsworks.meno.common.gst.GstCalculator;
+import com.setupsworks.meno.common.gst.GstCalculator.CessInput;
+import com.setupsworks.meno.common.gst.GstCalculator.CessLineResult;
+import com.setupsworks.meno.common.gst.GstCalculator.LineInput;
+import com.setupsworks.meno.common.gst.GstCalculator.PriceMode;
+import com.setupsworks.meno.common.gst.GstCalculator.SplitRounding;
 
 /**
  * The arithmetic of a counter bill (CALCULATIONS.md): a line's quantity and unit price, the item discount and the bill

@@ -21,8 +21,8 @@ import com.setupsworks.meno.modules.subscription.repository.LicenseConsoleStore;
 import com.setupsworks.meno.modules.subscription.repository.LicenseInvoiceStore;
 import com.setupsworks.meno.modules.subscription.repository.LicenseInvoiceStore.Invoice;
 import com.setupsworks.meno.modules.subscription.repository.LicenseInvoiceStore.Profile;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator;
-import com.setupsworks.meno.modules.taxation.api.PlaceOfSupply;
+import com.setupsworks.meno.common.gst.GstCalculator;
+import com.setupsworks.meno.common.gst.PlaceOfSupply;
 import com.setupsworks.meno.security.PlatformAccess;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * GST invoices to license buyers (LIC-11, R-36, R-04). The rate, service code and MENO's own details come from the
  * billing profile staff type in; with none in force nothing can be invoiced. A raised invoice is never changed: a full
- * credit note reverses it. The maths is the taxation module's (exclusive price, one line).
+ * credit note reverses it. The maths is the shared {@code common.gst} calculator's (exclusive price, one line).
  */
 @Service
 public class LicenseInvoiceService {
