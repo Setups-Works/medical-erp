@@ -120,6 +120,7 @@ public enum AuditEntity {
     PERIOD_LOCK("Period lock"),
     JOURNAL("Journal voucher"),
     COMMISSION_VOUCHER("Commission voucher"),
+    LOYALTY_PROGRAM("Loyalty rules"),
     FINANCIAL_YEAR("Financial year"),
     STOCK_DESTRUCTION("Stock destruction"),
     CHEQUE_BOUNCE("Cheque bounce"),

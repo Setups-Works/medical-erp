@@ -8851,6 +8851,37 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/crm/loyalty-program:
+    get:
+      operationId: getLoyaltyProgram
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+          description: Success
+      summary: Read the loyalty rules
+      tags:
+      - CRM
+    put:
+      operationId: updateLoyaltyProgram
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoyaltyProgramRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+          description: Success
+      summary: Change the loyalty rules
+      tags:
+      - CRM
   /api/v1/custom-fields:
     get:
       description: Needs customfield.field.view.
@@ -60416,6 +60447,36 @@ components:
           type: integer
           format: int64
         outCount:
+          type: integer
+          format: int64
+    LoyaltyProgram:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        pointsPerHundred:
+          type: string
+        pointValue:
+          type: string
+        minRedeemPoints:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    LoyaltyProgramRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        pointsPerHundred:
+          type: string
+        pointValue:
+          type: string
+        minRedeemPoints:
+          type: integer
+          format: int32
+        version:
           type: integer
           format: int64
     MakerOption:
