@@ -41,6 +41,7 @@ export const keys = {
   memberships: ["crm", "memberships"] as const,
   crmDashboard: (days: number) => ["crm", "dashboard", days] as const,
   complaints: ["crm", "complaints"] as const,
+  feedback: { all: ["crm", "feedback"] as const, settings: ["crm", "feedback", "settings"] as const, list: (status: string, maxRating: string, page: number) => ["crm", "feedback", "list", status, maxRating, page] as const, form: (token: string) => ["crm", "feedback", "form", token] as const },
   customerBenefits: (id: string) => ["crm", "benefits", id] as const,
   campaigns: ["crm", "campaigns"] as const,
   followUps: ["crm", "follow-ups"] as const,

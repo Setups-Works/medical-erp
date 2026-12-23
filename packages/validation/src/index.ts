@@ -53,6 +53,7 @@ export * from "./centralControl";
 export * from "./customFields";
 export * from "./branchClone";
 export * from "./reliability";
+export * from "./feedback";
 export * from "./approval";
 export * from "./partyRegistration";
 export * from "./salesOrder";

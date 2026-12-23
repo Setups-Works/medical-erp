@@ -62,6 +62,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invoice-verification/*").permitAll()
                         // Meta's delivery reports: verified by verify token and request signature in the service.
                         .requestMatchers("/api/v1/public/whatsapp/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/feedback/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/feedback/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/accessibility").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/trust-centre").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/security-disclosure", "/.well-known/security.txt").permitAll()

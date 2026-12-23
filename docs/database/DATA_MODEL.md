@@ -580,3 +580,6 @@ Owned by `accounting`. Turnover and profit are read from the vouchers and stock;
 - `advance_tax_payment(id made by the client, tenant_id, pan, tax_year, paid_on, amount, challan_no, audit columns)`: a record only, it posts no voucher. RLS.
 
 Also: permissions `accounting.incometax.view`, `accounting.incometax.manage` (OWNER, ACCOUNTANT); alert rule type `ADVANCE_TAX_DUE`.
+
+### Customer feedback (ENG-02, V202612301700)
+- `crm_feedback_setting(tenant_id pk, enabled default false, template, link_days 1..365, question ≤200)` (on only with a template) and `crm_feedback(id, tenant_id, branch_id, invoice_id unique per tenant, party_id, token_hash unique, created_at, expires_at, rating 1..5, comment ≤1000, submitted_at, status NEW|SEEN|RESOLVED, staff_note ≤300, handled_by/at, version)`, both RLS. Only the SHA-256 of the link's token is stored. Permissions `crm.feedback.view|manage` (owner, branch manager).

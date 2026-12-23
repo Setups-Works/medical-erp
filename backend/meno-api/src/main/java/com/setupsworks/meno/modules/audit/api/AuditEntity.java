@@ -134,6 +134,8 @@ public enum AuditEntity {
     CUSTOMER_OCCASION("Customer greeting dates"),
     FESTIVAL("Festival"),
     CRM_MESSAGE_SETTING("Customer message settings"),
+    CUSTOMER_FEEDBACK("Customer feedback"),
+    FEEDBACK_SETTING("Feedback settings"),
     FOLLOW_UP("Follow-up"),
     WHATSAPP_CAMPAIGN("WhatsApp campaign"),
     COMPLAINT("Complaint"),

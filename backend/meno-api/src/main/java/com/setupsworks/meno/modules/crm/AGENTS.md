@@ -13,3 +13,8 @@ Loyalty, segments, memberships and the CRM dashboard. Reads party and sales tabl
 - `/api/v1/crm/greetings` (CRM-12): birthdays, anniversaries, festivals; consent is the customer's WhatsApp opt-in (turning it off opts out). Dates never go into audit or logs.
 
 - `SegmentService` implements `pricing.api.CustomerSegments`: which segments a customer is in, for offers (crm depends on `pricing::api`).
+
+## Customer feedback (ENG-02, `/crm/feedback`, `V202612301700`)
+- Off until switched on (`PUT /api/v1/crm/feedback/settings`: approved template, days the link stays open, question). With it on, "Send on WhatsApp" on a bill uses that template with four placeholders (name, bill number, total, link) and makes the bill's link; a bill already sent keeps its link and is not sent twice. The base address is `meno.crm.feedback.link-base`.
+- Public `GET|POST /api/v1/public/feedback/{token}` (rate-limited, no account): shop name, bill number and date, question; one answer (the same answer again is accepted, another is `409 CRM_FEEDBACK_ALREADY_SENT`), `410` once lapsed, `404` otherwise. Staff: `GET /api/v1/crm/feedback` (summary over sent and answered, filters by status and lowest rating), `PUT /{id}` (If-Match; seen / resolved with a note). The comment never goes into the audit text.
+- Not built: sending the link by SMS or printing it on the bill, and sending the bill automatically at posting (it is sent when staff share it).
