@@ -14,6 +14,7 @@ export function CrmDashboardScreen() {
   const data = useQuery({ queryKey: keys.crmDashboard(days), queryFn: () => api.get("/api/v1/crm/dashboard", { query: { days } }) });
   const d = data.data;
   const tiles = [
+    { label: "Open complaints", value: d?.openComplaints, note: "Not yet resolved", href: "/crm/complaints/" },
     { label: "Active customers", value: d?.activeCustomers, note: `Billed in the last ${days} days`, href: "/crm/customers/" },
     { label: "Refills due", value: d?.refillsDue, note: "Due in 7 days, or up to 30 days late", href: "/crm/customers/" },
     { label: "Points earned", value: d?.pointsEarned, note: `Last ${days} days`, href: "/crm/loyalty/transactions/" },
@@ -22,7 +23,7 @@ export function CrmDashboardScreen() {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="CRM" title="CRM dashboard" description="Complaints are not shown yet: they are not recorded in MENO." />
+      <PageHeader eyebrow="CRM" title="CRM dashboard" description="Customers, refills, complaints and loyalty." />
       <Field label="Period" className="max-w-48">
         <Select value={String(days)} onValueChange={(v) => setDays(Number(v))} options={[30, 90, 180, 365].map((n) => ({ value: String(n), label: `Last ${n} days` }))} />
       </Field>
