@@ -46,7 +46,7 @@ class SalesInvoiceServiceTest {
     private final UUID user = UUID.randomUUID();
     private final SalesInvoiceStore store = mock(SalesInvoiceStore.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final SalesInvoiceService service = new SalesInvoiceService(store, permissions, new SalesProperties(366),
+    private final SalesInvoiceService service = new SalesInvoiceService(store, permissions, new SalesProperties(366, 5),
             mock(PartyDiscounts.class), mock(StockIssues.class), mock(FinancialYearLookup.class),
             mock(NumberSeriesFacade.class), mock(SettingsFacade.class), mock(com.setupsworks.meno.modules.tenancy.api.LookupLists.class), mock(AuditRecorder.class), Clock.systemUTC(),
             mock(org.springframework.context.ApplicationEventPublisher.class),

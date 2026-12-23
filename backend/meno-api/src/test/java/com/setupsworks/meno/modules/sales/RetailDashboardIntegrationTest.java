@@ -30,9 +30,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Retail dashboard (/dashboard/retail, DSH-02) on PostgreSQL 17. There are no sales invoices, collections or returns yet, so every
- * tile is NOT_AVAILABLE with a null value. The dashboard reads no tenant data, so the cross-tenant check proves both
- * tenants get the same honest answer and that the tenant comes from the token. Synthetic data only.
+ * Retail dashboard (/dashboard/retail, DSH-02) on PostgreSQL 17: a day without bills, who may see it, and another
+ * business. The figures from real bills are checked in {@code PosBillIntegrationTest}. Synthetic data only.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @Import(TestcontainersConfiguration.class)
@@ -59,21 +58,16 @@ class RetailDashboardIntegrationTest {
     EmailSender emailSender;
 
     @Test
-    void ownerSeesEveryTileAsNotAvailable() throws Exception {
+    void aDayWithoutBillsIsARealZero() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "retdashowner", "items-terms");
 
         mvc.perform(get(URL).header("Authorization", owner.bearer())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles.length()").value(5))
-                .andExpect(jsonPath("$.tiles[0].key").value("COUNTER_SALES"))
-                .andExpect(jsonPath("$.tiles[1].key").value("BILLS_TODAY"))
-                .andExpect(jsonPath("$.tiles[2].key").value("COLLECTIONS_BY_MODE"))
-                .andExpect(jsonPath("$.tiles[3].key").value("RETURNS"))
-                .andExpect(jsonPath("$.tiles[4].key").value("TOP_ITEMS"))
-                .andExpect(jsonPath("$.tiles[*].status").value(org.hamcrest.Matchers.everyItem(
-                        org.hamcrest.Matchers.is("NOT_AVAILABLE"))))
-                .andExpect(jsonPath("$.tiles[*].value").value(org.hamcrest.Matchers.everyItem(
-                        org.hamcrest.Matchers.nullValue())))
-                .andExpect(jsonPath("$.tiles[0].reason").value("Needs counter bills (not built yet)."));
+                .andExpect(jsonPath("$.tiles[*].key").value(org.hamcrest.Matchers.contains("COUNTER_SALES",
+                        "BILLS_TODAY", "COLLECTIONS_BY_MODE", "RETURNS", "TOP_ITEMS")))
+                .andExpect(jsonPath("$.tiles[0].value").value("0.00"))
+                .andExpect(jsonPath("$.tiles[1].value").value("0"))
+                .andExpect(jsonPath("$.tiles[4].value").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test

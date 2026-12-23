@@ -17,6 +17,9 @@ InvoicePosted, InvoiceCancelled, OrderConfirmed
 ## Allowed dependencies
 catalog::api, party::api, pricing::api, taxation::api, inventory::api, compliance::api, tenancy::api
 
+## Built so far (Retail dashboard figures, DSH-02, Hub #986)
+- `GET /api/v1/dashboard/retail` -> `{ date, tiles: [{ key, status: "READY", kind: MONEY|COUNT|TOP, value, count, parts: [{label, value}] }] }`: today's (India date) POSTED RETAIL bills of the branches the person works at. COUNTER_SALES (billed), BILLS_TODAY, COLLECTIONS_BY_MODE (`sales_payment` without CREDIT), RETURNS (port `sales.api.DayReturns`, implemented by `returns`), TOP_ITEMS (by line value, `meno.sales.dashboard-top-items`, default 5). A day without bills is a real zero. Replaces the placeholder tiles below.
+
 ## Built so far (walk-in details, POS-30, Hub BE #1298, 23-12-2026)
 - `sales_invoice.walkin_*` (V202612271100): optional mobile, age, gender (lookup `gender`) and address snapshot on a bill with no customer; a mobile needs consent (service + CHECK). `POST /pos/bills` takes `walkIn`; the invoice list search matches the mobile. Not yet: printing them, repeat-visit list (CRM-10), and erasure of walk-in details on a DPDP request.
 

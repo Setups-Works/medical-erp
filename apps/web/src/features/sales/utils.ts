@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import { formatMoney, type Tint } from "@meno/ui";
 import { isApiError, type RetailTile } from "@meno/api-client";
 import { problemMessage } from "@/lib/problem";
 
@@ -34,13 +34,22 @@ export function sortTiles(tiles: readonly RetailTile[]): RetailTile[] {
 export type TileView = { kind: "value"; value: string } | { kind: "unavailable"; reason?: string };
 
 /**
- * What a tile shows. A value string is shown as the server sent it (never parsed or formatted: it may be money).
- * No value (null, undefined or blank) is "not available", whatever the status says, so nothing is ever shown as 0.
+ * What a tile shows. Money is grouped from the server's decimal text (never parsed to a number), a count is shown as
+ * sent and a day with no best seller says so. No value on a tile that isn't READY is "not available", never 0.
  */
 export function tileView(tile: RetailTile): TileView {
+  if (tile.status !== "READY") return { kind: "unavailable" };
   const value = tile.value?.trim();
-  if (value) return { kind: "value", value: tile.value as string };
-  return { kind: "unavailable", reason: tile.reason?.trim() || undefined };
+  if (tile.kind === "TOP") return { kind: "value", value: value || "Nothing sold yet" };
+  if (!value) return { kind: "unavailable" };
+  return { kind: "value", value: tile.kind === "MONEY" ? formatMoney(value) : value };
+}
+
+/** "3 returns" under the Returns tile, "12 bills" under Counter sales; nothing where the count is the value itself. */
+export function tileNote(tile: RetailTile): string | undefined {
+  if (tile.count == null || (tile.key !== "COUNTER_SALES" && tile.key !== "RETURNS")) return undefined;
+  const word = tile.key === "RETURNS" ? "return" : "bill";
+  return `${tile.count} ${word}${tile.count === 1 ? "" : "s"}`;
 }
 
 // ---------------------------------------------------------------- sales invoice list (POS-20)

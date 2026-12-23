@@ -1,33 +1,57 @@
 package com.setupsworks.meno.modules.sales.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
-import com.setupsworks.meno.modules.sales.service.RetailDashboardService.RetailTile;
+import com.setupsworks.meno.modules.identity.api.BranchAccess;
+import com.setupsworks.meno.modules.sales.api.DayReturns;
+import com.setupsworks.meno.modules.sales.repository.RetailDayQueries;
+import com.setupsworks.meno.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-/** The dashboard checks its permission and never invents a number while there is no sales data. */
+/** The dashboard checks its permission, uses the India date and shows nothing of a branch the person can't use. */
 class RetailDashboardServiceTest {
 
+    private final PermissionChecker permissions = Mockito.mock(PermissionChecker.class);
+
+    private final RetailDayQueries queries = Mockito.mock(RetailDayQueries.class);
+
+    private final DayReturns returns = Mockito.mock(DayReturns.class);
+
+    private final BranchDirectory branches = Mockito.mock(BranchDirectory.class);
+
+    private final BranchAccess access = Mockito.mock(BranchAccess.class);
+
+    /** 00:15 on 24 December in India, still 23 December in UTC. */
+    private final RetailDashboardService service = new RetailDashboardService(permissions, queries, returns, branches,
+            access, new SalesProperties(366, 5), Clock.fixed(Instant.parse("2026-12-23T18:45:00Z"), ZoneOffset.UTC));
+
     @Test
-    void everyTileIsNotAvailableWithNoValue() {
-        PermissionChecker permissions = Mockito.mock(PermissionChecker.class);
-        RetailDashboardService service = new RetailDashboardService(permissions);
+    void someoneWithNoBranchSeesZeroAndNoBillIsRead() {
+        Mockito.when(access.usable(any(), any(), anyCollection())).thenReturn(Set.of());
+        Mockito.when(returns.posted(any(), anyCollection(), any())).thenReturn(new DayReturns.Posted(0, BigDecimal.ZERO));
+        Mockito.when(branches.branches(any())).thenReturn(List.of());
 
         var dashboard = TenantContext.callAs(UUID.randomUUID(), UUID.randomUUID(), service::get);
 
         Mockito.verify(permissions).require("sales.dashboard.view");
-        assertThat(dashboard.tiles()).extracting(RetailTile::key).containsExactly("COUNTER_SALES", "BILLS_TODAY",
-                "COLLECTIONS_BY_MODE", "RETURNS", "TOP_ITEMS");
-        assertThat(dashboard.tiles()).allSatisfy(t -> {
-            assertThat(t.status()).isEqualTo("NOT_AVAILABLE");
-            assertThat(t.value()).isNull();
-            assertThat(t.reason()).isNotBlank();
-        });
+        Mockito.verifyNoInteractions(queries);
+        assertThat(dashboard.date()).isEqualTo(LocalDate.of(2026, 12, 24));
+        assertThat(dashboard.tiles()).extracting(RetailDashboardService.RetailTile::value)
+                .containsExactly("0.00", "0", "0.00", "0.00", null);
     }
 }
