@@ -585,7 +585,10 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 
 - Search-as-you-type that acts on a result (the POS counter): while the list still answers the previous text (`keepPreviousData` + debounce) nothing in it may be picked; an early Enter waits for the answer (`PosSearch`).
 
-<<<<<<< HEAD
+## Owner overview (MOB-01, ADR-0030)
+- `/dashboard/owner` is `features/ownerPhone`. It adds no endpoint: it composes the dashboard, approvals, notifications, inventory and credit hooks; `ApprovalDetail` from the approvals screen decides a request. Permissions per part.
+- Phone alerts (`usePhoneAlerts`, pure rules in `alerts.ts`) work only while the page is open. `public/owner-sw.js` (production only) just opens the page when a notification is tapped; it has no fetch handler. No Web Push.
+
 ## Quick bill on a phone (MOB-06, ADR-0031)
 
 - `/sales/quick-bill` is `features/quickBill`. It reuses the counter's queries, cart, payment and safety dialog; the server prices every bill.
@@ -593,8 +596,3 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 - Never use a quote while `isPlaceholderData`: offline, the previous bill's total would stand in for the new one.
 - `printer.ts` (Web Bluetooth) takes every id from `PosOptions.bluetoothPrinter`; `receipt.ts` builds the roll from the invoice's print view.
 - `hooks/useBarcodeCamera.ts` is the camera scan shared with the stock count.
-=======
-## Owner overview (MOB-01, ADR-0030)
-- `/dashboard/owner` is `features/ownerPhone`. It adds no endpoint: it composes the dashboard, approvals, notifications, inventory and credit hooks; `ApprovalDetail` from the approvals screen decides a request. Permissions per part.
-- Phone alerts (`usePhoneAlerts`, pure rules in `alerts.ts`) work only while the page is open. `public/owner-sw.js` (production only) just opens the page when a notification is tapped; it has no fetch handler. No Web Push.
->>>>>>> origin/develop
