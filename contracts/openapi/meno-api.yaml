@@ -351,6 +351,9 @@ tags:
 - description: "Security score, passkey coverage, administrators, sessions, devices,\
     \ risky events and the security policy."
   name: Security centre
+- description: "MENO staff only: recovery targets, backups and their copies, restore\
+    \ drills and performance budgets."
+  name: Reliability
 - description: What a distributor agreed for a medicine between two dates.
   name: Rate contracts
 - description: "No prescription, no sale: what a bill needs before it can be posted."
@@ -23271,7 +23274,7 @@ paths:
     get:
       description: "Waiting requests, running elevations, keys, unreviewed break-glass\
         \ use."
-      operationId: overview_1
+      operationId: overview_2
       responses:
         "200":
           content:
@@ -24011,6 +24014,138 @@ paths:
       summary: Move a business to a release channel
       tags:
       - Platform releases
+  /api/v1/platform/reliability:
+    get:
+      description: Needs platform.reliability.view.
+      operationId: overview_1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reliability"
+          description: OK
+      summary: "Recovery, backups and their copies, drills, and performance budgets\
+        \ at a glance"
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/copies:
+    post:
+      description: Needs platform.reliability.manage. One copy per backup and region;
+        recording again replaces it.
+      operationId: copy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CopyJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReliabilityCopy"
+          description: Created
+      summary: Record where a backup was copied
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/drills:
+    post:
+      description: Needs platform.reliability.manage. The id makes a retry safe; the
+        tier's RTO is kept with the drill.
+      operationId: drill
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DrillJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReliabilityDrill"
+          description: Created
+      summary: Record a timed restore drill
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/measurements:
+    post:
+      description: Needs platform.reliability.manage. Each item has its own id; a
+        replay is ignored.
+      operationId: measurements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeasurementsJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Saved"
+          description: Created
+      summary: Record performance measurements (CI or by hand)
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/pitr:
+    put:
+      description: Needs platform.reliability.manage. Reported by the operator's monitor.
+      operationId: pitr
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PitrJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReliabilityPitr"
+          description: OK
+      summary: Record the database's recovery window
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/settings/{code}:
+    put:
+      description: Needs platform.reliability.manage; If-Match = the setting's version.
+      operationId: setting
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{2,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReliabilitySetting"
+          description: OK
+      summary: Change a recovery setting
+      tags:
+      - Reliability
   /api/v1/platform/security/alerts:
     get:
       description: "Open ones first, newest first. Filter by status OPEN, ACKNOWLEDGED\
@@ -48401,6 +48536,35 @@ components:
           format: uuid
         name:
           type: string
+    CopyJson:
+      type: object
+      properties:
+        backupRunId:
+          type: string
+          format: uuid
+        deletionProtected:
+          type: boolean
+        encrypted:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        immutableUntil:
+          type: string
+          format: date-time
+        keyRef:
+          type: string
+          maxLength: 80
+          minLength: 0
+        region:
+          type: string
+          maxLength: 40
+          minLength: 0
+        separateCredentials:
+          type: boolean
+        verifiedAt:
+          type: string
+          format: date-time
     CounterPage:
       type: object
       properties:
@@ -52505,6 +52669,27 @@ components:
           type: string
         ledgerQty:
           type: string
+    DrillJson:
+      type: object
+      properties:
+        backupRunId:
+          type: string
+          format: uuid
+        finishedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 300
+          minLength: 0
+        passed:
+          type: boolean
+        startedAt:
+          type: string
+          format: date-time
     DrugSchedule:
       type: object
       properties:
@@ -59147,6 +59332,39 @@ components:
         userId:
           type: string
           format: uuid
+    MeasurementJson:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 30
+          minLength: 0
+        id:
+          type: string
+          format: uuid
+        measuredAt:
+          type: string
+          format: date-time
+        valueMs:
+          type: number
+          format: double
+    MeasurementsJson:
+      type: object
+      properties:
+        buildRef:
+          type: string
+          maxLength: 60
+          minLength: 0
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasurementJson"
+          maxItems: 20
+          minItems: 0
+        source:
+          type: string
+          maxLength: 10
+          minLength: 0
     MergeResult:
       type: object
       properties:
@@ -62653,6 +62871,15 @@ components:
           type: string
         stateCode:
           type: string
+    PitrJson:
+      type: object
+      properties:
+        archiveLagMinutes:
+          type: integer
+          format: int32
+        earliestRestorePoint:
+          type: string
+          format: date-time
     Plan:
       type: object
       properties:
@@ -66927,6 +67154,205 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DesktopRelease"
+    Reliability:
+      type: object
+      properties:
+        backups:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityBackup"
+        budgets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityBudget"
+        canManage:
+          type: boolean
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityCheck"
+        drills:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityDrill"
+        pitr:
+          $ref: "#/components/schemas/ReliabilityPitr"
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilitySetting"
+        tier:
+          $ref: "#/components/schemas/ReliabilityTier"
+        tiers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityTier"
+    ReliabilityBackup:
+      type: object
+      properties:
+        copies:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityCopy"
+        finishedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        status:
+          type: string
+        uploaded:
+          type: boolean
+    ReliabilityBudget:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        latest:
+          $ref: "#/components/schemas/ReliabilityMeasurement"
+        measuredOn:
+          type: string
+        passed:
+          type: boolean
+        percentile:
+          type: integer
+          format: int32
+        stale:
+          type: boolean
+        thresholdMs:
+          type: integer
+          format: int32
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityMeasurement"
+    ReliabilityCheck:
+      type: object
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+    ReliabilityCopy:
+      type: object
+      properties:
+        deletionProtected:
+          type: boolean
+        encrypted:
+          type: boolean
+        id:
+          type: string
+        immutableUntil:
+          type: string
+          format: date-time
+        keyRef:
+          type: string
+        region:
+          type: string
+        separateCredentials:
+          type: boolean
+        verifiedAt:
+          type: string
+          format: date-time
+    ReliabilityDrill:
+      type: object
+      properties:
+        by:
+          type: string
+        durationSeconds:
+          type: integer
+          format: int32
+        finishedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        note:
+          type: string
+        passed:
+          type: boolean
+        rtoTargetMinutes:
+          type: integer
+          format: int32
+        startedAt:
+          type: string
+          format: date-time
+        withinRto:
+          type: boolean
+    ReliabilityMeasurement:
+      type: object
+      properties:
+        buildRef:
+          type: string
+        measuredAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+        valueMs:
+          type: number
+          format: double
+    ReliabilityPitr:
+      type: object
+      properties:
+        archiveLagMinutes:
+          type: integer
+          format: int32
+        earliestRestorePoint:
+          type: string
+          format: date-time
+        enabled:
+          type: boolean
+        reportedAt:
+          type: string
+          format: date-time
+        retentionDays:
+          type: integer
+          format: int32
+    ReliabilitySetting:
+      type: object
+      properties:
+        code:
+          type: string
+        intValue:
+          type: integer
+          format: int32
+        label:
+          type: string
+        textValue:
+          type: string
+        unit:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ReliabilityTier:
+      type: object
+      properties:
+        active:
+          type: boolean
+        availabilityPct:
+          type: number
+          format: double
+        code:
+          type: string
+        label:
+          type: string
+        rpoMinutes:
+          type: integer
+          format: int32
+        rtoMinutes:
+          type: integer
+          format: int32
     RenameRequest:
       type: object
       properties:
@@ -69999,6 +70425,12 @@ components:
         sessionMaxHours:
           type: integer
           format: int32
+    Saved:
+      type: object
+      properties:
+        saved:
+          type: integer
+          format: int32
     SavedFilterRequest:
       type: object
       properties:
@@ -70661,6 +71093,16 @@ components:
           type: string
         value:
           type: string
+    SettingJson:
+      type: object
+      properties:
+        intValue:
+          type: integer
+          format: int32
+        textValue:
+          type: string
+          maxLength: 60
+          minLength: 0
     SettingList:
       type: object
       properties:

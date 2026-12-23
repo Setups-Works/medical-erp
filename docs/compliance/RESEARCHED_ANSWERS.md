@@ -798,3 +798,8 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: ISO/IEC 27001:2022 A.8.2 (privileged access rights) and A.8.15 (logging) expect emergency-account use to be reviewed. No statute fixes a period; the 24-hour default and the repeat interval are the builder's choice, configurable and switchable off (0) on the Privileged access page.
 - Source: ISO/IEC 27001:2022 Annex A 8.2, 8.15; general reading. Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
+
+## Reliability, recovery targets and ransomware-resistant backups (PLT-41, PLT-43, SEC-15)
+
+- Answer: no Indian statute fixes an RPO, RTO or backup design for a pharmacy ERP; CERT-In's April 2022 directions require logs kept 180 days and incident reporting in 6 hours, and the DPDP Act 2023 s.8(5) requires reasonable safeguards against data breach. The targets used are the product's own tiers (ENTERPRISE_READINESS.md section 1). For ransomware resistance the checks follow the common guidance (CISA #StopRansomware: offline or immutable, encrypted copies with separate credentials, tested restores) and ISO/IEC 27001:2022 A.8.13 (information backup): a copy must be encrypted, locked (immutable) for at least 7 more days, protected from deletion and written with credentials that cannot reach the live system; a restore drill is due every 31 days. These numbers are settings, not code.
+- Source: CERT-In directions 28-04-2022; DPDP Act 2023 s.8; CISA #StopRansomware Guide; ISO/IEC 27001:2022 A.8.13; general reading. Date 2026-12-25. Confidence C (design choices, configuration). Nothing waits on sign-off.

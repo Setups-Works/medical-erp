@@ -966,3 +966,13 @@ export type ClonePreviewKind = S["ClonePreviewKind"];
 export type CloneRun = S["CloneRun"];
 export type CloneHistory = S["CloneHistory"];
 export type CloneKindResult = S["CloneKindResult"];
+
+// Reliability (PLT-41, PLT-43, SEC-15)
+export type Reliability = S["Reliability"];
+export type ReliabilityCheck = S["ReliabilityCheck"];
+export type ReliabilityTier = S["ReliabilityTier"];
+export type ReliabilitySetting = S["ReliabilitySetting"];
+export type ReliabilityBackup = S["ReliabilityBackup"];
+export type ReliabilityCopy = S["ReliabilityCopy"];
+export type ReliabilityDrill = S["ReliabilityDrill"];
+export type ReliabilityBudget = S["ReliabilityBudget"];
