@@ -6260,6 +6260,54 @@ paths:
       summary: Set the branch's own licences (whole set)
       tags:
       - Branches
+  /api/v1/branches/{id}/store-page:
+    get:
+      operationId: getStorePageSettings
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorePageSettings"
+          description: OK
+      tags:
+      - Store page
+    put:
+      operationId: saveStorePageSettings
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StorePageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorePageSettings"
+          description: OK
+      tags:
+      - Store page
   /api/v1/branding:
     get:
       operationId: getBranding
@@ -32452,6 +32500,25 @@ paths:
       summary: "Service status, incidents and planned maintenance"
       tags:
       - Status page
+  /api/v1/public/stores/{slug}:
+    get:
+      operationId: getStorePage
+      parameters:
+      - in: path
+        name: slug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorePage"
+          description: OK
+      security: []
+      tags:
+      - Store page
   /api/v1/public/trust-centre:
     get:
       operationId: getTrustCentre
@@ -89956,6 +90023,107 @@ components:
       required:
       - coldChain
       - name
+    StoreHours:
+      type: object
+      properties:
+        closes:
+          type: string
+        day:
+          type: integer
+          format: int32
+        opens:
+          type: string
+    StoreHoursRequest:
+      type: object
+      properties:
+        closes:
+          type: string
+          pattern: "([01][0-9]|2[0-3]):[0-5][0-9]"
+        day:
+          type: integer
+          format: int32
+          maximum: 7
+          minimum: 1
+        opens:
+          type: string
+          pattern: "([01][0-9]|2[0-3]):[0-5][0-9]"
+      required:
+      - closes
+      - opens
+    StorePage:
+      type: object
+      properties:
+        about:
+          type: string
+        address:
+          type: string
+        branchName:
+          type: string
+        businessName:
+          type: string
+        email:
+          type: string
+        hours:
+          type: array
+          items:
+            $ref: "#/components/schemas/StoreHours"
+        logo:
+          type: string
+        openNow:
+          type: boolean
+        phone:
+          type: string
+        today:
+          type: integer
+          format: int32
+        whatsapp:
+          type: string
+    StorePageRequest:
+      type: object
+      properties:
+        about:
+          type: string
+          maxLength: 500
+          minLength: 0
+        hours:
+          type: array
+          items:
+            $ref: "#/components/schemas/StoreHoursRequest"
+          maxItems: 28
+          minItems: 0
+        published:
+          type: boolean
+        slug:
+          type: string
+          maxLength: 60
+          minLength: 3
+          pattern: "[a-z0-9]+(-[a-z0-9]+)*"
+        whatsapp:
+          type: string
+          pattern: "|\\+91[6-9][0-9]{9}"
+      required:
+      - hours
+      - slug
+    StorePageSettings:
+      type: object
+      properties:
+        about:
+          type: string
+        hours:
+          type: array
+          items:
+            $ref: "#/components/schemas/StoreHours"
+        published:
+          type: boolean
+        slug:
+          type: string
+        url:
+          type: string
+        version:
+          type: integer
+          format: int64
+        whatsapp:
+          type: string
     StoredFileInfo:
       type: object
       properties:

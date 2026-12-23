@@ -570,3 +570,6 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 
 ## Order tracking (DLV-02)
 `/track/?t=` (`OrderTrackingScreen`) and `/track/rider/?t=` (`RiderSharingScreen`, `usePositionSharing`) are public pages outside the app shell; staff make the links on `/delivery` with `LinkShare`. The rider page needs `geolocation=(self)` in the server's Permissions-Policy (`infrastructure/nginx/snippets/security-headers.conf`). The CSP allows no outside frames or images, so the map is a link.
+
+## Store page (OMN-01)
+`/store/?s=` (`features/branches` `StorePageScreen`) is a public page outside the app shell; `StorePageForm` on `/admin/branches` sets it up. Hours are typed as text and read by `parseHours` in `@meno/validation`.

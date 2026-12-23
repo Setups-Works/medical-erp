@@ -116,6 +116,9 @@ meno:
       cron: ${MENO_INVENTORY_RECONCILIATION_CRON:0 30 2 * * *}
       zone: ${MENO_INVENTORY_RECONCILIATION_ZONE:Asia/Kolkata}
   tenancy:
+    # OMN-01: the public page of a branch (its address name is appended).
+    store-page:
+      link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/store/?s=
     # Set-up help (AUT-14): call-request windows (code + words shown), how far ahead a call may be asked for, and the
     # hours a support access grant may last. Builder's choices, Prakalya / Nitheesh to confirm (tenancy AGENTS.md).
     help:
@@ -597,6 +600,7 @@ meno:
       delivery-rider-view: { method: GET, path: "/api/v1/public/delivery/riders/*", capacity: "${MENO_RATE_LIMIT_TRACKING:600}", window: PT10M }
       delivery-rider-share: { method: POST, path: "/api/v1/public/delivery/riders/*", capacity: "${MENO_RATE_LIMIT_TRACKING:600}", window: PT10M }
       delivery-rider-stop: { method: DELETE, path: "/api/v1/public/delivery/riders/*", capacity: "${MENO_RATE_LIMIT_TRACKING_STOP:60}", window: PT10M }
+      store-page: { method: GET, path: "/api/v1/public/stores/*", capacity: "${MENO_RATE_LIMIT_STORE_PAGE:240}", window: PT10M }
       invoice-verification: { method: GET, path: "/api/v1/public/invoice-verification/*", capacity: "${MENO_RATE_LIMIT_INVOICE_VERIFICATION:60}", window: PT10M }
       portal-sign-in: { method: POST, path: /api/v1/public/portal/sign-in, capacity: "${MENO_RATE_LIMIT_PORTAL_SIGN_IN:10}", window: PT1M }
       portal-link-view: { method: GET, path: "/api/v1/public/portal/links/*", capacity: "${MENO_RATE_LIMIT_PORTAL_LINK:30}", window: PT10M }
