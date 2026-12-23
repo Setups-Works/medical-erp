@@ -40,7 +40,7 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-function registerAppProtocol(apiOrigin: string): void {
+function registerAppProtocol(apiOrigin: string, serverTime: (header: string | null) => void): void {
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url);
     if (url.hostname !== "app") return new Response("Not found", { status: 404 });
@@ -58,6 +58,7 @@ function registerAppProtocol(apiOrigin: string): void {
           credentials: "include",
           bypassCustomProtocolHandlers: true,
         } as RequestInit);
+        serverTime(res.headers.get("date"));
         // net.fetch already decoded the body: drop the encoding / length headers or the renderer fails to read it.
         const out = new Headers(res.headers);
         out.delete("content-encoding");
@@ -117,11 +118,11 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  registerAppProtocol(loadApiOrigin());
   installMenu({ window: () => mainWindow, newWindow: createWindow, isDev: !app.isPackaged });
   registerPrintHandlers(() => mainWindow);
   registerHardwareHandlers((sender) => BrowserWindow.fromWebContents(sender) !== null, () => mainWindow);
-  registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
+  const clock = registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
+  registerAppProtocol(loadApiOrigin(), (header) => clock.note(header));
   createWindow();
   initUpdater(() => mainWindow);
   app.on("activate", () => {

@@ -73,7 +73,7 @@ export function buildTemplate(data: MenuData | null, actions: MenuActions, opts:
 
   const file: MenuItemConstructorOptions[] = [
     ...(signedIn
-      ? [cmd("Switch branch…", "switch-branch", "Ctrl+Alt+B"), ...page("Switch company…", "/admin/firms/"), ...page("Printer profiles…", "/admin/printing/"), separator, cmd("Sign out", "sign-out"), separator]
+      ? [cmd("Switch branch…", "switch-branch", "Ctrl+Alt+B"), ...page("Switch company…", "/admin/firms/"), ...page("Printer profiles…", "/admin/printing/"), cmd("Export offline backup…", "offline-backup"), separator, cmd("Sign out", "sign-out"), separator]
       : []),
     { role: opts.mac ? "close" : "quit" },
   ];
