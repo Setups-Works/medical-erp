@@ -8091,6 +8091,64 @@ paths:
       summary: End a ceiling price
       tags:
       - Ceiling prices
+  /api/v1/compliance/controlled-stock:
+    get:
+      operationId: getControlledStock
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: schedule
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlledStock"
+          description: Success
+      summary: Controlled stock
+      tags:
+      - Statutory registers
+  /api/v1/compliance/controlled-stock/export:
+    get:
+      operationId: exportControlledStock
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: schedule
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlledStock"
+          description: Success
+      summary: Controlled stock file
+      tags:
+      - Statutory registers
   /api/v1/compliance/prescription-gate/check:
     post:
       description: "A medicine needs a prescription when its own prescription flag\
@@ -22917,6 +22975,50 @@ paths:
       summary: Remove a link
       tags:
       - Party role links
+  /api/v1/payment-gateway:
+    get:
+      operationId: getPaymentGateway
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentGateway"
+          description: Success
+      summary: Payment link connection
+      tags:
+      - Integrations
+    put:
+      operationId: connectPaymentGateway
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentGatewayRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentGateway"
+          description: Success
+      summary: Save payment keys
+      tags:
+      - Integrations
+  /api/v1/payment-gateway/test:
+    post:
+      operationId: testPaymentGateway
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentGateway"
+          description: Success
+      summary: Test payment keys
+      tags:
+      - Integrations
   /api/v1/period-locks:
     get:
       description: "Needs tenancy.periodlock.view. companyId and status (LOCKED, UNLOCKED,\
@@ -53038,6 +53140,49 @@ components:
           minLength: 0
       required:
       - status
+    ControlledStock:
+      type: object
+      properties:
+        schedules:
+          type: array
+          items:
+            type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        truncated:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ControlledStockRow"
+    ControlledStockRow:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        branch:
+          type: string
+        item:
+          type: string
+        schedule:
+          type: string
+        batchNo:
+          type: string
+        type:
+          type: string
+        docNo:
+          type: string
+        inward:
+          type: string
+        outward:
+          type: string
+        balance:
+          type: string
     ConversionUnit:
       type: object
       properties:
@@ -68286,6 +68431,29 @@ components:
         trendDays:
           type: integer
           format: int32
+    PaymentGateway:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        enabled:
+          type: boolean
+        keyId:
+          type: string
+        lastOkAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+    PaymentGatewayRequest:
+      type: object
+      properties:
+        keyId:
+          type: string
+        keySecret:
+          type: string
+        enabled:
+          type: boolean
     PendingBankChange:
       type: object
       properties:

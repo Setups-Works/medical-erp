@@ -872,3 +872,7 @@ Services at the counter (POS-26) follow R-34: MENO seeds no service and no rate;
 ## Sales targets and incentive slabs (WHS-22), 2026-12-23
 - Answer: how an incentive slab pays is the business's own policy, not a statutory rule, and published plans differ: some pay one rate, set by the band reached, on all sales; others pay each rate only on the sales inside its band. Decided: chosen on each target (percent of all sales, percent per slab, or a fixed amount for the highest slab reached). No slab, percent or amount is built in; a target pays nothing until slabs are entered. The base is posted wholesale sales less returns, before GST, as for commission (WHS-09). MENO shows the figure only: it posts no voucher and deducts no tax.
 - Sources (search summaries, pages not opened): https://pt.slideshare.net/CelineGeorge1/sales-incentives-an-odoo-v12-app (per band) - https://www.scribd.com/document/387292444/incentive (one rate by band reached). Confidence C; configuration, off by default. Nothing waits on sign-off.
+
+## Payment link connection and controlled stock (ADM-01, CMP-10), 2026-12-23
+- Razorpay APIs use HTTP Basic auth with key id and secret: https://razorpay.com/docs/api/authentication.md . Testing with `GET /v1/payment_links` is an inference, not yet tried against a real account. Confidence B.
+- Which schedules are "controlled" is not confirmed: default H1 and X, configuration `meno.compliance.controlled.schedules`. Confidence C.

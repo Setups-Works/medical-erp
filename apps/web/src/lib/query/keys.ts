@@ -51,6 +51,8 @@ export const keys = {
   invoiceShare: ["crm", "invoice-share"] as const,
   gstReturns: (kind: string, period: string, companyId: string) => ["gst", "returns", kind, period, companyId] as const,
   scheduleX: ["compliance", "schedule-x"] as const,
+  paymentGateway: ["integrations", "payment-gateway"] as const,
+  controlledStock: (from: string, to: string, schedule: string) => ["compliance", "controlled-stock", from, to, schedule] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,

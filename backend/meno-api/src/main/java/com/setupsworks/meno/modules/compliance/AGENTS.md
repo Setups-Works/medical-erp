@@ -118,3 +118,4 @@ Table `pharmacist` (V202612171200, RLS), `PharmacistController` -> `PharmacistSe
 - `DispensingFactsService` implements `sales.api.DispensingFacts` (CMP-13): allergy families are matched here from the encrypted patient profile, and only the medicine names leave the module.
 
 - CMP-02 `/api/v1/compliance/schedule-x`: retained duplicate prescription copies (`schedule_x_copy`, kept `meno.compliance.schedule-x.retention-years`, default 2) and Schedule X receipts.
+- CMP-10 `/api/v1/compliance/controlled-stock`: stock ledger of `meno.compliance.controlled.schedules` (H1, X) with running balance per branch.

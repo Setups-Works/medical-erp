@@ -3403,6 +3403,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compliance/controlled-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Controlled stock */
+        get: operations["getControlledStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/controlled-stock/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Controlled stock file */
+        get: operations["exportControlledStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compliance/prescription-gate/check": {
         parameters: {
             query?: never;
@@ -9960,6 +9994,41 @@ export interface paths {
         post?: never;
         /** Remove a link */
         delete: operations["removePartyRoleLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-gateway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payment link connection */
+        get: operations["getPaymentGateway"];
+        /** Save payment keys */
+        put: operations["connectPaymentGateway"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-gateway/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test payment keys */
+        post: operations["testPaymentGateway"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -22950,6 +23019,28 @@ export interface components {
             evidence?: string;
             status: string;
         };
+        ControlledStock: {
+            schedules?: string[];
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            truncated?: boolean;
+            items?: components["schemas"]["ControlledStockRow"][];
+        };
+        ControlledStockRow: {
+            /** Format: date */
+            date?: string;
+            branch?: string;
+            item?: string;
+            schedule?: string;
+            batchNo?: string;
+            type?: string;
+            docNo?: string;
+            inward?: string;
+            outward?: string;
+            balance?: string;
+        };
         ConversionUnit: {
             code?: string;
             /** Format: uuid */
@@ -30631,6 +30722,19 @@ export interface components {
             previousDays?: number;
             /** Format: int32 */
             trendDays?: number;
+        };
+        PaymentGateway: {
+            connected?: boolean;
+            enabled?: boolean;
+            keyId?: string;
+            /** Format: date-time */
+            lastOkAt?: string;
+            lastError?: string;
+        };
+        PaymentGatewayRequest: {
+            keyId?: string;
+            keySecret?: string;
+            enabled?: boolean;
         };
         PendingBankChange: {
             accountLast4?: string;
@@ -46739,6 +46843,54 @@ export interface operations {
             };
         };
     };
+    getControlledStock: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                schedule?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlledStock"];
+                };
+            };
+        };
+    };
+    exportControlledStock: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                schedule?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlledStock"];
+                };
+            };
+        };
+    };
     checkPrescriptionGate: {
         parameters: {
             query?: never;
@@ -62468,6 +62620,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getPaymentGateway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGateway"];
+                };
+            };
+        };
+    };
+    connectPaymentGateway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentGatewayRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGateway"];
+                };
+            };
+        };
+    };
+    testPaymentGateway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGateway"];
+                };
             };
         };
     };
