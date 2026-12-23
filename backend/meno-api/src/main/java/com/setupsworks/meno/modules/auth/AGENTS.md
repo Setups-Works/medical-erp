@@ -41,3 +41,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Login history (ADM-05, `/admin/login-history`, Hub BE #1530 / FE #1531)
 - No endpoint of its own: history is `GET /api/v1/audit-events?action=SIGN_IN|SIGN_OUT_ALL` (`audit.log.view`), sessions are `GET/DELETE /api/v1/auth/sessions`.
 - Failed sign-ins are not in the audit log (no tenant is known for them); they raise a security signal only.
+
+## Single sign-on (PLT-33, PLT-34; `/admin/sso`)
+`SsoAdminService` (set-up), `SsoFlowService` with `OidcProtocol` / `SamlProtocol`, `ScimService`, `SsoPolicy` (enforce). People are created and switched off only through `identity::api` `DirectoryUsers`. Never accept an IdP-initiated SAML response, never hand-write signature checks, never log tokens or assertions. Settings: `meno.auth.sso.*`.

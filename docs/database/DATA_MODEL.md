@@ -606,3 +606,6 @@ No table: it reads posted bills, stock and credit figures. Adds the permissions 
 
 ### Assistant documents (AIA-12, V202612302500)
 `ai_setting.documents_enabled` (default off); `ai_document(title, file_name, content_hash unique per tenant, pages, chunks, embedding_model, version)`; `ai_document_chunk(document_id cascade, page, seq, body (redacted), embedding real[], words tsvector)`, both with RLS; function `ai_cosine(real[], real[])`. The uploaded file is not stored.
+
+### Single sign-on (PLT-33, PLT-34, V202612302700)
+`sso_config` (one per tenant: protocol OIDC | SAML, enabled, enforced, jit, default_role, allowed_domains, provider fields, sealed client secret, login_key), `sso_attempt` (hashed state, single use), `scim_token` (hash only), `scim_link` (directory id of a person), all with RLS. Permissions `security.sso.manage`, `security.sso.breakglass` (owner).

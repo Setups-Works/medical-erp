@@ -9,10 +9,20 @@ import { Button, Callout, Field, Input, PasswordInput } from "@meno/ui";
 import { loginRequest, type LoginForm, type LoginRequest } from "@meno/validation";
 import { applyApiError } from "@/lib/problem";
 import { isApiError } from "@meno/api-client";
+import { env } from "@/config/env";
 import { useFetchChecklist, useLogin, useStepUpLogin } from "../queries";
 import { landingPath, safeNext } from "../utils";
 import { AuthHeading, AuthShell } from "./AuthShell";
 import { LocalMockHint } from "./LocalMockHint";
+
+const SSO_ERRORS: Record<string, string> = {
+  SSO_EXPIRED: "That sign-in took too long or was opened twice. Start again.",
+  SSO_NOT_ALLOWED: "There is no account for you here. Ask the business owner to add you.",
+  SSO_ACCOUNT_DISABLED: "This account is switched off.",
+  SSO_RESPONSE_INVALID: "Your identity provider’s answer couldn’t be accepted.",
+  SSO_PROVIDER_ERROR: "Your identity provider couldn’t be reached.",
+  SUBSCRIPTION_LIMIT_REACHED: "Your business’s plan has no room for another user.",
+};
 
 export function LoginScreen() {
   const router = useRouter();
@@ -62,11 +72,22 @@ export function LoginScreen() {
     router.replace(next ?? (checklist ? landingPath(checklist) : "/dashboard/"));
   });
 
+  // Single sign-on (PLT-33): the business's own link carries its key; a refused answer comes back with a code.
+  const ssoKey = (params.get("sso") ?? "").match(/^[A-Za-z0-9_-]{1,32}$/)?.[0];
+  const ssoError = params.get("ssoError");
+
   return (
     <AuthShell>
       <AuthHeading title="Sign in" description="Welcome back. Sign in to your pharmacy." />
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="login-form">
         {formError && <Callout tone="critical">{formError}</Callout>}
+        {ssoError && <Callout tone="critical" data-testid="sso-error">{SSO_ERRORS[ssoError] ?? "Single sign-on didn’t work. Try again or ask the business owner."}</Callout>}
+        {ssoKey && (
+          <a href={`${env.apiBaseUrl}/api/v1/auth/sso/${ssoKey}/start`} data-testid="sso-start"
+            className="inline-flex h-11 items-center justify-center rounded-card border border-hair text-[14px] font-medium text-ink hover:bg-raised focus-visible:outline-2">
+            Sign in with single sign-on
+          </a>
+        )}
         <Field label="Email or mobile" error={errors.identifier?.message} required>
           <Input
             type="text"

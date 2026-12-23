@@ -33,7 +33,17 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableMethodSecurity
 class SecurityConfig {
 
+    /** PLT-34: a directory's SCIM token is not one of our JWTs, so this path has its own chain; ScimService checks the token. */
     @Bean
+    @org.springframework.core.annotation.Order(1)
+    SecurityFilterChain scimSecurity(HttpSecurity http) throws Exception {
+        http.securityMatcher("/scim/**").csrf(csrf -> csrf.disable()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+        return http.build();
+    }
+
+    @Bean
+    @org.springframework.core.annotation.Order(2)
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
             RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, ApiClientGate apiClients, AccountantAccessGate accountantGate, TenantPolicyGate policyGate,
             org.springframework.core.env.Environment env,
@@ -53,7 +63,9 @@ class SecurityConfig {
                 .authorizeHttpRequests(auth -> { if (separateManagementPort) { auth.requestMatchers("/actuator/prometheus").permitAll(); } auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh",
                                 "/api/v1/auth/logout", "/api/v1/auth/step-up", "/api/v1/auth/signup", "/api/v1/auth/verify-email",
-                                "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll()
+                                "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset", "/api/v1/auth/sso/saml/*/acs").permitAll()
+                        // Single sign-on (PLT-33): nobody is signed in until the identity provider answers.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/sso/*/start", "/api/v1/auth/sso/oidc/callback", "/api/v1/auth/sso/saml/*/metadata").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/signup/options").permitAll()
                         // API keys (ADM-12): the key id and secret in the request are the sign-in.
                         .requestMatchers(HttpMethod.POST, "/api/v1/oauth/token").permitAll()

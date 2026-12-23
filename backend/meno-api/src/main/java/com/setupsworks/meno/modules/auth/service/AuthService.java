@@ -54,10 +54,12 @@ public class AuthService {
     private final Clock clock;
     private final ApplicationEventPublisher events;
     private final LoginProtection protection;
+    private final SsoPolicy sso;
 
     public AuthService(CredentialCheck credentials, RefreshTokenRepository refreshTokens,
             JwtTokenService jwtTokenService, AuthProperties properties, AuditRecorder audit, Clock clock,
-            ApplicationEventPublisher events, LoginProtection protection) {
+            ApplicationEventPublisher events, LoginProtection protection, SsoPolicy sso) {
+        this.sso = sso;
         this.protection = protection;
         this.audit = audit;
         this.events = events;
@@ -83,6 +85,9 @@ public class AuthService {
             case CredentialCheck.Result.Disabled ignored -> throw new MenoException(
                     HttpStatus.FORBIDDEN, "AUTH_ACCOUNT_DISABLED", "This account is disabled.");
         };
+        if (!sso.passwordAllowed(account)) {
+            throw new MenoException(HttpStatus.FORBIDDEN, "AUTH_SSO_REQUIRED", "Your business uses single sign-on. Use the sign-in link your business gave you.");
+        }
         // Login protection (SEC-13): the device and network are noted, a new one is alerted, and when the business asks for it a risky sign-in must answer a passkey first (no token until then).
         LoginProtection.StepUp stepUp = protection.assess(account, client == null ? null : client.ip(), client == null ? null : client.userAgent());
         if (stepUp != null) {
