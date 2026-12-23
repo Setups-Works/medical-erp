@@ -30,12 +30,19 @@ class AuthenticatedRateLimitFilter extends OncePerRequestFilter {
         this.counter = new FixedWindowCounter(clock);
     }
 
+    private static boolean apiClient() {
+        return org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication()
+                instanceof org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken jwt
+                && JwtTokenService.isApiClient(jwt.getToken());
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         if (properties.enabled()) {
             long retryAfter = 0;
-            var user = TenantContext.userId();
+            // An API key has its own ceiling (ApiClientFilter); it must not use up the one of the person who made it.
+            var user = apiClient() ? java.util.Optional.<java.util.UUID>empty() : TenantContext.userId();
             var tenant = TenantContext.tenantId();
             if (RateLimitProperties.active(properties.user()) && user.isPresent()) {
                 retryAfter = counter.hit("user|" + user.get(), properties.user().capacity(), properties.user().window());

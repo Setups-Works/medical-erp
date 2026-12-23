@@ -1167,3 +1167,9 @@ export type TrainingQuestion = S["TrainingQuestion"];
 export type TrainingResult = S["TrainingResult"];
 export type TrainingCertificate = S["TrainingCertificate"];
 export type TrainingStaffRow = S["TrainingStaffRow"];
+
+// API keys (ADM-12)
+export type ApiKey = S["ApiKey"];
+export type ApiKeyList = S["ApiKeyList"];
+export type ApiKeyScope = S["ApiKeyScope"];
+export type ApiKeySecret = S["ApiKeySecret"];

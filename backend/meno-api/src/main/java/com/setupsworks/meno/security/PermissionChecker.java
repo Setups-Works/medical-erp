@@ -53,10 +53,13 @@ public class PermissionChecker {
     private final String supportSuffix;
     private volatile Entry supportEntry;
 
-    PermissionChecker(JdbcTemplate jdbc, Clock clock,
+    private final ApiClientGate apiClients;
+
+    PermissionChecker(JdbcTemplate jdbc, Clock clock, ApiClientGate apiClients,
             @org.springframework.beans.factory.annotation.Value("${meno.support.read-permission-suffix:.view}") String supportSuffix) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.apiClients = apiClients;
         this.supportSuffix = supportSuffix;
     }
 
@@ -77,7 +80,19 @@ public class PermissionChecker {
         return auth instanceof JwtAuthenticationToken jwt && JwtTokenService.isSupport(jwt.getToken());
     }
 
+    /** What an API key's token may do (ADM-12), or empty for a person's token. */
+    private java.util.Optional<Set<String>> apiClientPermissions() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth instanceof JwtAuthenticationToken jwt && JwtTokenService.isApiClient(jwt.getToken())
+                ? java.util.Optional.of(apiClients.permissions(JwtTokenService.scopes(jwt.getToken())))
+                : java.util.Optional.empty();
+    }
+
     public boolean has(String permission) {
+        var apiClient = apiClientPermissions();
+        if (apiClient.isPresent()) {
+            return apiClient.get().contains(permission);
+        }
         if (isSupportSession()) {
             return supportPermissions().contains(permission);
         }
@@ -87,6 +102,10 @@ public class PermissionChecker {
 
     /** Everything the signed-in user may do (union over their roles), sorted; the UI hides what isn't here. */
     public List<String> currentPermissions() {
+        var apiClient = apiClientPermissions();
+        if (apiClient.isPresent()) {
+            return apiClient.get().stream().sorted().toList();
+        }
         if (isSupportSession()) {
             return supportPermissions().stream().sorted().toList();
         }

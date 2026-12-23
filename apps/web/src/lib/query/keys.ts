@@ -918,4 +918,8 @@ export const keys = {
     mine: ["training", "mine"] as const,
     staff: (q: string, page: number) => ["training", "staff", q, page] as const,
   },
+  developer: {
+    all: ["developer"] as const,
+    apiKeys: ["developer", "api-keys"] as const,
+  },
 };
