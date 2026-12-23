@@ -35,6 +35,8 @@ class DeliveryTrackingIntegrationTest {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private static final String DELIVERY = "/api/v1/sales/delivery";
     private static final String PUBLIC = "/api/v1/public/delivery";
@@ -43,6 +45,7 @@ class DeliveryTrackingIntegrationTest {
     void theCustomerSeesTheRiderOnlyWhileTheOrderIsOut() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "tra", "hd-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "trb", "hd-terms");
+        CrossTenantSupport.mainBranch(jdbc, a);
         String branch = JsonPath.read(body(call(get(DELIVERY), a, null)), "$.branches[0].id");
         call(post(DELIVERY + "/riders"), a, "{\"branchId\":\"" + branch + "\",\"name\":\"Rider\",\"phone\":\"9876543210\"}").andExpect(status().isCreated());
         call(post(DELIVERY + "/orders"), a, "{\"branchId\":\"" + branch + "\",\"customerName\":\"Secret Name\",\"phone\":\"9876543211\",\"address\":\"Secret Road\",\"amount\":\"250\",\"cashOnDelivery\":true}").andExpect(status().isCreated());

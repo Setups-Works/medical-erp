@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -157,7 +156,7 @@ public class DataExitService {
     }
 
     private ExitView view(TenantExitStore.Exit e) {
-        boolean cooling = "REQUESTED".equals(e.status()) && clock.instant().atOffset(ZoneOffset.UTC).toLocalDate().isBefore(e.eraseAfter());
+        boolean cooling = "REQUESTED".equals(e.status()) && clock.instant().atZone(clock.getZone()).toLocalDate().isBefore(e.eraseAfter());
         return new ExitView(e.id().toString(), e.status(), e.reason(), e.requestedAt(), e.requestedBy(), e.eraseAfter(), cooling, e.exportName(), e.exportSize(), e.exportFiles(), e.exportRows(), e.exportAt(), e.completedAt(), e.certificateNo(),
                 e.cancelledAt());
     }
@@ -184,7 +183,7 @@ public class DataExitService {
             throw new MenoException(HttpStatus.CONFLICT, "DATA_EXIT_DONE", "This business has already left. Its data has been erased.");
         }
         Instant now = clock.instant();
-        LocalDate after = now.atOffset(ZoneOffset.UTC).toLocalDate().plusDays(properties.coolingOffDays());
+        LocalDate after = now.atZone(clock.getZone()).toLocalDate().plusDays(properties.coolingOffDays());
         tx.executeWithoutResult(s -> {
             store.insert(tenantId, id, reason, by, now, after);
             audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.TENANT_EXIT, id.toString(), "Asked to leave MENO: data can be erased from " + after));
@@ -222,7 +221,7 @@ public class DataExitService {
         Zip zip = buildZip();
         byte[] bytes = zip.bytes();
         Instant now = clock.instant();
-        String name = "meno-full-export-" + now.atOffset(ZoneOffset.UTC).toLocalDate() + ".zip";
+        String name = "meno-full-export-" + now.atZone(clock.getZone()).toLocalDate() + ".zip";
         int taken = zip.files();
         long takenRows = zip.rows();
         tx.executeWithoutResult(s -> {
@@ -278,7 +277,7 @@ public class DataExitService {
         Zip zip = buildZip();
         tx.executeWithoutResult(s -> audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.TENANT_EXIT, tenantId.toString(),
                 "Downloaded all data (" + zip.files() + " files, " + zip.rows() + " rows)")));
-        String name = "meno-full-export-" + clock.instant().atOffset(ZoneOffset.UTC).toLocalDate() + ".zip";
+        String name = "meno-full-export-" + clock.instant().atZone(clock.getZone()).toLocalDate() + ".zip";
         return new Download(name, "application/zip", zip.bytes());
     }
 
@@ -321,7 +320,7 @@ public class DataExitService {
             throw new MenoException(HttpStatus.CONFLICT, "DATA_EXIT_NO_EXPORT", "Take and download the full export before the data is erased.");
         }
         Instant now = clock.instant();
-        LocalDate today = now.atOffset(ZoneOffset.UTC).toLocalDate();
+        LocalDate today = now.atZone(clock.getZone()).toLocalDate();
         if (today.isBefore(exit.eraseAfter())) {
             throw new MenoException(HttpStatus.CONFLICT, "DATA_EXIT_COOLING_OFF", "The data can be erased from " + exit.eraseAfter() + ". Until then you can still cancel.");
         }

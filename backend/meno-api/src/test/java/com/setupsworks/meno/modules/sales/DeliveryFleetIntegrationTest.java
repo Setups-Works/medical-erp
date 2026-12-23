@@ -36,6 +36,8 @@ class DeliveryFleetIntegrationTest {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private static final String FLEET = "/api/v1/sales/fleet";
     private static final String DELIVERY = "/api/v1/sales/delivery";
@@ -44,6 +46,7 @@ class DeliveryFleetIntegrationTest {
     void keepsAFleetQuotesAnAreaAndCountsTrips() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "fla", "hd-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "flb", "hd-terms");
+        CrossTenantSupport.mainBranch(jdbc, a);
         String branch = JsonPath.read(body(call(get(FLEET), a, null)), "$.branches[0].id");
         call(post(FLEET + "/vehicles").param("branchId", branch), a, "{\"name\":\"Scooter\",\"kind\":\"SCOOTER\",\"registrationNo\":\"tn 09 ab 1234\"}").andExpect(status().isCreated());
         call(post(FLEET + "/vehicles").param("branchId", branch), a, "{\"name\":\"Other\",\"kind\":\"SCOOTER\",\"registrationNo\":\"TN09AB1234\"}").andExpect(status().isConflict());

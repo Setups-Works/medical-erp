@@ -199,11 +199,11 @@ class PracticeIntegrationTest {
         UUID item = uuid(practice, "select id from item where code = 'PRAC-01'");
         UUID batch = uuid(practice, "select b.id from batch b join item i on i.id = b.item_id where i.code = 'PRAC-01'");
         UUID supplier = uuid(practice, "select id from party where party_type = 'SUPPLIER'");
-        String bought = json(post("/api/v1/purchase/invoices"), bearer, "{\"supplierId\":\"" + supplier
+        String bought = json(post("/api/v1/purchase-invoices"), bearer, "{\"supplierId\":\"" + supplier
                 + "\",\"supplierInvoiceNo\":\"P-1\",\"supplierInvoiceDate\":\"" + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))
                 + "\",\"lines\":[{\"itemId\":\"" + item + "\",\"batchNo\":\"NEW1\",\"expiry\":\"12/2099\",\"qty\":\"10\","
                 + "\"rate\":\"12\",\"mrp\":\"20\"}]}").andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        mvc.perform(post("/api/v1/purchase/invoices/" + JsonPath.read(bought, "$.id") + "/post").header("Authorization", bearer)
+        mvc.perform(post("/api/v1/purchase-invoices/" + JsonPath.read(bought, "$.id") + "/post").header("Authorization", bearer)
                 .header("If-Match", "\"0\"")).andExpect(status().isOk());
         String bill = json(post("/api/v1/pos/bills"), bearer, "{\"lines\":[{\"itemId\":\"" + item + "\",\"batchId\":\"" + batch
                 + "\",\"qty\":\"1\"}],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"20\"}]}").andExpect(status().isCreated())

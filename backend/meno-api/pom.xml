@@ -16,6 +16,8 @@
 
 	<properties>
 		<java.version>21</java.version>
+		<!-- Tests take "today" from India's date like the app (ClockConfig), so they also pass between 00:00 and 05:30 IST. -->
+		<argLine>-Duser.timezone=Asia/Kolkata</argLine>
 		<!-- CVE-2026-118028 (critical): remove once the Spring Boot parent ships 11.0.29 or later -->
 		<tomcat.version>11.0.29</tomcat.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
