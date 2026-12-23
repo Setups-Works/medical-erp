@@ -1,0 +1,3 @@
+# MENO Hub: internal team tool, nothing here is for crawlers.
+User-agent: *
+Disallow: /
