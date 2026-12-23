@@ -1011,3 +1011,4 @@ export type MembershipPlan = S["MembershipPlan"];
 export type Complaint = S["Complaint"];
 export type ComplaintType = S["ComplaintType"];
 export type CustomerBenefits = S["CustomerBenefits"];
+export type RefillBook = S["RefillBook"];
