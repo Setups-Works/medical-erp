@@ -1224,6 +1224,93 @@ paths:
         \ sheet and the group register for a period"
       tags:
       - Books of account
+  /api/v1/accounting/integrations/tally/masters:
+    get:
+      operationId: exportTallyMasters
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Tally ledgers XML
+      tags:
+      - Accounting
+  /api/v1/accounting/integrations/tally/vouchers:
+    get:
+      operationId: exportTallyVouchers
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Tally vouchers XML
+      tags:
+      - Accounting
+  /api/v1/accounting/integrations/zoho:
+    get:
+      operationId: getZohoStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Zoho Books connection
+      tags:
+      - Accounting
+    put:
+      operationId: connectZoho
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZohoConnectionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Connect Zoho Books
+      tags:
+      - Accounting
+  /api/v1/accounting/integrations/zoho/sync:
+    post:
+      operationId: syncZoho
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZohoSyncRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Send vouchers to Zoho Books
+      tags:
+      - Accounting
   /api/v1/accounting/journal:
     get:
       description: "Needs accounting.journal.view. kind JOURNAL, CONTRA, RECEIPT,\
@@ -7271,6 +7358,54 @@ paths:
       summary: Choices for the profile form
       tags:
       - Company profile
+  /api/v1/compliance/audit:
+    get:
+      operationId: getComplianceActivity
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceActivityList"
+          description: Success
+      summary: Compliance activity
+      tags:
+      - Compliance
+  /api/v1/compliance/audit/pack:
+    get:
+      operationId: downloadInspectionPack
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceActivityList"
+          description: Success
+      summary: Inspection pack ZIP
+      tags:
+      - Compliance
   /api/v1/compliance/banned-drugs:
     get:
       description: "Newest notice first. Filters (all optional): q (2+ characters\
@@ -9108,6 +9243,56 @@ paths:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
           description: OK
+      tags:
+      - CRM
+  /api/v1/crm/invoice-shares:
+    post:
+      operationId: shareInvoice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceShareRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceShareResult"
+          description: Success
+      summary: Send a bill on WhatsApp
+      tags:
+      - CRM
+  /api/v1/crm/invoice-shares/settings:
+    get:
+      operationId: getInvoiceShareSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceShareSettings"
+          description: Success
+      summary: Bill message template
+      tags:
+      - CRM
+    put:
+      operationId: updateInvoiceShareSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceShareSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceShareSettings"
+          description: Success
+      summary: Change the bill message template
       tags:
       - CRM
   /api/v1/crm/loyalty-entries:
@@ -44905,6 +45090,50 @@ paths:
       summary: Change a warehouse (whole set of values)
       tags:
       - Warehouses
+  /api/v1/whatsapp-connection:
+    get:
+      operationId: getWhatsAppConnection
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppConnection"
+          description: Success
+      summary: WhatsApp connection
+      tags:
+      - Notifications
+    put:
+      operationId: connectWhatsApp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppConnectionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppConnection"
+          description: Success
+      summary: Connect WhatsApp
+      tags:
+      - Notifications
+  /api/v1/whatsapp-connection/test:
+    post:
+      operationId: testWhatsAppConnection
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppConnection"
+          description: Success
+      summary: Test the connection
+      tags:
+      - Notifications
   /api/v1/whatsapp-usage:
     get:
       description: "Needs notification.whatsapp.view. month = YYYY-MM (this month\
@@ -50931,6 +51160,27 @@ components:
           type: string
         label:
           type: string
+    ComplianceActivity:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        user:
+          type: string
+        action:
+          type: string
+        record:
+          type: string
+        summary:
+          type: string
+    ComplianceActivityList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComplianceActivity"
     Composition:
       type: object
       properties:
@@ -60657,6 +60907,24 @@ components:
           format: uuid
       required:
       - invoiceId
+    InvoiceShareRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+    InvoiceShareResult:
+      type: object
+      properties:
+        sent:
+          type: boolean
+        reason:
+          type: string
+    InvoiceShareSettings:
+      type: object
+      properties:
+        template:
+          type: string
     IssueLicenseRequest:
       type: object
       properties:
@@ -80621,6 +80889,51 @@ components:
         usedMessages:
           type: integer
           format: int64
+    WhatsAppConnection:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        enabled:
+          type: boolean
+        phoneNumberId:
+          type: string
+        language:
+          type: string
+        webhookPath:
+          type: string
+        lastOkAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+        accepted:
+          type: integer
+          format: int64
+        delivered:
+          type: integer
+          format: int64
+        read:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+    WhatsAppConnectionRequest:
+      type: object
+      properties:
+        phoneNumberId:
+          type: string
+        language:
+          type: string
+        accessToken:
+          type: string
+        appSecret:
+          type: string
+        verifyToken:
+          type: string
+        enabled:
+          type: boolean
     WhatsAppMessage:
       type: object
       properties:
@@ -81185,6 +81498,47 @@ components:
           type: string
         value:
           type: string
+    ZohoConnectionRequest:
+      type: object
+      properties:
+        organisationId:
+          type: string
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+        refreshToken:
+          type: string
+        enabled:
+          type: boolean
+    ZohoStatus:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        enabled:
+          type: boolean
+        organisationId:
+          type: string
+        clientId:
+          type: string
+        lastOkAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+        synced:
+          type: integer
+          format: int64
+    ZohoSyncRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

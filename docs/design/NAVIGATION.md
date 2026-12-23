@@ -189,7 +189,7 @@ Rules:
 | Administration | Help & Support | /help | B | ADM-11, ADM-17 |  |  | `tenancy.support.use` |
 | Administration | Data Retention | /admin/retention | B | ADM-09, CMP-07 |  |  | `compliance.retention.view` |
 | Administration | Billing & Invoices | /admin/billing | B | ADM-10 |  |  | `subscription.billing.view` |
-| Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |
+| Administration | Integrations | /admin/integrations | B | ADM-01 |  |  | `notification.whatsapp.manage` |
 | Administration | SMS Integration | /admin/integrations/sms | B | NTF-04 |  |  | `notification.sms.view` |
 | Administration | Subscriptions | /admin/subscription | B | PLT-14 |  |  | `subscription.plan.view` |
 | Administration | License | /admin/license | B | LIC-09 |  |  | `subscription.license.view` |
