@@ -80,7 +80,7 @@ export function OnboardingPipelineScreen() {
       )}
       <FilterBar onClear={clear} canClear={filtered}>
         <Field label="Search">
-          <SearchInput value={search} onChange={setSearch} placeholder="Business name or code" label="Search businesses" data-testid="pipeline-search" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Business name or code" label="Search businesses" className="w-full sm:w-full md:w-full" data-testid="pipeline-search" />
         </Field>
         <Field label="Helper">
           <Select value={helper} onValueChange={setHelper} options={[{ value: ANY, label: "Anyone" }, { value: NOBODY, label: "Nobody yet" }, ...helpers.map((h) => ({ value: h.id ?? "", label: h.name ?? "" }))]} />

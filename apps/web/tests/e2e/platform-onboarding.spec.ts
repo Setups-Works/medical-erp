@@ -38,6 +38,14 @@ test.describe("onboarding pipeline", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("pipeline-row")).toHaveCount(3);
 
+    // The search box stays inside its column, so the filter beside it can be used.
+    await page.getByRole("combobox", { name: "Helper" }).click();
+    await page.getByRole("option", { name: "Nobody yet" }).click();
+    await expect(page.getByTestId("pipeline-row")).toHaveCount(3);
+    const search = await page.getByTestId("pipeline-search").boundingBox();
+    const helper = await page.getByRole("combobox", { name: "Helper" }).boundingBox();
+    expect(search!.x + search!.width).toBeLessThanOrEqual(helper!.x);
+
     await page.getByTestId("pipeline-search").fill("nothing like this");
     await expect(page.getByText("No business matches.")).toBeVisible();
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
