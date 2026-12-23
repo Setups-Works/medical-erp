@@ -14756,6 +14756,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The practice copy */
+        get: operations["getSandbox"];
+        put?: never;
+        /** Create the practice copy */
+        post: operations["createSandbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/security-centre": {
         parameters: {
             query?: never;
@@ -32192,6 +32210,19 @@ export interface components {
             mrp?: string;
             qty?: string;
             status?: string;
+        };
+        SandboxRequest: {
+            email?: string;
+            mobile?: string;
+            password?: string;
+            acceptedTermsVersion?: string;
+        };
+        SandboxStatus: {
+            practiceCopy?: boolean;
+            exists?: boolean;
+            ownerEmail?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
         SavePolicyRequest: {
             alertNewDevice?: boolean;
@@ -69917,6 +69948,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Salt"];
+                };
+            };
+        };
+    };
+    getSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStatus"];
+                };
+            };
+        };
+    };
+    createSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStatus"];
                 };
             };
         };

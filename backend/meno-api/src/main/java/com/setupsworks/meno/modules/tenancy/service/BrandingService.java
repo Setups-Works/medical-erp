@@ -19,7 +19,6 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
-import com.setupsworks.meno.modules.notification.api.OutboundPolicy;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -27,7 +26,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /** A chain's logo, accent colour, custom domain and message footers (ADM-20). */
 @Service
-public class BrandingService implements OutboundPolicy {
+public class BrandingService {
 
     public static final String MANAGE = "tenancy.branding.manage";
     private static final int MAX_LOGO_BYTES = 200 * 1024;
@@ -54,13 +53,6 @@ public class BrandingService implements OutboundPolicy {
     @Transactional(readOnly = true)
     public Branding get() {
         return read(TenantContext.requireTenantId());
-    }
-
-    @Transactional(readOnly = true)
-    @Override
-    public String emailFooter(UUID tenantId) {
-        String footer = read(tenantId).emailFooter();
-        return footer == null ? "" : footer;
     }
 
     @Transactional

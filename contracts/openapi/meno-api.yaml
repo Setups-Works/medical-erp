@@ -34784,6 +34784,37 @@ paths:
       summary: Rename a salt or make it active / inactive
       tags:
       - Salts
+  /api/v1/sandbox:
+    get:
+      operationId: getSandbox
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxStatus"
+          description: Success
+      summary: The practice copy
+      tags:
+      - Sandbox
+    post:
+      operationId: createSandbox
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SandboxRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxStatus"
+          description: Success
+      summary: Create the practice copy
+      tags:
+      - Sandbox
   /api/v1/security-centre:
     get:
       description: Needs security.centre.view.
@@ -71158,6 +71189,29 @@ components:
           type: string
         status:
           type: string
+    SandboxRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        mobile:
+          type: string
+        password:
+          type: string
+        acceptedTermsVersion:
+          type: string
+    SandboxStatus:
+      type: object
+      properties:
+        practiceCopy:
+          type: boolean
+        exists:
+          type: boolean
+        ownerEmail:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
     SavePolicyRequest:
       type: object
       properties:
