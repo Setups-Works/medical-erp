@@ -25,10 +25,10 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 | Commission & TDS register `/reports/commissions` (RPT-21) | built, backend not verified | Computed register; commission vouchers post to the books; agents come from the agent master (PTY-28). |
 | Customer retention `/reports/retention` (ANX-09) | built, backend not verified | Table, totals and CSV download. |
 | License `/admin/license` (LIC-09) | built in part, backend not verified | Plan, dates, usage, masked key, history. LIC-04, 05, 06 and 10 are not finished. |
-| Loyalty programme `/crm/loyalty` | Partial: reward rules (PTY-08), off by default. Points are not redeemed at the billing counter and there is no membership discount on bills. Java not compiled or tested. |
+| Loyalty programme `/crm/loyalty` | Reward rules (PTY-08), off by default; points and member discounts are given at the billing counter as bill discount. Java not compiled or tested. |
 | Loyalty transactions `/crm/loyalty/transactions` | Points ledger (CRM-04): earned on posted bills, redeemed or adjusted by hand. Returns do not reverse points. Java not compiled or tested. |
 | Customer segments `/crm/segments` | Rule-based groups with their customers (CRM-10). Not yet used by offers or campaigns. Java not compiled or tested. |
-| Memberships `/crm/memberships` | Partial: plans, members and staff renewal alerts (CRM-08). Fee not posted to the books; no discount or free delivery applied in billing. Java not compiled or tested. |
+| Memberships `/crm/memberships` | Plans, members, staff renewal alerts, member discount at the counter (CRM-08). The fee is recorded, not posted to the books. Java not compiled or tested. |
 | CRM dashboard `/crm` | Active customers, refills due, open complaints, loyalty, members (CRM-03). Java not compiled or tested. |
 | Complaints `/crm/complaints` | Register with type, owner, due date, resolution and bill number (CRM-02). Java not compiled or tested. |
 | Data health `/admin/data-health` (ADM-14) | built, backend not verified | Run five checks (stock vs ledger, unbalanced vouchers, medicines without HSN, duplicate parties, batches below zero), each finding linking to the screen that fixes it. |

@@ -645,6 +645,25 @@ paths:
       summary: Log or update a complaint
       tags:
       - CRM
+  /api/v1/crm/customers/{partyId}/benefits:
+    get:
+      operationId: getCustomerBenefits
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBenefits"
+          description: Success
+      summary: What the counter may give a customer
+      tags:
+      - CRM
   /api/v1/stock-journals:
     get:
       tags:
@@ -44853,6 +44872,25 @@ components:
           type: string
         label:
           type: string
+    CustomerBenefits:
+      type: object
+      properties:
+        planName:
+          type: string
+        discountPercent:
+          type: string
+        freeDelivery:
+          type: boolean
+        loyaltyEnabled:
+          type: boolean
+        points:
+          type: integer
+          format: int64
+        pointValue:
+          type: string
+        minRedeemPoints:
+          type: integer
+          format: int32
     StockJournalSummary:
       type: object
       properties:

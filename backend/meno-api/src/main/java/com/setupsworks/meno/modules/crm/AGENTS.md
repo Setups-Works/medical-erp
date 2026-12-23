@@ -1,8 +1,9 @@
 # crm module
 Loyalty, segments, memberships and the CRM dashboard. Reads party and sales tables by SQL; depends only on `audit::api`, `sales::api`, `notification::api`.
-- `GET/PUT /api/v1/crm/loyalty-program` (PTY-08). Off by default. Points are not yet taken off a bill at the counter and membership discounts are not applied in billing.
+- `GET/PUT /api/v1/crm/loyalty-program` (PTY-08). Off by default. The counter gives points and member discounts as bill discount.
 - `GET/POST /api/v1/crm/loyalty-entries` (CRM-04): append-only ledger. `LoyaltyEarnListener` adds points after `SalePosted` commits. Returns and cancelled bills do not take points back yet (adjust by hand).
 - `GET/POST /api/v1/crm/segments`, `GET .../{id}/members` (CRM-10): filled rules are ANDed; members are computed on read.
-- `/api/v1/crm/memberships` (CRM-08): plans, members, cancel; `MEMBERSHIP_RENEWAL` alert to staff. The fee is recorded only (no voucher, no GST) and billing does not apply the discount or free delivery yet.
+- `/api/v1/crm/memberships` (CRM-08): plans, members, cancel; `MEMBERSHIP_RENEWAL` alert to staff. The fee is recorded only (no voucher, no GST) ; free delivery is shown to the cashier.
 - `GET /api/v1/crm/dashboard?days=` (CRM-03): active customers, refills due, points, members. Includes unresolved complaints.
 - `GET/POST /api/v1/crm/complaints` (CRM-02): register with status, owner, due date, resolution and bill number.
+- `GET /api/v1/crm/customers/{partyId}/benefits`: the counter offers the member discount as the bill discount and points as extra bill discount; the redemption is written to the ledger after the bill posts (not one transaction).
