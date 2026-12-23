@@ -40,6 +40,18 @@ contextBridge.exposeInMainWorld("meno", {
     ipcRenderer.on("meno:idle-lock", listener);
     return () => ipcRenderer.removeListener("meno:idle-lock", listener);
   },
+  /** The menu bar follows the signed-in person's menu (NAV-03); null when nobody is signed in. */
+  menu: {
+    set: (data: unknown): void => ipcRenderer.send("meno:menu-set", data),
+  },
+  /** Native menu → an app command (command search, theme, sign out…). Returns an unsubscribe function. */
+  onCommand(handler: (command: string) => void): () => void {
+    const listener = (_e: unknown, command: unknown) => {
+      if (typeof command === "string") handler(command);
+    };
+    ipcRenderer.on("meno:command", listener);
+    return () => ipcRenderer.removeListener("meno:command", listener);
+  },
   /** Native menu → SPA route change (NAV-03). Returns an unsubscribe function. */
   onNavigate(handler: (route: string) => void): () => void {
     const listener = (_e: unknown, route: unknown) => {
