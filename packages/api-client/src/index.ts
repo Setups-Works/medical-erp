@@ -1006,3 +1006,5 @@ export type LoyaltyProgram = S["LoyaltyProgram"];
 export type LoyaltyEntry = S["LoyaltyEntry"];
 export type CustomerSegment = S["CustomerSegment"];
 export type MembershipPlan = S["MembershipPlan"];
+export type Complaint = S["Complaint"];
+export type ComplaintType = S["ComplaintType"];

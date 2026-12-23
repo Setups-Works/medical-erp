@@ -614,6 +614,37 @@ tags:
     \ bills."
   name: Onboarding pipeline
 paths:
+  /api/v1/crm/complaints:
+    get:
+      operationId: getComplaints
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplaintBook"
+          description: Success
+      summary: Complaints
+      tags:
+      - CRM
+    post:
+      operationId: saveComplaint
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComplaintRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplaintBook"
+          description: Success
+      summary: Log or update a complaint
+      tags:
+      - CRM
   /api/v1/stock-journals:
     get:
       tags:
@@ -44741,6 +44772,87 @@ paths:
       - Year closing
 components:
   schemas:
+    Complaint:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        typeCode:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        complainant:
+          type: string
+        billNo:
+          type: string
+        details:
+          type: string
+        status:
+          type: string
+        ownerName:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        resolution:
+          type: string
+        version:
+          type: integer
+          format: int64
+        number:
+          type: integer
+          format: int32
+        typeLabel:
+          type: string
+    ComplaintBook:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Complaint"
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComplaintType"
+    ComplaintRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        typeCode:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        complainant:
+          type: string
+        billNo:
+          type: string
+        details:
+          type: string
+        status:
+          type: string
+        ownerName:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        resolution:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ComplaintType:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     StockJournalSummary:
       type: object
       properties:

@@ -4,6 +4,24 @@
  */
 
 export interface paths {
+    "/api/v1/crm/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complaints */
+        get: operations["getComplaints"];
+        put?: never;
+        /** Log or update a complaint */
+        post: operations["saveComplaint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-journals": {
         parameters: {
             query?: never;
@@ -18658,6 +18676,51 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Complaint: {
+            /** Format: uuid */
+            id?: string;
+            typeCode?: string;
+            /** Format: uuid */
+            partyId?: string;
+            complainant?: string;
+            billNo?: string;
+            details?: string;
+            status?: string;
+            ownerName?: string;
+            /** Format: date */
+            dueDate?: string;
+            resolution?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int32 */
+            number?: number;
+            typeLabel?: string;
+        };
+        ComplaintBook: {
+            items?: components["schemas"]["Complaint"][];
+            types?: components["schemas"]["ComplaintType"][];
+        };
+        ComplaintRequest: {
+            /** Format: uuid */
+            id?: string;
+            typeCode?: string;
+            /** Format: uuid */
+            partyId?: string;
+            complainant?: string;
+            billNo?: string;
+            details?: string;
+            status?: string;
+            ownerName?: string;
+            /** Format: date */
+            dueDate?: string;
+            resolution?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ComplaintType: {
+            code?: string;
+            label?: string;
+        };
         StockJournalSummary: {
             /** Format: uuid */
             id?: string;
@@ -36670,6 +36733,50 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getComplaints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintBook"];
+                };
+            };
+        };
+    };
+    saveComplaint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplaintRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintBook"];
+                };
+            };
+        };
+    };
     listStockJournals: {
         parameters: {
             query?: {

@@ -119,7 +119,7 @@ Rules:
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  | `crm.loyalty.view` |
 | CRM & Engagement | Memberships | /crm/memberships | R | CRM-08 |  |  | `crm.membership.view` |
 | CRM & Engagement | Segments | /crm/segments | B | CRM-10 |  |  | `crm.segment.view` |
-| CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  |  |
+| CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  | `crm.complaint.view` |
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  | `all` |
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  | `reporting.salesregister.view` |
