@@ -31,7 +31,7 @@ Deploys are **manual** (since 01-12-2026): merging does not deploy. Run **Action
 
 The steps below are what was done, so the setup can be repeated or rebuilt.
 
-Every deploy: `./mvnw verify` on the exact commit → upload `app.jar` → restart → Flyway migrates → smoke test (`/actuator/health` is UP, login rejects an empty body with 400, production does not serve `/v3/api-docs`).
+Every deploy: the full backend test suite on the exact commit, split over six parallel runners (`scripts/ci/backend-test-shard.sh`), while the jar is built and signed → both green → upload `app.jar` → restart → Flyway migrates → smoke test (`/actuator/health` is UP, login rejects an empty body with 400, production does not serve `/v3/api-docs`).
 
 ## What it costs
 
