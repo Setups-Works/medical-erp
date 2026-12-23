@@ -144,4 +144,5 @@ export * from "./zoho";
 export * from "./whatsappConnection";
 export * from "./trade";
 export * from "./gstReturn";
+export * from "./gstExtras";
 export * from "./salesTarget";

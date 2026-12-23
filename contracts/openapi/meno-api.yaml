@@ -8509,6 +8509,38 @@ paths:
       summary: Complete or refuse a deletion request
       tags:
       - Data retention
+  /api/v1/compliance/schedule-x:
+    get:
+      operationId: getScheduleXRecords
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleXRecords"
+          description: Success
+      summary: Schedule X records
+      tags:
+      - Statutory registers
+  /api/v1/compliance/schedule-x/copies:
+    post:
+      operationId: keepScheduleXCopy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleXCopyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleXRecords"
+          description: Success
+      summary: Record a retained copy
+      tags:
+      - Statutory registers
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -16084,6 +16116,54 @@ paths:
       summary: Make the e-invoices of several invoices
       tags:
       - E-invoice management
+  /api/v1/gst/gstr9:
+    get:
+      operationId: getGstr9
+      parameters:
+      - name: year
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gstr9"
+          description: Success
+      summary: GSTR-9 figures
+      tags:
+      - GST
+  /api/v1/gst/gstr9/export:
+    get:
+      operationId: exportGstr9
+      parameters:
+      - name: year
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gstr9"
+          description: Success
+      summary: GSTR-9 file
+      tags:
+      - GST
   /api/v1/gst/hsn-summary:
     get:
       description: "Lines of POSTED sales invoices dated from..to (a draft or cancelled\
@@ -16169,6 +16249,59 @@ paths:
       summary: Companies and branches for the HSN summary filters
       tags:
       - HSN summary
+  /api/v1/gst/ims:
+    get:
+      operationId: getIms
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImsRegister"
+          description: Success
+      summary: IMS list
+      tags:
+      - GST
+    put:
+      operationId: actOnIms
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImsActionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImsRegister"
+          description: Success
+      summary: IMS action
+      tags:
+      - GST
   /api/v1/gst/rate-changes:
     get:
       description: "Newest change date first. hsn = 2 to 8 digits: changes that touched\
@@ -16341,6 +16474,73 @@ paths:
       summary: One GST rate change with its before / after report
       tags:
       - GST rate changes
+  /api/v1/gst/rcm:
+    get:
+      operationId: getRcm
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: companyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RcmRegister"
+          description: Success
+      summary: Reverse charge
+      tags:
+      - GST
+    post:
+      operationId: postRcm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RcmRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RcmRegister"
+          description: Success
+      summary: Post a self-invoice
+      tags:
+      - GST
+  /api/v1/gst/rcm/{id}/cancel:
+    post:
+      operationId: cancelRcm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RcmCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RcmRegister"
+          description: Success
+      summary: Cancel a self-invoice
+      tags:
+      - GST
   /api/v1/gst/registrations:
     get:
       description: "The primary company first. Each has its GSTIN (empty when not\
@@ -60009,6 +60209,41 @@ components:
           type: string
         taxable:
           type: string
+    Gstr9:
+      type: object
+      properties:
+        year:
+          type: string
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        gstin:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gstr3bRow"
+        hsn:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gstr9Hsn"
+    Gstr9Hsn:
+      type: object
+      properties:
+        hsn:
+          type: string
+        rate:
+          type: string
+        qty:
+          type: string
+        taxable:
+          type: string
+        tax:
+          type: string
     HaltRequest:
       type: object
       properties:
@@ -61342,6 +61577,53 @@ components:
       - maxRows
       - permission
       - type
+    ImsActionRequest:
+      type: object
+      properties:
+        gstin:
+          type: string
+        invoiceNo:
+          type: string
+        action:
+          type: string
+        remarks:
+          type: string
+    ImsRegister:
+      type: object
+      properties:
+        period:
+          type: string
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImsRow"
+    ImsRow:
+      type: object
+      properties:
+        gstin:
+          type: string
+        supplier:
+          type: string
+        invoiceNo:
+          type: string
+        invoiceDate:
+          type: string
+          format: date
+        taxable:
+          type: string
+        tax:
+          type: string
+        action:
+          type: string
+        remarks:
+          type: string
     InboxBill:
       type: object
       properties:
@@ -71972,6 +72254,102 @@ components:
         version:
           type: integer
           format: int64
+    RcmBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    RcmCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    RcmRegister:
+      type: object
+      properties:
+        period:
+          type: string
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/RcmBranch"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RcmSupply"
+        taxable:
+          type: string
+        tax:
+          type: string
+    RcmRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        docDate:
+          type: string
+          format: date
+        supplierName:
+          type: string
+        supplierGstin:
+          type: string
+        description:
+          type: string
+        hsnSac:
+          type: string
+        interState:
+          type: boolean
+        taxable:
+          type: string
+        gstRate:
+          type: string
+    RcmSupply:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        docDate:
+          type: string
+          format: date
+        supplierName:
+          type: string
+        supplierGstin:
+          type: string
+        description:
+          type: string
+        hsnSac:
+          type: string
+        taxable:
+          type: string
+        gstRate:
+          type: string
+        cgst:
+          type: string
+        sgst:
+          type: string
+        igst:
+          type: string
+        status:
+          type: string
+        cancelReason:
+          type: string
     Readiness:
       type: object
       properties:
@@ -76639,6 +77017,64 @@ components:
           maxLength: 300
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+    ScheduleXCopy:
+      type: object
+      properties:
+        prescriptionId:
+          type: string
+          format: uuid
+        rxNumber:
+          type: string
+        rxDate:
+          type: string
+          format: date
+        invoiceNumber:
+          type: string
+        doctorName:
+          type: string
+        fileReference:
+          type: string
+        retainUntil:
+          type: string
+          format: date
+    ScheduleXCopyRequest:
+      type: object
+      properties:
+        prescriptionId:
+          type: string
+          format: uuid
+        fileReference:
+          type: string
+    ScheduleXReceipt:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        supplier:
+          type: string
+        invoiceNumber:
+          type: string
+        drugName:
+          type: string
+        batchNo:
+          type: string
+        quantity:
+          type: string
+    ScheduleXRecords:
+      type: object
+      properties:
+        missing:
+          type: integer
+          format: int64
+        copies:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleXCopy"
+        receipts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleXReceipt"
     SchemeEvaluateLine:
       type: object
       properties:

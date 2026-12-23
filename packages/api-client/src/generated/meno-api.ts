@@ -3608,6 +3608,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compliance/schedule-x": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Schedule X records */
+        get: operations["getScheduleXRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/schedule-x/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a retained copy */
+        post: operations["keepScheduleXCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compositions": {
         parameters: {
             query?: never;
@@ -6873,6 +6907,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gst/gstr9": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GSTR-9 figures */
+        get: operations["getGstr9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/gstr9/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GSTR-9 file */
+        get: operations["exportGstr9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gst/hsn-summary": {
         parameters: {
             query?: never;
@@ -6906,6 +6974,24 @@ export interface paths {
          */
         get: operations["options_14"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/ims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** IMS list */
+        get: operations["getIms"];
+        /** IMS action */
+        put: operations["actOnIms"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6971,6 +7057,41 @@ export interface paths {
         get: operations["getRateChange"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/rcm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reverse charge */
+        get: operations["getRcm"];
+        put?: never;
+        /** Post a self-invoice */
+        post: operations["postRcm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/rcm/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a self-invoice */
+        post: operations["cancelRcm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26571,6 +26692,22 @@ export interface components {
             sgst?: string;
             taxable?: string;
         };
+        Gstr9: {
+            year?: string;
+            companies?: components["schemas"]["GstCompany"][];
+            /** Format: uuid */
+            companyId?: string;
+            gstin?: string;
+            rows?: components["schemas"]["Gstr3bRow"][];
+            hsn?: components["schemas"]["Gstr9Hsn"][];
+        };
+        Gstr9Hsn: {
+            hsn?: string;
+            rate?: string;
+            qty?: string;
+            taxable?: string;
+            tax?: string;
+        };
         HaltRequest: {
             reason: string;
         };
@@ -27235,6 +27372,30 @@ export interface components {
             maxRows: number;
             permission: string;
             type: string;
+        };
+        ImsActionRequest: {
+            gstin?: string;
+            invoiceNo?: string;
+            action?: string;
+            remarks?: string;
+        };
+        ImsRegister: {
+            period?: string;
+            companies?: components["schemas"]["GstCompany"][];
+            /** Format: uuid */
+            companyId?: string;
+            items?: components["schemas"]["ImsRow"][];
+        };
+        ImsRow: {
+            gstin?: string;
+            supplier?: string;
+            invoiceNo?: string;
+            /** Format: date */
+            invoiceDate?: string;
+            taxable?: string;
+            tax?: string;
+            action?: string;
+            remarks?: string;
         };
         InboxBill: {
             fileName?: string;
@@ -32578,6 +32739,57 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        RcmBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        RcmCancelRequest: {
+            reason?: string;
+        };
+        RcmRegister: {
+            period?: string;
+            companies?: components["schemas"]["GstCompany"][];
+            /** Format: uuid */
+            companyId?: string;
+            branches?: components["schemas"]["RcmBranch"][];
+            items?: components["schemas"]["RcmSupply"][];
+            taxable?: string;
+            tax?: string;
+        };
+        RcmRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date */
+            docDate?: string;
+            supplierName?: string;
+            supplierGstin?: string;
+            description?: string;
+            hsnSac?: string;
+            interState?: boolean;
+            taxable?: string;
+            gstRate?: string;
+        };
+        RcmSupply: {
+            /** Format: uuid */
+            id?: string;
+            docNo?: string;
+            /** Format: date */
+            docDate?: string;
+            supplierName?: string;
+            supplierGstin?: string;
+            description?: string;
+            hsnSac?: string;
+            taxable?: string;
+            gstRate?: string;
+            cgst?: string;
+            sgst?: string;
+            igst?: string;
+            status?: string;
+            cancelReason?: string;
+        };
         Readiness: {
             checks?: components["schemas"]["Check"][];
             /** Format: date */
@@ -35029,6 +35241,38 @@ export interface components {
             retentionYears?: number;
             rxRequired?: boolean;
             source?: string;
+        };
+        ScheduleXCopy: {
+            /** Format: uuid */
+            prescriptionId?: string;
+            rxNumber?: string;
+            /** Format: date */
+            rxDate?: string;
+            invoiceNumber?: string;
+            doctorName?: string;
+            fileReference?: string;
+            /** Format: date */
+            retainUntil?: string;
+        };
+        ScheduleXCopyRequest: {
+            /** Format: uuid */
+            prescriptionId?: string;
+            fileReference?: string;
+        };
+        ScheduleXReceipt: {
+            /** Format: date */
+            date?: string;
+            supplier?: string;
+            invoiceNumber?: string;
+            drugName?: string;
+            batchNo?: string;
+            quantity?: string;
+        };
+        ScheduleXRecords: {
+            /** Format: int64 */
+            missing?: number;
+            copies?: components["schemas"]["ScheduleXCopy"][];
+            receipts?: components["schemas"]["ScheduleXReceipt"][];
         };
         SchemeEvaluateLine: {
             amount: string;
@@ -46516,6 +46760,50 @@ export interface operations {
             };
         };
     };
+    getScheduleXRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleXRecords"];
+                };
+            };
+        };
+    };
+    keepScheduleXCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleXCopyRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleXRecords"];
+                };
+            };
+        };
+    };
     listCompositions: {
         parameters: {
             query?: {
@@ -54407,6 +54695,52 @@ export interface operations {
             };
         };
     };
+    getGstr9: {
+        parameters: {
+            query?: {
+                year?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr9"];
+                };
+            };
+        };
+    };
+    exportGstr9: {
+        parameters: {
+            query?: {
+                year?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr9"];
+                };
+            };
+        };
+    };
     get_17: {
         parameters: {
             query: {
@@ -54484,6 +54818,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HsnSummaryOptions"];
+                };
+            };
+        };
+    };
+    getIms: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImsRegister"];
+                };
+            };
+        };
+    };
+    actOnIms: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImsActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImsRegister"];
                 };
             };
         };
@@ -54659,6 +55043,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RateChange"];
+                };
+            };
+        };
+    };
+    getRcm: {
+        parameters: {
+            query?: {
+                period?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RcmRegister"];
+                };
+            };
+        };
+    };
+    postRcm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RcmRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RcmRegister"];
+                };
+            };
+        };
+    };
+    cancelRcm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RcmCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RcmRegister"];
                 };
             };
         };

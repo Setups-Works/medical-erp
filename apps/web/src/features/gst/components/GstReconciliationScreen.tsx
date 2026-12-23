@@ -10,7 +10,7 @@ import { keys } from "@/lib/query/keys";
 import { parse2b } from "../parse2b";
 import { GstPeriodBar, useGstPeriod } from "./GstPeriod";
 
-const LABEL: Record<string, string> = { MATCHED: "Matched", MISMATCH: "Tax differs", ONLY_PORTAL: "Only in GSTR-2B", ONLY_BOOKS: "Only in books" };
+const LABEL: Record<string, string> = { MATCHED: "Matched", MISMATCH: "Tax differs", ONLY_PORTAL: "Only in GSTR-2B", ONLY_BOOKS: "Only in books", REJECTED: "Rejected in IMS", PENDING: "Pending in IMS" };
 
 /** /gst/reconciliation (GST-05): purchases against GSTR-2B. */
 export function GstReconciliationScreen() {

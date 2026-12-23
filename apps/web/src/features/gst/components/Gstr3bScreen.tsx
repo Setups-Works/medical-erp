@@ -19,7 +19,7 @@ export function Gstr3bScreen() {
   if (!allowed) return <Callout tone="warning">You don&rsquo;t have permission to see GST returns.</Callout>;
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="GST & Compliance" title="GSTR-3B" description="Reverse charge supplies are not included: add them on the portal." />
+      <PageHeader eyebrow="GST & Compliance" title="GSTR-3B" description="Includes the reverse-charge self-invoices you have posted." />
       <GstPeriodBar state={state} companies={data.data?.companies} selected={data.data?.companyId} />
       {data.isError && <Callout tone="critical">{problemMessage(data.error, "Couldn't prepare GSTR-3B.")}</Callout>}
       {download.isError && <Callout tone="critical">{problemMessage(download.error, "Couldn't make the file.")}</Callout>}

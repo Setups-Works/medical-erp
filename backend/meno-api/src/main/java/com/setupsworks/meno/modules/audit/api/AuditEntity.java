@@ -122,6 +122,7 @@ public enum AuditEntity {
     PERIOD_LOCK("Period lock"),
     JOURNAL("Journal voucher"),
     COMMISSION_VOUCHER("Commission voucher"),
+    SCHEDULE_X_COPY("Schedule X copy"),
     GST_RETURN("GST return"),
     CUSTOMER_OCCASION("Customer greeting dates"),
     FESTIVAL("Festival"),
