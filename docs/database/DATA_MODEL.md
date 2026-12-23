@@ -619,6 +619,6 @@ No table: it reads posted bills, stock and credit figures. Adds the permissions 
 `gsp_connection` (one per tenant, sealed key, last ok / error), `hospital_payer`, `hospital_admission` (patient sealed; frozen `final_statement` on discharge), `hospital_indent` + `hospital_indent_line`, `hospital_admission_bill` (a bill on at most one admission), `hospital_claim` (one per admission, DRAFT → SUBMITTED → APPROVED / REJECTED → SETTLED), `inbound_prescription` (payload sealed, unique source + external ref). All with RLS. No stock or money is posted here: ward issues are ordinary `sales_invoice` bills and their returns.
 Permissions `hospital.ip.view|manage`, `hospital.claim.manage`, `hospital.rx.view|manage`, `sales.gsp.manage`; API scopes `eprescriptions.write`, `hospital.write`, `ipbills.read`.
 
-### Online orders (OMN-02..04, INT-06, V202612303300)
+### Online orders (OMN-02..04, INT-06, V202612303400)
 `online_channel` (per tenant and `order_channel` code: on/off, fulfilling branch, shop key, stock address with sealed key, rules confirmation), `online_channel_item` (medicine ↔ channel code), `online_order` (details sealed; unique channel + external ref; NEW → ACCEPTED → READY → DISPATCHED → COMPLETED, or REJECTED / CANCELLED; `held_bill_id`), `online_order_line`. All with RLS. No stock or money is posted here.
 Permissions `online.order.view|manage`, `online.channel.manage`; API scopes `onlineorders.write`, `onlineorders.read`.
