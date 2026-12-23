@@ -989,3 +989,4 @@ export type BackupStatus = S["BackupStatus"];
 export type Branding = S["Branding"];
 export type SandboxStatus = S["SandboxStatus"];
 export type KeyInventory = S["KeyInventory"];
+export type AnalyticsReport = S["AnalyticsReport"];

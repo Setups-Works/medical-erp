@@ -20,6 +20,10 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 | Branding `/admin/branding` (ADM-20) | built, backend not verified | Logo and accent in the app, email footer on every email, WhatsApp footer and custom domain recorded (domain connection is done outside the repo). |
 | Sandbox `/admin/sandbox` (PLT-38) | built, backend not verified | A second business with its own sign-in: product masters, tax rates and settings copied; no messages leave it. Customers, suppliers, stock and documents are not copied. |
 | Keys & secrets `/platform/keys` (SEC-03, SEC-04) | built in part, backend not verified | Key ids per keyring, last rotation with due date, which secrets are set. SEC-03 open: per-tenant data keys, Key Vault wrapping and automatic yearly rotation. |
+| Tax report `/reports/gst` (RPT-08) | built, backend not verified | Table, totals and CSV download. |
+| Cash flow report `/reports/cash-flow` (ACX-12) | built, backend not verified | Table, totals and CSV download. |
+| Commission & TDS register `/reports/commissions` (RPT-21) | built, backend not verified | Computed register; commission vouchers and agents are not built. |
+| Customer retention `/reports/retention` (ANX-09) | built, backend not verified | Table, totals and CSV download. |
 | Data health `/admin/data-health` (ADM-14) | built, backend not verified | Run five checks (stock vs ledger, unbalanced vouchers, medicines without HSN, duplicate parties, batches below zero), each finding linking to the screen that fixes it. |
 | Login history `/admin/login-history` (ADM-05) | built | Sign-ins and sign-outs-everywhere from the audit log (person and date filters), your own active sessions, sign out one or all others. Auditor role gets `audit.log.view`. Failed sign-ins are not listed. |
 | Dosage labels `/sales/labels` (INV-21) | built | Print labels from a posted bill: patient, quantity, dose, frequency, timing, instructions, register number, external-use words. Nothing about the patient is stored; the print is audited. No schema change. Pharmacist review of the sample layout is still advised. |

@@ -29584,6 +29584,130 @@ paths:
       summary: Download the branch comparison as a CSV file
       tags:
       - Branch dashboard
+  /api/v1/reports/cash-flow:
+    get:
+      operationId: getCashFlowReport
+      parameters:
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsReport"
+          description: Success
+      summary: CashFlow report
+      tags:
+      - Analytics reports
+  /api/v1/reports/cash-flow/export:
+    get:
+      operationId: exportCashFlowReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the CashFlow report
+      tags:
+      - Analytics reports
+  /api/v1/reports/commissions:
+    get:
+      operationId: getCommissionReport
+      parameters:
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsReport"
+          description: Success
+      summary: Commission report
+      tags:
+      - Analytics reports
+  /api/v1/reports/commissions/export:
+    get:
+      operationId: exportCommissionReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the Commission report
+      tags:
+      - Analytics reports
   /api/v1/reports/discounts/export/items:
     get:
       description: The same filters as GET /api/v1/reports/discounts/items (no paging).
@@ -30084,6 +30208,68 @@ paths:
       summary: Download the group register (CSV)
       tags:
       - Group register
+  /api/v1/reports/gst:
+    get:
+      operationId: getGstReport
+      parameters:
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsReport"
+          description: Success
+      summary: Gst report
+      tags:
+      - Analytics reports
+  /api/v1/reports/gst/export:
+    get:
+      operationId: exportGstReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the Gst report
+      tags:
+      - Analytics reports
   /api/v1/reports/manufacturers:
     get:
       description: "Needs reporting.manufacturer.view. from / to default to the last\
@@ -31056,6 +31242,68 @@ paths:
       summary: "What was bought from a supplier, item by item (page envelope)"
       tags:
       - Purchase register
+  /api/v1/reports/retention:
+    get:
+      operationId: getRetentionReport
+      parameters:
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsReport"
+          description: Success
+      summary: Retention report
+      tags:
+      - Analytics reports
+  /api/v1/reports/retention/export:
+    get:
+      operationId: exportRetentionReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the Retention report
+      tags:
+      - Analytics reports
   /api/v1/reports/sales/batches:
     get:
       description: "Posted invoices only, lines that name a batch only; a batch is\
@@ -44270,6 +44518,31 @@ components:
           type: boolean
       required:
       - enabled
+    AnalyticsReport:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        note:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportFigure"
     ApprovalDecisionRequest:
       type: object
       properties:
@@ -68729,6 +69002,13 @@ components:
           type: boolean
         supportsSearch:
           type: boolean
+    ReportFigure:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: string
     ReportRequest:
       type: object
       properties:
