@@ -584,3 +584,7 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 `/store/?s=` (`features/branches` `StorePageScreen`) is a public page outside the app shell; `StorePageForm` on `/admin/branches` sets it up. Hours are typed as text and read by `parseHours` in `@meno/validation`.
 
 - Search-as-you-type that acts on a result (the POS counter): while the list still answers the previous text (`keepPreviousData` + debounce) nothing in it may be picked; an early Enter waits for the answer (`PosSearch`).
+
+## Owner overview (MOB-01, ADR-0030)
+- `/dashboard/owner` is `features/ownerPhone`. It adds no endpoint: it composes the dashboard, approvals, notifications, inventory and credit hooks; `ApprovalDetail` from the approvals screen decides a request. Permissions per part.
+- Phone alerts (`usePhoneAlerts`, pure rules in `alerts.ts`) work only while the page is open. `public/owner-sw.js` (production only) just opens the page when a notification is tapped; it has no fetch handler. No Web Push.

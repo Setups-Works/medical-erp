@@ -20,6 +20,7 @@ Rules:
 | Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  | `finance.reports.view` |
 | Dashboard | Income-tax overview | /dashboard/income-tax | B | ACX-10 |  |  | `accounting.incometax.view` |
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10, RPT-10 |  |  | `reporting.branch.view` |
+| Dashboard | Owner Overview | /dashboard/owner | B | MOB-01 |  |  | `approval.request.decide` |
 | Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` | `compliance.prescription.link` |
 | Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
