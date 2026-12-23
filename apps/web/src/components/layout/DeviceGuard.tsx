@@ -7,6 +7,7 @@ import { sendWaitingBills } from "@/features/pos/offlineQueue";
 import { useLogout } from "@/features/auth/queries";
 import { useThisDevice, useThisDeviceStatus } from "@/features/devices/sessionQueries";
 import { deviceBridge } from "@/lib/desktopDevice";
+import { usePractising } from "@/stores/practice";
 
 /**
  * Desktop only (SEC-09, DSK-05): signs out when the computer sits idle or is locked, and erases local data when the
@@ -16,13 +17,15 @@ export function DeviceGuard() {
   const router = useRouter();
   const { mutate: logout } = useLogout();
   const device = useThisDevice();
-  const status = useThisDeviceStatus(device.data?.id);
+  // The practice company (AUT-12) doesn't know this computer: its answer must never look like "retired" and erase data.
+  const practising = usePractising();
+  const status = useThisDeviceStatus(practising ? undefined : device.data?.id);
   const signOut = useCallback(() => logout(undefined, { onSettled: () => router.replace("/login/") }), [logout, router]);
 
   useEffect(() => deviceBridge()?.onIdleLock(signOut), [signOut]);
 
   // Bills saved while the server was unreachable (SEC-02) are sent as soon as it answers again.
-  const linked = Boolean(device.data);
+  const linked = Boolean(device.data) && !practising;
   useEffect(() => {
     if (!linked) return;
     let busy = false;
@@ -46,7 +49,7 @@ export function DeviceGuard() {
     };
   }, [linked]);
 
-  const retired = status.data?.active === false;
+  const retired = !practising && status.data?.active === false;
   useEffect(() => {
     if (!retired) return;
     void deviceBridge()?.device.wipe().then(signOut);

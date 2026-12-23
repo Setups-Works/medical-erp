@@ -7,6 +7,7 @@ import { NAV_ITEMS } from "@/config/nav.generated";
 import { buildMenu, locate, type NavGroup, type NavItemSpec } from "@/config/nav";
 import { useCompanyEdition, useMyEdition } from "@/features/edition/queries";
 import { CommandPalette } from "@/features/search/components/CommandPalette";
+import { PracticeBar } from "@/features/practice/components/PracticeBar";
 import { ShortcutSheet } from "@/features/shortcuts/components/ShortcutSheet";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useGoToShortcuts } from "@/hooks/useGoToShortcuts";
@@ -34,6 +35,7 @@ export function ShellFrame({ menu, items, home, label, account, status, children
       <Sidebar menu={menu} active={active} home={home} label={label} account={phone ? undefined : account} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <SupportBanner />
+        <PracticeBar />
         <StatusBanner />
         <TopBar here={active} status={status} account={phone ? account(false) : undefined} />
         <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-[22px] pb-12 md:px-8 md:pt-9 md:pb-[72px] has-[[data-full-bleed]]:flex has-[[data-full-bleed]]:min-h-0 has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:flex-col has-[[data-full-bleed]]:p-0!">

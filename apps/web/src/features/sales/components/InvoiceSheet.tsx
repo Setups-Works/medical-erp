@@ -25,9 +25,10 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
   const head = view.letterhead;
   const t = inv?.totals;
   const thermal = isThermal(template);
-  const qrValue = token && typeof window !== "undefined" ? `${window.location.origin}${verifyPath(token)}` : null;
+  const qrValue = token && !view.practice && typeof window !== "undefined" ? `${window.location.origin}${verifyPath(token)}` : null;
   const showIgst = SIGNED(view.taxSummary, "igst");
-  const gstTitle = inv?.billOfSupply ? "BILL OF SUPPLY" : "TAX INVOICE";
+  // A practice bill (AUT-12) must never pass for a real one: neither heading is allowed and there is no QR to verify.
+  const gstTitle = view.practice ? "PRACTICE - NOT A TAX INVOICE" : inv?.billOfSupply ? "BILL OF SUPPLY" : "TAX INVOICE";
   const rows = view.taxSummary ?? [];
   const rule = "border-t border-dashed";
   // The design's own terms replace the Settings terms when set.
@@ -69,7 +70,7 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
         {head?.gstin && <p>GSTIN {head.gstin}</p>}
         {show("DRUG_LICENCE") && inv.sellerDl && <p>Drug licence {inv.sellerDl}</p>}
         {show("HEADER_LINES") && view.wording?.headerLines && <p className="whitespace-pre-line" data-testid="sheet-header-lines">{view.wording.headerLines}</p>}
-        <p className="mt-1 font-semibold">{gstTitle}</p>
+        <p className="mt-1 font-semibold" data-testid="sheet-title">{gstTitle}</p>
       </header>
 
       <dl className={`mt-2 grid ${thermal ? "grid-cols-1" : "grid-cols-2"} gap-x-4 ${rule} py-1`} style={{ borderColor: "black" }}>

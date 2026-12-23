@@ -118,6 +118,7 @@ public class ReleaseStore {
     public List<PlatformTenant> tenants(String q, int limit) {
         return jdbc.query("""
                 select t.id, t.name, t.code, coalesce(c.channel, 'STABLE') as channel from tenant t
+                join platform_customer_usage() u on u.tenant_id = t.id
                 left join tenant_release_channel c on c.tenant_id = t.id
                 where :q = '' or lower(t.name) like :like or lower(t.code) like :like
                 order by t.created_at desc, t.id desc limit :limit""",

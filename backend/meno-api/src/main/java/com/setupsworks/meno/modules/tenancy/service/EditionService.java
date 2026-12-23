@@ -24,7 +24,7 @@ public class EditionService implements TenantEdition {
 
     static final String BOTH = "BOTH";
     private static final String RETAIL = "RETAIL";
-    private static final String WHOLESALE = "WHOLESALE";
+    static final String WHOLESALE = "WHOLESALE";
 
     public record MyEdition(String code, String label) {
     }

@@ -13,8 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * One run of practice mode for a business (AUT-12). Only the lifecycle lives here: practice documents and sample data
- * come with the modules that create them. A session is active until it is ended; it is never deleted.
+ * One run of practice mode for a business (AUT-12), with the practice company made for it. A session is active until it is ended; it is never deleted.
  */
 @Entity
 @Table(name = "practice_session")
@@ -41,14 +40,19 @@ public class PracticeSession extends TenantAudited {
     @Column(name = "ended_by")
     private UUID endedBy;
 
+    /** The company people practise in; null only for sessions that ended before practice companies existed. */
+    @Column(name = "practice_tenant_id", updatable = false)
+    private UUID practiceTenantId;
+
     protected PracticeSession() {
     }
 
-    public static PracticeSession start(UUID tenantId, UUID by, Instant now) {
+    public static PracticeSession start(UUID tenantId, UUID practiceTenantId, UUID by, Instant now) {
         PracticeSession s = new PracticeSession();
         s.id = Uuids.v7();
         s.created(tenantId, by, now);
         s.status = Status.ACTIVE;
+        s.practiceTenantId = practiceTenantId;
         s.startedAt = now;
         s.startedBy = by;
         return s;
@@ -67,6 +71,14 @@ public class PracticeSession extends TenantAudited {
 
     public boolean isActive() {
         return status == Status.ACTIVE;
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
+    }
+
+    public UUID getPracticeTenantId() {
+        return practiceTenantId;
     }
 
     public UUID getId() {

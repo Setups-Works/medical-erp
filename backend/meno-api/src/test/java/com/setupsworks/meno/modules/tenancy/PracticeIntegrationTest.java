@@ -36,8 +36,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Practice mode (/api/v1/onboarding/practice, AUT-12) on PostgreSQL 17: lifecycle start, blocked step, end, start again,
- * the onboarding step, audit, permissions, cross-tenant isolation and the database constraints. Synthetic data only.
+ * Practice mode (/api/v1/onboarding/practice, AUT-12) on PostgreSQL 17: lifecycle start, end, start again, a
+ * purchase and a bill inside the practice company, the onboarding step, audit, permissions, cross-tenant isolation and the database constraints. Synthetic data only.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @Import(TestcontainersConfiguration.class)
@@ -71,7 +71,7 @@ class PracticeIntegrationTest {
     void lifecycleStartBlockedEndStartAgain() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "pracowner", "practice-terms");
 
-        // Before anything: not started, the four tour steps in order, none available, none done.
+        // Before anything: not started, the four tour steps in order, all available, none done.
         call(get(URL), owner).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("NOT_STARTED"))
                 .andExpect(jsonPath("$.session").doesNotExist()).andExpect(jsonPath("$.steps.length()").value(4))
                 .andExpect(jsonPath("$.steps[0].code").value("PURCHASE")).andExpect(jsonPath("$.steps[0].sortOrder").value(1))
@@ -80,7 +80,7 @@ class PracticeIntegrationTest {
                 .andExpect(jsonPath("$.steps[1].code").value("BILL"))
                 .andExpect(jsonPath("$.steps[2].code").value("RETURN"))
                 .andExpect(jsonPath("$.steps[3].code").value("DAY_BOOK"))
-                .andExpect(jsonPath("$.steps[?(@.available == true)]").isEmpty())
+                .andExpect(jsonPath("$.steps[?(@.available == false)]").isEmpty())
                 .andExpect(jsonPath("$.steps[?(@.completed == true)]").isEmpty());
 
         // Nothing to complete or end before starting.
@@ -97,9 +97,9 @@ class PracticeIntegrationTest {
         call(post(URL + "/start"), owner).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PRACTICE_ALREADY_ACTIVE"));
 
-        // A step whose module isn't built stays blocked; an unknown or oddly shaped code is 404 / 400.
+        // A step whose document doesn't exist yet can't be ticked by hand; an unknown or oddly shaped code is 404 / 400.
         call(post(URL + "/steps/BILL/complete"), owner).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("PRACTICE_STEP_NOT_AVAILABLE"));
+                .andExpect(jsonPath("$.code").value("PRACTICE_STEP_NOT_DONE"));
         call(post(URL + "/steps/NOPE/complete"), owner).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PRACTICE_STEP_UNKNOWN"));
         call(post(URL + "/steps/bad-code/complete"), owner).andExpect(status().isBadRequest());
@@ -121,28 +121,25 @@ class PracticeIntegrationTest {
         assertThat(count(owner, "select count(*) from practice_session")).isEqualTo(2);
         assertThat(count(owner, "select count(*) from practice_session where status = 'ACTIVE'")).isEqualTo(1);
 
-        // Audit: start, end, start. No sample data anywhere: only the session rows exist.
+        // Nothing was added to the real business. Audit: start, end, start.
+        for (String table : new String[] {"item", "party", "batch", "sales_invoice", "company"}) {
+            assertThat(count(owner, "select count(*) from " + table)).as(table).isZero();
+        }
         assertThat(count(owner, AUDIT)).isEqualTo(3);
     }
 
     @Test
     void anAvailableStepCanBeCompletedOnceAnyOrder() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "pracsteps", "practice-terms");
-        // Pretend the day book shipped (a later migration flips this for real); restored afterwards.
-        jdbc.update("update practice_tour_step set available = true where code = 'DAY_BOOK'");
-        try {
-            call(post(URL + "/start"), owner).andExpect(status().isCreated());
-            call(post(URL + "/steps/DAY_BOOK/complete"), owner).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.steps[?(@.code == 'DAY_BOOK')].completed").value(true))
-                    .andExpect(jsonPath("$.steps[?(@.code == 'DAY_BOOK')].completedAt").isNotEmpty())
-                    .andExpect(jsonPath("$.steps[?(@.code == 'BILL')].completed").value(false));
-            // Done twice = same result, one row, one audit entry (start + complete).
-            call(post(URL + "/steps/DAY_BOOK/complete"), owner).andExpect(status().isOk());
-            assertThat(count(owner, "select count(*) from practice_progress")).isEqualTo(1);
-            assertThat(count(owner, AUDIT)).isEqualTo(2);
-        } finally {
-            jdbc.update("update practice_tour_step set available = false where code = 'DAY_BOOK'");
-        }
+        call(post(URL + "/start"), owner).andExpect(status().isCreated());
+        call(post(URL + "/steps/DAY_BOOK/complete"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[?(@.code == 'DAY_BOOK')].completed").value(true))
+                .andExpect(jsonPath("$.steps[?(@.code == 'DAY_BOOK')].completedAt").isNotEmpty())
+                .andExpect(jsonPath("$.steps[?(@.code == 'BILL')].completed").value(false));
+        // Done twice = same result, one row, one audit entry (start + complete).
+        call(post(URL + "/steps/DAY_BOOK/complete"), owner).andExpect(status().isOk());
+        assertThat(count(owner, "select count(*) from practice_progress")).isEqualTo(1);
+        assertThat(count(owner, AUDIT)).isEqualTo(2);
     }
 
     @Test
@@ -150,29 +147,89 @@ class PracticeIntegrationTest {
         SignedUp a = CrossTenantSupport.signUp(mvc, "pracdb", "practice-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "pracdb2", "practice-terms");
         String insert = """
-                insert into practice_session (id, tenant_id, status, started_at, ended_at, created_at, updated_at)
-                values (?, ?, ?, now(), %s, now(), now())""";
+                insert into practice_session (id, tenant_id, practice_tenant_id, status, started_at, ended_at, created_at, updated_at)
+                values (?, ?, ?, ?, now(), %s, now(), now())""";
         // Unknown status, ended without an end time, active with one.
         for (Object[] row : new Object[][] {{"GONE", "null"}, {"ENDED", "null"}, {"ACTIVE", "now()"}}) {
             assertThatThrownBy(() -> TenantContext.callAs(a.tenantId(), a.userId(),
-                    () -> jdbc.update(insert.formatted(row[1]), Uuids.v7(), a.tenantId(), row[0])))
+                    () -> jdbc.update(insert.formatted(row[1]), Uuids.v7(), a.tenantId(), a.tenantId(), row[0])))
                     .as(String.valueOf(row[0])).isInstanceOf(Exception.class);
         }
         UUID id = Uuids.v7();
         TenantContext.callAs(a.tenantId(), a.userId(),
-                () -> jdbc.update(insert.formatted("null"), id, a.tenantId(), "ACTIVE"));
+                () -> jdbc.update(insert.formatted("null"), id, a.tenantId(), a.tenantId(), "ACTIVE"));
         // A second ACTIVE session for the same tenant is refused; another tenant may have its own.
         assertThatThrownBy(() -> TenantContext.callAs(a.tenantId(), a.userId(),
-                () -> jdbc.update(insert.formatted("null"), Uuids.v7(), a.tenantId(), "ACTIVE")))
+                () -> jdbc.update(insert.formatted("null"), Uuids.v7(), a.tenantId(), a.tenantId(), "ACTIVE")))
                 .isInstanceOf(Exception.class);
         TenantContext.callAs(b.tenantId(), b.userId(),
-                () -> jdbc.update(insert.formatted("null"), Uuids.v7(), b.tenantId(), "ACTIVE"));
+                () -> jdbc.update(insert.formatted("null"), Uuids.v7(), b.tenantId(), b.tenantId(), "ACTIVE"));
         // Progress can't name another tenant's session or an unknown step.
         String progress = "insert into practice_progress (session_id, step_code, tenant_id, completed_at) values (?, ?, ?, now())";
         assertThatThrownBy(() -> TenantContext.callAs(b.tenantId(), b.userId(),
                 () -> jdbc.update(progress, id, "BILL", b.tenantId()))).isInstanceOf(Exception.class);
         assertThatThrownBy(() -> TenantContext.callAs(a.tenantId(), a.userId(),
                 () -> jdbc.update(progress, id, "NOPE", a.tenantId()))).isInstanceOf(Exception.class);
+    }
+
+    @Test
+    void thePracticeCompanyIsRealEnoughToBuyAndBillAndApartFromTheBusiness() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "practour", "practice-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "practourb", "practice-terms");
+        call(post("/api/v1/auth/practice"), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PRACTICE_NOT_ACTIVE"));
+        call(post(URL + "/start"), owner).andExpect(status().isCreated());
+        call(post("/api/v1/auth/practice"), other).andExpect(status().isConflict());
+
+        String entered = call(post("/api/v1/auth/practice"), owner).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().doesNotExist("Set-Cookie"))
+                .andReturn().getResponse().getContentAsString();
+        UUID practice = UUID.fromString(JsonPath.read(entered, "$.user.tenantId"));
+        assertThat(practice).isNotEqualTo(owner.tenantId());
+        String bearer = "Bearer " + JsonPath.read(entered, "$.accessToken");
+        // Entering twice is the same person, not a second account.
+        String again = call(post("/api/v1/auth/practice"), owner).andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(again, "$.user.id")).isEqualTo(JsonPath.read(entered, "$.user.id"));
+
+        // Sample data, and the stock balance equals the ledger.
+        assertThat(in(practice, "select count(*) from item")).isEqualTo(5);
+        assertThat(in(practice, "select count(*) from party")).isEqualTo(2);
+        assertThat(in(practice, "select (sum(qty_change) = (select sum(qty) from stock_balance))::int from inventory_movement")).isEqualTo(1);
+
+        UUID item = uuid(practice, "select id from item where code = 'PRAC-01'");
+        UUID batch = uuid(practice, "select b.id from batch b join item i on i.id = b.item_id where i.code = 'PRAC-01'");
+        UUID supplier = uuid(practice, "select id from party where party_type = 'SUPPLIER'");
+        String bought = json(post("/api/v1/purchase/invoices"), bearer, "{\"supplierId\":\"" + supplier
+                + "\",\"supplierInvoiceNo\":\"P-1\",\"supplierInvoiceDate\":\"" + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))
+                + "\",\"lines\":[{\"itemId\":\"" + item + "\",\"batchNo\":\"NEW1\",\"expiry\":\"12/2099\",\"qty\":\"10\","
+                + "\"rate\":\"12\",\"mrp\":\"20\"}]}").andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/v1/purchase/invoices/" + JsonPath.read(bought, "$.id") + "/post").header("Authorization", bearer)
+                .header("If-Match", "\"0\"")).andExpect(status().isOk());
+        String bill = json(post("/api/v1/pos/bills"), bearer, "{\"lines\":[{\"itemId\":\"" + item + "\",\"batchId\":\"" + batch
+                + "\",\"qty\":\"1\"}],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"20\"}]}").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String billId = JsonPath.read(bill, "$.id");
+
+        // Both steps are ticked by themselves, seen from the business and from inside; the bill is marked on paper.
+        for (String who : new String[] {owner.bearer(), bearer}) {
+            mvc.perform(get(URL).header("Authorization", who)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.inside").value(who.equals(bearer)))
+                    .andExpect(jsonPath("$.steps[?(@.code == 'PURCHASE')].completed").value(true))
+                    .andExpect(jsonPath("$.steps[?(@.code == 'BILL')].completed").value(true))
+                    .andExpect(jsonPath("$.steps[?(@.code == 'RETURN')].completed").value(false));
+        }
+        mvc.perform(get("/api/v1/sales/invoices/" + billId + "/print").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.practice").value(true));
+        mvc.perform(get("/api/v1/sales/invoices/" + billId).header("Authorization", owner.bearer())).andExpect(status().isNotFound());
+        assertThat(count(owner, "select count(*) from sales_invoice")).isZero();
+
+        // No start or end from inside. Ending closes the company: its token stops working and it can't be entered.
+        mvc.perform(post(URL + "/end").header("Authorization", bearer)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PRACTICE_INSIDE"));
+        call(post(URL + "/end"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[?(@.code == 'BILL')].completed").value(true));
+        mvc.perform(get(URL).header("Authorization", bearer)).andExpect(status().is4xxClientError());
+        call(post("/api/v1/auth/practice"), owner).andExpect(status().isConflict());
     }
 
     @Test
@@ -218,6 +275,19 @@ class PracticeIntegrationTest {
     private long count(SignedUp who, String sql) {
         Long n = TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForObject(sql, Long.class));
         return n == null ? 0 : n;
+    }
+
+    private ResultActions json(MockHttpServletRequestBuilder req, String bearer, String body) throws Exception {
+        return mvc.perform(req.header("Authorization", bearer).header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private long in(UUID tenant, String sql) {
+        return TenantContext.callAs(tenant, null, () -> jdbc.queryForObject(sql, Long.class));
+    }
+
+    private UUID uuid(UUID tenant, String sql) {
+        return TenantContext.callAs(tenant, null, () -> jdbc.queryForObject(sql, UUID.class));
     }
 
     private String staffBearer(SignedUp owner, String role) throws Exception {
