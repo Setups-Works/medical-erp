@@ -6003,6 +6003,51 @@ const customerSalesHandlers = [
   })),
 ];
 
+// ---- sales performance (ANX-03, WHS-09): fixed rows per view; permission, search and status are the API's.
+const perfRow = (id: string | undefined, name: string, documents: number, amount: string, previousAmount: string, changeAmount: string, changePct: string | undefined, sharePct: string, averageDocument: string, status: string, code?: string) => ({ id, code, name, documents, amount, previousAmount, changeAmount, changePct, sharePct, averageDocument, status });
+const PERFORMANCE: Record<string, { permission: string; amount: string; previousAmount: string; changePct: string; unassignedAmount: string; rows: ReturnType<typeof perfRow>[] }> = {
+  CUSTOMER: { permission: "reporting.salesregister.view", amount: "500.00", previousAmount: "800.00", changePct: "-37.50", unassignedAmount: "40.00", rows: [
+    perfRow("c1", "Ravi Medicals", 1, "300.00", "100.00", "200.00", "200.00", "65.22", "300.00", "GROWING"),
+    perfRow("c3", "Meena Stores", 1, "100.00", "500.00", "-400.00", "-80.00", "21.74", "100.00", "DECLINING"),
+    perfRow(undefined, "Kumar", 1, "60.00", "0.00", "60.00", undefined, "13.04", "60.00", "NEW"),
+    perfRow("c4", "Sita Pharma", 0, "0.00", "200.00", "-200.00", "-100.00", "0.00", "0.00", "DORMANT"),
+  ] },
+  SALESMAN: { permission: "reporting.salesman.view", amount: "500.00", previousAmount: "800.00", changePct: "-37.50", unassignedAmount: "100.00", rows: [
+    perfRow("s1", "Arun", 1, "300.00", "100.00", "200.00", "200.00", "75.00", "300.00", "GROWING"),
+    perfRow("s2", "Bala", 1, "100.00", "700.00", "-600.00", "-85.71", "25.00", "100.00", "DECLINING"),
+  ] },
+  PRODUCT: { permission: "reporting.sales.view", amount: "210.00", previousAmount: "105.00", changePct: "100.00", unassignedAmount: "0.00", rows: [
+    perfRow("i1", "Paracetamol 500", 2, "210.00", "0.00", "210.00", undefined, "100.00", "105.00", "NEW", "P1"),
+    perfRow("i2", "Cetirizine 10", 0, "0.00", "105.00", "-105.00", "-100.00", "0.00", "0.00", "DORMANT", "C1"),
+  ] },
+  VENDOR: { permission: "reporting.purchase.view", amount: "1100.00", previousAmount: "1400.00", changePct: "-21.43", unassignedAmount: "0.00", rows: [
+    perfRow("v1", "Acme Distributors", 1, "1100.00", "1000.00", "100.00", "10.00", "100.00", "1100.00", "STEADY"),
+    perfRow("v2", "Beta Distributors", 0, "0.00", "400.00", "-400.00", "-100.00", "0.00", "0.00", "DORMANT"),
+  ] },
+};
+const salesPerformanceHandlers = [
+  http.get(`${API}/reports/sales-performance`, withAuth(({ user, request }) => {
+    const u = new URL(request.url);
+    const view = u.searchParams.get("view") ?? "";
+    const data = PERFORMANCE[view];
+    if (!data) return problem(400, "REPORTING_PERFORMANCE_VIEW_INVALID", "Choose customers, salesmen, medicines or suppliers.");
+    if (!permissionsOf(user).includes(data.permission)) return denied();
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const status = u.searchParams.get("status");
+    const found = data.rows.filter((r) => !q || r.name.toLowerCase().includes(q) || (r.code ?? "").toLowerCase().includes(q));
+    const byStatus: Record<string, number> = { NEW: 0, GROWING: 0, STEADY: 0, DECLINING: 0, DORMANT: 0 };
+    found.forEach((r) => { byStatus[r.status] = (byStatus[r.status] ?? 0) + 1; });
+    const items = found.filter((r) => !status || r.status === status);
+    return HttpResponse.json({ view, from: u.searchParams.get("from") ?? "2026-09-25", to: u.searchParams.get("to") ?? "2026-12-23", previousFrom: "2026-06-27", previousTo: "2026-09-24", summary: { active: data.rows.filter((r) => r.documents > 0).length, amount: data.amount, previousAmount: data.previousAmount, changePct: data.changePct, unassignedAmount: data.unassignedAmount, topShare: "100.00", topCount: 10, byStatus }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, cutShort: false, growthPct: 20, declinePct: 20 });
+  })),
+  http.get(`${API}/reports/sales-performance/export`, withAuth(({ user, request }) => {
+    const view = new URL(request.url).searchParams.get("view") ?? "";
+    const data = PERFORMANCE[view];
+    if (!data || !permissionsOf(user).includes(data.permission.replace(".view", ".export"))) return denied();
+    return csvFile(`sales-performance-${view.toLowerCase()}-20261213.csv`, ["Name", "Amount"], [data.rows[0]?.name ?? "", data.rows[0]?.amount ?? ""]);
+  })),
+];
+
 // ---- manufacturer-wise reports (RPT-20): fixed rows; search is the API's.
 const MANUFACTURER_ROWS = [
   { manufacturerId: "m1", name: "Acme Pharma", bills: 1, soldQty: "7.00", soldAmount: "20.00", returnedQty: "1.00", returnedAmount: "10.00", returnRatePct: "50.00", netAmount: "10.00", stockQty: "13.00", stockValue: "65.00", expiredValue: "15.00", nearExpiryValue: "0.00", batches: 2 },
@@ -16546,6 +16591,7 @@ export const builtHandlers = [
   ...smsHandlers,
   ...finalAccountsHandlers,
   ...customerSalesHandlers,
+  ...salesPerformanceHandlers,
   ...manufacturerReportHandlers,
   ...staffPerformanceHandlers,
   ...salesmanReportHandlers,

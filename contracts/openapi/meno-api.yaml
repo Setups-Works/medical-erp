@@ -40,6 +40,9 @@ tags:
 - description: "Which system ledger each part of a sale, purchase, return and interest\
     \ note posts to, from a date."
   name: Posting rules
+- description: "Customers, salesmen, medicines and suppliers: top, growing, declining\
+    \ and dormant against the period before."
+  name: Sales performance
 - description: "Password rules, passkey-only roles, session limits, counter device\
     \ binding, and how sensitive fields are protected."
   name: Security policies
@@ -33203,6 +33206,124 @@ paths:
           description: OK
       tags:
       - Analytics reports
+  /api/v1/reports/sales-performance:
+    get:
+      description: "view = CUSTOMER (needs reporting.salesregister.view), SALESMAN\
+        \ (reporting.salesman.view), PRODUCT (reporting.sales.view) or VENDOR (reporting.purchase.view);\
+        \ else 400 REPORTING_PERFORMANCE_VIEW_INVALID. from / to default to the last\
+        \ 90 days (configuration); status = NEW, GROWING, STEADY, DECLINING or DORMANT.\
+        \ DECLINING and DORMANT list the biggest fall first, everything else the biggest\
+        \ amount first. Posted documents with GST, before returns. Money is a decimal\
+        \ string."
+      operationId: getSalesPerformance
+      parameters:
+      - in: query
+        name: view
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesPerformance"
+          description: OK
+      summary: "Customers, salesmen, medicines or suppliers in a period against the\
+        \ period just before it"
+      tags:
+      - Sales performance
+  /api/v1/reports/sales-performance/export:
+    get:
+      description: "The same filters as the list. Needs the export permission of the\
+        \ view: reporting.salesregister.export, reporting.salesman.export, reporting.sales.export\
+        \ or reporting.purchase.export; audited."
+      operationId: exportSalesPerformance
+      parameters:
+      - in: query
+        name: view
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the sales performance as a CSV file
+      tags:
+      - Sales performance
   /api/v1/reports/sales/batches:
     get:
       description: "Posted invoices only, lines that name a batch only; a batch is\
@@ -75176,6 +75297,99 @@ components:
         version:
           type: integer
           format: int64
+    SalesPerformance:
+      type: object
+      properties:
+        cutShort:
+          type: boolean
+        declinePct:
+          type: integer
+          format: int32
+        from:
+          type: string
+          format: date
+        growthPct:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesPerformanceRow"
+        page:
+          type: integer
+          format: int32
+        previousFrom:
+          type: string
+          format: date
+        previousTo:
+          type: string
+          format: date
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/SalesPerformanceSummary"
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        view:
+          type: string
+    SalesPerformanceRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        averageDocument:
+          type: string
+        changeAmount:
+          type: string
+        changePct:
+          type: string
+        code:
+          type: string
+        documents:
+          type: integer
+          format: int64
+        id:
+          type: string
+        name:
+          type: string
+        previousAmount:
+          type: string
+        sharePct:
+          type: string
+        status:
+          type: string
+    SalesPerformanceSummary:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int64
+        amount:
+          type: string
+        byStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        changePct:
+          type: string
+        previousAmount:
+          type: string
+        topCount:
+          type: integer
+          format: int32
+        topShare:
+          type: string
+        unassignedAmount:
+          type: string
     SalesPrintCopy:
       type: object
       properties:
