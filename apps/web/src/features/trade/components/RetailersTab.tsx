@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { TradeConnections } from "@meno/api-client";
 import { Badge, Button, DataTable, formatDate, type Tint } from "@meno/ui";
+import { PortalAccessSection } from "@/features/portal/components/PortalAccessSection";
 import { problemMessage } from "@/lib/problem";
 import { useSetStockView } from "../queries";
 import { EndLinkDialog, type LinkRef } from "./EndLinkDialog";
@@ -88,6 +89,9 @@ export function RetailersTab({ connections, loading }: { connections?: TradeConn
       />
       <InviteRetailerDialog open={inviting} branches={connections?.branches ?? []} days={connections?.inviteDays} onClose={() => setInviting(false)} />
       <EndLinkDialog link={ending} onClose={() => setEnding(null)} />
+      <div className="mt-4">
+        <PortalAccessSection branches={connections?.branches ?? []} />
+      </div>
     </div>
   );
 }

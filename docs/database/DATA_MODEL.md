@@ -524,6 +524,15 @@ Owned by `purchase`, tenant tables with RLS.
 
 The marketplace itself stores nothing: each order is a `purchase_order` (and a `trade_order` when the distributor is on MENO). Permission `purchase.offer.manage` (OWNER, INVENTORY_MANAGER).
 
+## Retailer portal (WHS-10, `V202612301300`)
+
+Owned by `trade`, tenant tables (the distributor's) with RLS. A session or link is looked up by its hash under `app_rls_bypass()`, before the business is known.
+
+- `portal_access(tenant_id, branch_id, customer_id, shop_code, show_stock_qty, status INVITED|ACTIVE|ENDED, link_hash, link_expires_at, password_hash, failed attempts and lock, last sign-in, ended_at, version, audit columns)`: one open access per customer; `shop_code` is unique across businesses.
+- `portal_session(tenant_id, access_id, token_hash, expires_at)`: one row per signed-in browser; removed on sign-out, a new password and the end of the access.
+
+Also: `order_source` option `PORTAL`. No new permission (`trade.connection.manage`).
+
 ## GST returns and Schedule X (V202612300100, V202612300300)
 All tenant tables with RLS. `gst_filing_status` (company, period, return: filed date, ARN), `gst_itc_block` (purchase invoice, reason), `gst_2b_invoice` (imported GSTR-2B lines), `gst_rcm_supply` (self-invoice; posted then only cancelled; numbered per company and year), `gst_ims_action` (action on a 2B invoice), `schedule_x_copy` (retained duplicate prescription, keep-until date).
 

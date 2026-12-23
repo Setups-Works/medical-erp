@@ -11113,7 +11113,7 @@ const salesOrderHandlers = [
   ),
   http.get(
     `${API}/sales-orders/sources`,
-    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.view") ? HttpResponse.json(SALES_ORDER_SOURCES.map((s) => ({ ...s, incoming: s.code === "PHONE" || s.code === "WHATSAPP" })).concat({ code: "MENO", label: "Sent from MENO", incoming: true })) : denied())),
+    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.view") ? HttpResponse.json(SALES_ORDER_SOURCES.map((s) => ({ ...s, incoming: s.code === "PHONE" || s.code === "WHATSAPP" })).concat({ code: "MENO", label: "Sent from MENO", incoming: true }, { code: "PORTAL", label: "Retailer portal", incoming: true })) : denied())),
   ),
   http.get(
     `${API}/sales-orders/customer-terms/:customerId/rate`,
@@ -11146,7 +11146,7 @@ const salesOrderHandlers = [
       if (status && !SALES_ORDER_STATUSES.includes(status)) return invalid("SALES_ORDER_STATUS_INVALID", "Choose Draft, Confirmed or Cancelled.");
       const source = p.get("source");
       if (source && !SALES_ORDER_SOURCES.some((s) => s.code === source)) return invalid("SALES_ORDER_SOURCE_INVALID", "Choose how the order came in.");
-      const wanted = source ? [source] : p.get("incoming") === "true" ? ["PHONE", "WHATSAPP", "MENO"] : null;
+      const wanted = source ? [source] : p.get("incoming") === "true" ? ["PHONE", "WHATSAPP", "MENO", "PORTAL"] : null;
       const from = p.get("from");
       const to = p.get("to");
       if (from && to && from > to) return invalid("SALES_ORDER_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
@@ -15955,6 +15955,155 @@ function marketItems(offers: MockOffer[], qty: (itemId: string | undefined) => s
     return { itemId: own?.id, name: own?.name ?? ranked[0]?.name, packLabel: own?.packLabel ?? ranked[0]?.packLabel, qty: qty(own?.id), offers: ranked.map(({ itemId: _own, ...o }, i) => ({ ...o, best: i === 0 && !o.problem && !o.shortOfStock })) };
   });
 }
+// ---- retailer portal (trade, WHS-10). The link "mock-portal-link" works once per browser tab; shop code K7QM-2XRA-9TBD, password
+// "sample shop 24". Being signed in is remembered in sessionStorage in place of the HttpOnly cookie.
+const PORTAL_CODE = "K7QM-2XRA-9TBD";
+const PORTAL_LINK = "mock-portal-link";
+type MockPortalOrder = Record<string, unknown> & { id: string; status: string; lines: unknown[] };
+const portalState = { accesses: [] as (Record<string, unknown> & { id: string })[], orders: [] as MockPortalOrder[], keys: {} as Record<string, string>, failed: 0 };
+const PORTAL_ME = { distributorName: "Sample Wholesale Pharma", shopName: "Example Medicals", shopCode: PORTAL_CODE, maxLines: 200 };
+const portalMark = (key: string, value?: string) => (value === undefined ? sessionStorage.getItem(`meno.mock.portal.${key}`) : sessionStorage.setItem(`meno.mock.portal.${key}`, value));
+const portalSession = (work: (ctx: { request: Request; params: Record<string, unknown> }) => Response | Promise<Response>) => (ctx: { request: Request; params: Record<string, unknown> }) =>
+  portalMark("in") === "yes" ? work(ctx) : problem(401, "PORTAL_SIGN_IN_REQUIRED", "Sign in with your shop code to continue.");
+const portalQuote = (lines: { itemId: string; qty: string }[]) => {
+  const q = tradeQuote(lines.map((l) => ({ distributorItemId: l.itemId, qty: l.qty })));
+  return { ...q, lines: q.lines.map((l) => ({ ...l, item: portalItem(l.item), problem: l.problem === "NO_RATE" ? "NO_RATE" : undefined })) };
+};
+const portalItem = ({ distributorItemId, ...t }: Partial<(typeof TRADE_ITEMS)[number]>) => ({ itemId: distributorItemId, code: t.code, name: t.name, manufacturer: t.manufacturer, packLabel: t.packLabel, rate: t.rate, discountPct: t.discountPct, discountName: t.discountName, netRate: t.netRate, freeScheme: t.freeScheme, stockQty: t.stockQty, inStock: t.inStock });
+const newPortalLink = (a: Record<string, unknown>) => ({ id: a.id, customerName: a.customerName, shopCode: PORTAL_CODE, link: `${window.location.origin}/portal/?link=${PORTAL_LINK}`, expiresAt: a.linkExpiresAt });
+const portalHandlers = [
+  http.get(
+    `${API}/portal-accesses`,
+    withAuth(({ user }) => (tradeLink(user) ? HttpResponse.json({ items: portalState.accesses }) : denied())),
+  ),
+  http.post(
+    `${API}/portal-accesses`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (!tradeLink(user)) return denied();
+      const b = (await request.json()) as { customerId: string; branchId: string; showStockQty: boolean };
+      const c = MOCK_CUSTOMERS.find((x) => x.id === b.customerId);
+      if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (portalState.accesses.some((a) => a.customerId === c.id && a.status !== "ENDED")) return problem(409, "PORTAL_CUSTOMER_HAS_ACCESS", `${c.name} already has portal access.`);
+      const row = { id: crypto.randomUUID(), customerId: c.id, customerName: c.name, branchId: b.branchId, branchName: orderBranches(tenant).find((x) => x.id === b.branchId)?.name, shopCode: PORTAL_CODE, showStockQty: b.showStockQty, status: "INVITED", linkExpiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), version: 0 };
+      portalState.accesses.unshift(row);
+      return HttpResponse.json(newPortalLink(row), { status: 201 });
+    }),
+  ),
+  ...(["link", "stock-view", "end"] as const).map((action) =>
+    http[action === "stock-view" ? "put" : "post"](
+      `${API}/portal-accesses/:id/${action}`,
+      withAuth(async ({ user, params, request }) => {
+        if (!tradeLink(user)) return denied();
+        const row = portalState.accesses.find((a) => a.id === params.id);
+        if (!row) return problem(404, "PORTAL_ACCESS_NOT_FOUND", "This portal access doesn't exist.");
+        row.version = Number(row.version) + 1;
+        if (action === "stock-view") Object.assign(row, (await request.json()) as object);
+        if (action === "end") Object.assign(row, { status: "ENDED", endedAt: new Date().toISOString() });
+        return action === "end" ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(action === "link" ? newPortalLink(row) : row);
+      }),
+    ),
+  ),
+  http.get(`${API}/public/portal/links/:token`, ({ params }) =>
+    params.token === PORTAL_LINK && portalMark("used") !== "yes"
+      ? HttpResponse.json({ distributorName: PORTAL_ME.distributorName, shopName: PORTAL_ME.shopName, shopCode: PORTAL_CODE, expiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), passwordMinLength: 10 })
+      : problem(404, "PORTAL_LINK_INVALID", "This link doesn't work any more. Ask your distributor for a new one."),
+  ),
+  http.post(`${API}/public/portal/links/:token`, ({ params }) => {
+    if (params.token !== PORTAL_LINK || portalMark("used") === "yes") return problem(404, "PORTAL_LINK_INVALID", "This link doesn't work any more. Ask your distributor for a new one.");
+    portalMark("used", "yes");
+    portalMark("in", "yes");
+    return HttpResponse.json(PORTAL_ME);
+  }),
+  http.post(`${API}/public/portal/sign-in`, async ({ request }) => {
+    const b = (await request.json()) as { shopCode: string; password: string };
+    if (portalState.failed >= 5) return problem(423, "PORTAL_LOCKED", "Too many wrong passwords. Try again in 15 minutes.");
+    if (b.shopCode.toUpperCase().replace(/[^A-Z0-9]/g, "") !== PORTAL_CODE.replaceAll("-", "") || b.password !== "sample shop 24") {
+      portalState.failed += 1;
+      return problem(401, "PORTAL_SIGN_IN_WRONG", "The shop code or password isn't right.");
+    }
+    portalState.failed = 0;
+    portalMark("in", "yes");
+    return HttpResponse.json(PORTAL_ME);
+  }),
+  http.post(`${API}/public/portal/sign-out`, () => {
+    portalMark("in", "no");
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${API}/public/portal/me`, portalSession(() => HttpResponse.json(PORTAL_ME))),
+  http.get(
+    `${API}/public/portal/items`,
+    portalSession(({ request }) => {
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      return HttpResponse.json({ items: TRADE_ITEMS.filter((i) => i.name.toLowerCase().includes(q)).map(portalItem), offers: [] });
+    }),
+  ),
+  http.post(
+    `${API}/public/portal/quote`,
+    portalSession(async ({ request }) => HttpResponse.json(portalQuote(((await request.json()) as { lines: { itemId: string; qty: string }[] }).lines))),
+  ),
+  http.post(
+    `${API}/public/portal/orders`,
+    portalSession(async ({ request }) => {
+      const key = request.headers.get("Idempotency-Key") ?? "";
+      const earlier = portalState.orders.find((o) => o.id === portalState.keys[key]);
+      if (earlier) return HttpResponse.json(earlier, { status: 201 });
+      if (tradeFlag("changed")) {
+        sessionStorage.removeItem("meno.mock.trade");
+        return problem(409, "TRADE_RATE_CHANGED", "A rate, scheme or medicine changed since you looked. Check the new prices and order again.");
+      }
+      const b = (await request.json()) as { notes?: string; expectedDate?: string; lines: { itemId: string; qty: string }[] };
+      const quote = portalQuote(b.lines);
+      const order: MockPortalOrder = {
+        id: crypto.randomUUID(),
+        orderNo: `SO/26-27/${String(portalState.orders.length + 1).padStart(5, "0")}`,
+        orderDate: new Date().toISOString().slice(0, 10),
+        expectedDate: b.expectedDate,
+        notes: b.notes,
+        status: "SENT",
+        canWithdraw: true,
+        total: quote.total,
+        lineCount: quote.lines.length,
+        lines: quote.lines.map((l) => ({ code: l.item.code, name: l.item.name, qty: l.qty, freeQty: l.freeQty, amount: l.amount })),
+      };
+      portalState.orders.unshift(order);
+      portalState.keys[key] = order.id;
+      return HttpResponse.json(order, { status: 201 });
+    }),
+  ),
+  http.get(
+    `${API}/public/portal/orders`,
+    portalSession(({ request }) => HttpResponse.json(pageOf(portalState.orders.map(({ lines: _, ...o }) => o), new URL(request.url).searchParams))),
+  ),
+  http.get(
+    `${API}/public/portal/orders/:id`,
+    portalSession(({ params }) => {
+      const o = portalState.orders.find((x) => x.id === params.id);
+      return o ? HttpResponse.json(o) : problem(404, "PORTAL_ORDER_NOT_FOUND", "This order doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/public/portal/orders/:id/withdraw`,
+    portalSession(async ({ params, request }) => {
+      const o = portalState.orders.find((x) => x.id === params.id);
+      if (!o) return problem(404, "PORTAL_ORDER_NOT_FOUND", "This order doesn't exist.");
+      Object.assign(o, { status: "CANCELLED", canWithdraw: false, reason: ((await request.json()) as { reason: string }).reason });
+      return HttpResponse.json(o);
+    }),
+  ),
+  http.get(
+    `${API}/public/portal/outstanding`,
+    portalSession(() =>
+      HttpResponse.json({
+        outstanding: "5400.0000",
+        overdue: "2400.0000",
+        bills: [
+          { invoiceNo: "INV/26-27/00012", invoiceDate: "2026-11-02", dueDate: "2026-12-02", open: "2400.0000", overdue: true },
+          { invoiceNo: "INV/26-27/00031", invoiceDate: "2026-12-10", dueDate: "2027-01-09", open: "3000.0000", overdue: false },
+        ],
+      }),
+    ),
+  ),
+];
 const marketplaceHandlers = [
   http.get(
     `${API}/marketplace/items`,
@@ -16777,6 +16926,7 @@ export const builtHandlers = [
   ...salesOrderHandlers,
   ...onlineOrderHandlers,
   ...marketplaceHandlers,
+  ...portalHandlers,
   ...challanHandlers,
   ...dispatchCheckHandlers,
   ...grnCheckHandlers,

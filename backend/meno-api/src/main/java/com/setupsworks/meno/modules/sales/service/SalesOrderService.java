@@ -268,7 +268,7 @@ public class SalesOrderService {
                 properties.maxLines(), SalesOrderRules.NOTES_MAX, SalesOrderRules.REASON_MAX,
                 Arrays.stream(SalesOrderStatus.values()).map(Enum::name).toList(),
                 // An order sent from MENO is made by the retailer's own order, never typed here.
-                lookups.options(SOURCE_LIST).stream().filter(o -> !RetailerOrdering.SOURCE.equals(o.code())).map(o -> new SourceOption(o.code(), o.label())).toList());
+                lookups.options(SOURCE_LIST).stream().filter(o -> !RetailerOrdering.ONLINE_SOURCES.contains(o.code())).map(o -> new SourceOption(o.code(), o.label())).toList());
     }
 
     // ------------------------------------------------------------------ writes
@@ -277,7 +277,7 @@ public class SalesOrderService {
     public Created create(NewOrder cmd, UUID idempotencyKey) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        if (cmd.source() != null && RetailerOrdering.SOURCE.equalsIgnoreCase(cmd.source().trim())) {
+        if (cmd.source() != null && RetailerOrdering.ONLINE_SOURCES.contains(cmd.source().trim().toUpperCase(java.util.Locale.ROOT))) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "SALES_ORDER_SOURCE_INVALID",
                     "Choose how the order came in.").setProperty("field", "source");
         }

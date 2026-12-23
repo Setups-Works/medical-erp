@@ -11,6 +11,7 @@ Owner: Nitheesh (application), Jeeva (infrastructure), Ashok (testing). Threat m
 - Edge protection (SEC-10, 13-12-2026): per-IP ceiling, per-user and per-tenant ceilings (token-derived), JSON body cap (413) and nginx config with zones, timeouts and security headers; all values configurable. Azure WAF, bot checks and abuse alerts are still open. Runbook: `docs/runbooks/api-edge-protection.md`.
 - Rate limits per client IP in the API itself (App Service has no nginx): login, refresh, sign-up, email verify / resend → 429 `COMMON_RATE_LIMITED` (`meno.rate-limit.*`, built 26-11-2026). Client IP via Tomcat RemoteIpValve (`forward-headers-strategy: native`), so only trusted proxies can set X-Forwarded-For.
 - Offline desktop login: PIN hash, valid N days since last online login (see OFFLINE_SYNC.md).
+- **Retailer portal** (`/portal`, WHS-10) is a separate sign-in for a distributor's customers: shop code and password, opaque session token (hash stored) in an HttpOnly, SameSite=Strict cookie limited to `/api/v1/public/portal`. It reaches one customer of one business, and is never accepted by any other endpoint. Wrong passwords lock the shop code for a while; sign-in and link endpoints are rate limited.
 
 ## Authorisation
 

@@ -866,5 +866,19 @@ export const keys = {
     marketCompare: (lines: { itemId: string; qty: string; offerKeys: string[] }[]) => ["trade", "market", "compare", lines] as const,
     offerLists: ["trade", "market", "lists"] as const,
     offerLines: (supplierId: string, unmatched: boolean, page: number) => ["trade", "market", "lines", supplierId, unmatched, page] as const,
+    portal: ["trade", "portal-accesses"] as const,
+  },
+
+  // retailer portal, the retailer's own side (/portal, WHS-10): never mixed with a MENO sign-in's data
+  portal: {
+    all: ["portal"] as const,
+    me: ["portal", "me"] as const,
+    link: (token: string) => ["portal", "link", token] as const,
+    items: (q: string) => ["portal", "items", q] as const,
+    quote: (lines: { itemId: string; qty: string }[]) => ["portal", "quote", lines] as const,
+    orders: ["portal", "orders"] as const,
+    orderList: (page: number) => ["portal", "orders", "list", page] as const,
+    order: (id: string) => ["portal", "orders", "one", id] as const,
+    outstanding: ["portal", "outstanding"] as const,
   },
 };

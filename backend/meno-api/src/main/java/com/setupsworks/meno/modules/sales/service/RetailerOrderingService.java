@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import com.setupsworks.meno.modules.inventory.api.StockReservations;
 import com.setupsworks.meno.modules.party.api.PartyDiscounts;
 import com.setupsworks.meno.modules.pricing.api.SaleSchemes;
 import com.setupsworks.meno.modules.sales.api.RetailerOrdering;
+import com.setupsworks.meno.modules.sales.repository.SalesOrderStore;
 import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -38,10 +40,11 @@ class RetailerOrderingService implements RetailerOrdering {
     private final StockReservations reservations;
     private final SettingsFacade settings;
     private final SalesOrderService orders;
+    private final SalesOrderStore store;
     private final Clock clock;
 
     RetailerOrderingService(DistributorRateService rates, PartyDiscounts discounts, SaleSchemes schemes, SaleStock stock,
-            StockReservations reservations, SettingsFacade settings, SalesOrderService orders, Clock clock) {
+            StockReservations reservations, SettingsFacade settings, SalesOrderService orders, SalesOrderStore store, Clock clock) {
         this.rates = rates;
         this.discounts = discounts;
         this.schemes = schemes;
@@ -49,6 +52,7 @@ class RetailerOrderingService implements RetailerOrdering {
         this.reservations = reservations;
         this.settings = settings;
         this.orders = orders;
+        this.store = store;
         this.clock = clock;
     }
 
@@ -98,8 +102,11 @@ class RetailerOrderingService implements RetailerOrdering {
 
     @Override
     @Transactional
-    public Placed place(UUID branchId, UUID customerId, LocalDate expectedDate, String notes, List<Line> lines, UUID key) {
-        var o = orders.insert(TenantContext.requireTenantId(), new SalesOrderService.NewOrder(customerId, branchId, SOURCE,
+    public Placed place(String source, UUID branchId, UUID customerId, LocalDate expectedDate, String notes, List<Line> lines, UUID key) {
+        if (!ONLINE_SOURCES.contains(source)) {
+            throw new IllegalArgumentException("Not an online order source: " + source);
+        }
+        var o = orders.insert(TenantContext.requireTenantId(), new SalesOrderService.NewOrder(customerId, branchId, source,
                 expectedDate, notes, lines.stream().map(l -> new SalesOrderService.NewLine(l.itemId(), plain(l.qty()),
                         plain(l.freeQty()), plain(l.rate()), plain(l.discountPct()))).toList()), key, () -> branchId).order();
         return new Placed(o.id(), o.docNo());
@@ -109,6 +116,35 @@ class RetailerOrderingService implements RetailerOrdering {
     @Transactional
     public boolean withdraw(UUID orderId, String reason) {
         return orders.withdraw(TenantContext.requireTenantId(), orderId, reason);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Placed> placed(UUID key) {
+        return store.findByIdempotencyKey(TenantContext.requireTenantId(), key).map(o -> new Placed(o.id(), o.docNo()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrderPage orders(UUID customerId, int page, int size) {
+        UUID tenantId = TenantContext.requireTenantId();
+        SalesOrderStore.Filter mine = new SalesOrderStore.Filter(null, customerId, null, null, null, null, null);
+        return new OrderPage(store.page(tenantId, mine, Math.multiplyExact(page, size), size).stream()
+                .map(o -> view(o, List.of())).toList(), store.count(tenantId, mine));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<OrderView> order(UUID customerId, UUID orderId) {
+        UUID tenantId = TenantContext.requireTenantId();
+        return store.find(tenantId, orderId, false).filter(o -> o.customerId().equals(customerId))
+                .map(o -> view(o, store.lines(tenantId, o.id())));
+    }
+
+    private static OrderView view(SalesOrderStore.Header o, List<SalesOrderStore.Line> lines) {
+        return new OrderView(o.id(), o.docNo(), o.docDate(), o.expectedDate(), o.source(), o.status(), o.notes(),
+                o.cancelReason(), o.subtotal(), o.lineCount(), lines.stream().map(l -> new OrderLine(l.itemCode(), l.itemName(),
+                        l.qty(), l.freeQty(), l.rate(), l.discountPct(), l.amount())).toList());
     }
 
     private static String plain(BigDecimal v) {

@@ -366,6 +366,9 @@ tags:
     \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
     \ 4."
   name: Supplier claims
+- description: "The distributor's side: give a customer who is not on MENO a way to\
+    \ order in the browser."
+  name: Retailer portal access
 - description: "Sales invoice list, details and printing."
   name: Sales invoices
 - description: Headline stock numbers for the inventory dashboard.
@@ -547,6 +550,9 @@ tags:
     (side PURCHASE) for a price difference on a posted invoice; no stock moves; GST
     at the invoice's own rates.
   name: Rate-difference notes
+- description: A distributor's customer orders in the browser. Signed in by the meno_portal
+    cookie; 401 PORTAL_SIGN_IN_REQUIRED without it.
+  name: Retailer portal
 - description: "A retail customer's prescription history, only while their consent\
     \ is on record, for a recorded purpose."
   name: Patient history
@@ -3723,6 +3729,7 @@ paths:
           - REPORT
           - SERVICE_ITEM
           - TRADE_CONNECTION
+          - PORTAL_ACCESS
           - TRADE_ITEM_MATCH
           - TRADE_ORDER
           - SALES_TARGET
@@ -4043,6 +4050,7 @@ paths:
           - REPORT
           - SERVICE_ITEM
           - TRADE_CONNECTION
+          - PORTAL_ACCESS
           - TRADE_ITEM_MATCH
           - TRADE_ORDER
           - SALES_TARGET
@@ -27820,6 +27828,119 @@ paths:
           description: OK
       tags:
       - Support desk
+  /api/v1/portal-accesses:
+    get:
+      operationId: listPortalAccesses
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAccesses"
+          description: OK
+      summary: Customers with portal access
+      tags:
+      - Retailer portal access
+    post:
+      description: Answers a one-time link. 409 PORTAL_CUSTOMER_HAS_ACCESS.
+      operationId: createPortalAccess
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalAccessRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalLink"
+          description: Created
+      summary: Give a customer portal access
+      tags:
+      - Retailer portal access
+  /api/v1/portal-accesses/{id}/end:
+    post:
+      description: Signs the retailer out everywhere. If-Match = the version.
+      operationId: endPortalAccess
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      summary: End portal access
+      tags:
+      - Retailer portal access
+  /api/v1/portal-accesses/{id}/link:
+    post:
+      description: For a lost link or a forgotten password. If-Match = the version.
+        The old password works until the link is used.
+      operationId: newPortalLink
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalLink"
+          description: OK
+      summary: Make a new one-time link
+      tags:
+      - Retailer portal access
+  /api/v1/portal-accesses/{id}/stock-view:
+    put:
+      description: If-Match = the version.
+      operationId: setPortalStockView
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalStockViewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAccess"
+          description: OK
+      summary: "Show the quantity in stock, or only whether there is any"
+      tags:
+      - Retailer portal access
   /api/v1/pos/bills:
     post:
       operationId: posPost
@@ -29280,6 +29401,258 @@ paths:
       summary: The party submits its details (once per link)
       tags:
       - Party registration links
+  /api/v1/public/portal/items:
+    get:
+      description: "At the retailer's own rate, discount and scheme, with stock."
+      operationId: portalItems
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalItems"
+          description: OK
+      summary: Search the distributor's medicines
+      tags:
+      - Retailer portal
+  /api/v1/public/portal/links/{token}:
+    get:
+      description: "404 PORTAL_LINK_INVALID when unknown, used or expired."
+      operationId: viewPortalLink
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalLinkView"
+          description: OK
+      summary: What a one-time link is for
+      tags:
+      - Retailer portal
+    post:
+      description: The link works once. Signs out every other device.
+      operationId: usePortalLink
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalPasswordRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalMe"
+          description: OK
+      summary: Choose a password and sign in
+      tags:
+      - Retailer portal
+  /api/v1/public/portal/me:
+    get:
+      operationId: portalMe
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalMe"
+          description: OK
+      summary: Who is signed in
+      tags:
+      - Retailer portal
+  /api/v1/public/portal/orders:
+    get:
+      operationId: listPortalOrders
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalOrderPage"
+          description: OK
+      summary: "The retailer's orders, newest first"
+      tags:
+      - Retailer portal
+    post:
+      description: Arrives as a draft in the distributor's Retailer orders. 409 TRADE_RATE_CHANGED
+        when a price changed since the quote. Repeating the Idempotency-Key returns
+        the first order.
+      operationId: placePortalOrder
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalOrderRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalOrder"
+          description: Created
+      summary: Place an order
+      tags:
+      - Retailer portal
+  /api/v1/public/portal/orders/{id}:
+    get:
+      operationId: getPortalOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalOrder"
+          description: OK
+      summary: One order with its lines
+      tags:
+      - Retailer portal
+  /api/v1/public/portal/orders/{id}/withdraw:
+    post:
+      description: 409 PORTAL_ORDER_ANSWERED.
+      operationId: withdrawPortalOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalWithdrawRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalOrder"
+          description: OK
+      summary: Take back an order the distributor hasn't answered
+      tags:
+      - Retailer portal
+  /api/v1/public/portal/outstanding:
+    get:
+      operationId: portalOutstanding
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalOutstanding"
+          description: OK
+      summary: What the retailer owes
+      tags:
+      - Retailer portal
+  /api/v1/public/portal/quote:
+    post:
+      operationId: portalQuote
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalQuoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalQuote"
+          description: OK
+      summary: Price a basket
+      tags:
+      - Retailer portal
+  /api/v1/public/portal/sign-in:
+    post:
+      description: "401 PORTAL_SIGN_IN_WRONG, 423 PORTAL_LOCKED."
+      operationId: portalSignIn
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalSignInRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalMe"
+          description: OK
+      summary: Sign in with the shop code
+      tags:
+      - Retailer portal
+  /api/v1/public/portal/sign-out:
+    post:
+      operationId: portalSignOut
+      responses:
+        "200":
+          description: OK
+      summary: Sign out
+      tags:
+      - Retailer portal
   /api/v1/public/purchase-inbox/mail:
     post:
       description: "multipart: email = the raw MIME message; recipient (optional).\
@@ -35446,7 +35819,7 @@ paths:
         \ (order number or customer name, 2+ characters), from / to (order date, inclusive),\
         \ source (PHONE, WHATSAPP, VISIT, OTHER, MENO), incoming=true (only the sources\
         \ configured as incoming, meno.sales.order.incoming-sources, default PHONE,\
-        \ WHATSAPP and MENO: the Retailer orders inbox). Needs sales.order.view."
+        \ WHATSAPP, MENO and PORTAL: the Retailer orders inbox). Needs sales.order.view."
       operationId: list_4
       parameters:
       - in: query
@@ -70929,6 +71302,367 @@ components:
             $ref: "#/components/schemas/CentralPolicyChange"
           maxItems: 100
           minItems: 0
+    PortalAccess:
+      type: object
+      description: "A customer who may use the retailer portal. status: INVITED (link\
+        \ not used yet), EXPIRED, ACTIVE, ENDED. linkExpiresAt: an unused link is\
+        \ open until then"
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        endedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        lastSignInAt:
+          type: string
+          format: date-time
+        linkExpiresAt:
+          type: string
+          format: date-time
+        shopCode:
+          type: string
+        showStockQty:
+          type: boolean
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PortalAccessRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        showStockQty:
+          type: boolean
+      required:
+      - branchId
+      - customerId
+      - showStockQty
+    PortalAccesses:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalAccess"
+    PortalBill:
+      type: object
+      properties:
+        dueDate:
+          type: string
+          format: date
+        invoiceDate:
+          type: string
+          format: date
+        invoiceNo:
+          type: string
+        open:
+          type: string
+        overdue:
+          type: boolean
+    PortalItem:
+      type: object
+      description: "Money before GST as decimal text. rate empty: ask the distributor.\
+        \ stockQty empty: only inStock is shown"
+      properties:
+        code:
+          type: string
+        discountName:
+          type: string
+        discountPct:
+          type: string
+        freeScheme:
+          type: string
+        gstRate:
+          type: string
+        inStock:
+          type: boolean
+        itemId:
+          type: string
+          format: uuid
+        manufacturer:
+          type: string
+        name:
+          type: string
+        netRate:
+          type: string
+        packLabel:
+          type: string
+        rate:
+          type: string
+        stockQty:
+          type: string
+    PortalItems:
+      type: object
+      description: "offers: bill-value schemes in words, settled on the invoice"
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalItem"
+        offers:
+          type: array
+          items:
+            type: string
+    PortalLineRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - itemId
+      - qty
+    PortalLink:
+      type: object
+      description: The link is shown this once; only its hash is kept
+      properties:
+        customerName:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        link:
+          type: string
+        shopCode:
+          type: string
+    PortalLinkView:
+      type: object
+      description: What a one-time link is for
+      properties:
+        distributorName:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        passwordMinLength:
+          type: integer
+          format: int32
+        shopCode:
+          type: string
+        shopName:
+          type: string
+    PortalMe:
+      type: object
+      properties:
+        distributorName:
+          type: string
+        maxLines:
+          type: integer
+          format: int32
+        shopCode:
+          type: string
+        shopName:
+          type: string
+    PortalOrder:
+      type: object
+      description: "status: SENT (waiting for the distributor), CONFIRMED or CANCELLED.\
+        \ canWithdraw: placed here and not answered yet"
+      properties:
+        canWithdraw:
+          type: boolean
+        expectedDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalOrderLine"
+        notes:
+          type: string
+        orderDate:
+          type: string
+          format: date
+        orderNo:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        total:
+          type: string
+    PortalOrderLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        code:
+          type: string
+        discountPct:
+          type: string
+        freeQty:
+          type: string
+        name:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+    PortalOrderPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalOrder"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PortalOrderRequest:
+      type: object
+      properties:
+        expectedDate:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 400
+          minLength: 0
+        quoteRef:
+          type: string
+          maxLength: 64
+          minLength: 0
+      required:
+      - lines
+      - quoteRef
+    PortalOutstanding:
+      type: object
+      description: "What the retailer owes now. bills: invoices still open, oldest\
+        \ due first; opening balances are only in the total"
+      properties:
+        bills:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalBill"
+        outstanding:
+          type: string
+        overdue:
+          type: string
+    PortalPasswordRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          maxLength: 72
+          minLength: 0
+      required:
+      - password
+    PortalQuote:
+      type: object
+      description: "The price now. Send quoteRef with the order: if anything changed\
+        \ since, the order is refused"
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalQuoteLine"
+        offers:
+          type: array
+          items:
+            type: string
+        quoteRef:
+          type: string
+        total:
+          type: string
+    PortalQuoteLine:
+      type: object
+      description: "problem: NO_RATE"
+      properties:
+        amount:
+          type: string
+        freeQty:
+          type: string
+        item:
+          $ref: "#/components/schemas/PortalItem"
+        problem:
+          type: string
+        qty:
+          type: string
+        shortOfStock:
+          type: boolean
+    PortalQuoteRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalLineRequest"
+          minItems: 1
+      required:
+      - lines
+    PortalSignInRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          maxLength: 72
+          minLength: 0
+        shopCode:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - password
+      - shopCode
+    PortalStockViewRequest:
+      type: object
+      properties:
+        showStockQty:
+          type: boolean
+      required:
+      - showStockQty
+    PortalWithdrawRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
     PosBatch:
       type: object
       properties:

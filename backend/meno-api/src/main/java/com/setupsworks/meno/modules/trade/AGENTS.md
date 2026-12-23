@@ -22,3 +22,10 @@ Config: `meno.trade.invite-days` (7), `max-lines` (200), `search-limit` (20). Pe
 - Offer keys: `MENO:<link>:<their item>`, `LIST:<offer>:<supplier>`, `CONTRACT:<supplier>`. A linked supplier's list and contract are hidden: live wins.
 - All prices are checked before the first order (409 `TRADE_RATE_CHANGED`). Each order's key is derived from the request key and the distributor, so repeating a request, even with only the failed lines, never orders twice.
 - `domain/OfferRank` ranks: orderable, not short of stock, lowest cost per pack received, name. The web mock copies it.
+
+## Retailer portal (WHS-10, `/portal`)
+- For a customer who does not use MENO, so never a MENO user, role or JWT. `PortalAccessService` owns access and sessions, `PortalOrderService` the ordering. `/api/v1/public/portal/**` is `permitAll`: **every endpoint except the link, sign-in and sign-out calls `PortalAccessService.require` first**, which finds the business and customer from the session cookie. Never read either from a request.
+- Staff with `trade.connection.manage` give access (`/api/v1/portal-accesses`): a shop code and a one-time link, shown once. The retailer sets a password with it. A forgotten password is a new link; using it signs out every other session. There is no email or SMS step.
+- Link and session tokens are stored as SHA-256 hashes, the password as bcrypt. Cookie `meno_portal`: HttpOnly, SameSite=Strict, path `/api/v1/public/portal`. An ended access or inactive customer stops at the next request.
+- Prices, quote and stock reuse `DistributorGateway` and `RetailerOrdering`, so the portal and MENO-to-MENO orders can't disagree. An order arrives as a DRAFT sales order with source `PORTAL` and no user; staff can't pick that source. The idempotency key is derived from the access and the request key.
+- Config: `meno.trade.portal.*`, rate-limit rules `portal-sign-in`, `portal-link-view`, `portal-link-use`.
