@@ -1,11 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { BillingProfile } from "@meno/api-client";
 import { Button, Callout, DatePicker, Field, Input, Skeleton, Textarea } from "@meno/ui";
 import { billingProfileForm, type BillingProfileValues } from "@meno/validation";
-import { problemMessage } from "@/lib/problem";
+import { applyApiError, problemMessage } from "@/lib/problem";
 import { useBillingProfile, useSaveBillingProfile } from "../licenseInvoiceQueries";
 
 function Form({ profile, onDone }: { profile?: BillingProfile; onDone: () => void }) {
@@ -24,12 +25,14 @@ function Form({ profile, onDone }: { profile?: BillingProfile; onDone: () => voi
     },
   });
   const errors = form.formState.errors;
+  const [error, setError] = useState<string | null>(null);
   const submit = form.handleSubmit(async (v) => {
+    setError(null);
     try {
       await save.mutateAsync(v);
       onDone();
-    } catch {
-      /* shown from save.error */
+    } catch (e) {
+      setError(applyApiError(e, form.setError));
     }
   });
   const input = (name: "legalName" | "gstin" | "sacCode" | "gstRate" | "invoicePrefix" | "creditPrefix", label: string, hint?: string) => (
@@ -39,7 +42,7 @@ function Form({ profile, onDone }: { profile?: BillingProfile; onDone: () => voi
   );
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3" data-testid="billing-profile">
-      {save.isError && <Callout tone="critical">{problemMessage(save.error, "Couldn't save the billing details.")}</Callout>}
+      {error && <Callout tone="critical">{error}</Callout>}
       <Callout tone="info">Confirm the service code and rate with your CA: they are printed on every invoice.</Callout>
       {input("legalName", "MENO's legal name")}
       <Field label="Address" error={errors.address?.message}>

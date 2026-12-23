@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { SoldLicenseDetail } from "@meno/api-client";
 import { Button, Callout, ConfirmDialog, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate, formatInstantInZone } from "@meno/ui";
 import { licenseReasonForm, type LicenseReasonValues } from "@meno/validation";
-import { problemMessage } from "@/lib/problem";
+import { applyApiError, problemMessage } from "@/lib/problem";
 import { useBusinesses } from "../businessQueries";
 import { useLicense, useLicenseAction, type LicenseAction } from "../licenseQueries";
 import { LicenseInvoices } from "./LicenseInvoices";
@@ -63,7 +63,7 @@ function ActionForm({ detail, action, plans, onDone, onKey }: { detail: SoldLice
       onDone();
     } catch (e) {
       setConfirm(null);
-      setError(problemMessage(e, "Couldn't change the license."));
+      setError(applyApiError(e, form.setError));
     }
   };
 
@@ -71,16 +71,17 @@ function ActionForm({ detail, action, plans, onDone, onKey }: { detail: SoldLice
     <form onSubmit={form.handleSubmit((v) => setConfirm(v))} noValidate className="flex flex-col gap-3" data-testid="license-action-form">
       {error && <Callout tone="critical">{error}</Callout>}
       {action === "extend" && (
-        <Field label="New end date">
+        <Field label="New end date" error={form.formState.errors.expiresAt?.message}>
           <Controller control={form.control} name="expiresAt" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} min={l.expiresAt} />} />
         </Field>
       )}
       {action === "change-plan" && (
-        <Field label="New plan">
+        <Field label="New plan" error={form.formState.errors.planId?.message}>
           <Controller control={form.control} name="planId" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={plans.map((p) => ({ value: p.id ?? "", label: p.name ?? "" }))} />} />
         </Field>
       )}
       {action === "transfer" && <Controller control={form.control} name="tenantId" render={({ field }) => <TransferTarget value={field.value} onChange={field.onChange} />} />}
+      {form.formState.errors.tenantId && <p className="text-[12.5px] text-bad">{form.formState.errors.tenantId.message}</p>}
       <Field label="Reason" hint="Kept in the license history and the staff change log." error={form.formState.errors.reason?.message}>
         <Textarea rows={2} maxLength={300} data-testid="license-reason" {...form.register("reason")} />
       </Field>
@@ -116,7 +117,7 @@ export function LicenseDetail({ id, plans, canManage }: { id: string; plans: Pla
   const l = detail.data.licence;
   const facts: [string, string][] = [
     ["Plan", `${l.planName}${l.trial ? " (trial)" : ""}`],
-    ["Status", l.status ?? ""],
+    ["Status", l.status === "ISSUED" ? "Not activated" : l.status === "ACTIVE" ? "Active" : l.status === "SUSPENDED" ? "Suspended" : "Revoked"],
     ["Runs", `${formatDate(l.startsAt ?? "")} to ${formatDate(l.expiresAt ?? "")}`],
     ["Key ends in", l.keyLast4 ?? ""],
     ["Business", l.tenantName ?? "Not activated yet"],

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
+import com.setupsworks.meno.security.TenantContext;
 import com.setupsworks.meno.support.CrossTenantSupport;
 import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.meno.support.TestcontainersConfiguration;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -46,6 +48,8 @@ class LicenseConsoleIntegrationTest {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Test
     void staffIssueAKeyOnceAndManageTheLicenceItActivates() throws Exception {
@@ -99,6 +103,73 @@ class LicenseConsoleIntegrationTest {
                 .header("Idempotency-Key", UUID.randomUUID()), staff, "{\"reason\":\"Raised twice\"}")
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("CREDIT_NOTE"));
         send(MockMvcRequestBuilders.get(invoicesUrl), a.bearer(), null).andExpect(status().is4xxClientError());
+
+        // LIC-11: another state is charged IGST.
+        send(MockMvcRequestBuilders.post(invoicesUrl).header("Idempotency-Key", UUID.randomUUID()), staff,
+                raise.replace("\"29\"", "\"33\""))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.igst").value("180.0000"))
+                .andExpect(jsonPath("$.cgst").value("0.0000"));
+
+        // LIC-08: the other changes, and the list filters, on a second licence.
+        String second = send(MockMvcRequestBuilders.post(URL).header("Idempotency-Key", UUID.randomUUID()), staff,
+                "{\"buyerName\":\"Meena Stores\",\"buyerEmail\":\"meena@buyer.test\",\"planId\":\"" + planId + "\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String one = URL + "/" + JsonPath.<String>read(second, "$.licence.id");
+        String later = java.time.LocalDate.now().plusYears(3).toString();
+        send(MockMvcRequestBuilders.post(one + "/extend").header("If-Match", "\"0\""), staff,
+                "{\"expiresAt\":\"" + later + "\",\"reason\":\"Renewed\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.licence.expiresAt").value(later));
+        send(MockMvcRequestBuilders.post(one + "/change-plan").header("If-Match", "\"1\""), staff,
+                "{\"planId\":\"" + planId + "\",\"reason\":\"Same plan again\"}").andExpect(status().isOk());
+        send(MockMvcRequestBuilders.post(one + "/reissue-key").header("If-Match", "\"2\""), staff,
+                "{\"reason\":\"Key lost\"}").andExpect(status().isOk()).andExpect(jsonPath("$.key").isNotEmpty());
+        send(MockMvcRequestBuilders.post(one + "/resume").header("If-Match", "\"3\""), staff, "{\"reason\":\"Paid\"}")
+                .andExpect(status().isConflict());
+        send(MockMvcRequestBuilders.post(one + "/revoke").header("If-Match", "\"3\""), staff, "{\"reason\":\"Refunded\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.licence.status").value("REVOKED"));
+        send(MockMvcRequestBuilders.post(one + "/revoke").header("If-Match", "\"4\""), staff, "{\"reason\":\"Again\"}")
+                .andExpect(status().isConflict());
+        send(MockMvcRequestBuilders.get(URL + "?status=REVOKED&q=meena&planId=" + planId), staff, null)
+                .andExpect(jsonPath("$.totalItems").value(1));
+        send(MockMvcRequestBuilders.get(URL + "?expiringBefore=2000-01-01"), staff, null)
+                .andExpect(jsonPath("$.totalItems").value(0));
+
+        // Resume an active licence that was suspended.
+        send(MockMvcRequestBuilders.post(URL + "/" + id + "/resume").header("If-Match", "\"3\""), staff,
+                "{\"reason\":\"Settled\"}").andExpect(status().isOk()).andExpect(jsonPath("$.licence.status").value("ACTIVE"));
+
+        // Boundaries: each refusal names the field it belongs to.
+        String bad = "{\"buyerName\":\"Ravi\",\"buyerEmail\":\"ravi@buyer.test\",\"planId\":\"" + planId + "\"";
+        for (String[] c : new String[][] { { ",\"maxUsers\":0}", "maxUsers" }, { ",\"buyerPhone\":\"12345\"}", "buyerPhone" },
+                { ",\"buyerGstin\":\"NOTAGSTIN\"}", "buyerGstin" }, { ",\"trial\":true}", "expiresAt" },
+                { ",\"expiresAt\":\"2000-01-01\"}", "expiresAt" } }) {
+            send(MockMvcRequestBuilders.post(URL).header("Idempotency-Key", UUID.randomUUID()), staff, bad + c[0])
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value(c[1]));
+        }
+        send(MockMvcRequestBuilders.post(URL), staff, body).andExpect(status().is4xxClientError());
+        for (String amount : new String[] { "0", "-1", "1.001" }) {
+            send(MockMvcRequestBuilders.post(invoicesUrl).header("Idempotency-Key", UUID.randomUUID()), staff,
+                    raise.replace("\"1000\"", "\"" + amount + "\""))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("amount"));
+        }
+
+        // Permission: staff without the licence permissions are refused. Put back, since the database is shared.
+        var held = TenantContext.callAsSystem(() -> jdbc.queryForList(
+                "select user_id, permission_code from platform_user_permission where permission_code like 'platform.license.%'"));
+        TenantContext.callAsSystem(() -> jdbc.update(
+                "delete from platform_user_permission where permission_code like 'platform.license.%'"));
+        // Permissions travel in the token, so sign in again to get one without them.
+        staff = "Bearer " + JsonPath.read(send(MockMvcRequestBuilders.post("/api/v1/platform/auth/login"), null,
+                "{\"email\":\"console@platform.test\",\"password\":\"platform-pass-123\"}")
+                .andReturn().getResponse().getContentAsString(), "$.accessToken");
+        send(MockMvcRequestBuilders.get(URL), staff, null).andExpect(status().isForbidden());
+        send(MockMvcRequestBuilders.post(URL).header("Idempotency-Key", UUID.randomUUID()), staff, body)
+                .andExpect(status().isForbidden());
+        for (var row : held) {
+            TenantContext.callAsSystem(() -> jdbc.update(
+                    "insert into platform_user_permission (user_id, permission_code) values (?, ?)",
+                    row.get("user_id"), row.get("permission_code")));
+        }
 
         // A business's token never reaches the staff endpoints.
         for (String token : new String[] { a.bearer(), b.bearer() }) {
