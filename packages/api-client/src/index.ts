@@ -1041,3 +1041,7 @@ export type TradeOrderRequest = S["TradeOrderRequest"];
 export type GstCompany = S["GstCompany"];
 export type GstSummary = S["GstSummary"];
 export type Gstr2bLine = S["Gstr2bLine"];
+export type SalesTarget = S["SalesTarget"];
+export type SalesTargetLeader = S["SalesTargetLeader"];
+export type SalesTargetCreateRequest = S["SalesTargetCreateRequest"];
+export type SalesTargetUpdateRequest = S["SalesTargetUpdateRequest"];

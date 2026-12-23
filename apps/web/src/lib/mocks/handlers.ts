@@ -6055,6 +6055,85 @@ const salesmanReportHandlers = [
   })),
 ];
 
+// ---- sales targets (WHS-22): in memory for the session; what is sold is a fixed 90% of the first number each target was given.
+type MockTargetTerms = { target: string; from: string; to: string; incentiveType?: "PERCENT_ALL" | "PERCENT_BAND" | "FIXED"; slabs?: { fromPercent: string; reward: string }[]; notes?: string };
+type MockTargetBody = MockTargetTerms & { scope: "SALESMAN" | "AREA" | "COMPANY" | "PRODUCT"; salesmanId?: string; area?: string; manufacturerId?: string; itemId?: string; branchId?: string; measure: "VALUE" | "QTY" };
+type MockTarget = MockTargetBody & { id: string; tenantId: string; achieved: number; version: number };
+const mockTargets: MockTarget[] = [];
+const TARGET_SALESMEN = [{ id: "00000000-0000-4000-8000-0000000c0a01", name: "Ravi Kumar" }, { id: "00000000-0000-4000-8000-0000000c0a02", name: "Meena Devi" }];
+const TARGET_AREAS = ["Chennai", "Madurai"];
+const targetView = (t: MockTarget) => {
+  const { achieved, tenantId: _tenant, area, manufacturerId, itemId, ...rest } = t;
+  const percent = Math.floor((achieved * 10000) / Number(t.target)) / 100;
+  const slabs = [...(t.slabs ?? [])].sort((a, b) => Number(a.fromPercent) - Number(b.fromPercent)).map((s) => ({ fromPercent: Number(s.fromPercent).toFixed(2), reward: Number(s.reward).toFixed(2) }));
+  const met = slabs.filter((s) => percent >= Number(s.fromPercent));
+  const top = Number(met.at(-1)?.reward ?? 0);
+  const start = (i: number) => (Number(t.target) * Number(met[i]!.fromPercent)) / 100;
+  const pays = t.incentiveType === "FIXED" ? top : t.incentiveType === "PERCENT_ALL" ? (achieved * top) / 100 : met.reduce((sum, s, i) => sum + (((i + 1 < met.length ? start(i + 1) : achieved) - start(i)) * Number(s.reward)) / 100, 0);
+  const salesmanName = TARGET_SALESMEN.find((s) => s.id === t.salesmanId)?.name;
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    ...rest, salesmanName, target: Number(t.target).toFixed(2), slabs, achieved: achieved.toFixed(2), netSales: achieved.toFixed(2), percent: percent.toFixed(2), reached: achieved >= Number(t.target),
+    name: t.scope === "SALESMAN" ? salesmanName : t.scope === "AREA" ? area : t.scope === "COMPANY" ? mockCompanies.find((c) => c.id === manufacturerId)?.name : mockItems().find((i) => i.id === itemId)?.name,
+    state: t.from > today ? "UPCOMING" : t.to < today ? "ENDED" : "CURRENT", incentive: t.incentiveType ? pays.toFixed(2) : undefined,
+  };
+};
+const targetRange = (request: Request) => {
+  const p = new URL(request.url).searchParams;
+  const month = new Date().toISOString().slice(0, 7);
+  const from = p.get("from") ?? `${month}-01`;
+  const [y, m] = from.split("-").map(Number);
+  return { p, from, to: p.get("to") ?? new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10) };
+};
+const sameTarget = (a: MockTargetBody, b: MockTargetBody) => (["scope", "salesmanId", "area", "manufacturerId", "itemId", "branchId", "measure", "from", "to"] as const).every((k) => (a[k] ?? "") === (b[k] ?? ""));
+const targetTaken = () => problem(409, "SALES_TARGET_DUPLICATE", "There is already a target for the same thing and the same dates. Change that one instead.");
+const salesTargetHandlers = [
+  http.get(`${API}/sales-targets/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.target.view") ? HttpResponse.json({ salesmen: TARGET_SALESMEN, branches: [], areas: TARGET_AREAS }) : denied()))),
+  http.get(`${API}/sales-targets/leaderboard`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.target.view")) return denied();
+    const { from, to } = targetRange(request);
+    const mine = mockTargets.filter((t) => t.tenantId === user.tenantId && t.from <= to && t.to >= from).map(targetView);
+    const items = TARGET_SALESMEN.map((s) => ({ s, own: mine.filter((t) => t.salesmanId === s.id) })).filter((x) => x.own.length > 0)
+      .map(({ s, own }) => ({ salesmanId: s.id, name: s.name, targets: own.length, reached: own.filter((t) => t.reached).length, averagePercent: (own.reduce((a, t) => a + Number(t.percent), 0) / own.length).toFixed(2), incentive: own.reduce((a, t) => a + Number(t.incentive ?? 0), 0).toFixed(2) }))
+      .sort((a, b) => Number(b.averagePercent) - Number(a.averagePercent)).map((r, i) => ({ rank: i + 1, ...r }));
+    return HttpResponse.json({ from, to, items, incentiveTotal: items.reduce((a, r) => a + Number(r.incentive), 0).toFixed(2) });
+  })),
+  http.get(`${API}/sales-targets`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.target.view")) return denied();
+    const { p, from, to } = targetRange(request);
+    const q = (p.get("q") ?? "").toLowerCase();
+    const all = mockTargets.filter((t) => t.tenantId === user.tenantId && t.from <= to && t.to >= from && (!p.get("scope") || t.scope === p.get("scope"))).map(targetView).filter((t) => !q || `${t.name} ${t.salesmanName ?? ""}`.toLowerCase().includes(q));
+    return HttpResponse.json({ from, to, ...pageOf(all, p) });
+  })),
+  http.post(`${API}/sales-targets`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.target.manage")) return denied();
+    const b = (await request.json()) as MockTargetBody;
+    if (mockTargets.some((t) => t.tenantId === user.tenantId && sameTarget(t, b))) return targetTaken();
+    const t: MockTarget = { ...b, id: newId(), tenantId: user.tenantId, achieved: Number(b.target) * 0.9, version: 0 };
+    mockTargets.unshift(t);
+    return HttpResponse.json(targetView(t), { status: 201 });
+  })),
+  http.put(`${API}/sales-targets/:id`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.target.manage")) return denied();
+    const t = mockTargets.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+    if (!t) return problem(404, "SALES_TARGET_NOT_FOUND", "This target doesn't exist.");
+    if (ifMatchOf(request) !== t.version) return conflict();
+    const b = (await request.json()) as MockTargetTerms;
+    const next = { ...t, incentiveType: undefined, slabs: undefined, notes: undefined, ...b };
+    if (mockTargets.some((x) => x.id !== t.id && x.tenantId === t.tenantId && sameTarget(x, next))) return targetTaken();
+    Object.assign(t, next, { version: t.version + 1 });
+    return HttpResponse.json(targetView(t));
+  })),
+  http.delete(`${API}/sales-targets/:id`, withAuth(({ user, request, params }) => {
+    if (!permissionsOf(user).includes("sales.target.manage")) return denied();
+    const at = mockTargets.findIndex((x) => x.id === params.id && x.tenantId === user.tenantId);
+    if (at < 0) return problem(404, "SALES_TARGET_NOT_FOUND", "This target doesn't exist.");
+    if (ifMatchOf(request) !== mockTargets[at]!.version) return conflict();
+    mockTargets.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+];
+
 // ---- Export centre (RPT-11, ADM-07, SEC-11): in memory; the owner may export restricted data, so every job is READY at once, except the sources that say approval is needed for others.
 type MockExportJob = { id: string; kind: string; sourceCode?: string; sourceLabel: string; format: string; filters: Record<string, string>; status: string; dataClass: string; dataClassLabel: string; rowCount: number; fileName: string; sizeBytes: number; bulk: boolean; expiresAt: string; createdAt: string; createdBy: string; mine: boolean; canDownload: boolean; canRun: boolean; canCancel: boolean; version: number; message?: string };
 const EXPORT_CLASSES = [{ code: "PUBLIC", label: "Public", approvalRequired: false }, { code: "INTERNAL", label: "Internal", approvalRequired: false }, { code: "CONFIDENTIAL", label: "Confidential", approvalRequired: false }, { code: "RESTRICTED_FINANCIAL", label: "Restricted: financial", approvalRequired: true }, { code: "RESTRICTED_HEALTH", label: "Restricted: health", approvalRequired: true }];
@@ -16470,6 +16549,7 @@ export const builtHandlers = [
   ...manufacturerReportHandlers,
   ...staffPerformanceHandlers,
   ...salesmanReportHandlers,
+  ...salesTargetHandlers,
   ...exportCentreHandlers,
   ...accountantAccessHandlers,
   ...printDesignHandlers,

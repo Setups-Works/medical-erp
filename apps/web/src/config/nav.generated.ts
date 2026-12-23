@@ -84,6 +84,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Wholesale","label":"Customer Claims","route":"/wholesale/claims","edition":"W","features":["WHS-13"],"permission":"returns.customerclaim.view","live":true},
   {"group":"Wholesale","label":"Delivery Management","route":"/wholesale/delivery","edition":"W","features":["WHS-05"],"permission":"sales.challan.view","live":true},
   {"group":"Wholesale","label":"Dispatch","route":"/wholesale/dispatch","edition":"W","features":["WHS-05","WHS-20"],"permission":"sales.challan.view","live":true},
+  {"group":"Wholesale","label":"Sales Targets","route":"/wholesale/targets","edition":"W","features":["WHS-22"],"permission":"sales.target.view","live":true},
   {"group":"Finance","label":"Cash & Bank","route":"/finance/cash-book","edition":"B","features":["ACC-06","ACX-08"],"shortcut":"G B","permission":"accounting.books.view","live":true},
   {"group":"Finance","label":"Day Book","route":"/finance/day-book","edition":"B","features":["ACC-06"],"permission":"accounting.books.view","live":true},
   {"group":"Finance","label":"Bank Book","route":"/finance/bank-book","edition":"B","features":["ACC-06","ACX-08"],"permission":"accounting.books.view","live":true},
