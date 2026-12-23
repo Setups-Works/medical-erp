@@ -240,3 +240,6 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 
 ## Field selling (MOB-02, for `fieldsales`)
 - `api.FieldSelling`: a salesman's customers with route and visit days, a customer's credit figures, usual medicines, prices and offers. `api.RetailerOrdering` also places orders with source `VISIT`; the visit id is the idempotency key. Both price with the same rules as the sales order screen. They check no permission: the calling module does.
+
+## Offers at the counter (PRC-15)
+`PosBillService.price` asks `pricing.api.Offers` after the typed line discounts and before the bill discount. A quote answers `offers` and `couponProblem`; posting with a coupon that gives nothing is refused (`SALES_POS_COUPON_NOT_USED`). `offer_discount` is part of `discount`, so reports must not add it again (nor `bill_discount_total`). Offline bills are judged at the time they were made; use limits and coupon problems don't refuse them. Quotations get no offers.

@@ -97,7 +97,7 @@ public class OfflineBillService {
                     "This bill can't be read for its branch.");
         }
         entitlements.requireWritableOn(LocalDate.ofInstant(r.issuedAt(), INDIA));
-        PosBill posted = bills.post(bill, key, LocalDate.ofInstant(r.issuedAt(), INDIA));
+        PosBill posted = bills.post(bill, key, r.issuedAt());
         return register.posted(new Envelope(r.deviceId(), key, r.issuedAt(), r.payload(), "-"),
                 new Check(true, r.branchId(), null, null), posted.id(), posted.docNo());
     }
@@ -116,7 +116,7 @@ public class OfflineBillService {
 
     private Received post(Envelope envelope, Check check, NewBill bill) {
         try {
-            PosBill posted = bills.post(bill, envelope.key(), LocalDate.ofInstant(envelope.issuedAt(), INDIA));
+            PosBill posted = bills.post(bill, envelope.key(), envelope.issuedAt());
             return register.posted(envelope, check, posted.id(), posted.docNo());
         } catch (MenoException e) {
             // Sign-in, permission and "already being saved" are the sender's to retry; a broken business rule is not.

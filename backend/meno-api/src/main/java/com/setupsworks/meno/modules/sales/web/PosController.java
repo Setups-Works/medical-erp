@@ -26,6 +26,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
@@ -73,7 +74,8 @@ class PosController {
     record PosBillRequest(UUID branchId, UUID partyId, @Size(max = 200) String customerName, UUID prescriptionId,
             @Size(max = 6) String billDiscountPct, @NotNull @Size(max = 100) List<@Valid PosLineRequest> lines,
             @Size(max = 10) List<@Valid PosPaymentRequest> payments, @Valid PosWalkInRequest walkIn, UUID doctorId,
-            @Size(max = 100) List<@Valid PosServiceRequest> services, @Size(max = 200) List<@Size(max = 200) String> safetyConfirmed) {
+            @Size(max = 100) List<@Valid PosServiceRequest> services, @Size(max = 200) List<@Size(max = 200) String> safetyConfirmed,
+            @Pattern(regexp = "^$|^[A-Za-z0-9-]{3,20}$", message = "Use 3 to 20 letters, digits or hyphens.") String couponCode) {
 
         NewBill toBill() {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct,
@@ -83,7 +85,8 @@ class PosController {
                             : payments.stream().map(p -> new NewPayment(p.tender(), p.amount(), p.reference()))
                                     .toList(),
                     walkIn == null ? null : new WalkIn(walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(), walkIn.consent()),
-                    doctorId, services == null ? List.of() : services.stream().map(s -> new NewService(s.serviceId(), s.qty())).toList(), safetyConfirmed);
+                    doctorId, services == null ? List.of() : services.stream().map(s -> new NewService(s.serviceId(), s.qty())).toList(), safetyConfirmed,
+                    couponCode, true);
         }
     }
 

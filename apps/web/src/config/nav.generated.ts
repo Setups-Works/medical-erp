@@ -123,6 +123,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"CRM & Engagement","label":"Greetings","route":"/crm/greetings","edition":"B","features":["CRM-12"],"permission":"crm.greeting.manage","live":true},
   {"group":"CRM & Engagement","label":"Memberships","route":"/crm/memberships","edition":"R","features":["CRM-08"],"permission":"crm.membership.view","live":true},
   {"group":"CRM & Engagement","label":"Segments","route":"/crm/segments","edition":"B","features":["CRM-10"],"permission":"crm.segment.view","live":true},
+  {"group":"CRM & Engagement","label":"Offers & Coupons","route":"/crm/offers","edition":"R","features":["CRM-05","PRC-15"],"permission":"pricing.offer.view","live":true},
   {"group":"CRM & Engagement","label":"Complaints","route":"/crm/complaints","edition":"B","features":["CRM-02"],"permission":"crm.complaint.view","live":true},
   {"group":"CRM & Engagement","label":"Notifications","route":"/notifications","edition":"B","features":["NTF-01","NTF-05","ENG-01"],"permission":"all","live":true},
   {"group":"Reports","label":"Reports Centre","route":"/reports","edition":"B","features":["RPT-13","RPT-16"],"shortcut":"G R","permission":"all","live":true},

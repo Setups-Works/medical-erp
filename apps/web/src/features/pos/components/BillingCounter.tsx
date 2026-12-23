@@ -10,6 +10,7 @@ import { Button, Callout, Input, Kbd } from "@meno/ui";
 import { toast } from "sonner";
 import { pointsUsed } from "@/features/crm/benefits";
 import { PosBenefits, type AppliedBenefit } from "@/features/crm/components/PosBenefits";
+import { PosOffers } from "./PosOffers";
 import { customerName } from "@/features/sales/heldUtils";
 import { PRINT_PERMISSION } from "@/features/sales/printUtils";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -69,6 +70,8 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const [lines, setLines] = useState<CartLine[]>([]);
   const [current, setCurrent] = useState("");
   const [discount, setDiscount] = useState("");
+  /** PRC-15: the coupon code on this bill, in capitals. */
+  const [coupon, setCoupon] = useState("");
   const [customer, setCustomer] = useState<BillCustomer>(WALK_IN);
   // A member discount or points put on this bill (CRM-08, PTY-08); any change to the bill takes the points off again.
   const [benefit, setBenefit] = useState<AppliedBenefit | null>(null);
@@ -107,7 +110,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
 
   const priceable = billBody(branchId, lines, discount, customer.id, customer.name, services);
   const details = customer.id ? undefined : walkInBody(walkIn);
-  const body = priceable && details !== null ? { ...priceable, prescriptionId: prescriptionId || undefined, doctorId: prescriptionId ? undefined : doctor?.id, walkIn: details } : null;
+  const body = priceable && details !== null ? { ...priceable, prescriptionId: prescriptionId || undefined, doctorId: prescriptionId ? undefined : doctor?.id, walkIn: details, couponCode: coupon || undefined } : null;
   const debounced = useDebouncedValue(JSON.stringify(body), 150);
   const quoteBody = debounced === JSON.stringify(body) ? body : null;
   // The bill's own id once a manager was asked about its discount (POS-21); any edit starts a new bill, so the ask is forgotten.
@@ -169,6 +172,7 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
     change([]);
     setCurrent("");
     setDiscount("");
+    setCoupon("");
     setBenefit(null);
     setCustomer(WALK_IN);
     setPrescriptionId("");
@@ -232,8 +236,8 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
   const holdNow = async () => {
     if (!canHold || hold.isPending) return;
     if (lines.length === 0) return void toast.info("There is nothing to hold yet.");
-    // A held bill has no place for these two, so its notes tell whoever recalls it.
-    const lost = [discount && discount !== "0" ? `Bill discount was ${discount}%.` : "", prescriptionId ? "A prescription was added: add it again." : "", doctor && !prescriptionId ? `Doctor was ${doctor.name}.` : "", services.length > 0 ? `Services were ${services.map((s) => `${s.name} (${s.qty})`).join(", ")}.` : ""].filter(Boolean).join(" ");
+    // A held bill has no place for these, so its notes tell whoever recalls it.
+    const lost = [coupon ? `Coupon was ${coupon}.` : "", discount && discount !== "0" ? `Bill discount was ${discount}%.` : "", prescriptionId ? "A prescription was added: add it again." : "", doctor && !prescriptionId ? `Doctor was ${doctor.name}.` : "", services.length > 0 ? `Services were ${services.map((s) => `${s.name} (${s.qty})`).join(", ")}.` : ""].filter(Boolean).join(" ");
     const request = validPct(discount) ? holdRequest(branchId, lines, customer, lost.slice(0, HELD_NOTES_MAX)) : null;
     if (!request) return void toast.error("Fix the highlighted quantity or discount before holding this bill.");
     try {
@@ -499,6 +503,16 @@ export function BillingCounter({ branchId, options, columns, counter }: { branch
                 setDiscount(next.pct);
                 edited();
               }}
+            />
+            <PosOffers
+              code={coupon}
+              quote={lines.length > 0 ? quote.data : undefined}
+              onApply={(next) => {
+                dropPoints();
+                setCoupon(next);
+                edited();
+              }}
+              onDone={focusSearch}
             />
             {!validPct(discount) && <p role="alert" className="text-[12px] text-critical">Enter 0 to 100, up to 2 decimals.</p>}
             <PosTotals totals={lines.length + services.length > 0 ? quote.data?.totals : undefined} lineCount={lines.length} />

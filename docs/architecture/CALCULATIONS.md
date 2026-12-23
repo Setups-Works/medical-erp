@@ -194,3 +194,12 @@ total          = Σ taxable(sale+repl) − returns + charges + Σ tax_head_net
 grand_total    = round(total) per §3; round_off = grand_total − total
 ```
 Voucher (one view, separate documents underneath): Dr Party = grand total · Dr Sales Return = returns · Cr Sales = taxable (sale + repl.) · Cr / Dr Output GST heads = net · Cr Freight & Insurance Recovered = charges · Round Off by sign. Party ledger shows the invoice (incl. charges), each credit note and the round off separately; balance = grand total.
+
+## 23. Offers and coupons at the counter (PRC-15, CRM-05)
+Order on a line: price × quantity → item discount → **offers** → bill discount → GST split.
+- Offers run by priority (1 first); each works on what the earlier ones left. One that can't be combined is used alone. An offer that gives nothing blocks nobody.
+- Bill and item offers: percent, or rupees (per pack for medicines), up to "most it gives". Buy X get Y: every full set of X + Y packs gives the Y cheapest packs at the percent off. Combo: every full set.
+- The discount is shared over the lines it covers in proportion to their value, in whole paise, the rest going to the largest remainders.
+- A line with a typed discount gets no medicine offer. Loose units don't count as packs. Prescription medicines are left out unless `pricing.offers_on_prescription_items` is on.
+- Only the server works offers out (`pricing.domain.OfferRules`); the counter shows its quote and an offline bill is priced again when it is sent, at the time it was made. There is no TypeScript twin.
+- Quotations and wholesale invoices get no offers.
