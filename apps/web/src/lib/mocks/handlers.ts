@@ -8987,7 +8987,7 @@ const partyTermHandlers = [
     }),
   ),
 ];
-// ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
+// ---- retail dashboard (DSH-02): the shapes meno-api sends for a day with bills; synthetic figures
 const retailDashboardHandlers = [
   http.get(
     `${API}/dashboard/retail`,
@@ -8999,14 +8999,16 @@ const retailDashboardHandlers = [
       } catch {
         // no sessionStorage: behave normally
       }
-      const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
+      const tile = (key: string, kind: string, value: string | undefined, count?: number, parts: { label: string; value: string }[] = []) => ({ key, status: "READY", kind, value, count, parts });
+      const top = [{ label: "Paracetamol 500", value: "1240.00" }, { label: "Cetirizine 10", value: "480.00" }];
       return HttpResponse.json({
+        date: new Date().toISOString().slice(0, 10),
         tiles: [
-          tile("COUNTER_SALES", "Needs counter bills (not built yet)."),
-          tile("BILLS_TODAY", "Needs counter bills (not built yet)."),
-          tile("COLLECTIONS_BY_MODE", "Needs counter bills and their payment modes (not built yet)."),
-          tile("RETURNS", "Needs sales returns (not built yet)."),
-          tile("TOP_ITEMS", "Needs posted bill lines to rank items (no bill can be posted yet)."),
+          tile("COUNTER_SALES", "MONEY", "18450.00", 42),
+          tile("BILLS_TODAY", "COUNT", "42", 42),
+          tile("COLLECTIONS_BY_MODE", "MONEY", "17950.00", undefined, [{ label: "Cash", value: "11200.00" }, { label: "UPI", value: "6750.00" }]),
+          tile("RETURNS", "MONEY", "112.00", 1),
+          tile("TOP_ITEMS", "TOP", top[0]!.label, undefined, top),
         ],
       });
     }),

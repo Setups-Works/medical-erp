@@ -96,7 +96,10 @@ function createWindow(): void {
   });
   mainWindow = win;
   win.once("ready-to-show", () => win.show());
-  win.on("closed", () => (mainWindow = null));
+  win.on("focus", () => (mainWindow = win));
+  win.on("closed", () => {
+    if (mainWindow === win) mainWindow = BrowserWindow.getAllWindows().find((w) => w !== win) ?? null;
+  });
   // Never let the window leave the app: external links open in the system browser (http/https only).
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url) && !isAppUrl(url)) void shell.openExternal(url);
@@ -114,11 +117,7 @@ function createWindow(): void {
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   registerAppProtocol(loadApiOrigin());
-  installMenu(
-    () => mainWindow,
-    (route) => mainWindow?.webContents.send("meno:navigate", route),
-    !app.isPackaged,
-  );
+  installMenu({ window: () => mainWindow, newWindow: createWindow, isDev: !app.isPackaged });
   registerPrintHandlers(() => mainWindow);
   registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
   createWindow();
