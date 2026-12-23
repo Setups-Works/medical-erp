@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import type { PosBundle, PosItem } from "@meno/api-client";
+import type { PosBundle, PosItem, PosItems } from "@meno/api-client";
 import { BarcodeInput, Badge, Icon, Kbd, cn, formatMoney } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -25,10 +25,12 @@ type Props = {
   onUnknownBarcode: (code: string) => void;
   /** F1 on the highlighted medicine. */
   onInfo: (item: PosItem) => void;
+  /** Cut off: search this computer's copy instead of the server (DSK-02). */
+  local?: (q: string) => PosItems;
 };
 
 /** Barcode-first search (POS-01, POS-02, POS-22): type or scan, arrow to a medicine, Enter adds its first-expiry batch. */
-export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch({ branchId, onPick, onPickBundle, onNoStock, onIntoLines, onUnknownBarcode, onInfo }, ref) {
+export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch({ branchId, onPick, onPickBundle, onNoStock, onIntoLines, onUnknownBarcode, onInfo, local }, ref) {
   // The scanner field is uncontrolled (packages/ui BarcodeInput); `text` only follows it for the search.
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current!, []);
@@ -39,7 +41,10 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
   const [waitingEnter, setWaitingEnter] = useState(false);
   const debounced = useDebouncedValue(text, 120);
   const q = scanned || (text.trim() ? debounced : "");
-  const results = usePosItems(branchId, q);
+  const server = usePosItems(branchId, local ? "" : q);
+  const results = local
+    ? { data: q.trim().length >= 2 ? local(q) : undefined, isPlaceholderData: false, isFetching: false, isError: false as const, error: null }
+    : server;
   const searching = q.trim().length >= 2;
   // What is listed may still answer the previous name: nothing may be billed from it.
   const stale = searching && (results.isPlaceholderData || (!scanned && debounced !== text));
@@ -134,7 +139,7 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
             <p role="alert" className="px-3.5 py-3 text-[13px] text-critical">{problemMessage(results.error, "Couldn't search. Try again.")}</p>
           ) : choices.length === 0 ? (
             <p className="px-3.5 py-3 text-[13px] text-ink-3" role="status" data-testid="pos-no-results">
-              No medicine matches &ldquo;{q}&rdquo;. Try the salt name, or <a className="font-medium text-ink underline underline-offset-2" href="/masters/items/new/">add it</a>.
+              No medicine matches &ldquo;{q}&rdquo;{local ? " in the offline copy, which holds medicines with stock." : <>. Try the salt name, or <a className="font-medium text-ink underline underline-offset-2" href="/masters/items/new/">add it</a>.</>}
             </p>
           ) : (
             <>

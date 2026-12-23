@@ -76,7 +76,7 @@ class DispensingFactsService implements DispensingFacts {
     /** Only what the business recorded counts: an unrecorded rule never blocks a sale. */
     private Set<UUID> classified(Collection<UUID> itemIds, Predicate<RestrictedItem> item, Predicate<ScheduleRule> rule) {
         Set<String> codes = catalog.scheduleRules().stream().filter(rule).map(ScheduleRule::code).collect(Collectors.toSet());
-        return new LinkedHashSet<>(itemIds).stream().map(catalog::classifiedItem).flatMap(Optional::stream)
+        return catalog.classifiedItems(new LinkedHashSet<>(itemIds)).stream()
                 .filter(i -> item.test(i) || i.scheduleCode() != null && codes.contains(i.scheduleCode()))
                 .map(RestrictedItem::id).collect(Collectors.toCollection(LinkedHashSet::new));
     }

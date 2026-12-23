@@ -125,4 +125,9 @@ class CatalogFacadeService implements CatalogFacade {
     public Optional<RestrictedItem> classifiedItem(UUID itemId) {
         return restricted.find(TenantContext.requireTenantId(), UNSCHEDULED_CODE, itemId);
     }
+
+    @Override
+    public java.util.List<RestrictedItem> classifiedItems(Collection<UUID> itemIds) {
+        return restricted.findAll(TenantContext.requireTenantId(), UNSCHEDULED_CODE, itemIds);
+    }
 }

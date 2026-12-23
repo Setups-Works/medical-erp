@@ -1,4 +1,4 @@
-# ADR-0029: The owner app is a web page, and its phone alerts need the page open (MOB-01)
+# ADR-0030: The owner app is a web page, and its phone alerts need the page open (MOB-01)
 
 - Status: Proposed (becomes Accepted when Nitheesh changes this line)
 - Date: 2026-12-24

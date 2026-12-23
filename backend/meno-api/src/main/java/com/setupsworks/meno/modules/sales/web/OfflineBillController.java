@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.sales.web;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.setupsworks.meno.modules.sales.service.OfflineBillService;
+import com.setupsworks.meno.modules.sales.service.OfflineBillService.AtCounter;
 import com.setupsworks.meno.modules.sales.service.PosBillService.NewBill;
 import com.setupsworks.meno.modules.sync.api.OfflineBills.Envelope;
 import com.setupsworks.meno.modules.sync.api.OfflineBills.Received;
@@ -29,6 +31,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Tag(name = "Offline bills")
@@ -65,12 +68,12 @@ class OfflineBillController {
     }
 
     @Operation(summary = "Send one bill made offline",
-            description = "payload is the POS bill request as the exact JSON text the device signed. Replays return the same result.")
+            description = "payload is the POS bill request as the exact JSON text the device signed, with an optional offline {priced,total} block: a bill priced offline gets no offers, and a different server total quarantines it. Replays return the same result.")
     @ApiResponse(responseCode = "200", description = "POSTED, or QUARANTINED with the reason")
     @PostMapping
     View sendOfflineBill(@Valid @RequestBody SendRequest body) {
         return view(service.receive(new Envelope(body.deviceId(), body.key(), body.issuedAt(), body.payload(),
-                body.signature()), read(body.payload())));
+                body.signature()), read(body.payload()), atCounter(body.payload())));
     }
 
     @Operation(summary = "Offline bills by status")
@@ -85,7 +88,17 @@ class OfflineBillController {
     @ApiResponse(responseCode = "422", description = "SYNC_OFFLINE_BILL_* or the rule the bill still breaks")
     @PostMapping("/{id}/retry")
     View retryOfflineBill(@PathVariable UUID id) {
-        return view(service.retry(id, this::read));
+        return view(service.retry(id, new OfflineBillService.NewBillReader() {
+            @Override
+            public NewBill read(String payload) {
+                return OfflineBillController.this.read(payload);
+            }
+
+            @Override
+            public AtCounter atCounter(String payload) {
+                return OfflineBillController.this.atCounter(payload);
+            }
+        }));
     }
 
     @Operation(summary = "Set a quarantined bill aside for good, saying why")
@@ -93,6 +106,19 @@ class OfflineBillController {
     @PostMapping("/{id}/dismiss")
     View dismissOfflineBill(@PathVariable UUID id, @Valid @RequestBody DismissRequest body) {
         return view(service.dismiss(id, body.resolution().strip()));
+    }
+
+    private static final java.util.regex.Pattern MONEY = java.util.regex.Pattern.compile("\\d{1,9}(\\.\\d{1,2})?");
+
+    /** The optional {@code offline} block of the signed payload; anything unreadable counts as not priced offline. */
+    private AtCounter atCounter(String payload) {
+        try {
+            JsonNode offline = json.readTree(payload).path("offline");
+            String total = offline.path("total").asString("");
+            return new AtCounter(offline.path("priced").asBoolean(false), MONEY.matcher(total).matches() ? new BigDecimal(total) : null);
+        } catch (JacksonException e) {
+            return AtCounter.UNKNOWN;
+        }
     }
 
     private NewBill read(String payload) {

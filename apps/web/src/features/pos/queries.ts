@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { HeldBillHoldRequest, PosBillRequest, PosConvertRequest, PosItem, ServiceItemRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
+import { syncNow } from "@/features/offline/sync";
 import { keys } from "@/lib/query/keys";
 
 /** Counter preferences for the POS screen; sales.invoice.view is sufficient for this read-only list. */
@@ -51,7 +52,11 @@ export function usePostBill() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ body, key }: { body: PosBillRequest; key: string }) => api.post("/api/v1/pos/bills", { body, idempotencyKey: key }),
+    // Without a network it must fail, not wait: the desktop counter then keeps the bill.
+    networkMode: "always",
     onSuccess: () => {
+      // Stock has moved, so the offline copy is taken again.
+      void syncNow(true);
       void qc.invalidateQueries({ queryKey: keys.pos.all });
       void qc.invalidateQueries({ queryKey: keys.sales.all });
     },

@@ -1,4 +1,4 @@
-export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
+export { ApiError, createApiClient, isApiError, isNoAnswerStatus, type ApiClient, type ApiClientConfig, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
 export type { BranchDetails, Branches, BranchView, SignupOptions } from "./overrides";
 import type { components as Built } from "./generated/meno-api";
 
@@ -888,6 +888,8 @@ export type PosItem = S["PosItem"];
 export type PosLastBill = S["PosLastBill"];
 export type PosLastRate = S["PosLastRate"];
 export type PosQuote = S["PosQuote"];
+export type OfflineCatalogue = S["OfflineCatalogue"];
+export type OfflineItem = S["OfflineItem"];
 export type PosTotals = S["PosTotals"];
 export type PosBill = S["PosBill"];
 export type PosBillRequest = S["PosBillRequest"];

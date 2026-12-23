@@ -14496,7 +14496,7 @@ export interface paths {
         put?: never;
         /**
          * Send one bill made offline
-         * @description payload is the POS bill request as the exact JSON text the device signed. Replays return the same result.
+         * @description payload is the POS bill request as the exact JSON text the device signed, with an optional offline {priced,total} block: a bill priced offline gets no offers, and a different server total quarantines it. Replays return the same result.
          */
         post: operations["sendOfflineBill"];
         delete?: never;
@@ -14536,6 +14536,26 @@ export interface paths {
          * @description Never for a failed signature.
          */
         post: operations["retryOfflineBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/offline-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The counter's read-only copy of a branch, for billing offline
+         * @description deviceId: the registered computer (its branch is used); else branchId, or the only branch the person works at. No customer, patient or cost data.
+         */
+        get: operations["offlineCatalogue"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -34800,6 +34820,16 @@ export interface components {
             to?: string;
             totalDiscount?: string;
         };
+        OfflineBatch: {
+            batchNo?: string;
+            /** Format: date */
+            expiryDate?: string;
+            /** Format: uuid */
+            id?: string;
+            mrp?: string;
+            onHandQty?: string;
+            rate?: string;
+        };
         OfflineBill: {
             /** Format: uuid */
             deviceId?: string;
@@ -34831,6 +34861,71 @@ export interface components {
             key: string;
             payload: string;
             signature: string;
+        };
+        OfflineCatalogue: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            businessDate?: string;
+            confirmSafety?: boolean;
+            /** Format: int32 */
+            expiryBlockDays?: number;
+            fefoDefault?: boolean;
+            fefoOverride?: boolean;
+            genders?: components["schemas"]["OfflineOption"][];
+            /** Format: date-time */
+            generatedAt?: string;
+            interactions?: components["schemas"]["OfflineSaltPair"][];
+            items?: components["schemas"]["OfflineItem"][];
+            looseSale?: boolean;
+            /** Format: int32 */
+            maxAgeHours?: number;
+            mrpInclusive?: boolean;
+            /** Format: int32 */
+            refreshSeconds?: number;
+            roundToRupee?: boolean;
+            safetyMode?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            tenders?: components["schemas"]["OfflineOption"][];
+            truncated?: boolean;
+            upiId?: string;
+            upiName?: string;
+            /** Format: uuid */
+            userId?: string;
+        };
+        OfflineItem: {
+            barcodes?: string[];
+            batches?: components["schemas"]["OfflineBatch"][];
+            blockReason?: string;
+            cessRate?: string;
+            code?: string;
+            composition?: string;
+            discontinued?: boolean;
+            genericName?: string;
+            gstRate?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            id?: string;
+            manufacturerName?: string;
+            maxDiscountPct?: string;
+            name?: string;
+            packLabel?: string;
+            /** Format: date */
+            rateValidTo?: string;
+            reservedQty?: string;
+            salts?: string[];
+            schedule?: string;
+            unitsPerPack?: string;
+        };
+        OfflineOption: {
+            code?: string;
+            label?: string;
+        };
+        OfflineSaltPair: {
+            otherSalt?: string;
+            salt?: string;
         };
         OnboardingBusiness: {
             /** Format: int64 */
@@ -78241,6 +78336,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfflineBill"];
+                };
+            };
+        };
+    };
+    offlineCatalogue: {
+        parameters: {
+            query?: {
+                deviceId?: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Medicines with sellable stock, limits and settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineCatalogue"];
+                };
+            };
+            /** @description SYNC_DEVICE_NOT_FOUND or SALES_POS_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineCatalogue"];
                 };
             };
         };

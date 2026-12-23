@@ -1,5 +1,5 @@
 /*
- * The owner overview's notifications (MOB-01, ADR-0029). It only opens the page when one is tapped: no fetch handler, so
+ * The owner overview's notifications (MOB-01, ADR-0030). It only opens the page when one is tapped: no fetch handler, so
  * nothing is cached and no business data is kept. There is no push: the open page raises the notification.
  */
 self.addEventListener("notificationclick", (e) => {

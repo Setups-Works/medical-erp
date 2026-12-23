@@ -19,7 +19,7 @@ import { ApprovalsCard } from "./ApprovalsCard";
 import { PhoneAlertsCard } from "./PhoneAlertsCard";
 
 /**
- * The owner's phone overview (/dashboard/owner, MOB-01, ADR-0029): the period's headline figures, the requests waiting for
+ * The owner's phone overview (/dashboard/owner, MOB-01, ADR-0030): the period's headline figures, the requests waiting for
  * a decision and the alerts, in one column on a phone. It reads the same endpoints as the dashboard, the approvals and the
  * notification pages; each part shows only with its permission and the API checks every call.
  */

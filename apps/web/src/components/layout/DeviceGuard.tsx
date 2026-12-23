@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import { toast } from "sonner";
-import { sendWaitingBills } from "@/features/pos/offlineQueue";
 import { useLogout } from "@/features/auth/queries";
 import { canUnlockWithPin, useMyCounterPin } from "@/features/counterPin/queries";
 import { useThisDevice, useThisDeviceStatus } from "@/features/devices/sessionQueries";
@@ -33,30 +32,7 @@ export function DeviceGuard() {
   }, [signOut]);
   useEffect(() => deviceBridge()?.onIdleLock(() => void idle()), [idle]);
 
-  // Bills saved while the server was unreachable (SEC-02) are sent as soon as it answers again.
   const linked = Boolean(device.data) && !practising;
-  useEffect(() => {
-    if (!linked) return;
-    let busy = false;
-    const send = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const { sent, heldBack } = await sendWaitingBills();
-        if (sent > 0) toast.success(`${sent} saved bill${sent === 1 ? "" : "s"} sent.`);
-        if (heldBack > 0) toast.error(`${heldBack} saved bill${heldBack === 1 ? " was" : "s were"} held back. See Devices.`);
-      } finally {
-        busy = false;
-      }
-    };
-    void send();
-    const timer = setInterval(() => void send(), 30_000);
-    window.addEventListener("online", send);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("online", send);
-    };
-  }, [linked]);
 
   // "Counter PIN set on first login" (ONBOARDING.md step 9): asked once, on a registered counter computer.
   const pin = useMyCounterPin(linked);

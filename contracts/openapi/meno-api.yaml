@@ -31561,8 +31561,10 @@ paths:
       tags:
       - Offline bills
     post:
-      description: payload is the POS bill request as the exact JSON text the device
-        signed. Replays return the same result.
+      description: "payload is the POS bill request as the exact JSON text the device\
+        \ signed, with an optional offline {priced,total} block: a bill priced offline\
+        \ gets no offers, and a different server total quarantines it. Replays return\
+        \ the same result."
       operationId: sendOfflineBill
       requestBody:
         content:
@@ -31631,6 +31633,40 @@ paths:
                 $ref: "#/components/schemas/OfflineBill"
           description: SYNC_OFFLINE_BILL_* or the rule the bill still breaks
       summary: Post a quarantined bill after review
+      tags:
+      - Offline bills
+  /api/v1/pos/offline-catalogue:
+    get:
+      description: "deviceId: the registered computer (its branch is used); else branchId,\
+        \ or the only branch the person works at. No customer, patient or cost data."
+      operationId: offlineCatalogue
+      parameters:
+      - in: query
+        name: deviceId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineCatalogue"
+          description: "Medicines with sellable stock, limits and settings"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineCatalogue"
+          description: SYNC_DEVICE_NOT_FOUND or SALES_POS_BRANCH_NOT_FOUND
+      summary: "The counter's read-only copy of a branch, for billing offline"
       tags:
       - Offline bills
   /api/v1/pos/options:
@@ -75689,6 +75725,23 @@ components:
           format: date
         totalDiscount:
           type: string
+    OfflineBatch:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+        onHandQty:
+          type: string
+        rate:
+          type: string
     OfflineBill:
       type: object
       properties:
@@ -75758,6 +75811,136 @@ components:
       - key
       - payload
       - signature
+    OfflineCatalogue:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        businessDate:
+          type: string
+          format: date
+        confirmSafety:
+          type: boolean
+        expiryBlockDays:
+          type: integer
+          format: int32
+        fefoDefault:
+          type: boolean
+        fefoOverride:
+          type: boolean
+        genders:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineOption"
+        generatedAt:
+          type: string
+          format: date-time
+        interactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineSaltPair"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineItem"
+        looseSale:
+          type: boolean
+        maxAgeHours:
+          type: integer
+          format: int32
+        mrpInclusive:
+          type: boolean
+        refreshSeconds:
+          type: integer
+          format: int32
+        roundToRupee:
+          type: boolean
+        safetyMode:
+          type: string
+        tenantId:
+          type: string
+          format: uuid
+        tenders:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineOption"
+        truncated:
+          type: boolean
+        upiId:
+          type: string
+        upiName:
+          type: string
+        userId:
+          type: string
+          format: uuid
+    OfflineItem:
+      type: object
+      properties:
+        barcodes:
+          type: array
+          items:
+            type: string
+        batches:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineBatch"
+        blockReason:
+          type: string
+        cessRate:
+          type: string
+        code:
+          type: string
+        composition:
+          type: string
+        discontinued:
+          type: boolean
+        genericName:
+          type: string
+        gstRate:
+          type: string
+        hsnCode:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        maxDiscountPct:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        rateValidTo:
+          type: string
+          format: date
+        reservedQty:
+          type: string
+        salts:
+          type: array
+          items:
+            type: string
+        schedule:
+          type: string
+        unitsPerPack:
+          type: string
+    OfflineOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    OfflineSaltPair:
+      type: object
+      properties:
+        otherSalt:
+          type: string
+        salt:
+          type: string
     OnboardingBusiness:
       type: object
       properties:

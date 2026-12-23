@@ -54,7 +54,7 @@ export function GstSettingsScreen() {
           <TaxRatesTab />
         </TabsContent>
         <TabsContent value="hsn">
-          <HsnRatesTab />
+          <HsnRatesTab onOpenTaxRates={() => setTab("rates")} />
         </TabsContent>
       </Tabs>
       <NotBuiltBlock />

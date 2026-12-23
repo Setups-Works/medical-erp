@@ -69,6 +69,9 @@ export function isApiError(e: unknown): e is ApiError {
   return e instanceof ApiError;
 }
 
+/** No answer from the API itself: no network (0), or a proxy that could not reach it (the desktop app answers 502). */
+export const isNoAnswerStatus = (status: number) => status === 0 || status === 502 || status === 503 || status === 504;
+
 export type TokenResponse = Response<"/api/v1/auth/login", "post">;
 
 /** A file answer: the bytes and the raw Content-Disposition header (null when the server sent none). */
@@ -187,7 +190,7 @@ export function createApiClient(config: ApiClientConfig) {
         config.onSession(tokens);
         return tokens;
       } catch (e) {
-        unreachable = e instanceof ApiError && e.status === 0;
+        unreachable = e instanceof ApiError && isNoAnswerStatus(e.status);
         config.onSession(null);
         return null;
       } finally {

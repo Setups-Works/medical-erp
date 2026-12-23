@@ -1,6 +1,8 @@
-import { createApiClient, isApiError, type TokenResponse } from "@meno/api-client";
+import { createApiClient, isApiError, isNoAnswerStatus, type TokenResponse } from "@meno/api-client";
+import { connectionStore } from "@/stores/connection";
 import { env } from "@/config/env";
 import { deviceBridge } from "./desktopDevice";
+import { forgetOfflineSession } from "./offlineSession";
 import { isPractising, leavePractice } from "@/stores/practice";
 import { sessionStore } from "./session";
 
@@ -28,11 +30,31 @@ async function practiceSession(real: TokenResponse): Promise<TokenResponse> {
   }
 }
 
+/** Every call tells the connection store whether the server answered. */
+const watchedFetch: typeof fetch = async (input, init) => {
+  try {
+    const res = await fetch(input, init);
+    connectionStore.set(!isNoAnswerStatus(res.status));
+    return res;
+  } catch (e) {
+    if (!(e instanceof DOMException && e.name === "AbortError")) connectionStore.set(false);
+    throw e;
+  }
+};
+
 /** The one configured client (apps/web AGENTS.md). Branch header comes with the app shell (useBranch). */
 export const api = createApiClient({
   baseUrl: env.apiBaseUrl,
   getAccessToken: sessionStore.accessToken,
-  onSession: sessionStore.set,
+  fetch: watchedFetch,
+  onSession: (tokens) => {
+    if (!tokens) {
+      // No answer says nothing about the session (a counter billing offline stays signed in); a refusal ends it.
+      if (api.isUnreachable() && sessionStore.get()) return;
+      if (!api.isUnreachable()) void forgetOfflineSession();
+    }
+    sessionStore.set(tokens);
+  },
   // The practice company knows no counter device.
   getDeviceId: () => (isPractising() ? null : deviceId),
   afterRefresh: practiceSession,
