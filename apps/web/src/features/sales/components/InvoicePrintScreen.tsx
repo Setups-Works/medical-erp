@@ -8,6 +8,7 @@ import { Badge, Button, Callout, Card, PageHeader, Segmented, Skeleton } from "@
 import { formatStamp } from "@/features/purchase/utils";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePrintLogo } from "@/features/printDesigner/queries";
 import { usePrintInvoice, usePrintView } from "../queries";
 import { printBill } from "../desktopPrint";
 import { PRINT_PERMISSION } from "../printUtils";
@@ -36,6 +37,10 @@ export function InvoicePrintScreen() {
   const denied = (!permissions.isPending && !permissions.isError && !canPrint) || (view.isError && isApiError(view.error) && view.error.status === 403);
   const data = view.data;
   const template = chosen ?? data?.suggestedTemplate ?? data?.templates?.[0]?.code ?? "A4";
+  // The business's print design (DOC-05): the logo and one sheet per copy, each saying what the design says.
+  const design = data?.design;
+  const logo = usePrintLogo(design?.docType ?? "SALES_INVOICE", design?.hasLogo ?? false, design?.version ?? 0);
+  const copyLabels: (string | null)[] = design && (design.copies ?? 1) > 1 ? (design.copyLabels ?? []) : [null];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -181,7 +186,11 @@ export function InvoicePrintScreen() {
       {data && (
         <div className="overflow-x-auto" data-testid="print-preview">
           <div className="invoice-print inline-block min-w-full">
-            <InvoiceSheet view={data} template={template} copy={shown} token={token} />
+            {copyLabels.map((label, i) => (
+              <div key={label ?? "single"} className={i > 0 ? "mt-6 break-before-page" : ""}>
+                <InvoiceSheet view={data} template={template} copy={shown} token={token} logoUrl={logo.data ?? null} copyLabel={label} />
+              </div>
+            ))}
           </div>
         </div>
       )}

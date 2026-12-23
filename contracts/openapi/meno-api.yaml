@@ -40,6 +40,9 @@ tags:
 - description: "Which system ledger each part of a sale, purchase, return and interest\
     \ note posts to, from a date."
   name: Posting rules
+- description: "Password rules, passkey-only roles, session limits, counter device\
+    \ binding, and how sensitive fields are protected."
+  name: Security policies
 - description: Branch-to-branch comparison and the consolidated total.
   name: Branch dashboard
 - description: "Price level, delivery route and salesman of a wholesale customer."
@@ -99,6 +102,8 @@ tags:
   name: Counters
 - description: "MENO staff only (ADR-0020): the plan catalogue."
   name: Platform plans
+- description: The end-of-day summary sent to the owner by email and WhatsApp.
+  name: Owner digest
 - description: "The business's DLT sender header and entity id, its registered templates,\
     \ a test send and recent results."
   name: SMS integration
@@ -129,6 +134,8 @@ tags:
   name: GSTIN
 - description: "How a branch prints a bill: paper size, copies, auto cut."
   name: Printer profiles
+- description: "Choose the fields, logo, terms and copies of printed documents."
+  name: Print designer
 - description: What sold from each batch and who received a batch (recalls).
   name: Batch-wise sales
 - description: Stock grouped by the batch categories a pharmacy made.
@@ -194,6 +201,8 @@ tags:
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: "Each salesman's customers, sales, returns and commission."
+  name: Salesman report
 - description: "A pharmacist decides, for each line of a returned sale, whether it\
     \ is saleable, damaged or expired, before stock goes back. Only the decision is\
     \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
@@ -336,12 +345,24 @@ tags:
   name: Sales invoices
 - description: Headline stock numbers for the inventory dashboard.
   name: Inventory dashboard
+- description: "Sales, discounts, returns and cancellations by person, salesman, outlet\
+    \ and counter."
+  name: Staff performance
+- description: "Security score, passkey coverage, administrators, sessions, devices,\
+    \ risky events and the security policy."
+  name: Security centre
+- description: "MENO staff only: recovery targets, backups and their copies, restore\
+    \ drills and performance budgets."
+  name: Reliability
 - description: What a distributor agreed for a medicine between two dates.
   name: Rate contracts
 - description: "No prescription, no sale: what a bill needs before it can be posted."
   name: Prescription gate
 - description: GST field checks of invoices and the masters they depend on.
   name: Invoice validation
+- description: "Invite an outside accountant to see the books, GST and reports read-only\
+    \ until a chosen day; every view is recorded."
+  name: Accountant access
 - description: "Claims a customer or retailer makes for short supply, damaged goods\
     \ or a rate difference, tracked until they are resolved by a credit note. A claim\
     \ is a record: it moves no stock and posts no credit note. Status: OPEN, RESOLVED,\
@@ -396,6 +417,9 @@ tags:
   name: Sales credit notes
 - description: Named lists of selling rates before GST.
   name: Price lists
+- description: "Rules that spot unusual activity by one person, the alerts they raise\
+    \ and the cases worked on them."
+  name: Fraud alerts
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "What is owed to one supplier: posted purchase invoices and debit notes."
@@ -474,6 +498,8 @@ tags:
   name: Customer history
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
+- description: "Sales, returns, stock and expiry by manufacturer."
+  name: Manufacturer-wise reports
 - description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
     \ MRP check."
   name: Ceiling prices
@@ -547,12 +573,20 @@ tags:
   name: Expiry dashboard
 - description: "Who owes what, grouped."
   name: Outstanding report
+- description: "Register, list and remove your own passkeys."
+  name: Passkeys
 - description: "Stock received or given out without a purchase or a sale: samples,\
     \ free goods, own use."
   name: Stock vouchers
+- description: "Exports as jobs: reports and masters in CSV, Excel or PDF, watermarked,\
+    \ restricted data by approval, and reports emailed on a schedule."
+  name: Export centre
 - description: "Count what is on the shelf against the system, then post the differences\
     \ into the stock ledger."
   name: Stock counts
+- description: "Messages by Meta category, template approval status, cost per branch\
+    \ and month, and the monthly cap with its alert."
+  name: WhatsApp usage
 - description: Link a supplier and a customer that are the same business.
   name: Party role links
 - description: "Cash book, bank book and day book."
@@ -573,6 +607,184 @@ tags:
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
 paths:
+  /api/v1/accountant-access:
+    get:
+      description: "Needs identity.accountant.view. Status: INVITED, INVITE_EXPIRED,\
+        \ ACTIVE, ENDED (last day passed) or REVOKED."
+      operationId: listAccountantAccess
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccessPage"
+          description: OK
+      summary: "Outside accountants, newest first"
+      tags:
+      - Accountant access
+    post:
+      description: "Needs identity.accountant.manage. The id is made by the client:\
+        \ repeating the call returns the same access. The invitation goes by email."
+      operationId: inviteAccountant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteAccountantRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccess"
+          description: Created
+      summary: Invite an outside accountant
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/options:
+    get:
+      description: Needs identity.accountant.view. The scope is the list of view and
+        export permissions the accountant role holds.
+      operationId: getAccountantAccessOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccessOptions"
+          description: OK
+      summary: Limits and what an accountant can see
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/{id}:
+    put:
+      description: Needs identity.accountant.manage. If-Match = version.
+      operationId: extendAccountantAccess
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtendAccountantRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccess"
+          description: OK
+      summary: Change the last day of access
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/{id}/resend:
+    post:
+      description: Needs identity.accountant.manage. Only while the invitation is
+        not accepted.
+      operationId: resendAccountantInvitation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccess"
+          description: OK
+      summary: Send the invitation again
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/{id}/revoke:
+    post:
+      description: Needs identity.accountant.manage. The next call the accountant
+        makes is refused. If-Match = version.
+      operationId: revokeAccountantAccess
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantAccess"
+          description: OK
+      summary: End an accountant's access now
+      tags:
+      - Accountant access
+  /api/v1/accountant-access/{id}/views:
+    get:
+      description: "Needs identity.accountant.view. Every call the accountant made\
+        \ (method and path), newest first."
+      operationId: listAccountantViews
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantViewPage"
+          description: OK
+      summary: What the accountant looked at
+      tags:
+      - Accountant access
   /api/v1/accounting/bank-book:
     get:
       description: Needs accounting.books.view. Ledgers under the Bank accounts group.
@@ -3084,6 +3296,25 @@ paths:
           - EWAY_BILL
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
+          - ACCOUNTANT_ACCESS
+          - PRINT_DESIGN
+          - WHATSAPP_USAGE
+          - OWNER_DIGEST
+          - PASSKEY
+          - FRAUD_ALERT
+          - SECURITY_POLICY_SETTING
+          - KEY_ROTATION
+          - TENANT_EXIT
+          - CENTRAL_PUSH
+          - CUSTOM_FIELD
+          - BRANCH_CLONE
+          - CUSTOM_FIELD_VALUE
+          - OUTLET_OVERRIDE
+          - OUTLET_POLICY
+          - FRAUD_RULE
+          - SECURITY_POLICY
+          - EXPORT_JOB
+          - EXPORT_SCHEDULE
           - REPORT
       - in: query
         name: module
@@ -3351,6 +3582,25 @@ paths:
           - EWAY_BILL
           - PARTY_ADJUSTMENT
           - LEDGER_ACCOUNT
+          - ACCOUNTANT_ACCESS
+          - PRINT_DESIGN
+          - WHATSAPP_USAGE
+          - OWNER_DIGEST
+          - PASSKEY
+          - FRAUD_ALERT
+          - SECURITY_POLICY_SETTING
+          - KEY_ROTATION
+          - TENANT_EXIT
+          - CENTRAL_PUSH
+          - CUSTOM_FIELD
+          - BRANCH_CLONE
+          - CUSTOM_FIELD_VALUE
+          - OUTLET_OVERRIDE
+          - OUTLET_POLICY
+          - FRAUD_RULE
+          - SECURITY_POLICY
+          - EXPORT_JOB
+          - EXPORT_SCHEDULE
           - REPORT
       - in: query
         name: entityId
@@ -3902,6 +4152,34 @@ paths:
       summary: Options for the sign-up screen
       tags:
       - Sign-up
+  /api/v1/auth/step-up:
+    post:
+      description: "After login answered 401 AUTH_STEP_UP_REQUIRED with a challenge:\
+        \ send the passkey's answer here. Sets meno_refresh like login."
+      operationId: stepUp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StepUpRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: Signed in
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: AUTH_STEP_UP_FAILED
+      security: []
+      summary: Finish a risky sign-in with a passkey
+      tags:
+      - Auth
   /api/v1/auth/verification:
     get:
       operationId: status
@@ -4507,6 +4785,89 @@ paths:
       summary: Change a batch category (whole set of values)
       tags:
       - Batch categories
+  /api/v1/branch-clone:
+    post:
+      description: Needs tenancy.clone.manage. The id makes a retry safe. Nothing
+        is overwritten.
+      operationId: cloneBranchSetup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloneJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CloneRun"
+          description: Created
+      summary: Copy one branch's set-up to another
+      tags:
+      - Clone set-up
+  /api/v1/branch-clone/history:
+    get:
+      description: Needs tenancy.clone.view.
+      operationId: listCloneHistory
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CloneHistory"
+          description: OK
+      summary: "Earlier clones, newest first"
+      tags:
+      - Clone set-up
+  /api/v1/branch-clone/options:
+    get:
+      description: Needs tenancy.clone.view.
+      operationId: getCloneOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CloneOptions"
+          description: OK
+      summary: "The branches, what can be cloned and what every branch already shares"
+      tags:
+      - Clone set-up
+  /api/v1/branch-clone/preview:
+    get:
+      description: Needs tenancy.clone.view. Changes nothing.
+      operationId: previewClone
+      parameters:
+      - in: query
+        name: sourceBranchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: targetBranchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClonePreview"
+          description: OK
+      summary: "What a clone would copy, add or leave out"
+      tags:
+      - Clone set-up
   /api/v1/branches:
     get:
       description: "Head office first, then in the order they were added. Each item\
@@ -5222,6 +5583,194 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/central-control:
+    get:
+      description: Needs central.control.view.
+      operationId: getCentralControl
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralControl"
+          description: OK
+      summary: "What head office manages, the outlets and which fields an outlet may\
+        \ override"
+      tags:
+      - Head-office control
+  /api/v1/central-control/overrides:
+    get:
+      description: Needs central.control.view.
+      operationId: listOutletOverrides
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: entity
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OutletOverride"
+          description: OK
+      summary: What outlets have changed for themselves
+      tags:
+      - Head-office control
+    post:
+      description: Needs central.override.set. Only for a field head office allowed;
+        the same field of the same record at the same outlet is replaced.
+      operationId: setOutletOverride
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OverrideJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutletOverride"
+          description: OK
+      summary: Change a field for one outlet
+      tags:
+      - Head-office control
+  /api/v1/central-control/overrides/{id}:
+    delete:
+      description: Needs central.control.manage.
+      operationId: clearOutletOverride
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove an outlet's override
+      tags:
+      - Head-office control
+  /api/v1/central-control/policy:
+    put:
+      description: Needs central.control.manage. Turning a field off removes the overrides
+        already set on it.
+      operationId: saveOutletPolicy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CentralPolicyEntity"
+          description: OK
+      summary: Choose which fields an outlet may override
+      tags:
+      - Head-office control
+  /api/v1/central-control/pushes:
+    get:
+      description: Needs central.control.view.
+      operationId: listCentralPushes
+      parameters:
+      - in: query
+        name: entity
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralPushPage"
+          description: OK
+      summary: "The push log: every push and, per outlet, whether it has it"
+      tags:
+      - Head-office control
+    post:
+      description: Needs central.control.manage. The id makes a retry safe. No outlets
+        listed = every outlet except head office.
+      operationId: pushCentralData
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralPush"
+          description: Created
+      summary: Push central data to outlets
+      tags:
+      - Head-office control
+  /api/v1/central-control/records:
+    get:
+      description: Needs central.control.view.
+      operationId: listCentralRecords
+      parameters:
+      - in: query
+        name: entity
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CentralRecord"
+          description: OK
+      summary: Find a central record to override
+      tags:
+      - Head-office control
   /api/v1/cheque-books:
     get:
       description: "Needs payment.cheque.view. status ACTIVE, CLOSED or ALL (default)."
@@ -8134,6 +8683,180 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/custom-fields:
+    get:
+      description: Needs customfield.field.view.
+      operationId: listCustomFields
+      parameters:
+      - in: query
+        name: target
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomFieldDef"
+          description: OK
+      summary: The business's custom fields
+      tags:
+      - Custom fields
+    post:
+      description: "Needs customfield.field.manage. The id makes a retry safe. Key,\
+        \ target and type can't change later."
+      operationId: createCustomField
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldDef"
+          description: Created
+      summary: Define a custom field
+      tags:
+      - Custom fields
+  /api/v1/custom-fields/options:
+    get:
+      description: Needs customfield.field.view.
+      operationId: getCustomFieldOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldOptions"
+          description: OK
+      summary: Where a field can go and the types
+      tags:
+      - Custom fields
+  /api/v1/custom-fields/search:
+    get:
+      description: Needs customfield.field.view.
+      operationId: searchCustomFieldValues
+      parameters:
+      - in: query
+        name: fieldId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomFieldHit"
+          description: OK
+      summary: Records whose value of a searchable field matches
+      tags:
+      - Custom fields
+  /api/v1/custom-fields/values:
+    get:
+      description: Needs customfield.field.view. printableOnly = just the printable
+        fields that have a value (for documents).
+      operationId: getCustomFieldValues
+      parameters:
+      - in: query
+        name: target
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: recordId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: printableOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldValues"
+          description: OK
+      summary: The custom fields of a record with the values saved
+      tags:
+      - Custom fields
+    put:
+      description: Needs customfield.value.edit. Blank clears a value; required fields
+        must stay filled; a posted document can't change.
+      operationId: saveCustomFieldValues
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValuesJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldValues"
+          description: OK
+      summary: Save custom field values on a record
+      tags:
+      - Custom fields
+  /api/v1/custom-fields/{id}:
+    put:
+      description: Needs customfield.field.manage; If-Match = version.
+      operationId: changeCustomField
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldDef"
+          description: OK
+      summary: Change a custom field or switch it on or off
+      tags:
+      - Custom fields
   /api/v1/customer-claims:
     get:
       description: "Claims of every branch of the tenant, newest first. Filters (all\
@@ -10299,6 +11022,176 @@ paths:
       summary: Run the data health checks
       tags:
       - Data health
+  /api/v1/data-residency:
+    get:
+      description: Needs data.exit.view.
+      operationId: getDataResidency
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataResidency"
+          description: OK
+      summary: "Where the data lives, what the law makes the business keep, and the\
+        \ exit status"
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit:
+    post:
+      description: Needs data.exit.manage. The id makes a retry safe; the data can
+        be erased only after the cooling-off period.
+      operationId: requestExit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitRequestJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitRequest"
+          description: Created
+      summary: Ask to leave MENO
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/cancel:
+    post:
+      description: Needs data.exit.manage.
+      operationId: cancelExit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitRequest"
+          description: OK
+      summary: Cancel an open request to leave
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/certificate:
+    get:
+      description: Needs data.exit.view.
+      operationId: getExitCertificate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitCertificate"
+          description: OK
+      summary: The deletion certificate
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/certificate.pdf:
+    get:
+      description: Needs data.exit.view.
+      operationId: downloadExitCertificate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: OK
+      summary: The deletion certificate as a PDF
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/complete:
+    post:
+      description: "Needs data.exit.manage, the full export, the end of the cooling-off\
+        \ period and the business name typed in."
+      operationId: completeExit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitCompleteJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitCertificate"
+          description: OK
+      summary: Erase the data and issue the deletion certificate
+      tags:
+      - Data residency
+  /api/v1/data-residency/exit/{id}/export:
+    get:
+      description: Needs data.exit.manage.
+      operationId: downloadExitExport
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: OK
+      summary: Download the full export
+      tags:
+      - Data residency
+    post:
+      description: Needs data.exit.manage. Replaces an earlier copy.
+      operationId: takeExitExport
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitRequest"
+          description: OK
+      summary: Build the full export (a ZIP of every export source)
+      tags:
+      - Data residency
   /api/v1/delivery-challans:
     get:
       description: "Challans of every branch of the tenant, newest first. Filters\
@@ -12271,6 +13164,260 @@ paths:
       summary: Record the number the portal gave
       tags:
       - E-way bills
+  /api/v1/exports:
+    get:
+      description: Needs reporting.export.view. Your own; everyone's with reporting.export.manage.
+        A kept file past its days reads EXPIRED.
+      operationId: listExportJobs
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJobPage"
+          description: OK
+      summary: "Exports, newest first"
+      tags:
+      - Export centre
+    post:
+      description: "Needs reporting.export.run and the source's own permission. The\
+        \ id is made by the client: repeating the call returns the same job. Restricted\
+        \ data waits for approval (status PENDING_APPROVAL); otherwise the file is\
+        \ made now (READY) or the job FAILED with a reason."
+      operationId: createExport
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExportRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJob"
+          description: Created
+      summary: Ask for an export
+      tags:
+      - Export centre
+  /api/v1/exports/fields:
+    get:
+      description: Needs reporting.export.view. A field that is not listed is internal.
+      operationId: listExportFieldClasses
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExportFieldClass"
+          description: OK
+      summary: The data class of each classed field (SEC-11)
+      tags:
+      - Export centre
+  /api/v1/exports/options:
+    get:
+      description: "Needs reporting.export.view. Each source says its filters, its\
+        \ data class and whether the signed-in person needs approval for it."
+      operationId: getExportOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportOptions"
+          description: OK
+      summary: "What can be exported, in which formats, and what each needs"
+      tags:
+      - Export centre
+  /api/v1/exports/schedules:
+    get:
+      description: Needs reporting.export.view. Your own; everyone's with reporting.export.manage.
+      operationId: listExportSchedules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExportSchedule"
+          description: OK
+      summary: Reports emailed on a schedule
+      tags:
+      - Export centre
+    post:
+      description: Needs reporting.export.schedule. The id is made by the client.
+        Restricted data can't be scheduled (422 EXPORT_SCHEDULE_RESTRICTED).
+      operationId: createExportSchedule
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportScheduleRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportSchedule"
+          description: Created
+      summary: Email a report on a schedule
+      tags:
+      - Export centre
+  /api/v1/exports/schedules/{id}:
+    delete:
+      operationId: deleteExportSchedule
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove a schedule
+      tags:
+      - Export centre
+    put:
+      description: "Send the version in If-Match. The report itself can't be changed:\
+        \ make a new schedule."
+      operationId: updateExportSchedule
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportScheduleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportSchedule"
+          description: OK
+      summary: Change or pause a schedule
+      tags:
+      - Export centre
+  /api/v1/exports/{id}:
+    get:
+      operationId: getExportJob
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJob"
+          description: OK
+      summary: One export
+      tags:
+      - Export centre
+  /api/v1/exports/{id}/cancel:
+    post:
+      operationId: cancelExportJob
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJob"
+          description: OK
+      summary: Cancel an export that is waiting for approval or to run
+      tags:
+      - Export centre
+  /api/v1/exports/{id}/file:
+    get:
+      description: "The person who asked, or reporting.export.manage. Audited. 410\
+        \ EXPORT_EXPIRED once the kept days have passed."
+      operationId: downloadExportFile
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the file of a finished export
+      tags:
+      - Export centre
+  /api/v1/exports/{id}/run:
+    post:
+      description: "Only the person who asked, once the approver said yes."
+      operationId: runExportJob
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJob"
+          description: OK
+      summary: Make the file of an approved export
+      tags:
+      - Export centre
   /api/v1/feature-flags:
     get:
       operationId: myFeatureFlags
@@ -12682,6 +13829,189 @@ paths:
       summary: Switch a firm on or off
       tags:
       - Firms
+  /api/v1/fraud-alerts:
+    get:
+      description: "Needs reporting.fraud.view. Status OPEN, REVIEWING, DISMISSED\
+        \ or CONFIRMED; rule = a rule code. openCount = alerts still being worked."
+      operationId: listFraudAlerts
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: rule
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudAlertPage"
+          description: OK
+      summary: "Alerts, newest first"
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/rules:
+    get:
+      description: Needs reporting.fraud.view. A rule not changed shows its starting
+        threshold (saved = false).
+      operationId: listFraudRules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FraudRule"
+          description: OK
+      summary: The rules with this business's thresholds
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/rules/{code}:
+    put:
+      description: "Needs reporting.fraud.manage. First save of a rule: no If-Match;\
+        \ later: If-Match = version."
+      operationId: saveFraudRule
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FraudRuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudRule"
+          description: OK
+      summary: "Switch a rule on or off and set its threshold, window and hours"
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/run:
+    post:
+      description: Needs reporting.fraud.manage. Raises an alert for each rule and
+        person at or over the threshold that has none yet for today.
+      operationId: runFraudCheck
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudRunResult"
+          description: OK
+      summary: Check today's activity now
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/{id}:
+    get:
+      description: Needs reporting.fraud.view.
+      operationId: getFraudAlert
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudAlertDetail"
+          description: OK
+      summary: One alert with its case notes
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/{id}/notes:
+    post:
+      description: Needs reporting.fraud.manage. Notes are never changed or removed.
+      operationId: addFraudCaseNote
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FraudNoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudAlertDetail"
+          description: OK
+      summary: Add a note to a case
+      tags:
+      - Fraud alerts
+  /api/v1/fraud-alerts/{id}/status:
+    post:
+      description: Needs reporting.fraud.manage. A note is required; dismissed and
+        confirmed are final. If-Match = version.
+      operationId: setFraudCaseStatus
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FraudStatusRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudAlertDetail"
+          description: OK
+      summary: "Move a case: reviewing, dismissed or confirmed"
+      tags:
+      - Fraud alerts
   /api/v1/free-qty-schemes:
     get:
       description: "By medicine name, newest start first. q searches medicine name\
@@ -18619,6 +19949,104 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/owner-digest:
+    get:
+      description: Needs reporting.digest.view.
+      operationId: getOwnerDigestSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestSettings"
+          description: OK
+      summary: The digest settings (defaults when none are saved) and what can be
+        chosen
+      tags:
+      - Owner digest
+    put:
+      description: "Needs reporting.digest.manage. First save: no If-Match; later:\
+        \ If-Match = version. A scheduled send runs as the person who saved."
+      operationId: saveOwnerDigestSettings
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerDigestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestSettings"
+          description: OK
+      summary: Set up or change the digest
+      tags:
+      - Owner digest
+  /api/v1/owner-digest/preview:
+    get:
+      description: Needs reporting.digest.view. Sections the person may not see say
+        so.
+      operationId: previewOwnerDigest
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestPreview"
+          description: OK
+      summary: Today's digest as it would be sent
+      tags:
+      - Owner digest
+  /api/v1/owner-digest/runs:
+    get:
+      description: Needs reporting.digest.view. Addresses and numbers are masked.
+      operationId: listOwnerDigestRuns
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestRunPage"
+          description: OK
+      summary: "The send log, newest first"
+      tags:
+      - Owner digest
+  /api/v1/owner-digest/send:
+    post:
+      description: Needs reporting.digest.manage and saved settings. Each send is
+        logged.
+      operationId: sendOwnerDigestNow
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDigestSendResult"
+          description: OK
+      summary: Send today's digest now to the saved recipients
+      tags:
+      - Owner digest
   /api/v1/parties/merge:
     post:
       description: "keepId survives, mergeId is made inactive and points at it; it\
@@ -21846,7 +23274,7 @@ paths:
     get:
       description: "Waiting requests, running elevations, keys, unreviewed break-glass\
         \ use."
-      operationId: overview_1
+      operationId: overview_2
       responses:
         "200":
           content:
@@ -22586,6 +24014,138 @@ paths:
       summary: Move a business to a release channel
       tags:
       - Platform releases
+  /api/v1/platform/reliability:
+    get:
+      description: Needs platform.reliability.view.
+      operationId: overview_1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reliability"
+          description: OK
+      summary: "Recovery, backups and their copies, drills, and performance budgets\
+        \ at a glance"
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/copies:
+    post:
+      description: Needs platform.reliability.manage. One copy per backup and region;
+        recording again replaces it.
+      operationId: copy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CopyJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReliabilityCopy"
+          description: Created
+      summary: Record where a backup was copied
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/drills:
+    post:
+      description: Needs platform.reliability.manage. The id makes a retry safe; the
+        tier's RTO is kept with the drill.
+      operationId: drill
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DrillJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReliabilityDrill"
+          description: Created
+      summary: Record a timed restore drill
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/measurements:
+    post:
+      description: Needs platform.reliability.manage. Each item has its own id; a
+        replay is ignored.
+      operationId: measurements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeasurementsJson"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Saved"
+          description: Created
+      summary: Record performance measurements (CI or by hand)
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/pitr:
+    put:
+      description: Needs platform.reliability.manage. Reported by the operator's monitor.
+      operationId: pitr
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PitrJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReliabilityPitr"
+          description: OK
+      summary: Record the database's recovery window
+      tags:
+      - Reliability
+  /api/v1/platform/reliability/settings/{code}:
+    put:
+      description: Needs platform.reliability.manage; If-Match = the setting's version.
+      operationId: setting
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{2,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingJson"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReliabilitySetting"
+          description: OK
+      summary: Change a recovery setting
+      tags:
+      - Reliability
   /api/v1/platform/security/alerts:
     get:
       description: "Open ones first, newest first. Filter by status OPEN, ACKNOWLEDGED\
@@ -24779,6 +26339,154 @@ paths:
       summary: The rate and company discount a customer gets for a medicine
       tags:
       - Distributor pricing
+  /api/v1/print-designs/options:
+    get:
+      description: Needs sales.printdesign.view.
+      operationId: getPrintDesignOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesignOptions"
+          description: OK
+      summary: "Document types, their choosable fields and the limits"
+      tags:
+      - Print designer
+  /api/v1/print-designs/{docType}:
+    delete:
+      description: Needs sales.printdesign.manage. Deletes the saved design.
+      operationId: resetPrintDesign
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: Go back to the standard design
+      tags:
+      - Print designer
+    get:
+      description: Needs sales.printdesign.view. The ETag is the version.
+      operationId: getPrintDesign
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: The design of a document type (the defaults when none is saved)
+      tags:
+      - Print designer
+    put:
+      description: "Needs sales.printdesign.manage. First save: no If-Match. Later\
+        \ saves: If-Match = version (409 when it moved on)."
+      operationId: savePrintDesign
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePrintDesignRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: Save the design of a document type
+      tags:
+      - Print designer
+  /api/v1/print-designs/{docType}/logo:
+    delete:
+      operationId: removePrintLogo
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: Remove the logo
+      tags:
+      - Print designer
+    get:
+      description: Needs sales.printdesign.view or sales.invoice.print.
+      operationId: getPrintLogo
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+          description: The image
+      summary: The logo image
+      tags:
+      - Print designer
+    post:
+      description: "Needs sales.printdesign.manage and a saved design. The kind is\
+        \ found from the bytes, not the name."
+      operationId: uploadPrintLogo
+      parameters:
+      - in: path
+        name: docType
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/LogoForm"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintDesign"
+          description: OK
+      summary: Set the logo (PNG or JPEG)
+      tags:
+      - Print designer
   /api/v1/public/accessibility:
     get:
       description: "Contact, review date and response days are null when they are\
@@ -28134,6 +29842,99 @@ paths:
       summary: Download the group register (CSV)
       tags:
       - Group register
+  /api/v1/reports/manufacturers:
+    get:
+      description: "Needs reporting.manufacturer.view. from / to default to the last\
+        \ 90 days (configuration); q matches the manufacturer's name (2+ letters).\
+        \ Medicines with no manufacturer are one row. Money is a decimal string, before\
+        \ GST."
+      operationId: getManufacturerReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManufacturerReport"
+          description: OK
+      summary: "Sales and returns of a period and today's stock and expiry, per manufacturer"
+      tags:
+      - Manufacturer-wise reports
+  /api/v1/reports/manufacturers/export:
+    get:
+      description: The same filters as the list. Needs reporting.manufacturer.export;
+        audited.
+      operationId: exportManufacturerReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the manufacturer-wise report as a CSV file
+      tags:
+      - Manufacturer-wise reports
   /api/v1/reports/msme-payables:
     get:
       description: Legal due date = bill date + the supplier's agreed days (at most
@@ -29865,6 +31666,258 @@ paths:
       summary: "Monthly sales, money collected and purchases"
       tags:
       - Sales reports
+  /api/v1/reports/salesmen:
+    get:
+      description: "Needs reporting.salesman.view. from / to default to the last 30\
+        \ days. Commission = the salesman's commission percent on net sales, before\
+        \ GST by default (configuration). A salesman is the one on the customer's\
+        \ sales setup. Money is a decimal string."
+      operationId: getSalesmanReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: activeOnly
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesmanReport"
+          description: OK
+      summary: "Each salesman's customers, bills, sales, returns, net sales and commission\
+        \ for a period"
+      tags:
+      - Salesman report
+  /api/v1/reports/salesmen/export:
+    get:
+      description: The same filters as the list. Needs reporting.salesman.export;
+        audited.
+      operationId: exportSalesmanReport
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: activeOnly
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the salesman report as a CSV file
+      tags:
+      - Salesman report
+  /api/v1/reports/staff-performance:
+    get:
+      description: "Needs reporting.staff.view. by = USER, SALESMAN or BRANCH (400\
+        \ REPORTING_STAFF_BY_INVALID); from / to default to the last 30 days. A salesman\
+        \ is the one on the customer's sales setup. Money is a decimal string."
+      operationId: getStaffPerformance
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPerformance"
+          description: OK
+      summary: "Bills, sales, average bill, discounts, returns and cancellations per\
+        \ person, salesman or outlet"
+      tags:
+      - Staff performance
+  /api/v1/reports/staff-performance/counters:
+    get:
+      description: Needs reporting.staff.view.
+      operationId: getStaffCounters
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterShiftPage"
+          description: OK
+      summary: "The counter shifts of the POS register: cashier, bills, sales and\
+        \ average bill"
+      tags:
+      - Staff performance
+  /api/v1/reports/staff-performance/export:
+    get:
+      description: The same filters as the list. Needs reporting.staff.export; audited.
+      operationId: exportStaffPerformance
+      parameters:
+      - in: query
+        name: by
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the staff performance as a CSV file
+      tags:
+      - Staff performance
   /api/v1/return-inspections:
     get:
       description: "Lines of sales returns, newest return first. status: PENDING (default;\
@@ -32390,6 +34443,245 @@ paths:
       summary: Rename a salt or make it active / inactive
       tags:
       - Salts
+  /api/v1/security-centre:
+    get:
+      description: Needs security.centre.view.
+      operationId: getSecurityCentre
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSecurityCentre"
+          description: OK
+      summary: "The score, coverage, administrators, live sessions, devices, latest\
+        \ events and policy"
+      tags:
+      - Security centre
+  /api/v1/security-centre/events:
+    get:
+      description: "Needs security.centre.view. New device, new network, passkey checks,\
+        \ passkeys added or removed, sessions ended."
+      operationId: listSecurityEvents
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSecurityEventPage"
+          description: OK
+      summary: "Risky events, newest first"
+      tags:
+      - Security centre
+  /api/v1/security-centre/policy:
+    get:
+      description: Needs security.centre.view.
+      operationId: getSecurityPolicy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSecurityPolicy"
+          description: OK
+      summary: The security policy (defaults when none is saved)
+      tags:
+      - Security centre
+    put:
+      description: "Needs security.centre.manage. First save: no If-Match; later:\
+        \ If-Match = version. The passkey check needs passkeys set up on the server."
+      operationId: saveSecurityPolicy
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePolicyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSecurityPolicy"
+          description: OK
+      summary: Change the alerts and the passkey check for risky sign-ins
+      tags:
+      - Security centre
+  /api/v1/security-centre/sessions/{id}:
+    delete:
+      description: Needs security.centre.manage. The session id is the one in the
+        centre's list.
+      operationId: endSecuritySession
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Sign one live session out
+      tags:
+      - Security centre
+  /api/v1/security-policy:
+    get:
+      description: Needs security.policy.view.
+      operationId: getTenantSecurityPolicy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityPolicySettings"
+          description: OK
+      summary: The business's security policies (the standard when none is saved)
+      tags:
+      - Security policies
+    put:
+      description: "Needs security.policy.manage. First save: no If-Match; later:\
+        \ If-Match = version. A role can be required to use a passkey only if it can\
+        \ register one and passkeys are set up on the server."
+      operationId: saveTenantSecurityPolicy
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveTenantSecurityPolicyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityPolicySettings"
+          description: OK
+      summary: Change the security policies
+      tags:
+      - Security policies
+  /api/v1/security-policy/data-protection:
+    get:
+      description: Needs security.policy.view.
+      operationId: getDataProtection
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataProtection"
+          description: OK
+      summary: "Which sensitive fields are sealed, under which key, how many rows\
+        \ are behind, and the rotation history"
+      tags:
+      - Security policies
+  /api/v1/security-policy/data-protection/rotate:
+    post:
+      description: Needs security.keys.manage. Re-wraps each row's data key; the data
+        is not re-encrypted.
+      operationId: rotateKeys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyRotationResult"
+          description: OK
+      summary: Move the sealed fields under the active keys (and seal PAN kept as
+        plain text)
+      tags:
+      - Security policies
+  /api/v1/security/passkeys:
+    get:
+      description: Needs security.passkey.manage. configured = false when the server
+        has no site and origins set for passkeys.
+      operationId: listPasskeys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyList"
+          description: OK
+      summary: Your passkeys
+      tags:
+      - Passkeys
+    post:
+      description: Needs security.passkey.manage. A challenge is used once.
+      operationId: registerPasskey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterPasskeyRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyView"
+          description: Created
+      summary: Register the passkey the browser made
+      tags:
+      - Passkeys
+  /api/v1/security/passkeys/options:
+    post:
+      description: Needs security.passkey.manage. Pass the answer to POST /api/v1/security/passkeys
+        within the challenge's few minutes.
+      operationId: startPasskeyRegistration
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyRegistrationOptions"
+          description: OK
+      summary: The browser's options to register a new passkey
+      tags:
+      - Passkeys
+  /api/v1/security/passkeys/{id}:
+    delete:
+      description: Needs security.passkey.manage.
+      operationId: removePasskey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove one of your passkeys
+      tags:
+      - Passkeys
   /api/v1/settings:
     get:
       description: "version covers every setting: send it back in If-Match when saving."
@@ -40413,6 +42705,215 @@ paths:
       summary: Change a warehouse (whole set of values)
       tags:
       - Warehouses
+  /api/v1/whatsapp-usage:
+    get:
+      description: "Needs notification.whatsapp.view. month = YYYY-MM (this month\
+        \ by default, India time). Cost is at the per-message rates the business entered;\
+        \ money is a decimal string."
+      operationId: getWhatsAppUsage
+      parameters:
+      - in: query
+        name: month
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppUsageSummary"
+          description: OK
+      summary: "A month's messages and cost by category, branch and template, with\
+        \ the cap"
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/cap:
+    put:
+      description: "Needs notification.whatsapp.manage. 0 = no cap on that measure.\
+        \ First save: no If-Match; later: If-Match = version."
+      operationId: setWhatsAppCap
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppCapRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppCapState"
+          description: OK
+      summary: Set the monthly cap and the alert percent
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/messages:
+    get:
+      description: "Needs notification.whatsapp.view. Status SENT, FAILED or BLOCKED\
+        \ (cap reached)."
+      operationId: listWhatsAppMessages
+      parameters:
+      - in: query
+        name: month
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppMessagePage"
+          description: OK
+      summary: "The month's messages, newest first (numbers are masked)"
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/rates:
+    get:
+      description: Needs notification.whatsapp.view.
+      operationId: listWhatsAppRates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppRate"
+          description: OK
+      summary: Per-message rates by category and the date they start
+      tags:
+      - WhatsApp usage
+    put:
+      description: Needs notification.whatsapp.manage. A message costs the rate in
+        force on the day it is sent.
+      operationId: setWhatsAppRate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppRateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppRate"
+          description: OK
+      summary: Set a category's per-message rate from a date
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/templates:
+    get:
+      description: Needs notification.whatsapp.view.
+      operationId: listWhatsAppTemplates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppTemplate"
+          description: OK
+      summary: The business's templates and their approval status
+      tags:
+      - WhatsApp usage
+    post:
+      description: Needs notification.whatsapp.manage. The id is made by the client.
+        Repeating it returns the same template.
+      operationId: createWhatsAppTemplate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppTemplateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppTemplate"
+          description: Created
+      summary: Add a template to the list
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/templates/{id}:
+    delete:
+      operationId: deleteWhatsAppTemplate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      summary: Remove a template from the list
+      tags:
+      - WhatsApp usage
+    put:
+      description: Needs notification.whatsapp.manage. If-Match = version.
+      operationId: updateWhatsAppTemplate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppTemplateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppTemplate"
+          description: OK
+      summary: "Change a template's category, status or refusal reason"
+      tags:
+      - WhatsApp usage
   /api/v1/wholesale/invoices/options:
     get:
       operationId: wholesaleInvoiceOptions
@@ -40698,6 +43199,123 @@ components:
       - fullName
       - mobile
       - password
+    AccountantAccess:
+      type: object
+      properties:
+        acceptedAt:
+          type: string
+          format: date-time
+        canExtend:
+          type: boolean
+        canResend:
+          type: boolean
+        canRevoke:
+          type: boolean
+        email:
+          type: string
+        endsAt:
+          type: string
+          format: date-time
+        endsOn:
+          type: string
+          format: date
+        fullName:
+          type: string
+        id:
+          type: string
+        inviteExpiresAt:
+          type: string
+          format: date-time
+        invitedAt:
+          type: string
+          format: date-time
+        lastViewAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+        views:
+          type: integer
+          format: int64
+    AccountantAccessOptions:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        defaultDays:
+          type: integer
+          format: int32
+        emailReady:
+          type: boolean
+        maxDays:
+          type: integer
+          format: int32
+        scope:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountantScope"
+    AccountantAccessPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountantAccess"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    AccountantScope:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+    AccountantView:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        id:
+          type: string
+        method:
+          type: string
+        path:
+          type: string
+    AccountantViewPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountantView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     ActivateLicenseRequest:
       type: object
       properties:
@@ -44031,6 +46649,164 @@ components:
         upcomingCount:
           type: integer
           format: int64
+    CentralControl:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        canOverride:
+          type: boolean
+        entities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralEntity"
+        outlets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralOutlet"
+        policy:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPolicyEntity"
+    CentralEntity:
+      type: object
+      properties:
+        changedSincePush:
+          type: boolean
+        code:
+          type: string
+        description:
+          type: string
+        label:
+          type: string
+        lastPush:
+          $ref: "#/components/schemas/CentralLastPush"
+        records:
+          type: integer
+          format: int64
+    CentralLastPush:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        id:
+          type: string
+        pendingOutlets:
+          type: integer
+          format: int64
+        records:
+          type: integer
+          format: int64
+    CentralOutlet:
+      type: object
+      properties:
+        activeDevices:
+          type: integer
+          format: int64
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+        name:
+          type: string
+        overrides:
+          type: integer
+          format: int64
+    CentralPolicyChange:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        entity:
+          type: string
+        field:
+          type: string
+    CentralPolicyEntity:
+      type: object
+      properties:
+        entity:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPolicyField"
+        label:
+          type: string
+    CentralPolicyField:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        field:
+          type: string
+        label:
+          type: string
+    CentralPush:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        entity:
+          type: string
+        entityLabel:
+          type: string
+        id:
+          type: string
+        note:
+          type: string
+        outlets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPushOutlet"
+        records:
+          type: integer
+          format: int64
+    CentralPushOutlet:
+      type: object
+      properties:
+        branchId:
+          type: string
+        branchName:
+          type: string
+        deliveredAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+    CentralPushPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPush"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CentralRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
     CertificationList:
       type: object
       properties:
@@ -44152,6 +46928,34 @@ components:
           format: int32
         qty:
           type: string
+    ChangeJson:
+      type: object
+      properties:
+        active:
+          type: boolean
+        label:
+          type: string
+          maxLength: 60
+          minLength: 0
+        options:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+            minLength: 0
+          maxItems: 50
+          minItems: 0
+        printable:
+          type: boolean
+        required:
+          type: boolean
+        searchable:
+          type: boolean
+        sortOrder:
+          type: integer
+          format: int32
+      required:
+      - label
     ChangeList:
       type: object
       properties:
@@ -44552,6 +47356,146 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    CloneBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        company:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+        name:
+          type: string
+    CloneHistory:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CloneRun"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CloneJson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kinds:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+            minLength: 0
+          maxItems: 20
+          minItems: 0
+        sourceBranchId:
+          type: string
+          format: uuid
+        targetBranchId:
+          type: string
+          format: uuid
+    CloneKind:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        label:
+          type: string
+    CloneKindResult:
+      type: object
+      properties:
+        code:
+          type: string
+        copied:
+          type: integer
+          format: int64
+        label:
+          type: string
+        note:
+          type: string
+        skipped:
+          type: integer
+          format: int64
+    CloneOptions:
+      type: object
+      properties:
+        alreadyShared:
+          type: array
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CloneBranch"
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/CloneKind"
+    ClonePreview:
+      type: object
+      properties:
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClonePreviewKind"
+    ClonePreviewKind:
+      type: object
+      properties:
+        action:
+          type: string
+        code:
+          type: string
+        inSource:
+          type: integer
+          format: int64
+        inTarget:
+          type: integer
+          format: int64
+        label:
+          type: string
+        reason:
+          type: string
+    CloneRun:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        copied:
+          type: integer
+          format: int64
+        id:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CloneKindResult"
+        sourceId:
+          type: string
+        sourceName:
+          type: string
+        targetId:
+          type: string
+        targetName:
           type: string
     ColdChainItem:
       type: object
@@ -45592,6 +48536,35 @@ components:
           format: uuid
         name:
           type: string
+    CopyJson:
+      type: object
+      properties:
+        backupRunId:
+          type: string
+          format: uuid
+        deletionProtected:
+          type: boolean
+        encrypted:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        immutableUntil:
+          type: string
+          format: date-time
+        keyRef:
+          type: string
+          maxLength: 80
+          minLength: 0
+        region:
+          type: string
+          maxLength: 40
+          minLength: 0
+        separateCredentials:
+          type: boolean
+        verifiedAt:
+          type: string
+          format: date-time
     CounterPage:
       type: object
       properties:
@@ -45645,6 +48618,54 @@ components:
       - branchId
       - hasCashDrawer
       - name
+    CounterShiftPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CounterShiftRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CounterShiftRow:
+      type: object
+      properties:
+        averageBill:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        branchName:
+          type: string
+        cashierName:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        openedAt:
+          type: string
+          format: date-time
+        sales:
+          type: string
+        shiftId:
+          type: string
+          format: uuid
     CounterUpdateRequest:
       type: object
       properties:
@@ -45718,6 +48739,20 @@ components:
             - DISCOUNT
             - TAXABLE
             - GST
+    CreateExportRequest:
+      type: object
+      properties:
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        format:
+          type: string
+        id:
+          type: string
+          format: uuid
+        sourceCode:
+          type: string
     CreateFlagRequest:
       type: object
       properties:
@@ -45802,6 +48837,47 @@ components:
       - pharmacistId
       - printTemplate
       - saleType
+    CreateJson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+          maxLength: 30
+          minLength: 0
+        label:
+          type: string
+          maxLength: 60
+          minLength: 0
+        options:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+            minLength: 0
+          maxItems: 50
+          minItems: 0
+        printable:
+          type: boolean
+        required:
+          type: boolean
+        searchable:
+          type: boolean
+        target:
+          type: string
+          maxLength: 30
+          minLength: 0
+        type:
+          type: string
+          maxLength: 8
+          minLength: 0
+      required:
+      - key
+      - label
+      - target
+      - type
     CreateLineRequest:
       type: object
       properties:
@@ -46257,6 +49333,104 @@ components:
           minLength: 3
       required:
       - reason
+    CustomFieldDef:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        printable:
+          type: boolean
+        required:
+          type: boolean
+        searchable:
+          type: boolean
+        sortOrder:
+          type: integer
+          format: int32
+        target:
+          type: string
+        targetLabel:
+          type: string
+        type:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CustomFieldHit:
+      type: object
+      properties:
+        recordId:
+          type: string
+        value:
+          type: string
+    CustomFieldOptions:
+      type: object
+      properties:
+        maxChoices:
+          type: integer
+          format: int32
+        maxTextLength:
+          type: integer
+          format: int32
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomFieldTarget"
+        types:
+          type: array
+          items:
+            type: string
+    CustomFieldTarget:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    CustomFieldValue:
+      type: object
+      properties:
+        fieldId:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        printable:
+          type: boolean
+        required:
+          type: boolean
+        type:
+          type: string
+        value:
+          type: string
+    CustomFieldValues:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomFieldValue"
+        locked:
+          type: boolean
+        recordId:
+          type: string
+        target:
+          type: string
     CustomerBounces:
       type: object
       properties:
@@ -47836,6 +51010,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DataHealthCheckResult"
+    DataLocation:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        region:
+          type: string
+        verdict:
+          type: string
     DataPathRequest:
       type: object
       properties:
@@ -47845,6 +51030,65 @@ components:
           minLength: 0
       required:
       - path
+    DataProtection:
+      type: object
+      properties:
+        canRotate:
+          type: boolean
+        canUnmask:
+          type: boolean
+        due:
+          type: boolean
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyRotationRun"
+        intervalDays:
+          type: integer
+          format: int32
+        lastRotation:
+          type: string
+          format: date-time
+        vaults:
+          type: array
+          items:
+            $ref: "#/components/schemas/VaultStatus"
+    DataResidency:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        confirmPhrase:
+          type: string
+        coolingOffDays:
+          type: integer
+          format: int32
+        erases:
+          type: array
+          items:
+            type: string
+        exit:
+          $ref: "#/components/schemas/ExitRequest"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitRequest"
+        indianRegions:
+          type: array
+          items:
+            type: string
+        locations:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataLocation"
+        provider:
+          type: string
+        residencyOk:
+          type: boolean
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetentionRule"
     DayBookPage:
       type: object
       properties:
@@ -49425,6 +52669,27 @@ components:
           type: string
         ledgerQty:
           type: string
+    DrillJson:
+      type: object
+      properties:
+        backupRunId:
+          type: string
+          format: uuid
+        finishedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 300
+          minLength: 0
+        passed:
+          type: boolean
+        startedAt:
+          type: string
+          format: date-time
     DrugSchedule:
       type: object
       properties:
@@ -50074,6 +53339,126 @@ components:
           - NO_STOCK
         userName:
           type: string
+    ExitCertificate:
+      type: object
+      properties:
+        businessName:
+          type: string
+        erased:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitErasure"
+        exportedAt:
+          type: string
+          format: date-time
+        issuedAt:
+          type: string
+          format: date-time
+        kept:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitKept"
+        number:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        statement:
+          type: string
+        usersClosed:
+          type: integer
+          format: int32
+    ExitCompleteJson:
+      type: object
+      properties:
+        confirm:
+          type: string
+          maxLength: 200
+          minLength: 0
+    ExitErasure:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        records:
+          type: integer
+          format: int64
+    ExitKept:
+      type: object
+      properties:
+        keepUntil:
+          type: string
+          format: date
+        label:
+          type: string
+        legalBasis:
+          type: string
+        newest:
+          type: string
+          format: date
+        records:
+          type: integer
+          format: int64
+        ruleCode:
+          type: string
+        ruleLabel:
+          type: string
+        years:
+          type: integer
+          format: int32
+    ExitRequest:
+      type: object
+      properties:
+        cancelledAt:
+          type: string
+          format: date-time
+        certificateNo:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+        coolingOff:
+          type: boolean
+        eraseAfter:
+          type: string
+          format: date
+        exportFiles:
+          type: integer
+          format: int32
+        exportName:
+          type: string
+        exportRows:
+          type: integer
+          format: int64
+        exportSize:
+          type: integer
+          format: int64
+        exportedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        reason:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        requestedBy:
+          type: string
+        status:
+          type: string
+    ExitRequestJson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
     ExpiryAction:
       type: object
       properties:
@@ -50205,6 +53590,252 @@ components:
           items:
             type: integer
             format: int32
+    ExportDataClass:
+      type: object
+      properties:
+        approvalRequired:
+          type: boolean
+        code:
+          type: string
+        label:
+          type: string
+    ExportFieldClass:
+      type: object
+      properties:
+        column:
+          type: string
+        dataClass:
+          type: string
+        dataClassLabel:
+          type: string
+        sourceCode:
+          type: string
+        sourceLabel:
+          type: string
+    ExportJob:
+      type: object
+      properties:
+        approvalId:
+          type: string
+        bulk:
+          type: boolean
+        canCancel:
+          type: boolean
+        canDownload:
+          type: boolean
+        canRun:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        dataClass:
+          type: string
+        dataClassLabel:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        fileName:
+          type: string
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        format:
+          type: string
+        id:
+          type: string
+        kind:
+          type: string
+        message:
+          type: string
+        mine:
+          type: boolean
+        rowCount:
+          type: integer
+          format: int64
+        scheduleId:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        sourceCode:
+          type: string
+        sourceLabel:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ExportJobPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportJob"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ExportOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    ExportOptions:
+      type: object
+      properties:
+        canFull:
+          type: boolean
+        canManage:
+          type: boolean
+        canSchedule:
+          type: boolean
+        classes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportDataClass"
+        emailReady:
+          type: boolean
+        formats:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportOption"
+        frequencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportOption"
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportOption"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportSourceView"
+    ExportSchedule:
+      type: object
+      properties:
+        active:
+          type: boolean
+        createdBy:
+          type: string
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        format:
+          type: string
+        frequency:
+          type: string
+        id:
+          type: string
+        lastMessage:
+          type: string
+        lastRunAt:
+          type: string
+          format: date-time
+        lastStatus:
+          type: string
+        mine:
+          type: boolean
+        name:
+          type: string
+        nextRunAt:
+          type: string
+          format: date-time
+        period:
+          type: string
+        recipients:
+          type: array
+          items:
+            type: string
+        runDay:
+          type: integer
+          format: int32
+        runHour:
+          type: integer
+          format: int32
+        sourceCode:
+          type: string
+        sourceLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ExportScheduleRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        format:
+          type: string
+        frequency:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        period:
+          type: string
+        recipients:
+          type: array
+          items:
+            type: string
+        runDay:
+          type: integer
+          format: int32
+        runHour:
+          type: integer
+          format: int32
+        sourceCode:
+          type: string
+    ExportSourceView:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        approvalNeeded:
+          type: boolean
+        code:
+          type: string
+        dataClass:
+          type: string
+        group:
+          type: string
+        label:
+          type: string
+        master:
+          type: boolean
+        params:
+          type: array
+          items:
+            type: string
+    ExtendAccountantRequest:
+      type: object
+      properties:
+        endsOn:
+          type: string
+          format: date
     FastMovingClassTotal:
       type: object
       properties:
@@ -50784,6 +54415,170 @@ components:
           minLength: 0
       required:
       - email
+    FraudAlert:
+      type: object
+      properties:
+        canWork:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        day:
+          type: string
+          format: date
+        decidedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+        detail:
+          type: string
+        id:
+          type: string
+        notes:
+          type: integer
+          format: int64
+        rule:
+          type: string
+        ruleLabel:
+          type: string
+        status:
+          type: string
+        threshold:
+          type: string
+        unit:
+          type: string
+        userName:
+          type: string
+        value:
+          type: string
+        version:
+          type: integer
+          format: int64
+        windowDays:
+          type: integer
+          format: int32
+    FraudAlertDetail:
+      type: object
+      properties:
+        alert:
+          $ref: "#/components/schemas/FraudAlert"
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FraudCaseNote"
+    FraudAlertPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FraudAlert"
+        openCount:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    FraudCaseNote:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        id:
+          type: string
+        kind:
+          type: string
+        note:
+          type: string
+    FraudNoteRequest:
+      type: object
+      properties:
+        note:
+          type: string
+    FraudRule:
+      type: object
+      properties:
+        closeHour:
+          type: integer
+          format: int32
+        code:
+          type: string
+        defaultThreshold:
+          type: string
+        defaultWindowDays:
+          type: integer
+          format: int32
+        description:
+          type: string
+        enabled:
+          type: boolean
+        label:
+          type: string
+        openHour:
+          type: integer
+          format: int32
+        saved:
+          type: boolean
+        threshold:
+          type: string
+        unit:
+          type: string
+        usesHours:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        windowDays:
+          type: integer
+          format: int32
+    FraudRuleRequest:
+      type: object
+      properties:
+        closeHour:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
+        openHour:
+          type: integer
+          format: int32
+        threshold:
+          type: string
+        windowDays:
+          type: integer
+          format: int32
+    FraudRunResult:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        raised:
+          type: integer
+          format: int32
+        rulesChecked:
+          type: integer
+          format: int32
+    FraudStatusRequest:
+      type: object
+      properties:
+        note:
+          type: string
+        status:
+          type: string
     FreeQtyScheme:
       type: object
       properties:
@@ -53519,6 +57314,21 @@ components:
       - invitedByName
       - minPasswordLength
       - roleName
+    InviteAccountantRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        endsOn:
+          type: string
+          format: date
+        fullName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
     InvoiceChargeRequest:
       type: object
       properties:
@@ -54493,6 +58303,40 @@ components:
           type: string
         text:
           type: string
+    KeyRotationResult:
+      type: object
+      properties:
+        failed:
+          type: integer
+          format: int32
+        rowsMoved:
+          type: integer
+          format: int32
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyRotationRun"
+    KeyRotationRun:
+      type: object
+      properties:
+        activeKeyId:
+          type: string
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        id:
+          type: string
+        message:
+          type: string
+        rowsMoved:
+          type: integer
+          format: int32
+        status:
+          type: string
+        vault:
+          type: string
     KindOption:
       type: object
       properties:
@@ -55151,6 +58995,15 @@ components:
       required:
       - identifier
       - password
+    LogoForm:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: PNG or JPEG image
+      required:
+      - file
     LookupEntry:
       type: object
       properties:
@@ -55300,6 +59153,87 @@ components:
         totalPages:
           type: integer
           format: int32
+    ManufacturerReport:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManufacturerReportRow"
+        nearExpiryDays:
+          type: integer
+          format: int32
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        stockOn:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/ManufacturerReportTotals"
+    ManufacturerReportRow:
+      type: object
+      properties:
+        batches:
+          type: integer
+          format: int64
+        bills:
+          type: integer
+          format: int64
+        expiredValue:
+          type: string
+        manufacturerId:
+          type: string
+        name:
+          type: string
+        nearExpiryValue:
+          type: string
+        netAmount:
+          type: string
+        returnRatePct:
+          type: string
+        returnedAmount:
+          type: string
+        returnedQty:
+          type: string
+        soldAmount:
+          type: string
+        soldQty:
+          type: string
+        stockQty:
+          type: string
+        stockValue:
+          type: string
+    ManufacturerReportTotals:
+      type: object
+      properties:
+        expiredValue:
+          type: string
+        nearExpiryValue:
+          type: string
+        netAmount:
+          type: string
+        returnedAmount:
+          type: string
+        soldAmount:
+          type: string
+        stockValue:
+          type: string
     ManufacturerRequest:
       type: object
       properties:
@@ -55398,6 +59332,39 @@ components:
         userId:
           type: string
           format: uuid
+    MeasurementJson:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 30
+          minLength: 0
+        id:
+          type: string
+          format: uuid
+        measuredAt:
+          type: string
+          format: date-time
+        valueMs:
+          type: number
+          format: double
+    MeasurementsJson:
+      type: object
+      properties:
+        buildRef:
+          type: string
+          maxLength: 60
+          minLength: 0
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasurementJson"
+          maxItems: 20
+          minItems: 0
+        source:
+          type: string
+          maxLength: 10
+          minLength: 0
     MergeResult:
       type: object
       properties:
@@ -56689,6 +60656,32 @@ components:
           format: uuid
         name:
           type: string
+    OutletOverride:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        branchId:
+          type: string
+        branchName:
+          type: string
+        by:
+          type: string
+        entity:
+          type: string
+        entityId:
+          type: string
+        entityLabel:
+          type: string
+        field:
+          type: string
+        fieldLabel:
+          type: string
+        id:
+          type: string
+        value:
+          type: string
     OutstandingGroupRow:
       type: object
       properties:
@@ -56725,6 +60718,31 @@ components:
           type: string
         total:
           type: string
+    OverrideJson:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        entity:
+          type: string
+          maxLength: 20
+          minLength: 0
+        entityId:
+          type: string
+          maxLength: 100
+          minLength: 0
+        field:
+          type: string
+          maxLength: 40
+          minLength: 0
+        id:
+          type: string
+          format: uuid
+        value:
+          type: string
+          maxLength: 200
+          minLength: 0
     OverrideList:
       type: object
       properties:
@@ -56785,6 +60803,159 @@ components:
         validTo:
           type: string
           format: date
+    OwnerDigestLine:
+      type: object
+      properties:
+        available:
+          type: boolean
+        code:
+          type: string
+        label:
+          type: string
+        note:
+          type: string
+        value:
+          type: string
+    OwnerDigestPreview:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDigestLine"
+        subject:
+          type: string
+        text:
+          type: string
+    OwnerDigestRequest:
+      type: object
+      properties:
+        emailTo:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+        sections:
+          type: array
+          items:
+            type: string
+        sendHour:
+          type: integer
+          format: int32
+        viaEmail:
+          type: boolean
+        viaWhatsapp:
+          type: boolean
+        whatsappTo:
+          type: array
+          items:
+            type: string
+    OwnerDigestRun:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        channel:
+          type: string
+        day:
+          type: string
+          format: date
+        id:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+        to:
+          type: string
+        trigger:
+          type: string
+    OwnerDigestRunPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDigestRun"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    OwnerDigestSection:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    OwnerDigestSendResult:
+      type: object
+      properties:
+        failed:
+          type: integer
+          format: int32
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDigestRun"
+        sent:
+          type: integer
+          format: int32
+    OwnerDigestSettings:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        emailReady:
+          type: boolean
+        emailTo:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+        lastSentFor:
+          type: string
+          format: date
+        saved:
+          type: boolean
+        sectionOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDigestSection"
+        sections:
+          type: array
+          items:
+            type: string
+        sendHour:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+        viaEmail:
+          type: boolean
+        viaWhatsapp:
+          type: boolean
+        whatsappReady:
+          type: boolean
+        whatsappTo:
+          type: array
+          items:
+            type: string
     PaperSizeOption:
       type: object
       properties:
@@ -57982,6 +62153,39 @@ components:
           maxLength: 50
           minLength: 0
           pattern: "[A-Z0-9_]*"
+    PasskeyList:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PasskeyView"
+        max:
+          type: integer
+          format: int32
+    PasskeyRegistrationOptions:
+      type: object
+      properties:
+        challengeId:
+          type: string
+        publicKey:
+          type: object
+          additionalProperties: {}
+    PasskeyView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        label:
+          type: string
+        lastUsedAt:
+          type: string
+          format: date-time
     PatientHistory:
       type: object
       properties:
@@ -58667,6 +62871,15 @@ components:
           type: string
         stateCode:
           type: string
+    PitrJson:
+      type: object
+      properties:
+        archiveLagMinutes:
+          type: integer
+          format: int32
+        earliestRestorePoint:
+          type: string
+          format: date-time
     Plan:
       type: object
       properties:
@@ -59310,6 +63523,15 @@ components:
           format: int32
         expiryEnabled:
           type: boolean
+    PolicyJson:
+      type: object
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CentralPolicyChange"
+          maxItems: 100
+          minItems: 0
     PosBatch:
       type: object
       properties:
@@ -60133,6 +64355,75 @@ components:
           format: uuid
         name:
           type: string
+    PrintDesign:
+      type: object
+      properties:
+        copies:
+          type: integer
+          format: int32
+        copyLabels:
+          type: array
+          items:
+            type: string
+        docType:
+          type: string
+        fields:
+          type: array
+          items:
+            type: string
+        hasLogo:
+          type: boolean
+        saved:
+          type: boolean
+        terms:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    PrintDesignDocType:
+      type: object
+      properties:
+        code:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintDesignField"
+        label:
+          type: string
+    PrintDesignField:
+      type: object
+      properties:
+        code:
+          type: string
+        defaultOn:
+          type: boolean
+        label:
+          type: string
+    PrintDesignOptions:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        docTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintDesignDocType"
+        maxCopies:
+          type: integer
+          format: int32
+        maxLabel:
+          type: integer
+          format: int32
+        maxLogoBytes:
+          type: integer
+          format: int64
+        maxTerms:
+          type: integer
+          format: int32
     PrintRequest:
       type: object
       properties:
@@ -61352,6 +65643,27 @@ components:
           type: string
         value:
           type: string
+    PushJson:
+      type: object
+      properties:
+        branchIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 0
+        entity:
+          type: string
+          maxLength: 20
+          minLength: 0
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
     QuotationBranch:
       type: object
       properties:
@@ -62773,6 +67085,17 @@ components:
         totalPages:
           type: integer
           format: int32
+    RegisterPasskeyRequest:
+      type: object
+      properties:
+        attestationObject:
+          type: string
+        challengeId:
+          type: string
+        clientDataJSON:
+          type: string
+        label:
+          type: string
     RegisterSummary:
       type: object
       properties:
@@ -62831,6 +67154,205 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DesktopRelease"
+    Reliability:
+      type: object
+      properties:
+        backups:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityBackup"
+        budgets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityBudget"
+        canManage:
+          type: boolean
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityCheck"
+        drills:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityDrill"
+        pitr:
+          $ref: "#/components/schemas/ReliabilityPitr"
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilitySetting"
+        tier:
+          $ref: "#/components/schemas/ReliabilityTier"
+        tiers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityTier"
+    ReliabilityBackup:
+      type: object
+      properties:
+        copies:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityCopy"
+        finishedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        status:
+          type: string
+        uploaded:
+          type: boolean
+    ReliabilityBudget:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        latest:
+          $ref: "#/components/schemas/ReliabilityMeasurement"
+        measuredOn:
+          type: string
+        passed:
+          type: boolean
+        percentile:
+          type: integer
+          format: int32
+        stale:
+          type: boolean
+        thresholdMs:
+          type: integer
+          format: int32
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReliabilityMeasurement"
+    ReliabilityCheck:
+      type: object
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+    ReliabilityCopy:
+      type: object
+      properties:
+        deletionProtected:
+          type: boolean
+        encrypted:
+          type: boolean
+        id:
+          type: string
+        immutableUntil:
+          type: string
+          format: date-time
+        keyRef:
+          type: string
+        region:
+          type: string
+        separateCredentials:
+          type: boolean
+        verifiedAt:
+          type: string
+          format: date-time
+    ReliabilityDrill:
+      type: object
+      properties:
+        by:
+          type: string
+        durationSeconds:
+          type: integer
+          format: int32
+        finishedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        note:
+          type: string
+        passed:
+          type: boolean
+        rtoTargetMinutes:
+          type: integer
+          format: int32
+        startedAt:
+          type: string
+          format: date-time
+        withinRto:
+          type: boolean
+    ReliabilityMeasurement:
+      type: object
+      properties:
+        buildRef:
+          type: string
+        measuredAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+        valueMs:
+          type: number
+          format: double
+    ReliabilityPitr:
+      type: object
+      properties:
+        archiveLagMinutes:
+          type: integer
+          format: int32
+        earliestRestorePoint:
+          type: string
+          format: date-time
+        enabled:
+          type: boolean
+        reportedAt:
+          type: string
+          format: date-time
+        retentionDays:
+          type: integer
+          format: int32
+    ReliabilitySetting:
+      type: object
+      properties:
+        code:
+          type: string
+        intValue:
+          type: integer
+          format: int32
+        label:
+          type: string
+        textValue:
+          type: string
+        unit:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ReliabilityTier:
+      type: object
+      properties:
+        active:
+          type: boolean
+        availabilityPct:
+          type: number
+          format: double
+        code:
+          type: string
+        label:
+          type: string
+        rpoMinutes:
+          type: integer
+          format: int32
+        rtoMinutes:
+          type: integer
+          format: int32
     RenameRequest:
       type: object
       properties:
@@ -63600,6 +68122,22 @@ components:
           type: string
         value:
           type: string
+    RetentionRule:
+      type: object
+      properties:
+        code:
+          type: string
+        confidence:
+          type: string
+        label:
+          type: string
+        legalBasis:
+          type: string
+        sourceUrl:
+          type: string
+        years:
+          type: integer
+          format: int32
     ReturnBranch:
       type: object
       properties:
@@ -65093,6 +69631,8 @@ components:
     SalesPrintView:
       type: object
       properties:
+        design:
+          $ref: "#/components/schemas/PrintDesign"
         einvoice:
           $ref: "#/components/schemas/SalesPrintEInvoice"
         history:
@@ -65683,6 +70223,76 @@ components:
           type: string
         sales:
           type: string
+    SalesmanReport:
+      type: object
+      properties:
+        commissionOn:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesmanReportRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/SalesmanReportTotals"
+    SalesmanReportRow:
+      type: object
+      properties:
+        active:
+          type: boolean
+        bills:
+          type: integer
+          format: int64
+        code:
+          type: string
+        commission:
+          type: string
+        commissionPercent:
+          type: string
+        customers:
+          type: integer
+          format: int64
+        name:
+          type: string
+        netSales:
+          type: string
+        returned:
+          type: string
+        sales:
+          type: string
+        salesmanId:
+          type: string
+    SalesmanReportTotals:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        commission:
+          type: string
+        netSales:
+          type: string
+        returned:
+          type: string
+        sales:
+          type: string
     Salt:
       type: object
       properties:
@@ -65752,6 +70362,31 @@ components:
           type: string
         status:
           type: string
+    SavePolicyRequest:
+      type: object
+      properties:
+        alertNewDevice:
+          type: boolean
+        alertNewNetwork:
+          type: boolean
+        stepUpRisky:
+          type: boolean
+    SavePrintDesignRequest:
+      type: object
+      properties:
+        copies:
+          type: integer
+          format: int32
+        copyLabels:
+          type: array
+          items:
+            type: string
+        fields:
+          type: array
+          items:
+            type: string
+        terms:
+          type: string
     SaveSettingsRequest:
       type: object
       properties:
@@ -65761,6 +70396,41 @@ components:
             type: string
       required:
       - values
+    SaveTenantSecurityPolicyRequest:
+      type: object
+      properties:
+        bindCounterDevices:
+          type: boolean
+        idleMinutes:
+          type: integer
+          format: int32
+        mfaGraceDays:
+          type: integer
+          format: int32
+        mfaRoles:
+          type: array
+          items:
+            type: string
+        minPasswordLength:
+          type: integer
+          format: int32
+        requireDigit:
+          type: boolean
+        requireLower:
+          type: boolean
+        requireSymbol:
+          type: boolean
+        requireUpper:
+          type: boolean
+        sessionMaxHours:
+          type: integer
+          format: int32
+    Saved:
+      type: object
+      properties:
+        saved:
+          type: integer
+          format: int32
     SavedFilterRequest:
       type: object
       properties:
@@ -66161,6 +70831,58 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SecuritySetting"
+    SecurityPolicyRole:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SecurityPolicySettings:
+      type: object
+      properties:
+        bindCounterDevices:
+          type: boolean
+        canManage:
+          type: boolean
+        idleMinutes:
+          type: integer
+          format: int32
+        mfaGraceDays:
+          type: integer
+          format: int32
+        mfaRoles:
+          type: array
+          items:
+            type: string
+        minPasswordLength:
+          type: integer
+          format: int32
+        passkeysConfigured:
+          type: boolean
+        requireDigit:
+          type: boolean
+        requireLower:
+          type: boolean
+        requireSymbol:
+          type: boolean
+        requireUpper:
+          type: boolean
+        roleOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityPolicyRole"
+        saved:
+          type: boolean
+        sessionMaxHours:
+          type: integer
+          format: int32
+        standardMinLength:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
     SecurityRetention:
       type: object
       properties:
@@ -66371,6 +71093,16 @@ components:
           type: string
         value:
           type: string
+    SettingJson:
+      type: object
+      properties:
+        intValue:
+          type: integer
+          format: int32
+        textValue:
+          type: string
+          maxLength: 60
+          minLength: 0
     SettingList:
       type: object
       properties:
@@ -66871,6 +71603,79 @@ components:
         totalPages:
           type: integer
           format: int32
+    StaffPerformance:
+      type: object
+      properties:
+        by:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StaffPerformanceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/StaffPerformanceTotals"
+    StaffPerformanceRow:
+      type: object
+      properties:
+        averageBill:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        cancelled:
+          type: integer
+          format: int64
+        cancelledValue:
+          type: string
+        discount:
+          type: string
+        discountPct:
+          type: string
+        key:
+          type: string
+        name:
+          type: string
+        returned:
+          type: string
+        returns:
+          type: integer
+          format: int64
+        sales:
+          type: string
+    StaffPerformanceTotals:
+      type: object
+      properties:
+        averageBill:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        cancelledValue:
+          type: string
+        discount:
+          type: string
+        returned:
+          type: string
+        sales:
+          type: string
     StaffUser:
       type: object
       properties:
@@ -67221,6 +72026,34 @@ components:
           type: string
         status:
           type: string
+    StepUpRequest:
+      type: object
+      properties:
+        authenticatorData:
+          type: string
+          maxLength: 8192
+          minLength: 0
+        challengeId:
+          type: string
+          format: uuid
+        clientDataJSON:
+          type: string
+          maxLength: 8192
+          minLength: 0
+        credentialId:
+          type: string
+          maxLength: 2048
+          minLength: 0
+        signature:
+          type: string
+          maxLength: 2048
+          minLength: 0
+      required:
+      - authenticatorData
+      - challengeId
+      - clientDataJSON
+      - credentialId
+      - signature
     StockAdjustmentApproval:
       type: object
       properties:
@@ -70110,6 +74943,183 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlatformTenant"
+    TenantSecurityAdmin:
+      type: object
+      properties:
+        email:
+          type: string
+        id:
+          type: string
+        lastLoginAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        passkeys:
+          type: integer
+          format: int32
+    TenantSecurityCentre:
+      type: object
+      properties:
+        admins:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityAdmin"
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityCheck"
+        coverage:
+          $ref: "#/components/schemas/TenantSecurityCoverage"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityDevice"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityEvent"
+        level:
+          type: string
+        policy:
+          $ref: "#/components/schemas/TenantSecurityPolicy"
+        recommendations:
+          type: array
+          items:
+            type: string
+        score:
+          type: integer
+          format: int32
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecuritySession"
+    TenantSecurityCheck:
+      type: object
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        label:
+          type: string
+        passed:
+          type: boolean
+        recommendation:
+          type: string
+        weight:
+          type: integer
+          format: int32
+    TenantSecurityCoverage:
+      type: object
+      properties:
+        adminPercent:
+          type: integer
+          format: int32
+        admins:
+          type: integer
+          format: int64
+        adminsWithPasskey:
+          type: integer
+          format: int64
+        userPercent:
+          type: integer
+          format: int32
+        users:
+          type: integer
+          format: int64
+        usersWithPasskey:
+          type: integer
+          format: int64
+    TenantSecurityDevice:
+      type: object
+      properties:
+        device:
+          type: string
+        firstSeen:
+          type: string
+          format: date-time
+        lastSeen:
+          type: string
+          format: date-time
+        userName:
+          type: string
+    TenantSecurityEvent:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        detail:
+          type: string
+        device:
+          type: string
+        id:
+          type: string
+        kind:
+          type: string
+        network:
+          type: string
+        userName:
+          type: string
+    TenantSecurityEventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSecurityEvent"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    TenantSecurityPolicy:
+      type: object
+      properties:
+        alertNewDevice:
+          type: boolean
+        alertNewNetwork:
+          type: boolean
+        canManage:
+          type: boolean
+        passkeysAvailable:
+          type: boolean
+        saved:
+          type: boolean
+        stepUpRisky:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    TenantSecuritySession:
+      type: object
+      properties:
+        canEnd:
+          type: boolean
+        device:
+          type: string
+        id:
+          type: string
+        ip:
+          type: string
+        lastUsedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        userId:
+          type: string
+        userName:
+          type: string
     TokenResponse:
       type: object
       properties:
@@ -70653,11 +75663,41 @@ components:
           type: string
         value:
           type: string
+    ValuesJson:
+      type: object
+      properties:
+        recordId:
+          type: string
+          format: uuid
+        target:
+          type: string
+          maxLength: 30
+          minLength: 0
+        values:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - target
     VaultPolicy:
       type: object
       properties:
         legalHold:
           type: boolean
+    VaultStatus:
+      type: object
+      properties:
+        activeKeyId:
+          type: string
+        behind:
+          type: integer
+          format: int64
+        label:
+          type: string
+        ready:
+          type: boolean
+        vault:
+          type: string
     VerifyMobileRequest:
       type: object
       properties:
@@ -70777,6 +75817,213 @@ components:
         defaultOutWarehouseId:
           type: string
           format: uuid
+    WhatsAppCap:
+      type: object
+      properties:
+        alertPercent:
+          type: integer
+          format: int32
+        monthlyCost:
+          type: string
+        monthlyMessages:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    WhatsAppCapRequest:
+      type: object
+      properties:
+        alertPercent:
+          type: integer
+          format: int32
+        monthlyCost:
+          type: string
+        monthlyMessages:
+          type: integer
+          format: int32
+    WhatsAppCapState:
+      type: object
+      properties:
+        cap:
+          $ref: "#/components/schemas/WhatsAppCap"
+        percentUsed:
+          type: integer
+          format: int32
+        state:
+          type: string
+        usedCost:
+          type: string
+        usedMessages:
+          type: integer
+          format: int64
+    WhatsAppMessage:
+      type: object
+      properties:
+        branch:
+          type: string
+        category:
+          type: string
+        cost:
+          type: string
+        id:
+          type: string
+        reason:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        template:
+          type: string
+        to:
+          type: string
+    WhatsAppMessagePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppMessage"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    WhatsAppOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    WhatsAppRate:
+      type: object
+      properties:
+        category:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        rate:
+          type: string
+    WhatsAppRateRequest:
+      type: object
+      properties:
+        category:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        rate:
+          type: string
+    WhatsAppTemplate:
+      type: object
+      properties:
+        category:
+          type: string
+        id:
+          type: string
+        language:
+          type: string
+        name:
+          type: string
+        rejectionReason:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    WhatsAppTemplateRequest:
+      type: object
+      properties:
+        category:
+          type: string
+        id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        name:
+          type: string
+        rejectionReason:
+          type: string
+        status:
+          type: string
+    WhatsAppUsageSummary:
+      type: object
+      properties:
+        blocked:
+          type: integer
+          format: int64
+        byBranch:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppUsageTotal"
+        byCategory:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppUsageTotal"
+        byTemplate:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppUsageTotal"
+        canManage:
+          type: boolean
+        cap:
+          $ref: "#/components/schemas/WhatsAppCapState"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppOption"
+        cost:
+          type: string
+        failed:
+          type: integer
+          format: int64
+        messages:
+          type: integer
+          format: int64
+        month:
+          type: string
+        providerOn:
+          type: boolean
+        ratesMissing:
+          type: boolean
+        sent:
+          type: integer
+          format: int64
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhatsAppOption"
+    WhatsAppUsageTotal:
+      type: object
+      properties:
+        cost:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        messages:
+          type: integer
+          format: int64
+        sent:
+          type: integer
+          format: int64
     WholesaleAgeingBucket:
       type: object
       properties:

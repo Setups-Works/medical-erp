@@ -35,6 +35,7 @@ import {
 } from "./seed";
 import { platformHandlers } from "./platform";
 import { platformPrivilegedHandlers } from "./platformPrivileged";
+import { platformReliabilityHandlers } from "./platformReliability";
 import { platformCustomerHandlers } from "./platformCustomers";
 import { platformPlanHandlers } from "./platformPlans";
 import { platformLicenseHandlers } from "./platformLicenses";
@@ -5989,6 +5990,558 @@ const customerSalesHandlers = [
   })),
 ];
 
+// ---- manufacturer-wise reports (RPT-20): fixed rows; search is the API's.
+const MANUFACTURER_ROWS = [
+  { manufacturerId: "m1", name: "Acme Pharma", bills: 1, soldQty: "7.00", soldAmount: "20.00", returnedQty: "1.00", returnedAmount: "10.00", returnRatePct: "50.00", netAmount: "10.00", stockQty: "13.00", stockValue: "65.00", expiredValue: "15.00", nearExpiryValue: "0.00", batches: 2 },
+  { manufacturerId: "m2", name: "Beta Labs", bills: 1, soldQty: "2.00", soldAmount: "10.00", returnedQty: "0.00", returnedAmount: "0.00", returnRatePct: "0.00", netAmount: "10.00", stockQty: "2.00", stockValue: "20.00", expiredValue: "0.00", nearExpiryValue: "20.00", batches: 1 },
+  { name: "No manufacturer", bills: 1, soldQty: "1.00", soldAmount: "10.00", returnedQty: "0.00", returnedAmount: "0.00", returnRatePct: "0.00", netAmount: "10.00", stockQty: "1.00", stockValue: "4.00", expiredValue: "0.00", nearExpiryValue: "0.00", batches: 1 },
+];
+const manufacturerReportHandlers = [
+  http.get(`${API}/reports/manufacturers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.manufacturer.view")) return denied();
+    const u = new URL(request.url);
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = MANUFACTURER_ROWS.filter((r) => !q || r.name.toLowerCase().includes(q));
+    return HttpResponse.json({ from: u.searchParams.get("from") ?? "2026-09-25", to: u.searchParams.get("to") ?? "2026-12-23", stockOn: "2026-12-23", nearExpiryDays: 90, totals: { soldAmount: "40.00", returnedAmount: "10.00", netAmount: "30.00", stockValue: "89.00", expiredValue: "15.00", nearExpiryValue: "20.00" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
+// ---- staff performance (ANX-08): fixed rows per view; search is the API's.
+const STAFF_ROWS: Record<string, { key?: string; name: string; bills: number; sales: string; averageBill: string; discount: string; discountPct?: string; returns: number; returned: string; cancelled: number; cancelledValue: string }[]> = {
+  USER: [{ key: "u2", name: "Staff Pharmacist", bills: 1, sales: "200.00", averageBill: "200.00", discount: "0.00", discountPct: "0.00", returns: 0, returned: "0.00", cancelled: 0, cancelledValue: "0.00" }, { key: "u1", name: "Owner", bills: 2, sales: "150.00", averageBill: "75.00", discount: "10.00", discountPct: "6.25", returns: 1, returned: "40.00", cancelled: 1, cancelledValue: "300.00" }],
+  SALESMAN: [{ key: "s2", name: "Bala", bills: 1, sales: "200.00", averageBill: "200.00", discount: "0.00", returns: 0, returned: "0.00", cancelled: 0, cancelledValue: "0.00" }, { key: "s1", name: "Arun", bills: 2, sales: "150.00", averageBill: "75.00", discount: "10.00", discountPct: "6.25", returns: 1, returned: "40.00", cancelled: 1, cancelledValue: "300.00" }],
+  BRANCH: [{ key: "b1", name: "Main shop", bills: 3, sales: "350.00", averageBill: "116.67", discount: "10.00", discountPct: "2.78", returns: 1, returned: "40.00", cancelled: 1, cancelledValue: "300.00" }],
+};
+const staffPerformanceHandlers = [
+  http.get(`${API}/reports/staff-performance/counters`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.staff.view") ? HttpResponse.json({ from: "2026-11-24", to: "2026-12-23", items: [{ shiftId: "sh1", branchName: "Main shop", cashierName: "Owner", openedAt: "2026-12-22T04:00:00Z", closedAt: "2026-12-22T12:00:00Z", bills: 3, sales: "350.00", averageBill: "116.67" }], page: 0, size: 25, totalItems: 1, totalPages: 1 }) : denied()))),
+  http.get(`${API}/reports/staff-performance`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.staff.view")) return denied();
+    const u = new URL(request.url);
+    const by = u.searchParams.get("by") ?? "USER";
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const items = (STAFF_ROWS[by] ?? []).filter((r) => !q || r.name.toLowerCase().includes(q));
+    return HttpResponse.json({ by, from: u.searchParams.get("from") ?? "2026-11-24", to: u.searchParams.get("to") ?? "2026-12-23", totals: { bills: 3, sales: "350.00", averageBill: "116.67", discount: "10.00", returned: "40.00", cancelledValue: "300.00" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
+// ---- salesman report (WHS-09): fixed rows; search and the active filter are the API's.
+const SALESMAN_ROWS = [
+  { salesmanId: "s2", code: "S2", name: "Bala", active: true, customers: 1, bills: 1, sales: "200.00", returned: "0.00", netSales: "200.00", commission: "0.00" },
+  { salesmanId: "s1", code: "S1", name: "Arun", active: true, commissionPercent: "5.00", customers: 1, bills: 2, sales: "150.00", returned: "40.00", netSales: "110.00", commission: "5.50" },
+  { name: "No salesman", active: true, customers: 0, bills: 1, sales: "30.00", returned: "0.00", netSales: "30.00", commission: "0.00" },
+  { salesmanId: "s3", code: "S3", name: "Chitra", active: false, commissionPercent: "10.00", customers: 0, bills: 0, sales: "0.00", returned: "0.00", netSales: "0.00", commission: "0.00" },
+];
+const salesmanReportHandlers = [
+  http.get(`${API}/reports/salesmen`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.salesman.view")) return denied();
+    const u = new URL(request.url);
+    const q = (u.searchParams.get("q") ?? "").toLowerCase();
+    const activeOnly = u.searchParams.get("activeOnly") === "true";
+    const items = SALESMAN_ROWS.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!activeOnly || (r.active && r.salesmanId)));
+    return HttpResponse.json({ from: u.searchParams.get("from") ?? "2026-11-24", to: u.searchParams.get("to") ?? "2026-12-23", commissionOn: "TAXABLE", totals: { bills: 4, sales: "380.00", returned: "40.00", netSales: "340.00", commission: "5.50" }, items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+
+// ---- Export centre (RPT-11, ADM-07, SEC-11): in memory; the owner may export restricted data, so every job is READY at once, except the sources that say approval is needed for others.
+type MockExportJob = { id: string; kind: string; sourceCode?: string; sourceLabel: string; format: string; filters: Record<string, string>; status: string; dataClass: string; dataClassLabel: string; rowCount: number; fileName: string; sizeBytes: number; bulk: boolean; expiresAt: string; createdAt: string; createdBy: string; mine: boolean; canDownload: boolean; canRun: boolean; canCancel: boolean; version: number; message?: string };
+const EXPORT_CLASSES = [{ code: "PUBLIC", label: "Public", approvalRequired: false }, { code: "INTERNAL", label: "Internal", approvalRequired: false }, { code: "CONFIDENTIAL", label: "Confidential", approvalRequired: false }, { code: "RESTRICTED_FINANCIAL", label: "Restricted: financial", approvalRequired: true }, { code: "RESTRICTED_HEALTH", label: "Restricted: health", approvalRequired: true }];
+const EXPORT_SOURCES = [
+  { code: "sales-bills", label: "Bill-wise sales register", group: "Sales", master: false, params: ["from", "to", "branchId", "q"], dataClass: "RESTRICTED_HEALTH", approvalNeeded: false, allowed: true },
+  { code: "manufacturer-sales", label: "Manufacturer-wise sales and stock", group: "Sales", master: false, params: ["from", "to", "branchId", "q"], dataClass: "CONFIDENTIAL", approvalNeeded: false, allowed: true },
+  { code: "outstanding-customers", label: "Customer outstanding", group: "Money", master: false, params: ["asOf", "q"], dataClass: "RESTRICTED_FINANCIAL", approvalNeeded: false, allowed: true },
+  { code: "items", label: "Medicines (item master)", group: "Masters", master: true, params: ["q"], dataClass: "INTERNAL", approvalNeeded: false, allowed: true },
+];
+const exportJobs: MockExportJob[] = [];
+type MockExportSchedule = { id: string; name: string; sourceCode: string; sourceLabel: string; format: string; filters: Record<string, string>; period: string; frequency: string; runDay?: number; runHour: number; recipients: string[]; active: boolean; nextRunAt: string; lastStatus?: string; lastMessage?: string; createdBy: string; mine: boolean; version: number };
+const exportSchedules: MockExportSchedule[] = [];
+const exportCentreHandlers = [
+  http.get(`${API}/exports/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("reporting.export.view")) return denied();
+    return HttpResponse.json({ sources: EXPORT_SOURCES, formats: [{ code: "CSV", label: "CSV" }, { code: "XLSX", label: "Excel" }, { code: "PDF", label: "PDF" }], periods: [{ code: "DAY", label: "Yesterday" }, { code: "WEEK", label: "The last 7 days" }, { code: "MONTH_TO_DATE", label: "This month so far" }, { code: "PREVIOUS_MONTH", label: "The previous month" }],
+      frequencies: [{ code: "DAILY", label: "Every day" }, { code: "WEEKLY", label: "Every week" }, { code: "MONTHLY", label: "Every month" }], classes: EXPORT_CLASSES, canFull: permissionsOf(user).includes("reporting.export.full"), canSchedule: permissionsOf(user).includes("reporting.export.schedule"), canManage: true, emailReady: true });
+  })),
+  http.get(`${API}/exports/fields`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.export.view") ? HttpResponse.json([{ sourceCode: "sales-bills", sourceLabel: "Bill-wise sales register", column: "Doctor", dataClass: "RESTRICTED_HEALTH", dataClassLabel: "Restricted: health" }, { sourceCode: "outstanding-customers", sourceLabel: "Customer outstanding", column: "Owes us", dataClass: "RESTRICTED_FINANCIAL", dataClassLabel: "Restricted: financial" }]) : denied()))),
+  http.get(`${API}/exports/schedules`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.export.view") ? HttpResponse.json(exportSchedules) : denied()))),
+  http.post(`${API}/exports/schedules`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.schedule")) return denied();
+    const b = (await request.json()) as Omit<MockExportSchedule, "sourceLabel" | "nextRunAt" | "createdBy" | "mine" | "version">;
+    const source = EXPORT_SOURCES.find((s) => s.code === b.sourceCode);
+    if (!source) return problem(400, "EXPORT_SCHEDULE_INVALID", "Choose a report from the list.");
+    if (source.dataClass.startsWith("RESTRICTED")) return problem(422, "EXPORT_SCHEDULE_RESTRICTED", "This report has restricted data, which can’t be emailed on a schedule. Export it here instead.");
+    const s: MockExportSchedule = { ...b, active: b.active ?? true, sourceLabel: source.label, nextRunAt: new Date(Date.now() + 86_400_000).toISOString(), createdBy: "Owner", mine: true, version: 0 };
+    exportSchedules.push(s);
+    return HttpResponse.json(s, { status: 201 });
+  })),
+  http.put(`${API}/exports/schedules/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.schedule")) return denied();
+    const s = exportSchedules.find((x) => x.id === params.id);
+    if (!s) return problem(404, "EXPORT_SCHEDULE_NOT_FOUND", "We couldn’t find that schedule.");
+    Object.assign(s, (await request.json()) as object, { version: s.version + 1 });
+    return HttpResponse.json(s);
+  })),
+  http.delete(`${API}/exports/schedules/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("reporting.export.schedule")) return denied();
+    const i = exportSchedules.findIndex((x) => x.id === params.id);
+    if (i < 0) return problem(404, "EXPORT_SCHEDULE_NOT_FOUND", "We couldn’t find that schedule.");
+    exportSchedules.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/exports`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.view")) return denied();
+    const status = new URL(request.url).searchParams.get("status");
+    const items = exportJobs.filter((j) => !status || j.status === status).slice().reverse();
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+  http.post(`${API}/exports`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.export.run")) return denied();
+    const b = (await request.json()) as { id: string; sourceCode?: string; format: string; filters: Record<string, string> };
+    const existing = exportJobs.find((j) => j.id === b.id);
+    if (existing) return HttpResponse.json(existing, { status: 201 });
+    const source = EXPORT_SOURCES.find((s) => s.code === b.sourceCode);
+    if (b.sourceCode && !source) return problem(400, "EXPORT_SOURCE_UNKNOWN", "Choose what to export from the list.");
+    const cls = EXPORT_CLASSES.find((c) => c.code === (source?.dataClass ?? "RESTRICTED_HEALTH"));
+    const ext = b.format.toLowerCase();
+    const job: MockExportJob = { id: b.id, kind: source ? (source.master ? "MASTER" : "REPORT") : "FULL", sourceCode: b.sourceCode, sourceLabel: source?.label ?? "Everything", format: b.format, filters: b.filters ?? {}, status: "READY", dataClass: cls?.code ?? "INTERNAL", dataClassLabel: cls?.label ?? "Internal",
+      rowCount: 3, fileName: `${b.sourceCode ?? "meno-everything"}-20261224.${ext === "xlsx" ? "xlsx" : ext}`, sizeBytes: 2048, bulk: false, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), createdAt: new Date().toISOString(), createdBy: "Owner", mine: true, canDownload: true, canRun: false, canCancel: false, version: 0 };
+    exportJobs.push(job);
+    return HttpResponse.json(job, { status: 201 });
+  })),
+  http.get(`${API}/exports/:id/file`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("reporting.export.view")) return denied();
+    const job = exportJobs.find((j) => j.id === params.id);
+    if (!job) return problem(404, "EXPORT_NOT_FOUND", "We couldn’t find that export.");
+    return new HttpResponse("Exported by Owner on 2026-12-24\r\n", { status: 200, headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="${job.fileName}"` } });
+  })),
+];
+
+// ---- Accountant (CA) access (PLT-27): in memory; status follows the dates.
+type MockAccountant = { id: string; fullName: string; email: string; status: string; endsAt: string; endsOn: string; invitedAt: string; note?: string; views: number; canResend: boolean; canExtend: boolean; canRevoke: boolean; version: number; lastViewAt?: string };
+const accountants: MockAccountant[] = [];
+const accountantAccessHandlers = [
+  http.get(`${API}/accountant-access/options`, withAuth(({ user }) => (permissionsOf(user).includes("identity.accountant.view") ? HttpResponse.json({ defaultDays: 90, maxDays: 366, emailReady: true, canManage: permissionsOf(user).includes("identity.accountant.manage"), scope: [{ code: "accounting.books.view", description: "See the books of account" }, { code: "reporting.sales.view", description: "See sales reports" }] }) : denied()))),
+  http.get(`${API}/accountant-access/:id/views`, withAuth(({ user }) => (permissionsOf(user).includes("identity.accountant.view") ? HttpResponse.json({ items: [{ id: "v1", at: new Date().toISOString(), method: "GET", path: "/api/v1/reports/sales/register" }], page: 0, size: 25, totalItems: 1, totalPages: 1 }) : denied()))),
+  http.get(`${API}/accountant-access`, withAuth(({ user }) => (permissionsOf(user).includes("identity.accountant.view") ? HttpResponse.json({ items: accountants.slice().reverse(), page: 0, size: 25, totalItems: accountants.length, totalPages: accountants.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/accountant-access`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const b = (await request.json()) as { id: string; fullName: string; email: string; endsOn: string; note?: string };
+    const found = accountants.find((a) => a.id === b.id);
+    if (found) return HttpResponse.json(found, { status: 201 });
+    if (accountants.some((a) => a.email === b.email && a.status !== "REVOKED")) return problem(409, "ACCOUNTANT_ACCESS_EXISTS", "This accountant already has access. Extend it instead.");
+    const a: MockAccountant = { id: b.id, fullName: b.fullName, email: b.email, status: "INVITED", endsAt: `${b.endsOn}T18:30:00Z`, endsOn: b.endsOn, invitedAt: new Date().toISOString(), note: b.note, views: 0, canResend: true, canExtend: true, canRevoke: true, version: 0 };
+    accountants.push(a);
+    return HttpResponse.json(a, { status: 201 });
+  })),
+  http.put(`${API}/accountant-access/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const a = accountants.find((x) => x.id === params.id);
+    if (!a) return problem(404, "ACCOUNTANT_ACCESS_NOT_FOUND", "We couldn’t find that accountant.");
+    const b = (await request.json()) as { endsOn: string };
+    Object.assign(a, { endsOn: b.endsOn, endsAt: `${b.endsOn}T18:30:00Z`, version: a.version + 1 });
+    return HttpResponse.json(a);
+  })),
+  http.post(`${API}/accountant-access/:id/revoke`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const a = accountants.find((x) => x.id === params.id);
+    if (!a) return problem(404, "ACCOUNTANT_ACCESS_NOT_FOUND", "We couldn’t find that accountant.");
+    Object.assign(a, { status: "REVOKED", canResend: false, canExtend: false, canRevoke: false, version: a.version + 1 });
+    return HttpResponse.json(a);
+  })),
+  http.post(`${API}/accountant-access/:id/resend`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("identity.accountant.manage")) return denied();
+    const a = accountants.find((x) => x.id === params.id);
+    return a ? HttpResponse.json(a) : problem(404, "ACCOUNTANT_ACCESS_NOT_FOUND", "We couldn’t find that accountant.");
+  })),
+];
+
+// ---- Print designer (DOC-05): in memory; one document type.
+const PD_FIELDS = [["LOGO", "Logo"], ["HEADER_LINES", "Extra header lines"], ["DRUG_LICENCE", "Drug licence numbers"], ["BATCH_EXPIRY", "Batch and expiry on each line"], ["MRP", "MRP column"], ["DISCOUNT", "Discount column"], ["GST_RATE", "GST % column"], ["TAX_SUMMARY", "GST summary by rate"], ["TERMS", "Terms and conditions"], ["BANK_DETAILS", "Bank details (wholesale bills)"], ["DECLARATION", "Declaration"], ["PHARMACIST", "Pharmacist name and registration"], ["UPI_QR", "UPI payment QR"], ["VERIFY_QR", "Verification QR"]];
+type MockPrintDesign = { docType: string; fields: string[]; terms?: string; copies: number; copyLabels: string[]; hasLogo: boolean; saved: boolean; version?: number };
+let printDesign: MockPrintDesign = { docType: "SALES_INVOICE", fields: PD_FIELDS.map(([c]) => c as string), copies: 1, copyLabels: ["Original"], hasLogo: false, saved: false };
+const printDesignHandlers = [
+  http.get(`${API}/print-designs/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.printdesign.view") ? HttpResponse.json({ docTypes: [{ code: "SALES_INVOICE", label: "Sales invoice / bill", fields: PD_FIELDS.map(([code, label]) => ({ code, label, defaultOn: true })) }], maxCopies: 5, maxLabel: 40, maxTerms: 1000, maxLogoBytes: 524288, canManage: permissionsOf(user).includes("sales.printdesign.manage") }) : denied()))),
+  http.get(`${API}/print-designs/:docType/logo`, withAuth(({ user }) => (permissionsOf(user).includes("sales.printdesign.view") ? problem(404, "PRINT_LOGO_NOT_FOUND", "There is no logo.") : denied()))),
+  http.post(`${API}/print-designs/:docType/logo`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    printDesign = { ...printDesign, hasLogo: true, version: (printDesign.version ?? 0) + 1 };
+    return HttpResponse.json(printDesign);
+  })),
+  http.delete(`${API}/print-designs/:docType/logo`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    printDesign = { ...printDesign, hasLogo: false, version: (printDesign.version ?? 0) + 1 };
+    return HttpResponse.json(printDesign);
+  })),
+  http.get(`${API}/print-designs/:docType`, withAuth(({ user }) => (permissionsOf(user).includes("sales.printdesign.view") ? HttpResponse.json(printDesign) : denied()))),
+  http.put(`${API}/print-designs/:docType`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    const b = (await request.json()) as { fields: string[]; terms?: string; copies: number; copyLabels: string[] };
+    printDesign = { ...printDesign, ...b, saved: true, version: (printDesign.version ?? -1) + 1 };
+    return HttpResponse.json(printDesign);
+  })),
+  http.delete(`${API}/print-designs/:docType`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("sales.printdesign.manage")) return denied();
+    printDesign = { docType: "SALES_INVOICE", fields: PD_FIELDS.map(([c]) => c as string), copies: 1, copyLabels: ["Original"], hasLogo: false, saved: false };
+    return HttpResponse.json(printDesign);
+  })),
+];
+
+// ---- WhatsApp usage and cost (NTF-08): in memory; two made-up messages so the tables have rows.
+type MockWaTemplate = { id: string; name: string; language: string; category: string; status: string; rejectionReason?: string; updatedAt: string; version: number };
+const waTemplates: MockWaTemplate[] = [];
+const waRates: { category: string; effectiveFrom: string; rate: string }[] = [];
+let waCap = { monthlyMessages: 0, monthlyCost: "0.00", alertPercent: 80, version: undefined as number | undefined };
+const WA_CATEGORIES = [{ code: "AUTHENTICATION", label: "Authentication" }, { code: "MARKETING", label: "Marketing" }, { code: "SERVICE", label: "Service" }, { code: "UTILITY", label: "Utility" }];
+const WA_STATUSES = ["APPROVED", "DRAFT", "PAUSED", "PENDING", "REJECTED"].map((code) => ({ code, label: code }));
+const waMessages = [
+  { id: "m1", branch: "Main shop", template: "invoice_ready", category: "UTILITY", to: "******3210", status: "SENT", cost: "0.12", sentAt: new Date().toISOString() },
+  { id: "m2", branch: "No branch", template: "promo_offer", category: "MARKETING", to: "******1111", status: "SENT", cost: "0.86", sentAt: new Date().toISOString() },
+];
+const whatsappUsageHandlers = [
+  http.get(`${API}/whatsapp-usage/messages`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json({ items: waMessages, page: 0, size: 25, totalItems: waMessages.length, totalPages: 1 }) : denied()))),
+  http.get(`${API}/whatsapp-usage/templates`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json(waTemplates) : denied()))),
+  http.post(`${API}/whatsapp-usage/templates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const b = (await request.json()) as Omit<MockWaTemplate, "updatedAt" | "version">;
+    const found = waTemplates.find((t) => t.id === b.id);
+    if (found) return HttpResponse.json(found, { status: 201 });
+    if (waTemplates.some((t) => t.name === b.name && t.language === b.language)) return problem(409, "WHATSAPP_TEMPLATE_EXISTS", "This template name and language is already on the list.");
+    const t = { ...b, updatedAt: new Date().toISOString(), version: 0 };
+    waTemplates.push(t);
+    return HttpResponse.json(t, { status: 201 });
+  })),
+  http.put(`${API}/whatsapp-usage/templates/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const t = waTemplates.find((x) => x.id === params.id);
+    if (!t) return problem(404, "WHATSAPP_TEMPLATE_NOT_FOUND", "We couldn’t find that template.");
+    const b = (await request.json()) as Partial<MockWaTemplate>;
+    Object.assign(t, { category: b.category ?? t.category, status: b.status ?? t.status, rejectionReason: b.rejectionReason, version: t.version + 1 });
+    return HttpResponse.json(t);
+  })),
+  http.delete(`${API}/whatsapp-usage/templates/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const i = waTemplates.findIndex((x) => x.id === params.id);
+    if (i < 0) return problem(404, "WHATSAPP_TEMPLATE_NOT_FOUND", "We couldn’t find that template.");
+    waTemplates.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/whatsapp-usage/rates`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json(waRates) : denied()))),
+  http.put(`${API}/whatsapp-usage/rates`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const b = (await request.json()) as { category: string; rate: string; effectiveFrom: string };
+    const i = waRates.findIndex((r) => r.category === b.category && r.effectiveFrom === b.effectiveFrom);
+    const row = { category: b.category, effectiveFrom: b.effectiveFrom, rate: Number(b.rate).toFixed(4) };
+    if (i >= 0) waRates[i] = row; else waRates.push(row);
+    return HttpResponse.json(waRates);
+  })),
+  http.put(`${API}/whatsapp-usage/cap`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
+    const b = (await request.json()) as { monthlyMessages: number; monthlyCost: string; alertPercent: number };
+    waCap = { monthlyMessages: b.monthlyMessages, monthlyCost: Number(b.monthlyCost).toFixed(2), alertPercent: b.alertPercent, version: (waCap.version ?? -1) + 1 };
+    return HttpResponse.json({ cap: waCap, usedMessages: 2, usedCost: "0.98", percentUsed: b.monthlyMessages ? Math.floor((2 * 100) / b.monthlyMessages) : 0, state: b.monthlyMessages ? "OK" : "NONE" });
+  })),
+  http.get(`${API}/whatsapp-usage`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("notification.whatsapp.view")) return denied();
+    const month = new URL(request.url).searchParams.get("month") || new Date().toISOString().slice(0, 7);
+    const pct = waCap.monthlyMessages ? Math.floor((2 * 100) / waCap.monthlyMessages) : 0;
+    return HttpResponse.json({ month, providerOn: true, messages: 2, sent: 2, failed: 0, blocked: 0, cost: "0.98", ratesMissing: waRates.length === 0,
+      byCategory: [{ key: "MARKETING", label: "MARKETING", messages: 1, sent: 1, cost: "0.86" }, { key: "UTILITY", label: "UTILITY", messages: 1, sent: 1, cost: "0.12" }],
+      byBranch: [{ key: "", label: "No branch", messages: 1, sent: 1, cost: "0.86" }, { key: "b1", label: "Main shop", messages: 1, sent: 1, cost: "0.12" }],
+      byTemplate: [{ key: "invoice_ready", label: "invoice_ready", messages: 1, sent: 1, cost: "0.12" }, { key: "promo_offer", label: "promo_offer", messages: 1, sent: 1, cost: "0.86" }],
+      cap: { cap: waCap, usedMessages: 2, usedCost: "0.98", percentUsed: pct, state: waCap.monthlyMessages ? "OK" : "NONE" }, categories: WA_CATEGORIES, statuses: WA_STATUSES, canManage: permissionsOf(user).includes("notification.whatsapp.manage") });
+  })),
+];
+
+// ---- Owner daily digest (NTF-07): in memory.
+const DIGEST_SECTIONS = [["SALES", "Sales"], ["COLLECTIONS", "Collections"], ["PURCHASES", "Purchases"], ["CASH", "Cash and bank balance"], ["LOW_STOCK", "Low stock"], ["NEAR_EXPIRY", "Near expiry"], ["OVERDUE", "Overdue from customers"], ["EXCEPTIONS", "Exceptions"]];
+type MockDigest = { enabled: boolean; sendHour: number; sections: string[]; viaEmail: boolean; emailTo: string[]; viaWhatsapp: boolean; whatsappTo: string[]; saved: boolean; version?: number };
+let digest: MockDigest = { enabled: false, sendHour: 20, sections: DIGEST_SECTIONS.map(([c]) => c as string), viaEmail: true, emailTo: [], viaWhatsapp: false, whatsappTo: [], saved: false };
+const digestRuns: { id: string; day: string; trigger: string; channel: string; to: string; status: string; at: string }[] = [];
+const ownerDigestHandlers = [
+  http.get(`${API}/owner-digest/preview`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.digest.view") ? HttpResponse.json({ day: "2026-12-24", subject: "Daily digest: 24 Dec 2026", text: "Your day on 24 Dec 2026", lines: DIGEST_SECTIONS.map(([code, label]) => ({ code, label, value: code === "LOW_STOCK" || code === "NEAR_EXPIRY" || code === "EXCEPTIONS" ? "2" : "Rs 1000.00", available: true })) }) : denied()))),
+  http.get(`${API}/owner-digest/runs`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.digest.view") ? HttpResponse.json({ items: digestRuns.slice().reverse(), page: 0, size: 25, totalItems: digestRuns.length, totalPages: digestRuns.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/owner-digest/send`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("reporting.digest.manage")) return denied();
+    if (!digest.saved) return problem(409, "DIGEST_NOT_SET_UP", "Save the digest settings first.");
+    const runs = digest.emailTo.map((to, i) => ({ id: `r${digestRuns.length + i}`, day: "2026-12-24", trigger: "MANUAL", channel: "EMAIL", to: `${to[0]}***${to.slice(to.indexOf("@"))}`, status: "SENT", at: new Date().toISOString() }));
+    digestRuns.push(...runs);
+    return HttpResponse.json({ sent: runs.length, failed: 0, runs });
+  })),
+  http.get(`${API}/owner-digest`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.digest.view") ? HttpResponse.json({ ...digest, sectionOptions: DIGEST_SECTIONS.map(([code, label]) => ({ code, label })), emailReady: true, whatsappReady: true, canManage: permissionsOf(user).includes("reporting.digest.manage") }) : denied()))),
+  http.put(`${API}/owner-digest`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.digest.manage")) return denied();
+    const b = (await request.json()) as Omit<MockDigest, "saved" | "version">;
+    digest = { ...b, saved: true, version: (digest.version ?? -1) + 1 };
+    return HttpResponse.json({ ...digest, sectionOptions: DIGEST_SECTIONS.map(([code, label]) => ({ code, label })), emailReady: true, whatsappReady: true, canManage: true });
+  })),
+];
+
+// ---- Security centre (SEC-12, SEC-13): in memory.
+let secPolicy = { alertNewDevice: true, alertNewNetwork: true, stepUpRisky: false, saved: false, version: undefined as number | undefined, passkeysAvailable: true, canManage: true };
+let secSessions = [{ id: "s1", userId: "u1", userName: "Owner", device: "Mozilla/5.0 (test)", ip: "10.0.0.1", startedAt: new Date().toISOString(), lastUsedAt: new Date().toISOString(), canEnd: true }];
+const secEvents = [{ id: "e1", userName: "Owner", kind: "NEW_DEVICE", network: "10.0.0.0/24", device: "Mozilla/5.0 (test)", at: new Date().toISOString() }];
+const SEC_CHECKS = [["ADMIN_PASSKEYS", "Every owner and administrator has a passkey", 30, "Register a passkey for each owner and administrator (Security centre, Passkeys)."], ["STEP_UP", "A risky sign-in needs a passkey", 20, "Switch on the passkey check for sign-ins from a new device or network."], ["NEW_DEVICE_ALERTS", "You are told about a new device or network", 10, "Switch on the alerts for a new device and a new network."]] as const;
+const secCentre = (user: Parameters<typeof permissionsOf>[0]) => {
+  const checks = SEC_CHECKS.map(([code, label, weight, recommendation]) => ({ code, label, weight, recommendation, passed: code === "STEP_UP" ? secPolicy.stepUpRisky : code === "NEW_DEVICE_ALERTS" ? secPolicy.alertNewDevice && secPolicy.alertNewNetwork : secPasskeys.length > 0, detail: "" }));
+  const total = checks.reduce((n, c) => n + c.weight, 0);
+  const score = Math.round((checks.filter((c) => c.passed).reduce((n, c) => n + c.weight, 0) * 100) / total);
+  return { score, level: score >= 80 ? "GOOD" : score >= 50 ? "FAIR" : "POOR", checks, recommendations: checks.filter((c) => !c.passed).map((c) => c.recommendation),
+    coverage: { admins: 1, adminsWithPasskey: secPasskeys.length > 0 ? 1 : 0, users: 1, usersWithPasskey: secPasskeys.length > 0 ? 1 : 0, adminPercent: secPasskeys.length > 0 ? 100 : 0, userPercent: secPasskeys.length > 0 ? 100 : 0 },
+    admins: [{ id: "u1", name: "Owner", email: "owner@example.test", passkeys: secPasskeys.length }], sessions: secSessions, devices: [{ userName: "Owner", device: "Mozilla/5.0 (test)", firstSeen: new Date().toISOString(), lastSeen: new Date().toISOString() }], events: secEvents,
+    policy: { ...secPolicy, canManage: permissionsOf(user).includes("security.centre.manage") } };
+};
+const secPasskeys: { id: string; label: string; createdAt: string }[] = [];
+const securityCentreHandlers = [
+  http.get(`${API}/security-centre/events`, withAuth(({ user }) => (permissionsOf(user).includes("security.centre.view") ? HttpResponse.json({ items: secEvents, page: 0, size: 25, totalItems: secEvents.length, totalPages: 1 }) : denied()))),
+  http.get(`${API}/security-centre/policy`, withAuth(({ user }) => (permissionsOf(user).includes("security.centre.view") ? HttpResponse.json(secPolicy) : denied()))),
+  http.put(`${API}/security-centre/policy`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("security.centre.manage")) return denied();
+    const b = (await request.json()) as { alertNewDevice: boolean; alertNewNetwork: boolean; stepUpRisky: boolean };
+    secPolicy = { ...secPolicy, ...b, saved: true, version: (secPolicy.version ?? -1) + 1 };
+    return HttpResponse.json(secPolicy);
+  })),
+  http.delete(`${API}/security-centre/sessions/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("security.centre.manage")) return denied();
+    if (!secSessions.some((s) => s.id === params.id)) return problem(404, "SECURITY_SESSION_NOT_FOUND", "That session is already signed out or isn't yours to end.");
+    secSessions = secSessions.filter((s) => s.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/security-centre`, withAuth(({ user }) => (permissionsOf(user).includes("security.centre.view") ? HttpResponse.json(secCentre(user)) : denied()))),
+  http.get(`${API}/security/passkeys`, withAuth(({ user }) => (permissionsOf(user).includes("security.passkey.manage") ? HttpResponse.json({ configured: false, max: 5, items: secPasskeys }) : denied()))),
+  http.delete(`${API}/security/passkeys/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("security.passkey.manage")) return denied();
+    const i = secPasskeys.findIndex((k) => k.id === params.id);
+    if (i < 0) return problem(404, "PASSKEY_NOT_FOUND", "We couldn’t find that passkey.");
+    secPasskeys.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+];
+
+// ---- Fraud alerts (SEC-05): in memory; one alert to start with.
+const FRAUD_RULES_MOCK = [["VOID", "Cancelled bills", "One person cancelled many posted bills.", "COUNT", "5", false], ["AFTER_HOURS", "Bills after hours", "One person posted many bills outside the business hours (India time).", "COUNT", "3", true], ["CASH_SHORTFALL", "Cash shortfalls", "Counted cash was short of the expected cash at shift close, in total.", "AMOUNT", "500", false]] as const;
+const fraudRuleState: Record<string, { enabled: boolean; threshold: string; windowDays: number; openHour?: number; closeHour?: number; saved: boolean; version?: number }> = {};
+type MockFraudAlert = { id: string; rule: string; ruleLabel: string; userName: string; day: string; value: string; threshold: string; unit: string; windowDays: number; detail: string; status: string; createdAt: string; notes: number; version: number; canWork: boolean; decidedBy?: string };
+const fraudAlerts: MockFraudAlert[] = [{ id: "f1", rule: "VOID", ruleLabel: "Cancelled bills", userName: "Asha", day: "2026-12-24", value: "5", threshold: "5", unit: "COUNT", windowDays: 7, detail: "Cancelled bills: 5 times in 7 days (alert at 5).", status: "OPEN", createdAt: new Date().toISOString(), notes: 0, version: 0, canWork: true }];
+const fraudNotes: Record<string, { id: string; note: string; kind: string; at: string; by: string }[]> = { f1: [] };
+const fraudHandlers = [
+  http.get(`${API}/fraud-alerts/rules`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.fraud.view") ? HttpResponse.json(FRAUD_RULES_MOCK.map(([code, label, description, unit, threshold, usesHours]) => ({ code, label, description, unit, usesHours, enabled: true, threshold, windowDays: 7, openHour: usesHours ? 8 : undefined, closeHour: usesHours ? 22 : undefined, saved: false, ...fraudRuleState[code] }))) : denied()))),
+  http.put(`${API}/fraud-alerts/rules/:code`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.manage")) return denied();
+    const b = (await request.json()) as { enabled: boolean; threshold: string; windowDays: number; openHour?: number; closeHour?: number };
+    const code = String(params.code);
+    const rule = FRAUD_RULES_MOCK.find((r) => r[0] === code);
+    if (!rule) return problem(404, "FRAUD_RULE_NOT_FOUND", "We couldn’t find that rule.");
+    fraudRuleState[code] = { ...b, saved: true, version: (fraudRuleState[code]?.version ?? -1) + 1 };
+    return HttpResponse.json({ code, label: rule[1], description: rule[2], unit: rule[3], usesHours: rule[5], ...fraudRuleState[code] });
+  })),
+  http.post(`${API}/fraud-alerts/run`, withAuth(({ user }) => (permissionsOf(user).includes("reporting.fraud.manage") ? HttpResponse.json({ day: "2026-12-24", rulesChecked: 3, raised: 0 }) : denied()))),
+  http.post(`${API}/fraud-alerts/:id/notes`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.manage")) return denied();
+    const a = fraudAlerts.find((x) => x.id === params.id);
+    if (!a) return problem(404, "FRAUD_ALERT_NOT_FOUND", "We couldn’t find that alert.");
+    const b = (await request.json()) as { note: string };
+    fraudNotes[a.id]?.push({ id: `n${Date.now()}`, note: b.note, kind: "NOTE", at: new Date().toISOString(), by: "Owner" });
+    a.notes += 1;
+    return HttpResponse.json({ alert: a, notes: fraudNotes[a.id] });
+  })),
+  http.post(`${API}/fraud-alerts/:id/status`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.manage")) return denied();
+    const a = fraudAlerts.find((x) => x.id === params.id);
+    if (!a) return problem(404, "FRAUD_ALERT_NOT_FOUND", "We couldn’t find that alert.");
+    const b = (await request.json()) as { status: string; note: string };
+    fraudNotes[a.id]?.push({ id: `n${Date.now()}`, note: `${b.status}: ${b.note}`, kind: "STATUS", at: new Date().toISOString(), by: "Owner" });
+    Object.assign(a, { status: b.status, notes: a.notes + 1, version: a.version + 1, canWork: b.status === "REVIEWING", decidedBy: b.status === "REVIEWING" ? undefined : "Owner" });
+    return HttpResponse.json({ alert: a, notes: fraudNotes[a.id] });
+  })),
+  http.get(`${API}/fraud-alerts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.view")) return denied();
+    const a = fraudAlerts.find((x) => x.id === params.id);
+    return a ? HttpResponse.json({ alert: a, notes: fraudNotes[a.id] }) : problem(404, "FRAUD_ALERT_NOT_FOUND", "We couldn’t find that alert.");
+  })),
+  http.get(`${API}/fraud-alerts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("reporting.fraud.view")) return denied();
+    const u = new URL(request.url);
+    const status = u.searchParams.get("status");
+    const rule = u.searchParams.get("rule");
+    const items = fraudAlerts.filter((a) => (!status || a.status === status) && (!rule || a.rule === rule));
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, openCount: fraudAlerts.filter((a) => a.status === "OPEN" || a.status === "REVIEWING").length });
+  })),
+];
+
+// ---- Security policies (PLT-35) and data protection (PLT-36): in memory.
+let tsPolicy = { minPasswordLength: 10, requireUpper: false, requireLower: false, requireDigit: false, requireSymbol: false, idleMinutes: 0, sessionMaxHours: 0, mfaRoles: [] as string[], mfaGraceDays: 7, bindCounterDevices: false, saved: false, version: undefined as number | undefined, standardMinLength: 10, roleOptions: [{ code: "OWNER", label: "Business owner" }, { code: "ADMIN", label: "Administrator" }], passkeysConfigured: true };
+const tsHistory: { id: string; vault: string; activeKeyId: string; rowsMoved: number; status: string; at: string; by: string }[] = [];
+let tsBehind = 2;
+const securityPolicyHandlers = [
+  http.get(`${API}/security-policy/data-protection`, withAuth(({ user }) => (permissionsOf(user).includes("security.policy.view") ? HttpResponse.json({ vaults: [{ vault: "PARTY_PAN", label: "PAN of customers and suppliers", ready: true, activeKeyId: "k2", behind: tsBehind }, { vault: "PAYMENT", label: "Bank account numbers", ready: true, activeKeyId: "p1", behind: 0 }], lastRotation: tsHistory[0]?.at, due: tsBehind > 0, intervalDays: 365, canUnmask: true, canRotate: permissionsOf(user).includes("security.keys.manage"), history: tsHistory }) : denied()))),
+  http.post(`${API}/security-policy/data-protection/rotate`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("security.keys.manage")) return denied();
+    const moved = tsBehind;
+    tsBehind = 0;
+    tsHistory.unshift({ id: `r${tsHistory.length}`, vault: "PARTY_PAN", activeKeyId: "k2", rowsMoved: moved, status: "DONE", at: new Date().toISOString(), by: "Owner" });
+    return HttpResponse.json({ rowsMoved: moved, failed: 0, runs: tsHistory.slice(0, 1) });
+  })),
+  http.get(`${API}/security-policy`, withAuth(({ user }) => (permissionsOf(user).includes("security.policy.view") ? HttpResponse.json({ ...tsPolicy, canManage: permissionsOf(user).includes("security.policy.manage") }) : denied()))),
+  http.put(`${API}/security-policy`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("security.policy.manage")) return denied();
+    const b = (await request.json()) as Partial<typeof tsPolicy>;
+    tsPolicy = { ...tsPolicy, ...b, saved: true, version: (tsPolicy.version ?? -1) + 1 };
+    return HttpResponse.json({ ...tsPolicy, canManage: true });
+  })),
+];
+
+// ---- Data residency and leaving MENO (PLT-37): in memory.
+type DrExit = { id: string; status: string; reason?: string; requestedAt: string; requestedBy: string; eraseAfter: string; coolingOff: boolean; exportName?: string; exportSize?: number; exportFiles?: number; exportRows?: number; exportedAt?: string; completedAt?: string; certificateNo?: string };
+let drExit: DrExit | null = null;
+const drRules = [
+  { code: "GST_RECORDS", label: "Tax invoices, purchase bills and GST records", legalBasis: "CGST Act 2017 s.36", years: 6, confidence: "B" },
+  { code: "BOOKS_OF_ACCOUNT", label: "Books of account and vouchers", legalBasis: "Companies Act 2013 s.128", years: 8, confidence: "B" },
+];
+const drStatus = (user: Parameters<typeof permissionsOf>[0]) => ({
+  locations: [{ key: "database", label: "Database", region: "centralindia", verdict: "IN_INDIA" }, { key: "backups", label: "Backups", region: "southindia", verdict: "IN_INDIA" }, { key: "files", label: "Files and attachments", region: "us-east-1", verdict: "OUTSIDE_INDIA" }],
+  residencyOk: false, provider: "Test cloud", indianRegions: ["centralindia", "southindia"], rules: drRules, erases: ["Customer health details"], exit: drExit, history: drExit ? [drExit] : [], confirmPhrase: "Demo Pharmacy", coolingOffDays: 30, canManage: permissionsOf(user).includes("data.exit.manage"),
+});
+const dataResidencyHandlers = [
+  http.get(`${API}/data-residency`, withAuth(({ user }) => (permissionsOf(user).includes("data.exit.view") ? HttpResponse.json(drStatus(user)) : denied()))),
+  http.post(`${API}/data-residency/exit`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("data.exit.manage")) return denied();
+    const b = (await request.json()) as { id: string; reason?: string };
+    if (drExit?.status === "REQUESTED") return HttpResponse.json({ code: "DATA_EXIT_OPEN", detail: "A request to leave is already open. Cancel it or finish it first." }, { status: 409 });
+    drExit = { id: b.id, status: "REQUESTED", reason: b.reason, requestedAt: new Date().toISOString(), requestedBy: "Owner", eraseAfter: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10), coolingOff: true };
+    return HttpResponse.json(drExit, { status: 201 });
+  })),
+  http.post(`${API}/data-residency/exit/:id/cancel`, withAuth(() => {
+    if (drExit) drExit = { ...drExit, status: "CANCELLED" };
+    return HttpResponse.json(drExit);
+  })),
+  http.post(`${API}/data-residency/exit/:id/export`, withAuth(() => {
+    if (drExit) drExit = { ...drExit, exportName: "meno-full-export.zip", exportSize: 20480, exportFiles: 12, exportRows: 340, exportedAt: new Date().toISOString() };
+    return HttpResponse.json(drExit);
+  })),
+  http.get(`${API}/data-residency/exit/:id/export`, withAuth(() => new HttpResponse("zip", { headers: { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="meno-full-export.zip"' } }))),
+  http.post(`${API}/data-residency/exit/:id/complete`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { confirm: string };
+    if (b.confirm !== "Demo Pharmacy") return HttpResponse.json({ code: "DATA_EXIT_CONFIRM", detail: "Type the business name exactly to confirm.", field: "confirm" }, { status: 400 });
+    if (drExit) drExit = { ...drExit, status: "COMPLETED", coolingOff: false, completedAt: new Date().toISOString(), certificateNo: "EXIT/2026/ABCD1234" };
+    return HttpResponse.json({ number: "EXIT/2026/ABCD1234" });
+  })),
+  http.get(`${API}/data-residency/exit/:id/certificate`, withAuth(() => HttpResponse.json({ number: "EXIT/2026/ABCD1234", businessName: "Demo Pharmacy", erased: [{ code: "CUSTOMER_HEALTH", label: "Customer health details", records: 3 }], kept: [{ label: "Tax invoices", ruleCode: "GST_RECORDS", ruleLabel: "GST", legalBasis: "CGST Act 2017 s.36", years: 6, records: 120, newest: "2026-12-01", keepUntil: "2032-12-01" }], usersClosed: 4, statement: "The data listed as erased was deleted." }))),
+  http.get(`${API}/data-residency/exit/:id/certificate.pdf`, withAuth(() => new HttpResponse("%PDF-", { headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="certificate.pdf"' } }))),
+];
+
+// ---- Head-office control (PLT-29): in memory.
+const ccEntities = [
+  { code: "ITEM", label: "Items, HSN and GST", description: "The medicine and product master with its HSN code and GST rate", records: 120 },
+  { code: "USER", label: "Users", description: "People who can sign in and their roles", records: 4 },
+];
+const ccOutlets = [{ id: "b-hq", name: "Head office", code: "HQ", headOffice: true, activeDevices: 0, overrides: 0 }, { id: "b-north", name: "North outlet", code: "NORTH", headOffice: false, activeDevices: 0, overrides: 0 }, { id: "b-south", name: "South outlet", code: "SOUTH", headOffice: false, activeDevices: 1, overrides: 0 }];
+let ccAllowed: Record<string, boolean> = {};
+const ccPushes: { id: string; entity: string; entityLabel: string; records: number; note?: string; by: string; at: string; outlets: { branchId: string; branchName: string; status: string }[] }[] = [];
+const ccOverrides: { id: string; branchId: string; branchName: string; entity: string; entityId: string; entityLabel: string; field: string; fieldLabel: string; value: string; by: string; at: string }[] = [];
+const ccFields = [{ entity: "ITEM", entityLabel: "Items, HSN and GST", field: "sellingPrice", label: "Selling price" }, { entity: "ITEM", entityLabel: "Items, HSN and GST", field: "rack", label: "Rack or shelf" }];
+const ccPolicy = () => ["ITEM"].map((e) => ({ entity: e, label: "Items, HSN and GST", fields: ccFields.filter((f) => f.entity === e).map((f) => ({ field: f.field, label: f.label, allowed: ccAllowed[`${e}.${f.field}`] ?? false })) }));
+const centralControlHandlers = [
+  http.get(`${API}/central-control/pushes`, withAuth(({ user }) => (permissionsOf(user).includes("central.control.view") ? HttpResponse.json({ items: ccPushes, page: 0, size: 10, totalItems: ccPushes.length, totalPages: ccPushes.length ? 1 : 0 }) : denied()))),
+  http.post(`${API}/central-control/pushes`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("central.control.manage")) return denied();
+    const b = (await request.json()) as { id: string; entity: string; note?: string };
+    const e = ccEntities.find((x) => x.code === b.entity);
+    if (!e) return HttpResponse.json({ code: "CENTRAL_INVALID", detail: "Choose what to push.", field: "entity" }, { status: 400 });
+    const row = { id: b.id, entity: e.code, entityLabel: e.label, records: e.records, note: b.note, by: "Owner", at: new Date().toISOString(), outlets: ccOutlets.filter((o) => !o.headOffice).map((o) => ({ branchId: o.id, branchName: o.name, status: o.activeDevices ? "PENDING" : "DELIVERED" })) };
+    ccPushes.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.put(`${API}/central-control/policy`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("central.control.manage")) return denied();
+    const b = (await request.json()) as { changes: { entity: string; field: string; allowed: boolean }[] };
+    b.changes.forEach((c) => { ccAllowed[`${c.entity}.${c.field}`] = c.allowed; });
+    ccAllowed = { ...ccAllowed };
+    for (let i = ccOverrides.length - 1; i >= 0; i--) {
+      const o = ccOverrides[i];
+      if (o && !ccAllowed[`${o.entity}.${o.field}`]) ccOverrides.splice(i, 1);
+    }
+    return HttpResponse.json(ccPolicy());
+  })),
+  http.get(`${API}/central-control/records`, withAuth(() => HttpResponse.json([{ id: "rec-1", label: "Paracetamol 500 mg" }, { id: "rec-2", label: "Amoxicillin 250 mg" }]))),
+  http.get(`${API}/central-control/overrides`, withAuth(() => HttpResponse.json(ccOverrides))),
+  http.post(`${API}/central-control/overrides`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { id: string; branchId: string; entity: string; entityId: string; field: string; value: string };
+    if (!ccAllowed[`${b.entity}.${b.field}`]) return HttpResponse.json({ code: "CENTRAL_OVERRIDE_NOT_ALLOWED", detail: "Head office has not allowed outlets to change this field." }, { status: 409 });
+    const f = ccFields.find((x) => x.entity === b.entity && x.field === b.field);
+    const row = { id: b.id, branchId: b.branchId, branchName: ccOutlets.find((o) => o.id === b.branchId)?.name ?? "", entity: b.entity, entityId: b.entityId, entityLabel: b.entityId === "rec-1" ? "Paracetamol 500 mg" : "Amoxicillin 250 mg", field: b.field, fieldLabel: f?.label ?? b.field, value: b.value, by: "Owner", at: new Date().toISOString() };
+    ccOverrides.unshift(row);
+    return HttpResponse.json(row);
+  })),
+  http.delete(`${API}/central-control/overrides/:id`, withAuth(({ params }) => {
+    const i = ccOverrides.findIndex((o) => o.id === params.id);
+    if (i >= 0) ccOverrides.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/central-control`, withAuth(({ user }) => (permissionsOf(user).includes("central.control.view")
+    ? HttpResponse.json({ entities: ccEntities.map((e) => ({ ...e, changedSincePush: !ccPushes.some((p) => p.entity === e.code), lastPush: ccPushes.find((p) => p.entity === e.code) ? { id: "x", at: new Date().toISOString(), by: "Owner", records: e.records, pendingOutlets: 1 } : undefined })), outlets: ccOutlets, policy: ccPolicy(), canManage: permissionsOf(user).includes("central.control.manage"), canOverride: permissionsOf(user).includes("central.override.set") })
+    : denied()))),
+];
+
+// ---- Custom fields (PLT-30): in memory.
+type CfDef = { id: string; target: string; targetLabel: string; key: string; label: string; type: string; options?: string[]; required: boolean; searchable: boolean; printable: boolean; active: boolean; sortOrder: number; version: number };
+const cfTargets = [{ code: "ITEM", label: "Items" }, { code: "PARTY", label: "Customers and suppliers" }, { code: "SALES_INVOICE", label: "Sales invoices" }];
+const cfDefs: CfDef[] = [];
+const cfValues: Record<string, string> = {};
+const customFieldHandlers = [
+  http.get(`${API}/custom-fields/options`, withAuth(() => HttpResponse.json({ targets: cfTargets, types: ["TEXT", "NUMBER", "DATE", "LIST"], maxChoices: 50, maxTextLength: 500 }))),
+  http.get(`${API}/custom-fields/values`, withAuth(({ request }) => {
+    const u = new URL(request.url);
+    const target = u.searchParams.get("target");
+    const recordId = u.searchParams.get("recordId");
+    return HttpResponse.json({ target, recordId, locked: false, fields: cfDefs.filter((d) => d.target === target && d.active).map((d) => ({ fieldId: d.id, key: d.key, label: d.label, type: d.type, options: d.options, required: d.required, printable: d.printable, value: cfValues[`${d.id}:${recordId}`] })) });
+  })),
+  http.put(`${API}/custom-fields/values`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { target: string; recordId: string; values: Record<string, string> };
+    for (const [fieldId, v] of Object.entries(b.values)) {
+      const d = cfDefs.find((x) => x.id === fieldId);
+      if (d?.required && !v.trim()) return HttpResponse.json({ code: "CUSTOM_FIELD_INVALID", detail: `${d.label} is required.`, field: d.key }, { status: 400 });
+      cfValues[`${fieldId}:${b.recordId}`] = v;
+    }
+    return HttpResponse.json({ target: b.target, recordId: b.recordId, locked: false, fields: [] });
+  })),
+  http.get(`${API}/custom-fields`, withAuth(({ request }) => {
+    const target = new URL(request.url).searchParams.get("target");
+    return HttpResponse.json(cfDefs.filter((d) => !target || d.target === target));
+  })),
+  http.post(`${API}/custom-fields`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as Omit<CfDef, "targetLabel" | "active" | "sortOrder" | "version">;
+    if (cfDefs.some((d) => d.target === b.target && d.key === b.key)) return HttpResponse.json({ code: "CUSTOM_FIELD_KEY_TAKEN", detail: "A field with this key already exists.", field: "key" }, { status: 409 });
+    const row: CfDef = { ...b, targetLabel: cfTargets.find((t) => t.code === b.target)?.label ?? b.target, active: true, sortOrder: cfDefs.length * 10, version: 0 };
+    cfDefs.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.put(`${API}/custom-fields/:id`, withAuth(async ({ params, request }) => {
+    const i = cfDefs.findIndex((d) => d.id === params.id);
+    const cur = cfDefs[i];
+    if (!cur) return HttpResponse.json({ code: "CUSTOM_FIELD_NOT_FOUND", detail: "We couldn’t find that field." }, { status: 404 });
+    const b = (await request.json()) as Partial<CfDef>;
+    cfDefs[i] = { ...cur, ...b, version: cur.version + 1 };
+    return HttpResponse.json(cfDefs[i]);
+  })),
+];
+
+// ---- Clone set-up (PLT-31): in memory.
+const cloneBranches = [{ id: "cb-north", name: "North shop", code: "NORTH", company: "First Co", headOffice: true }, { id: "cb-west", name: "West shop", code: "WEST", company: "First Co", headOffice: false }];
+const cloneKinds = [{ code: "RACKS", label: "Racks and shelves", description: "The rack codes, names and shelf notes." }, { code: "SERIES", label: "Number series", description: "The branch's own series with new prefixes." }];
+const cloneRuns: { id: string; sourceId: string; sourceName: string; targetId: string; targetName: string; results: { code: string; label: string; copied: number; skipped: number; note?: string }[]; copied: number; by: string; at: string }[] = [];
+const branchCloneHandlers = [
+  http.get(`${API}/branch-clone/options`, withAuth(({ user }) => (permissionsOf(user).includes("tenancy.clone.view") ? HttpResponse.json({ branches: cloneBranches, kinds: cloneKinds, alreadyShared: ["Settings", "Print templates", "Roles and permissions", "Items, parties, prices and other masters"] }) : denied()))),
+  http.get(`${API}/branch-clone/preview`, withAuth(() => HttpResponse.json({ kinds: cloneKinds.map((k) => ({ code: k.code, label: k.label, inSource: 3, inTarget: cloneRuns.length ? 3 : 0, action: cloneRuns.length ? "SKIP" : "COPY", reason: cloneRuns.length ? "The new branch already has some, so nothing is copied over them." : undefined })) }))),
+  http.post(`${API}/branch-clone`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("tenancy.clone.manage")) return denied();
+    const b = (await request.json()) as { id: string; sourceBranchId: string; targetBranchId: string; kinds: string[] };
+    if (b.sourceBranchId === b.targetBranchId) return HttpResponse.json({ code: "CLONE_INVALID", detail: "Choose a different branch to copy to.", field: "targetBranchId" }, { status: 400 });
+    const results = cloneKinds.filter((k) => b.kinds.includes(k.code)).map((k) => ({ code: k.code, label: k.label, copied: 3, skipped: 0 }));
+    const row = { id: b.id, sourceId: b.sourceBranchId, sourceName: cloneBranches.find((x) => x.id === b.sourceBranchId)?.name ?? "", targetId: b.targetBranchId, targetName: cloneBranches.find((x) => x.id === b.targetBranchId)?.name ?? "", results, copied: results.length * 3, by: "Owner", at: new Date().toISOString() };
+    cloneRuns.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.get(`${API}/branch-clone/history`, withAuth(() => HttpResponse.json({ items: cloneRuns, page: 0, size: 10, totalItems: cloneRuns.length, totalPages: cloneRuns.length ? 1 : 0 }))),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -6611,6 +7164,9 @@ const EXPORTS: { path: string; permission: string; name: string; header: string[
   { path: "/reorder/suggestions/export", permission: "purchase.reorder.view", name: "reorder-20261213.csv", header: ["Medicine"], row: ["x"] },
   { path: "/reports/profit/export", permission: "reporting.profit.export", name: "profit-20261213.csv", header: ["Name"], row: ["x"] },
   { path: "/reports/profit/rates/export", permission: "reporting.profit.export", name: "rates-20261213.csv", header: ["Name"], row: ["x"] },
+  { path: "/reports/salesmen/export", permission: "reporting.salesman.export", name: "salesman-commission-20261213.csv", header: ["Salesman", "Commission"], row: ["Arun", "5.50"] },
+  { path: "/reports/staff-performance/export", permission: "reporting.staff.export", name: "staff-performance-user-20261213.csv", header: ["Person", "Sales"], row: ["Owner", "150.00"] },
+  { path: "/reports/manufacturers/export", permission: "reporting.manufacturer.export", name: "manufacturer-wise-20261213.csv", header: ["Manufacturer", "Net sales"], row: ["Acme Pharma", "10.00"] },
   { path: "/reports/sales/customers/export", permission: "reporting.salesregister.export", name: "sales-by-customer-performance-20261213.csv", header: ["Customer", "Sales"], row: ["Ravi Medicals", "300.00"] },
   { path: "/finance/ledgers/customers/export", permission: "reporting.outstanding.export", name: "receivables-ageing-20261213.csv", header: ["Customer", "Owes us"], row: ["Example Medicals", "500.00"] },
   { path: "/finance/ledgers/suppliers/export", permission: "reporting.outstanding.export", name: "payables-ageing-20261213.csv", header: ["Supplier", "We owe"], row: ["Sample Supplier", "250.00"] },
@@ -14899,6 +15455,7 @@ export const builtHandlers = [
   ...booksHandlers,
   ...reorderHandlers,
   ...platformPrivilegedHandlers,
+  ...platformReliabilityHandlers,
   ...platformLicenseHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
@@ -15469,6 +16026,21 @@ export const builtHandlers = [
   ...smsHandlers,
   ...finalAccountsHandlers,
   ...customerSalesHandlers,
+  ...manufacturerReportHandlers,
+  ...staffPerformanceHandlers,
+  ...salesmanReportHandlers,
+  ...exportCentreHandlers,
+  ...accountantAccessHandlers,
+  ...printDesignHandlers,
+  ...whatsappUsageHandlers,
+  ...ownerDigestHandlers,
+  ...securityCentreHandlers,
+  ...fraudHandlers,
+  ...securityPolicyHandlers,
+  ...dataResidencyHandlers,
+  ...centralControlHandlers,
+  ...customFieldHandlers,
+  ...branchCloneHandlers,
   ...ewayHandlers,
   ...rplHandlers,
   ...valuationHandlers,

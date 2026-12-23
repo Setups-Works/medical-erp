@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.platform;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.greaterThan;
@@ -13,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.meno.modules.platform.domain.PlatformUser;
-import com.setupsworks.meno.modules.platform.domain.SoftwareKey;
+import com.setupsworks.meno.common.crypto.SoftwareKey;
 import com.setupsworks.meno.modules.platform.repository.PlatformUserRepository;
 import com.setupsworks.meno.security.TenantContext;
 import com.setupsworks.meno.support.CrossTenantSupport;
@@ -67,6 +68,10 @@ class PrivilegedAccessIntegrationTest {
     PasswordEncoder encoder;
     @Autowired
     PlatformTransactionManager tx;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired
+    com.setupsworks.meno.modules.platform.service.BreakGlassReminderService reminders;
 
     private String login(String email) throws Exception {
         return "Bearer " + JsonPath.read(send(post(AUTH + "/login"), null, "{\"email\":\"" + email + "\",\"password\":\"" + PASS + "\"}")
@@ -406,6 +411,42 @@ class PrivilegedAccessIntegrationTest {
         send(put(P + "/break-glass/accounts/" + acc), a, "{\"active\":false}").andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
         send(post(AUTH + "/break-glass"), null, "{\"email\":\"emergency@platform.test\",\"password\":\"" + password + "\",\"reason\":\"Trying again later\"}")
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anUnreviewedBreakGlassUseIsRemindedUntilItIsReviewed() throws Exception {
+        String a = staffA();
+        String b = staffB();
+        String password = "another-long-sealed-break-glass-password";
+        send(post(P + "/break-glass/accounts"), a, "{\"email\":\"reminder@platform.test\",\"fullName\":\"Reminder\",\"password\":\"" + password + "\"}").andExpect(status().isCreated());
+        String json = send(post(AUTH + "/break-glass"), null, "{\"email\":\"reminder@platform.test\",\"password\":\"" + password + "\",\"reason\":\"Reminder test of an urgent use\"}").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(json).contains("accessToken");
+        send(get(P + "/options"), a, null).andExpect(jsonPath("$.settings[?(@.code=='break_glass_review_hours')].value", hasItem(24)));
+        // Too soon: nothing.
+        assertThat((int) TenantContext.callAsSystem(() -> reminders.remind())).isZero();
+        // Past the wait and still unreviewed: one HIGH alert, then quiet until the next interval.
+        TenantContext.runAsSystem(() -> jdbc.update("update break_glass_event set at = now() - interval '25 hours' where reason = 'Reminder test of an urgent use'"));
+        assertThat((int) TenantContext.callAsSystem(() -> reminders.remind())).isEqualTo(1);
+        assertThat((int) TenantContext.callAsSystem(() -> reminders.remind())).isZero();
+        send(get("/api/v1/platform/security/alerts?status=OPEN"), a, null).andExpect(jsonPath("$.items[?(@.ruleCode=='BREAK_GLASS_UNREVIEWED')].severity", hasItem("HIGH")));
+        TenantContext.runAsSystem(() -> jdbc.update("update break_glass_event set reminded_at = now() - interval '25 hours' where reason = 'Reminder test of an urgent use'"));
+        assertThat((int) TenantContext.callAsSystem(() -> reminders.remind())).isEqualTo(1);
+        // Reviewed: no more reminders. A review by someone else is what stops them.
+        String events = send(get(P + "/break-glass/events"), a, null).andReturn().getResponse().getContentAsString();
+        String eid = first(events, "$.items[?(@.reason=='Reminder test of an urgent use')].id");
+        int ev = ((Number) first(events, "$.items[?(@.reason=='Reminder test of an urgent use')].version")).intValue();
+        send(post(P + "/break-glass/events/" + eid + "/review").header("If-Match", "\"" + ev + "\""), b, "{\"note\":\"Checked the log: handled.\"}").andExpect(status().isOk());
+        TenantContext.runAsSystem(() -> jdbc.update("update break_glass_event set reminded_at = now() - interval '25 hours' where reason = 'Reminder test of an urgent use'"));
+        assertThat((int) TenantContext.callAsSystem(() -> reminders.remind())).isZero();
+        // A limit of 0 switches the reminder off.
+        TenantContext.runAsSystem(() -> jdbc.update("update break_glass_event set reviewed_by = null, reviewed_at = null where reason = 'Reminder test of an urgent use'"));
+        setting(a, "break_glass_review_hours", 0);
+        assertThat((int) TenantContext.callAsSystem(() -> reminders.remind())).isZero();
+        setting(a, "break_glass_review_hours", 24);
+        // Leave the shared state as found for the other tests.
+        TenantContext.runAsSystem(() -> jdbc.update("delete from break_glass_event where reason = 'Reminder test of an urgent use'"));
+        String acc = first(send(get(P + "/staff"), a, null).andReturn().getResponse().getContentAsString(), "$.items[?(@.email=='reminder@platform.test')].id");
+        send(put(P + "/break-glass/accounts/" + acc), a, "{\"active\":false}").andExpect(status().isOk());
     }
 
     @Test

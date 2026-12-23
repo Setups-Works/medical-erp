@@ -118,6 +118,10 @@ Rules:
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  | `reporting.salesregister.view` |
 | Reports | Customer-wise Sales | /reports/sales/customers | B | RPT-02, ANX-03 |  |  | `reporting.salesregister.view` |
+| Reports | Manufacturer-wise Reports | /reports/manufacturers | B | RPT-20 |  |  | `reporting.manufacturer.view` |
+| Reports | Staff Performance | /reports/staff-performance | B | ANX-08 |  |  | `reporting.staff.view` |
+| Reports | Fraud Alerts | /reports/fraud-alerts | B | SEC-05 |  |  | `reporting.fraud.view` |
+| Reports | Salesman Report | /reports/salesmen | W | WHS-09 |  |  | `reporting.salesman.view` |
 | Reports | Outstanding Report | /reports/outstanding | B | RPT-07, RPT-17 |  |  | `party.outstanding.view` |
 | Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  | `reporting.purchase.view` |
 | Reports | Stock Reports | /reports/stock | B | RPT-04, INV-13 |  |  | `inventory.stock.view` |
@@ -151,6 +155,17 @@ Rules:
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
 | Administration | Devices | /admin/devices | B | PLT-11, DSK-05 |  |  | `sync.device.view` |
 | Administration | Import Centre | /admin/imports | B | PLT-16, ADM-06 |  |  | `imports.job.view` |
+| Administration | Clone Set-up | /admin/clone | B | PLT-31 |  |  | `tenancy.clone.view` |
+| Administration | Custom Fields | /admin/custom-fields | B | PLT-30 |  |  | `customfield.field.view` |
+| Administration | Head-office Control | /admin/central-control | B | PLT-29 |  |  | `central.control.view` |
+| Administration | Data & Residency | /admin/data | B | PLT-37 |  |  | `data.exit.view` |
+| Administration | Security Policies | /admin/security | B | PLT-35, PLT-36 |  |  | `security.policy.view` |
+| Administration | Security Centre | /admin/security-center | B | SEC-12, SEC-13 |  |  | `security.centre.view` |
+| Administration | Owner Digest | /admin/notifications/digest | B | NTF-07 |  |  | `reporting.digest.view` |
+| Administration | WhatsApp Usage | /admin/integrations/whatsapp/usage | B | NTF-08 |  |  | `notification.whatsapp.view` |
+| Administration | Print Designer | /admin/printing/designer | B | DOC-05 |  |  | `sales.printdesign.view` |
+| Administration | Accountant Access | /admin/accountant-access | B | PLT-27 |  |  | `identity.accountant.view` |
+| Administration | Export Centre | /admin/exports | B | RPT-11, ADM-07, SEC-11 |  |  | `reporting.export.view` |
 | Administration | Data Migration | /admin/migration | B | PLT-26 |  |  | `imports.job.view` |
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  | `approval.request.view` |
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |
@@ -176,7 +191,7 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 | Customers | Plan catalogue | /platform/plans | LIC-01 | `platform.plan.manage` |
 | Operations | Reference data | /platform/reference-data | PLT-22 | `platform.reference.view` |
 | Operations | Feature flags & releases | /platform/releases | PLT-39 | `platform.release.view` |
-| Operations | Reliability | /platform/reliability | PLT-41, PLT-43, SEC-15 |  |
+| Operations | Reliability | /platform/reliability | PLT-41, PLT-43, SEC-15 | `platform.reliability.view` |
 | Security | Security assurance | /platform/security | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 | `platform.security.view` |
 | Security | Privileged access | /platform/privileged-access | SEC-06 | `platform.privileged.view` |
 | Security | Keys & secrets | /platform/keys | SEC-03, SEC-04 |  |

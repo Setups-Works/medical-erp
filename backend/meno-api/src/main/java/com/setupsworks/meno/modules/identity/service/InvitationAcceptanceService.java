@@ -58,10 +58,12 @@ class InvitationAcceptanceService implements InvitationAcceptance {
     private final IdentityProperties identity;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final TenantSecurityPolicyService policies;
 
     InvitationAcceptanceService(InvitationRepository invitations, AppUserRepository users,
             RoleDefinitionRepository roles, BranchDirectory branchDirectory, TenantFacade tenants,
-            PasswordEncoder passwordEncoder, IdentityProperties identity, AuditRecorder audit, Clock clock) {
+            PasswordEncoder passwordEncoder, IdentityProperties identity, AuditRecorder audit, Clock clock, TenantSecurityPolicyService policies) {
+        this.policies = policies;
         this.audit = audit;
         this.invitations = invitations;
         this.users = users;
@@ -88,7 +90,7 @@ class InvitationAcceptanceService implements InvitationAcceptance {
         String inviter = invitation.getCreatedBy() == null ? business
                 : users.findById(invitation.getCreatedBy()).map(AppUser::getFullName).orElse(business);
         return new InvitationPreview(business, roleName, branchNames, inviter, masked(invitation),
-                invitation.getExpiresAt(), identity.minPasswordLength());
+                invitation.getExpiresAt(), policies.minLength(invitation.getTenantId()));
     }
 
     @Override
@@ -96,10 +98,8 @@ class InvitationAcceptanceService implements InvitationAcceptance {
     public LoginAccount accept(String token, Accept command) {
         Invitation invitation = usable(token);
         UUID tenantId = invitation.getTenantId();
-        if (command.password().length() < identity.minPasswordLength()) {
-            throw new MenoException(HttpStatus.BAD_REQUEST, "IDENTITY_PASSWORD_TOO_SHORT",
-                    "Use at least " + identity.minPasswordLength() + " characters for the password.");
-        }
+        // The business's own password rules (PLT-35); the standard minimum length when it has none.
+        policies.checkPassword(tenantId, command.password());
         if (invitation.getEmail() == null) {
             // Mobile-only invitations exist only once SMS is set up; a sign-in still needs an email today.
             throw new MenoException(HttpStatus.CONFLICT, "IDENTITY_INVITATION_EMAIL_REQUIRED",

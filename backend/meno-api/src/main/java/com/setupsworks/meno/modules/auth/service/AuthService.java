@@ -22,6 +22,7 @@ import com.setupsworks.meno.modules.auth.domain.RefreshToken;
 import com.setupsworks.meno.modules.auth.repository.RefreshTokenRepository;
 import com.setupsworks.meno.modules.identity.api.CredentialCheck;
 import com.setupsworks.meno.modules.identity.api.LoginAccount;
+import com.setupsworks.meno.modules.identity.api.LoginProtection;
 import com.setupsworks.meno.security.JwtTokenService;
 import com.setupsworks.meno.security.JwtTokenService.AccessToken;
 
@@ -52,10 +53,12 @@ public class AuthService {
     private final AuditRecorder audit;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final LoginProtection protection;
 
     public AuthService(CredentialCheck credentials, RefreshTokenRepository refreshTokens,
             JwtTokenService jwtTokenService, AuthProperties properties, AuditRecorder audit, Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, LoginProtection protection) {
+        this.protection = protection;
         this.audit = audit;
         this.events = events;
         this.credentials = credentials;
@@ -80,8 +83,23 @@ public class AuthService {
             case CredentialCheck.Result.Disabled ignored -> throw new MenoException(
                     HttpStatus.FORBIDDEN, "AUTH_ACCOUNT_DISABLED", "This account is disabled.");
         };
+        // Login protection (SEC-13): the device and network are noted, a new one is alerted, and when the business asks for it a risky sign-in must answer a passkey first (no token until then).
+        LoginProtection.StepUp stepUp = protection.assess(account, client == null ? null : client.ip(), client == null ? null : client.userAgent());
+        if (stepUp != null) {
+            throw new MenoException(HttpStatus.UNAUTHORIZED, "AUTH_STEP_UP_REQUIRED", "Confirm it is you with your passkey.")
+                    .setProperty("challengeId", stepUp.challengeId().toString()).setProperty("challenge", stepUp.challenge()).setProperty("rpId", stepUp.rpId())
+                    .setProperty("credentialIds", stepUp.credentialIds()).setProperty("timeoutSeconds", stepUp.timeoutSeconds());
+        }
         audit.record(AuditEvent.of(AuditAction.SIGN_IN, AuditEntity.USER, account.userId(),
                 account.fullName() + " signed in").by(account.tenantId(), account.userId()));
+        return issueTokens(account, Uuids.v7(), client, clock.instant());
+    }
+
+    /** The second step of a risky sign-in: the passkey's answer to the challenge the sign-in sent. Issues the tokens on success. */
+    public AuthResult stepUp(UUID challengeId, String credentialId, String clientData, String authenticatorData, String signature, ClientInfo client) {
+        LoginAccount account = protection.verifyStepUp(challengeId, credentialId, clientData, authenticatorData, signature);
+        audit.record(AuditEvent.of(AuditAction.SIGN_IN, AuditEntity.USER, account.userId(),
+                account.fullName() + " signed in with a passkey").by(account.tenantId(), account.userId()));
         return issueTokens(account, Uuids.v7(), client, clock.instant());
     }
 
@@ -117,6 +135,13 @@ public class AuthService {
         if (account == null) {
             refreshTokens.revokeFamily(current.getFamilyId(), now);
             throw invalidRefresh();
+        }
+        try {
+            // The business's idle and total session limits (PLT-35).
+            protection.enforceSessionLimits(account.tenantId(), refreshTokens.startedAt(current.getFamilyId()), current.getCreatedAt());
+        } catch (MenoException e) {
+            refreshTokens.revokeFamily(current.getFamilyId(), now);
+            throw e;
         }
         AuthResult result = issueTokens(account, current.getFamilyId(), client, now);
         current.rotateTo(result.refreshTokenId(), now);

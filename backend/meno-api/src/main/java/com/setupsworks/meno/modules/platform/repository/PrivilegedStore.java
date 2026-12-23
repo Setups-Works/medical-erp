@@ -485,4 +485,20 @@ public class PrivilegedStore {
                 (rs, i) -> new Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5),
                         rs.getLong(6), rs.getLong(7)));
     }
+
+    public record Unreviewed(UUID id, UUID userId, String staffName, Instant at, String reason) {
+    }
+
+    /** Break-glass uses nobody has reviewed that happened before {@code before} and were not reminded since {@code remindedBefore}. */
+    public List<Unreviewed> unreviewedDue(Instant before, Instant remindedBefore) {
+        return jdbc.query("""
+                select e.id, e.user_id, u.full_name, e.at, e.reason from break_glass_event e join platform_user u on u.id = e.user_id
+                where e.reviewed_at is null and e.at <= :before and (e.reminded_at is null or e.reminded_at <= :rb) order by e.at""",
+                new MapSqlParameterSource("before", java.sql.Timestamp.from(before)).addValue("rb", java.sql.Timestamp.from(remindedBefore)),
+                (rs, n) -> new Unreviewed(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getTimestamp(4).toInstant(), rs.getString(5)));
+    }
+
+    public void markReminded(UUID eventId, Instant now) {
+        jdbc.update("update break_glass_event set reminded_at = :now where id = :id", new MapSqlParameterSource("now", java.sql.Timestamp.from(now)).addValue("id", eventId));
+    }
 }

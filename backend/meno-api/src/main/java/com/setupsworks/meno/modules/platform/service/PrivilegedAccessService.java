@@ -191,6 +191,11 @@ public class PrivilegedAccessService {
                 min = 5;
                 max = 1440;
             }
+            case "break_glass_review_hours" -> {
+                // 0 = no reminder.
+                min = 0;
+                max = 720;
+            }
             case "break_glass_minutes" -> {
                 min = 5;
                 max = 240;

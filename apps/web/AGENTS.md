@@ -453,3 +453,51 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Customer-wise sales (RPT-02)
 `/reports/sales/customers` is `features/customerSales/components/CustomerSalesScreen.tsx`: summary cards, a status filter with counts, the table and a download.
+
+## Manufacturer-wise reports (RPT-20)
+`/reports/manufacturers` is `features/manufacturerReport/components/ManufacturerReportScreen.tsx`: totals, a table per manufacturer (sold, returned with rate, net, stock value, expired, near expiry), search, dates and a download.
+
+## Staff performance (ANX-08)
+`/reports/staff-performance` is `features/staffPerformance/components/StaffPerformanceScreen.tsx`: a view switch (person, salesman, outlet, counter shifts), totals, the table, search, dates and a download.
+
+## Salesman report (WHS-09)
+`/reports/salesmen` is `features/salesmanReport/components/SalesmanReportScreen.tsx`: totals, a table per salesman (commission %, customers, bills, sales, returned, net sales, commission), search, dates, an active filter and a download. Salesman names link to the master.
+
+## Export centre (RPT-11, ADM-07, SEC-11)
+`/admin/exports` is `features/exportCentre/components/ExportCentreScreen.tsx`: tabs New export (source, format, filters; restricted data says it waits for approval), Exports (jobs with Download / Run now / Cancel, class and bulk badges, kept-until date), Scheduled emails (list, pause, edit, remove; sheet with Zod `exportScheduleForm`), Data classes. Options, formats, periods, frequencies and classes all come from `GET /api/v1/exports/options`.
+
+## Accountant access (PLT-27)
+`/admin/accountant-access` is `features/accountantAccess/components/AccountantAccessScreen.tsx`: list with status, last day and view count; Invite sheet (Zod `accountantInviteForm`), Last day sheet, What they viewed sheet, End access confirmation; the scope (what an accountant can see) is listed from the API.
+
+## Print designer (DOC-05)
+`/admin/printing/designer` is `features/printDesigner/components/PrintDesignerScreen.tsx`: field checklist, logo upload, terms, copies and copy names on the left; the preview on the right is the real `InvoiceSheet` on a made-up bill (`sampleBill.ts`), so it never drifts from what prints.
+
+## WhatsApp usage (NTF-08)
+`/admin/integrations/whatsapp/usage` is `features/whatsappUsage/components/WhatsAppUsageScreen.tsx`: tabs Usage (month, totals, cap card with form, by category / branch / template), Templates (list and sheet), Rates (effective-dated form and table), Messages (log with status filter).
+
+## Owner digest (NTF-07)
+`/admin/notifications/digest` is `features/ownerDigest/components/OwnerDigestScreen.tsx`: the settings card (switch, hour, sections, email and WhatsApp recipients; Zod `ownerDigestForm`), today's preview with Send now, and the send log.
+
+## Security centre (SEC-12, SEC-13)
+`/admin/security-center` is `features/securityCentre/components/SecurityCentreScreen.tsx`: score and recommendations, passkey coverage and administrators, your passkeys (browser WebAuthn through `features/platform/webauthn.ts`), the login-protection policy, live sessions and devices, and the risky-event log. The sign-in screen answers `AUTH_STEP_UP_REQUIRED` by asking the browser's passkey and posting `/api/v1/auth/step-up` (`useStepUpLogin`).
+
+## Fraud alerts (SEC-05)
+`/reports/fraud-alerts` is `features/fraudAlerts/components/FraudAlertsScreen.tsx`: tabs Alerts (status and rule filters, Check now, a case sheet with notes and Start review / Dismiss / Confirm, each needing a note) and Rules (on or off, threshold, look-back days, business hours).
+
+## Security policies (PLT-35, PLT-36)
+`/admin/security` is `features/securityPolicy/components/SecurityPolicyScreen.tsx`: tabs Policies (password rules, idle and session limits, passkey-only roles with grace days, counter device binding; Zod `securityPolicyForm`) and Data protection (sealed fields by vault with how many rows are behind, Rotate keys now, history). The api client sends `X-Meno-Device` from the desktop bridge; the sign-in screen sends a passkey-only role with no passkey to the security centre.
+
+## Data & residency (PLT-37)
+`/admin/data` is `features/dataResidency/components/DataResidencyScreen.tsx`: where the database, backups and files are kept (verdict per place), the records the law makes the business keep, and `ExitPanel` (ask to leave with a client id, take and download the full export, type the business name to erase after the cooling-off period, certificate view with PDF download).
+
+## Head-office control (PLT-29)
+`/admin/central-control` is `features/centralControl/components/CentralControlScreen.tsx` with four tabs: push to outlets, push log per outlet, override rules (which fields an outlet may change) and outlet overrides (set by an outlet manager, cleared by head office).
+
+## Custom fields (PLT-30)
+`/admin/custom-fields` is `features/customFields/components/CustomFieldsScreen.tsx` (list by place, `FieldSheet` to define or change). `CustomFieldsCard` (target + record id) shows and saves a record's values; it is mounted on the medicine and customer detail screens and renders nothing when no field is defined for that kind of record.
+
+## Clone set-up (PLT-31)
+`/admin/clone` is `features/branchClone/components/CloneScreen.tsx`: pick a source and a target branch, see the preview per kind, tick the kinds and clone; the result and the history show what was copied and what was left out.
+
+## Reliability (PLT-41, PLT-43, SEC-15)
+`/platform/reliability` is `features/platform/components/ReliabilityScreen.tsx` (staff realm, `platformApi`): Overview (the checks with words, the tier and its RPO / RTO), Backups and copies (each copy's region, encryption, lock, deletion protection, credentials; record a copy; record the recovery window), Restore drills (timed against the RTO), Performance budgets, Settings. `tests/e2e/perf-budgets.spec.ts` holds the browser-side budgets in CI.

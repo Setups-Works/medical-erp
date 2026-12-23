@@ -410,6 +410,38 @@ export type ChequeFormat = S["ChequeFormat"];
 export type RateNoteSummary = S["RateNoteSummary"];
 export type PeriodLock = S["PeriodLock"];
 export type FinancialYear = S["FinancialYear"];
+export type SalesmanReport = S["SalesmanReport"];
+export type ExportJob = S["ExportJob"];
+export type ExportJobPage = S["ExportJobPage"];
+export type ExportOptions = S["ExportOptions"];
+export type ExportSourceView = S["ExportSourceView"];
+export type ExportFieldClass = S["ExportFieldClass"];
+export type ExportSchedule = S["ExportSchedule"];
+export type AccountantAccess = S["AccountantAccess"];
+export type AccountantView = S["AccountantView"];
+export type PrintDesign = S["PrintDesign"];
+export type WhatsAppUsageSummary = S["WhatsAppUsageSummary"];
+export type WhatsAppUsageTotal = S["WhatsAppUsageTotal"];
+export type WhatsAppTemplate = S["WhatsAppTemplate"];
+export type WhatsAppRate = S["WhatsAppRate"];
+export type WhatsAppMessage = S["WhatsAppMessage"];
+export type OwnerDigestSettings = S["OwnerDigestSettings"];
+export type OwnerDigestRun = S["OwnerDigestRun"];
+export type SecurityCentre = S["TenantSecurityCentre"];
+export type SecurityAdmin = S["TenantSecurityAdmin"];
+export type SecuritySession = S["TenantSecuritySession"];
+export type SecurityDevice = S["TenantSecurityDevice"];
+export type SecurityEvent = S["TenantSecurityEvent"];
+export type SecurityPolicy = S["TenantSecurityPolicy"];
+export type PasskeyView = S["PasskeyView"];
+export type FraudAlert = S["FraudAlert"];
+export type FraudRule = S["FraudRule"];
+export type SalesmanReportRow = S["SalesmanReportRow"];
+export type StaffPerformance = S["StaffPerformance"];
+export type StaffPerformanceRow = S["StaffPerformanceRow"];
+export type CounterShiftRow = S["CounterShiftRow"];
+export type ManufacturerReport = S["ManufacturerReport"];
+export type ManufacturerReportRow = S["ManufacturerReportRow"];
 export type CustomerSales = S["CustomerSales"];
 export type CustomerSalesRow = S["CustomerSalesRow"];
 export type FinalAccounts = S["FinalAccounts"];
@@ -895,3 +927,52 @@ export type SignInSession = S["SignInSession"];
 export type DataHealthReport = S["DataHealthReport"];
 export type BankDashboardAccount = S["BankDashboardAccount"];
 export type BankEntry = S["BankEntry"];
+
+// Security policies and data protection (PLT-35, PLT-36)
+export type TenantSecurityPolicySettings = S["SecurityPolicySettings"];
+export type SecurityPolicyRoleOption = S["SecurityPolicyRole"];
+export type DataProtection = S["DataProtection"];
+export type VaultStatus = S["VaultStatus"];
+export type KeyRotationRun = S["KeyRotationRun"];
+export type KeyRotationResult = S["KeyRotationResult"];
+
+// Data residency and leaving MENO (PLT-37)
+export type DataResidency = S["DataResidency"];
+export type DataLocation = S["DataLocation"];
+export type RetentionRule = S["RetentionRule"];
+export type ExitRequest = S["ExitRequest"];
+export type ExitCertificate = S["ExitCertificate"];
+
+// Head-office control (PLT-29)
+export type CentralControl = S["CentralControl"];
+export type CentralEntity = S["CentralEntity"];
+export type CentralOutlet = S["CentralOutlet"];
+export type CentralPush = S["CentralPush"];
+export type CentralPushPage = S["CentralPushPage"];
+export type CentralPolicyEntity = S["CentralPolicyEntity"];
+export type CentralRecord = S["CentralRecord"];
+export type OutletOverride = S["OutletOverride"];
+
+// Custom fields (PLT-30)
+export type CustomFieldDef = S["CustomFieldDef"];
+export type CustomFieldOptions = S["CustomFieldOptions"];
+export type CustomFieldValue = S["CustomFieldValue"];
+export type CustomFieldValues = S["CustomFieldValues"];
+
+// Clone set-up (PLT-31)
+export type CloneOptions = S["CloneOptions"];
+export type ClonePreview = S["ClonePreview"];
+export type ClonePreviewKind = S["ClonePreviewKind"];
+export type CloneRun = S["CloneRun"];
+export type CloneHistory = S["CloneHistory"];
+export type CloneKindResult = S["CloneKindResult"];
+
+// Reliability (PLT-41, PLT-43, SEC-15)
+export type Reliability = S["Reliability"];
+export type ReliabilityCheck = S["ReliabilityCheck"];
+export type ReliabilityTier = S["ReliabilityTier"];
+export type ReliabilitySetting = S["ReliabilitySetting"];
+export type ReliabilityBackup = S["ReliabilityBackup"];
+export type ReliabilityCopy = S["ReliabilityCopy"];
+export type ReliabilityDrill = S["ReliabilityDrill"];
+export type ReliabilityBudget = S["ReliabilityBudget"];

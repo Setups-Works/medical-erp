@@ -26,7 +26,7 @@ The current Azure student plan fits **Pilot only**. Moving to Standard needs an 
 | Report up to 10k rows | ≤ 3 s, larger ones become export jobs | API |
 | Sync of 500 offline bills | ≤ 60 s after reconnect | desktop → API |
 
-A pull request that breaks a budget fails CI (k6 for API, Playwright traces for screens).
+A pull request that breaks a budget fails CI: `PerformanceBudgetIntegrationTest` (item search and bill save p95 on PostgreSQL, part of Backend verify) and `perf-budgets.spec.ts` (page load and POS keystroke, in the Playwright suite) both read `contracts/performance/budgets.json`, and a test keeps that file equal to the `perf_budget` table the Reliability page shows. Sync, report and offline-save budgets are not yet measured in CI.
 
 ## 3. Scale assumptions (design for, then test)
 

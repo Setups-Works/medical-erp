@@ -4,6 +4,130 @@
  */
 
 export interface paths {
+    "/api/v1/accountant-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Outside accountants, newest first
+         * @description Needs identity.accountant.view. Status: INVITED, INVITE_EXPIRED, ACTIVE, ENDED (last day passed) or REVOKED.
+         */
+        get: operations["listAccountantAccess"];
+        put?: never;
+        /**
+         * Invite an outside accountant
+         * @description Needs identity.accountant.manage. The id is made by the client: repeating the call returns the same access. The invitation goes by email.
+         */
+        post: operations["inviteAccountant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accountant-access/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Limits and what an accountant can see
+         * @description Needs identity.accountant.view. The scope is the list of view and export permissions the accountant role holds.
+         */
+        get: operations["getAccountantAccessOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accountant-access/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the last day of access
+         * @description Needs identity.accountant.manage. If-Match = version.
+         */
+        put: operations["extendAccountantAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accountant-access/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the invitation again
+         * @description Needs identity.accountant.manage. Only while the invitation is not accepted.
+         */
+        post: operations["resendAccountantInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accountant-access/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End an accountant's access now
+         * @description Needs identity.accountant.manage. The next call the accountant makes is refused. If-Match = version.
+         */
+        post: operations["revokeAccountantAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accountant-access/{id}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the accountant looked at
+         * @description Needs identity.accountant.view. Every call the accountant made (method and path), newest first.
+         */
+        get: operations["listAccountantViews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/bank-book": {
         parameters: {
             query?: never;
@@ -1567,6 +1691,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/step-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a risky sign-in with a passkey
+         * @description After login answered 401 AUTH_STEP_UP_REQUIRED with a challenge: send the passkey's answer here. Sets meno_refresh like login.
+         */
+        post: operations["stepUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/verification": {
         parameters: {
             query?: never;
@@ -1833,6 +1977,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/branch-clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy one branch's set-up to another
+         * @description Needs tenancy.clone.manage. The id makes a retry safe. Nothing is overwritten.
+         */
+        post: operations["cloneBranchSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branch-clone/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Earlier clones, newest first
+         * @description Needs tenancy.clone.view.
+         */
+        get: operations["listCloneHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branch-clone/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The branches, what can be cloned and what every branch already shares
+         * @description Needs tenancy.clone.view.
+         */
+        get: operations["getCloneOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branch-clone/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a clone would copy, add or leave out
+         * @description Needs tenancy.clone.view. Changes nothing.
+         */
+        get: operations["previewClone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/branches": {
         parameters: {
             query?: never;
@@ -2073,6 +2297,134 @@ export interface paths {
          * @description Same rules as approve. Nothing is changed. The reason (up to 200 characters) is optional.
          */
         post: operations["reject_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/central-control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What head office manages, the outlets and which fields an outlet may override
+         * @description Needs central.control.view.
+         */
+        get: operations["getCentralControl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/central-control/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What outlets have changed for themselves
+         * @description Needs central.control.view.
+         */
+        get: operations["listOutletOverrides"];
+        put?: never;
+        /**
+         * Change a field for one outlet
+         * @description Needs central.override.set. Only for a field head office allowed; the same field of the same record at the same outlet is replaced.
+         */
+        post: operations["setOutletOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/central-control/overrides/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an outlet's override
+         * @description Needs central.control.manage.
+         */
+        delete: operations["clearOutletOverride"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/central-control/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose which fields an outlet may override
+         * @description Needs central.control.manage. Turning a field off removes the overrides already set on it.
+         */
+        put: operations["saveOutletPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/central-control/pushes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The push log: every push and, per outlet, whether it has it
+         * @description Needs central.control.view.
+         */
+        get: operations["listCentralPushes"];
+        put?: never;
+        /**
+         * Push central data to outlets
+         * @description Needs central.control.manage. The id makes a retry safe. No outlets listed = every outlet except head office.
+         */
+        post: operations["pushCentralData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/central-control/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a central record to override
+         * @description Needs central.control.view.
+         */
+        get: operations["listCentralRecords"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3229,6 +3581,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/custom-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business's custom fields
+         * @description Needs customfield.field.view.
+         */
+        get: operations["listCustomFields"];
+        put?: never;
+        /**
+         * Define a custom field
+         * @description Needs customfield.field.manage. The id makes a retry safe. Key, target and type can't change later.
+         */
+        post: operations["createCustomField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-fields/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where a field can go and the types
+         * @description Needs customfield.field.view.
+         */
+        get: operations["getCustomFieldOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-fields/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Records whose value of a searchable field matches
+         * @description Needs customfield.field.view.
+         */
+        get: operations["searchCustomFieldValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-fields/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The custom fields of a record with the values saved
+         * @description Needs customfield.field.view. printableOnly = just the printable fields that have a value (for documents).
+         */
+        get: operations["getCustomFieldValues"];
+        /**
+         * Save custom field values on a record
+         * @description Needs customfield.value.edit. Blank clears a value; required fields must stay filled; a posted document can't change.
+         */
+        put: operations["saveCustomFieldValues"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-fields/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a custom field or switch it on or off
+         * @description Needs customfield.field.manage; If-Match = version.
+         */
+        put: operations["changeCustomField"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customer-claims": {
         parameters: {
             query?: never;
@@ -4037,6 +4497,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data-residency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the data lives, what the law makes the business keep, and the exit status
+         * @description Needs data.exit.view.
+         */
+        get: operations["getDataResidency"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-residency/exit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to leave MENO
+         * @description Needs data.exit.manage. The id makes a retry safe; the data can be erased only after the cooling-off period.
+         */
+        post: operations["requestExit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-residency/exit/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an open request to leave
+         * @description Needs data.exit.manage.
+         */
+        post: operations["cancelExit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-residency/exit/{id}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The deletion certificate
+         * @description Needs data.exit.view.
+         */
+        get: operations["getExitCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-residency/exit/{id}/certificate.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The deletion certificate as a PDF
+         * @description Needs data.exit.view.
+         */
+        get: operations["downloadExitCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-residency/exit/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erase the data and issue the deletion certificate
+         * @description Needs data.exit.manage, the full export, the end of the cooling-off period and the business name typed in.
+         */
+        post: operations["completeExit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-residency/exit/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the full export
+         * @description Needs data.exit.manage.
+         */
+        get: operations["downloadExitExport"];
+        put?: never;
+        /**
+         * Build the full export (a ZIP of every export source)
+         * @description Needs data.exit.manage. Replaces an earlier copy.
+         */
+        post: operations["takeExitExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-challans": {
         parameters: {
             query?: never;
@@ -4729,6 +5333,189 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exports, newest first
+         * @description Needs reporting.export.view. Your own; everyone's with reporting.export.manage. A kept file past its days reads EXPIRED.
+         */
+        get: operations["listExportJobs"];
+        put?: never;
+        /**
+         * Ask for an export
+         * @description Needs reporting.export.run and the source's own permission. The id is made by the client: repeating the call returns the same job. Restricted data waits for approval (status PENDING_APPROVAL); otherwise the file is made now (READY) or the job FAILED with a reason.
+         */
+        post: operations["createExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The data class of each classed field (SEC-11)
+         * @description Needs reporting.export.view. A field that is not listed is internal.
+         */
+        get: operations["listExportFieldClasses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What can be exported, in which formats, and what each needs
+         * @description Needs reporting.export.view. Each source says its filters, its data class and whether the signed-in person needs approval for it.
+         */
+        get: operations["getExportOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reports emailed on a schedule
+         * @description Needs reporting.export.view. Your own; everyone's with reporting.export.manage.
+         */
+        get: operations["listExportSchedules"];
+        put?: never;
+        /**
+         * Email a report on a schedule
+         * @description Needs reporting.export.schedule. The id is made by the client. Restricted data can't be scheduled (422 EXPORT_SCHEDULE_RESTRICTED).
+         */
+        post: operations["createExportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or pause a schedule
+         * @description Send the version in If-Match. The report itself can't be changed: make a new schedule.
+         */
+        put: operations["updateExportSchedule"];
+        post?: never;
+        /** Remove a schedule */
+        delete: operations["deleteExportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One export */
+        get: operations["getExportJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an export that is waiting for approval or to run */
+        post: operations["cancelExportJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the file of a finished export
+         * @description The person who asked, or reporting.export.manage. Audited. 410 EXPORT_EXPIRED once the kept days have passed.
+         */
+        get: operations["downloadExportFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the file of an approved export
+         * @description Only the person who asked, once the approver said yes.
+         */
+        post: operations["runExportJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/feature-flags": {
         parameters: {
             query?: never;
@@ -4904,6 +5691,146 @@ export interface paths {
          */
         put: operations["setActive"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alerts, newest first
+         * @description Needs reporting.fraud.view. Status OPEN, REVIEWING, DISMISSED or CONFIRMED; rule = a rule code. openCount = alerts still being worked.
+         */
+        get: operations["listFraudAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rules with this business's thresholds
+         * @description Needs reporting.fraud.view. A rule not changed shows its starting threshold (saved = false).
+         */
+        get: operations["listFraudRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/rules/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a rule on or off and set its threshold, window and hours
+         * @description Needs reporting.fraud.manage. First save of a rule: no If-Match; later: If-Match = version.
+         */
+        put: operations["saveFraudRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check today's activity now
+         * @description Needs reporting.fraud.manage. Raises an alert for each rule and person at or over the threshold that has none yet for today.
+         */
+        post: operations["runFraudCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One alert with its case notes
+         * @description Needs reporting.fraud.view.
+         */
+        get: operations["getFraudAlert"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a note to a case
+         * @description Needs reporting.fraud.manage. Notes are never changed or removed.
+         */
+        post: operations["addFraudCaseNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fraud-alerts/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a case: reviewing, dismissed or confirmed
+         * @description Needs reporting.fraud.manage. A note is required; dismissed and confirmed are final. If-Match = version.
+         */
+        post: operations["setFraudCaseStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7417,6 +8344,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/owner-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The digest settings (defaults when none are saved) and what can be chosen
+         * @description Needs reporting.digest.view.
+         */
+        get: operations["getOwnerDigestSettings"];
+        /**
+         * Set up or change the digest
+         * @description Needs reporting.digest.manage. First save: no If-Match; later: If-Match = version. A scheduled send runs as the person who saved.
+         */
+        put: operations["saveOwnerDigestSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/owner-digest/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today's digest as it would be sent
+         * @description Needs reporting.digest.view. Sections the person may not see say so.
+         */
+        get: operations["previewOwnerDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/owner-digest/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The send log, newest first
+         * @description Needs reporting.digest.view. Addresses and numbers are masked.
+         */
+        get: operations["listOwnerDigestRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/owner-digest/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send today's digest now to the saved recipients
+         * @description Needs reporting.digest.manage and saved settings. Each send is logged.
+         */
+        post: operations["sendOwnerDigestNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parties/merge": {
         parameters: {
             query?: never;
@@ -8887,7 +9898,7 @@ export interface paths {
          * Numbers at a glance
          * @description Waiting requests, running elevations, keys, unreviewed break-glass use.
          */
-        get: operations["overview_1"];
+        get: operations["overview_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9195,6 +10206,126 @@ export interface paths {
         get?: never;
         /** Move a business to a release channel */
         put: operations["setChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recovery, backups and their copies, drills, and performance budgets at a glance
+         * @description Needs platform.reliability.view.
+         */
+        get: operations["overview_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record where a backup was copied
+         * @description Needs platform.reliability.manage. One copy per backup and region; recording again replaces it.
+         */
+        post: operations["copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/drills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a timed restore drill
+         * @description Needs platform.reliability.manage. The id makes a retry safe; the tier's RTO is kept with the drill.
+         */
+        post: operations["drill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/measurements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record performance measurements (CI or by hand)
+         * @description Needs platform.reliability.manage. Each item has its own id; a replay is ignored.
+         */
+        post: operations["measurements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/pitr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record the database's recovery window
+         * @description Needs platform.reliability.manage. Reported by the operator's monitor.
+         */
+        put: operations["pitr"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reliability/settings/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a recovery setting
+         * @description Needs platform.reliability.manage; If-Match = the setting's version.
+         */
+        put: operations["setting"];
         post?: never;
         delete?: never;
         options?: never;
@@ -10137,6 +11268,79 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print-designs/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document types, their choosable fields and the limits
+         * @description Needs sales.printdesign.view.
+         */
+        get: operations["getPrintDesignOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print-designs/{docType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The design of a document type (the defaults when none is saved)
+         * @description Needs sales.printdesign.view. The ETag is the version.
+         */
+        get: operations["getPrintDesign"];
+        /**
+         * Save the design of a document type
+         * @description Needs sales.printdesign.manage. First save: no If-Match. Later saves: If-Match = version (409 when it moved on).
+         */
+        put: operations["savePrintDesign"];
+        post?: never;
+        /**
+         * Go back to the standard design
+         * @description Needs sales.printdesign.manage. Deletes the saved design.
+         */
+        delete: operations["resetPrintDesign"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print-designs/{docType}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The logo image
+         * @description Needs sales.printdesign.view or sales.invoice.print.
+         */
+        get: operations["getPrintLogo"];
+        put?: never;
+        /**
+         * Set the logo (PNG or JPEG)
+         * @description Needs sales.printdesign.manage and a saved design. The kind is found from the bytes, not the name.
+         */
+        post: operations["uploadPrintLogo"];
+        /** Remove the logo */
+        delete: operations["removePrintLogo"];
         options?: never;
         head?: never;
         patch?: never;
@@ -11532,6 +12736,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/manufacturers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales and returns of a period and today's stock and expiry, per manufacturer
+         * @description Needs reporting.manufacturer.view. from / to default to the last 90 days (configuration); q matches the manufacturer's name (2+ letters). Medicines with no manufacturer are one row. Money is a decimal string, before GST.
+         */
+        get: operations["getManufacturerReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/manufacturers/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the manufacturer-wise report as a CSV file
+         * @description The same filters as the list. Needs reporting.manufacturer.export; audited.
+         */
+        get: operations["exportManufacturerReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/msme-payables": {
         parameters: {
             query?: never;
@@ -12156,6 +13400,106 @@ export interface paths {
         };
         /** Monthly sales, money collected and purchases */
         get: operations["trends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/salesmen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each salesman's customers, bills, sales, returns, net sales and commission for a period
+         * @description Needs reporting.salesman.view. from / to default to the last 30 days. Commission = the salesman's commission percent on net sales, before GST by default (configuration). A salesman is the one on the customer's sales setup. Money is a decimal string.
+         */
+        get: operations["getSalesmanReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/salesmen/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the salesman report as a CSV file
+         * @description The same filters as the list. Needs reporting.salesman.export; audited.
+         */
+        get: operations["exportSalesmanReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/staff-performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bills, sales, average bill, discounts, returns and cancellations per person, salesman or outlet
+         * @description Needs reporting.staff.view. by = USER, SALESMAN or BRANCH (400 REPORTING_STAFF_BY_INVALID); from / to default to the last 30 days. A salesman is the one on the customer's sales setup. Money is a decimal string.
+         */
+        get: operations["getStaffPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/staff-performance/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The counter shifts of the POS register: cashier, bills, sales and average bill
+         * @description Needs reporting.staff.view.
+         */
+        get: operations["getStaffCounters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/staff-performance/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the staff performance as a CSV file
+         * @description The same filters as the list. Needs reporting.staff.export; audited.
+         */
+        get: operations["exportStaffPerformance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13097,6 +14441,218 @@ export interface paths {
         put: operations["updateSalt"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security-centre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The score, coverage, administrators, live sessions, devices, latest events and policy
+         * @description Needs security.centre.view.
+         */
+        get: operations["getSecurityCentre"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security-centre/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Risky events, newest first
+         * @description Needs security.centre.view. New device, new network, passkey checks, passkeys added or removed, sessions ended.
+         */
+        get: operations["listSecurityEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security-centre/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The security policy (defaults when none is saved)
+         * @description Needs security.centre.view.
+         */
+        get: operations["getSecurityPolicy"];
+        /**
+         * Change the alerts and the passkey check for risky sign-ins
+         * @description Needs security.centre.manage. First save: no If-Match; later: If-Match = version. The passkey check needs passkeys set up on the server.
+         */
+        put: operations["saveSecurityPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security-centre/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign one live session out
+         * @description Needs security.centre.manage. The session id is the one in the centre's list.
+         */
+        delete: operations["endSecuritySession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business's security policies (the standard when none is saved)
+         * @description Needs security.policy.view.
+         */
+        get: operations["getTenantSecurityPolicy"];
+        /**
+         * Change the security policies
+         * @description Needs security.policy.manage. First save: no If-Match; later: If-Match = version. A role can be required to use a passkey only if it can register one and passkeys are set up on the server.
+         */
+        put: operations["saveTenantSecurityPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security-policy/data-protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which sensitive fields are sealed, under which key, how many rows are behind, and the rotation history
+         * @description Needs security.policy.view.
+         */
+        get: operations["getDataProtection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security-policy/data-protection/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the sealed fields under the active keys (and seal PAN kept as plain text)
+         * @description Needs security.keys.manage. Re-wraps each row's data key; the data is not re-encrypted.
+         */
+        post: operations["rotateKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your passkeys
+         * @description Needs security.passkey.manage. configured = false when the server has no site and origins set for passkeys.
+         */
+        get: operations["listPasskeys"];
+        put?: never;
+        /**
+         * Register the passkey the browser made
+         * @description Needs security.passkey.manage. A challenge is used once.
+         */
+        post: operations["registerPasskey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/passkeys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The browser's options to register a new passkey
+         * @description Needs security.passkey.manage. Pass the answer to POST /api/v1/security/passkeys within the challenge's few minutes.
+         */
+        post: operations["startPasskeyRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/passkeys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove one of your passkeys
+         * @description Needs security.passkey.manage.
+         */
+        delete: operations["removePasskey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15811,6 +17367,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/whatsapp-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A month's messages and cost by category, branch and template, with the cap
+         * @description Needs notification.whatsapp.view. month = YYYY-MM (this month by default, India time). Cost is at the per-message rates the business entered; money is a decimal string.
+         */
+        get: operations["getWhatsAppUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp-usage/cap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the monthly cap and the alert percent
+         * @description Needs notification.whatsapp.manage. 0 = no cap on that measure. First save: no If-Match; later: If-Match = version.
+         */
+        put: operations["setWhatsAppCap"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp-usage/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The month's messages, newest first (numbers are masked)
+         * @description Needs notification.whatsapp.view. Status SENT, FAILED or BLOCKED (cap reached).
+         */
+        get: operations["listWhatsAppMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp-usage/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-message rates by category and the date they start
+         * @description Needs notification.whatsapp.view.
+         */
+        get: operations["listWhatsAppRates"];
+        /**
+         * Set a category's per-message rate from a date
+         * @description Needs notification.whatsapp.manage. A message costs the rate in force on the day it is sent.
+         */
+        put: operations["setWhatsAppRate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp-usage/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business's templates and their approval status
+         * @description Needs notification.whatsapp.view.
+         */
+        get: operations["listWhatsAppTemplates"];
+        put?: never;
+        /**
+         * Add a template to the list
+         * @description Needs notification.whatsapp.manage. The id is made by the client. Repeating it returns the same template.
+         */
+        post: operations["createWhatsAppTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp-usage/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a template's category, status or refusal reason
+         * @description Needs notification.whatsapp.manage. If-Match = version.
+         */
+        put: operations["updateWhatsAppTemplate"];
+        post?: never;
+        /** Remove a template from the list */
+        delete: operations["deleteWhatsAppTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wholesale/invoices/options": {
         parameters: {
             query?: never;
@@ -15980,6 +17665,74 @@ export interface components {
             fullName: string;
             mobile: string;
             password: string;
+        };
+        AccountantAccess: {
+            /** Format: date-time */
+            acceptedAt?: string;
+            canExtend?: boolean;
+            canResend?: boolean;
+            canRevoke?: boolean;
+            email?: string;
+            /** Format: date-time */
+            endsAt?: string;
+            /** Format: date */
+            endsOn?: string;
+            fullName?: string;
+            id?: string;
+            /** Format: date-time */
+            inviteExpiresAt?: string;
+            /** Format: date-time */
+            invitedAt?: string;
+            /** Format: date-time */
+            lastViewAt?: string;
+            note?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            views?: number;
+        };
+        AccountantAccessOptions: {
+            canManage?: boolean;
+            /** Format: int32 */
+            defaultDays?: number;
+            emailReady?: boolean;
+            /** Format: int32 */
+            maxDays?: number;
+            scope?: components["schemas"]["AccountantScope"][];
+        };
+        AccountantAccessPage: {
+            items?: components["schemas"]["AccountantAccess"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        AccountantScope: {
+            code?: string;
+            description?: string;
+        };
+        AccountantView: {
+            /** Format: date-time */
+            at?: string;
+            id?: string;
+            method?: string;
+            path?: string;
+        };
+        AccountantViewPage: {
+            items?: components["schemas"]["AccountantView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         ActivateLicenseRequest: {
             licenseKey: string;
@@ -17707,6 +19460,91 @@ export interface components {
             /** Format: int64 */
             upcomingCount?: number;
         };
+        CentralControl: {
+            canManage?: boolean;
+            canOverride?: boolean;
+            entities?: components["schemas"]["CentralEntity"][];
+            outlets?: components["schemas"]["CentralOutlet"][];
+            policy?: components["schemas"]["CentralPolicyEntity"][];
+        };
+        CentralEntity: {
+            changedSincePush?: boolean;
+            code?: string;
+            description?: string;
+            label?: string;
+            lastPush?: components["schemas"]["CentralLastPush"];
+            /** Format: int64 */
+            records?: number;
+        };
+        CentralLastPush: {
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            id?: string;
+            /** Format: int64 */
+            pendingOutlets?: number;
+            /** Format: int64 */
+            records?: number;
+        };
+        CentralOutlet: {
+            /** Format: int64 */
+            activeDevices?: number;
+            code?: string;
+            headOffice?: boolean;
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            overrides?: number;
+        };
+        CentralPolicyChange: {
+            allowed?: boolean;
+            entity?: string;
+            field?: string;
+        };
+        CentralPolicyEntity: {
+            entity?: string;
+            fields?: components["schemas"]["CentralPolicyField"][];
+            label?: string;
+        };
+        CentralPolicyField: {
+            allowed?: boolean;
+            field?: string;
+            label?: string;
+        };
+        CentralPush: {
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            entity?: string;
+            entityLabel?: string;
+            id?: string;
+            note?: string;
+            outlets?: components["schemas"]["CentralPushOutlet"][];
+            /** Format: int64 */
+            records?: number;
+        };
+        CentralPushOutlet: {
+            branchId?: string;
+            branchName?: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+            status?: string;
+        };
+        CentralPushPage: {
+            items?: components["schemas"]["CentralPush"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CentralRecord: {
+            id?: string;
+            label?: string;
+        };
         CertificationList: {
             items?: components["schemas"]["SecurityCertificationView"][];
         };
@@ -17767,6 +19605,16 @@ export interface components {
             /** Format: int32 */
             lineNo?: number;
             qty?: string;
+        };
+        ChangeJson: {
+            active?: boolean;
+            label: string;
+            options?: string[];
+            printable?: boolean;
+            required?: boolean;
+            searchable?: boolean;
+            /** Format: int32 */
+            sortOrder?: number;
         };
         ChangeList: {
             items?: components["schemas"]["PlatformChange"][];
@@ -17985,6 +19833,78 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        CloneBranch: {
+            code?: string;
+            company?: string;
+            headOffice?: boolean;
+            id?: string;
+            name?: string;
+        };
+        CloneHistory: {
+            items?: components["schemas"]["CloneRun"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CloneJson: {
+            /** Format: uuid */
+            id?: string;
+            kinds?: string[];
+            /** Format: uuid */
+            sourceBranchId?: string;
+            /** Format: uuid */
+            targetBranchId?: string;
+        };
+        CloneKind: {
+            code?: string;
+            description?: string;
+            label?: string;
+        };
+        CloneKindResult: {
+            code?: string;
+            /** Format: int64 */
+            copied?: number;
+            label?: string;
+            note?: string;
+            /** Format: int64 */
+            skipped?: number;
+        };
+        CloneOptions: {
+            alreadyShared?: string[];
+            branches?: components["schemas"]["CloneBranch"][];
+            kinds?: components["schemas"]["CloneKind"][];
+        };
+        ClonePreview: {
+            kinds?: components["schemas"]["ClonePreviewKind"][];
+        };
+        ClonePreviewKind: {
+            action?: string;
+            code?: string;
+            /** Format: int64 */
+            inSource?: number;
+            /** Format: int64 */
+            inTarget?: number;
+            label?: string;
+            reason?: string;
+        };
+        CloneRun: {
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            /** Format: int64 */
+            copied?: number;
+            id?: string;
+            results?: components["schemas"]["CloneKindResult"][];
+            sourceId?: string;
+            sourceName?: string;
+            targetId?: string;
+            targetName?: string;
         };
         ColdChainItem: {
             active?: boolean;
@@ -18485,6 +20405,21 @@ export interface components {
             id?: string;
             name?: string;
         };
+        CopyJson: {
+            /** Format: uuid */
+            backupRunId?: string;
+            deletionProtected?: boolean;
+            encrypted?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            immutableUntil?: string;
+            keyRef?: string;
+            region?: string;
+            separateCredentials?: boolean;
+            /** Format: date-time */
+            verifiedAt?: string;
+        };
         CounterPage: {
             items?: components["schemas"]["CounterView"][];
             /** Format: int32 */
@@ -18504,6 +20439,35 @@ export interface components {
             /** Format: uuid */
             printerProfileId?: string;
             visibleLineColumns?: ("MANUFACTURER" | "HSN" | "SCHEDULE" | "MRP" | "DISCOUNT" | "TAXABLE" | "GST")[];
+        };
+        CounterShiftPage: {
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["CounterShiftRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CounterShiftRow: {
+            averageBill?: string;
+            /** Format: int64 */
+            bills?: number;
+            branchName?: string;
+            cashierName?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: date-time */
+            openedAt?: string;
+            sales?: string;
+            /** Format: uuid */
+            shiftId?: string;
         };
         CounterUpdateRequest: {
             active: boolean;
@@ -18531,6 +20495,15 @@ export interface components {
             version?: number;
             visibleLineColumns?: ("MANUFACTURER" | "HSN" | "SCHEDULE" | "MRP" | "DISCOUNT" | "TAXABLE" | "GST")[];
         };
+        CreateExportRequest: {
+            filters?: {
+                [key: string]: string;
+            };
+            format?: string;
+            /** Format: uuid */
+            id?: string;
+            sourceCode?: string;
+        };
         CreateFlagRequest: {
             code: string;
             description?: string;
@@ -18555,6 +20528,18 @@ export interface components {
             tcsPct?: string;
             tdsAmount?: string;
             tdsPct?: string;
+        };
+        CreateJson: {
+            /** Format: uuid */
+            id?: string;
+            key: string;
+            label: string;
+            options?: string[];
+            printable?: boolean;
+            required?: boolean;
+            searchable?: boolean;
+            target: string;
+            type: string;
         };
         CreateLineRequest: {
             /** Format: uuid */
@@ -18787,6 +20772,55 @@ export interface components {
             /** Format: int32 */
             maxOpenBills?: number;
             reason: string;
+        };
+        CustomFieldDef: {
+            active?: boolean;
+            id?: string;
+            key?: string;
+            label?: string;
+            options?: string[];
+            printable?: boolean;
+            required?: boolean;
+            searchable?: boolean;
+            /** Format: int32 */
+            sortOrder?: number;
+            target?: string;
+            targetLabel?: string;
+            type?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        CustomFieldHit: {
+            recordId?: string;
+            value?: string;
+        };
+        CustomFieldOptions: {
+            /** Format: int32 */
+            maxChoices?: number;
+            /** Format: int32 */
+            maxTextLength?: number;
+            targets?: components["schemas"]["CustomFieldTarget"][];
+            types?: string[];
+        };
+        CustomFieldTarget: {
+            code?: string;
+            label?: string;
+        };
+        CustomFieldValue: {
+            fieldId?: string;
+            key?: string;
+            label?: string;
+            options?: string[];
+            printable?: boolean;
+            required?: boolean;
+            type?: string;
+            value?: string;
+        };
+        CustomFieldValues: {
+            fields?: components["schemas"]["CustomFieldValue"][];
+            locked?: boolean;
+            recordId?: string;
+            target?: string;
         };
         CustomerBounces: {
             /** Format: int32 */
@@ -19672,8 +21706,39 @@ export interface components {
             checkedAt?: string;
             checks?: components["schemas"]["DataHealthCheckResult"][];
         };
+        DataLocation: {
+            key?: string;
+            label?: string;
+            region?: string;
+            verdict?: string;
+        };
         DataPathRequest: {
             path: string;
+        };
+        DataProtection: {
+            canRotate?: boolean;
+            canUnmask?: boolean;
+            due?: boolean;
+            history?: components["schemas"]["KeyRotationRun"][];
+            /** Format: int32 */
+            intervalDays?: number;
+            /** Format: date-time */
+            lastRotation?: string;
+            vaults?: components["schemas"]["VaultStatus"][];
+        };
+        DataResidency: {
+            canManage?: boolean;
+            confirmPhrase?: string;
+            /** Format: int32 */
+            coolingOffDays?: number;
+            erases?: string[];
+            exit?: components["schemas"]["ExitRequest"];
+            history?: components["schemas"]["ExitRequest"][];
+            indianRegions?: string[];
+            locations?: components["schemas"]["DataLocation"][];
+            provider?: string;
+            residencyOk?: boolean;
+            rules?: components["schemas"]["RetentionRule"][];
         };
         DayBookPage: {
             /** Format: date */
@@ -20510,6 +22575,18 @@ export interface components {
             itemName?: string;
             ledgerQty?: string;
         };
+        DrillJson: {
+            /** Format: uuid */
+            backupRunId?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: uuid */
+            id?: string;
+            note?: string;
+            passed?: boolean;
+            /** Format: date-time */
+            startedAt?: string;
+        };
         DrugSchedule: {
             code?: string;
             /** Format: int64 */
@@ -20841,6 +22918,74 @@ export interface components {
             kind?: "CANCELLED" | "BACK_DATED" | "REPRINTED" | "BELOW_COST" | "DISCOUNT_APPROVED" | "FEFO_OVERRIDE" | "DRAFT_DISCARDED" | "NO_STOCK";
             userName?: string;
         };
+        ExitCertificate: {
+            businessName?: string;
+            erased?: components["schemas"]["ExitErasure"][];
+            /** Format: date-time */
+            exportedAt?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            kept?: components["schemas"]["ExitKept"][];
+            number?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            statement?: string;
+            /** Format: int32 */
+            usersClosed?: number;
+        };
+        ExitCompleteJson: {
+            confirm?: string;
+        };
+        ExitErasure: {
+            code?: string;
+            label?: string;
+            /** Format: int64 */
+            records?: number;
+        };
+        ExitKept: {
+            /** Format: date */
+            keepUntil?: string;
+            label?: string;
+            legalBasis?: string;
+            /** Format: date */
+            newest?: string;
+            /** Format: int64 */
+            records?: number;
+            ruleCode?: string;
+            ruleLabel?: string;
+            /** Format: int32 */
+            years?: number;
+        };
+        ExitRequest: {
+            /** Format: date-time */
+            cancelledAt?: string;
+            certificateNo?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            coolingOff?: boolean;
+            /** Format: date */
+            eraseAfter?: string;
+            /** Format: int32 */
+            exportFiles?: number;
+            exportName?: string;
+            /** Format: int64 */
+            exportRows?: number;
+            /** Format: int64 */
+            exportSize?: number;
+            /** Format: date-time */
+            exportedAt?: string;
+            id?: string;
+            reason?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            requestedBy?: string;
+            status?: string;
+        };
+        ExitRequestJson: {
+            /** Format: uuid */
+            id?: string;
+            reason?: string;
+        };
         ExpiryAction: {
             available?: boolean;
             key?: string;
@@ -20909,6 +23054,137 @@ export interface components {
             totalPages?: number;
             window?: string;
             windows?: number[];
+        };
+        ExportDataClass: {
+            approvalRequired?: boolean;
+            code?: string;
+            label?: string;
+        };
+        ExportFieldClass: {
+            column?: string;
+            dataClass?: string;
+            dataClassLabel?: string;
+            sourceCode?: string;
+            sourceLabel?: string;
+        };
+        ExportJob: {
+            approvalId?: string;
+            bulk?: boolean;
+            canCancel?: boolean;
+            canDownload?: boolean;
+            canRun?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            dataClass?: string;
+            dataClassLabel?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            fileName?: string;
+            filters?: {
+                [key: string]: string;
+            };
+            format?: string;
+            id?: string;
+            kind?: string;
+            message?: string;
+            mine?: boolean;
+            /** Format: int64 */
+            rowCount?: number;
+            scheduleId?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            sourceCode?: string;
+            sourceLabel?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ExportJobPage: {
+            items?: components["schemas"]["ExportJob"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ExportOption: {
+            code?: string;
+            label?: string;
+        };
+        ExportOptions: {
+            canFull?: boolean;
+            canManage?: boolean;
+            canSchedule?: boolean;
+            classes?: components["schemas"]["ExportDataClass"][];
+            emailReady?: boolean;
+            formats?: components["schemas"]["ExportOption"][];
+            frequencies?: components["schemas"]["ExportOption"][];
+            periods?: components["schemas"]["ExportOption"][];
+            sources?: components["schemas"]["ExportSourceView"][];
+        };
+        ExportSchedule: {
+            active?: boolean;
+            createdBy?: string;
+            filters?: {
+                [key: string]: string;
+            };
+            format?: string;
+            frequency?: string;
+            id?: string;
+            lastMessage?: string;
+            /** Format: date-time */
+            lastRunAt?: string;
+            lastStatus?: string;
+            mine?: boolean;
+            name?: string;
+            /** Format: date-time */
+            nextRunAt?: string;
+            period?: string;
+            recipients?: string[];
+            /** Format: int32 */
+            runDay?: number;
+            /** Format: int32 */
+            runHour?: number;
+            sourceCode?: string;
+            sourceLabel?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ExportScheduleRequest: {
+            active?: boolean;
+            filters?: {
+                [key: string]: string;
+            };
+            format?: string;
+            frequency?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            period?: string;
+            recipients?: string[];
+            /** Format: int32 */
+            runDay?: number;
+            /** Format: int32 */
+            runHour?: number;
+            sourceCode?: string;
+        };
+        ExportSourceView: {
+            allowed?: boolean;
+            approvalNeeded?: boolean;
+            code?: string;
+            dataClass?: string;
+            group?: string;
+            label?: string;
+            master?: boolean;
+            params?: string[];
+        };
+        ExtendAccountantRequest: {
+            /** Format: date */
+            endsOn?: string;
         };
         FastMovingClassTotal: {
             abc?: string;
@@ -21170,6 +23446,102 @@ export interface components {
         ForgotPasswordRequest: {
             /** Format: email */
             email: string;
+        };
+        FraudAlert: {
+            canWork?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date */
+            day?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decidedBy?: string;
+            detail?: string;
+            id?: string;
+            /** Format: int64 */
+            notes?: number;
+            rule?: string;
+            ruleLabel?: string;
+            status?: string;
+            threshold?: string;
+            unit?: string;
+            userName?: string;
+            value?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int32 */
+            windowDays?: number;
+        };
+        FraudAlertDetail: {
+            alert?: components["schemas"]["FraudAlert"];
+            notes?: components["schemas"]["FraudCaseNote"][];
+        };
+        FraudAlertPage: {
+            items?: components["schemas"]["FraudAlert"][];
+            /** Format: int64 */
+            openCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        FraudCaseNote: {
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            id?: string;
+            kind?: string;
+            note?: string;
+        };
+        FraudNoteRequest: {
+            note?: string;
+        };
+        FraudRule: {
+            /** Format: int32 */
+            closeHour?: number;
+            code?: string;
+            defaultThreshold?: string;
+            /** Format: int32 */
+            defaultWindowDays?: number;
+            description?: string;
+            enabled?: boolean;
+            label?: string;
+            /** Format: int32 */
+            openHour?: number;
+            saved?: boolean;
+            threshold?: string;
+            unit?: string;
+            usesHours?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int32 */
+            windowDays?: number;
+        };
+        FraudRuleRequest: {
+            /** Format: int32 */
+            closeHour?: number;
+            enabled?: boolean;
+            /** Format: int32 */
+            openHour?: number;
+            threshold?: string;
+            /** Format: int32 */
+            windowDays?: number;
+        };
+        FraudRunResult: {
+            /** Format: date */
+            day?: string;
+            /** Format: int32 */
+            raised?: number;
+            /** Format: int32 */
+            rulesChecked?: number;
+        };
+        FraudStatusRequest: {
+            note?: string;
+            status?: string;
         };
         FreeQtyScheme: {
             active?: boolean;
@@ -22565,6 +24937,15 @@ export interface components {
             minPasswordLength: number;
             roleName: string;
         };
+        InviteAccountantRequest: {
+            email?: string;
+            /** Format: date */
+            endsOn?: string;
+            fullName?: string;
+            /** Format: uuid */
+            id?: string;
+            note?: string;
+        };
         InvoiceChargeRequest: {
             amount: string;
             kind: string;
@@ -23014,6 +25395,25 @@ export interface components {
             name?: string;
             text?: string;
         };
+        KeyRotationResult: {
+            /** Format: int32 */
+            failed?: number;
+            /** Format: int32 */
+            rowsMoved?: number;
+            runs?: components["schemas"]["KeyRotationRun"][];
+        };
+        KeyRotationRun: {
+            activeKeyId?: string;
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            id?: string;
+            message?: string;
+            /** Format: int32 */
+            rowsMoved?: number;
+            status?: string;
+            vault?: string;
+        };
         KindOption: {
             code?: string;
             label?: string;
@@ -23336,6 +25736,13 @@ export interface components {
             identifier: string;
             password: string;
         };
+        LogoForm: {
+            /**
+             * Format: binary
+             * @description PNG or JPEG image
+             */
+            file: string;
+        };
         LookupEntry: {
             code?: string;
             label?: string;
@@ -23422,6 +25829,52 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ManufacturerReport: {
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["ManufacturerReportRow"][];
+            /** Format: int32 */
+            nearExpiryDays?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            stockOn?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["ManufacturerReportTotals"];
+        };
+        ManufacturerReportRow: {
+            /** Format: int64 */
+            batches?: number;
+            /** Format: int64 */
+            bills?: number;
+            expiredValue?: string;
+            manufacturerId?: string;
+            name?: string;
+            nearExpiryValue?: string;
+            netAmount?: string;
+            returnRatePct?: string;
+            returnedAmount?: string;
+            returnedQty?: string;
+            soldAmount?: string;
+            soldQty?: string;
+            stockQty?: string;
+            stockValue?: string;
+        };
+        ManufacturerReportTotals: {
+            expiredValue?: string;
+            nearExpiryValue?: string;
+            netAmount?: string;
+            returnedAmount?: string;
+            soldAmount?: string;
+            stockValue?: string;
+        };
         ManufacturerRequest: {
             active?: boolean;
             address?: string;
@@ -23462,6 +25915,20 @@ export interface components {
             tenantId?: string;
             /** Format: uuid */
             userId?: string;
+        };
+        MeasurementJson: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            measuredAt?: string;
+            /** Format: double */
+            valueMs?: number;
+        };
+        MeasurementsJson: {
+            buildRef?: string;
+            items?: components["schemas"]["MeasurementJson"][];
+            source?: string;
         };
         MergeResult: {
             item?: components["schemas"]["ItemDetail"];
@@ -24075,6 +26542,20 @@ export interface components {
             id?: string;
             name?: string;
         };
+        OutletOverride: {
+            /** Format: date-time */
+            at?: string;
+            branchId?: string;
+            branchName?: string;
+            by?: string;
+            entity?: string;
+            entityId?: string;
+            entityLabel?: string;
+            field?: string;
+            fieldLabel?: string;
+            id?: string;
+            value?: string;
+        };
         OutstandingGroupRow: {
             balance?: string;
             buckets?: string[];
@@ -24091,6 +26572,16 @@ export interface components {
             items?: components["schemas"]["OutstandingGroupRow"][];
             overdue?: string;
             total?: string;
+        };
+        OverrideJson: {
+            /** Format: uuid */
+            branchId?: string;
+            entity?: string;
+            entityId?: string;
+            field?: string;
+            /** Format: uuid */
+            id?: string;
+            value?: string;
         };
         OverrideList: {
             items?: components["schemas"]["PlatformFlagOverride"][];
@@ -24124,6 +26615,83 @@ export interface components {
             status?: string;
             /** Format: date */
             validTo?: string;
+        };
+        OwnerDigestLine: {
+            available?: boolean;
+            code?: string;
+            label?: string;
+            note?: string;
+            value?: string;
+        };
+        OwnerDigestPreview: {
+            /** Format: date */
+            day?: string;
+            lines?: components["schemas"]["OwnerDigestLine"][];
+            subject?: string;
+            text?: string;
+        };
+        OwnerDigestRequest: {
+            emailTo?: string[];
+            enabled?: boolean;
+            sections?: string[];
+            /** Format: int32 */
+            sendHour?: number;
+            viaEmail?: boolean;
+            viaWhatsapp?: boolean;
+            whatsappTo?: string[];
+        };
+        OwnerDigestRun: {
+            /** Format: date-time */
+            at?: string;
+            channel?: string;
+            /** Format: date */
+            day?: string;
+            id?: string;
+            message?: string;
+            status?: string;
+            to?: string;
+            trigger?: string;
+        };
+        OwnerDigestRunPage: {
+            items?: components["schemas"]["OwnerDigestRun"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        OwnerDigestSection: {
+            code?: string;
+            label?: string;
+        };
+        OwnerDigestSendResult: {
+            /** Format: int32 */
+            failed?: number;
+            runs?: components["schemas"]["OwnerDigestRun"][];
+            /** Format: int32 */
+            sent?: number;
+        };
+        OwnerDigestSettings: {
+            canManage?: boolean;
+            emailReady?: boolean;
+            emailTo?: string[];
+            enabled?: boolean;
+            /** Format: date */
+            lastSentFor?: string;
+            saved?: boolean;
+            sectionOptions?: components["schemas"]["OwnerDigestSection"][];
+            sections?: string[];
+            /** Format: int32 */
+            sendHour?: number;
+            /** Format: int64 */
+            version?: number;
+            viaEmail?: boolean;
+            viaWhatsapp?: boolean;
+            whatsappReady?: boolean;
+            whatsappTo?: string[];
         };
         PaperSizeOption: {
             code?: string;
@@ -24701,6 +27269,26 @@ export interface components {
             transporterId?: string;
             vehicleType?: string;
         };
+        PasskeyList: {
+            configured?: boolean;
+            items?: components["schemas"]["PasskeyView"][];
+            /** Format: int32 */
+            max?: number;
+        };
+        PasskeyRegistrationOptions: {
+            challengeId?: string;
+            publicKey?: {
+                [key: string]: unknown;
+            };
+        };
+        PasskeyView: {
+            /** Format: date-time */
+            createdAt?: string;
+            id?: string;
+            label?: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+        };
         PatientHistory: {
             /** Format: date-time */
             consentAt?: string;
@@ -25081,6 +27669,12 @@ export interface components {
             pincode?: string;
             stateCode?: string;
         };
+        PitrJson: {
+            /** Format: int32 */
+            archiveLagMinutes?: number;
+            /** Format: date-time */
+            earliestRestorePoint?: string;
+        };
         Plan: {
             active?: boolean;
             code?: string;
@@ -25420,6 +28014,9 @@ export interface components {
             /** Format: int32 */
             expiryDaysBefore?: number;
             expiryEnabled?: boolean;
+        };
+        PolicyJson: {
+            changes?: components["schemas"]["CentralPolicyChange"][];
         };
         PosBatch: {
             batchNo?: string;
@@ -25835,6 +28432,42 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        PrintDesign: {
+            /** Format: int32 */
+            copies?: number;
+            copyLabels?: string[];
+            docType?: string;
+            fields?: string[];
+            hasLogo?: boolean;
+            saved?: boolean;
+            terms?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        PrintDesignDocType: {
+            code?: string;
+            fields?: components["schemas"]["PrintDesignField"][];
+            label?: string;
+        };
+        PrintDesignField: {
+            code?: string;
+            defaultOn?: boolean;
+            label?: string;
+        };
+        PrintDesignOptions: {
+            canManage?: boolean;
+            docTypes?: components["schemas"]["PrintDesignDocType"][];
+            /** Format: int32 */
+            maxCopies?: number;
+            /** Format: int32 */
+            maxLabel?: number;
+            /** Format: int64 */
+            maxLogoBytes?: number;
+            /** Format: int32 */
+            maxTerms?: number;
         };
         PrintRequest: {
             template: string;
@@ -26468,6 +29101,13 @@ export interface components {
             reason?: string;
             status?: string;
             value?: string;
+        };
+        PushJson: {
+            branchIds?: string[];
+            entity?: string;
+            /** Format: uuid */
+            id?: string;
+            note?: string;
         };
         QuotationBranch: {
             /** Format: uuid */
@@ -27208,6 +29848,12 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        RegisterPasskeyRequest: {
+            attestationObject?: string;
+            challengeId?: string;
+            clientDataJSON?: string;
+            label?: string;
+        };
         RegisterSummary: {
             /** Format: int64 */
             entries?: number;
@@ -27238,6 +29884,113 @@ export interface components {
         };
         ReleaseList: {
             items?: components["schemas"]["DesktopRelease"][];
+        };
+        Reliability: {
+            backups?: components["schemas"]["ReliabilityBackup"][];
+            budgets?: components["schemas"]["ReliabilityBudget"][];
+            canManage?: boolean;
+            checks?: components["schemas"]["ReliabilityCheck"][];
+            drills?: components["schemas"]["ReliabilityDrill"][];
+            pitr?: components["schemas"]["ReliabilityPitr"];
+            settings?: components["schemas"]["ReliabilitySetting"][];
+            tier?: components["schemas"]["ReliabilityTier"];
+            tiers?: components["schemas"]["ReliabilityTier"][];
+        };
+        ReliabilityBackup: {
+            copies?: components["schemas"]["ReliabilityCopy"][];
+            /** Format: date-time */
+            finishedAt?: string;
+            id?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            status?: string;
+            uploaded?: boolean;
+        };
+        ReliabilityBudget: {
+            code?: string;
+            label?: string;
+            latest?: components["schemas"]["ReliabilityMeasurement"];
+            measuredOn?: string;
+            passed?: boolean;
+            /** Format: int32 */
+            percentile?: number;
+            stale?: boolean;
+            /** Format: int32 */
+            thresholdMs?: number;
+            trend?: components["schemas"]["ReliabilityMeasurement"][];
+        };
+        ReliabilityCheck: {
+            code?: string;
+            detail?: string;
+            label?: string;
+            status?: string;
+        };
+        ReliabilityCopy: {
+            deletionProtected?: boolean;
+            encrypted?: boolean;
+            id?: string;
+            /** Format: date-time */
+            immutableUntil?: string;
+            keyRef?: string;
+            region?: string;
+            separateCredentials?: boolean;
+            /** Format: date-time */
+            verifiedAt?: string;
+        };
+        ReliabilityDrill: {
+            by?: string;
+            /** Format: int32 */
+            durationSeconds?: number;
+            /** Format: date-time */
+            finishedAt?: string;
+            id?: string;
+            note?: string;
+            passed?: boolean;
+            /** Format: int32 */
+            rtoTargetMinutes?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            withinRto?: boolean;
+        };
+        ReliabilityMeasurement: {
+            buildRef?: string;
+            /** Format: date-time */
+            measuredAt?: string;
+            source?: string;
+            /** Format: double */
+            valueMs?: number;
+        };
+        ReliabilityPitr: {
+            /** Format: int32 */
+            archiveLagMinutes?: number;
+            /** Format: date-time */
+            earliestRestorePoint?: string;
+            enabled?: boolean;
+            /** Format: date-time */
+            reportedAt?: string;
+            /** Format: int32 */
+            retentionDays?: number;
+        };
+        ReliabilitySetting: {
+            code?: string;
+            /** Format: int32 */
+            intValue?: number;
+            label?: string;
+            textValue?: string;
+            unit?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ReliabilityTier: {
+            active?: boolean;
+            /** Format: double */
+            availabilityPct?: number;
+            code?: string;
+            label?: string;
+            /** Format: int32 */
+            rpoMinutes?: number;
+            /** Format: int32 */
+            rtoMinutes?: number;
         };
         RenameRequest: {
             name: string;
@@ -27644,6 +30397,15 @@ export interface components {
             reason?: string;
             status?: string;
             value?: string;
+        };
+        RetentionRule: {
+            code?: string;
+            confidence?: string;
+            label?: string;
+            legalBasis?: string;
+            sourceUrl?: string;
+            /** Format: int32 */
+            years?: number;
         };
         ReturnBranch: {
             code?: string;
@@ -28445,6 +31207,7 @@ export interface components {
             taxable?: string;
         };
         SalesPrintView: {
+            design?: components["schemas"]["PrintDesign"];
             einvoice?: components["schemas"]["SalesPrintEInvoice"];
             history?: components["schemas"]["SalesPrintCopy"][];
             invoice?: components["schemas"]["SalesInvoiceDetail"];
@@ -28764,6 +31527,46 @@ export interface components {
             purchases?: string;
             sales?: string;
         };
+        SalesmanReport: {
+            commissionOn?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["SalesmanReportRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["SalesmanReportTotals"];
+        };
+        SalesmanReportRow: {
+            active?: boolean;
+            /** Format: int64 */
+            bills?: number;
+            code?: string;
+            commission?: string;
+            commissionPercent?: string;
+            /** Format: int64 */
+            customers?: number;
+            name?: string;
+            netSales?: string;
+            returned?: string;
+            sales?: string;
+            salesmanId?: string;
+        };
+        SalesmanReportTotals: {
+            /** Format: int64 */
+            bills?: number;
+            commission?: string;
+            netSales?: string;
+            returned?: string;
+            sales?: string;
+        };
         Salt: {
             active?: boolean;
             /** Format: uuid */
@@ -28800,10 +31603,42 @@ export interface components {
             qty?: string;
             status?: string;
         };
+        SavePolicyRequest: {
+            alertNewDevice?: boolean;
+            alertNewNetwork?: boolean;
+            stepUpRisky?: boolean;
+        };
+        SavePrintDesignRequest: {
+            /** Format: int32 */
+            copies?: number;
+            copyLabels?: string[];
+            fields?: string[];
+            terms?: string;
+        };
         SaveSettingsRequest: {
             values: {
                 [key: string]: string;
             };
+        };
+        SaveTenantSecurityPolicyRequest: {
+            bindCounterDevices?: boolean;
+            /** Format: int32 */
+            idleMinutes?: number;
+            /** Format: int32 */
+            mfaGraceDays?: number;
+            mfaRoles?: string[];
+            /** Format: int32 */
+            minPasswordLength?: number;
+            requireDigit?: boolean;
+            requireLower?: boolean;
+            requireSymbol?: boolean;
+            requireUpper?: boolean;
+            /** Format: int32 */
+            sessionMaxHours?: number;
+        };
+        Saved: {
+            /** Format: int32 */
+            saved?: number;
         };
         SavedFilterRequest: {
             /** Format: date */
@@ -29014,6 +31849,34 @@ export interface components {
             retention?: components["schemas"]["SecurityRetention"];
             settings?: components["schemas"]["SecuritySetting"][];
         };
+        SecurityPolicyRole: {
+            code?: string;
+            label?: string;
+        };
+        SecurityPolicySettings: {
+            bindCounterDevices?: boolean;
+            canManage?: boolean;
+            /** Format: int32 */
+            idleMinutes?: number;
+            /** Format: int32 */
+            mfaGraceDays?: number;
+            mfaRoles?: string[];
+            /** Format: int32 */
+            minPasswordLength?: number;
+            passkeysConfigured?: boolean;
+            requireDigit?: boolean;
+            requireLower?: boolean;
+            requireSymbol?: boolean;
+            requireUpper?: boolean;
+            roleOptions?: components["schemas"]["SecurityPolicyRole"][];
+            saved?: boolean;
+            /** Format: int32 */
+            sessionMaxHours?: number;
+            /** Format: int32 */
+            standardMinLength?: number;
+            /** Format: int64 */
+            version?: number;
+        };
         SecurityRetention: {
             /** Format: int64 */
             events?: number;
@@ -29134,6 +31997,11 @@ export interface components {
             pattern?: string;
             type?: string;
             value?: string;
+        };
+        SettingJson: {
+            /** Format: int32 */
+            intValue?: number;
+            textValue?: string;
         };
         SettingList: {
             items?: components["schemas"]["SecuritySetting"][];
@@ -29388,6 +32256,48 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        StaffPerformance: {
+            by?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["StaffPerformanceRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["StaffPerformanceTotals"];
+        };
+        StaffPerformanceRow: {
+            averageBill?: string;
+            /** Format: int64 */
+            bills?: number;
+            /** Format: int64 */
+            cancelled?: number;
+            cancelledValue?: string;
+            discount?: string;
+            discountPct?: string;
+            key?: string;
+            name?: string;
+            returned?: string;
+            /** Format: int64 */
+            returns?: number;
+            sales?: string;
+        };
+        StaffPerformanceTotals: {
+            averageBill?: string;
+            /** Format: int64 */
+            bills?: number;
+            cancelledValue?: string;
+            discount?: string;
+            returned?: string;
+            sales?: string;
+        };
         StaffUser: {
             allBranches?: boolean;
             branches?: components["schemas"]["BranchOption"][];
@@ -29560,6 +32470,14 @@ export interface components {
             required?: boolean;
             route?: string;
             status?: string;
+        };
+        StepUpRequest: {
+            authenticatorData: string;
+            /** Format: uuid */
+            challengeId: string;
+            clientDataJSON: string;
+            credentialId: string;
+            signature: string;
         };
         StockAdjustmentApproval: {
             decisionNote?: string;
@@ -31142,6 +34060,102 @@ export interface components {
         TenantList: {
             items?: components["schemas"]["PlatformTenant"][];
         };
+        TenantSecurityAdmin: {
+            email?: string;
+            id?: string;
+            /** Format: date-time */
+            lastLoginAt?: string;
+            name?: string;
+            /** Format: int32 */
+            passkeys?: number;
+        };
+        TenantSecurityCentre: {
+            admins?: components["schemas"]["TenantSecurityAdmin"][];
+            checks?: components["schemas"]["TenantSecurityCheck"][];
+            coverage?: components["schemas"]["TenantSecurityCoverage"];
+            devices?: components["schemas"]["TenantSecurityDevice"][];
+            events?: components["schemas"]["TenantSecurityEvent"][];
+            level?: string;
+            policy?: components["schemas"]["TenantSecurityPolicy"];
+            recommendations?: string[];
+            /** Format: int32 */
+            score?: number;
+            sessions?: components["schemas"]["TenantSecuritySession"][];
+        };
+        TenantSecurityCheck: {
+            code?: string;
+            detail?: string;
+            label?: string;
+            passed?: boolean;
+            recommendation?: string;
+            /** Format: int32 */
+            weight?: number;
+        };
+        TenantSecurityCoverage: {
+            /** Format: int32 */
+            adminPercent?: number;
+            /** Format: int64 */
+            admins?: number;
+            /** Format: int64 */
+            adminsWithPasskey?: number;
+            /** Format: int32 */
+            userPercent?: number;
+            /** Format: int64 */
+            users?: number;
+            /** Format: int64 */
+            usersWithPasskey?: number;
+        };
+        TenantSecurityDevice: {
+            device?: string;
+            /** Format: date-time */
+            firstSeen?: string;
+            /** Format: date-time */
+            lastSeen?: string;
+            userName?: string;
+        };
+        TenantSecurityEvent: {
+            /** Format: date-time */
+            at?: string;
+            detail?: string;
+            device?: string;
+            id?: string;
+            kind?: string;
+            network?: string;
+            userName?: string;
+        };
+        TenantSecurityEventPage: {
+            items?: components["schemas"]["TenantSecurityEvent"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        TenantSecurityPolicy: {
+            alertNewDevice?: boolean;
+            alertNewNetwork?: boolean;
+            canManage?: boolean;
+            passkeysAvailable?: boolean;
+            saved?: boolean;
+            stepUpRisky?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        TenantSecuritySession: {
+            canEnd?: boolean;
+            device?: string;
+            id?: string;
+            ip?: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            userId?: string;
+            userName?: string;
+        };
         TokenResponse: {
             accessToken?: string;
             /** Format: int64 */
@@ -31413,8 +34427,24 @@ export interface components {
             qty?: string;
             value?: string;
         };
+        ValuesJson: {
+            /** Format: uuid */
+            recordId?: string;
+            target: string;
+            values?: {
+                [key: string]: string;
+            };
+        };
         VaultPolicy: {
             legalHold?: boolean;
+        };
+        VaultStatus: {
+            activeKeyId?: string;
+            /** Format: int64 */
+            behind?: number;
+            label?: string;
+            ready?: boolean;
+            vault?: string;
         };
         VerifyMobileRequest: {
             code: string;
@@ -31475,6 +34505,121 @@ export interface components {
             defaultInWarehouseId?: string;
             /** Format: uuid */
             defaultOutWarehouseId?: string;
+        };
+        WhatsAppCap: {
+            /** Format: int32 */
+            alertPercent?: number;
+            monthlyCost?: string;
+            /** Format: int32 */
+            monthlyMessages?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        WhatsAppCapRequest: {
+            /** Format: int32 */
+            alertPercent?: number;
+            monthlyCost?: string;
+            /** Format: int32 */
+            monthlyMessages?: number;
+        };
+        WhatsAppCapState: {
+            cap?: components["schemas"]["WhatsAppCap"];
+            /** Format: int32 */
+            percentUsed?: number;
+            state?: string;
+            usedCost?: string;
+            /** Format: int64 */
+            usedMessages?: number;
+        };
+        WhatsAppMessage: {
+            branch?: string;
+            category?: string;
+            cost?: string;
+            id?: string;
+            reason?: string;
+            /** Format: date-time */
+            sentAt?: string;
+            status?: string;
+            template?: string;
+            to?: string;
+        };
+        WhatsAppMessagePage: {
+            items?: components["schemas"]["WhatsAppMessage"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        WhatsAppOption: {
+            code?: string;
+            label?: string;
+        };
+        WhatsAppRate: {
+            category?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            rate?: string;
+        };
+        WhatsAppRateRequest: {
+            category?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            rate?: string;
+        };
+        WhatsAppTemplate: {
+            category?: string;
+            id?: string;
+            language?: string;
+            name?: string;
+            rejectionReason?: string;
+            status?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        WhatsAppTemplateRequest: {
+            category?: string;
+            /** Format: uuid */
+            id?: string;
+            language?: string;
+            name?: string;
+            rejectionReason?: string;
+            status?: string;
+        };
+        WhatsAppUsageSummary: {
+            /** Format: int64 */
+            blocked?: number;
+            byBranch?: components["schemas"]["WhatsAppUsageTotal"][];
+            byCategory?: components["schemas"]["WhatsAppUsageTotal"][];
+            byTemplate?: components["schemas"]["WhatsAppUsageTotal"][];
+            canManage?: boolean;
+            cap?: components["schemas"]["WhatsAppCapState"];
+            categories?: components["schemas"]["WhatsAppOption"][];
+            cost?: string;
+            /** Format: int64 */
+            failed?: number;
+            /** Format: int64 */
+            messages?: number;
+            month?: string;
+            providerOn?: boolean;
+            ratesMissing?: boolean;
+            /** Format: int64 */
+            sent?: number;
+            statuses?: components["schemas"]["WhatsAppOption"][];
+        };
+        WhatsAppUsageTotal: {
+            cost?: string;
+            key?: string;
+            label?: string;
+            /** Format: int64 */
+            messages?: number;
+            /** Format: int64 */
+            sent?: number;
         };
         WholesaleAgeingBucket: {
             amount?: string;
@@ -31696,6 +34841,172 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listAccountantAccess: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantAccessPage"];
+                };
+            };
+        };
+    };
+    inviteAccountant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAccountantRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantAccess"];
+                };
+            };
+        };
+    };
+    getAccountantAccessOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantAccessOptions"];
+                };
+            };
+        };
+    };
+    extendAccountantAccess: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtendAccountantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantAccess"];
+                };
+            };
+        };
+    };
+    resendAccountantInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantAccess"];
+                };
+            };
+        };
+    };
+    revokeAccountantAccess: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantAccess"];
+                };
+            };
+        };
+    };
+    listAccountantViews: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountantViewPage"];
+                };
+            };
+        };
+    };
     getBankBook: {
         parameters: {
             query?: {
@@ -34105,7 +37416,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -34154,7 +37465,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -34830,6 +38141,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Options"];
+                };
+            };
+        };
+    };
+    stepUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description AUTH_STEP_UP_FAILED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -35518,6 +38862,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+        };
+    };
+    cloneBranchSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloneJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloneRun"];
+                };
+            };
+        };
+    };
+    listCloneHistory: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloneHistory"];
+                };
+            };
+        };
+    };
+    getCloneOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloneOptions"];
+                };
+            };
+        };
+    };
+    previewClone: {
+        parameters: {
+            query: {
+                sourceBranchId: string;
+                targetBranchId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClonePreview"];
                 };
             };
         };
@@ -36318,6 +39751,189 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+        };
+    };
+    getCentralControl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CentralControl"];
+                };
+            };
+        };
+    };
+    listOutletOverrides: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                entity?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutletOverride"][];
+                };
+            };
+        };
+    };
+    setOutletOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideJson"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutletOverride"];
+                };
+            };
+        };
+    };
+    clearOutletOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveOutletPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyJson"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CentralPolicyEntity"][];
+                };
+            };
+        };
+    };
+    listCentralPushes: {
+        parameters: {
+            query?: {
+                entity?: string;
+                branchId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CentralPushPage"];
+                };
+            };
+        };
+    };
+    pushCentralData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CentralPush"];
+                };
+            };
+        };
+    };
+    listCentralRecords: {
+        parameters: {
+            query: {
+                entity: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CentralRecord"][];
                 };
             };
         };
@@ -39193,6 +42809,172 @@ export interface operations {
             };
         };
     };
+    listCustomFields: {
+        parameters: {
+            query?: {
+                target?: string;
+                active?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldDef"][];
+                };
+            };
+        };
+    };
+    createCustomField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldDef"];
+                };
+            };
+        };
+    };
+    getCustomFieldOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldOptions"];
+                };
+            };
+        };
+    };
+    searchCustomFieldValues: {
+        parameters: {
+            query: {
+                fieldId: string;
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldHit"][];
+                };
+            };
+        };
+    };
+    getCustomFieldValues: {
+        parameters: {
+            query: {
+                target: string;
+                recordId: string;
+                printableOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldValues"];
+                };
+            };
+        };
+    };
+    saveCustomFieldValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValuesJson"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldValues"];
+                };
+            };
+        };
+    };
+    changeCustomField: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeJson"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldDef"];
+                };
+            };
+        };
+    };
     list_14: {
         parameters: {
             query?: {
@@ -41355,6 +45137,186 @@ export interface operations {
             };
         };
     };
+    getDataResidency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResidency"];
+                };
+            };
+        };
+    };
+    requestExit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExitRequestJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitRequest"];
+                };
+            };
+        };
+    };
+    cancelExit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitRequest"];
+                };
+            };
+        };
+    };
+    getExitCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitCertificate"];
+                };
+            };
+        };
+    };
+    downloadExitCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    completeExit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExitCompleteJson"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitCertificate"];
+                };
+            };
+        };
+    };
+    downloadExitExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    takeExitExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitRequest"];
+                };
+            };
+        };
+    };
     list_13: {
         parameters: {
             query?: {
@@ -43423,6 +47385,274 @@ export interface operations {
             };
         };
     };
+    listExportJobs: {
+        parameters: {
+            query?: {
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJobPage"];
+                };
+            };
+        };
+    };
+    createExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJob"];
+                };
+            };
+        };
+    };
+    listExportFieldClasses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportFieldClass"][];
+                };
+            };
+        };
+    };
+    getExportOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOptions"];
+                };
+            };
+        };
+    };
+    listExportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportSchedule"][];
+                };
+            };
+        };
+    };
+    createExportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportSchedule"];
+                };
+            };
+        };
+    };
+    updateExportSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportSchedule"];
+                };
+            };
+        };
+    };
+    deleteExportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getExportJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJob"];
+                };
+            };
+        };
+    };
+    cancelExportJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJob"];
+                };
+            };
+        };
+    };
+    downloadExportFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    runExportJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJob"];
+                };
+            };
+        };
+    };
     myFeatureFlags: {
         parameters: {
             query?: never;
@@ -43835,6 +48065,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FirmView"];
+                };
+            };
+        };
+    };
+    listFraudAlerts: {
+        parameters: {
+            query?: {
+                status?: string;
+                rule?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudAlertPage"];
+                };
+            };
+        };
+    };
+    listFraudRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudRule"][];
+                };
+            };
+        };
+    };
+    saveFraudRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FraudRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudRule"];
+                };
+            };
+        };
+    };
+    runFraudCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudRunResult"];
+                };
+            };
+        };
+    };
+    getFraudAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudAlertDetail"];
+                };
+            };
+        };
+    };
+    addFraudCaseNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FraudNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudAlertDetail"];
+                };
+            };
+        };
+    };
+    setFraudCaseStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FraudStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudAlertDetail"];
                 };
             };
         };
@@ -50299,6 +54698,115 @@ export interface operations {
             };
         };
     };
+    getOwnerDigestSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDigestSettings"];
+                };
+            };
+        };
+    };
+    saveOwnerDigestSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerDigestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDigestSettings"];
+                };
+            };
+        };
+    };
+    previewOwnerDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDigestPreview"];
+                };
+            };
+        };
+    };
+    listOwnerDigestRuns: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDigestRunPage"];
+                };
+            };
+        };
+    };
+    sendOwnerDigestNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDigestSendResult"];
+                };
+            };
+        };
+    };
     mergePartiesIntoOne: {
         parameters: {
             query?: never;
@@ -53840,7 +58348,7 @@ export interface operations {
             };
         };
     };
-    overview_1: {
+    overview_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -54759,6 +59267,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+        };
+    };
+    overview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reliability"];
+                };
+            };
+        };
+    };
+    copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilityCopy"];
+                };
+            };
+        };
+    };
+    drill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrillJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilityDrill"];
+                };
+            };
+        };
+    };
+    measurements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasurementsJson"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Saved"];
+                };
+            };
+        };
+    };
+    pitr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PitrJson"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilityPitr"];
+                };
+            };
+        };
+    };
+    setting: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingJson"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilitySetting"][];
                 };
             };
         };
@@ -57234,6 +61886,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DistributorRate"];
+                };
+            };
+        };
+    };
+    getPrintDesignOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintDesignOptions"];
+                };
+            };
+        };
+    };
+    getPrintDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintDesign"];
+                };
+            };
+        };
+    };
+    savePrintDesign: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePrintDesignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintDesign"];
+                };
+            };
+        };
+    };
+    resetPrintDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintDesign"];
+                };
+            };
+        };
+    };
+    getPrintLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+        };
+    };
+    uploadPrintLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["LogoForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintDesign"];
+                };
+            };
+        };
+    };
+    removePrintLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                docType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintDesign"];
                 };
             };
         };
@@ -60270,6 +65084,58 @@ export interface operations {
             };
         };
     };
+    getManufacturerReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturerReport"];
+                };
+            };
+        };
+    };
+    exportManufacturerReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
     getMsmePayables: {
         parameters: {
             query?: {
@@ -61442,6 +66308,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesTrend"];
+                };
+            };
+        };
+    };
+    getSalesmanReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                activeOnly?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesmanReport"];
+                };
+            };
+        };
+    };
+    exportSalesmanReport: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                activeOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    getStaffPerformance: {
+        parameters: {
+            query: {
+                by: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPerformance"];
+                };
+            };
+        };
+    };
+    getStaffCounters: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterShiftPage"];
+                };
+            };
+        };
+    };
+    exportStaffPerformance: {
+        parameters: {
+            query: {
+                by: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };
@@ -63802,6 +68802,285 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Salt"];
                 };
+            };
+        };
+    };
+    getSecurityCentre: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSecurityCentre"];
+                };
+            };
+        };
+    };
+    listSecurityEvents: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSecurityEventPage"];
+                };
+            };
+        };
+    };
+    getSecurityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSecurityPolicy"];
+                };
+            };
+        };
+    };
+    saveSecurityPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSecurityPolicy"];
+                };
+            };
+        };
+    };
+    endSecuritySession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTenantSecurityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityPolicySettings"];
+                };
+            };
+        };
+    };
+    saveTenantSecurityPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTenantSecurityPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityPolicySettings"];
+                };
+            };
+        };
+    };
+    getDataProtection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataProtection"];
+                };
+            };
+        };
+    };
+    rotateKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyRotationResult"];
+                };
+            };
+        };
+    };
+    listPasskeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyList"];
+                };
+            };
+        };
+    };
+    registerPasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterPasskeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyView"];
+                };
+            };
+        };
+    };
+    startPasskeyRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyRegistrationOptions"];
+                };
+            };
+        };
+    };
+    removePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -71428,6 +76707,215 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Warehouse"];
                 };
+            };
+        };
+    };
+    getWhatsAppUsage: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppUsageSummary"];
+                };
+            };
+        };
+    };
+    setWhatsAppCap: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppCapRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppCapState"];
+                };
+            };
+        };
+    };
+    listWhatsAppMessages: {
+        parameters: {
+            query?: {
+                month?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppMessagePage"];
+                };
+            };
+        };
+    };
+    listWhatsAppRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppRate"][];
+                };
+            };
+        };
+    };
+    setWhatsAppRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppRateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppRate"][];
+                };
+            };
+        };
+    };
+    listWhatsAppTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppTemplate"][];
+                };
+            };
+        };
+    };
+    createWhatsAppTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppTemplate"];
+                };
+            };
+        };
+    };
+    updateWhatsAppTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppTemplate"];
+                };
+            };
+        };
+    };
+    deleteWhatsAppTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

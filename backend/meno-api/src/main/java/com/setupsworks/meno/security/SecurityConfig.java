@@ -35,7 +35,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate,
+            RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus, SupportSessionGate supportGate, AccountantAccessGate accountantGate, TenantPolicyGate policyGate,
             org.springframework.core.env.Environment env,
             org.springframework.context.ApplicationEventPublisher events) throws Exception {
         // Metrics (Hub #137) are open only when they live on a separate management port, which is never published
@@ -52,7 +52,7 @@ class SecurityConfig {
                 .formLogin(f -> f.disable())
                 .authorizeHttpRequests(auth -> { if (separateManagementPort) { auth.requestMatchers("/actuator/prometheus").permitAll(); } auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh",
-                                "/api/v1/auth/logout", "/api/v1/auth/signup", "/api/v1/auth/verify-email",
+                                "/api/v1/auth/logout", "/api/v1/auth/step-up", "/api/v1/auth/signup", "/api/v1/auth/verify-email",
                                 "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/signup/options").permitAll()
                         // Accept invitation (PLT-06): the invitee has no account yet; the link token is the key.
@@ -83,8 +83,12 @@ class SecurityConfig {
                 .addFilterAfter(new TenantStatusFilter(tenantStatus), TenantContextFilter.class)
                 // A support session may only read, and only while the owner's grant is active (PLT-15).
                 .addFilterAfter(new SupportSessionFilter(supportGate), TenantStatusFilter.class)
+                // An external accountant may only read, only while the access is open, and every read is recorded (PLT-27).
+                .addFilterAfter(new AccountantAccessFilter(accountantGate), SupportSessionFilter.class)
+                // The business's own policies: a passkey-only role must register one, bills only from a registered counter device (PLT-35).
+                .addFilterAfter(new PolicyFilter(policyGate, clock), AccountantAccessFilter.class)
                 // Per user / per tenant ceilings need the verified token, so they sit after TenantContextFilter.
-                .addFilterAfter(new AuthenticatedRateLimitFilter(rateLimits, clock), SupportSessionFilter.class)
+                .addFilterAfter(new AuthenticatedRateLimitFilter(rateLimits, clock), PolicyFilter.class)
                 // Before authentication, so floods and oversized bodies are cut off cheaply.
                 .addFilterBefore(new RateLimitFilter(rateLimits, clock), BearerTokenAuthenticationFilter.class)
                 .addFilterBefore(new RequestSizeFilter(rateLimits), RateLimitFilter.class);

@@ -36,6 +36,7 @@ const state = {
     { code: "request_valid_minutes", label: "A pending request lapses after", value: 1440, unit: "minutes", version: 1 },
     { code: "approval_valid_minutes", label: "An approved two-person request can be used for", value: 60, unit: "minutes", version: 1 },
     { code: "break_glass_minutes", label: "Length of a break-glass session", value: 30, unit: "minutes", version: 1 },
+    { code: "break_glass_review_hours", label: "Remind staff when a break-glass use is still unreviewed after", value: 24, unit: "hours", version: 1 },
     { code: "mfa_challenge_seconds", label: "Time to touch the key after the challenge is issued", value: 300, unit: "seconds", version: 1 },
   ],
   actions: [
@@ -193,8 +194,9 @@ export const platformPrivilegedHandlers = [
       if (value === 1 && s.code === "mfa_required" && state.keys.length === 0) return problem(409, "PRIVILEGED_MFA_NEEDS_OWN_KEY", "Register your own key first, or switching this on would lock you out.");
       if (value === 1 && s.code !== "mfa_required") return problem(409, "PRIVILEGED_NEEDS_SECOND_PERSON", "Add a second staff member first: nobody could approve anything.");
     } else {
-      const max = s.code === "elevation_default_minutes" ? setting("elevation_max_minutes") : s.code === "break_glass_minutes" ? 240 : 10080;
-      if (!Number.isInteger(value) || value < 5 || value > max) return problem(400, "PRIVILEGED_SETTING_RANGE", `Use a number from 5 to ${max}.`);
+      const max = s.code === "elevation_default_minutes" ? setting("elevation_max_minutes") : s.code === "break_glass_minutes" ? 240 : s.code === "break_glass_review_hours" ? 720 : 10080;
+      const min = s.code === "break_glass_review_hours" ? 0 : 5;
+      if (!Number.isInteger(value) || value < min || value > max) return problem(400, "PRIVILEGED_SETTING_RANGE", `Use a number from ${min} to ${max}.`);
     }
     logPlatformChange("PRIVILEGED_SETTING", s.code, `${s.label}: ${s.value} to ${value}`);
     s.value = value;

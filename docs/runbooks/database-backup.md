@@ -19,3 +19,9 @@ Retention in the container is applied the same way: list blob names, pipe them t
 
 Verified: dump and restore round trip on PostgreSQL 17 (500 rows, identical sums), checksum, the production-name guard, retention logic (`infrastructure/backup/test_retention.py`).
 Not verified: the Azure upload and blob retention (no storage account was touched), the cron install, and restore time on a real-size database.
+
+## Recording copies and drills on /platform/reliability (PLT-41, SEC-15)
+
+- **Second-region copy:** after the copy to the other region, record it on Reliability → Backups and copies: the region, that it is encrypted (name the key, never the key), the date the lock (immutability) ends, that deletion protection is on, and that it was written with credentials that cannot reach the live system. The page fails each of those that is not true. Recording the same backup and region again replaces the copy.
+- **Recovery window:** the operator's monitor reports the earliest restore point and how many minutes the log archive is behind (`PUT /api/v1/platform/reliability/pitr`); the check fails when the lag is over the tier's RPO.
+- **Monthly timed restore drill:** restore the newest backup into a scratch database, note the start and finish times and whether the data was checked, and record it on Reliability → Restore drills. The tier's RTO at that time is kept with the drill; a drill over the RTO or older than the interval (a setting, default 31 days) shows on the Overview.

@@ -53,6 +53,14 @@ spring:
     detection-strategy: explicitly-annotated
 
 meno:
+  # Data residency and exit (PLT-37). The regions the operator runs in come from the environment; indian-regions is the list of provider region ids that are in India.
+  residency:
+    provider: ${MENO_RESIDENCY_PROVIDER:}
+    data-region: ${MENO_RESIDENCY_DATA_REGION:}
+    backup-region: ${MENO_RESIDENCY_BACKUP_REGION:}
+    storage-region: ${MENO_RESIDENCY_STORAGE_REGION:}
+    indian-regions: ${MENO_RESIDENCY_INDIAN_REGIONS:centralindia,southindia,westindia,ap-south-1,ap-south-2,asia-south1,asia-south2}
+    cooling-off-days: ${MENO_EXIT_COOLING_OFF_DAYS:30}
   reporting:
     # Finance ledgers (PTY-06): parties one list works through, largest page.
     balances:

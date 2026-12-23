@@ -1,0 +1,9 @@
+{
+  "$comment": "Performance budgets (PLT-43, ENTERPRISE_READINESS section 2). The single source: CI tests read this file and fail the build when a budget is broken; the Reliability page shows the same numbers from the perf_budget table (a test keeps the two equal). Change the number here, in the migration seed and in the doc together.",
+  "budgets": [
+    { "code": "POS_KEYSTROKE", "label": "POS keystroke to screen", "percentile": null, "thresholdMs": 50, "measuredOn": "Counter PC with 4 GB RAM, desktop app" },
+    { "code": "ITEM_SEARCH", "label": "Item search (name, salt or barcode)", "percentile": 95, "thresholdMs": 150, "measuredOn": "API, 50k items per business" },
+    { "code": "BILL_SAVE", "label": "Save a POS bill (online, server side)", "percentile": 95, "thresholdMs": 500, "measuredOn": "API" },
+    { "code": "PAGE_LOAD", "label": "Page first load", "percentile": null, "thresholdMs": 2000, "measuredOn": "4 GB PC, 10 Mbps" }
+  ]
+}

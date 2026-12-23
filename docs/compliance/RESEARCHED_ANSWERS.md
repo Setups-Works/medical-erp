@@ -733,3 +733,73 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 - Answer: there is no statutory definition of a growing, declining or dormant customer; this is management reporting. Decided: a customer's sales in the period are compared with the period of the same length just before it; a change of +20% or more is growing, -20% or less declining (configuration `meno.reporting.customer-sales.growth-pct` / `decline-pct`), nothing before is new, nothing now is dormant; walk-in bills belong to no customer and are one figure. Nothing is filed or sent anywhere.
 - Source: none needed (internal analytics); thresholds are the builder's. Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.
+
+## Staff performance figures (ANX-08)
+
+- Answer: staff performance is management reporting, with no statutory rule. Per-employee figures are personal data of staff; MENO shows them only to the owner and branch manager (permission), only counts and amounts of bills (no customer or patient details), and ranks nobody. Bills cancelled are credited to the person who made the bill because the bill does not record who cancelled it; this is stated on the page.
+- Source: none needed (internal analytics; DPDP Act 2023 purpose limitation applies to staff data, general reading). Date 2026-12-24. Confidence C. Nothing waits on sign-off.
+
+## Salesman commission basis (WHS-09)
+
+- Answer: sales commission is a contract matter between the business and its salesman, not a statutory rate; the base (sales before GST, after returns) is the common practice because GST collected is not the business's income. Decided: commission = the salesman's own percent (master data, DOC-04) on net sales (bills less returns of the period) before GST; the base can be switched to the value with GST by configuration; commission is on bills and returns, not collections; no percent means none. Commission paid to a salesman is the business's expense and may attract TDS (Income-tax Act s.194H applies to commission to agents, general reading); MENO does not deduct or file anything here.
+- Source: Income-tax Act s.194H (general reading, not re-read for this change). Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.
+
+## Export control and data classification (SEC-11, RPT-11)
+
+- Answer: no Indian statute prescribes export approvals; the DPDP Act 2023 (s.8) requires reasonable security safeguards for personal data and the health and financial fields of a pharmacy are the sensitive ones. Decided: five classes (public, internal, confidential, restricted-financial, restricted-health); exports whose fields include a restricted class need a second person's approval unless the person may export restricted data themselves (owner) or the business switched it off; every file carries a watermark (who, when, job, class); bulk exports (10,000 rows, or 5 in an hour) tell the owner; restricted data is never emailed on a schedule. Limits (PDF 2,000 rows, 5 MB, 7 days kept) are builder's choices, all configuration.
+- Source: Digital Personal Data Protection Act, 2023, s.8(5) (general reading, not re-read for this change). Date 2026-12-24. Confidence C; configuration (approval switch `reporting.export_approval_enabled`). Nothing waits on sign-off.
+
+## External accountant (CA) access (PLT-27)
+
+- Answer: an outside accountant or auditor reading a business's books is ordinary practice; no statute prescribes a format. The business stays responsible for the personal data it lets them see (DPDP Act 2023 s.8), so the access is read-only, time-boxed, scoped to books, GST and reports (no customer, patient or prescription masters) and every view is recorded. Decided: default 90 days, at most 366 days, ended at once on request. All limits are configuration (`meno.identity.accountant-access`).
+- Source: Digital Personal Data Protection Act, 2023, s.8 (general reading, not re-read for this change). Date 2026-12-24. Confidence C; configuration. Nothing waits on sign-off.
+
+## WhatsApp per-message rates in India (NTF-08)
+
+- Answer: Meta charges per delivered message by category (marketing, utility, authentication; service messages are free or limited-free) since 1 July 2025, in INR for India. Published figures disagree between sources: ₹0.8631 marketing and ₹0.115 utility and authentication (several provider pages), against ₹1.09 and ₹0.145 (one provider page updated for October 2026); the free-service allowance is also reported differently. Decided: no rate is built in; each business enters the per-message rates its provider charges, effective-dated, and the page's cost is an estimate from them (0 and a notice when none is entered). Billing for India accounts moves to INR by 31 December 2026 (Meta documentation).
+- Source: https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing and provider pages (not reconciled). Date 2026-12-24. Confidence C; configuration (rates, cap). Nothing waits on sign-off.
+
+## Passkeys, new-device alerts and step-up for business users (SEC-12, SEC-13)
+
+- Answer: NIST SP 800-63B recommends phishing-resistant authenticators (FIDO2 / WebAuthn) for privileged accounts, and CERT-In's 2022 directions and ISO/IEC 27001:2022 A.8.2 / A.5.17 point the same way; none makes them mandatory for a pharmacy. Decided: passkeys are available to owners and administrators; alerts for a new device or network are ON by default; the passkey step-up for a risky sign-in ships OFF (a business turns it on after its people have registered a passkey) and applies only to people who have one, so nobody is locked out; making a passkey mandatory is not built. "Location" is the IP network (no geo-IP database). Thresholds of the score (90 days stale, more than 3 user managers is many) are configuration.
+- Source: NIST SP 800-63B section 5.1.7; W3C WebAuthn Level 2; ISO/IEC 27001:2022 A.5.17, A.8.2. Date 2026-12-24. Confidence C: a design choice, not a rule. Nothing waits on sign-off.
+
+## Insider-fraud rule thresholds (SEC-05)
+
+- Answer: no statute or standard fixes how many cancelled bills, reprints or after-hours bills are suspicious; the usual practice (retail loss-prevention exception reporting, ACFE guidance on transaction-level monitoring) is to flag a person who exceeds their peers or a set limit and have a manager review. Decided: nine rules with starting thresholds (5 voids, 5 reprints, 3 discount approvals, 3 returns without a bill, 2 write-offs, 3 price changes during a shift, 3 after-hours bills outside 8 to 22, 5 FEFO overrides, 500 cash shortfall, each over 7 days); every threshold, look-back and the business hours are the business's to change or switch off. Alerts are leads: an owner confirms or dismisses each with a note. Nothing is blocked, deducted or reported to anyone.
+- Source: ACFE, Report to the Nations (general reading of occupational-fraud monitoring practice, not re-read for this change). Date 2026-12-24. Confidence C: builder's choices, configuration. Nothing waits on sign-off.
+
+## Business security policies and key rotation (PLT-35, PLT-36)
+
+- Answer: NIST SP 800-63B (current) asks for length over composition rules, no forced periodic change, and at least 8 characters; it allows a business to add rules. ISO/IEC 27001:2022 A.8.5 and A.8.24 call for strong authentication and for key management over the key's life; CERT-In's 2022 directions and the DPDP Act 2023 s.8 require reasonable security safeguards for personal data. None fixes a rotation period for a pharmacy. Decided: the business chooses its own rules (8 to 128 characters, optional upper / lower / digit / symbol), idle and total session limits (off by default), passkey-only roles with a grace period (off by default), and device binding for counters (off by default); sensitive fields are sealed with envelope encryption and keys are rotated at least yearly (configurable), by re-wrapping the data keys, never re-encrypting the data. PAN of customers and suppliers is sealed; a company's own PAN is masked only because the database ties it to the public GSTIN. Nothing is forced on a business that has not chosen it.
+- Source: NIST SP 800-63B section 5.1.1; ISO/IEC 27001:2022 A.8.5, A.8.24; DPDP Act 2023 s.8 (general reading, not re-read for this change). Date 2026-12-24. Confidence C: design choices, configuration. Nothing waits on sign-off.
+
+## Data residency, tenant exit and records kept by law (PLT-37)
+
+- Answer: retention periods used as configuration in `retention_rule` (a maintainer edits a row, never code): GST records 6 years (CGST Act 2017 s.36: 72 months from the due date of the annual return); books of account 8 years (Companies Act 2013 s.128; the Income-tax limit is shorter); Schedule H, H1 and X sale and prescription records 3 years (Drugs Rules 1945 r.65). DPDP Act 2023 s.8(7) asks a data fiduciary to erase personal data when its purpose is served unless the law requires keeping it, so those records are kept only for that period and listed on the certificate. India does not require all business data to be stored in India (RBI payment data and some government data are the exceptions), so residency is shown as a declared fact that the operator configures, never claimed as a guarantee. The 30-day cooling-off period before erasure is the builder's choice (configurable).
+- Source: indiacode.nic.in (CGST Act s.36), mca.gov.in (Companies Act s.128), cdsco.gov.in (Drugs Rules r.65), DPDP Act 2023 s.8; general reading, not re-read line by line. Date 2026-12-25. Confidence B for the periods, C for the cooling-off and for what counts as "kept" per record type. Nothing waits on sign-off.
+
+## Head-office control for chains (PLT-29)
+
+- Answer: no statute governs how a chain pushes its masters. Decided: nothing is overridable by an outlet until the business ticks it (the default is central control), a push is refused when nothing changed, and every push and override is audited. GST rules are not relaxed: an outlet override never changes an item's HSN or GST rate (those fields are not in the override catalogue), because the rate is set by notification and must be the same in every outlet of one GSTIN.
+- Source: design decision; CGST Act 2017 s.15 and the rate notifications (the rate follows the supply, not the outlet). Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
+
+## Custom fields on items, parties and documents (PLT-30)
+
+- Answer: no statute prescribes extra fields. Decided: values on a posted document are fixed with it (AGENTS.md rule 6, GST invoices are immutable once issued), so only drafts accept values; a custom field never replaces a mandatory GST invoice field (the GST invoice content is fixed by CGST Rules r.46 and is not configurable here); a printable field prints in addition to them. Fields are switched off, never deleted, so history keeps its meaning.
+- Source: design decision; CGST Rules 2017 r.46 (invoice particulars). Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
+
+## Clone set-up and number series (PLT-31)
+
+- Answer: CGST Rules 2017 r.46 requires a tax invoice to carry a consecutive serial number, unique for a financial year; so a cloned series never reuses the source prefix, always starts at 1 and is left out (and named) when no unused prefix fits, instead of risking a duplicate invoice number. A new branch with its own series is allowed (the rule is unique per financial year per registered person, not per branch).
+- Source: CGST Rules 2017 r.46(b), indiacode.nic.in; general reading. Date 2026-12-25. Confidence B. Nothing waits on sign-off.
+
+## Break-glass review reminder (SEC-06)
+
+- Answer: ISO/IEC 27001:2022 A.8.2 (privileged access rights) and A.8.15 (logging) expect emergency-account use to be reviewed. No statute fixes a period; the 24-hour default and the repeat interval are the builder's choice, configurable and switchable off (0) on the Privileged access page.
+- Source: ISO/IEC 27001:2022 Annex A 8.2, 8.15; general reading. Date 2026-12-25. Confidence C (design choice, configuration). Nothing waits on sign-off.
+
+## Reliability, recovery targets and ransomware-resistant backups (PLT-41, PLT-43, SEC-15)
+
+- Answer: no Indian statute fixes an RPO, RTO or backup design for a pharmacy ERP; CERT-In's April 2022 directions require logs kept 180 days and incident reporting in 6 hours, and the DPDP Act 2023 s.8(5) requires reasonable safeguards against data breach. The targets used are the product's own tiers (ENTERPRISE_READINESS.md section 1). For ransomware resistance the checks follow the common guidance (CISA #StopRansomware: offline or immutable, encrypted copies with separate credentials, tested restores) and ISO/IEC 27001:2022 A.8.13 (information backup): a copy must be encrypted, locked (immutable) for at least 7 more days, protected from deletion and written with credentials that cannot reach the live system; a restore drill is due every 31 days. These numbers are settings, not code.
+- Source: CERT-In directions 28-04-2022; DPDP Act 2023 s.8; CISA #StopRansomware Guide; ISO/IEC 27001:2022 A.8.13; general reading. Date 2026-12-25. Confidence C (design choices, configuration). Nothing waits on sign-off.

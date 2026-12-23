@@ -79,6 +79,32 @@ public final class PatientVaultCipher {
         }
     }
 
+    public boolean ready() {
+        return !keyId.isBlank() && activeKeyOrNull() != null;
+    }
+
+    public String activeKeyId() {
+        return ready() ? keyId : "";
+    }
+
+    /** The same data key wrapped under the active key (key rotation, PLT-36); the ciphertext stays as it is. */
+    public byte[] rewrap(UUID tenantId, UUID recordId, byte[] wrappedKey, String oldKeyId) {
+        ensureReady();
+        byte[] old = wrappingKeys.get(oldKeyId);
+        if (old == null || wrappedKey == null || wrappedKey.length <= NONCE_BYTES) {
+            throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "COMPLIANCE_VAULT_KEY_UNAVAILABLE", "This record is temporarily unavailable. Contact your administrator.");
+        }
+        try {
+            byte[] aad = aad(tenantId, recordId);
+            byte[] rawKey = crypt(Cipher.DECRYPT_MODE, new SecretKeySpec(old, "AES"), Arrays.copyOfRange(wrappedKey, 0, NONCE_BYTES), aad, Arrays.copyOfRange(wrappedKey, NONCE_BYTES, wrappedKey.length));
+            byte[] keyNonce = nonce();
+            byte[] wrapped = crypt(Cipher.ENCRYPT_MODE, new SecretKeySpec(activeKey(), "AES"), keyNonce, aad, rawKey);
+            return ByteBuffer.allocate(keyNonce.length + wrapped.length).put(keyNonce).put(wrapped).array();
+        } catch (GeneralSecurityException e) {
+            throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "COMPLIANCE_VAULT_DECRYPT_FAILED", "This record is temporarily unavailable. Contact your administrator.");
+        }
+    }
+
     private void ensureReady() {
         if (keyId.isBlank() || activeKeyOrNull() == null) {
             throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "COMPLIANCE_VAULT_NOT_CONFIGURED",
