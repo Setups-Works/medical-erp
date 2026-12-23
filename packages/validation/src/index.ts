@@ -149,3 +149,4 @@ export * from "./salesTarget";
 export * from "./paymentGateway";
 export * from "./subStockist";
 export * from "./financeRegisters";
+export * from "./wholesalePlanning";

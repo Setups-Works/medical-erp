@@ -1296,6 +1296,7 @@ const mockComplaints: Record<string, unknown>[] = [];
 const mockFollowUps: Record<string, unknown>[] = [];
 let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined };
 const mockRegisters: Record<string, Record<string, unknown>[]> = { "tax-sections": [], "tax-deductions": [], assets: [], loans: [] };
+const mockPlanning: { routes: Record<string, unknown>[]; trips: Record<string, unknown>[] } = { routes: [], trips: [] };
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -16092,6 +16093,14 @@ export const builtHandlers = [
     return HttpResponse.json(mockRegisters.loans);
   })),
   http.get(`${API}/reports/cash-forecast`, withAuth(() => HttpResponse.json({ asOn: "2026-12-23", weeks: [{ from: "2026-12-23", to: "2026-12-29", receipts: "1000.00", chequesIn: "0.00", payments: "400.00", chequesOut: "0.00", expenses: "100.00", net: "500.00", running: "500.00" }], notes: ["Overdue amounts are counted in the first week."] }))),
+  http.get(`${API}/wholesale-planning/routes`, withAuth(() => HttpResponse.json(mockPlanning.routes.length ? mockPlanning.routes : [{ id: "00000000-0000-4000-8000-000000000001", name: "North beat", days: [1], retailers: [] }]))),
+  http.get(`${API}/wholesale-planning/trips`, withAuth(() => HttpResponse.json({ trips: mockPlanning.trips, waiting: [{ id: "00000000-0000-4000-8000-000000000002", docNo: "DC/1", customerName: "City Medicals" }] }))),
+  http.post(`${API}/wholesale-planning/trips`, withAuth(async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    mockPlanning.trips.push({ ...body, routeName: "North beat", status: "PLANNED", challans: [{ id: "c", docNo: "DC/1", customerName: "City Medicals" }], pickList: [{ itemName: "Paracetamol 500", qty: "10" }] });
+    return HttpResponse.json({ trips: mockPlanning.trips, waiting: [] });
+  })),
+  http.get(`${API}/wholesale-planning/scheme-claims`, withAuth(() => HttpResponse.json({ given: [{ manufacturerId: "00000000-0000-4000-8000-000000000003", manufacturerName: "Acme Labs", freeQty: "5", value: "250.00" }], claims: [] }))),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

@@ -538,3 +538,7 @@ Also: `salesman` gains `unique (id, tenant_id)`; permissions `sales.target.view`
 ## Finance registers (ACX-04, ACX-05, ACX-06)
 
 `tax_section`, `tax_deduction`, `fixed_asset`, `fixed_asset_depreciation`, `loan`, `loan_instalment` (V202612300900): tenant tables with RLS; each money entry posts a voucher.
+
+## Wholesale planning (WHS-11, WHS-12, WHS-14)
+
+`route_visit_day`, `delivery_trip`, `delivery_trip_challan`, `scheme_claim` (V202612301000): tenant tables with RLS.

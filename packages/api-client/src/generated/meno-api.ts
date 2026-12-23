@@ -20016,6 +20016,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wholesale-planning/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Routes */
+        get: operations["listRoutePlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale-planning/routes/{id}/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Visit days */
+        put: operations["setRouteDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale-planning/routes/{id}/retailers/{customerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add retailer */
+        put: operations["addRouteRetailer"];
+        post?: never;
+        /** Remove retailer */
+        delete: operations["removeRouteRetailer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale-planning/scheme-claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Claims */
+        get: operations["getSchemeClaims"];
+        put?: never;
+        /** Record claim */
+        post: operations["addSchemeClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale-planning/scheme-claims/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Settle claim */
+        post: operations["settleSchemeClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale-planning/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan */
+        get: operations["getDeliveryPlan"];
+        put?: never;
+        /** Plan trip */
+        post: operations["addDeliveryTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale-planning/trips/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel trip */
+        post: operations["cancelDeliveryTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wholesale/invoices/options": {
         parameters: {
             query?: never;
@@ -24955,6 +25077,10 @@ export interface components {
             note?: string;
             phone: string;
         };
+        DeliveryPlan: {
+            trips?: components["schemas"]["DeliveryTrip"][];
+            waiting?: components["schemas"]["TripChallan"][];
+        };
         DeliveryRider: {
             active?: boolean;
             cashHeld?: string;
@@ -24981,6 +25107,29 @@ export interface components {
             /** Format: uuid */
             riderId?: string;
             status: string;
+        };
+        DeliveryTrip: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            date?: string;
+            routeName?: string;
+            vehicleNo?: string;
+            driver?: string;
+            status?: string;
+            challans?: components["schemas"]["TripChallan"][];
+            pickList?: components["schemas"]["TripPickLine"][];
+        };
+        DeliveryTripRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            date?: string;
+            /** Format: uuid */
+            routeId?: string;
+            vehicleNo?: string;
+            driver?: string;
+            challanIds?: string[];
         };
         DepreciationYear: {
             /** Format: int32 */
@@ -34601,6 +34750,21 @@ export interface components {
             code?: string;
             label?: string;
         };
+        RouteDaysRequest: {
+            days?: number[];
+        };
+        RoutePlan: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            days?: number[];
+            retailers?: components["schemas"]["RouteRetailer"][];
+        };
+        RouteRetailer: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         RowError: {
             code?: string;
             columnKey?: string;
@@ -35764,6 +35928,39 @@ export interface components {
             missing?: number;
             receipts?: components["schemas"]["ScheduleXReceipt"][];
         };
+        SchemeClaim: {
+            /** Format: uuid */
+            id?: string;
+            manufacturerName?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            claimed?: string;
+            received?: string;
+            difference?: string;
+            reference?: string;
+            status?: string;
+        };
+        SchemeClaimPage: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            given?: components["schemas"]["SchemeGiven"][];
+            claims?: components["schemas"]["SchemeClaim"][];
+        };
+        SchemeClaimRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            claimed?: string;
+        };
         SchemeEvaluateLine: {
             amount: string;
             /** Format: uuid */
@@ -35799,6 +35996,13 @@ export interface components {
             schemeName?: string;
             spend?: string;
         };
+        SchemeGiven: {
+            /** Format: uuid */
+            manufacturerId?: string;
+            manufacturerName?: string;
+            freeQty?: string;
+            value?: string;
+        };
         SchemeLineResult: {
             /** Format: int32 */
             index?: number;
@@ -35809,6 +36013,10 @@ export interface components {
             schemeId?: string;
             schemeName?: string;
             schemePct?: string;
+        };
+        SchemeSettleRequest: {
+            received?: string;
+            reference?: string;
         };
         SchemeValueResult: {
             discountPct?: string;
@@ -39025,6 +39233,16 @@ export interface components {
             id?: string;
             kind?: string;
             name?: string;
+        };
+        TripChallan: {
+            /** Format: uuid */
+            id?: string;
+            docNo?: string;
+            customerName?: string;
+        };
+        TripPickLine: {
+            itemName?: string;
+            qty?: string;
         };
         TrustAnswer: {
             answer?: string;
@@ -86323,6 +86541,237 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listRoutePlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutePlan"][];
+                };
+            };
+        };
+    };
+    setRouteDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteDaysRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutePlan"][];
+                };
+            };
+        };
+    };
+    addRouteRetailer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutePlan"][];
+                };
+            };
+        };
+    };
+    removeRouteRetailer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutePlan"][];
+                };
+            };
+        };
+    };
+    getSchemeClaims: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemeClaimPage"];
+                };
+            };
+        };
+    };
+    addSchemeClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchemeClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemeClaimPage"];
+                };
+            };
+        };
+    };
+    settleSchemeClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchemeSettleRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemeClaimPage"];
+                };
+            };
+        };
+    };
+    getDeliveryPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPlan"];
+                };
+            };
+        };
+    };
+    addDeliveryTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTripRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPlan"];
+                };
+            };
+        };
+    };
+    cancelDeliveryTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPlan"];
+                };
             };
         };
     };

@@ -122,6 +122,8 @@ public enum AuditEntity {
     PERIOD_LOCK("Period lock"),
     JOURNAL("Journal voucher"),
     COMMISSION_VOUCHER("Commission voucher"),
+    DELIVERY_TRIP("Delivery trip"),
+    SCHEME_CLAIM("Scheme claim"),
     TAX_SECTION("TDS / TCS section"),
     TAX_DEDUCTION("TDS / TCS deduction"),
     FIXED_ASSET("Fixed asset"),
