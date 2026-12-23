@@ -70,3 +70,7 @@ The catalogue also carries `usage` (users, branches, devices, bills this month f
 ## Billing & invoices (ADM-10, `/admin/billing`)
 - `GET /api/v1/subscription/invoices` (`subscription.billing.view`): the business's `platform_invoice` rows (RLS `tenant_read`) with payments and balance.
 - `POST /api/v1/platform/license-invoices/{id}/payments` (`platform.billing.manage`, `Idempotency-Key`): money MENO received; never more than what is due. Online collection is not built.
+
+## Tenant license page (LIC-09, `/admin/license`)
+- `GET /api/v1/license/history` (`subscription.license.view`). The page also uses `GET /license` and the usage meters of `GET /subscription`.
+- Still open: signed license certificate (LIC-04), full enforcement (LIC-05), expiry reminders and restricted mode (LIC-06), renewal with a new key (LIC-10, activation answers 409).

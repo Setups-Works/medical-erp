@@ -18483,6 +18483,19 @@ paths:
       summary: Activate a license key
       tags:
       - License
+  /api/v1/license/history:
+    get:
+      operationId: getLicenseHistory
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseHistory"
+          description: Success
+      summary: The licenses bound to the business
+      tags:
+      - License
   /api/v1/manufacturers:
     get:
       description: "q finds names, GSTINs and contact people containing it (names\
@@ -59723,6 +59736,30 @@ components:
       required:
       - expiresAt
       - reason
+    LicenseHistory:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LicenseHistoryEntry"
+    LicenseHistoryEntry:
+      type: object
+      properties:
+        planName:
+          type: string
+        edition:
+          type: string
+        keyLast4:
+          type: string
+        status:
+          type: string
+        startsOn:
+          type: string
+          format: date
+        expiresOn:
+          type: string
+          format: date
     LicenseInvoice:
       type: object
       properties:
