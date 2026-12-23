@@ -40,6 +40,13 @@ public class JwtTokenService {
     /** Display name of the staff member in a support session; the business sees it in what support did. */
     public static final String CLAIM_SUPPORT_NAME = "support_name";
 
+    /** Present only on an API key's token (ADM-12): the key's id. The subject is the person who made the key. */
+    public static final String CLAIM_API_CLIENT = "api_client";
+    /** Name of the key; the audit log shows it beside the person. */
+    public static final String CLAIM_API_CLIENT_NAME = "api_client_name";
+    /** What the token may open, separated by spaces (RFC 6749). */
+    public static final String CLAIM_SCOPE = "scope";
+
     private final JwtEncoder encoder;
     private final JwtProperties properties;
     private final Clock clock;
@@ -122,6 +129,37 @@ public class JwtTokenService {
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.ES256).keyId(properties.keyId()).build();
         String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new AccessToken(value, expiresAt, java.time.Duration.between(now, expiresAt).toSeconds());
+    }
+
+    /** A token for an API key (ADM-12): no roles, only scopes. {@code security.ApiClientFilter} checks every call it makes. */
+    public AccessToken issueApiClient(UUID ownerId, UUID tenantId, UUID clientId, String name, Collection<String> scopes,
+            java.time.Duration ttl) {
+        Instant now = clock.instant();
+        Instant expiresAt = now.plus(ttl);
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(properties.issuer())
+                .subject(ownerId.toString())
+                .issuedAt(now)
+                .expiresAt(expiresAt)
+                .id(Uuids.v7().toString())
+                .claim(CLAIM_TENANT, tenantId.toString())
+                .claim(CLAIM_ROLES, List.of())
+                .claim(CLAIM_API_CLIENT, clientId.toString())
+                .claim(CLAIM_API_CLIENT_NAME, name)
+                .claim(CLAIM_SCOPE, String.join(" ", scopes))
+                .build();
+        JwsHeader header = JwsHeader.with(SignatureAlgorithm.ES256).keyId(properties.keyId()).build();
+        String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return new AccessToken(value, expiresAt, ttl.toSeconds());
+    }
+
+    public static boolean isApiClient(org.springframework.security.oauth2.jwt.Jwt jwt) {
+        return jwt.getClaimAsString(CLAIM_API_CLIENT) != null;
+    }
+
+    public static List<String> scopes(org.springframework.security.oauth2.jwt.Jwt jwt) {
+        String scope = jwt.getClaimAsString(CLAIM_SCOPE);
+        return scope == null || scope.isBlank() ? List.of() : List.of(scope.split(" "));
     }
 
     public static boolean isSupport(org.springframework.security.oauth2.jwt.Jwt jwt) {

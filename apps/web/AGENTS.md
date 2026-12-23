@@ -545,6 +545,9 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 ## Customer support tickets (CRM-07)
 `/crm/tickets` is `features/crm/components/TicketsScreen.tsx` with `NewTicketForm` and `TicketDetailPanel` (status, assignee, resolution, history and notes).
 
+## API keys (ADM-12)
+`/admin/api-keys` is `features/developer`: `ApiKeysScreen` (table), `ApiKeyForm` (new and change), `ApiKeySheet` (use, example calls, renew, revoke) and `SecretNotice` (a secret, shown once; never keep it in the query cache or storage).
+
 ## Staff training (ADM-13)
 `/help/training` is `features/training`: `MyLessons` (cards, progress, `CertificateCard`), `LessonSheet` (steps, quiz, marks from the server) and `StaffProgress` (`identity.user.view`). `CertificatePrint` prints through `PrintOnly` and stays in English. Lesson text comes from the API and is not in the phrase book.
 

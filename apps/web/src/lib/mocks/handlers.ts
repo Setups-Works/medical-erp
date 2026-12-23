@@ -3,6 +3,7 @@
  * real API). `proposedHandlers` serve endpoints that only exist in contracts/openapi/proposed/auth.yaml (none right
  * now). Mode "missing" uses only the proposed ones.
  */
+import { API_SCOPES } from "./apiScopes";
 import { MOCK_LESSONS } from "./training";
 import { fixTargets, publicStatus, publishedCredits } from "./platformSecurity";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
@@ -8255,6 +8256,45 @@ const trainingHandlers = [
       { userId: "0192f3a4-7000-7000-8000-0000000000a1", name: "Kavi Test", roles: ["Billing operator"], passed: 1, lessons: 3, open: ["Billing at the counter", "Taking back medicines"], lastAt: "2026-12-20T06:30:00Z", certificateCurrent: false },
     ].filter((r) => r.name.toLowerCase().includes(q));
     return HttpResponse.json({ items, page: 0, size: 50, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  })),
+];
+// ---------------------------------------------------------------- API keys (ADM-12)
+type AkKey = { id: string; name: string; clientId: string; secretHint: string; scopes: string[]; requestsPerMinute: number; allowedIps: string[]; expiresOn?: string; status: string; ownerName: string; createdAt: string; lastUsedAt?: string; oldSecretUntil?: string; calls: number; refused: number; failed: number; version: number };
+let akKeys: AkKey[] = [
+  { id: "0192f3a4-7100-7000-8000-000000000001", name: "Web shop", clientId: "meno_7f3c0000000000000000000000000001", secretHint: "x9Qa", scopes: ["items.read", "stock.read"], requestsPerMinute: 60, allowedIps: [], expiresOn: "2027-12-01", status: "ACTIVE", ownerName: "Test Owner", createdAt: "2026-12-01T05:00:00Z", lastUsedAt: "2026-12-23T04:10:00Z", calls: 1840, refused: 12, failed: 0, version: 0 },
+];
+const akList = (user: MockUser) => ({ items: akKeys, scopes: API_SCOPES.map(({ permissions, ...s }) => ({ ...s, mayGrant: permissions.every((p) => permissionsOf(user).includes(p)) })), canManage: permissionsOf(user).includes("developer.key.manage"), maxKeys: 20, defaultRequestsPerMinute: 60, maxRequestsPerMinute: 600, defaultExpiresOn: "2027-12-23", usageDays: 30, tokenSeconds: 900, renewalOverlapHours: 24 });
+const akMissing = () => problem(404, "DEVELOPER_KEY_NOT_FOUND", "API key not found.");
+const apiKeyHandlers = [
+  http.get(`${API}/api-keys`, withAuth(({ user }) => (permissionsOf(user).includes("developer.key.view") ? HttpResponse.json(akList(user)) : denied()))),
+  http.post(`${API}/api-keys`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("developer.key.manage")) return denied();
+    const b = (await request.json()) as { name: string; scopes: string[]; requestsPerMinute: number; allowedIps: string[]; expiresOn?: string };
+    if (akKeys.some((k) => k.status !== "REVOKED" && k.name.toLowerCase() === b.name.toLowerCase())) return problem(409, "DEVELOPER_KEY_NAME_TAKEN", "You already have a key with that name.");
+    const key: AkKey = { ...b, id: crypto.randomUUID(), clientId: `meno_${crypto.randomUUID().replaceAll("-", "")}`, secretHint: "mock", status: "ACTIVE", ownerName: user.fullName, createdAt: new Date().toISOString(), calls: 0, refused: 0, failed: 0, version: 0 };
+    akKeys = [key, ...akKeys];
+    return HttpResponse.json({ key, secret: "msk_example-only-mock" }, { status: 201 });
+  })),
+  http.put(`${API}/api-keys/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("developer.key.manage")) return denied();
+    const key = akKeys.find((k) => k.id === params.id);
+    if (!key) return akMissing();
+    Object.assign(key, { expiresOn: undefined }, await request.json(), { version: key.version + 1 });
+    return HttpResponse.json(key);
+  })),
+  http.post(`${API}/api-keys/:id/renew`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("developer.key.manage")) return denied();
+    const key = akKeys.find((k) => k.id === params.id);
+    if (!key) return akMissing();
+    key.oldSecretUntil = new Date(Date.now() + 24 * 3600_000).toISOString();
+    return HttpResponse.json({ key, secret: "msk_example-only-renewed" });
+  })),
+  http.post(`${API}/api-keys/:id/revoke`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("developer.key.manage")) return denied();
+    const key = akKeys.find((k) => k.id === params.id);
+    if (!key) return akMissing();
+    key.status = "REVOKED";
+    return HttpResponse.json(key);
   })),
 ];
 const shortcutHandlers = [
@@ -17607,6 +17647,7 @@ export const builtHandlers = [
   ...customerSalesHandlers,
   ...salesPerformanceHandlers,
   ...trainingHandlers,
+  ...apiKeyHandlers,
   ...intelligenceHandlers,
   ...manufacturerReportHandlers,
   ...staffPerformanceHandlers,

@@ -203,6 +203,9 @@ tags:
   name: Customer-wise sales
 - description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
   name: Unit conversions
+- description: "Keys that let other programs use this business's data, and what each\
+    \ may open."
+  name: API keys
 - description: "Salesmen and agents, transporters, terms and conditions, narrations\
     \ and payment modes: what sales and purchase documents pick from."
   name: Document masters
@@ -3331,6 +3334,140 @@ paths:
       summary: Change an alert rule
       tags:
       - Alert rules
+  /api/v1/api-keys:
+    get:
+      operationId: listApiKeys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeyList"
+          description: OK
+      summary: "Keys with their use in the last 30 days, and what a key can be allowed"
+      tags:
+      - API keys
+    post:
+      description: The secret is in this answer only.
+      operationId: createApiKey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApiKeyRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeySecret"
+          description: Made
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeySecret"
+          description: "DEVELOPER_SCOPE_UNKNOWN, DEVELOPER_RATE_INVALID, DEVELOPER_EXPIRY_PAST,\
+            \ DEVELOPER_ADDRESS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeySecret"
+          description: DEVELOPER_SCOPE_NOT_YOURS
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeySecret"
+          description: "DEVELOPER_KEY_NAME_TAKEN, DEVELOPER_KEY_LIMIT"
+      summary: Make a key
+      tags:
+      - API keys
+  /api/v1/api-keys/{id}:
+    put:
+      operationId: updateApiKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApiKeyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+          description: Changed
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+          description: "COMMON_VERSION_CONFLICT, DEVELOPER_KEY_NAME_TAKEN, DEVELOPER_KEY_REVOKED"
+      summary: "Change a key's name, access, limits or expiry"
+      tags:
+      - API keys
+  /api/v1/api-keys/{id}/renew:
+    post:
+      operationId: renewApiKeySecret
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeySecret"
+          description: "The new secret, in this answer only"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeySecret"
+          description: DEVELOPER_KEY_REVOKED
+      summary: Make a new secret; the old one works a while longer
+      tags:
+      - API keys
+  /api/v1/api-keys/{id}/revoke:
+    post:
+      operationId: revokeApiKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+          description: OK
+      summary: Stop a key at once and for good
+      tags:
+      - API keys
   /api/v1/approvals:
     get:
       description: "Needs approval.request.view. type (PURCHASE), status (PENDING,\
@@ -4003,6 +4140,7 @@ paths:
           - SUB_STOCKIST
           - SUB_STOCKIST_SALE
           - SUB_STOCKIST_SETTLEMENT
+          - API_KEY
       - in: query
         name: module
         required: false
@@ -4335,6 +4473,7 @@ paths:
           - SUB_STOCKIST
           - SUB_STOCKIST_SALE
           - SUB_STOCKIST_SETTLEMENT
+          - API_KEY
       - in: query
         name: entityId
         required: false
@@ -22648,6 +22787,55 @@ paths:
       summary: Change a number series (whole set of values)
       tags:
       - Number series
+  /api/v1/oauth/token:
+    post:
+      description: "Form fields: grant_type=client_credentials, and client_id and\
+        \ client_secret unless they are in a Basic Authorization header. scope is\
+        \ optional."
+      operationId: issueApiToken
+      parameters:
+      - in: header
+        name: Authorization
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                client_id:
+                  type: string
+                client_secret:
+                  type: string
+                grant_type:
+                  type: string
+                scope:
+                  type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiToken"
+          description: "A token for the Authorization: Bearer header"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiToken"
+          description: "unsupported_grant_type, invalid_scope, unauthorized_client"
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiToken"
+          description: invalid_client
+      security: []
+      summary: Get a token with an API key
+      tags:
+      - API keys
   /api/v1/offers:
     get:
       description: "Needs pricing.offer.view. state OFF, UPCOMING, CURRENT, ENDED\
@@ -51197,6 +51385,177 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReportFigure"
+    ApiKey:
+      type: object
+      properties:
+        allowedIps:
+          type: array
+          items:
+            type: string
+        calls:
+          type: integer
+          format: int64
+        clientId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresOn:
+          type: string
+          format: date
+        failed:
+          type: integer
+          format: int64
+        id:
+          type: string
+          format: uuid
+        lastUsedAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        oldSecretUntil:
+          type: string
+          format: date-time
+        ownerName:
+          type: string
+        refused:
+          type: integer
+          format: int64
+        requestsPerMinute:
+          type: integer
+          format: int32
+        scopes:
+          type: array
+          items:
+            type: string
+        secretHint:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - EXPIRED
+          - OWNER_LEFT
+          - REVOKED
+        version:
+          type: integer
+          format: int64
+    ApiKeyEndpoint:
+      type: object
+      properties:
+        method:
+          type: string
+        path:
+          type: string
+        summary:
+          type: string
+    ApiKeyList:
+      type: object
+      properties:
+        canManage:
+          type: boolean
+        defaultExpiresOn:
+          type: string
+          format: date
+        defaultRequestsPerMinute:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiKey"
+        maxKeys:
+          type: integer
+          format: int32
+        maxRequestsPerMinute:
+          type: integer
+          format: int32
+        renewalOverlapHours:
+          type: integer
+          format: int64
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiKeyScope"
+        tokenSeconds:
+          type: integer
+          format: int64
+        usageDays:
+          type: integer
+          format: int32
+    ApiKeyRequest:
+      type: object
+      properties:
+        allowedIps:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+            minLength: 0
+          maxItems: 20
+          minItems: 0
+        expiresOn:
+          type: string
+          format: date
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        requestsPerMinute:
+          type: integer
+          format: int32
+          minimum: 1
+        scopes:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+            minLength: 0
+          maxItems: 50
+          minItems: 0
+      required:
+      - name
+      - scopes
+    ApiKeyScope:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        endpoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiKeyEndpoint"
+        label:
+          type: string
+        mayGrant:
+          type: boolean
+        personalData:
+          type: boolean
+        writes:
+          type: boolean
+    ApiKeySecret:
+      type: object
+      properties:
+        key:
+          $ref: "#/components/schemas/ApiKey"
+        secret:
+          type: string
+    ApiToken:
+      type: object
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+          format: int64
+        scope:
+          type: string
+        token_type:
+          type: string
     ApprovalDecisionRequest:
       type: object
       properties:
