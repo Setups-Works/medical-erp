@@ -172,6 +172,8 @@ tags:
 - description: "Stock claimed for orders, held bills and by hand; available = on hand\
     \ - reserved."
   name: Stock reservation
+- description: "Each customer's sales against the period before, with a status."
+  name: Customer-wise sales
 - description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
   name: Unit conversions
 - description: "Salesmen and agents, transporters, terms and conditions, narrations\
@@ -20777,13 +20779,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SoldLicenseDetail"
-          description: "The license, its history and activations"
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SoldLicenseDetail"
-          description: SUBSCRIPTION_LICENSE_NOT_FOUND
+          description: OK
       summary: One license with its history and activations
       tags:
       - Platform licenses
@@ -29219,6 +29215,108 @@ paths:
       summary: Bill-wise sales register
       tags:
       - Sales reports
+  /api/v1/reports/sales/customers:
+    get:
+      description: "Needs reporting.salesregister.view. from / to default to the last\
+        \ 90 days (configuration); status = NEW, GROWING, STEADY, DECLINING or DORMANT.\
+        \ Walk-in bills are in the summary only."
+      operationId: getCustomerSales
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSales"
+          description: OK
+      summary: Customer-wise sales for a period against the period just before it
+      tags:
+      - Customer-wise sales
+  /api/v1/reports/sales/customers/export:
+    get:
+      description: The same filters as the list. Needs reporting.salesregister.export;
+        audited.
+      operationId: exportCustomerSales
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: The file
+      summary: Download the customer-wise sales as a CSV file
+      tags:
+      - Customer-wise sales
   /api/v1/reports/sales/export/batches:
     get:
       description: The same filters as GET /api/v1/reports/sales/batches (no paging).
@@ -47527,6 +47625,86 @@ components:
         name:
           type: string
         warning:
+          type: string
+    CustomerSales:
+      type: object
+      properties:
+        cutShort:
+          type: boolean
+        declinePct:
+          type: integer
+          format: int32
+        from:
+          type: string
+          format: date
+        growthPct:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerSalesRow"
+        page:
+          type: integer
+          format: int32
+        previousFrom:
+          type: string
+          format: date
+        previousTo:
+          type: string
+          format: date
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/CustomerSalesSummary"
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CustomerSalesRow:
+      type: object
+      properties:
+        averageBill:
+          type: string
+        bills:
+          type: integer
+          format: int64
+        changePct:
+          type: string
+        customerId:
+          type: string
+        name:
+          type: string
+        previousSales:
+          type: string
+        sales:
+          type: string
+        sharePct:
+          type: string
+        status:
+          type: string
+    CustomerSalesSummary:
+      type: object
+      properties:
+        byStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        customers:
+          type: integer
+          format: int64
+        sales:
+          type: string
+        topShare:
+          type: string
+        walkInSales:
           type: string
     CustomerSummary:
       type: object
