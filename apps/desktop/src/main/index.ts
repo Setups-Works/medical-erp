@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { loadApiOrigin, loadIdleLockMinutes } from "./config";
 import { registerDeviceHandlers } from "../devices/register";
 import { initUpdater } from "../updater";
+import { registerHardwareHandlers } from "../devices/hardware/register";
 import { registerPrintHandlers } from "../devices/printer/silentPrint";
 import { installMenu } from "./menu";
 import { resolveStaticFile } from "./staticPath";
@@ -119,6 +120,7 @@ app.whenReady().then(() => {
   registerAppProtocol(loadApiOrigin());
   installMenu({ window: () => mainWindow, newWindow: createWindow, isDev: !app.isPackaged });
   registerPrintHandlers(() => mainWindow);
+  registerHardwareHandlers((sender) => BrowserWindow.fromWebContents(sender) !== null, () => mainWindow);
   registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
   createWindow();
   initUpdater(() => mainWindow);
