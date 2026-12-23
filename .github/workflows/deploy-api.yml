@@ -26,7 +26,7 @@ jobs:
   build:
     name: Verify + package
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40 # the full suite passed 20 minutes on 2026-12-23 (run 51242661836)
     # SEC-08: keyless (Sigstore) signing of the build provenance and the SBOM of the jar that gets deployed.
     permissions:
       contents: read
@@ -48,7 +48,8 @@ jobs:
           java-version: "21"
           cache: maven
       # Same gate as CI: nothing is deployed unless every test passes on this exact commit.
-      - run: ./mvnw -B -ntp verify
+      # Two test JVMs, each with its own database containers: every test still runs, in less time.
+      - run: ./mvnw -B -ntp verify -DforkCount=2 -DreuseForks=true
       - name: Rename jar
         run: |
           cp target/meno-api-*.jar target/app.jar
