@@ -37059,6 +37059,15 @@ export interface components {
             services?: components["schemas"]["PosServiceRequest"][];
             walkIn?: components["schemas"]["PosWalkInRequest"];
         };
+        PosBluetoothPrinter: {
+            characteristics?: string[];
+            /** Format: int32 */
+            chunkBytes?: number;
+            /** Format: int32 */
+            chunkPauseMs?: number;
+            columns?: number[];
+            services?: string[];
+        };
         PosBundle: {
             barcodeMatch?: boolean;
             code?: string;
@@ -37208,6 +37217,7 @@ export interface components {
             label?: string;
         };
         PosOptions: {
+            bluetoothPrinter?: components["schemas"]["PosBluetoothPrinter"];
             branches?: components["schemas"]["PosOption"][];
             confirmSafety?: boolean;
             convert?: boolean;
@@ -37232,6 +37242,7 @@ export interface components {
             interState?: boolean;
             lines?: components["schemas"]["PosLineView"][];
             offers?: components["schemas"]["PosOffer"][];
+            onlineOnlyItemIds?: string[];
             services?: components["schemas"]["PosServiceView"][];
             totals?: components["schemas"]["PosTotals"];
         };

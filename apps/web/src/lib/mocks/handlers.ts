@@ -10721,7 +10721,7 @@ const salesInvoiceHandlers = [
     withAuth(({ user, params }) => {
       if (!permissionsOf(user).includes("sales.invoice.print")) return denied();
       const id = String(params.id);
-      const row = salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined;
+      const row = (salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined) ?? posPrintRow(id);
       if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
       if (row.status !== "POSTED") return problem(422, "SALES_PRINT_NOT_POSTED", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
       const done = mockPrints.get(id) ?? [];
@@ -10750,7 +10750,7 @@ const salesInvoiceHandlers = [
     withAuth(async ({ user, params, request }) => {
       if (!permissionsOf(user).includes("sales.invoice.print")) return denied();
       const id = String(params.id);
-      const row = salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined;
+      const row = (salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined) ?? posPrintRow(id);
       if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
       if (row.status !== "POSTED") return problem(422, "SALES_PRINT_NOT_POSTED", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
       const b = await body(request);
@@ -14971,6 +14971,11 @@ const giftVoucherHandlers = [
   }),
 ];
 const posBillsByKey = new Map<string, unknown>();
+/** A counter bill made on the mocks can be printed: a sample invoice under its number (MOB-06). */
+function posPrintRow(id: string) {
+  const bill = [...posBillsByKey.values()].map((b) => b as { id: string; docNo: string; docDate: string; grandTotal: string }).find((b) => b.id === id);
+  return bill && { ...SAMPLE_SALES_INVOICES[0]!, id, docNo: bill.docNo, docDate: bill.docDate, net: bill.grandTotal, status: "POSTED" as const };
+}
 /** POS-26: synthetic services; a new page load starts from these again. */
 type PosMockService = { id: string; name: string; sacCode: string; rate: string; gstRate: string; gstExempt: boolean; active: boolean; version: number };
 const posServices: PosMockService[] = [{ id: "c1000000-0000-4000-8000-000000000001", name: "Home delivery", sacCode: "996813", rate: "59.00", gstRate: "18", gstExempt: false, active: true, version: 0 }];
@@ -14994,7 +14999,7 @@ const posHandlers = [
   })),
   http.post(`${API}/pos/offline-bills`, withAuth(async ({ user }) => (canBill(user) ? HttpResponse.json({ status: "POSTED" }) : denied()))),
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
-    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"], ["VOUCHER", "Gift voucher"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them." })
+    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"], ["VOUCHER", "Gift voucher"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them.", bluetoothPrinter: { services: ["000018f0-0000-1000-8000-00805f9b34fb"], characteristics: ["00002af1-0000-1000-8000-00805f9b34fb"], chunkBytes: 100, chunkPauseMs: 0, columns: [32, 48] } })
     : denied()))),
   http.get(`${API}/pos/items`, withAuth(({ user, request }) => {
     if (!canBill(user)) return denied();
@@ -15064,7 +15069,7 @@ const posHandlers = [
   http.post(`${API}/pos/quote`, withAuth(async ({ user, request }) => {
     if (!canBill(user)) return denied();
     const priced = posPrice((await request.json()) as PosMockBill);
-    return "error" in priced ? priced.error! : HttpResponse.json({ lines: priced.lines, services: priced.services, totals: priced.totals, offers: priced.offers, couponProblem: priced.couponProblem, interState: false });
+    return "error" in priced ? priced.error! : HttpResponse.json({ lines: priced.lines, services: priced.services, totals: priced.totals, offers: priced.offers, couponProblem: priced.couponProblem, interState: false, onlineOnlyItemIds: [] });
   })),
   http.post(`${API}/pos/bills`, withAuth(async ({ user, request }) => {
     if (!canBill(user)) return denied();

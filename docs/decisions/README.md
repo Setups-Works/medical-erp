@@ -31,3 +31,4 @@ An ADR records one significant decision: context, decision, consequences. Write 
 | [0027](0027-ifsc-online-lookup.md) | IFSC codes missing from MENO's list are looked up online (ifsc.razorpay.com) | Accepted |
 | [0028](0028-field-collection-and-camera-count-on-the-web.md) | Field collection and camera stock counting are web pages (MOB-03, MOB-05) | Proposed |
 | [0029](0029-offline-copy-in-the-vault.md) | The desktop's offline copy is an encrypted vault file, not a database | Accepted |
+| [0030](0030-quick-billing-on-the-phone-web.md) | Small-shop quick billing is a phone web page with Web Bluetooth printing (MOB-06) | Proposed |

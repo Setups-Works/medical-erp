@@ -584,3 +584,11 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 `/store/?s=` (`features/branches` `StorePageScreen`) is a public page outside the app shell; `StorePageForm` on `/admin/branches` sets it up. Hours are typed as text and read by `parseHours` in `@meno/validation`.
 
 - Search-as-you-type that acts on a result (the POS counter): while the list still answers the previous text (`keepPreviousData` + debounce) nothing in it may be picked; an early Enter waits for the answer (`PosSearch`).
+
+## Quick bill on a phone (MOB-06, ADR-0030)
+
+- `/sales/quick-bill` is `features/quickBill`. It reuses the counter's queries, cart, payment and safety dialog; the server prices every bill.
+- `queue.ts` keeps only bills the server had priced and `queueBlock` allows: ids, quantities, discounts and payments, never a name. Extend `safeBody` only with data that may sit unencrypted on a phone. `QuickBillAgent` (app shell) sends them.
+- Never use a quote while `isPlaceholderData`: offline, the previous bill's total would stand in for the new one.
+- `printer.ts` (Web Bluetooth) takes every id from `PosOptions.bluetoothPrinter`; `receipt.ts` builds the roll from the invoice's print view.
+- `hooks/useBarcodeCamera.ts` is the camera scan shared with the stock count.

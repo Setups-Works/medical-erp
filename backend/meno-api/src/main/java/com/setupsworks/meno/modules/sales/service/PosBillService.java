@@ -115,6 +115,7 @@ public class PosBillService {
     private final com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants;
     private final Offers offers;
     private final GiftVoucherService giftVouchers;
+    private final BluetoothPrinterProperties printer;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
@@ -123,7 +124,9 @@ public class PosBillService {
             Clock clock,
             ApplicationEventPublisher events, com.setupsworks.meno.modules.inventory.api.StockReservations reservations,
             DispensingFacts facts, ServiceItemStore serviceItems,
-            com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants, Offers offers, GiftVoucherService giftVouchers) {
+            com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants, Offers offers, GiftVoucherService giftVouchers,
+            BluetoothPrinterProperties printer) {
+        this.printer = printer;
         this.offers = offers;
         this.giftVouchers = giftVouchers;
         this.tenants = tenants;
@@ -159,7 +162,7 @@ public class PosBillService {
 
     public record PosOptions(List<PosOption> branches, List<PosOption> tenders, boolean looseSale, boolean fefoOverride,
             String maxDiscountPct, String upiId, List<PosOption> genders, boolean convert, boolean manageServices,
-            String safetyMode, boolean confirmSafety, String upiName, String healthConsent) {
+            String safetyMode, boolean confirmSafety, String upiName, String healthConsent, BluetoothPrinterProperties bluetoothPrinter) {
     }
 
     /** {@code suggestedDiscountPct}: set when the batch is close to expiry and the business offers a discount on it (MKT-07). */
@@ -267,7 +270,7 @@ public class PosBillService {
      * {@code couponProblem}: why the typed code takes nothing off; the bill can't be saved with such a code.
      */
     public record PosQuote(List<PosLineView> lines, PosTotals totals, List<PosServiceView> services, boolean interState, List<PosOffer> offers,
-            String couponProblem) {
+            String couponProblem, List<UUID> onlineOnlyItemIds) {
     }
 
     public record PosBill(UUID id, String docNo, LocalDate docDate, String grandTotal, String tendered,
@@ -289,7 +292,7 @@ public class PosBillService {
                 lookups.options("gender").stream().map(o -> new PosOption(o.code(), o.label())).toList(),
                 permissions.has(CONVERT), permissions.has(ServiceItemService.MANAGE),
                 settings.option("compliance.safety_warnings"), mayConfirmSafety(),
-                tenants.displayName(tenantId).orElse(null), facts.healthConsentText().orElse(null));
+                tenants.displayName(tenantId).orElse(null), facts.healthConsentText().orElse(null), printer);
     }
 
     /** Settings under which anyone who bills may go on. */
@@ -554,7 +557,21 @@ public class PosBillService {
         return new PosQuote(priced.lines().stream().map(PosBillService::view).toList(), view(priced.totals(), priced.servicesTotal()),
                 priced.services().stream().map(PosBillService::view).toList(), priced.interState(),
                 priced.offers().applied().stream().map(o -> new PosOffer(o.offerId(), o.name(), o.couponCode(), amount(o.discount()))).toList(),
-                priced.offers().couponProblem());
+                priced.offers().couponProblem(), onlineOnly(priced.lines()));
+    }
+
+    /**
+     * MOB-06: the medicines of this bill that need a prescription or a schedule register. A counter without an offline copy
+     * must not keep such a bill to send later (the rule of offline billing, ADR-0029).
+     */
+    private List<UUID> onlineOnly(List<PricedLine> lines) {
+        List<UUID> ids = lines.stream().map(l -> l.item().id()).distinct().toList();
+        if (ids.isEmpty()) {
+            return ids;
+        }
+        Set<UUID> prescription = facts.needPrescription(ids);
+        Set<UUID> register = facts.needPatientName(ids);
+        return ids.stream().filter(i -> prescription.contains(i) || register.contains(i)).toList();
     }
 
     // ------------------------------------------------------------------ post

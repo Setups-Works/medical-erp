@@ -30,6 +30,7 @@ Income-tax overview|வருமான வரி மேலோட்டம்|आ
 Branch dashboard|கிளை முகப்பு|शाखा डैशबोर्ड
 Activity timeline|செயல்பாட்டு வரிசை|गतिविधि क्रम
 POS Billing|கவுண்டர் பில்லிங்|काउंटर बिलिंग
+Quick Bill|விரைவு பில்|झटपट बिल
 Sales Invoices|விற்பனை பில்கள்|बिक्री बिल
 Dosage Labels|மருந்தளவு லேபிள்கள்|खुराक लेबल
 Sales Orders|விற்பனை ஆர்டர்கள்|बिक्री ऑर्डर

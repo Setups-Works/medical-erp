@@ -516,4 +516,4 @@ Screens that live in the Electron desktop app or the mobile apps, not in the web
 | Owner app | `mobile:/owner` | Dashboard, approvals, alerts | MOB-01 | P7 | Nitheesh | Meyyarivu | OW | Ashok |
 | Collect payments | `/wholesale/collect` | Phone-first: record payments against invoices, share receipts (ADR-0028) | MOB-03 | P7 | Nitheesh | Meyyarivu | OW AC SR | Ashok |
 | Stock count app | `mobile:/stock-count` | Camera barcode scan for physical counts | MOB-05 | P7 | Nitheesh | Meyyarivu | IM | Ashok |
-| Quick billing app | `mobile:/quick-bill` | Small-shop billing with Bluetooth printer | MOB-06 | P7 | Nitheesh | Meyyarivu | BO | Ashok |
+| Quick bill | `/sales/quick-bill` | Phone-first walk-in billing: camera scan, payment, Bluetooth thermal printer, unsent bills kept on the phone (ADR-0030) | MOB-06 | P7 | Nitheesh | Meyyarivu | BO | Ashok |
