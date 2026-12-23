@@ -1222,6 +1222,93 @@ paths:
         \ sheet and the group register for a period"
       tags:
       - Books of account
+  /api/v1/accounting/integrations/tally/masters:
+    get:
+      operationId: exportTallyMasters
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Tally ledgers XML
+      tags:
+      - Accounting
+  /api/v1/accounting/integrations/tally/vouchers:
+    get:
+      operationId: exportTallyVouchers
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Tally vouchers XML
+      tags:
+      - Accounting
+  /api/v1/accounting/integrations/zoho:
+    get:
+      operationId: getZohoStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Zoho Books connection
+      tags:
+      - Accounting
+    put:
+      operationId: connectZoho
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZohoConnectionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Connect Zoho Books
+      tags:
+      - Accounting
+  /api/v1/accounting/integrations/zoho/sync:
+    post:
+      operationId: syncZoho
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZohoSyncRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZohoStatus"
+          description: Success
+      summary: Send vouchers to Zoho Books
+      tags:
+      - Accounting
   /api/v1/accounting/journal:
     get:
       description: "Needs accounting.journal.view. kind JOURNAL, CONTRA, RECEIPT,\
@@ -80468,6 +80555,47 @@ components:
           type: string
         value:
           type: string
+    ZohoConnectionRequest:
+      type: object
+      properties:
+        organisationId:
+          type: string
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+        refreshToken:
+          type: string
+        enabled:
+          type: boolean
+    ZohoStatus:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        enabled:
+          type: boolean
+        organisationId:
+          type: string
+        clientId:
+          type: string
+        lastOkAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+        synced:
+          type: integer
+          format: int64
+    ZohoSyncRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

@@ -824,3 +824,7 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 ### R-73 Repacking medicines (IJX-02) — confidence B
 - Repacking drugs for sale needs a licence in Form 25-B from the state licensing authority (Drugs Rules, 1945, Rules 69-A to 74-A), under supervision of an approved person. MENO records the journal and tells the user this; it does not check the licence.
 - Sources: https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2022/drug_rules/Drugs%20Rules,%201945.pdf , https://drugs.delhi.gov.in/sites/default/files/inline-files/3_forms_and_fees.pdf (read as search summaries, 23-12-2026).
+
+## Tally XML import and Zoho Books API (ACC-10, INT-03, INT-15), researched 2026-12-23
+- Tally: ENVELOPE / Import Data, `All Masters` and `Vouchers`, `ALLLEDGERENTRIES.LIST` with `ISDEEMEDPOSITIVE` Yes and a negative amount for a debit, `REMOTEID` against duplicates. https://help.tallysolutions.com/?p=149474 . Confidence B (not yet imported into a real Tally).
+- Zoho Books v3 journals: `line_items[].account_id / amount / debit_or_credit`. https://www.zoho.com/books/api/v3/journals . Confidence B. India endpoints (accounts.zoho.in, zohoapis.in) are configuration, confidence C: the sync ships OFF per business.

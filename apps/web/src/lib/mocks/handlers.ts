@@ -15637,6 +15637,8 @@ export const builtHandlers = [
   http.get(`${API}/crm/greetings`, () => HttpResponse.json({ connected: false, automatic: false, festivals: [], occasions: [{ partyId: "c1", customer: "Lakshmi", birthDate: "1990-05-14", consent: true }], sent: 0, notSent: 0 })),
   http.get(`${API}/compliance/audit/pack`, () => new HttpResponse(new Uint8Array([80, 75, 5, 6]), { headers: { "Content-Type": "application/zip" } })),
   http.get(`${API}/compliance/audit`, () => HttpResponse.json({ items: [{ at: "2026-12-20T05:00:00Z", user: "Asha", action: "UPDATE", record: "LICENCE", summary: "Changed a drug licence" }] })),
+  http.get(`${API}/accounting/integrations/tally/masters`, () => new HttpResponse("<ENVELOPE/>", { headers: { "Content-Type": "application/xml" } })),
+  http.get(`${API}/accounting/integrations/zoho`, () => HttpResponse.json({ connected: false, enabled: false, synced: 0 })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",
