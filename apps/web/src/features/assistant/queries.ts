@@ -22,3 +22,17 @@ export const useRateAnswer = () => useWrite(({ id, rating }: { id: string; ratin
 export const useHideConversation = () => useWrite((id: string) => api.delete("/api/v1/assistant/conversations/{id}", { params: { id } }));
 export const useSaveAssistantSettings = () => useWrite(({ version, body }: { version?: number; body: { enabled: boolean; acceptNoticeVersion?: string; sendPartyNames: boolean; dailyQuota?: number } }) =>
   api.put("/api/v1/admin/assistant/settings", { body, ifMatch: version }));
+
+// ---------------------------------------------------------------- store documents (AIA-12)
+
+export const useAssistantDocuments = (enabled: boolean) => useQuery({ queryKey: keys.assistant.documents, queryFn: () => api.get("/api/v1/admin/assistant/documents"), enabled });
+export const useDocumentSearch = (query: string) => useQuery({ queryKey: keys.assistant.documentSearch(query), queryFn: () => api.get("/api/v1/admin/assistant/documents/search", { query: { query } }), enabled: query !== "" });
+export const useSetDocumentSearch = () => useWrite((enabled: boolean) => api.put("/api/v1/admin/assistant/documents/search-setting", { body: { enabled } }));
+export const useAddDocument = () => useWrite(({ file, title }: { file: File; title: string }) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (title) formData.append("title", title);
+  return api.post("/api/v1/admin/assistant/documents", { formData });
+});
+export const useRenameDocument = () => useWrite(({ id, title, version }: { id: string; title: string; version: number }) => api.put("/api/v1/admin/assistant/documents/{id}", { params: { id }, body: { title, version } }));
+export const useRemoveDocument = () => useWrite((id: string) => api.delete("/api/v1/admin/assistant/documents/{id}", { params: { id } }));

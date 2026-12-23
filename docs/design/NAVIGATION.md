@@ -196,6 +196,7 @@ Rules:
 | Administration | Head-office Control | /admin/central-control | B | PLT-29 |  |  | `central.control.view` |
 | Administration | Data & Residency | /admin/data | B | PLT-37 |  |  | `data.exit.view` |
 | Administration | Assistant settings | /admin/assistant | B | AIA-08, AIA-10, AIA-11 |  |  | `assistant.settings.manage` |
+| Administration | Assistant documents | /admin/assistant/documents | B | AIA-12 |  |  | `assistant.documents.manage` |
 | Administration | Security Policies | /admin/security | B | PLT-35, PLT-36 |  |  | `security.policy.view` |
 | Administration | Security Centre | /admin/security-center | B | SEC-12, SEC-13 |  |  | `security.centre.view` |
 | Administration | Owner Digest | /admin/notifications/digest | B | NTF-07 |  |  | `reporting.digest.view` |

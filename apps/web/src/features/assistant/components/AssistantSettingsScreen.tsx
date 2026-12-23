@@ -73,6 +73,7 @@ function Form({ s }: { s: AssistantSettings }) {
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={submit} loading={save.isPending} data-testid="ai-save">Save settings</Button>
           {s.enabled && <Link className="text-[13px] underline" href="/assistant/">Open the assistant</Link>}
+          <Link className="text-[13px] underline" href="/admin/assistant/documents/">Documents it can search</Link>
         </div>
       </Card>
       <Card className="flex flex-col gap-2 p-4" data-testid="ai-usage">
