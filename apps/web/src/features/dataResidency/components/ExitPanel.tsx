@@ -51,7 +51,7 @@ export function ExitPanel({ status }: { status: DataResidency }) {
           {certificate.data && <CertificateView certificate={certificate.data} id={exit.id ?? ""} />}
         </>
       )}
-      {!exit && !done && (
+      {(!exit || exit.status === "CANCELLED") && (
         <>
           <p className="text-[13px] text-ink-3">If you stop using MENO you can take everything out and have your data erased. Records the law makes you keep stay for the period above and are listed on the certificate. Nothing is erased until you have your export and the cooling-off period of {status.coolingOffDays} days is over.</p>
           {canManage ? (
