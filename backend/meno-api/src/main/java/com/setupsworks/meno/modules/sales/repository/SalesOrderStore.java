@@ -72,6 +72,10 @@ public class SalesOrderStore {
                 tenant(tenantId).addValue("id", id), SalesOrderStore::header).stream().findFirst();
     }
 
+    public List<Header> findAll(UUID tenantId, java.util.Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : jdbc.query(SELECT + " and o.id in (:ids)", tenant(tenantId).addValue("ids", ids), SalesOrderStore::header);
+    }
+
     public Optional<Header> findByIdempotencyKey(UUID tenantId, UUID key) {
         return jdbc.query(SELECT + " and o.idempotency_key = :key", tenant(tenantId).addValue("key", key),
                 SalesOrderStore::header).stream().findFirst();

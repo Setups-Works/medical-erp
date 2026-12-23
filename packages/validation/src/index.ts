@@ -145,6 +145,7 @@ export * from "./whatsappConnection";
 export * from "./trade";
 export * from "./marketplace";
 export * from "./portal";
+export * from "./fieldSales";
 export * from "./gstReturn";
 export * from "./gstExtras";
 export * from "./salesTarget";

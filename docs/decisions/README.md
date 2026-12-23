@@ -25,3 +25,4 @@ An ADR records one significant decision: context, decision, consequences. Write 
 | [0019](0019-per-tenant-roles-overlay.md) | Per-tenant roles as an overlay on MENO's default roles | Proposed |
 | [0020](0020-platform-staff-realm.md) | A separate realm for MENO platform staff | Proposed |
 | [0021](0021-pincode-online-lookup.md) | PIN codes missing from MENO's list are looked up online (api.postalpincode.in) | Accepted |
+| [0024](0024-field-sales-on-the-web.md) | Salesman field orders as a web page with an offline day in the browser | Proposed |

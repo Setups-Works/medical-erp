@@ -7656,6 +7656,7 @@ const HOME_LANDING: { permission: string | null; route: string }[] = [
   { permission: "inventory.dashboard.view", route: "/dashboard/inventory" },
   { permission: "sales.invoice.create", route: "/sales/pos" },
   { permission: "audit.log.view", route: "/reports/audit" },
+  { permission: "fieldsales.visit.manage", route: "/wholesale/salesman-orders" },
   { permission: null, route: "/dashboard" },
 ];
 const homeHandlers = [
@@ -16104,6 +16105,155 @@ const portalHandlers = [
     ),
   ),
 ];
+// ---- field sales (MOB-02): the signed-in person works as "Sample Salesman" with the three sample retailers; Example Medicals is on
+// today's route. sessionStorage "meno.mock.field" = "changed" (the next order answers 409: the rate went up), "unlinked" (no salesman).
+const FIELD_ME = "00000000-0000-4000-8000-00000000e001";
+const FIELD_SALESMEN = [
+  { salesmanId: FIELD_ME, salesmanCode: "SM-01", salesmanName: "Sample Salesman" },
+  { salesmanId: "00000000-0000-4000-8000-00000000e002", salesmanCode: "SM-02", salesmanName: "Demo Salesman" },
+];
+const FIELD_OUTCOMES = [["NO_ORDER", "No order today"], ["SHOP_SHUT", "Shop was shut"], ["NOT_MET", "Buyer wasn't there"], ["PAYMENT_DUE", "Payment to settle first"]].map(([code, label]) => ({ code, label }));
+const FIELD_MAX_LINES = 200;
+type MockVisit = { id: string; salesmanId: string; salesmanName: string; customerId: string; customerName: string; visitedAt: string; visitDate: string; outcome: string; outcomeLabel: string; notes?: string; takenOffline: boolean; canWithdraw: boolean; order?: Record<string, unknown> & { status: string; total: string } };
+const fieldState = { visits: [] as MockVisit[], logins: {} as Record<string, string | undefined> };
+const fieldFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.field");
+  } catch {
+    return null;
+  }
+};
+const fieldMay = (user: MockUser, what = "visit.manage") => permissionsOf(user).includes(`fieldsales.${what}`);
+const fieldToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+const fieldCustomers = () => MOCK_CUSTOMERS.filter((c) => c.type === "RETAILER" && c.active).slice(0, 3);
+/** Signed in, allowed and linked to a salesman, for one of their customers when the path names one. */
+const asSalesman = (work: (ctx: { tenant: MockTenant; request: Request; params: Record<string, unknown> }) => Response | Promise<Response>) =>
+  withAuth(({ user, tenant, request, params }) => {
+    if (!fieldMay(user)) return denied();
+    if (fieldFlag() === "unlinked") return problem(409, "FIELD_NOT_LINKED", "Your login isn't linked to a salesman yet. Ask the owner to link it.");
+    if (params.customerId && !fieldCustomers().some((c) => c.id === params.customerId)) return problem(404, "FIELD_CUSTOMER_NOT_FOUND", "This customer isn't one of yours.");
+    return work({ tenant, request, params });
+  });
+const fieldHandlers = [
+  http.get(
+    `${API}/field-sales/me`,
+    withAuth(({ user, tenant }) =>
+      fieldMay(user)
+        ? HttpResponse.json({ ...(fieldFlag() === "unlinked" ? {} : { salesmanId: FIELD_ME, salesmanName: "Sample Salesman" }), canSeeTeam: fieldMay(user, "team.view"), canLinkLogins: fieldMay(user, "team.manage"), branches: orderBranches(tenant).map((b) => ({ id: b.id, name: b.name })), outcomes: FIELD_OUTCOMES, maxLines: FIELD_MAX_LINES, offlineHours: 24, lateDays: 7, today: fieldToday() })
+        : denied(),
+    ),
+  ),
+  http.get(
+    `${API}/field-sales/day`,
+    asSalesman(() =>
+      HttpResponse.json({
+        date: fieldToday(),
+        customers: fieldCustomers().map((c, i) => ({ id: c.id, name: c.name, phone: c.phone, route: i < 2 ? "Sample North Route" : undefined, days: [], today: i === 0, visitedToday: fieldState.visits.find((v) => v.customerId === c.id && v.visitDate === fieldToday())?.outcome })),
+      }),
+    ),
+  ),
+  http.get(`${API}/field-sales/item-names`, asSalesman(() => HttpResponse.json({ items: TRADE_ITEMS.map((t) => ({ itemId: t.distributorItemId, code: t.code, name: t.name, packLabel: t.packLabel, manufacturer: t.manufacturer })) }))),
+  http.get(
+    `${API}/field-sales/customers/:customerId`,
+    asSalesman(({ params }) => {
+      const c = fieldCustomers().find((x) => x.id === params.customerId);
+      return HttpResponse.json({ customerId: c?.id, name: c?.name, phone: c?.phone, route: "Sample North Route", creditLimit: "50000.0000", outstanding: "5400.0000", overdue: "2400.0000", openOrders: "0.0000", available: "44600.0000", usual: TRADE_ITEMS.slice(0, 1).map(portalItem), offers: [] });
+    }),
+  ),
+  http.get(
+    `${API}/field-sales/customers/:customerId/items`,
+    asSalesman(({ request }) => {
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      return HttpResponse.json({ items: TRADE_ITEMS.filter((i) => i.name.toLowerCase().includes(q)).map(portalItem) });
+    }),
+  ),
+  http.post(
+    `${API}/field-sales/customers/:customerId/quote`,
+    asSalesman(async ({ request }) => {
+      const q = portalQuote(((await request.json()) as { lines: { itemId: string; qty: string }[] }).lines);
+      return HttpResponse.json({ lines: q.lines, total: q.total, offers: q.offers, overLimit: d(q.total).gt("44600") });
+    }),
+  ),
+  http.post(
+    `${API}/field-sales/visits`,
+    asSalesman(async ({ request }) => {
+      const b = (await request.json()) as { id: string; customerId: string; visitedAt: string; outcome?: string; notes?: string; takenOffline?: boolean; expectedDate?: string; lines?: { itemId: string; qty: string; netRate?: string }[] };
+      const earlier = fieldState.visits.find((v) => v.id === b.id);
+      if (earlier) return HttpResponse.json(earlier, { status: 201 });
+      const c = fieldCustomers().find((x) => x.id === b.customerId);
+      if (!c) return problem(404, "FIELD_CUSTOMER_NOT_FOUND", "This customer isn't one of yours.");
+      const quote = b.lines?.length ? portalQuote(b.lines) : undefined;
+      if (quote && fieldFlag() === "changed") {
+        sessionStorage.removeItem("meno.mock.field");
+        const first = quote.lines[0];
+        return problem(409, "FIELD_RATE_CHANGED", "A rate or scheme changed since the customer saw it. Check the new prices with them and send again.", {
+          changes: [{ itemId: first?.item.itemId, name: first?.item.name, seenNetRate: "70.0000", netRate: first?.item.netRate, seenFreeScheme: first?.item.freeScheme, freeScheme: first?.item.freeScheme }],
+        });
+      }
+      const visit: MockVisit = {
+        id: b.id, salesmanId: FIELD_ME, salesmanName: "Sample Salesman", customerId: c.id, customerName: c.name, visitedAt: b.visitedAt, visitDate: fieldToday(),
+        outcome: quote ? "ORDER" : (b.outcome ?? ""), outcomeLabel: quote ? "Order taken" : (FIELD_OUTCOMES.find((o) => o.code === b.outcome)?.label ?? ""), notes: b.notes, takenOffline: b.takenOffline ?? false, canWithdraw: Boolean(quote),
+        order: quote && { id: crypto.randomUUID(), orderNo: `SO/26-27/${String(fieldState.visits.length + 1).padStart(5, "0")}`, expectedDate: b.expectedDate, status: "SENT", total: quote.total, lineCount: quote.lines.length, lines: quote.lines.map((l) => ({ code: l.item.code, name: l.item.name, qty: l.qty, freeQty: l.freeQty, amount: l.amount })) },
+      };
+      fieldState.visits.unshift(visit);
+      return HttpResponse.json(visit, { status: 201 });
+    }),
+  ),
+  http.get(
+    `${API}/field-sales/visits`,
+    withAuth(({ user, request }) => {
+      const p = new URL(request.url).searchParams;
+      if (!fieldMay(user, p.get("team") === "true" ? "team.view" : "visit.manage")) return denied();
+      return HttpResponse.json(pageOf(fieldState.visits.filter((v) => (!p.get("salesmanId") || v.salesmanId === p.get("salesmanId")) && (!p.get("from") || v.visitDate >= String(p.get("from"))) && (!p.get("to") || v.visitDate <= String(p.get("to")))), p));
+    }),
+  ),
+  http.get(
+    `${API}/field-sales/visits/:id`,
+    withAuth(({ user, params }) => {
+      if (!fieldMay(user)) return denied();
+      const v = fieldState.visits.find((x) => x.id === params.id);
+      return v ? HttpResponse.json(v) : problem(404, "FIELD_VISIT_NOT_FOUND", "This visit doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/field-sales/visits/:id/withdraw`,
+    asSalesman(async ({ params, request }) => {
+      const v = fieldState.visits.find((x) => x.id === params.id);
+      if (!v?.order) return problem(404, "FIELD_VISIT_NOT_FOUND", "This visit doesn't exist.");
+      Object.assign(v, { canWithdraw: false, order: { ...v.order, status: "CANCELLED", reason: ((await request.json()) as { reason: string }).reason } });
+      return HttpResponse.json(v);
+    }),
+  ),
+  http.get(
+    `${API}/field-sales/team`,
+    withAuth(({ user, request }) => {
+      if (!fieldMay(user, "team.view")) return denied();
+      const date = new URL(request.url).searchParams.get("date") ?? fieldToday();
+      return HttpResponse.json({
+        date,
+        salesmen: FIELD_SALESMEN.map((s) => {
+          const own = fieldState.visits.filter((v) => v.salesmanId === s.salesmanId && v.visitDate === date);
+          const live = own.flatMap((v) => (v.order && v.order.status !== "CANCELLED" ? [v.order] : []));
+          return { salesmanId: s.salesmanId, salesmanName: s.salesmanName, planned: s.salesmanId === FIELD_ME ? 1 : 0, visited: new Set(own.map((v) => v.customerId)).size, orders: live.length, value: fixed(live.reduce((sum, o) => sum.plus(o.total), d(0)), 4) };
+        }),
+      });
+    }),
+  ),
+  http.get(
+    `${API}/field-sales/logins`,
+    withAuth(({ user }) => (fieldMay(user, "team.manage") ? HttpResponse.json({ salesmen: FIELD_SALESMEN.map((s) => ({ ...s, userId: fieldState.logins[s.salesmanId] })), people: [{ userId: user.id, name: user.fullName }] }) : denied())),
+  ),
+  http.put(
+    `${API}/field-sales/logins/:salesmanId`,
+    withAuth(async ({ user, params, request }) => {
+      if (!fieldMay(user, "team.manage")) return denied();
+      const { userId } = (await request.json()) as { userId?: string };
+      if (userId && Object.entries(fieldState.logins).some(([s, u]) => u === userId && s !== params.salesmanId)) return problem(409, "FIELD_LOGIN_TAKEN", "This login already works as another salesman.");
+      fieldState.logins[String(params.salesmanId)] = userId;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
 const marketplaceHandlers = [
   http.get(
     `${API}/marketplace/items`,
@@ -16927,6 +17077,7 @@ export const builtHandlers = [
   ...onlineOrderHandlers,
   ...marketplaceHandlers,
   ...portalHandlers,
+  ...fieldHandlers,
   ...challanHandlers,
   ...dispatchCheckHandlers,
   ...grnCheckHandlers,

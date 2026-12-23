@@ -237,3 +237,6 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - `/api/v1/sub-stockists` (V202612300400): `SubStockistController` / `Service` / `Store` / `Rules`. Permissions `sales.substockist.view|manage` (OWNER, BRANCH_MANAGER, ACCOUNTANT). Audit `SUB_STOCKIST*`. Party merge re-points `sub_stockist`.
 - Stock sent is the ordinary posted WHOLESALE bill; claims are read from `customer_claim` (returns). Held = bills − their returns − secondary sales, never stored.
 - Rules chosen by the builder (not from a source; BA to confirm): a sub-stockist must be a RETAILER party; secondary sales cannot exceed what is held per medicine (batch is free text); free goods have no value; settlement commission = percent × the period's secondary sales value; open claims block a settlement; periods don't overlap; a settled period's sales are frozen; the settlement records a credit note number and posts nothing (no GST or voucher rule was assumed).
+
+## Field selling (MOB-02, for `fieldsales`)
+- `api.FieldSelling`: a salesman's customers with route and visit days, a customer's credit figures, usual medicines, prices and offers. `api.RetailerOrdering` also places orders with source `VISIT`; the visit id is the idempotency key. Both price with the same rules as the sales order screen. They check no permission: the calling module does.

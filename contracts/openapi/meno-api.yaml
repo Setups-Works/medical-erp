@@ -616,6 +616,10 @@ tags:
   name: Outstanding report
 - description: "Register, list and remove your own passkeys."
   name: Passkeys
+- description: "A salesman's day: own customers by route, credit, visits and orders.\
+    \ Needs fieldsales.visit.manage and a login linked to a salesman (409 FIELD_NOT_LINKED);\
+    \ the team endpoints need fieldsales.team.view, the logins fieldsales.team.manage."
+  name: Field sales
 - description: "Stock received or given out without a purchase or a sale: samples,\
     \ free goods, own use."
   name: Stock vouchers
@@ -3728,6 +3732,8 @@ paths:
           - EXPORT_SCHEDULE
           - REPORT
           - SERVICE_ITEM
+          - FIELD_VISIT
+          - SALESMAN_LOGIN
           - TRADE_CONNECTION
           - PORTAL_ACCESS
           - TRADE_ITEM_MATCH
@@ -4049,6 +4055,8 @@ paths:
           - EXPORT_SCHEDULE
           - REPORT
           - SERVICE_ITEM
+          - FIELD_VISIT
+          - SALESMAN_LOGIN
           - TRADE_CONNECTION
           - PORTAL_ACCESS
           - TRADE_ITEM_MATCH
@@ -14964,6 +14972,322 @@ paths:
       summary: My business's feature flags and release channel
       tags:
       - Feature flags
+  /api/v1/field-sales/customers/{customerId}:
+    get:
+      operationId: fieldCustomerSheet
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldCustomerSheet"
+          description: OK
+      summary: "One customer: credit, dues and their usual medicines at their own\
+        \ rates"
+      tags:
+      - Field sales
+  /api/v1/field-sales/customers/{customerId}/items:
+    get:
+      operationId: fieldItems
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldItems"
+          description: OK
+      summary: Search medicines at this customer's rates (2+ letters)
+      tags:
+      - Field sales
+  /api/v1/field-sales/customers/{customerId}/quote:
+    post:
+      operationId: fieldQuote
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FieldQuoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldQuote"
+          description: OK
+      summary: Price an order now
+      tags:
+      - Field sales
+  /api/v1/field-sales/day:
+    get:
+      operationId: fieldDay
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldDay"
+          description: OK
+      summary: "The salesman's customers, and which are on today's routes"
+      tags:
+      - Field sales
+  /api/v1/field-sales/item-names:
+    get:
+      operationId: fieldItemNames
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldItemNames"
+          description: OK
+      summary: Medicine names for searching on the phone without a connection
+      tags:
+      - Field sales
+  /api/v1/field-sales/logins:
+    get:
+      operationId: listSalesmanLogins
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesmanLogins"
+          description: OK
+      summary: Which login works as which salesman
+      tags:
+      - Field sales
+  /api/v1/field-sales/logins/{salesmanId}:
+    put:
+      operationId: setSalesmanLogin
+      parameters:
+      - in: path
+        name: salesmanId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesmanLoginRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesmanLogins"
+          description: OK
+      summary: "Choose the login of a salesman, or none"
+      tags:
+      - Field sales
+  /api/v1/field-sales/me:
+    get:
+      operationId: fieldMe
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldMe"
+          description: OK
+      summary: "Which salesman the login is, their branches and the limits"
+      tags:
+      - Field sales
+  /api/v1/field-sales/team:
+    get:
+      operationId: fieldTeam
+      parameters:
+      - in: query
+        name: date
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldTeam"
+          description: OK
+      summary: "Every salesman's day: planned, visited, orders and their value"
+      tags:
+      - Field sales
+  /api/v1/field-sales/visits:
+    get:
+      operationId: listFieldVisits
+      parameters:
+      - in: query
+        name: team
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: salesmanId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: customerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldVisitPage"
+          description: OK
+      summary: "Visits, newest first: your own, or with team=true everyone's"
+      tags:
+      - Field sales
+    post:
+      description: "The id is made by the client: sending the same visit again returns\
+        \ the first one. With lines it is an order: priced now, placed as a draft\
+        \ sales order with source VISIT. 409 FIELD_RATE_CHANGED (property changes)\
+        \ when a rate or scheme the customer was shown is different now; nothing is\
+        \ saved. 422 FIELD_ITEM_NO_RATE, FIELD_ITEM_NOT_SOLD. visitedAt may be up\
+        \ to meno.fieldsales.late-days old."
+      operationId: recordFieldVisit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FieldVisitRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldVisit"
+          description: OK
+      summary: "Save a visit, with an order or how it ended"
+      tags:
+      - Field sales
+  /api/v1/field-sales/visits/{id}:
+    get:
+      operationId: getFieldVisit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldVisit"
+          description: OK
+      summary: One visit with its order lines
+      tags:
+      - Field sales
+  /api/v1/field-sales/visits/{id}/withdraw:
+    post:
+      operationId: withdrawFieldOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FieldWithdrawRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldVisit"
+          description: OK
+      summary: Take back an order the office hasn't answered
+      tags:
+      - Field sales
   /api/v1/finance/ledgers/customers:
     get:
       description: Needs party.outstanding.view. Each row equals the customer's own
@@ -60253,6 +60577,435 @@ components:
       - id
       - name
       - template
+    FieldBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    FieldCustomer:
+      type: object
+      description: "today: their route is visited today. visitedToday: how the last\
+        \ visit today ended (ORDER or an outcome code), empty when not visited"
+      properties:
+        days:
+          type: array
+          items:
+            type: integer
+            format: int32
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        route:
+          type: string
+        today:
+          type: boolean
+        visitedToday:
+          type: string
+    FieldCustomerSheet:
+      type: object
+      description: "What the salesman needs at the shop. creditLimit and available\
+        \ empty: no limit set. usual: medicines they buy most, priced for them. offers:\
+        \ bill-value schemes in words"
+      properties:
+        available:
+          type: string
+        creditLimit:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        offers:
+          type: array
+          items:
+            type: string
+        openOrders:
+          type: string
+        outstanding:
+          type: string
+        overdue:
+          type: string
+        phone:
+          type: string
+        route:
+          type: string
+        usual:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldItem"
+    FieldDay:
+      type: object
+      properties:
+        customers:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldCustomer"
+        date:
+          type: string
+          format: date
+    FieldItem:
+      type: object
+      description: "Money before GST as decimal text. rate empty: not on this customer's\
+        \ price list, so it can't be ordered"
+      properties:
+        code:
+          type: string
+        discountPct:
+          type: string
+        freeScheme:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        manufacturer:
+          type: string
+        name:
+          type: string
+        netRate:
+          type: string
+        packLabel:
+          type: string
+        rate:
+          type: string
+        stockQty:
+          type: string
+    FieldItemName:
+      type: object
+      description: "For searching on the phone without a connection: no price"
+      properties:
+        code:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        packLabel:
+          type: string
+    FieldItemNames:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldItemName"
+    FieldItems:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldItem"
+        offers:
+          type: array
+          items:
+            type: string
+    FieldMe:
+      type: object
+      description: "salesmanId empty: the login isn't linked to a salesman. outcomes:\
+        \ how a visit without an order can end. offlineHours: how long a phone may\
+        \ keep the day"
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldBranch"
+        canLinkLogins:
+          type: boolean
+        canSeeTeam:
+          type: boolean
+        lateDays:
+          type: integer
+          format: int32
+        maxLines:
+          type: integer
+          format: int32
+        offlineHours:
+          type: integer
+          format: int32
+        outcomes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldOption"
+        salesmanId:
+          type: string
+          format: uuid
+        salesmanName:
+          type: string
+        today:
+          type: string
+          format: date
+    FieldOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    FieldOrder:
+      type: object
+      description: "status: SENT (waiting for the office), CONFIRMED or CANCELLED.\
+        \ lines: empty in a list"
+      properties:
+        expectedDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldOrderLine"
+        orderNo:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        total:
+          type: string
+    FieldOrderLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        code:
+          type: string
+        freeQty:
+          type: string
+        name:
+          type: string
+        qty:
+          type: string
+    FieldQuote:
+      type: object
+      description: "overLimit: with this order the customer goes over their credit\
+        \ limit, so the office may hold it"
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldQuoteLine"
+        offers:
+          type: array
+          items:
+            type: string
+        overLimit:
+          type: boolean
+        total:
+          type: string
+    FieldQuoteLine:
+      type: object
+      description: "problem: NO_RATE"
+      properties:
+        amount:
+          type: string
+        freeQty:
+          type: string
+        item:
+          $ref: "#/components/schemas/FieldItem"
+        problem:
+          type: string
+        qty:
+          type: string
+        shortOfStock:
+          type: boolean
+    FieldQuoteLineRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+      required:
+      - itemId
+      - qty
+    FieldQuoteRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldQuoteLineRequest"
+          maxItems: 1000
+          minItems: 0
+      required:
+      - lines
+    FieldTeam:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        salesmen:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldTeamRow"
+    FieldTeamRow:
+      type: object
+      description: "One salesman on one day. planned: customers whose route is visited\
+        \ that day. value: orders before GST, cancelled ones left out"
+      properties:
+        orders:
+          type: integer
+          format: int32
+        planned:
+          type: integer
+          format: int32
+        salesmanId:
+          type: string
+          format: uuid
+        salesmanName:
+          type: string
+        value:
+          type: string
+        visited:
+          type: integer
+          format: int32
+    FieldVisit:
+      type: object
+      description: "outcome: ORDER or a visit_outcome code. canWithdraw: your own\
+        \ order that the office hasn't answered"
+      properties:
+        canWithdraw:
+          type: boolean
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        order:
+          $ref: "#/components/schemas/FieldOrder"
+        outcome:
+          type: string
+        outcomeLabel:
+          type: string
+        salesmanId:
+          type: string
+          format: uuid
+        salesmanName:
+          type: string
+        takenOffline:
+          type: boolean
+        visitDate:
+          type: string
+          format: date
+        visitedAt:
+          type: string
+          format: date-time
+    FieldVisitLineRequest:
+      type: object
+      properties:
+        freeScheme:
+          type: string
+          description: The free-goods offer the customer was shown
+          maxLength: 60
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        netRate:
+          type: string
+          description: The net rate the customer was shown; leave out when none was
+            known
+          pattern: "^[0-9]{1,7}(\\.[0-9]{1,4})?$"
+        qty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+      required:
+      - itemId
+      - qty
+    FieldVisitPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldVisit"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    FieldVisitRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        expectedDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+          description: Made by the client (UUID)
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldVisitLineRequest"
+          maxItems: 1000
+          minItems: 0
+        notes:
+          type: string
+          maxLength: 300
+          minLength: 0
+        outcome:
+          type: string
+          description: A code of outcomes in /me; leave out with an order
+          maxLength: 20
+          minLength: 0
+        takenOffline:
+          type: boolean
+        visitedAt:
+          type: string
+          format: date-time
+      required:
+      - customerId
+      - id
+      - visitedAt
+    FieldWithdrawRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
     FilterRequest:
       type: object
       properties:
@@ -79335,6 +80088,49 @@ components:
           type: string
         sales:
           type: string
+    SalesmanLogin:
+      type: object
+      description: "userId empty: nobody works as this salesman yet"
+      properties:
+        salesmanCode:
+          type: string
+        salesmanId:
+          type: string
+          format: uuid
+        salesmanName:
+          type: string
+        userId:
+          type: string
+          format: uuid
+    SalesmanLoginPerson:
+      type: object
+      properties:
+        email:
+          type: string
+        name:
+          type: string
+        userId:
+          type: string
+          format: uuid
+    SalesmanLoginRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Leave out to remove the link
+    SalesmanLogins:
+      type: object
+      description: "people: active logins that may work as a salesman"
+      properties:
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesmanLoginPerson"
+        salesmen:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesmanLogin"
     SalesmanReport:
       type: object
       properties:

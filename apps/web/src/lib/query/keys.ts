@@ -869,6 +869,24 @@ export const keys = {
     portal: ["trade", "portal-accesses"] as const,
   },
 
+  // field sales (/wholesale/salesman-orders, MOB-02). `online` is in the reading keys, so a new connection reads again
+  fieldSales: {
+    all: ["fieldSales"] as const,
+    me: (user: string | undefined, online: boolean) => ["fieldSales", "me", user, online] as const,
+    day: (user: string | undefined, online: boolean) => ["fieldSales", "day", user, online] as const,
+    sheet: (user: string | undefined, online: boolean, customerId: string, branchId: string | undefined) => ["fieldSales", "sheet", user, online, customerId, branchId] as const,
+    savedAll: ["fieldSales", "saved"] as const,
+    saved: (user: string | undefined) => ["fieldSales", "saved", user] as const,
+    items: (customerId: string, branchId: string | undefined, q: string) => ["fieldSales", "items", customerId, branchId, q] as const,
+    quote: (customerId: string, branchId: string | undefined, lines: { itemId: string; qty: string }[]) => ["fieldSales", "quote", customerId, branchId, lines] as const,
+    waitingAll: ["fieldSales", "waiting"] as const,
+    waiting: (user: string | undefined) => ["fieldSales", "waiting", user] as const,
+    visits: (filter: Record<string, string | boolean | undefined>, page: number) => ["fieldSales", "visits", filter, page] as const,
+    visit: (id: string) => ["fieldSales", "visit", id] as const,
+    team: (date: string) => ["fieldSales", "team", date] as const,
+    logins: ["fieldSales", "logins"] as const,
+  },
+
   // retailer portal, the retailer's own side (/portal, WHS-10): never mixed with a MENO sign-in's data
   portal: {
     all: ["portal"] as const,
