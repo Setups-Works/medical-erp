@@ -49888,6 +49888,8 @@ components:
           type: string
         percent:
           type: string
+        side:
+          type: string
         status:
           type: string
         tdsAmount:
@@ -49927,6 +49929,9 @@ components:
         salesmanId:
           type: string
           format: uuid
+        side:
+          type: string
+          pattern: SALES|PURCHASE
         to:
           type: string
           format: date

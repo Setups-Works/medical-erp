@@ -44,7 +44,18 @@ class CommissionVoucherIntegrationTest {
             mvc.perform(post(url).header("Authorization", a.bearer()).contentType(MediaType.APPLICATION_JSON)
                     .content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.commission").value("50.00"));
         }
-        mvc.perform(get(url).header("Authorization", a.bearer())).andExpect(jsonPath("$.items.length()").value(1));
+        // The purchase side of the same period is its own voucher; it cannot be posted twice either.
+        String bought = body.replaceFirst("\"id\":\"[^\"]+\"", "\"id\":\"" + UUID.randomUUID() + "\"")
+                .replace("\"percent\":5", "\"percent\":2,\"side\":\"PURCHASE\"");
+        mvc.perform(post(url).header("Authorization", a.bearer()).contentType(MediaType.APPLICATION_JSON)
+                .content(bought)).andExpect(status().isOk()).andExpect(jsonPath("$.commission").value("20.00"))
+                .andExpect(jsonPath("$.side").value("PURCHASE"));
+        String again = bought.replaceFirst("\"id\":\"[^\"]+\"", "\"id\":\"" + UUID.randomUUID() + "\"");
+        mvc.perform(post(url).header("Authorization", a.bearer()).contentType(MediaType.APPLICATION_JSON)
+                .content(again)).andExpect(status().isConflict());
+        mvc.perform(post(url).header("Authorization", a.bearer()).contentType(MediaType.APPLICATION_JSON)
+                .content(again.replace("\"AGENT\"", "\"SALESMAN\""))).andExpect(status().isBadRequest());
+        mvc.perform(get(url).header("Authorization", a.bearer())).andExpect(jsonPath("$.items.length()").value(2));
         mvc.perform(get(url).header("Authorization", b.bearer())).andExpect(jsonPath("$.items").isEmpty());
     }
 }
