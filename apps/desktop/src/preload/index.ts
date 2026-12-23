@@ -36,6 +36,18 @@ contextBridge.exposeInMainWorld("meno", {
     pending: (): Promise<{ deviceId: string; key: string; issuedAt: string; payload: string; signature: string }[]> => ipcRenderer.invoke("meno:offline-pending"),
     remove: (key: string): Promise<boolean> => ipcRenderer.invoke("meno:offline-remove", key),
   },
+  /** The read-only copy of the counter's branch for billing offline (DSK-02), kept encrypted on this computer. */
+  catalogue: {
+    save: (json: string): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-save", json),
+    load: (): Promise<string | null> => ipcRenderer.invoke("meno:catalogue-load"),
+    clear: (): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-clear"),
+  },
+  /** Who is signed in, so a restart without a connection stays signed in until they sign out. No password or token. */
+  session: {
+    save: (json: string): Promise<boolean> => ipcRenderer.invoke("meno:session-save", json),
+    load: (): Promise<string | null> => ipcRenderer.invoke("meno:session-load"),
+    clear: (): Promise<boolean> => ipcRenderer.invoke("meno:session-clear"),
+  },
   /** The latest time the server told this computer (LIC-07), in milliseconds. */
   serverTime: (): Promise<number | null> => ipcRenderer.invoke("meno:server-time"),
   /** Emergency backup of the waiting bills (DSK-06), protected by a passphrase. */

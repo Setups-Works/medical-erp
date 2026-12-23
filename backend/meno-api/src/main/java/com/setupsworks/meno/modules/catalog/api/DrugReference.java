@@ -28,4 +28,11 @@ public interface DrugReference {
     }
 
     Interactions interactions(List<Medicine> medicines, boolean cachedOnly);
+
+    /** Two salts where the leaflet of {@code salt} names {@code otherSalt} in its interactions section. */
+    record SaltPair(String salt, String otherSalt) {
+    }
+
+    /** The pairs among these salts that the leaflets already fetched know (DSK-02: checked offline at the counter). */
+    List<SaltPair> cachedInteractions(Collection<String> salts);
 }

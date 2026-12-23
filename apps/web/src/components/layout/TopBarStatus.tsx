@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Icon } from "@meno/ui";
 import { useMyEdition } from "@/features/edition/queries";
+import { SyncStatus } from "@/features/offline/components/SyncStatus";
 import { useUnreadCount } from "@/features/notifications/queries";
 
 /** Right side of the tenant top bar: what the business sells as and the notification bell with its unread dot. */
@@ -11,6 +12,7 @@ export function TopBarStatus() {
   const unread = useUnreadCount().data?.count ?? 0;
   return (
     <>
+      <SyncStatus />
       {edition && (
         <span className="hidden h-8 items-center gap-1.5 px-2.5 text-[13px] whitespace-nowrap text-ink-3 lg:flex" data-testid="topbar-edition">
           <Icon name="store" />

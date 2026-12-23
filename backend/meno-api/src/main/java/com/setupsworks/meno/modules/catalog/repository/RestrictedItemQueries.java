@@ -90,6 +90,15 @@ public class RestrictedItemQueries {
                         .addValue("id", id), ITEM).stream().findFirst();
     }
 
+    public List<RestrictedItem> findAll(UUID tenantId, String unscheduled, Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("select i.id, i.name, i.generic_name, i.dosage_form, i.pack_label, i.schedule, i.rx_required,"
+                + " (" + RESTRICTED + ") as restricted from item i where i.tenant_id = :tenantId and i.id in (:ids)",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("unscheduled", unscheduled).addValue("ids", ids), ITEM);
+    }
+
     private static String like(String q) {
         return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }

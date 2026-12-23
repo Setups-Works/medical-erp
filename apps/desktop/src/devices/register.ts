@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { goodPassphrase, openBackup, sealBackup } from "./backup";
 import { ServerClock } from "./clock";
 import { idleLockTracker } from "./idle";
+import { registerOfflineStore } from "./offlineStore";
 import { Outbox } from "./outbox";
 import { parseDeviceRecord, Vault } from "./vault";
 
@@ -24,6 +25,7 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
   ipcMain.handle("meno:offline-pending", () => outbox.pending());
   ipcMain.handle("meno:offline-remove", (_e, key: unknown) => outbox.remove(key));
   ipcMain.handle("meno:server-time", () => clock.read());
+  registerOfflineStore(ipcMain, vault);
   // DSK-06: the waiting bills to a passphrase-protected file, and back into the queue.
   ipcMain.handle("meno:backup-export", async (_e, passphrase: unknown) => {
     const bills = outbox.pending();

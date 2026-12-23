@@ -79,6 +79,9 @@ public interface CatalogFacade {
     /** A medicine of the signed-in tenant with its classification, restricted or not; empty if unknown or another tenant's. */
     Optional<RestrictedItem> classifiedItem(UUID itemId);
 
+    /** {@link #classifiedItem} for many medicines in one read. */
+    java.util.List<RestrictedItem> classifiedItems(java.util.Collection<UUID> itemIds);
+
     record ScheduleRule(String code, String label, Boolean rxRequired, Boolean registerRequired, Integer retentionYears,
             String source) {
     }

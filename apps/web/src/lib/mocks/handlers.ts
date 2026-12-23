@@ -14981,6 +14981,18 @@ const posSafety = (itemIds: string[]) => {
 };
 const canBill = (user: MockUser) => permissionsOf(user).includes("sales.bill.create");
 const posHandlers = [
+  // DSK-02: the desktop counter's offline copy of the branch, and the bills it sends when the connection returns.
+  http.get(`${API}/pos/offline-catalogue`, withAuth(({ tenant, user }) => {
+    if (!canBill(user)) return denied();
+    const branchId = tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id;
+    return HttpResponse.json({
+      generatedAt: new Date().toISOString(), tenantId: user.tenantId, userId: user.id, branchId, branchName: "Main shop", mrpInclusive: true, roundToRupee: true,
+      looseSale: true, fefoDefault: true, fefoOverride: true, expiryBlockDays: 0, safetyMode: "PHARMACIST", confirmSafety: true, refreshSeconds: 300, maxAgeHours: 72,
+      tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"]].map(([code, label]) => ({ code, label })), genders: [], interactions: [], truncated: false,
+      items: POS_ITEMS.map(({ barcode, ...i }) => ({ ...i, code: i.name.slice(0, 4).toUpperCase(), barcodes: [barcode], salts: [i.composition.split(" ")[0]!.toLowerCase()], maxDiscountPct: "100", cessRate: "0", reservedQty: "0", discontinued: false })),
+    });
+  })),
+  http.post(`${API}/pos/offline-bills`, withAuth(async ({ user }) => (canBill(user) ? HttpResponse.json({ status: "POSTED" }) : denied()))),
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
     ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"], ["VOUCHER", "Gift voucher"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them." })
     : denied()))),
