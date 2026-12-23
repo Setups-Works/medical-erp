@@ -299,3 +299,6 @@ Online orders (`/orders/online`, `/shop/?k=`; Hub BE #1752 / FE #1753): order pa
 **Add medicine creates its masters (`/masters/items/new`, CAT-16 / CAT-24, no DB change, 23-12-2026):** saving also adds the manufacturer, marketer, brand, category, therapeutic class and pack unit that are not in the masters yet, plus the salts and composition of a medicine filled from the reference, all in the medicine's transaction and audited. Tests written, not run yet.
 
 **Edit medicine creates its masters too (`/masters/items/edit`, CAT-01 / CAT-16 / CAT-24, no DB change, 24-12-2026):** the page now has Category, Therapeutic class and Pack unit, adds the new masters a medicine names when it is saved, and fills empty fields from a picked reference product. A pack unit can't be changed once set. Tests written, not run yet.
+
+## Return posting (24-12-2026)
+Draft purchase and sales returns can be posted: stock ledger, debit / credit note and accounting voucher in one transaction (`returns/AGENTS.md`). Compiled and type-checked; tests not run, and no posting test is written yet.

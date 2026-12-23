@@ -39,6 +39,15 @@ export function useCreateReturn() {
   });
 }
 
+/** Posts a draft under the version seen: the stock leaves and the debit note is raised. */
+export function usePostReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, idempotencyKey }: { id: string; version: number; idempotencyKey: string }) => api.post("/api/v1/purchase-returns/{id}/post", { params: { id }, ifMatch: version, idempotencyKey }),
+    onSettled: () => Promise.all([["purchase", "returns"], ["inventory"]].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+  });
+}
+
 /** Cancels a draft under the version the person saw (If-Match). */
 export function useCancelReturn() {
   const qc = useQueryClient();

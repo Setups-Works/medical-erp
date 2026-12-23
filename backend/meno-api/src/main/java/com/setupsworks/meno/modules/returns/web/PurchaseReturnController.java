@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.returns.service.PurchaseReturnService;
+import com.setupsworks.meno.modules.returns.service.ReturnPostingService;
 import com.setupsworks.meno.modules.returns.service.PurchaseReturnService.Filters;
 import com.setupsworks.meno.modules.returns.service.PurchaseReturnService.ReturnDetail;
 import com.setupsworks.meno.modules.returns.service.PurchaseReturnService.ReturnOptions;
@@ -43,21 +44,25 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Purchase returns to suppliers (RET-03), history only: /purchase/returns?supplier=[id]. Thin: validates the request,
  * calls the service, maps nothing (the service returns the response records). Permissions are checked in the service;
- * the tenant comes from the token only. Posting a return is not built yet.
+ * the tenant comes from the token only.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/purchase-returns", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Purchase returns", description = "Goods returned to a supplier. A return is batch-wise. Status: DRAFT, "
         + "POSTED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal text with 3. A draft is a "
-        + "record only (no stock out, no debit note, no GST); posting is not built.")
+        + "record only; posting it takes the stock out and raises the debit note.")
 class PurchaseReturnController {
 
     private final PurchaseReturnService service;
 
     private final PurchaseReturnDraftService drafts;
 
-    PurchaseReturnController(PurchaseReturnService service, PurchaseReturnDraftService drafts) {
+    private final ReturnPostingService posting;
+
+    PurchaseReturnController(PurchaseReturnService service, PurchaseReturnDraftService drafts,
+            ReturnPostingService posting) {
+        this.posting = posting;
         this.service = service;
         this.drafts = drafts;
     }
@@ -104,6 +109,24 @@ class PurchaseReturnController {
     ResponseEntity<ReturnDetail> cancel(@PathVariable UUID id, @Valid @RequestBody PurchaseReturnCancelRequest body,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
         ReturnDetail r = drafts.cancel(id, body.reason(), ifMatch);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
+    }
+
+    @Operation(summary = "Post a draft purchase return",
+            description = "Needs returns.purchase.manage and If-Match. In one transaction the stock leaves the batches, "
+                    + "a debit note is raised with the GST the supplier billed for each batch, and its voucher is "
+                    + "posted. Send an Idempotency-Key (UUID) to repeat safely.")
+    @ApiResponse(responseCode = "200", description = "Posted")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return)")
+    @ApiResponse(responseCode = "409", description = "RETURNS_NOT_POSTABLE, RETURNS_APPROVAL_PENDING, "
+            + "INVENTORY_INSUFFICIENT_STOCK, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_*")
+    @ApiResponse(responseCode = "422", description = "RETURNS_BATCH_NOT_BOUGHT, RETURNS_NO_FINANCIAL_YEAR")
+    @PostMapping("/{id}/post")
+    ResponseEntity<ReturnDetail> post(@PathVariable UUID id,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
+        ReturnDetail r = posting.postPurchase(id, ifMatch, idempotencyKey);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
     }
 

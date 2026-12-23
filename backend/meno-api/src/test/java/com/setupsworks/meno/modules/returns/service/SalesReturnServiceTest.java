@@ -37,7 +37,8 @@ class SalesReturnServiceTest {
     private final UUID user = UUID.randomUUID();
     private final SalesReturnStore store = mock(SalesReturnStore.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20));
+    private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20),
+            mock(com.setupsworks.meno.modules.returns.repository.RateNoteStore.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);

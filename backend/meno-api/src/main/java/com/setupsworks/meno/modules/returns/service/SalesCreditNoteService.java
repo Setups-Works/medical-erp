@@ -48,12 +48,10 @@ public class SalesCreditNoteService {
 
     /** The things a person will be able to do on this page. None is built yet, and the API says so. */
     public enum ActionKey {
-        NEW_CREDIT_NOTE("A credit note is raised from a posted sales return, and returns are not posted yet."),
-        REFUND("Refunds need posted credit notes and the cash and bank books, which are not built yet."),
-        ADJUST_OUTSTANDING("Adjusting against what the customer owes needs posted credit notes and the customer "
-                + "ledger, which are not built yet."),
-        CARRY_FORWARD("Keeping the credit for future bills needs posted credit notes and counter billing, which are "
-                + "not built yet."),
+        NEW_CREDIT_NOTE("A credit note is raised by posting a sales return."),
+        REFUND("The settlement is chosen when the sales return is posted."),
+        ADJUST_OUTSTANDING("The settlement is chosen when the sales return is posted."),
+        CARRY_FORWARD("The settlement is chosen when the sales return is posted."),
         PRINT("Printing needs posted credit notes and the print templates, which are not built yet.");
 
         private final String reason;

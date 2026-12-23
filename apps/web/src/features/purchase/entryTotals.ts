@@ -1,3 +1,4 @@
+import type { PurchaseEntryDetail } from "@meno/api-client";
 import { calcLine, d, fixed, round, type Dec } from "@meno/billing-engine";
 
 /** The typed parts of a line that the totals need. Money and quantities stay decimal text. */
@@ -93,4 +94,19 @@ export function addDays(iso: string, days: number): string {
   const t = new Date(`${iso}T00:00:00Z`);
   t.setUTCDate(t.getUTCDate() + days);
   return t.toISOString().slice(0, 10);
+}
+
+export const DEVIATION: Record<string, string> = {
+  RATE_ABOVE_CONTRACT: "rate is above the contract rate",
+  DISCOUNT_BELOW_CONTRACT: "discount % is below the contract discount",
+  FREE_QTY_BELOW_CONTRACT: "free quantity is below the contract scheme",
+};
+
+/** What the server found wrong with a saved bill, one sentence each. */
+export function billFindings(bill: PurchaseEntryDetail): string[] {
+  return [
+    ...(bill.supplierGstWarning ? [bill.supplierGstWarning] : []),
+    ...((bill.possibleDuplicates ?? []).length ? [`This looks like a bill already entered: ${(bill.possibleDuplicates ?? []).join(", ")}.`] : []),
+    ...(bill.deviations ?? []).map((v) => `Line ${v.lineNo}: ${DEVIATION[v.kind ?? ""] ?? v.kind} (contract ${v.expected}, bill ${v.actual}).`),
+  ];
 }

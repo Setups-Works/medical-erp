@@ -102,7 +102,7 @@ export function DiscountReportScreen() {
     </div>
   );
 
-  const empty = filtered ? "No discounts match." : "No discount has been given yet. Billing is not built yet.";
+  const empty = filtered ? "No discounts match." : "No discount has been given yet.";
   const body = failed ? (
     <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void active.refetch()} data-testid="discount-retry">Try again</Button>}>
       {isApiError(active.error) && isHistoryFilterProblem(active.error.code) ? problemMessage(active.error) : problemMessage(active.error, "Couldn't load the discount report.")}
