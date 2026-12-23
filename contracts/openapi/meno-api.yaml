@@ -8851,6 +8851,43 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/crm/loyalty-entries:
+    get:
+      operationId: listLoyaltyEntries
+      parameters:
+      - name: partyId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyLedger"
+          description: Success
+      summary: Points history
+      tags:
+      - CRM
+    post:
+      operationId: addLoyaltyEntry
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoyaltyEntryRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyLedger"
+          description: Success
+      summary: Redeem or adjust points
+      tags:
+      - CRM
   /api/v1/crm/loyalty-program:
     get:
       operationId: getLoyaltyProgram
@@ -60447,6 +60484,55 @@ components:
           type: integer
           format: int64
         outCount:
+          type: integer
+          format: int64
+    LoyaltyEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        customer:
+          type: string
+        type:
+          type: string
+        points:
+          type: integer
+          format: int32
+        value:
+          type: string
+        note:
+          type: string
+        at:
+          type: string
+          format: date-time
+    LoyaltyEntryRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        type:
+          type: string
+        points:
+          type: integer
+          format: int32
+        note:
+          type: string
+    LoyaltyLedger:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LoyaltyEntry"
+        balance:
           type: integer
           format: int64
     LoyaltyProgram:
