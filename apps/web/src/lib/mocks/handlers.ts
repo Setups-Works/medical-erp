@@ -571,7 +571,7 @@ function helpView(t: MockTenant, owner: string) {
     events: events.slice(0, 20),
     eventsTotal: events.length,
     partner: h.partnerCode ? { code: h.partnerCode, linked: Boolean(active && active.grantedToKind === "PARTNER") } : null,
-    limits: { ...HELP_LIMITS, callWindows: HELP_WINDOWS, languages: LISTS.language },
+    limits: { ...HELP_LIMITS, callWindows: HELP_WINDOWS, languages: LISTS.support_language },
     chat: { available: false },
   };
 }
@@ -8182,6 +8182,23 @@ const financeHandlers = [
 const myShortcuts: Record<string, Map<string, string>> = {};
 const shortcutsOf = (userId: string) => (myShortcuts[userId] ??= new Map());
 const shortcutKeysPattern = /^(F([1-9]|1[0-2])|((Ctrl|Alt)\+){1,2}(Shift\+)?([A-Z0-9]|F([1-9]|1[0-2])|Esc|Del|Enter|Tab|Space|←|↑|→|↓|[-=,./;'\[\]\\]))$/;
+// ---- my language (PLT-18): kept per person in the page's memory.
+const myLanguages = new Map<string, string>();
+const languageView = (t: MockTenant, userId: string) => {
+  const business = t.business?.language ?? "EN";
+  const own = myLanguages.get(userId);
+  return { language: own ?? business, own, business, choices: LISTS.language };
+};
+const languageHandlers = [
+  http.get(`${API}/me/language`, withAuth(({ tenant, user }) => HttpResponse.json(languageView(tenant, user.id)))),
+  http.put(`${API}/me/language`, withAuth(async ({ tenant, user, request }) => {
+    const { language } = (await request.json()) as { language?: string | null };
+    if (language && !LISTS.language.some((l) => l.code === language)) return problem(400, "TENANCY_OPTION_INVALID", "Choose one of the languages shown.", { field: "language" });
+    if (language) myLanguages.set(user.id, language);
+    else myLanguages.delete(user.id);
+    return HttpResponse.json(languageView(tenant, user.id));
+  })),
+];
 const shortcutHandlers = [
   http.get(`${API}/me/shortcuts`, withAuth(({ user }) => HttpResponse.json({ items: [...shortcutsOf(user.id)].map(([shortcutId, keys]) => ({ shortcutId, keys })).sort((a, b) => a.shortcutId.localeCompare(b.shortcutId)) }))),
   http.put(
@@ -16772,6 +16789,7 @@ export const builtHandlers = [
   ...giftVoucherHandlers,
   ...purchaseImportHandlers,
   ...shortcutHandlers,
+  ...languageHandlers,
   // before the item routes: /items/search must not be read as /items/:id
   ...purchaseEntryHandlers,
   ...booksHandlers,

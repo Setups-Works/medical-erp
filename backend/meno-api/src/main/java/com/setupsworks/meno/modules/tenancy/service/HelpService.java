@@ -55,7 +55,7 @@ public class HelpService {
 
     public static final String VIEW = "tenancy.help.view";
     public static final String MANAGE = "tenancy.help.manage";
-    static final String LANGUAGE_LIST = "language";
+    static final String LANGUAGE_LIST = "support_language";
 
     private final HelpStore store;
     private final HelpProperties props;

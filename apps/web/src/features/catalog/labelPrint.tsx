@@ -1,3 +1,5 @@
+/** @jsxImportSource react */
+// Printed papers stay in English (PLT-18, ADR-0025).
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { LabelSheet } from "./components/LabelSheet";

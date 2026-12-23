@@ -9630,6 +9630,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The language I see MENO in, and the choices */
+        get: operations["getMyLanguage"];
+        /**
+         * Choose my language
+         * @description No language goes back to the business's own. 400 TENANCY_OPTION_INVALID for one not in the list.
+         */
+        put: operations["setMyLanguage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/shortcuts": {
         parameters: {
             query?: never;
@@ -31178,6 +31199,10 @@ export interface components {
             label?: string;
             widthMm?: string;
         };
+        LanguageChoice: {
+            code?: string;
+            label?: string;
+        };
         LedgerBook: {
             closing?: components["schemas"]["Balance"];
             code?: string;
@@ -32063,6 +32088,16 @@ export interface components {
         };
         MyChannelChoices: {
             alerts?: components["schemas"]["MyAlertChannels"][];
+        };
+        /** @description language: the one in force. own: the person's own choice, absent when they follow the business. */
+        MyLanguage: {
+            business?: string;
+            choices?: components["schemas"]["LanguageChoice"][];
+            language?: string;
+            own?: string;
+        };
+        MyLanguageRequest: {
+            language?: string;
         };
         Named: {
             /** Format: uuid */
@@ -64586,6 +64621,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketplaceOrders"];
+                };
+            };
+        };
+    };
+    getMyLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLanguage"];
+                };
+            };
+        };
+    };
+    setMyLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLanguage"];
                 };
             };
         };

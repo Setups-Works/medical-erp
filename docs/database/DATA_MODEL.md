@@ -594,5 +594,10 @@ Also: permissions `accounting.incometax.view`, `accounting.incometax.manage` (OW
 ## Customer and product intelligence (V202612302100, ANX-04, ANX-10)
 
 No table: it reads posted bills, stock and credit figures. Adds the permissions `reporting.intelligence.view|export`, the settings `reporting.churn_gap_percent` (200) and `reporting.decline_percent` (20), and the index `ix_sales_invoice_party_date`.
+
+## Screen language (V202612302300, PLT-18)
+
+`user_language(tenant_id, user_id, language, updated_at)` (RLS): a person's own screen language; no row means the business's (`tenant.language`). The option list `language` gains `TA` and `HI`; the new list `support_language` holds the languages of support calls.
+
 ### AI assistant (AIA-01..11, V202612302200)
 - Reference: `ai_notice(version, body)`, `ai_plan_quota(feature, daily_per_user)`, `ai_suggestion(permission, text)`. Tenant tables with RLS: `ai_setting(enabled, consent_version/by/at, send_party_names, daily_quota, version)` (on only with consent), `ai_conversation(user_id, branch_id, title, hidden_at)`, `ai_message(role, body (redacted), cards jsonb, tools, rating)` (deleted after `meno.assistant.retention-days`, default 90), `ai_question_log(user, branch, idempotency_key unique per user, tools, tokens_in/out, latency_ms, model, outcome PENDING|ANSWERED|GUARDED|REFUSED|FAILED)` with no question or answer text. Permissions `assistant.chat.use` (owner, branch manager, accountant), `assistant.settings.manage` (owner).

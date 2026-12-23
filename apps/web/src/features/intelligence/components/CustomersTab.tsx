@@ -19,9 +19,9 @@ export function CustomersTab({ mayOpen }: { mayOpen: boolean }) {
   const d = list.data;
   const rules = d?.rules;
   const columns: TableColumn<IntelligenceCustomer>[] = [
-    { key: "name", header: "Customer", cell: (r) => <span className="flex flex-col"><span className="font-medium text-ink">{r.name}</span>{r.code && <span className="text-[12px] text-ink-3">{r.code}</span>}</span> },
-    { key: "why", header: "Why", cell: (r) => <span className="flex flex-col items-start gap-1"><span className="flex flex-wrap gap-1">{(r.flags ?? []).map((f) => <Badge key={f} tint={CUSTOMER_FLAG[f]?.tint ?? "slate"}>{CUSTOMER_FLAG[f]?.label ?? f}</Badge>)}</span><span className="text-[12.5px] text-ink-2">{customerReason(r, rules)}</span></span> },
-    { key: "last", header: "Last bill", cell: (r) => (r.lastBill ? formatDate(r.lastBill) : "None lately") },
+    { key: "name", header: "Customer", className: "py-2 min-w-[130px]", cell: (r) => <span className="flex flex-col"><span className="font-medium text-ink">{r.name}</span>{r.code && <span className="text-[12px] text-ink-3">{r.code}</span>}</span> },
+    { key: "why", header: "Why", className: "py-2 min-w-[240px]", cell: (r) => <span className="flex flex-col items-start gap-1"><span className="flex flex-wrap gap-1">{(r.flags ?? []).map((f) => <Badge key={f} tint={CUSTOMER_FLAG[f]?.tint ?? "slate"}>{CUSTOMER_FLAG[f]?.label ?? f}</Badge>)}</span><span className="text-[12.5px] text-ink-2">{customerReason(r, rules)}</span></span> },
+    { key: "last", header: "Last bill", className: "whitespace-nowrap", cell: (r) => (r.lastBill ? formatDate(r.lastBill) : "None lately") },
     { key: "gap", header: "Usual gap", numeric: true, cell: (r) => (r.usualGapDays == null ? "Not known" : `${r.usualGapDays} days`) },
     { key: "recent", header: `Last ${rules?.compareDays ?? ""} days`, numeric: true, cell: (r) => formatMoney(r.recent ?? "0") },
     { key: "previous", header: "Before", numeric: true, cell: (r) => formatMoney(r.previous ?? "0") },

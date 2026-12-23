@@ -97,7 +97,16 @@ export function DataTable<T>({ rows, getKey, columns, sort, onSortChange, onRowC
             className={onRowClick ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" : undefined}
             tabIndex={onRowClick ? 0 : undefined}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
-            onKeyDown={onRowClick ? (e) => e.key === "Enter" && onRowClick(row) : undefined}
+            onKeyDown={
+              onRowClick
+                ? (e) => {
+                    // Only the row itself: Enter on a link inside it follows the link. Without preventDefault the same key press also clicks the close button of the panel it opened.
+                    if (e.key !== "Enter" || e.target !== e.currentTarget) return;
+                    e.preventDefault();
+                    onRowClick(row);
+                  }
+                : undefined
+            }
           >
             {columns.map((c) => (
               <Td key={c.key} numeric={c.numeric} className={c.className}>

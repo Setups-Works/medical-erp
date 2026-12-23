@@ -21918,6 +21918,39 @@ paths:
       summary: "Order a basket, one purchase order per distributor"
       tags:
       - Distributor marketplace
+  /api/v1/me/language:
+    get:
+      operationId: getMyLanguage
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyLanguage"
+          description: OK
+      summary: "The language I see MENO in, and the choices"
+      tags:
+      - My language
+    put:
+      description: No language goes back to the business's own. 400 TENANCY_OPTION_INVALID
+        for one not in the list.
+      operationId: setMyLanguage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyLanguageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyLanguage"
+          description: OK
+      summary: Choose my language
+      tags:
+      - My language
   /api/v1/me/shortcuts:
     delete:
       operationId: resetMyShortcuts
@@ -68706,6 +68739,13 @@ components:
           type: string
         widthMm:
           type: string
+    LanguageChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     LedgerBook:
       type: object
       properties:
@@ -70454,6 +70494,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MyAlertChannels"
+    MyLanguage:
+      type: object
+      description: "language: the one in force. own: the person's own choice, absent\
+        \ when they follow the business."
+      properties:
+        business:
+          type: string
+        choices:
+          type: array
+          items:
+            $ref: "#/components/schemas/LanguageChoice"
+        language:
+          type: string
+        own:
+          type: string
+    MyLanguageRequest:
+      type: object
+      properties:
+        language:
+          type: string
+          maxLength: 50
+          minLength: 0
     Named:
       type: object
       properties:
