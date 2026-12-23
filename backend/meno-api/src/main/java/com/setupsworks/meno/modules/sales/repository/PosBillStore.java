@@ -28,7 +28,8 @@ public class PosBillStore {
             BigDecimal discount, BigDecimal billDiscount, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
             BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal grandTotal, BigDecimal tendered,
             BigDecimal changeDue, UUID idempotencyKey, String walkInMobile, Integer walkInAge,
-            String walkInGender, String walkInAddress) {
+            String walkInGender, String walkInAddress, String customerGstin, String placeOfSupply, UUID doctorId,
+            String doctorName, BigDecimal servicesTotal) {
     }
 
     public record Line(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
@@ -36,7 +37,21 @@ public class PosBillStore {
             BigDecimal discountPct, BigDecimal discount, BigDecimal billDiscount, BigDecimal gstRate,
             BigDecimal cessRate, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst,
             BigDecimal cess, BigDecimal total, String hsn, String manufacturer, String packLabel, String schedule,
-            String fefoOverrideReason) {
+            String fefoOverrideReason, UUID convertedFromItemId, String convertedFromName) {
+    }
+
+    /** A service on the bill (POS-26): no medicine, batch or stock. */
+    public record ServiceLine(UUID serviceId, String name, String sacCode, BigDecimal qty, BigDecimal rate,
+            BigDecimal gstRate, boolean gstExempt, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
+            BigDecimal igst, BigDecimal total) {
+    }
+
+    /** A safety warning somebody confirmed (CMP-13). */
+    public record SafetyAck(String kind, String medicines) {
+    }
+
+    /** A walk-in mobile seen on more than one bill (POS-30). */
+    public record RepeatWalkIn(String mobile, String name, long visits, LocalDate lastVisit, BigDecimal total) {
     }
 
     public record Payment(String tender, BigDecimal amount, String reference) {
@@ -52,6 +67,63 @@ public class PosBillStore {
         return jdbc.query("select company_id from branch where tenant_id = :tenantId and id = :id",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", branchId),
                 (rs, n) -> rs.getObject("company_id", UUID.class)).stream().findFirst();
+    }
+
+    public Optional<String> stateOf(UUID tenantId, UUID branchId) {
+        return jdbc.queryForList("select state_code from branch where tenant_id = :tenantId and id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", branchId), String.class).stream()
+                .filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    public void insertServices(UUID tenantId, UUID branchId, UUID invoiceId, List<ServiceLine> services, UUID userId,
+            Instant at) {
+        int no = 1;
+        for (ServiceLine s : services) {
+            jdbc.update("""
+                    insert into sales_service_line (id, tenant_id, branch_id, invoice_id, line_no, service_id, name,
+                           sac_code, qty, rate, gst_rate, gst_exempt, taxable, cgst, sgst, igst, line_total, created_at,
+                           created_by)
+                    values (:id, :tenantId, :branch, :invoice, :no, :service, :name, :sac, :qty, :rate, :gst, :exempt,
+                           :taxable, :cgst, :sgst, :igst, :total, :now, :by)""",
+                    new MapSqlParameterSource("tenantId", tenantId).addValue("id", Uuids.v7())
+                            .addValue("branch", branchId).addValue("invoice", invoiceId).addValue("no", no++)
+                            .addValue("service", s.serviceId()).addValue("name", s.name()).addValue("sac", s.sacCode())
+                            .addValue("qty", s.qty()).addValue("rate", s.rate()).addValue("gst", s.gstRate())
+                            .addValue("exempt", s.gstExempt()).addValue("taxable", s.taxable())
+                            .addValue("cgst", s.cgst()).addValue("sgst", s.sgst()).addValue("igst", s.igst())
+                            .addValue("total", s.total()).addValue("now", Timestamp.from(at))
+                            .addValue("by", userId, Types.OTHER));
+        }
+    }
+
+    public void insertSafetyAcks(UUID tenantId, UUID branchId, UUID invoiceId, List<SafetyAck> acks, UUID userId,
+            Instant at) {
+        for (SafetyAck a : acks) {
+            jdbc.update("""
+                    insert into sales_safety_ack (id, tenant_id, branch_id, invoice_id, kind, medicines,
+                           acknowledged_by, acknowledged_at)
+                    values (:id, :tenantId, :branch, :invoice, :kind, :medicines, :by, :now)""",
+                    new MapSqlParameterSource("tenantId", tenantId).addValue("id", Uuids.v7())
+                            .addValue("branch", branchId).addValue("invoice", invoiceId).addValue("kind", a.kind())
+                            .addValue("medicines", a.medicines()).addValue("by", userId)
+                            .addValue("now", Timestamp.from(at)));
+        }
+    }
+
+    /** Walk-in mobiles with two or more posted bills at these branches that belong to no saved customer, most visits first. */
+    public List<RepeatWalkIn> repeatWalkIns(UUID tenantId, java.util.Collection<UUID> branchIds, int limit) {
+        return branchIds.isEmpty() ? List.of() : jdbc.query("""
+                select i.walkin_mobile, count(*) as visits, max(i.doc_date) as last_visit, sum(i.grand_total) as total,
+                       (array_agg(i.customer_name order by i.posted_at desc) filter (where i.customer_name is not null))[1] as name
+                  from sales_invoice i
+                 where i.tenant_id = :tenantId and i.branch_id in (:branches) and i.status = 'POSTED'
+                   and i.party_id is null and i.walkin_mobile is not null
+                   and not exists (select 1 from party p where p.tenant_id = i.tenant_id and p.phone = i.walkin_mobile)
+                 group by i.walkin_mobile having count(*) >= 2
+                 order by visits desc, last_visit desc, i.walkin_mobile limit :limit""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("branches", branchIds).addValue("limit", limit),
+                (rs, n) -> new RepeatWalkIn(rs.getString("walkin_mobile"), rs.getString("name"), rs.getLong("visits"),
+                        rs.getObject("last_visit", LocalDate.class), rs.getBigDecimal("total")));
     }
 
     public Optional<Posted> findByKey(UUID tenantId, UUID idempotencyKey) {
@@ -83,11 +155,12 @@ public class PosBillStore {
                        bill_discount_total, taxable_total, cgst_total, sgst_total, igst_total, cess_total, round_off,
                        grand_total, tendered_total, change_due, prescription_id, idempotency_key, posted_at,
                        created_at, created_by, updated_at, updated_by, walkin_mobile, walkin_age, walkin_gender,
-                       walkin_address, walkin_consent_at)
+                       walkin_address, walkin_consent_at, customer_gstin, place_of_supply, doctor_id, doctor_name,
+                       services_total)
                 values (:id, :tenantId, :branch, :company, :fy, :docNo, :docDate, 'RETAIL', :party, :customer,
                        :label, 'POSTED', :gross, :discount, :billDiscount, :taxable, :cgst, :sgst, :igst, :cess,
                        :roundOff, :grand, :tendered, :change, :rx, :key, :now, :now, :by, :now, :by, :mobile, :age, :gender,
-                       :address, :consented)""",
+                       :address, :consented, :gstin, :place, :doctor, :doctorName, :services)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", h.id()).addValue("branch", h.branchId())
                         .addValue("company", h.companyId()).addValue("fy", h.fyId()).addValue("docNo", h.docNo())
                         .addValue("docDate", h.docDate()).addValue("party", h.partyId(), Types.OTHER)
@@ -102,18 +175,21 @@ public class PosBillStore {
                         .addValue("by", userId, Types.OTHER).addValue("mobile", h.walkInMobile(), Types.VARCHAR)
                         .addValue("age", h.walkInAge(), Types.SMALLINT).addValue("gender", h.walkInGender(), Types.VARCHAR)
                         .addValue("address", h.walkInAddress(), Types.VARCHAR)
-                        .addValue("consented", h.walkInMobile() == null ? null : now, Types.TIMESTAMP));
+                        .addValue("consented", h.walkInMobile() == null ? null : now, Types.TIMESTAMP)
+                        .addValue("gstin", h.customerGstin(), Types.VARCHAR)
+                        .addValue("place", h.placeOfSupply(), Types.CHAR).addValue("doctor", h.doctorId(), Types.OTHER)
+                        .addValue("doctorName", h.doctorName(), Types.VARCHAR).addValue("services", h.servicesTotal()));
         for (Line l : lines) {
             jdbc.update("""
                     insert into sales_line (id, tenant_id, branch_id, invoice_id, line_no, item_id, item_name,
                            batch_id, batch_no, expiry_date, qty, loose_qty, mrp, rate, discount_pct, discount,
                            bill_discount, gst_rate, cess_rate, taxable, cgst, sgst, igst, cess, line_total,
                            hsn_code, manufacturer_name, pack_label, schedule_code, fefo_override_reason,
-                           created_at, created_by, updated_at, updated_by)
+                           converted_from_item_id, converted_from_name, created_at, created_by, updated_at, updated_by)
                     values (:id, :tenantId, :branch, :invoice, :no, :item, :name, :batch, :batchNo, :expiry, :qty,
                            :loose, :mrp, :rate, :pct, :discount, :billDiscount, :gstRate, :cessRate, :taxable,
-                           :cgst, :sgst, :igst, :cess, :total, :hsn, :maker, :pack, :schedule, :fefo, :now, :by,
-                           :now, :by)""",
+                           :cgst, :sgst, :igst, :cess, :total, :hsn, :maker, :pack, :schedule, :fefo, :fromItem,
+                           :fromName, :now, :by, :now, :by)""",
                     new MapSqlParameterSource("tenantId", tenantId).addValue("id", l.id())
                             .addValue("branch", h.branchId()).addValue("invoice", h.id()).addValue("no", l.lineNo())
                             .addValue("item", l.itemId()).addValue("name", l.itemName())
@@ -129,7 +205,9 @@ public class PosBillStore {
                             .addValue("maker", l.manufacturer(), Types.VARCHAR)
                             .addValue("pack", l.packLabel(), Types.VARCHAR)
                             .addValue("schedule", l.schedule(), Types.VARCHAR)
-                            .addValue("fefo", l.fefoOverrideReason(), Types.VARCHAR).addValue("now", now)
+                            .addValue("fefo", l.fefoOverrideReason(), Types.VARCHAR)
+                            .addValue("fromItem", l.convertedFromItemId(), Types.OTHER)
+                            .addValue("fromName", l.convertedFromName(), Types.VARCHAR).addValue("now", now)
                             .addValue("by", userId, Types.OTHER));
         }
         int no = 1;

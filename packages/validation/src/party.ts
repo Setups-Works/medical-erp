@@ -143,6 +143,40 @@ export function toPartyRequest(v: PartyFormValues) {
 }
 
 /**
+ * Correcting a customer at the counter (POS-31): mirrors CustomerContactRequest. A customer saved without an address may stay
+ * without one, but a started address must be complete.
+ */
+export const customerContactForm = z
+  .object({
+    name: text(200, "Name can be up to 200 characters.").pipe(z.string().min(1, "Name is required.")),
+    mobile: contact.shape.mobile.refine((v) => v !== "", "Enter the customer's mobile number."),
+    line1: text(200, "Keep the address under 200 characters."),
+    line2: address.shape.line2,
+    pincode: z.string().trim().refine((v) => v === "" || PIN_PATTERN.test(v), "Enter a 6-digit PIN code."),
+    stateCode: z.string(),
+    district: address.shape.district,
+    city: text(100, "Keep the city under 100 characters."),
+  })
+  .superRefine((v, ctx) => {
+    if (!(v.line1 || v.pincode || v.stateCode || v.city)) return;
+    const need = (path: "line1" | "pincode" | "stateCode" | "city", message: string) => {
+      if (!v[path]) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+    };
+    need("line1", "Enter the address.");
+    need("pincode", "Enter a 6-digit PIN code.");
+    need("stateCode", "Choose the state.");
+    need("city", "Enter the city.");
+  });
+
+export type CustomerContactValues = z.output<typeof customerContactForm>;
+
+export const toCustomerContact = (v: CustomerContactValues, billingType: string) => ({
+  name: v.name,
+  mobile: v.mobile,
+  address: v.line1 ? { type: billingType, line1: v.line1, line2: orNull(v.line2), pincode: v.pincode, stateCode: v.stateCode, district: orNull(v.district), city: v.city } : undefined,
+});
+
+/**
  * Party merge (PTY-31): mirrors PartyMergeRequest in meno-api, with the same messages. The versions are the ones the
  * person saw (optimistic lock). `confirmGstinDiffers` is the owner's tick when both parties carry a different GSTIN;
  * whether it is needed is the API's answer (PARTY_MERGE_GSTIN_MISMATCH). Same kind, active, not merged before and no

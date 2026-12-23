@@ -22,7 +22,12 @@ public interface DrugLabelReference {
     /** Only the parts a pharmacist reads; the rest of the leaflet is not kept in MENO. */
     record Label(String setId, List<String> brandNames, List<String> genericNames, String manufacturer,
             List<String> routes, String purpose, String indications, String warnings, String effectiveDate,
-            String source, Instant fetchedAt) {
+            String source, Instant fetchedAt, Leaflet leaflet) {
+    }
+
+    /** The other leaflet sections of the reference panel (CAT-21); any may be null. */
+    record Leaflet(String boxedWarning, String dosage, String contraindications, String interactions, String pregnancy,
+            String storage) {
     }
 
     enum Failure { NOT_FOUND, RATE_LIMITED, UNAVAILABLE }

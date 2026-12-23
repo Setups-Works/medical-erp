@@ -76,6 +76,9 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-62 | Alert evaluators: who is told, when an alert repeats | NTF-05, low stock, near expiry, credit overdue, licence expiry, device not synced | Business owner |
 | R-60 | Schedule H1 register: particulars shown and recording from a sale | CMP-01, RPT-09, Schedule H1 register, batch, expiry, manufacturer | Pharmacist |
 | R-61 | How old a prescription may be at the counter (validity period) | POS-06, CMP-03, prescription gate, Schedule H, H1, X | Pharmacist, legal adviser |
+| R-74 | Giving a lower-price medicine instead of the prescribed one | POS-23, generic conversion, substitution, rule 65(11) | Pharmacist, legal adviser |
+| R-75 | Who confirms a patient safety warning at the counter | CMP-13, allergy, duplicate salt, interaction, pharmacist review | Pharmacist |
+| R-76 | Place of supply of a counter sale to an out-of-state customer | GST-01, POS-26, place of supply, IGST at the counter | CA |
 | R-65 | Expiry and breakage returns a distributor accepts from retailers | RET-05, WHS-13, retailer expiry return, breakage return, near-expiry | Business owner, @prakalya |
 
 ## Answers
@@ -831,3 +834,22 @@ No statute asks for it; it is ordinary internal control (separation of duties). 
 
 ## WhatsApp Business Cloud API (NTF-03, ENG-01), 2026-12-23
 - `POST graph.facebook.com/{version}/{phone-number-id}/messages` with a template; status webhooks signed `X-Hub-Signature-256`; verification with `hub.verify_token` / `hub.challenge`. https://developers.facebook.com/docs/whatsapp/cloud-api . Confidence B (from established knowledge, not tried against a live account). Version and country code are configuration; each business's connection is OFF until switched on.
+
+## Counter billing (`/sales/pos`), researched 23-12-2026, decided by the AI
+
+### R-74 Giving a lower-price medicine instead of the prescribed one (POS-23) — confidence C
+- Rule 65(11) and 65(11A) of the Drugs Rules restrict giving a different preparation from the one prescribed; the sources read do not agree on how far that reaches when the salt, strength and form are the same.
+- Built as a setting, **OFF**: `pricing.convert_prescription_items`. While it is off, the counter offers lower-price equivalents only for medicines that need no prescription. The item master has no "generic" flag, so the offer is "same salts, cheaper", never "generic".
+- Sources: https://future.indiankanoon.org/doc/190749773/ - https://cliniexperts.com/fourth-amendment-in-drugs-cosmetics-rules-2013/
+
+### R-75 Who confirms a patient safety warning at the counter (CMP-13) — confidence B
+- The Pharmacy Practice Regulations 2015 make the registered pharmacist review the patient record and prescription before dispensing, including allergies, duplication and interactions (secondary sources; the Council's own PDF https://www.pci.nic.in/pdf/38.pdf was found but not read).
+- Built as the setting `compliance.safety_warnings`: `PHARMACIST` (default), `BILLER` or `OFF`. The confirmation is stored with the bill and names the kind and the medicines, never what the customer is allergic to. The allergy families are a starting list for a pharmacist to review.
+- Sources: https://www.slideshare.net/slideshow/pharmacy-practice-regulations-2015-69441376/69441376 - https://lawbhoomi.com/what-are-the-legal-duties-and-responsibilities-of-pharmacists/
+
+### R-76 Place of supply of a counter sale to an out-of-state customer (GST-01) — confidence C
+- IGST Act s.10(1)(ca), read with circular 209/03/2024, takes the recorded address of an unregistered buyer as the place of supply, and else the supplier's location. Whether it reaches goods handed over at the counter is contested.
+- Built as the setting `billing.counter_place_of_supply`, default `BRANCH` (CGST + SGST); `CUSTOMER_STATE` bills IGST on a saved out-of-state customer. The place used is stored on the bill.
+- Sources: https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/acts/2017_IGST_Act/active/chapterv/section10_v1.00.html - https://gstcouncil.gov.in/sites/default/files/2024-09/circular-no-209-03-2024.pdf - https://www.barandbench.com/amp/story/law-firms/view-point/place-of-supply-clarification-clarificatory-or-misleading
+
+Services at the counter (POS-26) follow R-34: MENO seeds no service and no rate; the owner enters the SAC, the price and the GST rate or "exempt".

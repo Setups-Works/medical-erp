@@ -225,13 +225,12 @@ public class SalesInvoicePrintService {
     static List<TaxRow> taxSummary(InvoiceDetail inv) {
         java.util.Map<java.math.BigDecimal, java.math.BigDecimal[]> byRate = new java.util.TreeMap<>();
         for (var l : inv.lines()) {
-            java.math.BigDecimal[] sums = byRate.computeIfAbsent(new java.math.BigDecimal(l.gstRate()),
-                    r -> new java.math.BigDecimal[] { java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO,
-                            java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO });
-            sums[0] = sums[0].add(new java.math.BigDecimal(l.taxable()));
-            sums[1] = sums[1].add(new java.math.BigDecimal(l.cgst()));
-            sums[2] = sums[2].add(new java.math.BigDecimal(l.sgst()));
-            sums[3] = sums[3].add(new java.math.BigDecimal(l.igst()));
+            addTax(byRate, l.gstRate(), l.taxable(), l.cgst(), l.sgst(), l.igst());
+        }
+        if (inv.counter() != null && inv.counter().services() != null) {
+            for (var service : inv.counter().services()) {
+                addTax(byRate, service.gstRate(), service.taxable(), service.cgst(), service.sgst(), service.igst());
+            }
         }
         return byRate.entrySet().stream().map(e -> new TaxRow(
                 e.getKey().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(),
@@ -239,6 +238,16 @@ public class SalesInvoicePrintService {
                 e.getValue()[1].setScale(SCALE, java.math.RoundingMode.HALF_UP).toPlainString(),
                 e.getValue()[2].setScale(SCALE, java.math.RoundingMode.HALF_UP).toPlainString(),
                 e.getValue()[3].setScale(SCALE, java.math.RoundingMode.HALF_UP).toPlainString())).toList();
+    }
+
+    private static void addTax(java.util.Map<java.math.BigDecimal, java.math.BigDecimal[]> byRate, String rate,
+            String... amounts) {
+        java.math.BigDecimal[] sums = byRate.computeIfAbsent(new java.math.BigDecimal(rate),
+                r -> new java.math.BigDecimal[] { java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO,
+                        java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO });
+        for (int i = 0; i < amounts.length; i++) {
+            sums[i] = sums[i].add(new java.math.BigDecimal(amounts[i]));
+        }
     }
 
     private List<PrintTemplateOption> templates(UUID tenantId) {

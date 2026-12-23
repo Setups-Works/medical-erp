@@ -1,41 +1,52 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /**
- * Counter billing (/sales/pos) on the MSW mocks, synthetic medicines only: search by manufacturer, the first-expiry
- * batch, a later batch with its reason, the server's totals, a split payment with change, a scan, loose quantity, the
- * keyboard, and the phone width.
+ * Counter billing (/sales/pos) on the MSW mocks, synthetic medicines only. The first medicine has two batches; the third has
+ * the same salt, is cheaper and is close to expiry. Runs on the counter-pc and phone projects.
  */
-test.describe("POS billing", () => {
-  test.beforeEach(async ({ page }) => {
-    await signUpThroughForm(page);
-    await page.goto("/sales/pos/");
-    await expect(page.getByTestId("pos-search")).toBeVisible();
-  });
+const open = async (page: Page) => {
+  await signUpThroughForm(page);
+  await page.goto("/sales/pos/");
+  await expect(page.getByTestId("pos-search")).toBeVisible();
+};
+const add = async (page: Page, name: string) => {
+  const before = await page.getByTestId("pos-line").count();
+  await page.getByTestId("pos-search").fill(name);
+  await page.getByTestId("pos-result").first().click();
+  await expect(page.getByTestId("pos-line")).toHaveCount(before + 1);
+};
+const scan = async (page: Page, code: string) => {
+  await page.getByTestId("pos-search").focus();
+  await page.keyboard.type(code, { delay: 0 });
+  await page.keyboard.press("Enter");
+};
+const total = (page: Page) => page.getByTestId("pos-total-grand");
+const onCounter = () => test.skip(test.info().project.name === "phone", "F-keys belong to the counter PC");
 
-  test("bills with the keyboard: search, add, change the quantity, pay and get change", async ({ page }) => {
+test.describe("POS billing", () => {
+  test.beforeEach(async ({ page }) => open(page));
+
+  test("bills with the keyboard: search, quantity, cash with change, save", async ({ page }) => {
     await page.getByTestId("pos-search").fill("acme");
-    await expect(page.getByTestId("pos-batch").first()).toContainText("First expiry");
+    await expect(page.getByTestId("pos-result")).toHaveCount(1);
     await page.getByTestId("pos-search").press("Enter");
-    await expect(page.getByTestId("pos-line")).toHaveCount(1);
     await page.getByTestId("pos-qty").fill("2");
-    await expect(page.getByTestId("pos-total-grand")).toHaveText(/224\.00/);
+    await expect(total(page)).toHaveText(/224\.00/);
     await expect(page.getByTestId("pos-total-taxable")).toHaveText(/200\.00/);
     await expect(page.getByTestId("pos-total-cgst")).toHaveText(/12\.00/);
-
-    await page.keyboard.press("F9");
-    await page.getByTestId("pos-pay-UPI").fill("100");
-    await page.getByTestId("pos-pay-CASH").fill("200");
-    await expect(page.getByTestId("pos-change")).toHaveText(/76\.00/);
+    await page.getByTestId("pos-received").fill("300");
+    await expect(page.getByTestId("pos-quick-change")).toHaveText(/76\.00/);
     await page.keyboard.press("F10");
-    await expect(page.getByTestId("pos-done")).toContainText("give change");
+    await expect(page.getByRole("dialog")).toContainText("INV/26-27/");
     await expect(page.getByTestId("pos-line")).toHaveCount(0);
-    await expect(page.getByTestId("pos-search")).toBeFocused();
   });
 
-  test("a later batch needs a reason, and a short stock is explained", async ({ page }) => {
-    await page.getByTestId("pos-search").fill("paracetamol");
-    await page.getByTestId("pos-batch").nth(1).click();
+  test("shows each batch's stock, wants a reason for a later one, and explains short stock", async ({ page }) => {
+    await add(page, "feverfix");
+    await expect(page.getByTestId("pos-batch-stock")).toContainText("10 left, 2 batches");
+    await page.getByRole("combobox", { name: "Batch of Feverfix 500" }).click();
+    await page.getByRole("option", { name: /LATE .* 10 left/ }).click();
     await expect(page.getByTestId("pos-pay")).toBeDisabled();
     await page.getByTestId("pos-fefo-reason").fill("Customer asked for the longer date");
     await expect(page.getByTestId("pos-pay")).toBeEnabled();
@@ -44,36 +55,177 @@ test.describe("POS billing", () => {
     await expect(page.getByTestId("pos-pay")).toBeDisabled();
   });
 
-  test("a scanned barcode adds the first-expiry batch, which can be sold loose", async ({ page }) => {
-    await page.getByTestId("pos-search").focus();
-    await page.keyboard.type("8901234567890", { delay: 0 });
-    await page.keyboard.press("Enter");
-    await expect(page.getByTestId("pos-line")).toContainText("EARLY");
+  test("a scan adds the first-expiry batch, which can be sold loose and removed", async ({ page }) => {
+    await scan(page, "8901234567890");
+    await expect(page.getByTestId("pos-line-batch")).toContainText("EARLY");
     await page.getByTestId("pos-loose").check();
     await page.getByTestId("pos-qty").fill("5");
-    await expect(page.getByTestId("pos-total-grand")).toHaveText(/56\.00/);
-    await page.getByTestId("pos-remove").click();
+    await expect(total(page)).toHaveText(/56\.00/);
+    await page.getByRole("button", { name: "Remove Feverfix 500 (Ctrl+Delete)" }).locator("visible=true").click();
     await expect(page.getByTestId("pos-line")).toHaveCount(0);
+  });
+
+  test("a misspelt name offers near matches and Enter does not bill one by itself", async ({ page }) => {
+    const box = page.getByTestId("pos-search");
+    await box.fill("paracetmol");
+    await expect(page.getByTestId("pos-similar")).toBeVisible();
+    await box.press("Enter");
+    await expect(page.getByTestId("pos-line")).toHaveCount(0);
+    await box.press("ArrowDown");
+    await box.press("Enter");
+    await expect(page.getByTestId("pos-line")).toHaveCount(1);
+  });
+
+  test("an unknown barcode offers to add the medicine and billing goes on", async ({ page }) => {
+    await scan(page, "8901234567913");
+    await expect(page.getByTestId("pos-unknown-hit")).toContainText("Feverless 500 Tablet");
+    await expect(page.getByTestId("pos-unknown-add")).toHaveAttribute("href", "/masters/items/new/?barcode=8901234567913");
+    await page.getByTestId("pos-unknown-close").click();
+    await expect(page.getByTestId("pos-search")).toBeFocused();
+    await add(page, "cough");
+    await page.goto("/masters/items/new/?barcode=8901234567913");
+    await expect(page.getByTestId("add-scanned-code")).toContainText("8901234567913");
+  });
+
+  test("a cheaper medicine with the same salt replaces a line only when it is ticked", async ({ page }) => {
+    await add(page, "feverfix");
+    await page.getByTestId("pos-convert").click();
+    await expect(page.getByTestId("pos-convert-apply")).toBeDisabled();
+    await expect(page.getByTestId("pos-convert-row")).toContainText("Saves ₹32.00");
+    await page.getByTestId("pos-convert-row").getByRole("checkbox").check();
+    await page.getByTestId("pos-convert-apply").click();
+    await expect(page.getByTestId("pos-line")).toContainText("Tempdown 500");
+    await expect(page.getByTestId("pos-line-converted")).toHaveText("Instead of Feverfix 500");
+    await expect(total(page)).toHaveText(/80\.00/);
+  });
+
+  test("alternatives of a line show stock, expiry and margin and take its place", async ({ page }) => {
+    await add(page, "feverfix");
+    await page.getByTestId("pos-line-alternatives").click();
+    await expect(page.getByTestId("pos-substitute")).toContainText("Margin 24.00%");
+    await page.getByTestId("pos-substitute").click();
+    await expect(page.getByTestId("pos-line")).toHaveCount(1);
+    await expect(page.getByTestId("pos-line")).toContainText("Tempdown 500");
+  });
+
+  test("a batch close to expiry suggests its discount", async ({ page }) => {
+    onCounter();
+    await add(page, "tempdown");
+    await page.getByTestId("pos-near-expiry").click();
+    await expect(page.getByTestId("pos-discount")).toHaveValue("10");
+    await expect(total(page)).toHaveText(/72\.00/);
+    await expect(page.getByTestId("pos-near-expiry")).toHaveCount(0);
+  });
+
+  test("the same salt twice must be confirmed before the bill is saved", async ({ page }) => {
+    await add(page, "feverfix");
+    await add(page, "tempdown");
+    await expect(page.getByTestId("pos-safety-note")).toContainText("1 safety warning to check");
+    await page.getByTestId("pos-pay").click();
+    await expect(page.getByTestId("pos-safety")).toContainText("have the same salt");
+    await expect(page.getByTestId("pos-safety-confirm")).toBeDisabled();
+    await page.getByTestId("pos-safety-check").check();
+    await page.getByTestId("pos-safety-confirm").click();
+    await expect(page.getByRole("dialog")).toContainText("INV/26-27/");
+  });
+
+  test("a service is added, billed with its own tax, and a new one can be made", async ({ page }) => {
+    await page.getByTestId("pos-services").click();
+    await page.getByTestId("pos-service-new").click();
+    await page.getByTestId("pos-service-name").fill("Sugar check");
+    await page.getByTestId("pos-service-sac").fill("300490");
+    await page.getByTestId("pos-service-rate").fill("50");
+    await page.getByTestId("pos-service-exempt").check();
+    await page.getByTestId("pos-service-save").click();
+    await expect(page.getByText("starts with 99.", { exact: false }).last()).toBeVisible();
+    await page.getByTestId("pos-service-sac").fill("999316");
+    await page.getByTestId("pos-service-save").click();
+    await expect(page.getByTestId("pos-service")).toHaveCount(2);
+    await page.getByTestId("pos-service").filter({ hasText: "Home delivery" }).click();
+    await page.getByTestId("pos-service-qty").fill("2");
+    await expect(page.getByTestId("pos-total-services")).toHaveText(/118\.00/);
+    await expect(total(page)).toHaveText(/118\.00/);
+    await page.getByTestId("pos-pay").click();
+    await expect(page.getByRole("dialog")).toContainText("INV/26-27/");
+  });
+
+  test("UPI shows a QR with the amount, and a doctor can be put on the bill", async ({ page }) => {
+    await add(page, "cough");
+    await page.getByTestId("pos-mode-UPI").click();
+    await expect(page.getByRole("img", { name: "UPI QR code for ₹84.00" })).toBeVisible();
+    await page.getByTestId("pos-rx-open").click();
+    await page.getByTestId("pos-doctor-picker-search").fill("synthetic");
+    await page.getByTestId("pos-doctor-picker-results").getByRole("button").first().click();
+    await expect(page.getByTestId("pos-doctor")).toHaveText("Dr Synthetic");
+  });
+
+  test("F1 opens the drug reference, ? the keys and F12 the sales return", async ({ page }) => {
+    onCounter();
+    await page.keyboard.press("?");
+    await expect(page.getByTestId("pos-shortcuts")).toContainText("Lower-price equivalents");
+    await page.keyboard.press("Escape");
+    await add(page, "feverfix");
+    await page.keyboard.press("F1");
+    await expect(page.getByTestId("drug-reference")).toContainText("the Indian label may differ");
+    await expect(page.getByTestId("drug-reference")).toContainText("Acetaminophen");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("pos-item-info")).toHaveCount(0);
+    await page.keyboard.press("F12");
+    await expect(page.getByText("Hold or finish this bill before taking a return.")).toBeVisible();
+    await page.getByTestId("pos-clear").click();
+    await page.keyboard.press("F12");
+    await expect(page).toHaveURL(/\/sales\/returns\/new/);
+  });
+
+  test("walk-in details go into a new customer, who can then be corrected", async ({ page }) => {
+    await page.getByTestId("pos-walk-in-more").click();
+    await page.getByTestId("pos-walk-in-mobile").fill("9876500044");
+    await page.getByLabel("Age", { exact: true }).fill("41");
+    await page.getByRole("button", { name: "Save as customer" }).click();
+    await expect(page.getByTestId("pos-new-mobile")).toHaveValue("9876500044");
+    await expect(page.getByTestId("pos-new-age")).toHaveValue("41");
+    await page.getByTestId("pos-new-name").fill("Synthetic Regular");
+    await page.getByTestId("pos-new-address").fill("1 Example Street");
+    await page.getByTestId("pos-new-pin").fill("600001");
+    await page.getByTestId("pos-new-allergies").fill("Synthetic allergy");
+    await page.getByTestId("pos-new-city").fill("Example City");
+    const state = page.getByTestId("pos-new-customer").getByRole("combobox", { name: /^State/ });
+    if (await state.getByText("Choose the state").isVisible()) {
+      await state.click();
+      await page.getByRole("option").first().click();
+    }
+    await page.getByTestId("pos-new-save").click();
+    await expect(page.getByText("Ask the customer to agree before these details are kept")).toBeVisible();
+    await page.getByTestId("pos-new-consent").check();
+    await page.getByTestId("pos-new-save").click();
+    await expect(page.getByTestId("pos-customer-name")).toHaveText("Synthetic Regular");
+
+    await page.getByTestId("pos-customer-edit").click();
+    await page.getByTestId("pos-edit-name").fill("Synthetic Corrected");
+    await page.getByTestId("pos-edit-save").click();
+    await expect(page.getByTestId("pos-customer-name")).toHaveText("Synthetic Corrected");
+  });
+
+  test("walk-ins who came again can be saved as customers", async ({ page }) => {
+    await page.getByTestId("pos-walk-in-more").click();
+    await page.getByTestId("pos-repeat-walk-ins").click();
+    await page.getByTestId("pos-repeat-walk-in").getByRole("button", { name: "Save as customer" }).click();
+    await expect(page.getByTestId("pos-new-name")).toHaveValue("Synthetic Walk-in");
+    await expect(page.getByTestId("pos-new-mobile")).toHaveValue("9876500033");
   });
 
   test("works at phone width", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.getByTestId("pos-search").fill("cough");
-    await page.getByTestId("pos-batch").first().click();
-    await expect(page.getByTestId("pos-total-grand")).toHaveText(/84\.00/);
+    await add(page, "cough");
+    await expect(total(page)).toHaveText(/84\.00/);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
-});
 
-test.describe("pos kits", () => {
-  test("a kit found by name adds one line per component, labelled with the kit", async ({ page }) => {
-    await signUpThroughForm(page);
-    await page.goto("/sales/pos/");
+  test("a kit adds one line per component, labelled with the kit", async ({ page }) => {
     await page.getByTestId("pos-search").fill("kit");
-    await expect(page.getByTestId("pos-kits")).toContainText("Fever care kit");
+    await expect(page.getByTestId("pos-kit")).toContainText("Fever care kit");
     await page.getByTestId("pos-kit").click();
-    await expect(page.getByTestId("pos-line").first()).toBeVisible();
     await expect(page.getByTestId("pos-line-kit").first()).toHaveText("In Fever care kit");
   });
 });

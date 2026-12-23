@@ -29,6 +29,10 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
   const rows = view.taxSummary ?? [];
   const rule = "border-t border-dashed";
   // The design's own terms replace the Settings terms when set.
+  // What only a counter bill has (POS-05, POS-26, POS-30): doctor, walk-in details, services.
+  const counter = inv?.counter;
+  const services = counter?.services ?? [];
+  const patient = [counter?.age != null ? `${counter.age} years` : "", counter?.gender].filter(Boolean).join(", ");
   const terms = show("TERMS") ? view.design?.terms || view.wording?.terms : null;
   const bank = show("BANK_DETAILS") && inv?.saleType !== "RETAIL" ? view.wording?.bankDetails : null;
   const declaration = show("DECLARATION") ? view.wording?.declaration : null;
@@ -85,6 +89,11 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
             <dd className="font-mono">{inv.customer.gstin}</dd>
           </div>
         )}
+        {counter?.mobile && <Fact label="Mobile" value={counter.mobile} />}
+        {patient && <Fact label="Patient" value={patient} />}
+        {counter?.address && <Fact label="Address" value={counter.address} />}
+        {counter?.doctorName && <Fact label="Doctor" value={counter.doctorName} />}
+        {showIgst && counter?.placeOfSupply && <Fact label="Place of supply" value={counter.placeOfSupply} />}
         {show("DRUG_LICENCE") && inv.buyerDl && (
           <div className="flex gap-1">
             <dt>Buyer DL</dt>
@@ -150,6 +159,18 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
               <td className="py-0.5 text-right font-mono">{formatMoney(l.lineTotal)}</td>
             </tr>
           ))}
+          {services.map((s) => (
+            <tr key={`service-${s.lineNo}`} className="align-top" data-testid="sheet-service">
+              {!thermal && <td className="py-0.5 pr-1" />}
+              <td className="py-0.5 pr-1">{s.name}<span className="block text-[11px]">SAC {s.sacCode}</span></td>
+              <td className="py-0.5 pr-1 text-right font-mono">{formatQty(s.qty)}</td>
+              {!thermal && show("MRP") && <td />}
+              <td className="py-0.5 pr-1 text-right font-mono">{formatMoney(s.rate)}</td>
+              {!thermal && show("DISCOUNT") && <td />}
+              {!thermal && show("GST_RATE") && <td className="py-0.5 pr-1 text-right font-mono">{formatMoney(s.gstRate)}</td>}
+              <td className="py-0.5 text-right font-mono">{formatMoney(s.lineTotal)}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
 
@@ -181,6 +202,7 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
       <dl className={`mt-1 ml-auto w-full max-w-[16rem] ${rule} pt-1 font-mono`} style={{ borderColor: "black" }}>
         <Total label="Sub total" value={t?.gross} />
         {Number(t?.discount ?? 0) !== 0 && <Total label="Discount" value={t?.discount} />}
+        {services.length > 0 && <Total label="Services" value={counter?.servicesTotal} />}
         {!inv.billOfSupply && <Total label="Taxable value" value={t?.taxable} />}
         {!inv.billOfSupply && <Total label="GST" value={t?.tax} />}
         {Number(t?.roundOff ?? 0) !== 0 && <Total label="Round off" value={t?.roundOff} />}
@@ -245,6 +267,15 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
         </div>
       </footer>
     </article>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-1">
+      <dt className="shrink-0">{label}</dt>
+      <dd className="min-w-0 break-words">{value}</dd>
+    </div>
   );
 }
 

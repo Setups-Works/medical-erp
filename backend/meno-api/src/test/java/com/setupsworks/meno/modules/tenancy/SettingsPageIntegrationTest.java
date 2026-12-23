@@ -85,7 +85,10 @@ class SettingsPageIntegrationTest {
                         "stock.reserved_blocks_sale", "reorder.velocity_days", "reorder.lead_time_days", "reorder.cover_days", "party.transport_defaults")))
                 .andExpect(jsonPath("$.groups[1].settings[*].key").value(contains("pricing.round_grand_total",
                         "pricing.mrp_inclusive", "pricing.loose_sale", "pricing.max_discount_percent",
-                        "pricing.discount_caps_enabled", "pricing.discount_order")))
+                        "pricing.discount_caps_enabled", "pricing.discount_order",
+                        "pricing.near_expiry_discount_enabled", "pricing.near_expiry_discount_percent",
+                        "pricing.recommend_expiry_weight", "pricing.recommend_margin_weight",
+                        "pricing.convert_prescription_items")))
                 .andExpect(jsonPath("$.groups[2].settings[*].key").value(contains("invoice.paper_size",
                         "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id",
                         "invoice.declaration")))

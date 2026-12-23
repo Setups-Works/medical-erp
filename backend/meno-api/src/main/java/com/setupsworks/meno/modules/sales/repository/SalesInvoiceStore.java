@@ -136,6 +136,36 @@ public class SalesInvoiceStore {
                 """ + FROM + " and i.id = :id", p, SalesInvoiceStore::header).stream().findFirst();
     }
 
+    /** What only a counter bill carries: the patient or walk-in, the doctor, the place of supply (POS-05, POS-30, GST-01). */
+    public record Counter(String mobile, Integer age, String gender, String address, String doctorName, String placeOfSupply,
+            BigDecimal servicesTotal) {
+    }
+
+    public record ServiceLine(int lineNo, String name, String sacCode, BigDecimal qty, BigDecimal rate, BigDecimal gstRate,
+            BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal lineTotal) {
+    }
+
+    public Optional<Counter> counter(UUID tenantId, UUID invoiceId) {
+        return jdbc.query("""
+                select i.walkin_mobile, i.walkin_age, i.walkin_address, i.doctor_name, i.services_total,
+                       (select o.label from lookup_option o where o.list_code = 'gender' and o.code = i.walkin_gender) as gender,
+                       (select s.name from state s where s.code = i.place_of_supply) as place
+                  from sales_invoice i where i.tenant_id = :tenantId and i.id = :id""", tenant(tenantId).addValue("id", invoiceId),
+                (rs, n) -> new Counter(rs.getString("walkin_mobile"), (Integer) rs.getObject("walkin_age", Integer.class),
+                        rs.getString("gender"), rs.getString("walkin_address"), rs.getString("doctor_name"), rs.getString("place"),
+                        rs.getBigDecimal("services_total"))).stream().findFirst();
+    }
+
+    public List<ServiceLine> serviceLines(UUID tenantId, UUID invoiceId) {
+        return jdbc.query("""
+                select line_no, name, sac_code, qty, rate, gst_rate, taxable, cgst, sgst, igst, line_total
+                  from sales_service_line where tenant_id = :tenantId and invoice_id = :id order by line_no""",
+                tenant(tenantId).addValue("id", invoiceId),
+                (rs, n) -> new ServiceLine(rs.getInt("line_no"), rs.getString("name"), rs.getString("sac_code"), rs.getBigDecimal("qty"),
+                        rs.getBigDecimal("rate"), rs.getBigDecimal("gst_rate"), rs.getBigDecimal("taxable"), rs.getBigDecimal("cgst"),
+                        rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"), rs.getBigDecimal("line_total")));
+    }
+
     /** The lines of an invoice in the order they were entered. */
     public List<Line> lines(UUID tenantId, UUID invoiceId) {
         return jdbc.query("""

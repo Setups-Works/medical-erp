@@ -3,7 +3,8 @@
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import type { PosOptions } from "@meno/api-client";
 import { Button, Input, cn, formatMoney } from "@meno/ui";
-import { tenderPayments, type Tender } from "../payment";
+import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
+import { tenderPayments, upiLink, type Tender } from "../payment";
 import { PosPanel } from "./PosPanel";
 
 export type PosPaymentHandle = { /** F9: into the panel; pressed again inside it, the next mode. */ next: () => void };
@@ -14,6 +15,7 @@ const cell = "h-[30px] truncate rounded-tab px-1 text-[12.5px]";
 export const PosPayment = forwardRef<PosPaymentHandle, {
   tenders: NonNullable<PosOptions["tenders"]>;
   upiId: string | undefined;
+  upiName: string | undefined;
   tender: Tender;
   onChange: (tender: Tender) => void;
   /** undefined until the server has priced the bill. */
@@ -22,7 +24,7 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
   onSplit: () => void;
   splitDisabled: boolean;
   onSave: () => void;
-}>(function PosPayment({ tenders, upiId, tender, onChange, total, hasCustomer, onSplit, splitDisabled, onSave }, ref) {
+}>(function PosPayment({ tenders, upiId, upiName, tender, onChange, total, hasCustomer, onSplit, splitDisabled, onSave }, ref) {
   const panel = useRef<HTMLDivElement>(null);
   const radios = useRef<Record<string, HTMLButtonElement | null>>({});
   const choose = (code: string) => {
@@ -40,6 +42,7 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
 
   const result = tenderPayments(tender, total ?? "0", hasCustomer);
   const problem = "problem" in result && (total !== undefined || tender.code === "CREDIT") ? result.problem : null;
+  const link = tender.code === "UPI" ? upiLink(upiId, upiName, total) : null;
   const enterSaves = (e: React.KeyboardEvent) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
@@ -89,7 +92,12 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
         ) : tender.code !== "CREDIT" && (
           <>
             <Input aria-label="Payment reference" placeholder="Reference number (optional)" maxLength={40} className="h-8 px-2.5 text-[13px]" value={tender.reference} onChange={(e) => onChange({ ...tender, reference: e.target.value })} onKeyDown={enterSaves} data-testid="pos-reference" />
-            {tender.code === "UPI" && upiId && <p className="text-[12px] text-ink-3">Customer pays to <span className="font-mono text-ink-2">{upiId}</span></p>}
+            {tender.code === "UPI" && upiId && (
+              <div className="flex items-center gap-3">
+                {link && <span data-testid="pos-upi-qr"><InvoiceQr value={link} size={132} label={`UPI QR code for ${formatMoney(total)}`} /></span>}
+                <p className="min-w-0 text-[12px] break-words text-ink-3">Customer scans and pays {total !== undefined && <b className="font-medium text-ink">{formatMoney(total)}</b>} to <span className="font-mono text-ink-2">{upiId}</span>. Check the payment arrived before saving.</p>
+              </div>
+            )}
           </>
         )}
         {problem && <p className="text-[12px] text-critical" role="alert" data-testid="pos-payment-problem">{problem}</p>}

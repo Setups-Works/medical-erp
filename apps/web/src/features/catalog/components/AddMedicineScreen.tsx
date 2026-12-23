@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import type { ItemAddOptions, MedicineReferenceProduct } from "@meno/api-client";
@@ -10,7 +10,7 @@ import { Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, 
 import { barcodeKind, barcodeProblem, itemAddForm, type ItemAddForm } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useAddOptions, useCreateItem, useHsnTax } from "../addQueries";
+import { useAddOptions, useCreateItem, useHsnTax, useMedicineReferenceProduct } from "../addQueries";
 import { BARCODE_KIND_LABELS, NOTHING, emptyAddForm, firstErrorTab, formToCreateRequest, gstText, mrpHint, referenceToForm, type AddTab, type ReferenceField } from "../addUtils";
 import { ItemPriceDefaults } from "./ItemPriceDefaults";
 import { ItemStockDefaults } from "./ItemStockDefaults";
@@ -106,6 +106,11 @@ const choose = (list: { value: string; label: string }[], none: string) => [{ va
 
 function AddForm({ options }: { options: ItemAddOptions }) {
   const router = useRouter();
+  // Opened from an unknown scan at the counter (CAT-22): the code is filled, and the reference medicine picked there is applied.
+  const params = useSearchParams();
+  const scannedCode = params.get("barcode")?.trim() ?? "";
+  const pickedReference = params.get("reference") ?? "";
+  const scannedProduct = useMedicineReferenceProduct();
   const create = useCreateItem();
   const addPhoto = useAddItemImage();
   // Photos wait here until the medicine has an id; `saved` is set when the medicine exists but some photos did not upload.
@@ -122,7 +127,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
   // Set when the form was pre-filled from the medicine reference (CAT-24): the reference id is saved as the medicine's
   // source, and each filled field keeps a note until the user changes it.
   const [reference, setReference] = useState<{ id: string; name: string; mrp: string | null; filled: Partial<Record<ReferenceField, string>> } | null>(null);
-  const form = useForm<ItemAddForm>({ resolver: zodResolver(itemAddForm), defaultValues: emptyAddForm });
+  const form = useForm<ItemAddForm>({ resolver: zodResolver(itemAddForm), defaultValues: scannedCode ? { ...emptyAddForm, barcodes: [{ code: scannedCode }] } : emptyAddForm });
   const codes = useFieldArray({ control: form.control, name: "barcodes" });
   const { errors, isDirty, isSubmitting } = form.formState;
 
@@ -214,6 +219,14 @@ function AddForm({ options }: { options: ItemAddOptions }) {
     setReference({ id: p.productId ?? "", name: p.name ?? "", mrp: mrpHint(p.mrp), filled });
     setFormError(null);
   };
+  const loadScanned = scannedProduct.mutate;
+  const applyLatest = useRef(applyReference);
+  useEffect(() => {
+    applyLatest.current = applyReference;
+  });
+  useEffect(() => {
+    if (pickedReference) loadScanned(pickedReference, { onSuccess: (p) => applyLatest.current(p) });
+  }, [pickedReference, loadScanned]);
   const marked = (field: ReferenceField) => (reference && reference.filled[field] !== undefined && form.watch(field) === reference.filled[field] ? "Filled from the medicine reference. Check it and edit if it is wrong." : undefined);
 
   const addBarcode = () => {
@@ -232,6 +245,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
     <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-6" data-testid="add-item-form">
       <p className="text-[12.5px] text-ink-3">Only the name is needed to save. The schedule, HSN and GST can wait for the pharmacist and the accountant. Every change is recorded in the audit report.</p>
       {formError && <Callout tone="critical">{formError}</Callout>}
+      {scannedCode && <Callout tone="info" data-testid="add-scanned-code">The scanned barcode <span className="font-mono">{scannedCode}</span> is filled in under Stock &amp; barcodes.</Callout>}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as AddTab)}>
         <TabsList aria-label="Medicine details">

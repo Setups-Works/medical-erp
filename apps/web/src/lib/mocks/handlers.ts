@@ -8375,6 +8375,17 @@ const partyAddHandlers = [
     PARTY_PROFILES.set(id, { ...profileOf(b), ...(b.gstin && gstStatusOf() !== "ACTIVE" ? { gstStatus: gstStatusOf(), gstLegalName: "Demo Pharma Private Limited", gstCheckedAt: new Date().toISOString() } : {}) });
     return HttpResponse.json({ id, type: "SUPPLIER", code, name: tidyName(String(b.name)), version: 0 }, { status: 201, headers: { ETag: '"0"', Location: `/api/v1/suppliers/${id}` } });
   })),
+  // POS-31: the counter corrects a customer. The mock keeps no versions, like its detail reply above.
+  http.put(`${API}/customers/:id/contact`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("party.customer.create")) return denied();
+    const c = MOCK_CUSTOMERS.find((m) => m.id === params.id);
+    if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+    const b = (await request.json()) as { name: string; mobile: string };
+    if (MOCK_CUSTOMERS.some((m) => m.id !== c.id && m.type === c.type && m.name.toLowerCase() === tidyName(b.name).toLowerCase())) return problem(409, "PARTY_CUSTOMER_NAME_TAKEN", "A customer with this name already exists.", { field: "name" });
+    c.name = tidyName(b.name);
+    c.phone = b.mobile;
+    return HttpResponse.json({ ...c, version: 0, profile: PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE }, { headers: { ETag: '"0"' } });
+  })),
   http.post(`${API}/customers`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("party.customer.create")) return denied();
     const b = await body(request);
@@ -13869,8 +13880,11 @@ const POS_ITEMS = [
     batches: [{ id: "b1000000-0000-4000-8000-000000000001", batchNo: "EARLY", expiryDate: "2027-06-30", mrp: "112.00", rate: "112.00", onHandQty: "10" }, { id: "b1000000-0000-4000-8000-000000000002", batchNo: "LATE", expiryDate: "2028-03-31", mrp: "112.00", rate: "112.00", onHandQty: "10" }] },
   { id: "a1000000-0000-4000-8000-000000000002", name: "Coughaway Syrup", composition: "Dextromethorphan", manufacturerName: "Zenith Remedies", barcode: "8901234567906", packLabel: "Bottle 100 ml", unitsPerPack: "1", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
     batches: [{ id: "b1000000-0000-4000-8000-000000000003", batchNo: "CA1", expiryDate: "2027-12-31", mrp: "84.00", rate: "84.00", onHandQty: "4" }] },
+  // Same salt as the first, cheaper and close to expiry: substitutes (POS-16), equivalents (POS-23), the discount hint (MKT-07).
+  { id: "a1000000-0000-4000-8000-000000000003", name: "Tempdown 500", composition: "Paracetamol 500 mg", manufacturerName: "Nimbus Generics", barcode: "8901234567920", packLabel: "Strip of 10", unitsPerPack: "10", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
+    batches: [{ id: "b1000000-0000-4000-8000-000000000004", batchNo: "TD1", expiryDate: "2027-01-31", mrp: "80.00", rate: "80.00", onHandQty: "20", suggestedDiscountPct: "10" }] },
 ];
-type PosMockBill = { branchId?: string; partyId?: string; customerName?: string; billDiscountPct?: string; lines: { itemId: string; batchId: string; qty?: string; looseQty?: string; discountPct?: string; fefoReason?: string }[]; payments?: { tender: string; amount: string }[] };
+type PosMockBill = { branchId?: string; partyId?: string; customerName?: string; billDiscountPct?: string; doctorId?: string; services?: { serviceId: string; qty: string }[]; safetyConfirmed?: string[]; walkIn?: { mobile?: string }; lines: { itemId: string; batchId: string; qty?: string; looseQty?: string; discountPct?: string; fefoReason?: string }[]; payments?: { tender: string; amount: string }[] };
 const posPaise = (v: string) => {
   const [r = "0", f = ""] = v.split(".");
   return BigInt(r) * 100n + BigInt((f + "00").slice(0, 2));
@@ -13896,15 +13910,33 @@ function posPrice(body: PosMockBill) {
     sub += gross; itemDisc += d; billDisc += b; taxableSum += amount - gst; gstSum += gst; total += amount;
     lines.push({ itemId: item.id, batchId: batch.id, itemName: item.name, discount: posText(d), billDiscount: posText(b), taxable: posText(amount - gst), gstRate: item.gstRate, gst: posText(gst), cess: "0.00", total: posText(amount) });
   }
+  const services = [];
+  let servicesTotal = 0n;
+  for (const s of body.services ?? []) {
+    const service = posServices.find((x) => x.id === s.serviceId && x.active);
+    if (!service) return { error: problem(404, "SALES_POS_SERVICE_NOT_FOUND", "This service isn't offered any more.") };
+    const amount = posRound(posPaise(service.rate) * posPaise(s.qty), 100n);
+    const gst = amount - posRound(amount * 100n, 100n + BigInt(service.gstExempt ? "0" : service.gstRate));
+    servicesTotal += amount; taxableSum += amount - gst; gstSum += gst; total += amount;
+    services.push({ serviceId: service.id, name: service.name, sacCode: service.sacCode, qty: s.qty, rate: service.rate, gstRate: service.gstRate, gst: posText(gst), taxable: posText(amount - gst), total: posText(amount) });
+  }
   const grand = posRound(total, 100n) * 100n;
   const cgst = posRound(gstSum, 2n);
-  return { lines, grand, totals: { subTotal: posText(sub), itemDiscount: posText(itemDisc), billDiscount: posText(billDisc), taxable: posText(taxableSum), cgst: posText(cgst), sgst: posText(gstSum - cgst), igst: "0.00", cess: "0.00", roundOff: posText(grand - total), grandTotal: posText(grand) } };
+  return { lines, services, grand, totals: { services: posText(servicesTotal), subTotal: posText(sub), itemDiscount: posText(itemDisc), billDiscount: posText(billDisc), taxable: posText(taxableSum), cgst: posText(cgst), sgst: posText(gstSum - cgst), igst: "0.00", cess: "0.00", roundOff: posText(grand - total), grandTotal: posText(grand) } };
 }
 const posBillsByKey = new Map<string, unknown>();
+/** POS-26: synthetic services; a new page load starts from these again. */
+type PosMockService = { id: string; name: string; sacCode: string; rate: string; gstRate: string; gstExempt: boolean; active: boolean; version: number };
+const posServices: PosMockService[] = [{ id: "c1000000-0000-4000-8000-000000000001", name: "Home delivery", sacCode: "996813", rate: "59.00", gstRate: "18", gstExempt: false, active: true, version: 0 }];
+/** CMP-13: the same salt twice is the one check the mock makes, on a second brand of the first medicine. */
+const posSafety = (itemIds: string[]) => {
+  const same = POS_ITEMS.filter((i) => itemIds.includes(i.id) && i.composition === POS_ITEMS[0]!.composition);
+  return same.length > 1 ? [{ key: "DUPLICATE:mock", kind: "DUPLICATE", message: `${same.map((i) => i.name).join(" and ")} have the same salt.`, itemIds: same.map((i) => i.id), medicines: same.map((i) => i.name) }] : [];
+};
 const canBill = (user: MockUser) => permissionsOf(user).includes("sales.bill.create");
 const posHandlers = [
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
-    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "" })
+    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them." })
     : denied()))),
   http.get(`${API}/pos/items`, withAuth(({ user, request }) => {
     if (!canBill(user)) return denied();
@@ -13912,20 +13944,69 @@ const posHandlers = [
     if (q.length < 2) return problem(400, "SALES_POS_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
     const items = POS_ITEMS.filter((i) => `${i.name} ${i.composition} ${i.manufacturerName}`.toLowerCase().includes(q) || i.barcode === q)
       .map(({ barcode, ...i }) => ({ ...i, discontinued: false, barcodeMatch: barcode === q }));
+    // A misspelt name (POS-02): the mock knows one, so the "did you mean" list can be tried.
+    if (items.length === 0 && q === "paracetmol") {
+      return HttpResponse.json({ items: POS_ITEMS.filter((i) => i.composition.toLowerCase().includes("paracetamol")).map(({ barcode: _b, ...i }) => ({ ...i, discontinued: false, barcodeMatch: false })), bundles: [], similar: true });
+    }
     // A kit (CAT-26): found by name; its parts are the mock medicines, so adding it adds one line per component.
     const kitParts = POS_ITEMS.slice(0, 2).map(({ barcode: _b, ...i }) => ({ qty: "1", item: { ...i, discontinued: false, barcodeMatch: false } }));
     const bundles = "kit".includes(q) || q.includes("kit") ? [{ id: "00000000-0000-4000-8000-0000000000f1", code: "KIT1", name: "Fever care kit", barcodeMatch: false, sellable: kitParts.every((p) => (p.item.batches ?? []).length > 0), parts: kitParts }] : [];
     return HttpResponse.json({ items, bundles });
   })),
-  // POS-16 / POS-17 / MKT-05: the mock keeps no bill history and no salts, so these answer "nothing found".
-  http.get(`${API}/pos/items/:itemId/substitutes`, () => HttpResponse.json({ items: [], bundles: [] })),
+  http.get(`${API}/pos/items/:itemId/substitutes`, ({ params }) => {
+    const wanted = POS_ITEMS.find((i) => i.id === params.itemId);
+    return HttpResponse.json({ items: POS_ITEMS.filter((i) => i.id !== wanted?.id && i.composition === wanted?.composition).map(({ barcode: _b, ...i }) => ({ ...i, discontinued: false, barcodeMatch: false, marginPct: "24.00" })), bundles: [] });
+  }),
+  http.get(`${API}/pos/doctors`, withAuth(({ request }) => {
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    return HttpResponse.json({ items: [{ id: "d1000000-0000-4000-8000-000000000001", name: "Dr Synthetic", regNo: "SYN-1001", clinic: "Example Clinic" }].filter((d) => `${d.name} ${d.regNo}`.toLowerCase().includes(q)) });
+  })),
+  http.post(`${API}/pos/safety`, withAuth(async ({ request }) => HttpResponse.json({ warnings: posSafety(((await request.json()) as { itemIds: string[] }).itemIds), interactionsChecked: true }))),
+  http.post(`${API}/pos/conversions`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.bill.convert")) return denied();
+    const { lines } = (await request.json()) as { lines: { itemId: string; qty?: string; looseQty?: string }[] };
+    const items = lines.flatMap((l, line) => {
+      const from = POS_ITEMS.find((i) => i.id === l.itemId);
+      const to = POS_ITEMS.find((i) => i.id !== l.itemId && i.composition === from?.composition && posPaise(i.batches[0]!.mrp) < posPaise(from.batches[0]!.mrp));
+      if (!from || !to || !l.qty) return [];
+      const { barcode: _b, ...item } = to;
+      return [{ line, fromItemId: from.id, fromName: from.name, item, batchId: to.batches[0]!.id, qty: l.qty, saving: posText(posRound((posPaise(from.batches[0]!.mrp) - posPaise(to.batches[0]!.mrp)) * posPaise(l.qty), 100n)), marginPct: "24.00" }];
+    });
+    return HttpResponse.json({ items, totalSaving: posText(items.reduce((sum, i) => sum + posPaise(i.saving), 0n)), prescriptionOnly: [] });
+  })),
+  http.get(`${API}/pos/unknown-barcode`, withAuth(({ request }) => HttpResponse.json({ referenceAvailable: true, suggestions: new URL(request.url).searchParams.get("code") === "8901234567913" ? [{ referenceId: "REF-1", name: "Feverless 500 Tablet", composition: "Paracetamol 500 mg", manufacturer: "Example Labs", packaging: "Strip of 10" }] : [] }))),
+  http.get(`${API}/pos/repeat-walk-ins`, withAuth(() => HttpResponse.json({ items: [{ mobile: "9876500033", name: "Synthetic Walk-in", visits: 3, lastVisit: "2026-12-01", total: "540.00" }] }))),
+  http.get(`${API}/service-items`, withAuth(({ user, request }) => {
+    const active = new URL(request.url).searchParams.get("active") !== "false";
+    if (!permissionsOf(user).includes(active ? "sales.bill.create" : "sales.service.manage")) return denied();
+    return HttpResponse.json({ items: posServices.filter((s) => s.active || !active) });
+  })),
+  http.post(`${API}/service-items`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.service.manage")) return denied();
+    const body = (await request.json()) as Omit<PosMockService, "id" | "version">;
+    if (posServices.some((s) => s.name.toLowerCase() === body.name.toLowerCase())) return problem(409, "SALES_SERVICE_NAME_TAKEN", "A service with this name already exists.", { field: "name" });
+    const made = { ...body, gstRate: body.gstRate ?? "0", id: newId(), version: 0 };
+    posServices.push(made);
+    return HttpResponse.json(made, { status: 201 });
+  })),
+  http.put(`${API}/service-items/:id`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("sales.service.manage")) return denied();
+    const at = posServices.findIndex((s) => s.id === params.id);
+    if (at < 0) return problem(404, "SALES_SERVICE_NOT_FOUND", "This service doesn't exist.");
+    const body = (await request.json()) as { service: Omit<PosMockService, "id" | "version">; version: number };
+    if (body.version !== posServices[at]!.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+    posServices[at] = { ...posServices[at]!, ...body.service, gstRate: body.service.gstRate ?? "0", version: body.version + 1 };
+    return HttpResponse.json(posServices[at]);
+  })),
+  http.get(`${API}/items/:id/drug-reference`, withAuth(() => HttpResponse.json({ available: true, source: "openfda", salts: [{ salt: "Paracetamol", usName: "Acetaminophen", leaflet: { setId: "mock", boxedWarning: "Synthetic warning text for the mock.", indications: "Synthetic text: fever and pain.", storage: "Synthetic text: keep dry." } }] }))),
+  // POS-17 / MKT-05: the mock keeps no bill history, so these answer "nothing found".
   http.get(`${API}/pos/customers/:partyId/last-bill`, () => HttpResponse.json({ lines: [] })),
   http.get(`${API}/pos/customers/:partyId/last-rates`, () => HttpResponse.json({ items: [] })),
 
   http.post(`${API}/pos/quote`, withAuth(async ({ user, request }) => {
     if (!canBill(user)) return denied();
     const priced = posPrice((await request.json()) as PosMockBill);
-    return "error" in priced ? priced.error! : HttpResponse.json({ lines: priced.lines, totals: priced.totals });
+    return "error" in priced ? priced.error! : HttpResponse.json({ lines: priced.lines, services: priced.services, totals: priced.totals, interState: false });
   })),
   http.post(`${API}/pos/bills`, withAuth(async ({ user, request }) => {
     if (!canBill(user)) return denied();
@@ -13934,6 +14015,8 @@ const posHandlers = [
     const body = (await request.json()) as PosMockBill;
     const priced = posPrice(body);
     if ("error" in priced) return priced.error!;
+    const open = posSafety(body.lines.map((l) => l.itemId)).filter((w) => !(body.safetyConfirmed ?? []).includes(w.key));
+    if (open.length > 0) return problem(422, "SALES_POS_SAFETY_UNCONFIRMED", `Confirm the safety warning first: ${open[0]!.message}`, { warnings: open.map((w) => w.key) });
     const tendered = (body.payments ?? []).reduce((sum, p) => sum + posPaise(p.amount), 0n);
     if (tendered < priced.grand) return problem(400, "SALES_POS_UNDERPAID", "The payments are less than the bill.");
     const labels = [...new Set((body.payments ?? []).map((p) => (p.tender === "CASH" ? "Cash" : p.tender === "UPI" ? "UPI" : p.tender)))].join(" + ");

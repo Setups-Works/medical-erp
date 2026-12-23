@@ -3,11 +3,12 @@
 import type { PosTotals as Totals } from "@meno/api-client";
 import { formatMoney } from "@meno/ui";
 
-/** PRC-14: every part on its own row, never merged. IGST and cess only show when the bill has them. */
+/** PRC-14: every part on its own row, never merged. Services, IGST and cess only show when the bill has them. */
 const ROWS = [
   ["subTotal", "Sub total"],
   ["itemDiscount", "Item discount"],
   ["billDiscount", "Bill discount"],
+  ["services", "Services"],
   ["taxable", "Taxable value"],
   ["cgst", "CGST"],
   ["sgst", "SGST"],
@@ -15,7 +16,7 @@ const ROWS = [
   ["cess", "Cess"],
   ["roundOff", "Round off"],
 ] as const;
-const WHEN_CHARGED = new Set<string>(["igst", "cess"]);
+const WHEN_CHARGED = new Set<string>(["services", "igst", "cess"]);
 
 export function PosTotals({ totals, lineCount }: { totals: Totals | undefined; lineCount: number }) {
   return (

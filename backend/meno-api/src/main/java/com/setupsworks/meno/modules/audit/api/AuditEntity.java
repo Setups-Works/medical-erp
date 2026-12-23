@@ -164,7 +164,8 @@ public enum AuditEntity {
     SECURITY_POLICY("Security policy"),
     EXPORT_JOB("Export"),
     EXPORT_SCHEDULE("Export schedule"),
-    REPORT("Report");
+    REPORT("Report"),
+    SERVICE_ITEM("Service");
 
     private final String label;
 

@@ -12,11 +12,13 @@ import java.util.UUID;
  */
 public interface SaleStock {
 
+    /** {@code unitCost}: what a pack cost the shop (landed, else the purchase rate); null when not recorded. */
     record Batch(UUID id, UUID itemId, String batchNo, LocalDate expiryDate, BigDecimal mrp, BigDecimal sellingRate,
-            BigDecimal onHandQty) {
+            BigDecimal onHandQty, BigDecimal unitCost) {
     }
 
-    record Take(UUID lineId, UUID batchId, BigDecimal qty) {
+    /** {@code reason}: why an earlier-expiry batch was passed over (INV-18), kept on the movement; null otherwise. */
+    record Take(UUID lineId, UUID batchId, BigDecimal qty, String reason) {
     }
 
     /**

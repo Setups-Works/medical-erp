@@ -406,3 +406,7 @@ With `MENO_MEDICINE_PROVIDER=seed` the existing search-as-you-type and pre-fill 
 
 ## Barcode management close-out (INV-15, `/masters/barcodes`, 23-12-2026)
 Audit against `FEATURES.md`: INV-15 "Barcode label printing for loose / repacked items" is built end to end (label options endpoint, size and field choice, preview, browser printing; PRs #310 and #342) and CAT-04 is Implemented. QR codes and thermal-printer drivers are not part of either row (thermal sizes print through the browser's page size). This note exists so the page's Hub cards, left In progress by the reopening of 21-12-2026, can move to In review and be ticked by the merge.
+
+## Counter lookups (CAT-21, CAT-22)
+- `api.DrugReference`: US label facts by salt, through `drug_name_map` (Indian to US name). Information only: it never blocks a bill and the screen says the Indian label may differ.
+- `api.UnknownBarcode`: what the reference lists know about a code no item has; the counter links to `/masters/items/new?barcode=`.

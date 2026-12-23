@@ -16,10 +16,19 @@ public interface BillingItems {
     /** Exact barcode or code first; matches name, brand, generic name, composition (salts), code and manufacturer. */
     List<Item> search(UUID tenantId, String text, int limit);
 
+    /**
+     * Names that sound or are spelt like {@code text} (typing mistakes), best first. Only for typed words: never used for
+     * a barcode, and the screen makes the person choose, because medicine names can look alike.
+     */
+    List<Item> searchSimilar(UUID tenantId, String text, int limit);
+
     List<Item> find(UUID tenantId, Collection<UUID> itemIds);
 
     /** Active medicines with the same salts, strength and dosage form as {@code itemId} (CAT-09), by name. */
     List<Item> substitutes(UUID tenantId, UUID itemId, int limit);
+
+    /** Both are active medicines of the tenant with the same salts, strength and dosage form. */
+    boolean sameMedicine(UUID tenantId, UUID itemId, UUID otherId);
 
     /** A component of a bundle: the medicine and how many of its packs go into one bundle (CAT-26). */
     record BundlePart(UUID itemId, BigDecimal qty) {

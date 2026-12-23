@@ -21,10 +21,14 @@ type Props = {
   onNoStock: (item: PosItem) => void;
   /** An arrow key in the empty box: go to the bill's first (1) or last (-1) line. */
   onIntoLines: (by: 1 | -1) => void;
+  /** A scan that no medicine or kit has (CAT-22). */
+  onUnknownBarcode: (code: string) => void;
+  /** F1 on the highlighted medicine. */
+  onInfo: (item: PosItem) => void;
 };
 
 /** Barcode-first search (POS-01, POS-02, POS-22): type or scan, arrow to a medicine, Enter adds its first-expiry batch. */
-export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch({ branchId, onPick, onPickBundle, onNoStock, onIntoLines }, ref) {
+export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch({ branchId, onPick, onPickBundle, onNoStock, onIntoLines, onUnknownBarcode, onInfo }, ref) {
   // The scanner field is uncontrolled (packages/ui BarcodeInput); `text` only follows it for the search.
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current!, []);
@@ -39,7 +43,9 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
   const kits = searching ? (results.data?.bundles ?? []) : [];
   const choices: Choice[] = [...kits.map((kit) => ({ kind: "kit" as const, kit })), ...items.map((item) => ({ kind: "item" as const, item }))];
   // Enter on a typed name adds the first medicine, not a kit that happens to match.
-  const active = Math.min(index < 0 ? (items.length ? kits.length : 0) : index, Math.max(0, choices.length - 1));
+  // Nothing matched exactly, so these are only near spellings: Enter must not bill one of them until it is chosen (POS-02).
+  const similar = searching && Boolean(results.data?.similar);
+  const active = similar && index < 0 ? -1 : Math.min(index < 0 ? (items.length ? kits.length : 0) : index, Math.max(0, choices.length - 1));
 
   const reset = () => {
     if (input.current) input.current.value = "";
@@ -67,6 +73,7 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
   if (scanned && results.data && !results.isFetching && !results.isPlaceholderData) {
     const hit = choices.find((c) => c.kind === "item" && c.item.barcodeMatch && sellable(c));
     if (hit) queueMicrotask(() => pick(hit));
+    else if (choices.length === 0 || similar) queueMicrotask(() => { reset(); onUnknownBarcode(scanned); });
   }
 
   const open = searching && (results.isError || results.data !== undefined);
@@ -96,8 +103,13 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
               if (e.altKey) return;
               e.preventDefault();
               const by = e.key === "ArrowDown" ? 1 : -1;
-              if (choices.length > 0) setIndex((active + by + choices.length) % choices.length);
+              if (choices.length > 0) setIndex(active < 0 ? (by === 1 ? 0 : choices.length - 1) : (active + by + choices.length) % choices.length);
               else if (!e.currentTarget.value) onIntoLines(by);
+            } else if (e.key === "F1") {
+              const at = choices[active];
+              if (at?.kind !== "item") return;
+              e.preventDefault();
+              onInfo(at.item);
             } else if (e.key === "Escape") reset();
           }}
         />
@@ -113,6 +125,7 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
             </p>
           ) : (
             <>
+              {similar && <p role="status" className="border-b border-line px-3.5 py-2 text-[12.5px] text-ink-2" data-testid="pos-similar">No exact match for &ldquo;{q}&rdquo;. Did you mean one of these? Choose with ↓ and Enter.</p>}
               <div aria-hidden className={cn(COLUMNS, "border-b border-line py-2 text-[11.5px] text-ink-3")}>
                 <span>Medicine</span><span className="text-right">Stock</span><span className="hidden text-right sm:block">Schedule</span><span className="text-right">MRP</span>
               </div>

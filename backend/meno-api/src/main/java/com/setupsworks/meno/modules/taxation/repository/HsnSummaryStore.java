@@ -25,9 +25,10 @@ public class HsnSummaryStore {
     }
 
     private static final String FROM = """
-              from sales_line l
-              join sales_invoice s on s.id = l.invoice_id and s.tenant_id = l.tenant_id
-             where s.tenant_id = :tenantId and s.status = 'POSTED' and s.doc_date between :from and :to
+              from sales_invoice s
+             where (exists (select 1 from sales_line l where l.invoice_id = s.id and l.tenant_id = s.tenant_id)
+                    or exists (select 1 from sales_service_line v where v.invoice_id = s.id and v.tenant_id = s.tenant_id))
+               and s.tenant_id = :tenantId and s.status = 'POSTED' and s.doc_date between :from and :to
                and (cast(:companyId as uuid) is null or s.company_id = :companyId)
                and (cast(:branchId as uuid) is null or s.branch_id = :branchId)
             """;
@@ -38,7 +39,7 @@ public class HsnSummaryStore {
         this.jdbc = jdbc;
     }
 
-    /** Posted lines summed per medicine inside each (HSN, unit, rate) group; the domain merges them into rows. */
+    /** Posted medicine and service lines (POS-26: SAC in place of HSN) summed per medicine inside each (HSN, unit, rate) group; the domain merges them into rows. */
     public List<ItemLines> lines(UUID tenantId, LocalDate from, LocalDate to, UUID companyId, UUID branchId) {
         return jdbc.query("""
                 select i.hsn_code as hsn, l.item_id, i.name as item_name, u.code as unit_code, u.name as unit_label,
@@ -53,6 +54,15 @@ public class HsnSummaryStore {
                    and (cast(:companyId as uuid) is null or s.company_id = :companyId)
                    and (cast(:branchId as uuid) is null or s.branch_id = :branchId)
                  group by i.hsn_code, l.item_id, i.name, u.code, u.name, l.gst_rate
+                union all
+                select l.sac_code, l.service_id, max(l.name), null, null, l.gst_rate, count(*), sum(l.qty), 0,
+                       sum(l.taxable), sum(l.cgst), sum(l.sgst), sum(l.igst), sum(l.line_total)
+                  from sales_service_line l
+                  join sales_invoice s on s.id = l.invoice_id and s.tenant_id = l.tenant_id
+                 where s.tenant_id = :tenantId and s.status = 'POSTED' and s.doc_date between :from and :to
+                   and (cast(:companyId as uuid) is null or s.company_id = :companyId)
+                   and (cast(:branchId as uuid) is null or s.branch_id = :branchId)
+                 group by l.sac_code, l.service_id, l.gst_rate
                 """, params(tenantId, from, to, companyId, branchId),
                 (rs, n) -> new ItemLines(rs.getString("hsn"), rs.getObject("item_id", UUID.class),
                         rs.getString("item_name"), rs.getString("unit_code"), rs.getString("unit_label"),
@@ -63,7 +73,7 @@ public class HsnSummaryStore {
 
     /** Posted invoices in the range that have at least one line. */
     public long invoiceCount(UUID tenantId, LocalDate from, LocalDate to, UUID companyId, UUID branchId) {
-        Long n = jdbc.queryForObject("select count(distinct s.id) " + FROM,
+        Long n = jdbc.queryForObject("select count(*) " + FROM,
                 params(tenantId, from, to, companyId, branchId), Long.class);
         return n == null ? 0 : n;
     }

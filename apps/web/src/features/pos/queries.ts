@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { HeldBillHoldRequest, PosBillRequest, PosItem } from "@meno/api-client";
+import type { HeldBillHoldRequest, PosBillRequest, PosConvertRequest, PosItem, ServiceItemRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -128,3 +128,57 @@ export const useLastRates = (partyId: string, itemIds: string[]) =>
     placeholderData: keepPreviousData,
     retry: false,
   });
+
+/** POS-05: the business's active doctors, for a bill without a prescription. */
+export const usePosDoctors = (q: string) =>
+  useQuery({
+    queryKey: keys.pos.doctors(q),
+    queryFn: () => api.get("/api/v1/pos/doctors", { query: { q: q || undefined } }),
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+
+/** CMP-13: allergy, same-salt and interaction warnings. Asked once per set of medicines, because each look at a profile is logged. */
+export const usePosSafety = (partyId: string, itemIds: string[], enabled: boolean) =>
+  useQuery({
+    queryKey: keys.pos.safety(partyId, itemIds),
+    queryFn: () => api.post("/api/v1/pos/safety", { body: { partyId: partyId || undefined, itemIds } }),
+    enabled: enabled && itemIds.length > 0,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+/** POS-23: cheaper medicines with the same salts for the lines of this bill. */
+export const usePosConversions = (request: PosConvertRequest) =>
+  useQuery({
+    queryKey: keys.pos.conversions(request),
+    queryFn: () => api.post("/api/v1/pos/conversions", { body: request }),
+    staleTime: 0,
+    retry: false,
+  });
+
+/** CAT-22: what is known about a scanned code that no medicine has. */
+export const useUnknownBarcode = (code: string) =>
+  useQuery({
+    queryKey: keys.pos.unknownBarcode(code),
+    queryFn: () => api.get("/api/v1/pos/unknown-barcode", { query: { code } }),
+    retry: false,
+  });
+
+/** POS-30: walk-in mobiles seen more than once that are not customers yet. */
+export const useRepeatWalkIns = () =>
+  useQuery({ queryKey: keys.pos.repeatWalkIns, queryFn: () => api.get("/api/v1/pos/repeat-walk-ins"), staleTime: 0, retry: false });
+
+/** `active` false lists the switched-off services too, for whoever manages them. */
+export const useServiceItems = (active: boolean) =>
+  useQuery({ queryKey: keys.pos.services(active), queryFn: () => api.get("/api/v1/service-items", { query: { active } }), retry: false });
+
+/** Adds a service, or changes one (id and version given). Bills already made keep the name, SAC and rate they were billed with. */
+export function useSaveServiceItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, service }: { id?: string; version?: number; service: ServiceItemRequest }) =>
+      id ? api.put("/api/v1/service-items/{id}", { params: { id }, body: { service, version: version ?? 0 } }) : api.post("/api/v1/service-items", { body: service }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.pos.all }),
+  });
+}

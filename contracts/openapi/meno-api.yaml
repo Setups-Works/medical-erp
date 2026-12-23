@@ -580,6 +580,8 @@ tags:
   name: Distributor pricing
 - description: The prescribing doctors a pharmacy records.
   name: Doctors
+- description: "What the counter bills without stock: checks, injections, delivery."
+  name: Counter services
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
 - description: "Who owes what, grouped."
@@ -1222,93 +1224,6 @@ paths:
         \ sheet and the group register for a period"
       tags:
       - Books of account
-  /api/v1/accounting/integrations/tally/masters:
-    get:
-      operationId: exportTallyMasters
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Tally ledgers XML
-      tags:
-      - Accounting
-  /api/v1/accounting/integrations/tally/vouchers:
-    get:
-      operationId: exportTallyVouchers
-      parameters:
-      - name: from
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: to
-        in: query
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Tally vouchers XML
-      tags:
-      - Accounting
-  /api/v1/accounting/integrations/zoho:
-    get:
-      operationId: getZohoStatus
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Zoho Books connection
-      tags:
-      - Accounting
-    put:
-      operationId: connectZoho
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ZohoConnectionRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Connect Zoho Books
-      tags:
-      - Accounting
-  /api/v1/accounting/integrations/zoho/sync:
-    post:
-      operationId: syncZoho
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ZohoSyncRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ZohoStatus"
-          description: Success
-      summary: Send vouchers to Zoho Books
-      tags:
-      - Accounting
   /api/v1/accounting/journal:
     get:
       description: "Needs accounting.journal.view. kind JOURNAL, CONTRA, RECEIPT,\
@@ -3443,6 +3358,11 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - CUSTOMER_OCCASION
+          - FESTIVAL
+          - CRM_MESSAGE_SETTING
+          - FOLLOW_UP
+          - WHATSAPP_CAMPAIGN
           - COMPLAINT
           - MEMBERSHIP_PLAN
           - MEMBERSHIP
@@ -3481,6 +3401,7 @@ paths:
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
+          - SERVICE_ITEM
       - in: query
         name: module
         required: false
@@ -3742,6 +3663,11 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - CUSTOMER_OCCASION
+          - FESTIVAL
+          - CRM_MESSAGE_SETTING
+          - FOLLOW_UP
+          - WHATSAPP_CAMPAIGN
           - COMPLAINT
           - MEMBERSHIP_PLAN
           - MEMBERSHIP
@@ -3780,6 +3706,7 @@ paths:
           - EXPORT_JOB
           - EXPORT_SCHEDULE
           - REPORT
+          - SERVICE_ITEM
       - in: query
         name: entityId
         required: false
@@ -7344,54 +7271,6 @@ paths:
       summary: Choices for the profile form
       tags:
       - Company profile
-  /api/v1/compliance/audit:
-    get:
-      operationId: getComplianceActivity
-      parameters:
-      - name: from
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: to
-        in: query
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComplianceActivityList"
-          description: Success
-      summary: Compliance activity
-      tags:
-      - Compliance
-  /api/v1/compliance/audit/pack:
-    get:
-      operationId: downloadInspectionPack
-      parameters:
-      - name: from
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: to
-        in: query
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComplianceActivityList"
-          description: Success
-      summary: Inspection pack ZIP
-      tags:
-      - Compliance
   /api/v1/compliance/banned-drugs:
     get:
       description: "Newest notice first. Filters (all optional): q (2+ characters\
@@ -9018,8 +8897,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CampaignBook"
-          description: Success
-      summary: WhatsApp campaigns
+          description: OK
       tags:
       - CRM
     post:
@@ -9036,8 +8914,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CampaignBook"
-          description: Success
-      summary: Send a campaign
+          description: OK
       tags:
       - CRM
   /api/v1/crm/complaints:
@@ -9073,19 +8950,19 @@ paths:
     get:
       operationId: getCustomerBenefits
       parameters:
-      - name: partyId
-        in: path
+      - in: path
+        name: partyId
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerBenefits"
-          description: Success
-      summary: What the counter may give a customer
+          description: OK
       tags:
       - CRM
   /api/v1/crm/dashboard:
@@ -9117,8 +8994,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FollowUpList"
-          description: Success
-      summary: Follow-ups
+          description: OK
       tags:
       - CRM
     post:
@@ -9135,27 +9011,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FollowUpList"
-          description: Success
-      summary: Add a follow-up
+          description: OK
       tags:
       - CRM
   /api/v1/crm/follow-ups/{id}/done:
     post:
       operationId: closeFollowUp
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/FollowUpList"
-          description: Success
-      summary: Close a follow-up
+          description: OK
       tags:
       - CRM
   /api/v1/crm/greetings:
@@ -9167,8 +9042,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Greetings
+          description: OK
       tags:
       - CRM
     put:
@@ -9185,8 +9059,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Change greeting settings
+          description: OK
       tags:
       - CRM
   /api/v1/crm/greetings/festivals:
@@ -9204,8 +9077,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Add a festival
+          description: OK
       tags:
       - CRM
   /api/v1/crm/greetings/occasions:
@@ -9223,8 +9095,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Save a customer date
+          description: OK
       tags:
       - CRM
   /api/v1/crm/greetings/send:
@@ -9236,58 +9107,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GreetingBook"
-          description: Success
-      summary: Send today greetings
-      tags:
-      - CRM
-  /api/v1/crm/invoice-shares:
-    post:
-      operationId: shareInvoice
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/InvoiceShareRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/InvoiceShareResult"
-          description: Success
-      summary: Send a bill on WhatsApp
-      tags:
-      - CRM
-  /api/v1/crm/invoice-shares/settings:
-    get:
-      operationId: getInvoiceShareSettings
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/InvoiceShareSettings"
-          description: Success
-      summary: Bill message template
-      tags:
-      - CRM
-    put:
-      operationId: updateInvoiceShareSettings
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/InvoiceShareSettings"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/InvoiceShareSettings"
-          description: Success
-      summary: Change the bill message template
+          description: OK
       tags:
       - CRM
   /api/v1/crm/loyalty-entries:
@@ -9430,8 +9250,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RefillBook"
-          description: Success
-      summary: Refills due
+          description: OK
       tags:
       - CRM
     put:
@@ -9448,8 +9267,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RefillBook"
-          description: Success
-      summary: Change refill reminder settings
+          description: OK
       tags:
       - CRM
   /api/v1/crm/refills/send:
@@ -9461,8 +9279,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RefillBook"
-          description: Success
-      summary: Send the reminders due now
+          description: OK
       tags:
       - CRM
   /api/v1/crm/segments:
@@ -11475,6 +11292,51 @@ paths:
           description: "PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another\
             \ tenant's customer)"
       summary: One customer or retailer (Customer details)
+      tags:
+      - Customers
+  /api/v1/customers/{id}/contact:
+    put:
+      description: "If-Match: the customer's version. Leave address out to keep it.\
+        \ Bills already made don't change."
+      operationId: changeCustomerContact
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerContactRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: The changed customer
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: PARTY_CUSTOMER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: "COMMON_VERSION_CONFLICT, PARTY_CUSTOMER_NAME_TAKEN, PARTY_MERGED"
+      summary: "Correct a customer's name, mobile and billing address"
       tags:
       - Customers
   /api/v1/customers/{id}/sale-check:
@@ -18726,6 +18588,41 @@ paths:
                 $ref: "#/components/schemas/ItemDetail"
           description: COMMON_PRECONDITION_REQUIRED (no If-Match)
       summary: "Mark a medicine discontinued, or change the date, reason or replacement"
+      tags:
+      - Medicines
+  /api/v1/items/{id}/drug-reference:
+    get:
+      description: "US label sections for a pharmacist to read. available=false: no\
+        \ provider is set up or it did not answer. Reference only; it never fills\
+        \ a field or decides a sale."
+      operationId: getItemDrugReference
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugReferencePanel"
+          description: One entry per salt; leaflet is null when the source has none
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugReferencePanel"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugReferencePanel"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: "Drug reference of a medicine, salt by salt (CAT-21)"
       tags:
       - Medicines
   /api/v1/items/{id}/history:
@@ -26620,6 +26517,35 @@ paths:
       summary: "Post a counter bill: invoice, payments and stock in one transaction"
       tags:
       - Counter billing
+  /api/v1/pos/conversions:
+    post:
+      description: "Needs sales.bill.convert. The cheapest in stock per line, never\
+        \ above MRP. Medicines that need a prescription are left out unless the business\
+        \ allows it. Changes nothing: send convertedFromItemId on the line to bill\
+        \ the switch."
+      operationId: posConversions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PosConvertRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosConversions"
+          description: One entry per line that can switch
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosConversions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Lower-price medicines with the same salts for the lines of a bill (POS-23)
+      tags:
+      - Counter billing
   /api/v1/pos/customers/{partyId}/last-bill:
     get:
       operationId: posLastBill
@@ -26680,9 +26606,33 @@ paths:
       summary: What a customer last paid for each medicine
       tags:
       - Counter billing
+  /api/v1/pos/doctors:
+    get:
+      description: "Active doctors by name, registration number, clinic or phone;\
+        \ up to 10."
+      operationId: posDoctors
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosDoctors"
+          description: The doctors
+      summary: Doctors for the bill (POS-05)
+      tags:
+      - Counter billing
   /api/v1/pos/items:
     get:
-      description: "By name, brand, generic name, salt, manufacturer, code or barcode."
+      description: "By name, brand, generic name, salt, manufacturer, code or barcode.\
+        \ similar=true: nothing matched as typed, these names look alike."
       operationId: posItems
       parameters:
       - in: query
@@ -26704,7 +26654,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PosItems"
-          description: Up to 10 medicines
+          description: Up to 20 medicines
         "400":
           content:
             application/json:
@@ -26743,7 +26693,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/PosItems"
           description: SALES_POS_ITEM_NOT_FOUND
-      summary: "Medicines with the same salts, strength and form, in stock first"
+      summary: "Medicines with the same salts, strength and form: in stock first,\
+        \ then by early expiry and margin"
       tags:
       - Counter billing
   /api/v1/pos/offline-bills:
@@ -26885,6 +26836,68 @@ paths:
                 $ref: "#/components/schemas/PosQuote"
           description: "SALES_POS_* (batch, stock, discount, tax or MRP rule)"
       summary: Price a bill without saving it
+      tags:
+      - Counter billing
+  /api/v1/pos/repeat-walk-ins:
+    get:
+      operationId: posRepeatWalkIns
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosRepeatWalkIns"
+          description: "Up to 50, most visits first"
+      summary: "Walk-in mobiles with two or more bills, to save as customers (POS-30)"
+      tags:
+      - Counter billing
+  /api/v1/pos/safety:
+    post:
+      description: "Allergies on the customer's record, the same salt twice, and interactions\
+        \ when the drug reference is on. Each key must be sent back in safetyConfirmed\
+        \ to bill."
+      operationId: posSafety
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PosSafetyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosSafety"
+          description: The warnings; empty when switched off
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosSafety"
+          description: SALES_POS_CUSTOMER_NOT_FOUND
+      summary: Patient safety warnings for the medicines on a bill (CMP-13)
+      tags:
+      - Counter billing
+  /api/v1/pos/unknown-barcode:
+    get:
+      operationId: posUnknownBarcode
+      parameters:
+      - in: query
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "[0-9A-Za-z.\\-]{6,50}"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnknownBarcodeFound"
+          description: "A switched-off medicine of the business, else matches from\
+            \ the medicine reference"
+      summary: What is known about a barcode the counter can't find (CAT-22)
       tags:
       - Counter billing
   /api/v1/prescriptions:
@@ -36510,6 +36523,96 @@ paths:
       summary: Remove one of your passkeys
       tags:
       - Passkeys
+  /api/v1/service-items:
+    get:
+      description: active=true needs sales.bill.create; all of them needs sales.service.manage.
+      operationId: listServiceItems
+      parameters:
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+          default: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemList"
+          description: The services
+      summary: "The services, by name"
+      tags:
+      - Counter services
+    post:
+      operationId: createServiceItem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceItemRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: Added
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: SALES_SERVICE_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: SALES_SERVICE_NAME_TAKEN
+      summary: Add a service
+      tags:
+      - Counter services
+  /api/v1/service-items/{id}:
+    put:
+      description: Bills already made keep what they were billed with.
+      operationId: updateServiceItem
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceItemUpdate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: Changed
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: SALES_SERVICE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemView"
+          description: "SALES_SERVICE_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+      summary: Change a service or switch it off
+      tags:
+      - Counter services
   /api/v1/settings:
     get:
       description: "version covers every setting: send it back in If-Match when saving."
@@ -44802,50 +44905,6 @@ paths:
       summary: Change a warehouse (whole set of values)
       tags:
       - Warehouses
-  /api/v1/whatsapp-connection:
-    get:
-      operationId: getWhatsAppConnection
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WhatsAppConnection"
-          description: Success
-      summary: WhatsApp connection
-      tags:
-      - Notifications
-    put:
-      operationId: connectWhatsApp
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WhatsAppConnectionRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WhatsAppConnection"
-          description: Success
-      summary: Connect WhatsApp
-      tags:
-      - Notifications
-  /api/v1/whatsapp-connection/test:
-    post:
-      operationId: testWhatsAppConnection
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WhatsAppConnection"
-          description: Success
-      summary: Test the connection
-      tags:
-      - Notifications
   /api/v1/whatsapp-usage:
     get:
       description: "Needs notification.whatsapp.view. month = YYYY-MM (this month\
@@ -48358,25 +48417,25 @@ components:
     Campaign:
       type: object
       properties:
+        at:
+          type: string
+          format: date-time
+        failed:
+          type: integer
+          format: int64
         id:
           type: string
           format: uuid
         name:
           type: string
-        template:
-          type: string
-        at:
-          type: string
-          format: date-time
-        sent:
-          type: integer
-          format: int64
-        failed:
-          type: integer
-          format: int64
         notSent:
           type: integer
           format: int64
+        sent:
+          type: integer
+          format: int64
+        template:
+          type: string
     CampaignBook:
       type: object
       properties:
@@ -48394,11 +48453,19 @@ components:
           format: uuid
         name:
           type: string
-        template:
-          type: string
+          maxLength: 100
+          minLength: 0
         segmentId:
           type: string
           format: uuid
+        template:
+          type: string
+          minLength: 1
+          pattern: "[a-z0-9_]{1,80}"
+      required:
+      - id
+      - name
+      - template
     CaptureRequest:
       type: object
       properties:
@@ -50864,27 +50931,6 @@ components:
           type: string
         label:
           type: string
-    ComplianceActivity:
-      type: object
-      properties:
-        at:
-          type: string
-          format: date-time
-        user:
-          type: string
-        action:
-          type: string
-        record:
-          type: string
-        summary:
-          type: string
-    ComplianceActivityList:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ComplianceActivity"
     Composition:
       type: object
       properties:
@@ -52046,22 +52092,22 @@ components:
     CustomerBenefits:
       type: object
       properties:
-        planName:
-          type: string
         discountPercent:
           type: string
         freeDelivery:
           type: boolean
         loyaltyEnabled:
           type: boolean
-        points:
-          type: integer
-          format: int64
-        pointValue:
-          type: string
         minRedeemPoints:
           type: integer
           format: int32
+        planName:
+          type: string
+        pointValue:
+          type: string
+        points:
+          type: integer
+          format: int64
     CustomerBounces:
       type: object
       properties:
@@ -52390,6 +52436,23 @@ components:
           type: string
         label:
           type: string
+    CustomerContactRequest:
+      type: object
+      properties:
+        address:
+          $ref: "#/components/schemas/PartyAddressInput"
+        mobile:
+          type: string
+          minLength: 1
+          pattern: "^[6-9][0-9]{9}$"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+      required:
+      - mobile
+      - name
     CustomerDetail:
       type: object
       properties:
@@ -54723,6 +54786,54 @@ components:
           type: string
         name:
           type: string
+    DetailCounter:
+      type: object
+      properties:
+        address:
+          type: string
+        age:
+          type: integer
+          format: int32
+        doctorName:
+          type: string
+        gender:
+          type: string
+        mobile:
+          type: string
+        placeOfSupply:
+          type: string
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/DetailService"
+        servicesTotal:
+          type: string
+    DetailService:
+      type: object
+      properties:
+        cgst:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        lineTotal:
+          type: string
+        name:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        sacCode:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
     Details:
       type: object
       properties:
@@ -55380,6 +55491,18 @@ components:
         totalPages:
           type: integer
           format: int32
+    DoctorRef:
+      type: object
+      properties:
+        clinic:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        regNo:
+          type: string
     DoctorRequest:
       type: object
       properties:
@@ -55594,6 +55717,53 @@ components:
         startedAt:
           type: string
           format: date-time
+    DrugLeaflet:
+      type: object
+      properties:
+        boxedWarning:
+          type: string
+        contraindications:
+          type: string
+        dosage:
+          type: string
+        effectiveDate:
+          type: string
+        genericNames:
+          type: array
+          items:
+            type: string
+        indications:
+          type: string
+        interactions:
+          type: string
+        pregnancy:
+          type: string
+        setId:
+          type: string
+        storage:
+          type: string
+        warnings:
+          type: string
+    DrugReferencePanel:
+      type: object
+      properties:
+        available:
+          type: boolean
+        salts:
+          type: array
+          items:
+            $ref: "#/components/schemas/DrugSalt"
+        source:
+          type: string
+    DrugSalt:
+      type: object
+      properties:
+        leaflet:
+          $ref: "#/components/schemas/DrugLeaflet"
+        salt:
+          type: string
+        usName:
+          type: string
     DrugSchedule:
       type: object
       properties:
@@ -56834,29 +57004,38 @@ components:
     Festival:
       type: object
       properties:
+        date:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         name:
           type: string
-        date:
-          type: string
-          format: date
         template:
           type: string
     FestivalRequest:
       type: object
       properties:
+        date:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         name:
           type: string
-        date:
-          type: string
-          format: date
+          maxLength: 100
+          minLength: 0
         template:
           type: string
+          minLength: 1
+          pattern: "[a-z0-9_]{1,80}"
+      required:
+      - date
+      - id
+      - name
+      - template
     FilterRequest:
       type: object
       properties:
@@ -57338,23 +57517,23 @@ components:
     FollowUp:
       type: object
       properties:
+        assignee:
+          type: string
+        customer:
+          type: string
+        done:
+          type: boolean
+        dueDate:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         partyId:
           type: string
           format: uuid
-        customer:
-          type: string
         title:
           type: string
-        dueDate:
-          type: string
-          format: date
-        assignee:
-          type: string
-        done:
-          type: boolean
     FollowUpList:
       type: object
       properties:
@@ -57365,6 +57544,13 @@ components:
     FollowUpRequest:
       type: object
       properties:
+        assignee:
+          type: string
+          maxLength: 100
+          minLength: 0
+        dueDate:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
@@ -57373,11 +57559,12 @@ components:
           format: uuid
         title:
           type: string
-        dueDate:
-          type: string
-          format: date
-        assignee:
-          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - dueDate
+      - id
+      - title
     ForgotPasswordRequest:
       type: object
       properties:
@@ -58024,18 +58211,21 @@ components:
     GreetingBook:
       type: object
       properties:
-        connected:
-          type: boolean
-        birthdayTemplate:
-          type: string
         anniversaryTemplate:
           type: string
         automatic:
+          type: boolean
+        birthdayTemplate:
+          type: string
+        connected:
           type: boolean
         festivals:
           type: array
           items:
             $ref: "#/components/schemas/Festival"
+        notSent:
+          type: integer
+          format: int64
         occasions:
           type: array
           items:
@@ -58043,18 +58233,17 @@ components:
         sent:
           type: integer
           format: int64
-        notSent:
-          type: integer
-          format: int64
     GreetingSettingsRequest:
       type: object
       properties:
-        birthdayTemplate:
-          type: string
         anniversaryTemplate:
           type: string
+          pattern: "[a-z0-9_]{1,80}"
         automatic:
           type: boolean
+        birthdayTemplate:
+          type: string
+          pattern: "[a-z0-9_]{1,80}"
     GrnCheckDetail:
       type: object
       properties:
@@ -60468,24 +60657,6 @@ components:
           format: uuid
       required:
       - invoiceId
-    InvoiceShareRequest:
-      type: object
-      properties:
-        invoiceId:
-          type: string
-          format: uuid
-    InvoiceShareResult:
-      type: object
-      properties:
-        sent:
-          type: boolean
-        reason:
-          type: string
-    InvoiceShareSettings:
-      type: object
-      properties:
-        template:
-          type: string
     IssueLicenseRequest:
       type: object
       properties:
@@ -63647,31 +63818,33 @@ components:
     Occasion:
       type: object
       properties:
-        partyId:
-          type: string
-          format: uuid
-        customer:
-          type: string
-        birthDate:
+        anniversaryDate:
           type: string
           format: date
-        anniversaryDate:
+        birthDate:
           type: string
           format: date
         consent:
           type: boolean
-    OccasionRequest:
-      type: object
-      properties:
+        customer:
+          type: string
         partyId:
           type: string
           format: uuid
-        birthDate:
-          type: string
-          format: date
+    OccasionRequest:
+      type: object
+      properties:
         anniversaryDate:
           type: string
           format: date
+        birthDate:
+          type: string
+          format: date
+        partyId:
+          type: string
+          format: uuid
+      required:
+      - partyId
     OfflineBill:
       type: object
       properties:
@@ -67157,6 +67330,8 @@ components:
           type: string
         rate:
           type: string
+        suggestedDiscountPct:
+          type: string
     PosBill:
       type: object
       properties:
@@ -67192,6 +67367,9 @@ components:
           type: string
           maxLength: 200
           minLength: 0
+        doctorId:
+          type: string
+          format: uuid
         lines:
           type: array
           items:
@@ -67210,6 +67388,20 @@ components:
         prescriptionId:
           type: string
           format: uuid
+        safetyConfirmed:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+            minLength: 0
+          maxItems: 200
+          minItems: 0
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosServiceRequest"
+          maxItems: 100
+          minItems: 0
         walkIn:
           $ref: "#/components/schemas/PosWalkInRequest"
       required:
@@ -67239,6 +67431,84 @@ components:
           $ref: "#/components/schemas/PosItem"
         qty:
           type: string
+    PosConversion:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        fromItemId:
+          type: string
+          format: uuid
+        fromName:
+          type: string
+        item:
+          $ref: "#/components/schemas/PosItem"
+        line:
+          type: integer
+          format: int32
+        looseQty:
+          type: string
+        marginPct:
+          type: string
+        qty:
+          type: string
+        saving:
+          type: string
+    PosConversions:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosConversion"
+        prescriptionOnly:
+          type: array
+          items:
+            type: string
+        totalSaving:
+          type: string
+    PosConvertLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        looseQty:
+          type: string
+          maxLength: 10
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - batchId
+      - itemId
+    PosConvertRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosConvertLine"
+          maxItems: 100
+          minItems: 0
+      required:
+      - lines
+    PosDoctors:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DoctorRef"
     PosItem:
       type: object
       properties:
@@ -67265,6 +67535,8 @@ components:
           format: uuid
         manufacturerName:
           type: string
+        marginPct:
+          type: string
         name:
           type: string
         packLabel:
@@ -67284,6 +67556,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosItem"
+        similar:
+          type: boolean
     PosLastBill:
       type: object
       properties:
@@ -67338,6 +67612,9 @@ components:
       type: object
       properties:
         batchId:
+          type: string
+          format: uuid
+        convertedFromItemId:
           type: string
           format: uuid
         discountPct:
@@ -67424,21 +67701,33 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosOption"
+        confirmSafety:
+          type: boolean
+        convert:
+          type: boolean
         fefoOverride:
           type: boolean
         genders:
           type: array
           items:
             $ref: "#/components/schemas/PosOption"
+        healthConsent:
+          type: string
         looseSale:
           type: boolean
+        manageServices:
+          type: boolean
         maxDiscountPct:
+          type: string
+        safetyMode:
           type: string
         tenders:
           type: array
           items:
             $ref: "#/components/schemas/PosOption"
         upiId:
+          type: string
+        upiName:
           type: string
     PosPaymentRequest:
       type: object
@@ -67461,12 +67750,121 @@ components:
     PosQuote:
       type: object
       properties:
+        interState:
+          type: boolean
         lines:
           type: array
           items:
             $ref: "#/components/schemas/PosLineView"
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosServiceView"
         totals:
           $ref: "#/components/schemas/PosTotals"
+    PosRepeatWalkIn:
+      type: object
+      properties:
+        lastVisit:
+          type: string
+          format: date
+        mobile:
+          type: string
+        name:
+          type: string
+        total:
+          type: string
+        visits:
+          type: integer
+          format: int64
+    PosRepeatWalkIns:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosRepeatWalkIn"
+    PosSafety:
+      type: object
+      properties:
+        interactionsChecked:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosSafetyWarning"
+    PosSafetyRequest:
+      type: object
+      properties:
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 0
+        partyId:
+          type: string
+          format: uuid
+      required:
+      - itemIds
+    PosSafetyWarning:
+      type: object
+      properties:
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+          - ALLERGY
+          - DUPLICATE
+          - INTERACTION
+        medicines:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+    PosServiceRequest:
+      type: object
+      properties:
+        qty:
+          type: string
+          maxLength: 14
+          minLength: 0
+        serviceId:
+          type: string
+          format: uuid
+      required:
+      - qty
+      - serviceId
+    PosServiceView:
+      type: object
+      properties:
+        gst:
+          type: string
+        gstRate:
+          type: string
+        name:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        sacCode:
+          type: string
+        serviceId:
+          type: string
+          format: uuid
+        taxable:
+          type: string
+        total:
+          type: string
     PosTotals:
       type: object
       properties:
@@ -67483,6 +67881,8 @@ components:
         itemDiscount:
           type: string
         roundOff:
+          type: string
+        services:
           type: string
         sgst:
           type: string
@@ -69372,6 +69772,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/QuotationPaymentRequest"
+        safetyConfirmed:
+          type: array
+          description: Keys of the safety warnings confirmed for this bill (CMP-13)
+          items:
+            type: string
     QuotationConverted:
       type: object
       properties:
@@ -70634,47 +71039,50 @@ components:
     RefillBook:
       type: object
       properties:
+        automatic:
+          type: boolean
         connected:
           type: boolean
-        template:
-          type: string
         daysBefore:
           type: integer
           format: int32
-        automatic:
-          type: boolean
         items:
           type: array
           items:
             $ref: "#/components/schemas/RefillDue"
+        template:
+          type: string
     RefillDue:
       type: object
       properties:
-        partyId:
-          type: string
-          format: uuid
+        consent:
+          type: boolean
         customer:
           type: string
         dueDate:
           type: string
           format: date
+        lastStatus:
+          type: string
         medicines:
           type: integer
           format: int64
-        consent:
-          type: boolean
-        lastStatus:
+        partyId:
           type: string
+          format: uuid
     RefillSettingsRequest:
       type: object
       properties:
-        template:
-          type: string
+        automatic:
+          type: boolean
         daysBefore:
           type: integer
           format: int32
-        automatic:
-          type: boolean
+          maximum: 30
+          minimum: 0
+        template:
+          type: string
+          pattern: "[a-z0-9_]{1,80}"
     RegisterEntry:
       type: object
       properties:
@@ -72834,6 +73242,8 @@ components:
           type: string
         compositionScheme:
           type: boolean
+        counter:
+          $ref: "#/components/schemas/DetailCounter"
         createdByName:
           type: string
         customer:
@@ -74895,6 +75305,72 @@ components:
           format: date
         status:
           type: string
+    ServiceItemList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceItemView"
+    ServiceItemRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        gstExempt:
+          type: boolean
+        gstRate:
+          type: string
+          maxLength: 6
+          minLength: 0
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        rate:
+          type: string
+          maxLength: 11
+          minLength: 0
+        sacCode:
+          type: string
+          pattern: "99[0-9]{4}"
+      required:
+      - name
+      - rate
+      - sacCode
+    ServiceItemUpdate:
+      type: object
+      properties:
+        service:
+          $ref: "#/components/schemas/ServiceItemRequest"
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - service
+      - version
+    ServiceItemView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        gstExempt:
+          type: boolean
+        gstRate:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        rate:
+          type: string
+        sacCode:
+          type: string
+        version:
+          type: integer
+          format: int64
     SettingGroup:
       type: object
       properties:
@@ -79699,6 +80175,33 @@ components:
       - allowsDecimal
       - code
       - name
+    UnknownBarcodeFound:
+      type: object
+      properties:
+        inactiveItemId:
+          type: string
+          format: uuid
+        inactiveItemName:
+          type: string
+        referenceAvailable:
+          type: boolean
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnknownBarcodeSuggestion"
+    UnknownBarcodeSuggestion:
+      type: object
+      properties:
+        composition:
+          type: string
+        manufacturer:
+          type: string
+        name:
+          type: string
+        packaging:
+          type: string
+        referenceId:
+          type: string
     UnratedHsn:
       type: object
       properties:
@@ -80118,51 +80621,6 @@ components:
         usedMessages:
           type: integer
           format: int64
-    WhatsAppConnection:
-      type: object
-      properties:
-        connected:
-          type: boolean
-        enabled:
-          type: boolean
-        phoneNumberId:
-          type: string
-        language:
-          type: string
-        webhookPath:
-          type: string
-        lastOkAt:
-          type: string
-          format: date-time
-        lastError:
-          type: string
-        accepted:
-          type: integer
-          format: int64
-        delivered:
-          type: integer
-          format: int64
-        read:
-          type: integer
-          format: int64
-        failed:
-          type: integer
-          format: int64
-    WhatsAppConnectionRequest:
-      type: object
-      properties:
-        phoneNumberId:
-          type: string
-        language:
-          type: string
-        accessToken:
-          type: string
-        appSecret:
-          type: string
-        verifyToken:
-          type: string
-        enabled:
-          type: boolean
     WhatsAppMessage:
       type: object
       properties:
@@ -80727,47 +81185,6 @@ components:
           type: string
         value:
           type: string
-    ZohoConnectionRequest:
-      type: object
-      properties:
-        organisationId:
-          type: string
-        clientId:
-          type: string
-        clientSecret:
-          type: string
-        refreshToken:
-          type: string
-        enabled:
-          type: boolean
-    ZohoStatus:
-      type: object
-      properties:
-        connected:
-          type: boolean
-        enabled:
-          type: boolean
-        organisationId:
-          type: string
-        clientId:
-          type: string
-        lastOkAt:
-          type: string
-          format: date-time
-        lastError:
-          type: string
-        synced:
-          type: integer
-          format: int64
-    ZohoSyncRequest:
-      type: object
-      properties:
-        from:
-          type: string
-          format: date
-        to:
-          type: string
-          format: date
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

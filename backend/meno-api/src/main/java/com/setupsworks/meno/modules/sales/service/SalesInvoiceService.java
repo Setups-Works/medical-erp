@@ -176,7 +176,17 @@ public class SalesInvoiceService {
             String tcsPct, String tcsAmount, String tdsPct, String tdsAmount, String buyerDl, String sellerDl,
             UUID pharmacistId, String pharmacistName, String pharmacistRegNo, String pharmacistCouncilState,
             List<DetailLine> lines, DetailTotals totals, Instant postedAt, Instant cancelledAt,
-            String cancelReason, String createdByName, long version, List<DetailAction> actions) {
+            String cancelReason, String createdByName, long version, List<DetailAction> actions,
+            DetailCounter counter) {
+    }
+
+    /** What a counter bill adds: walk-in details, doctor, services (POS-26) and the state supplied to (GST-01). Any may be empty. */
+    public record DetailCounter(String mobile, Integer age, String gender, String address, String doctorName,
+            String placeOfSupply, List<DetailService> services, String servicesTotal) {
+    }
+
+    public record DetailService(int lineNo, String name, String sacCode, String qty, String rate, String gstRate,
+            String taxable, String cgst, String sgst, String igst, String lineTotal) {
     }
 
     public record Filters(String q, String status, UUID partyId, UUID branchId, LocalDate from, LocalDate to) {
@@ -575,7 +585,16 @@ public class SalesInvoiceService {
                 h.pharmacistRegNo(), h.pharmacistCouncilState(), lines,
                 totals, h.postedAt(), h.cancelledAt(), h.cancelReason(), h.createdByName(), h.version(),
                 Arrays.stream(DetailActionKey.values()).map(k -> new DetailAction(k,
-                        k == DetailActionKey.REPRINT && h.status().equals("POSTED"), k.reason)).toList());
+                        k == DetailActionKey.REPRINT && h.status().equals("POSTED"), k.reason)).toList(),
+                counter(tenantId, id));
+    }
+
+    private DetailCounter counter(UUID tenantId, UUID id) {
+        List<DetailService> services = store.serviceLines(tenantId, id).stream().map(s -> new DetailService(s.lineNo(), s.name(),
+                s.sacCode(), money(s.qty()), money(s.rate()), money(s.gstRate()), money(s.taxable()), money(s.cgst()), money(s.sgst()),
+                money(s.igst()), money(s.lineTotal()))).toList();
+        return store.counter(tenantId, id).map(c -> new DetailCounter(c.mobile(), c.age(), c.gender(), c.address(), c.doctorName(),
+                c.placeOfSupply(), services, money(c.servicesTotal()))).orElse(null);
     }
 
     private static DetailLine detailLine(SalesInvoiceStore.Line l) {

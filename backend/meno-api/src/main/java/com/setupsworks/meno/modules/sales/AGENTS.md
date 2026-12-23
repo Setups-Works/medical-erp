@@ -218,3 +218,10 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - `agent` is the document master kind `agents` (`/api/v1/document-masters/agents`): code, name, mobile, email, PAN, GSTIN (its PAN must match), commission %. Error codes `SALES_AGENT_*`, `SALES_MASTER_PAN_INVALID`. Never deleted, only inactive.
 - `customer_sales_setup` carries `agent_id` and the customer's own `agent_commission_percent` / `salesman_commission_percent` (empty = the master's). `SALES_AGENT_INVALID`, `SALES_COMMISSION_INVALID`.
 - `api.CommissionFigures` is the one commission calculation (salesman report, commission report, voucher): per customer, net posted sales (bills less returns) x the customer's own percent else the master's; rounded once per payee. Base before GST unless `meno.reporting.salesmen.commission-on=TOTAL`. A bill counts for whoever is on the customer now; bills carry no agent of their own.
+
+## Counter billing, completed (`/sales/pos`, Hub BE #1298 / FE #1299, `V202612281000`)
+- `PosCounterController`: doctors, services, `POST /pos/safety`, `POST /pos/conversions`, unknown barcode, repeat walk-ins. A bill may be services only.
+- Services (`service_item`, `sales_service_line`) never touch stock. Their tax is part of the bill totals, so any new report or print of tax must add them (`SalesInvoicePrintService.taxSummary` does).
+- `PosBillService` recomputes the safety warnings when the bill is saved; the client's list is never trusted. Who may confirm is the setting `compliance.safety_warnings` plus the permission `sales.safety.acknowledge`. `sales_safety_ack` and the audit name medicines, never the allergy.
+- A conversion is checked again on save (permission, same salts, prescription setting; not the price) and kept on the line as `converted_from_*`.
+- Compliance data comes only through `sales.api.DispensingFacts`, which the compliance module implements.
