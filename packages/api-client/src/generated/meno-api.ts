@@ -9916,6 +9916,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/onboarding/businesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Businesses in set-up, longest without a move first
+         * @description platform.customer.view. Without a stage, businesses past their first bills are left out. Suspended businesses are never listed.
+         */
+        get: operations["listOnboardingBusinesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/onboarding/businesses/{id}/helper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose who helps a business
+         * @description platform.onboarding.manage. If-Match: the business's version (0 when it never had a helper).
+         */
+        put: operations["assignOnboardingHelper"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/onboarding/businesses/{id}/nudges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Messages that fit a business now, and those already sent
+         * @description platform.onboarding.manage. The owner's address is masked.
+         */
+        get: operations["getOnboardingNudges"];
+        put?: never;
+        /**
+         * Send the owner a set-up reminder
+         * @description platform.onboarding.manage.
+         */
+        post: operations["sendOnboardingNudge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/onboarding/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Businesses per step, stuck ones and the sign-up funnel
+         * @description platform.customer.view. days: one of funnel.windows.
+         */
+        get: operations["getOnboardingOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/plans": {
         parameters: {
             query?: never;
@@ -27547,6 +27631,125 @@ export interface components {
             key: string;
             payload: string;
             signature: string;
+        };
+        OnboardingBusiness: {
+            /** Format: int64 */
+            bills?: number;
+            code?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int64 */
+            daysInStage?: number;
+            /** Format: uuid */
+            helperId?: string;
+            helperName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            lastActivityAt?: string;
+            /** Format: date-time */
+            lastNudgeAt?: string;
+            name?: string;
+            planName?: string;
+            stage?: string;
+            stageLabel?: string;
+            /** Format: int64 */
+            stepsDone?: number;
+            /** Format: int64 */
+            stepsTotal?: number;
+            stuck?: boolean;
+            /** Format: int32 */
+            trialDaysLeft?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        OnboardingBusinessPage: {
+            items?: components["schemas"]["OnboardingBusiness"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        OnboardingFunnel: {
+            /** Format: int32 */
+            days?: number;
+            steps?: components["schemas"]["OnboardingFunnelStep"][];
+            windows?: number[];
+        };
+        OnboardingFunnelStep: {
+            /** Format: int64 */
+            businesses?: number;
+            code?: string;
+            label?: string;
+            /** Format: int32 */
+            percent?: number;
+        };
+        OnboardingHelper: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        /** @description helperId null removes the helper. */
+        OnboardingHelperRequest: {
+            /** Format: uuid */
+            helperId?: string;
+        };
+        OnboardingNudge: {
+            channel?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            sentAt?: string;
+            sentBy?: string;
+            sentTo?: string;
+            templateLabel?: string;
+        };
+        OnboardingNudgeChannel: {
+            code?: string;
+            label?: string;
+            sendsTo?: string;
+            unavailable?: string;
+        };
+        OnboardingNudgePreview: {
+            body?: string;
+            label?: string;
+            subject?: string;
+            template?: string;
+        };
+        /** @description id is made by the client: sending it again sends no second message. */
+        OnboardingNudgeRequest: {
+            channel: string;
+            /** Format: uuid */
+            id: string;
+            template: string;
+        };
+        OnboardingNudges: {
+            channels?: components["schemas"]["OnboardingNudgeChannel"][];
+            history?: components["schemas"]["OnboardingNudge"][];
+            /** Format: date-time */
+            nextAllowedAt?: string;
+            templates?: components["schemas"]["OnboardingNudgePreview"][];
+        };
+        OnboardingPipelineOverview: {
+            funnel?: components["schemas"]["OnboardingFunnel"];
+            helpers?: components["schemas"]["OnboardingHelper"][];
+            stages?: components["schemas"]["OnboardingStage"][];
+            /** Format: int64 */
+            stuck?: number;
+            /** Format: int32 */
+            stuckDays?: number;
+        };
+        OnboardingStage: {
+            /** Format: int64 */
+            businesses?: number;
+            code?: string;
+            label?: string;
+            /** Format: int64 */
+            stuck?: number;
         };
         OpeningBalanceCheck: {
             anyRecorded?: boolean;
@@ -59316,6 +59519,267 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SoldLicenseDetail"];
+                };
+            };
+        };
+    };
+    listOnboardingBusinesses: {
+        parameters: {
+            query?: {
+                q?: string;
+                stage?: string;
+                helperId?: string;
+                unassigned?: boolean;
+                stuck?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBusinessPage"];
+                };
+            };
+            /** @description PLATFORM_ONBOARDING_STAGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBusinessPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBusinessPage"];
+                };
+            };
+        };
+    };
+    assignOnboardingHelper: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingHelperRequest"];
+            };
+        };
+        responses: {
+            /** @description The business after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBusiness"];
+                };
+            };
+            /** @description PLATFORM_ONBOARDING_HELPER_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBusiness"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBusiness"];
+                };
+            };
+            /** @description PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBusiness"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBusiness"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBusiness"];
+                };
+            };
+        };
+    };
+    getOnboardingNudges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Templates filled in, channels and history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingNudges"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingNudges"];
+                };
+            };
+            /** @description PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingNudges"];
+                };
+            };
+        };
+    };
+    sendOnboardingNudge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingNudgeRequest"];
+            };
+        };
+        responses: {
+            /** @description The message as recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingNudge"];
+                };
+            };
+            /** @description PLATFORM_NUDGE_TEMPLATE_INVALID, PLATFORM_NUDGE_CHANNEL_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingNudge"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingNudge"];
+                };
+            };
+            /** @description PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingNudge"];
+                };
+            };
+            /** @description PLATFORM_NUDGE_TOO_SOON, PLATFORM_NUDGE_CHANNEL_OFF, PLATFORM_NUDGE_NOT_NEEDED, PLATFORM_NUDGE_ID_USED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingNudge"];
+                };
+            };
+        };
+    };
+    getOnboardingOverview: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stages in order, the funnel and the staff who can help */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingPipelineOverview"];
+                };
+            };
+            /** @description PLATFORM_ONBOARDING_PERIOD_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingPipelineOverview"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingPipelineOverview"];
                 };
             };
         };

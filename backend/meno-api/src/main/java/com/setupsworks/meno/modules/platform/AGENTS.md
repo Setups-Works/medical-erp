@@ -1,6 +1,6 @@
 # Module `platform` — AGENTS.md
 
-**Owner:** Nitheesh · **QA:** Ashok · **Phase:** P2 · **Features:** PLT-22, PLT-39, PLT-44, SEC-07 · **ADR:** 0020, 0021
+**Owner:** Nitheesh · **QA:** Ashok · **Phase:** P2 · **Features:** PLT-22, PLT-28, PLT-39, PLT-44, SEC-07 · **ADR:** 0020, 0021
 
 ## Purpose
 MENO staff realm (sign-in, platform permissions) and shared reference lists every tenant reads (PIN codes, IFSC).
@@ -108,3 +108,10 @@ Automatic halt of a desktop rollout on crash rate (needs crash reports from the 
 ## Keys and secrets (SEC-03, SEC-04, `/platform/keys`)
 - `GET /api/v1/platform/keys` (`platform.security.view`): key ids per keyring, last rotation per vault with the due date (`meno.security.rotation-days`, default 365), and which secrets are set. Never a value.
 - SEC-03 is still open: data keys are per value, not per tenant, the wrapping keys come from the environment (not a Key Vault call), and rotation is started by hand.
+
+## Onboarding pipeline (PLT-28, `/platform/onboarding`, `V202612262300`)
+- `OnboardingPipelineService` / `OnboardingPipelineController` (`/api/v1/platform/onboarding`): `GET /overview?days=` (businesses and stuck ones per stage, funnel, helpers), `GET /businesses` (`q`, `stage`, `helperId`, `unassigned`, `stuck`, paged) with `platform.customer.view`; `PUT /businesses/{id}/helper` (If-Match, 0 = never had one), `GET|POST /businesses/{id}/nudges` with `platform.onboarding.manage`.
+- Staff read no tenant rows: `platform_onboarding_pipeline(bills)` (codes, dates, counts) and `platform_onboarding_contact(tenant)` (the owner's address, for sending only) are security definer and empty outside the platform realm. The API answers a masked address only; `onboarding_nudge.sent_to` holds the masked one.
+- Stage = the first thing still to do: `VERIFY`, a required step's code, `GO_LIVE`, `LIVE`, `FIRST_BILLS`. Suspended businesses are not listed but stay in the funnel; practice copies are left out everywhere.
+- A nudge is recorded, then sent after commit through `notification::api`. The client's id makes a repeat send nothing; one message per business per `nudge-gap-hours`. A failed delivery is logged by the notification module, not shown here.
+- WhatsApp is off (`meno.platform.onboarding.whatsapp-enabled`, R-72). Templates are rows of `onboarding_nudge_template` (no screen to edit them). Tables `onboarding_case`, `onboarding_nudge_template`, `onboarding_nudge`. Audited through `platform_change`.

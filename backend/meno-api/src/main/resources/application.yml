@@ -309,6 +309,14 @@ meno:
       rp-id: ${MENO_WEBAUTHN_RP_ID:}
       rp-name: ${MENO_WEBAUTHN_RP_NAME:MENO staff}
       origins: ${MENO_WEBAUTHN_ORIGINS:}
+    # Onboarding pipeline (PLT-28): when a business counts as stuck, the bills that finish the funnel, and reminders to owners.
+    # WhatsApp stays off until owners are asked for their opt-in (R-72).
+    onboarding:
+      stuck-days: ${MENO_ONBOARDING_STUCK_DAYS:7}
+      first-bills: ${MENO_ONBOARDING_FIRST_BILLS:100}
+      nudge-gap-hours: ${MENO_ONBOARDING_NUDGE_GAP_HOURS:24}
+      whatsapp-enabled: ${MENO_ONBOARDING_WHATSAPP_ENABLED:false}
+      link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}
     # Responsible disclosure (SEC-16): security.txt and /security/disclosure. Contact and base URL empty = no security.txt.
     # Public status page (ADM-16): the notice period for planned maintenance, the in-app banner window and the history shown.
     status:
