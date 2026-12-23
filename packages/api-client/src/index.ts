@@ -981,3 +981,5 @@ export type RetentionOverview = S["RetentionOverview"];
 export type RetentionPolicy = S["RetentionPolicy"];
 export type DeletionRequest = S["DeletionRequest"];
 export type TrustCentre = S["TrustCentre"];
+export type SupportTicket = S["SupportTicket"];
+export type SupportThread = S["SupportThread"];

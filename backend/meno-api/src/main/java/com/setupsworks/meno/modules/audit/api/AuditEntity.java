@@ -16,7 +16,7 @@ public enum AuditEntity {
     LICENCE("Licences"),
     BRANCH("Branch"),
     BOOKS("Books"),
-    SETTINGS("Settings"),
+    SETTINGS("Settings"), SUPPORT_TICKET("Support ticket"),
     ONBOARDING("Set-up"),
     ITEM("Medicine"),
     MANUFACTURER("Manufacturer"),

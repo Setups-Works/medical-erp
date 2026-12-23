@@ -19,6 +19,11 @@ export const keys = {
   thisDevice: ["devices", "this-computer"] as const,
   tenantBills: ["admin", "billing"] as const,
   retention: ["admin", "retention"] as const,
+  support: {
+    help: ["support", "help"] as const,
+    list: (staff: boolean) => ["support", "list", staff] as const,
+    thread: (staff: boolean, id: string) => ["support", "thread", staff, id] as const,
+  },
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,

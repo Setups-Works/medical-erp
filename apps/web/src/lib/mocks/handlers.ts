@@ -1282,6 +1282,7 @@ function auditEntries(t: MockTenant) {
     }))
     .sort((a, b) => b.at.localeCompare(a.at));
 }
+const mockTickets: Record<string, unknown>[] = [];
 const auditHandlers = [
   http.get(
     `${API}/audit-events/options`,
@@ -15506,6 +15507,19 @@ export const builtHandlers = [
       answers: [{ question: "Are passwords stored in readable form?", answer: "No." }],
     }),
   ),
+  http.get(`${API}/support/help`, () =>
+    HttpResponse.json({
+      articles: [{ slug: "returns", category: "Billing", title: "Correct a posted bill", body: "Raise a sales return." }],
+      priorities: [{ priority: "HIGH", label: "High", responseHours: 4, resolveHours: 24 }],
+    }),
+  ),
+  http.get(`${API}/support/tickets`, () => HttpResponse.json({ items: mockTickets })),
+  http.post(`${API}/support/tickets`, async ({ request }) => {
+    const body = (await request.json()) as { subject: string; priority: string };
+    mockTickets.unshift({ id: "t-1", number: 1, subject: body.subject, priority: body.priority, status: "OPEN", overdue: false, escalated: false });
+    return HttpResponse.json({ ticket: mockTickets[0], messages: [] });
+  }),
+  http.get(`${API}/platform/support/tickets`, () => HttpResponse.json({ items: mockTickets })),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",
