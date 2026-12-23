@@ -14,6 +14,7 @@ import { useGoToShortcuts } from "@/hooks/useGoToShortcuts";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PHONE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { BranchPicker } from "./BranchPicker";
+import { DesktopMenuSync } from "./DesktopMenuSync";
 import { DeviceGuard } from "./DeviceGuard";
 import { StatusBanner } from "./StatusBanner";
 import { SupportBanner } from "./SupportBanner";
@@ -58,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const menu = useMemo(() => (waiting ? [] : buildMenu(edition, permissions.has)), [waiting, edition, permissions]);
   return (
     <ShellFrame menu={menu} items={NAV_ITEMS} home="/dashboard/" label="Main" status={<TopBarStatus />} account={(row) => <UserMenu row={row} />}>
+      <DesktopMenuSync menu={menu} has={permissions.has} />
       {children}
       <DeviceGuard />
       <BranchPicker />
