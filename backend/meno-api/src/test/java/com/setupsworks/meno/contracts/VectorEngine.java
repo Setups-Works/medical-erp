@@ -15,7 +15,7 @@ import com.setupsworks.meno.modules.pricing.api.Margin;
 import com.setupsworks.meno.modules.pricing.api.PricingEngine;
 import com.setupsworks.meno.modules.sales.api.CombinedBill;
 import com.setupsworks.meno.modules.sales.api.Tender;
-import com.setupsworks.meno.modules.taxation.api.GstCalculator;
+import com.setupsworks.meno.common.gst.GstCalculator;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -127,7 +127,7 @@ final class VectorEngine {
     private static JsonNode placeOfSupply(JsonNode in) {
         String gstin = in.path("gstin").isMissingNode() ? null : in.path("gstin").asString();
         String state = in.path("stateCode").isMissingNode() ? null : in.path("stateCode").asString();
-        var r = com.setupsworks.meno.modules.taxation.api.PlaceOfSupply.determine(in.path("branchState").asString(), gstin, state);
+        var r = com.setupsworks.meno.common.gst.PlaceOfSupply.determine(in.path("branchState").asString(), gstin, state);
         return JSON.createObjectNode().put("supplyState", r.supplyState()).put("supplyType", r.supplyType());
     }
 

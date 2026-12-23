@@ -21,6 +21,7 @@ import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.inventory.domain.MovementDirection;
+import com.setupsworks.meno.modules.inventory.domain.MovementType;
 import com.setupsworks.meno.modules.inventory.repository.MovementStore;
 import com.setupsworks.meno.modules.inventory.repository.MovementStore.Filter;
 import com.setupsworks.meno.modules.inventory.repository.MovementStore.Row;
@@ -73,7 +74,7 @@ class StockMovementServiceTest {
         verify(permissions).require("inventory.stock.view");
         assertThat(page.to()).isEqualTo(LocalDate.of(2026, 12, 5));
         assertThat(page.from()).isEqualTo(LocalDate.of(2026, 11, 6));
-        assertThat(page.types()).contains("SALE", "ADJUSTMENT").hasSize(10);
+        assertThat(page.types()).containsExactlyElementsOf(MovementType.names());
         assertThat(page.items()).hasSize(1);
         assertThat(page.items().get(0).qtyChange()).isEqualTo("-3.5000");
         assertThat(page.items().get(0).sourceNo()).isEqualTo("ADJ/26-27/000001");

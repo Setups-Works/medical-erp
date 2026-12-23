@@ -4,7 +4,7 @@ import static com.setupsworks.meno.common.money.Decimals.div;
 import static com.setupsworks.meno.common.money.Decimals.orZero;
 import static com.setupsworks.meno.common.money.Decimals.round;
 
-import com.setupsworks.meno.modules.taxation.api.GstCalculator;
+import com.setupsworks.meno.common.gst.GstCalculator;
 import java.math.BigDecimal;
 
 /** Loose sale and suggested PTR, CALCULATIONS.md sections 7 and 9. Twin of {@code looseSale} / {@code suggestedPtr}. */
