@@ -25427,6 +25427,63 @@ paths:
       summary: Post an update on a notice
       tags:
       - Status page
+  /api/v1/platform/support/tickets:
+    get:
+      operationId: listSupportQueue
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTickets"
+          description: Success
+      summary: Every open ticket, for MENO staff
+      tags:
+      - Support desk
+  /api/v1/platform/support/tickets/{id}:
+    get:
+      operationId: getSupportQueueTicket
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThread"
+          description: Success
+      summary: A ticket, for MENO staff
+      tags:
+      - Support desk
+  /api/v1/platform/support/tickets/{id}/messages:
+    post:
+      operationId: answerSupportTicket
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportReplyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThread"
+          description: Success
+      summary: Answer or resolve
+      tags:
+      - Support desk
   /api/v1/pos/bills:
     post:
       operationId: posPost
@@ -41137,6 +41194,138 @@ paths:
       summary: Set the agreed rate of a medicine for a supplier
       tags:
       - Supplier prices
+  /api/v1/support/help:
+    get:
+      operationId: getHelpCentre
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpCentre"
+          description: Success
+      summary: Help articles and support targets
+      tags:
+      - Support desk
+  /api/v1/support/tickets:
+    get:
+      operationId: listSupportTickets
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTickets"
+          description: Success
+      summary: My tickets
+      tags:
+      - Support desk
+    post:
+      operationId: openSupportTicket
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportTicketRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThread"
+          description: Success
+      summary: Open a ticket
+      tags:
+      - Support desk
+  /api/v1/support/tickets/{id}:
+    get:
+      operationId: getSupportTicket
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThread"
+          description: Success
+      summary: A ticket with its messages
+      tags:
+      - Support desk
+  /api/v1/support/tickets/{id}/escalate:
+    post:
+      operationId: escalateSupportTicket
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThread"
+          description: Success
+      summary: Escalate an overdue ticket
+      tags:
+      - Support desk
+  /api/v1/support/tickets/{id}/messages:
+    post:
+      operationId: replySupportTicket
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportReplyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThread"
+          description: Success
+      summary: Reply
+      tags:
+      - Support desk
+  /api/v1/support/tickets/{id}/rating:
+    post:
+      operationId: rateSupportTicket
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportRatingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThread"
+          description: Success
+      summary: Rate a resolved ticket
+      tags:
+      - Support desk
   /api/v1/sync/counters:
     get:
       description: Filter by branch and by active.
@@ -55937,6 +56126,17 @@ components:
         openCount:
           type: integer
           format: int64
+    HelpArticle:
+      type: object
+      properties:
+        slug:
+          type: string
+        category:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
     HelpCallRequestBody:
       type: object
       properties:
@@ -55999,6 +56199,17 @@ components:
           type: string
         label:
           type: string
+    HelpCentre:
+      type: object
+      properties:
+        articles:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpArticle"
+        priorities:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportPriority"
     HelpChatView:
       type: object
       properties:
@@ -74952,6 +75163,113 @@ components:
         version:
           type: integer
           format: int64
+    SupportMessage:
+      type: object
+      properties:
+        fromStaff:
+          type: boolean
+        authorName:
+          type: string
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    SupportPriority:
+      type: object
+      properties:
+        priority:
+          type: string
+        label:
+          type: string
+        responseHours:
+          type: integer
+          format: int32
+        resolveHours:
+          type: integer
+          format: int32
+    SupportRatingRequest:
+      type: object
+      properties:
+        rating:
+          type: integer
+          format: int32
+        comment:
+          type: string
+    SupportReplyRequest:
+      type: object
+      properties:
+        body:
+          type: string
+        resolve:
+          type: boolean
+      required:
+      - body
+    SupportThread:
+      type: object
+      properties:
+        ticket:
+          $ref: "#/components/schemas/SupportTicket"
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportMessage"
+    SupportTicket:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        businessName:
+          type: string
+        subject:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        respondBy:
+          type: string
+          format: date-time
+        resolveBy:
+          type: string
+          format: date-time
+        firstResponseAt:
+          type: string
+          format: date-time
+        overdue:
+          type: boolean
+        escalated:
+          type: boolean
+        rating:
+          type: integer
+          format: int32
+    SupportTicketRequest:
+      type: object
+      properties:
+        subject:
+          type: string
+        priority:
+          type: string
+        body:
+          type: string
+      required:
+      - body
+      - priority
+      - subject
+    SupportTickets:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportTicket"
     TaxRate:
       type: object
       properties:

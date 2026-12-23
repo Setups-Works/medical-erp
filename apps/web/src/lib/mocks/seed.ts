@@ -196,7 +196,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
 
 // Batch categories (IJX-03, V202612141200): OW IM see and manage them.
 for (const role of ["OWNER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "inventory.batchcategory.manage", "inventory.batchcategory.view"];
-for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "audit.datahealth.view", "subscription.billing.view", "compliance.retention.view", "compliance.retention.manage"];
+for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "audit.datahealth.view", "subscription.billing.view", "compliance.retention.view", "compliance.retention.manage", "tenancy.support.use"];
 
 // goods received notes (PUR-03): view and manage for the roles that receive stock. Appended here, not in the lists above,
 // so this block stays apart from the other purchase permissions.

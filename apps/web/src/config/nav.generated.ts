@@ -162,6 +162,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Audit Logs","route":"/admin/audit","edition":"B","features":["PLT-12"],"permission":"audit.log.view","live":true},
   {"group":"Administration","label":"Login History","route":"/admin/login-history","edition":"B","features":["ADM-05"],"permission":"audit.log.view","live":true},
   {"group":"Administration","label":"Data Health","route":"/admin/data-health","edition":"B","features":["ADM-14"],"permission":"audit.datahealth.view","live":true},
+  {"group":"Administration","label":"Help & Support","route":"/help","edition":"B","features":["ADM-11","ADM-17"],"permission":"tenancy.support.use","live":true},
   {"group":"Administration","label":"Data Retention","route":"/admin/retention","edition":"B","features":["ADM-09","CMP-07"],"permission":"compliance.retention.view","live":true},
   {"group":"Administration","label":"Billing & Invoices","route":"/admin/billing","edition":"B","features":["ADM-10"],"permission":"subscription.billing.view","live":true},
   {"group":"Administration","label":"Integrations","route":"/admin/integrations","edition":"B","features":["ADM-01"],"live":false},
