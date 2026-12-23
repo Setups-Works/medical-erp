@@ -16,6 +16,7 @@ import com.setupsworks.meno.modules.notification.api.EmailSender;
 import com.setupsworks.meno.security.TenantContext;
 import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.FakeGsp;
 import com.setupsworks.meno.modules.sales.api.DashboardCount;
 import com.setupsworks.meno.modules.sales.api.WholesaleOrderCounts;
 import com.setupsworks.meno.support.TestcontainersConfiguration;
@@ -50,7 +51,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(properties = {
         "meno.security.jwt.allow-ephemeral-key=true",
         "meno.auth.refresh-cookie-secure=false",
-        "meno.signup.terms-version=items-terms"
+        "meno.signup.terms-version=items-terms",
+        "meno.gsp.allow-insecure=true",
+        "meno.security.vault.wrapping-keyring=test:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "meno.security.vault.key-id=test"
 })
 @AutoConfigureMockMvc
 class WholesaleInvoiceIntegrationTest {
@@ -143,6 +147,44 @@ class WholesaleInvoiceIntegrationTest {
     }
 
     @SuppressWarnings("unchecked")
+    /** INT-01: the business's own GSP account makes the IRN, and a refused call leaves the reason on the connection. */
+    @Test
+    void theEInvoiceGoesThroughTheBusinesssOwnProvider() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-gsp", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "wh-gsp-b", "items-terms");
+        Stock s = shop(o);
+        gst(o, s);
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> {
+            jdbc.update("update party set gstin = '33ABCDE1234F1Z5' where id = ?", s.customer());
+            jdbc.update("update company set registration_type = 'REGULAR', gstin = '33ABCDE1234F1Z7' where tenant_id = ?", o.tenantId());
+            jdbc.update("insert into party_address (id, tenant_id, party_id, address_type, line1, pincode, state_code, city, created_at, updated_at) values (?, ?, ?, 'BILLING', '5 Market Road', '600002', '33', 'Chennai', now(), now())",
+                    Uuids.v7(), o.tenantId(), s.customer());
+            return null;
+        });
+        String id = postedInvoice(o, s, "");
+        setting(o, "einvoice.enabled", "true");
+        setting(o, "einvoice.provider", "GSP");
+        setting(o, "einvoice.turnover_crore", "12");
+        call(post(WH + "/" + id + "/einvoice"), o).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("GSP_NOT_CONNECTED"));
+        try (FakeGsp gsp = new FakeGsp()) {
+            String connection = "{\"einvoiceUrl\":\"%s\",\"authHeader\":\"X-Api-Key\",\"key\":\"test-gsp-key\"}".formatted(gsp.url("/einvoice"));
+            call(put("/api/v1/gst-provider").contentType(JSON).content(connection), o).andExpect(status().isOk()).andExpect(jsonPath("$.connected").value(true));
+            call(put("/api/v1/gst-provider").contentType(JSON).content("{\"einvoiceUrl\":\"%s\",\"authHeader\":\"X-Api-Key\"}".formatted(gsp.url("/elsewhere"))), o)
+                    .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("GSP_KEY_NEEDED"));
+            get(other.bearer(), "/api/v1/gst-provider").andExpect(jsonPath("$.connected").value(false));
+            gsp.answer(401, "{\"message\":\"bad key\"}");
+            call(post("/api/v1/gst-provider/test"), o).andExpect(status().isOk()).andExpect(jsonPath("$.lastError").value("The provider refused the key (401)."));
+            gsp.answer(400, "{\"message\":\"Duplicate IRN\"}");
+            call(post(WH + "/" + id + "/einvoice"), o).andExpect(status().isBadGateway()).andExpect(jsonPath("$.code").value("GSP_PROVIDER_ERROR"));
+            get(o.bearer(), "/api/v1/gst-provider").andExpect(jsonPath("$.lastError").value("The provider answered 400: Duplicate IRN"));
+            gsp.answer(200, "{\"data\":{\"Irn\":\"%s\",\"AckNo\":\"112010000000001\",\"AckDt\":\"2026-12-23 10:15:00\",\"SignedQRCode\":\"signed-qr\"}}".formatted("a".repeat(64)));
+            call(post(WH + "/" + id + "/einvoice"), o).andExpect(status().isOk()).andExpect(jsonPath("$.issuedBy").value("GSP")).andExpect(jsonPath("$.irn").value("a".repeat(64)));
+            assertThat(gsp.keys).containsOnly("test-gsp-key");
+            assertThat(gsp.bodies.getLast()).contains("33ABCDE1234F1Z7");
+            get(o.bearer(), "/api/v1/gst-provider").andExpect(jsonPath("$.lastError").doesNotExist()).andExpect(jsonPath("$.lastOkAt").isNotEmpty());
+        }
+    }
+
     @Test
     void additionalChargesTheCombinedBillAndDispatchDetails() throws Exception {
         SignedUp o = CrossTenantSupport.signUp(mvc, "wh-main", "items-terms");

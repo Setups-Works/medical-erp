@@ -15,6 +15,7 @@ import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
 import com.setupsworks.meno.modules.notification.api.EmailSender;
 import com.setupsworks.meno.security.TenantContext;
 import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.FakeGsp;
 import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.meno.support.TestcontainersConfiguration;
 import java.sql.Date;
@@ -43,7 +44,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(properties = {
         "meno.security.jwt.allow-ephemeral-key=true",
         "meno.auth.refresh-cookie-secure=false",
-        "meno.signup.terms-version=items-terms"
+        "meno.signup.terms-version=items-terms",
+        "meno.gsp.allow-insecure=true",
+        "meno.security.vault.wrapping-keyring=test:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "meno.security.vault.key-id=test"
 })
 @AutoConfigureMockMvc
 class EwayBillIntegrationTest {
@@ -133,6 +137,26 @@ class EwayBillIntegrationTest {
             req.header("If-Match", ifMatch);
         }
         return mvc.perform(req);
+    }
+
+    /** INT-01: a prepared e-way bill is made through the business's provider and its number recorded. */
+    @Test
+    void anEwayBillCanBeMadeThroughTheProvider() throws Exception {
+        World w = world("eway-gsp", true);
+        SignedUp o = w.owner();
+        UUID big = invoice(w, "INV-GSP", "80000.00", "POSTED");
+        String id = JsonPath.read(send(o.bearer(), post(URL), prepare(big, partB()), null).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        String through = "/api/v1/gst-provider/eway-bills/" + id;
+        try (FakeGsp gsp = new FakeGsp()) {
+            send(o.bearer(), org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/gst-provider"),
+                    "{\"einvoiceUrl\":\"%s\",\"ewayUrl\":\"%s\",\"authHeader\":\"X-Api-Key\",\"key\":\"test-gsp-key\"}".formatted(gsp.url("/einvoice"), gsp.url("/eway")), null)
+                    .andExpect(status().isOk());
+            String day = TODAY.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            gsp.answer(200, "{\"ewayBillNo\":\"181000000001\",\"ewayBillDate\":\"%s 10:00:00 AM\",\"validUpto\":\"%s 11:59:00 PM\"}".formatted(day, day));
+            send(o.bearer(), post(through), "", "\"5\"").andExpect(status().isConflict());
+            send(o.bearer(), post(through), "", "\"0\"").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("GENERATED")).andExpect(jsonPath("$.ewbNo").value("181000000001"));
+            assertThat(gsp.bodies.getLast()).contains("INV-GSP");
+        }
     }
 
     @Test

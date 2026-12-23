@@ -198,6 +198,8 @@ Rules:
 | Administration | Data & Residency | /admin/data | B | PLT-37 |  |  | `data.exit.view` |
 | Administration | Assistant settings | /admin/assistant | B | AIA-08, AIA-10, AIA-11 |  |  | `assistant.settings.manage` |
 | Administration | Assistant documents | /admin/assistant/documents | B | AIA-12 |  |  | `assistant.documents.manage` |
+| Administration | Hospital pharmacy | /admin/integrations/hospital | B | INT-09, INT-13, INT-14 |  |  | `hospital.ip.view` |
+| Administration | Received prescriptions | /admin/integrations/prescriptions | B | INT-07, INT-08 |  |  | `hospital.rx.view` |
 | Administration | Single sign-on | /admin/sso | B | PLT-33, PLT-34 |  |  | `security.sso.manage` |
 | Administration | Security Policies | /admin/security | B | PLT-35, PLT-36 |  |  | `security.policy.view` |
 | Administration | Security Centre | /admin/security-center | B | SEC-12, SEC-13 |  |  | `security.centre.view` |

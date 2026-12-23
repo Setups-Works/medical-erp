@@ -47,6 +47,20 @@ export function useRecordEway() {
   });
 }
 
+/** The GST provider connection, for people who may see it; used to offer "Send to GST provider" (INT-01). */
+export const useGspConnection = (enabled: boolean) => useQuery({ queryKey: keys.gsp, queryFn: () => api.get("/api/v1/gst-provider"), enabled, retry: false });
+
+export function useSendEway() {
+  const done = useAfterChange();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const bill = await api.get("/api/v1/eway-bills/{id}", { params: { id } });
+      return api.post("/api/v1/gst-provider/eway-bills/{id}", { params: { id }, ifMatch: bill.version });
+    },
+    onSettled: done,
+  });
+}
+
 export function useCancelEway() {
   const done = useAfterChange();
   return useMutation({ mutationFn: ({ id, version, reason }: { id: string; version: number; reason: string }) => api.post("/api/v1/eway-bills/{id}/cancel", { params: { id }, body: { reason }, ifMatch: version }), onSettled: done });
