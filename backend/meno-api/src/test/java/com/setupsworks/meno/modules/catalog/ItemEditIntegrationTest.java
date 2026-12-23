@@ -142,6 +142,54 @@ class ItemEditIntegrationTest {
     }
 
     @Test
+    void savingAddsTheMissingMastersAndKeepsAPackUnitOnceSet() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "itemmasters", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "itemmastersb", "items-terms");
+        UUID id = item(owner, "ACC1", "Accel Plus Tablet", null);
+
+        Map<String, Object> body = body("Accel Plus Tablet");
+        body.put("brand", "Accel Plus");
+        body.put("manufacturerName", "Demo Labs Ltd");
+        body.put("marketedBy", "Demo Marketing");
+        body.put("composition", "Aceclofenac (100mg) + Paracetamol (325mg)");
+        body.put("referenceId", "DDID0001");
+        body.put("classification", Map.of("categoryName", "Pain relief", "therapeuticClassName", "Pain relief",
+                "packUnitName", "Refill pouch"));
+        save(owner, id, 0, body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.category.name").value("Pain relief"))
+                .andExpect(jsonPath("$.therapeuticClass.name").value("Pain relief"))
+                .andExpect(jsonPath("$.packUnit.code").value("REFILLPOUC"))
+                .andExpect(jsonPath("$.source").value("MANUAL"));
+        assertThat(count(owner, "select count(*) from brand b join manufacturer m on m.id = b.manufacturer_id "
+                + "join manufacturer k on k.id = b.marketer_id where b.name = 'Accel Plus'")).isEqualTo(1);
+        assertThat(count(owner, "select count(*) from salt where name in ('Aceclofenac', 'Paracetamol')")).isEqualTo(2);
+        assertThat(count(owner, "select count(*) from composition")).isEqualTo(1);
+        assertThat(count(other, "select count(*) from item_category where name = 'Pain relief'")).isZero();
+
+        // The same names again change nothing; without the block the three stay as they are.
+        save(owner, id, 1, body).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        body.remove("classification");
+        body.put("printName", "Accel Plus");
+        save(owner, id, 1, body).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.category.name").value("Pain relief"));
+
+        // Stock counts in the pack unit: another one is refused and leaves no new unit behind.
+        body.put("classification", Map.of("categoryName", "Pain relief", "packUnitName", "Other pouch"));
+        save(owner, id, 2, body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CATALOG_ITEM_UNIT_FIXED"));
+        assertThat(count(owner, "select count(*) from unit where name = 'Other pouch'")).isZero();
+
+        // Another business's category can't be used.
+        UUID foreign = Uuids.v7();
+        TenantContext.callAs(other.tenantId(), other.userId(), () -> jdbc.update("""
+                insert into item_category (id, tenant_id, kind, name, created_at, updated_at)
+                values (?, ?, 'CATEGORY', 'Theirs', now(), now())""", foreign, other.tenantId()));
+        body.put("classification", Map.of("categoryId", foreign.toString(), "packUnitName", "Refill pouch"));
+        save(owner, id, 2, body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CATALOG_CATEGORY_NOT_FOUND"));
+    }
+
+    @Test
     void refusesStaleAndInvalidChanges() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "itemrules", "items-terms");
         UUID id = item(owner, "ONE", "First Tablet", null);

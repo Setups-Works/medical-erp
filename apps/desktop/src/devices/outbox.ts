@@ -44,6 +44,13 @@ export class Outbox {
     return this.vault.writeSecret(OUTBOX, JSON.stringify([...bills, bill]));
   }
 
+  /** Puts bills from a backup back in the queue (DSK-06), skipping ones already waiting. Returns how many were added. */
+  restore(bills: readonly SignedBill[]): number {
+    const waiting = this.pending();
+    const added = bills.filter((b) => UUID.test(b.key) && !waiting.some((w) => w.key === b.key));
+    return added.length && this.vault.writeSecret(OUTBOX, JSON.stringify([...waiting, ...added])) ? added.length : 0;
+  }
+
   remove(key: unknown): boolean {
     if (typeof key !== "string") return false;
     return this.vault.writeSecret(OUTBOX, JSON.stringify(this.pending().filter((b) => b.key !== key)));

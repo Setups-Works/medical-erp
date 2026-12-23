@@ -582,3 +582,5 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 
 ## Store page (OMN-01)
 `/store/?s=` (`features/branches` `StorePageScreen`) is a public page outside the app shell; `StorePageForm` on `/admin/branches` sets it up. Hours are typed as text and read by `parseHours` in `@meno/validation`.
+
+- Search-as-you-type that acts on a result (the POS counter): while the list still answers the previous text (`keepPreviousData` + debounce) nothing in it may be picked; an early Enter waits for the answer (`PosSearch`).

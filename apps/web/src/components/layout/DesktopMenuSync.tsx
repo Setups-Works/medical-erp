@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { NavGroup } from "@/config/nav";
 import { useLogout } from "@/features/auth/queries";
 import { desktopMenu, type DesktopMenuData } from "@/features/desktop/menu";
+import { OfflineBackupDialog } from "@/features/desktop/OfflineBackupDialog";
 import { useTheme } from "@/hooks/useTheme";
 import { WIDE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { setBranchPickerOpen } from "@/stores/branchPicker";
@@ -28,6 +29,7 @@ export function DesktopMenuSync({ menu, has }: { menu: NavGroup[]; has: (permiss
   const wide = useMediaQuery(WIDE);
   const { toggle } = useTheme();
   const logout = useLogout();
+  const [backup, setBackup] = useState(false);
   const data = useMemo(() => desktopMenu(menu, has), [menu, has]);
 
   useEffect(() => {
@@ -45,10 +47,11 @@ export function DesktopMenuSync({ menu, has }: { menu: NavGroup[]; has: (permiss
         else if (command === "sidebar") (wide ? sidebarStore.toggleExpanded() : sidebarStore.setDrawer(true));
         else if (command === "theme") toggle();
         else if (command === "switch-branch") setBranchPickerOpen(true);
+        else if (command === "offline-backup") setBackup(true);
         else if (command === "find") document.querySelector<HTMLInputElement>('main input[type="search"]')?.focus();
         else if (command === "sign-out") signOut(undefined, { onSettled: () => router.replace("/login/") });
       }),
     [router, signOut, toggle, wide],
   );
-  return null;
+  return <OfflineBackupDialog open={backup} onOpenChange={setBackup} />;
 }

@@ -1,6 +1,6 @@
 # Competitor feature audit: Marg ERP, VarthagamSoft and others (24-11-2026)
 
-> Owner: Nitheesh · Research: Prakalya to confirm with pharmacy visits · Result: [FEATURES.md](../FEATURES.md) §27 (21 new features), §29 (19 more after the five-product pass) and §30 (6 from the Ekagraha codebase review), new pages in [PAGES.md](../PAGES.md), tasks in MENO Hub.
+> Owner: Nitheesh · Research: Prakalya to confirm with pharmacy visits · Result: [FEATURES.md](../FEATURES.md) §27 (21 new features), §29 (19 more after the five-product pass) and §30 (6 from an ERP codebase review), new pages in [PAGES.md](../PAGES.md), tasks in MENO Hub.
 
 ## 1. What was compared
 

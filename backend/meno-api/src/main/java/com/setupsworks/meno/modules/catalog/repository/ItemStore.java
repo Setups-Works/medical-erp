@@ -37,7 +37,15 @@ public class ItemStore {
      * {@code mergedAt} are set once the item was merged away.
      */
     public record Detail(UUID id, Values values, String manufacturerName, String source, Discontinuation discontinuation,
-            Instant createdAt, Instant updatedAt, long version, UUID mergedIntoId, String mergedIntoName, Instant mergedAt) {
+            Instant createdAt, Instant updatedAt, long version, UUID mergedIntoId, String mergedIntoName, Instant mergedAt,
+            Groups groups) {
+    }
+
+    /** The masters a medicine is filed under; each is null when not set. */
+    public record Groups(ItemProfileQueries.Named category, ItemProfileQueries.Named therapeuticClass,
+            ItemProfileQueries.UnitRef packUnit) {
+
+        public static final Groups NONE = new Groups(null, null, null);
     }
 
     /** A possible replacement, as the rule needs to see it. */
@@ -57,10 +65,15 @@ public class ItemStore {
                        m.name as manufacturer_name, i.dosage_form, i.pack_type, i.pack_quantity, i.pack_label,
                        i.schedule, i.rx_required, i.hsn_code, i.is_active, i.source, i.created_at, i.updated_at,
                        i.version, i.discontinued_at, i.discontinued_reason, i.replacement_item_id,
-                       r.name as replacement_name, i.merged_into_id, s.name as merged_into_name, i.merged_at
+                       r.name as replacement_name, i.merged_into_id, s.name as merged_into_name, i.merged_at,
+                       i.category_id, gc.name as category_name, i.therapeutic_class_id, gt.name as class_name,
+                       i.pack_unit_id, pu.code as pack_code, pu.name as pack_name
                   from item i left join manufacturer m on m.id = i.manufacturer_id
                                left join item r on r.id = i.replacement_item_id and r.tenant_id = i.tenant_id
                                left join item s on s.id = i.merged_into_id and s.tenant_id = i.tenant_id
+                               left join item_category gc on gc.id = i.category_id and gc.tenant_id = i.tenant_id
+                               left join item_category gt on gt.id = i.therapeutic_class_id and gt.tenant_id = i.tenant_id
+                               left join unit pu on pu.id = i.pack_unit_id and pu.tenant_id = i.tenant_id
                  where i.tenant_id = :tenantId and i.id = :id""" + (forUpdate ? " for update of i" : "");
         List<Detail> rows = jdbc.query(sql, new MapSqlParameterSource("tenantId", tenantId).addValue("id", id),
                 (rs, n) -> new Detail(rs.getObject("id", UUID.class),
@@ -80,8 +93,28 @@ public class ItemStore {
                         rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(),
                         rs.getLong("version"), rs.getObject("merged_into_id", UUID.class),
                         rs.getString("merged_into_name"),
-                        rs.getTimestamp("merged_at") == null ? null : rs.getTimestamp("merged_at").toInstant()));
+                        rs.getTimestamp("merged_at") == null ? null : rs.getTimestamp("merged_at").toInstant(),
+                        new Groups(named(rs.getObject("category_id", UUID.class), rs.getString("category_name")),
+                                named(rs.getObject("therapeutic_class_id", UUID.class), rs.getString("class_name")),
+                                rs.getObject("pack_unit_id", UUID.class) == null ? null
+                                        : new ItemProfileQueries.UnitRef(rs.getObject("pack_unit_id", UUID.class),
+                                                rs.getString("pack_code"), rs.getString("pack_name")))));
         return rows.stream().findFirst();
+    }
+
+    private static ItemProfileQueries.Named named(UUID id, String name) {
+        return id == null ? null : new ItemProfileQueries.Named(id, name);
+    }
+
+    /** Files the medicine under these masters; called with {@link #update}, which bumps the version. */
+    public void updateGroups(UUID tenantId, UUID id, Groups g) {
+        jdbc.update("""
+                update item set category_id = :categoryId, therapeutic_class_id = :classId, pack_unit_id = :packUnitId
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
+                        .addValue("categoryId", g.category() == null ? null : g.category().id())
+                        .addValue("classId", g.therapeuticClass() == null ? null : g.therapeuticClass().id())
+                        .addValue("packUnitId", g.packUnit() == null ? null : g.packUnit().id()));
     }
 
     /** True when another item of the tenant already has this code (case-insensitive, like ux_item_tenant_code). */
