@@ -1292,6 +1292,7 @@ const mockCommissions: Record<string, unknown>[] = [];
 let mockLoyalty = { enabled: false, pointsPerHundred: "0.00", pointValue: "0.00", minRedeemPoints: 0, version: -1 };
 const mockSegments: Record<string, unknown>[] = [];
 const mockMemberships: { plans: Record<string, unknown>[]; members: Record<string, unknown>[] } = { plans: [], members: [] };
+const mockComplaints: Record<string, unknown>[] = [];
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -15614,6 +15615,11 @@ export const builtHandlers = [
     return HttpResponse.json(mockMemberships);
   }),
   http.get(`${API}/crm/dashboard`, () => HttpResponse.json({ days: 90, activeCustomers: 12, refillsDue: 3, pointsEarned: 240, pointsRedeemed: 50, members: 2 })),
+  http.get(`${API}/crm/complaints`, () => HttpResponse.json({ items: mockComplaints, types: [{ code: "DAMAGED", label: "Damaged" }] })),
+  http.post(`${API}/crm/complaints`, async ({ request }) => {
+    mockComplaints.push({ ...((await request.json()) as Record<string, unknown>), number: mockComplaints.length + 1, typeLabel: "Damaged", version: 0 });
+    return HttpResponse.json({ items: mockComplaints, types: [] });
+  }),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",
