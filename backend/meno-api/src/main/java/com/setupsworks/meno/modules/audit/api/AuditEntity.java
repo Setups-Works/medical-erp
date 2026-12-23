@@ -122,6 +122,8 @@ public enum AuditEntity {
     PERIOD_LOCK("Period lock"),
     JOURNAL("Journal voucher"),
     COMMISSION_VOUCHER("Commission voucher"),
+    CUSTOMER_OCCASION("Customer greeting dates"),
+    FESTIVAL("Festival"),
     CRM_MESSAGE_SETTING("Customer message settings"),
     FOLLOW_UP("Follow-up"),
     WHATSAPP_CAMPAIGN("WhatsApp campaign"),

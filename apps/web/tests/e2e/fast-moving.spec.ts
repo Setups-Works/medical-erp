@@ -8,7 +8,7 @@ test.describe("fast-moving stock", () => {
     await page.goto("/inventory/fast-moving/");
     await expect(page.getByRole("heading", { level: 1, name: "Fast-moving stock" })).toBeVisible();
     await expect(page.getByTestId("fm-list")).toContainText("Paracetamol 500");
-    await expect(page.getByTestId("fm-list")).toContainText("1000 + 200 - 800 = 400");
+    await expect(page.getByTestId("fm-list")).toContainText("1,000 + 200 - 800 = 400");
     await expect(page.getByText("Closing stock").first()).toBeVisible();
     await expect(page.getByTestId("fm-classes")).toContainText("A: 1 · B: 1 · C: 1");
     await page.getByTestId("fm-search").fill("zinc");

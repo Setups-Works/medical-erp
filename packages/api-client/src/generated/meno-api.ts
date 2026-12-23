@@ -3793,6 +3793,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/greetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Greetings */
+        get: operations["getGreetings"];
+        /** Change greeting settings */
+        put: operations["updateGreetingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/greetings/festivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a festival */
+        post: operations["saveFestival"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/greetings/occasions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a customer date */
+        post: operations["saveOccasion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/greetings/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send today greetings */
+        post: operations["sendGreetings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/loyalty-entries": {
         parameters: {
             query?: never;
@@ -24983,6 +25052,22 @@ export interface components {
             soldQty?: string;
             soldValue?: string;
         };
+        Festival: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: date */
+            date?: string;
+            template?: string;
+        };
+        FestivalRequest: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: date */
+            date?: string;
+            template?: string;
+        };
         FilterRequest: {
             dosageForm?: string;
             /** Format: uuid */
@@ -25552,6 +25637,23 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        GreetingBook: {
+            connected?: boolean;
+            birthdayTemplate?: string;
+            anniversaryTemplate?: string;
+            automatic?: boolean;
+            festivals?: components["schemas"]["Festival"][];
+            occasions?: components["schemas"]["Occasion"][];
+            /** Format: int64 */
+            sent?: number;
+            /** Format: int64 */
+            notSent?: number;
+        };
+        GreetingSettingsRequest: {
+            birthdayTemplate?: string;
+            anniversaryTemplate?: string;
+            automatic?: boolean;
         };
         GrnCheckDetail: {
             allMatch?: boolean;
@@ -28288,6 +28390,24 @@ export interface components {
             /** Format: int32 */
             padding: number;
             prefix: string;
+        };
+        Occasion: {
+            /** Format: uuid */
+            partyId?: string;
+            customer?: string;
+            /** Format: date */
+            birthDate?: string;
+            /** Format: date */
+            anniversaryDate?: string;
+            consent?: boolean;
+        };
+        OccasionRequest: {
+            /** Format: uuid */
+            partyId?: string;
+            /** Format: date */
+            birthDate?: string;
+            /** Format: date */
+            anniversaryDate?: string;
         };
         OfflineBill: {
             /** Format: uuid */
@@ -45736,6 +45856,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUpList"];
+                };
+            };
+        };
+    };
+    getGreetings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GreetingBook"];
+                };
+            };
+        };
+    };
+    updateGreetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GreetingSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GreetingBook"];
+                };
+            };
+        };
+    };
+    saveFestival: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FestivalRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GreetingBook"];
+                };
+            };
+        };
+    };
+    saveOccasion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OccasionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GreetingBook"];
+                };
+            };
+        };
+    };
+    sendGreetings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GreetingBook"];
                 };
             };
         };

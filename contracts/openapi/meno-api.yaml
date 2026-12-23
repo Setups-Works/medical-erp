@@ -9029,6 +9029,88 @@ paths:
           description: OK
       tags:
       - CRM
+  /api/v1/crm/greetings:
+    get:
+      operationId: getGreetings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GreetingBook"
+          description: Success
+      summary: Greetings
+      tags:
+      - CRM
+    put:
+      operationId: updateGreetingSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GreetingSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GreetingBook"
+          description: Success
+      summary: Change greeting settings
+      tags:
+      - CRM
+  /api/v1/crm/greetings/festivals:
+    post:
+      operationId: saveFestival
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FestivalRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GreetingBook"
+          description: Success
+      summary: Add a festival
+      tags:
+      - CRM
+  /api/v1/crm/greetings/occasions:
+    post:
+      operationId: saveOccasion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OccasionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GreetingBook"
+          description: Success
+      summary: Save a customer date
+      tags:
+      - CRM
+  /api/v1/crm/greetings/send:
+    post:
+      operationId: sendGreetings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GreetingBook"
+          description: Success
+      summary: Send today greetings
+      tags:
+      - CRM
   /api/v1/crm/loyalty-entries:
     get:
       operationId: listLoyaltyEntries
@@ -56920,6 +57002,32 @@ components:
           type: string
         soldValue:
           type: string
+    Festival:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        template:
+          type: string
+    FestivalRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        template:
+          type: string
     FilterRequest:
       type: object
       properties:
@@ -58092,6 +58200,40 @@ components:
           format: uuid
         name:
           type: string
+    GreetingBook:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        birthdayTemplate:
+          type: string
+        anniversaryTemplate:
+          type: string
+        automatic:
+          type: boolean
+        festivals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Festival"
+        occasions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Occasion"
+        sent:
+          type: integer
+          format: int64
+        notSent:
+          type: integer
+          format: int64
+    GreetingSettingsRequest:
+      type: object
+      properties:
+        birthdayTemplate:
+          type: string
+        anniversaryTemplate:
+          type: string
+        automatic:
+          type: boolean
     GrnCheckDetail:
       type: object
       properties:
@@ -63661,6 +63803,34 @@ components:
       - nextValue
       - padding
       - prefix
+    Occasion:
+      type: object
+      properties:
+        partyId:
+          type: string
+          format: uuid
+        customer:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        anniversaryDate:
+          type: string
+          format: date
+        consent:
+          type: boolean
+    OccasionRequest:
+      type: object
+      properties:
+        partyId:
+          type: string
+          format: uuid
+        birthDate:
+          type: string
+          format: date
+        anniversaryDate:
+          type: string
+          format: date
     OfflineBill:
       type: object
       properties:

@@ -139,3 +139,4 @@ export * from "./campaign";
 export * from "./followUp";
 export * from "./refill";
 export * from "./serviceItem";
+export * from "./greeting";

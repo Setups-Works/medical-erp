@@ -10,3 +10,4 @@ Loyalty, segments, memberships and the CRM dashboard. Reads party and sales tabl
 - `GET/POST /api/v1/crm/campaigns` (ENG-01): approved template, consenting customers, 500 at most, result per message. `CrmMessenger` is the only way crm sends. No real provider exists yet (`meno.whatsapp.provider` none or log).
 - `/api/v1/crm/follow-ups` (CRM-06): staff follow-ups, open ones first.
 - `/api/v1/crm/refills` (PTY-09): due list, settings, send now; `CustomerMessageJob` at 10:30 IST when automatic. The message carries the customer's name only.
+- `/api/v1/crm/greetings` (CRM-12): birthdays, anniversaries, festivals; consent is the customer's WhatsApp opt-in (turning it off opts out). Dates never go into audit or logs.
