@@ -190,6 +190,8 @@ tags:
 - description: "Salesmen and agents, transporters, terms and conditions, narrations\
     \ and payment modes: what sales and purchase documents pick from."
   name: Document masters
+- description: "What each agent or salesman earns, customer by customer."
+  name: Commission report
 - description: Evaluate configured discount caps. Does not post or change a sale.
   name: Discount policy
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
@@ -222,6 +224,8 @@ tags:
 - description: "The business's stock, pricing and printing settings, grouped for the\
     \ Settings page. Labels, help, limits and options come from data."
   name: Settings
+- description: "Convert or repack stock, for example bulk into loose packs."
+  name: Stock journals
 - description: "Default transporter, transport mode and vehicle type of one supplier\
     \ or customer."
   name: Party transport defaults
@@ -352,6 +356,9 @@ tags:
 - description: "Sales, discounts, returns and cancellations by person, salesman, outlet\
     \ and counter."
   name: Staff performance
+- description: "MENO staff only (ADR-0020): businesses between sign-up and their first\
+    \ bills."
+  name: Onboarding pipeline
 - description: "Security score, passkey coverage, administrators, sessions, devices,\
     \ risky events and the security policy."
   name: Security centre
@@ -610,162 +617,7 @@ tags:
 - description: "Whether the business emails, the sender name and reply-to address,\
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
-- description: "MENO staff only (ADR-0020): businesses between sign-up and their first\
-    \ bills."
-  name: Onboarding pipeline
 paths:
-  /api/v1/crm/complaints:
-    get:
-      operationId: getComplaints
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComplaintBook"
-          description: Success
-      summary: Complaints
-      tags:
-      - CRM
-    post:
-      operationId: saveComplaint
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ComplaintRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComplaintBook"
-          description: Success
-      summary: Log or update a complaint
-      tags:
-      - CRM
-  /api/v1/stock-journals:
-    get:
-      tags:
-      - Stock journals
-      operationId: listStockJournals
-      parameters:
-      - name: q
-        in: query
-        required: False
-        schema:
-          type: string
-      - name: page
-        in: query
-        required: False
-        schema:
-          type: integer
-          format: int32
-      - name: size
-        in: query
-        required: False
-        schema:
-          type: integer
-          format: int32
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/StockJournalPage"
-    post:
-      tags:
-      - Stock journals
-      operationId: createStockJournal
-      parameters:
-      - name: Idempotency-Key
-        in: header
-        required: False
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              "$ref": "#/components/schemas/StockJournalNew"
-        required: true
-      responses:
-        "201":
-          description: OK
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/StockJournalDetail"
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/StockJournalDetail"
-  /api/v1/stock-journals/options:
-    get:
-      tags:
-      - Stock journals
-      operationId: getStockJournalOptions
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/StockJournalOptions"
-  /api/v1/stock-journals/{id}:
-    get:
-      tags:
-      - Stock journals
-      operationId: getStockJournal
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/StockJournalDetail"
-  /api/v1/stock-journals/{id}/reverse:
-    post:
-      tags:
-      - Stock journals
-      operationId: reverseStockJournal
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: If-Match
-        in: header
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              "$ref": "#/components/schemas/StockJournalReverseRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/StockJournalDetail"
   /api/v1/accountant-access:
     get:
       description: "Needs identity.accountant.view. Status: INVITED, INVITE_EXPIRED,\
@@ -1237,8 +1089,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CommissionVouchers"
-          description: Success
-      summary: Vouchers and payees
+          description: OK
       tags:
       - Commission vouchers
     post:
@@ -1255,19 +1106,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CommissionVoucher"
-          description: Success
-      summary: Post a commission voucher
+          description: OK
       tags:
       - Commission vouchers
   /api/v1/accounting/commission-vouchers/{id}/cancel:
     post:
       operationId: cancelCommissionVoucher
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -1280,8 +1131,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CommissionVoucher"
-          description: Success
-      summary: Cancel a commission voucher
+          description: OK
       tags:
       - Commission vouchers
   /api/v1/accounting/day-book:
@@ -3441,6 +3291,7 @@ paths:
           - INDENT
           - STOCK_TRANSFER
           - STOCK_VOUCHER
+          - STOCK_JOURNAL
           - STOCK_COUNT
           - STOCK_RESERVATION
           - PURCHASE_INVOICE
@@ -3476,6 +3327,7 @@ paths:
           - SMS_SETTING
           - SMS_TEMPLATE
           - SALESMAN
+          - AGENT
           - TRANSPORTER
           - TERMS_CONDITION
           - NARRATION
@@ -3503,6 +3355,13 @@ paths:
           - RATE_NOTE
           - PERIOD_LOCK
           - JOURNAL
+          - COMMISSION_VOUCHER
+          - COMPLAINT
+          - MEMBERSHIP_PLAN
+          - MEMBERSHIP
+          - CUSTOMER_SEGMENT
+          - LOYALTY_ENTRY
+          - LOYALTY_PROGRAM
           - FINANCIAL_YEAR
           - STOCK_DESTRUCTION
           - CHEQUE_BOUNCE
@@ -3731,6 +3590,7 @@ paths:
           - INDENT
           - STOCK_TRANSFER
           - STOCK_VOUCHER
+          - STOCK_JOURNAL
           - STOCK_COUNT
           - STOCK_RESERVATION
           - PURCHASE_INVOICE
@@ -3766,6 +3626,7 @@ paths:
           - SMS_SETTING
           - SMS_TEMPLATE
           - SALESMAN
+          - AGENT
           - TRANSPORTER
           - TERMS_CONDITION
           - NARRATION
@@ -3793,6 +3654,13 @@ paths:
           - RATE_NOTE
           - PERIOD_LOCK
           - JOURNAL
+          - COMMISSION_VOUCHER
+          - COMPLAINT
+          - MEMBERSHIP_PLAN
+          - MEMBERSHIP
+          - CUSTOMER_SEGMENT
+          - LOYALTY_ENTRY
+          - LOYALTY_PROGRAM
           - FINANCIAL_YEAR
           - STOCK_DESTRUCTION
           - CHEQUE_BOUNCE
@@ -9006,43 +8874,72 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/crm/complaints:
+    get:
+      operationId: getComplaints
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplaintBook"
+          description: OK
+      tags:
+      - CRM
+    post:
+      operationId: saveComplaint
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComplaintRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplaintBook"
+          description: OK
+      tags:
+      - CRM
   /api/v1/crm/dashboard:
     get:
       operationId: getCrmDashboard
       parameters:
-      - name: days
-        in: query
+      - in: query
+        name: days
         required: false
         schema:
           type: integer
           format: int32
+          default: 90
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CrmDashboard"
-          description: Success
-      summary: CRM dashboard figures
+          description: OK
       tags:
       - CRM
   /api/v1/crm/loyalty-entries:
     get:
       operationId: listLoyaltyEntries
       parameters:
-      - name: partyId
-        in: query
+      - in: query
+        name: partyId
         required: false
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LoyaltyLedger"
-          description: Success
-      summary: Points history
+          description: OK
       tags:
       - CRM
     post:
@@ -9059,8 +8956,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LoyaltyLedger"
-          description: Success
-      summary: Redeem or adjust points
+          description: OK
       tags:
       - CRM
   /api/v1/crm/loyalty-program:
@@ -9072,8 +8968,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LoyaltyProgram"
-          description: Success
-      summary: Read the loyalty rules
+          description: OK
       tags:
       - CRM
     put:
@@ -9090,8 +8985,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LoyaltyProgram"
-          description: Success
-      summary: Change the loyalty rules
+          description: OK
       tags:
       - CRM
   /api/v1/crm/memberships:
@@ -9103,8 +8997,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MembershipBook"
-          description: Success
-      summary: Plans and members
+          description: OK
       tags:
       - CRM
     post:
@@ -9121,8 +9014,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MembershipBook"
-          description: Success
-      summary: Add a member
+          description: OK
       tags:
       - CRM
   /api/v1/crm/memberships/plans:
@@ -9140,27 +9032,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MembershipBook"
-          description: Success
-      summary: Create or change a plan
+          description: OK
       tags:
       - CRM
   /api/v1/crm/memberships/{id}/cancel:
     post:
       operationId: cancelMembership
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MembershipBook"
-          description: Success
-      summary: Cancel a membership
+          description: OK
       tags:
       - CRM
   /api/v1/crm/segments:
@@ -9172,8 +9063,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerSegmentList"
-          description: Success
-      summary: Customer segments
+          description: OK
       tags:
       - CRM
     post:
@@ -9190,27 +9080,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerSegment"
-          description: Success
-      summary: Create or change a segment
+          description: OK
       tags:
       - CRM
   /api/v1/crm/segments/{id}/members:
     get:
       operationId: listSegmentMembers
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SegmentMemberList"
-          description: Success
-      summary: Customers in a segment
+          description: OK
       tags:
       - CRM
   /api/v1/custom-fields:
@@ -11132,7 +11021,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SalesSetup"
-          description: "SALES_RATE_LEVEL_INVALID, SALES_ROUTE_INVALID, SALES_SALESMAN_INVALID"
+          description: "SALES_RATE_LEVEL_INVALID, SALES_ROUTE_INVALID, SALES_SALESMAN_INVALID,\
+            \ SALES_AGENT_INVALID, SALES_COMMISSION_INVALID"
         "409":
           content:
             application/json:
@@ -12981,9 +12871,9 @@ paths:
       - Doctors
   /api/v1/document-masters/{kind}:
     get:
-      description: "kind: salesmen, transporters, terms-and-conditions, narrations\
-        \ or payment-modes. q finds names (and codes) containing it, those starting\
-        \ with it first; active = true / false filters."
+      description: "kind: salesmen, transporters, terms-and-conditions, narrations,\
+        \ payment-modes, routes or agents. q finds names (and codes) containing it,\
+        \ those starting with it first; active = true / false filters."
       operationId: listDocumentMasters
       parameters:
       - in: path
@@ -13043,10 +12933,10 @@ paths:
       tags:
       - Document masters
     post:
-      description: "Fields the kind doesn't carry are ignored: code (salesmen, payment-modes),\
-        \ mobile (salesmen, transporters), email and commissionPercent (salesmen),\
-        \ gstin (transporters), body (terms-and-conditions). The name must be free\
-        \ ignoring case and extra spaces."
+      description: "Fields the kind doesn't carry are ignored: code (salesmen, payment-modes,\
+        \ agents), mobile (salesmen, transporters, agents), email and commissionPercent\
+        \ (salesmen, agents), gstin (transporters, agents), pan (agents), body (terms-and-conditions).\
+        \ The name must be free ignoring case and extra spaces."
       operationId: createDocumentMaster
       parameters:
       - in: path
@@ -18910,8 +18800,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LicenseCertificate"
-          description: Success
-      summary: The signed license certificate
+          description: OK
       tags:
       - License
   /api/v1/license/history:
@@ -18923,8 +18812,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LicenseHistory"
-          description: Success
-      summary: The licenses bound to the business
+          description: OK
       tags:
       - License
   /api/v1/license/status:
@@ -18936,8 +18824,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LicenseStatus"
-          description: Success
-      summary: Where the license stands
+          description: OK
       tags:
       - License
   /api/v1/manufacturers:
@@ -30284,7 +30171,9 @@ paths:
       - Reports centre
   /api/v1/reports/agent-commission:
     get:
-      description: "Needs reporting.commission.view. type defaults to AGENT, from / to to the last 30 days. Commission = the customer's own percent, else the master's, on net sales. Money is a decimal string."
+      description: "Needs reporting.commission.view. type defaults to AGENT, from\
+        \ / to to the last 30 days. Commission = the customer's own percent, else\
+        \ the master's, on net sales. Money is a decimal string."
       operationId: getAgentCommissionReport
       parameters:
       - in: query
@@ -30293,8 +30182,8 @@ paths:
         schema:
           type: string
           enum:
-          - AGENT
           - SALESMAN
+          - AGENT
       - in: query
         name: from
         required: false
@@ -30336,7 +30225,8 @@ paths:
       - Commission report
   /api/v1/reports/agent-commission/export:
     get:
-      description: The same filters as the list. Needs reporting.commission.export; audited.
+      description: The same filters as the list. Needs reporting.commission.export;
+        audited.
       operationId: exportAgentCommissionReport
       parameters:
       - in: query
@@ -30345,8 +30235,8 @@ paths:
         schema:
           type: string
           enum:
-          - AGENT
           - SALESMAN
+          - AGENT
       - in: query
         name: from
         required: false
@@ -30410,29 +30300,31 @@ paths:
     get:
       operationId: getCashFlowReport
       parameters:
-      - name: branchId
-        in: query
+      - in: query
+        name: branchId
         required: false
         schema:
           type: string
-      - name: from
-        in: query
+          format: uuid
+      - in: query
+        name: from
         required: false
         schema:
           type: string
-      - name: to
-        in: query
+          format: date
+      - in: query
+        name: to
         required: false
         schema:
           type: string
+          format: date
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AnalyticsReport"
-          description: Success
-      summary: CashFlow report
+          description: OK
       tags:
       - Analytics reports
   /api/v1/reports/cash-flow/export:
@@ -30459,42 +30351,38 @@ paths:
           format: date
       responses:
         "200":
-          content:
-            text/csv:
-              schema:
-                type: string
-                format: binary
-          description: The file
-      summary: Download the CashFlow report
+          description: OK
       tags:
       - Analytics reports
   /api/v1/reports/commissions:
     get:
       operationId: getCommissionReport
       parameters:
-      - name: branchId
-        in: query
+      - in: query
+        name: branchId
         required: false
         schema:
           type: string
-      - name: from
-        in: query
+          format: uuid
+      - in: query
+        name: from
         required: false
         schema:
           type: string
-      - name: to
-        in: query
+          format: date
+      - in: query
+        name: to
         required: false
         schema:
           type: string
+          format: date
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AnalyticsReport"
-          description: Success
-      summary: Commission report
+          description: OK
       tags:
       - Analytics reports
   /api/v1/reports/commissions/export:
@@ -30521,13 +30409,7 @@ paths:
           format: date
       responses:
         "200":
-          content:
-            text/csv:
-              schema:
-                type: string
-                format: binary
-          description: The file
-      summary: Download the Commission report
+          description: OK
       tags:
       - Analytics reports
   /api/v1/reports/discounts/export/items:
@@ -31034,29 +30916,31 @@ paths:
     get:
       operationId: getGstReport
       parameters:
-      - name: branchId
-        in: query
+      - in: query
+        name: branchId
         required: false
         schema:
           type: string
-      - name: from
-        in: query
+          format: uuid
+      - in: query
+        name: from
         required: false
         schema:
           type: string
-      - name: to
-        in: query
+          format: date
+      - in: query
+        name: to
         required: false
         schema:
           type: string
+          format: date
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AnalyticsReport"
-          description: Success
-      summary: Gst report
+          description: OK
       tags:
       - Analytics reports
   /api/v1/reports/gst/export:
@@ -31083,13 +30967,7 @@ paths:
           format: date
       responses:
         "200":
-          content:
-            text/csv:
-              schema:
-                type: string
-                format: binary
-          description: The file
-      summary: Download the Gst report
+          description: OK
       tags:
       - Analytics reports
   /api/v1/reports/manufacturers:
@@ -32068,29 +31946,31 @@ paths:
     get:
       operationId: getRetentionReport
       parameters:
-      - name: branchId
-        in: query
+      - in: query
+        name: branchId
         required: false
         schema:
           type: string
-      - name: from
-        in: query
+          format: uuid
+      - in: query
+        name: from
         required: false
         schema:
           type: string
-      - name: to
-        in: query
+          format: date
+      - in: query
+        name: to
         required: false
         schema:
           type: string
+          format: date
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AnalyticsReport"
-          description: Success
-      summary: Retention report
+          description: OK
       tags:
       - Analytics reports
   /api/v1/reports/retention/export:
@@ -32117,13 +31997,7 @@ paths:
           format: date
       responses:
         "200":
-          content:
-            text/csv:
-              schema:
-                type: string
-                format: binary
-          description: The file
-      summary: Download the Retention report
+          description: OK
       tags:
       - Analytics reports
   /api/v1/reports/sales/batches:
@@ -37396,6 +37270,133 @@ paths:
       summary: Cancel a mistaken destruction record
       tags:
       - Stock destruction
+  /api/v1/stock-journals:
+    get:
+      operationId: listStockJournals
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalPage"
+          description: OK
+      summary: "Stock journals, newest first"
+      tags:
+      - Stock journals
+    post:
+      description: Send an Idempotency-Key.
+      operationId: createStockJournal
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockJournalNew"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalDetail"
+          description: OK
+      summary: Post a stock journal
+      tags:
+      - Stock journals
+  /api/v1/stock-journals/options:
+    get:
+      operationId: getStockJournalOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalOptions"
+          description: OK
+      summary: Branches and what the person may do
+      tags:
+      - Stock journals
+  /api/v1/stock-journals/{id}:
+    get:
+      operationId: getStockJournal
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalDetail"
+          description: OK
+      summary: One journal with what it took and made
+      tags:
+      - Stock journals
+  /api/v1/stock-journals/{id}/reverse:
+    post:
+      description: If-Match = version.
+      operationId: reverseStockJournal
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockJournalReverseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalDetail"
+          description: OK
+      summary: Reverse a posted journal
+      tags:
+      - Stock journals
   /api/v1/stock-reallocation/suggestions:
     get:
       description: "Needs inventory.reallocation.view. Only branches the person works\
@@ -44772,249 +44773,6 @@ paths:
       - Year closing
 components:
   schemas:
-    Complaint:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        typeCode:
-          type: string
-        partyId:
-          type: string
-          format: uuid
-        complainant:
-          type: string
-        billNo:
-          type: string
-        details:
-          type: string
-        status:
-          type: string
-        ownerName:
-          type: string
-        dueDate:
-          type: string
-          format: date
-        resolution:
-          type: string
-        version:
-          type: integer
-          format: int64
-        number:
-          type: integer
-          format: int32
-        typeLabel:
-          type: string
-    ComplaintBook:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Complaint"
-        types:
-          type: array
-          items:
-            $ref: "#/components/schemas/ComplaintType"
-    ComplaintRequest:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        typeCode:
-          type: string
-        partyId:
-          type: string
-          format: uuid
-        complainant:
-          type: string
-        billNo:
-          type: string
-        details:
-          type: string
-        status:
-          type: string
-        ownerName:
-          type: string
-        dueDate:
-          type: string
-          format: date
-        resolution:
-          type: string
-        version:
-          type: integer
-          format: int64
-    ComplaintType:
-      type: object
-      properties:
-        code:
-          type: string
-        label:
-          type: string
-    StockJournalSummary:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        docNo:
-          type: string
-        docDate:
-          type: string
-          format: date
-        branchId:
-          type: string
-          format: uuid
-        branchName:
-          type: string
-        status:
-          type: string
-    StockJournalPage:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            "$ref": "#/components/schemas/StockJournalSummary"
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        totalItems:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
-    StockJournalLine:
-      type: object
-      properties:
-        side:
-          type: string
-        lineNo:
-          type: integer
-          format: int32
-        itemId:
-          type: string
-          format: uuid
-        itemName:
-          type: string
-        batchId:
-          type: string
-          format: uuid
-        batchNo:
-          type: string
-        expiry:
-          type: string
-          format: date
-        mrp:
-          type: string
-        unitCost:
-          type: string
-        qty:
-          type: string
-    StockJournalDetail:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        docNo:
-          type: string
-        docDate:
-          type: string
-          format: date
-        branchId:
-          type: string
-          format: uuid
-        branchName:
-          type: string
-        notes:
-          type: string
-        status:
-          type: string
-        reversedAt:
-          type: string
-          format: date-time
-        reverseReason:
-          type: string
-        version:
-          type: integer
-          format: int64
-        lines:
-          type: array
-          items:
-            "$ref": "#/components/schemas/StockJournalLine"
-    StockJournalTake:
-      type: object
-      properties:
-        batchId:
-          type: string
-          format: uuid
-        qty:
-          type: string
-    StockJournalMake:
-      type: object
-      properties:
-        itemId:
-          type: string
-          format: uuid
-        batchNo:
-          type: string
-        expiry:
-          type: string
-          format: date
-        mrp:
-          type: string
-        qty:
-          type: string
-    StockJournalNew:
-      type: object
-      properties:
-        branchId:
-          type: string
-          format: uuid
-        notes:
-          type: string
-        takes:
-          type: array
-          items:
-            "$ref": "#/components/schemas/StockJournalTake"
-        makes:
-          type: array
-          items:
-            "$ref": "#/components/schemas/StockJournalMake"
-    StockJournalBranch:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        code:
-          type: string
-    StockJournalOptions:
-      type: object
-      properties:
-        branches:
-          type: array
-          items:
-            "$ref": "#/components/schemas/StockJournalBranch"
-        maxLines:
-          type: integer
-          format: int32
-        canManage:
-          type: boolean
-    StockJournalReverseRequest:
-      type: object
-      properties:
-        reason:
-          type: string
     AcceptInvitationRequest:
       type: object
       properties:
@@ -45418,6 +45176,97 @@ components:
         version:
           type: integer
           format: int64
+    AgentCommissionCustomer:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        commission:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        netSales:
+          type: string
+        percent:
+          type: string
+    AgentCommissionReport:
+      type: object
+      properties:
+        commissionOn:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentCommissionRow"
+        page:
+          type: integer
+          format: int32
+        payeeType:
+          type: string
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/AgentCommissionTotals"
+    AgentCommissionRow:
+      type: object
+      properties:
+        active:
+          type: boolean
+        bills:
+          type: integer
+          format: int64
+        code:
+          type: string
+        commission:
+          type: string
+        customers:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentCommissionCustomer"
+        name:
+          type: string
+        netSales:
+          type: string
+        payeeId:
+          type: string
+          format: uuid
+        percent:
+          type: string
+        returned:
+          type: string
+        sales:
+          type: string
+    AgentCommissionTotals:
+      type: object
+      properties:
+        bills:
+          type: integer
+          format: int64
+        commission:
+          type: string
+        netSales:
+          type: string
+        returned:
+          type: string
+        sales:
+          type: string
     AgingBucket:
       type: object
       properties:
@@ -45579,24 +45428,24 @@ components:
     AnalyticsReport:
       type: object
       properties:
-        from:
-          type: string
-          format: date
-        to:
-          type: string
-          format: date
-        note:
-          type: string
         columns:
           type: array
           items:
             type: string
+        from:
+          type: string
+          format: date
+        note:
+          type: string
         rows:
           type: array
           items:
             type: array
             items:
               type: string
+        to:
+          type: string
+          format: date
         totals:
           type: array
           items:
@@ -49904,6 +49753,10 @@ components:
       properties:
         reason:
           type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
     CommissionPayee:
       type: object
       properties:
@@ -49916,109 +49769,12 @@ components:
           type: string
         percent:
           type: string
-    AgentCommissionReport:
-      type: object
-      properties:
-        commissionOn:
-          type: string
-        from:
-          type: string
-          format: date
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/AgentCommissionRow"
-        page:
-          type: integer
-          format: int32
-        payeeType:
-          type: string
-        size:
-          type: integer
-          format: int32
-        to:
-          type: string
-          format: date
-        totalItems:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
-        totals:
-          $ref: "#/components/schemas/AgentCommissionTotals"
-    AgentCommissionCustomer:
-      type: object
-      properties:
-        bills:
-          type: integer
-          format: int64
-        commission:
-          type: string
-        customerId:
-          type: string
-          format: uuid
-        name:
-          type: string
-        netSales:
-          type: string
-        percent:
-          type: string
-    AgentCommissionRow:
-      type: object
-      properties:
-        active:
-          type: boolean
-        bills:
-          type: integer
-          format: int64
-        code:
-          type: string
-        commission:
-          type: string
-        customers:
-          type: array
-          items:
-            $ref: "#/components/schemas/AgentCommissionCustomer"
-        name:
-          type: string
-        netSales:
-          type: string
-        payeeId:
-          type: string
-          format: uuid
-        percent:
-          type: string
-        returned:
-          type: string
-        sales:
-          type: string
-    AgentCommissionTotals:
-      type: object
-      properties:
-        bills:
-          type: integer
-          format: int64
-        commission:
-          type: string
-        netSales:
-          type: string
-        returned:
-          type: string
-        sales:
-          type: string
     CommissionVoucher:
       type: object
       properties:
-        id:
+        baseAmount:
           type: string
-          format: uuid
-        number:
-          type: integer
-          format: int32
-        payeeType:
-          type: string
-        payeeName:
+        commission:
           type: string
         date:
           type: string
@@ -50026,23 +49782,29 @@ components:
         from:
           type: string
           format: date
-        to:
+        id:
           type: string
-          format: date
-        baseAmount:
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        payable:
+          type: string
+        payeeName:
+          type: string
+        payeeType:
           type: string
         percent:
           type: string
-        commission:
-          type: string
-        tdsPercent:
+        status:
           type: string
         tdsAmount:
           type: string
-        payable:
+        tdsPercent:
           type: string
-        status:
+        to:
           type: string
+          format: date
     CommissionVoucherRequest:
       type: object
       properties:
@@ -50051,6 +49813,8 @@ components:
           format: uuid
         agentName:
           type: string
+          maxLength: 100
+          minLength: 0
         baseAmount:
           type: string
         date:
@@ -50064,6 +49828,8 @@ components:
           format: uuid
         payeeType:
           type: string
+          minLength: 1
+          pattern: SALESMAN|AGENT
         percent:
           type: string
         salesmanId:
@@ -50072,6 +49838,11 @@ components:
         to:
           type: string
           format: date
+      required:
+      - from
+      - id
+      - payeeType
+      - to
     CommissionVouchers:
       type: object
       properties:
@@ -50398,6 +50169,105 @@ components:
       - pin
       - registrationType
       - stateCode
+    Complaint:
+      type: object
+      properties:
+        billNo:
+          type: string
+        complainant:
+          type: string
+        details:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        ownerName:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        resolution:
+          type: string
+        status:
+          type: string
+        typeCode:
+          type: string
+        typeLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ComplaintBook:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Complaint"
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComplaintType"
+    ComplaintRequest:
+      type: object
+      properties:
+        billNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        complainant:
+          type: string
+          maxLength: 200
+          minLength: 0
+        details:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        dueDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        ownerName:
+          type: string
+          maxLength: 100
+          minLength: 0
+        partyId:
+          type: string
+          format: uuid
+        resolution:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        status:
+          type: string
+          minLength: 1
+        typeCode:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          format: int64
+      required:
+      - complainant
+      - details
+      - id
+      - status
+      - typeCode
+    ComplaintType:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     Composition:
       type: object
       properties:
@@ -51437,16 +51307,16 @@ components:
     CrmDashboard:
       type: object
       properties:
-        openComplaints:
+        activeCustomers:
           type: integer
           format: int64
         days:
           type: integer
           format: int32
-        activeCustomers:
+        members:
           type: integer
           format: int64
-        refillsDue:
+        openComplaints:
           type: integer
           format: int64
         pointsEarned:
@@ -51455,7 +51325,7 @@ components:
         pointsRedeemed:
           type: integer
           format: int64
-        members:
+        refillsDue:
           type: integer
           format: int64
     CustomFieldDef:
@@ -53008,12 +52878,12 @@ components:
     CustomerSegment:
       type: object
       properties:
+        active:
+          type: boolean
         id:
           type: string
           format: uuid
-        name:
-          type: string
-        withinDays:
+        inactiveDays:
           type: integer
           format: int32
         minBills:
@@ -53021,16 +52891,16 @@ components:
           format: int32
         minSpend:
           type: string
-        inactiveDays:
-          type: integer
-          format: int32
+        name:
+          type: string
         scheduleCode:
           type: string
-        active:
-          type: boolean
         version:
           type: integer
           format: int64
+        withinDays:
+          type: integer
+          format: int32
     CustomerSegmentList:
       type: object
       properties:
@@ -53041,29 +52911,42 @@ components:
     CustomerSegmentRequest:
       type: object
       properties:
+        active:
+          type: boolean
         id:
           type: string
           format: uuid
-        name:
-          type: string
-        withinDays:
-          type: integer
-          format: int32
-        minBills:
-          type: integer
-          format: int32
-        minSpend:
-          type: string
         inactiveDays:
           type: integer
           format: int32
+          maximum: 3650
+          minimum: 1
+        minBills:
+          type: integer
+          format: int32
+          maximum: 10000
+          minimum: 1
+        minSpend:
+          type: string
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
         scheduleCode:
           type: string
-        active:
-          type: boolean
+          maxLength: 50
+          minLength: 0
         version:
           type: integer
           format: int64
+        withinDays:
+          type: integer
+          format: int32
+          maximum: 3650
+          minimum: 1
+      required:
+      - id
+      - name
     CustomerSummary:
       type: object
       properties:
@@ -54322,13 +54205,13 @@ components:
     DeviceStatus:
       type: object
       properties:
-        licenseCertificate:
-          type: string
         active:
           type: boolean
         id:
           type: string
           format: uuid
+        licenseCertificate:
+          type: string
     DeviceUpdateRequest:
       type: object
       properties:
@@ -61068,22 +60951,22 @@ components:
     LicenseHistoryEntry:
       type: object
       properties:
-        proRataCredit:
-          type: number
-        planName:
-          type: string
         edition:
           type: string
-        keyLast4:
-          type: string
-        status:
-          type: string
-        startsOn:
-          type: string
-          format: date
         expiresOn:
           type: string
           format: date
+        keyLast4:
+          type: string
+        planName:
+          type: string
+        proRataCredit:
+          type: number
+        startsOn:
+          type: string
+          format: date
+        status:
+          type: string
     LicenseInvoice:
       type: object
       properties:
@@ -61223,13 +61106,13 @@ components:
     LicenseState:
       type: object
       properties:
-        certificate:
-          type: string
         activated:
           type: boolean
         activatedAt:
           type: string
           format: date-time
+        certificate:
+          type: string
         features:
           type: array
           items:
@@ -61259,15 +61142,15 @@ components:
     LicenseStatus:
       type: object
       properties:
-        state:
-          type: string
         daysLeft:
           type: integer
           format: int64
-        restricted:
-          type: boolean
         renewalAllowed:
           type: boolean
+        restricted:
+          type: boolean
+        state:
+          type: string
     LicenseTransferRequest:
       type: object
       properties:
@@ -61569,64 +61452,70 @@ components:
     LoyaltyEntry:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
-        partyId:
-          type: string
-          format: uuid
-        customer:
-          type: string
-        type:
-          type: string
-        points:
-          type: integer
-          format: int32
-        value:
-          type: string
-        note:
-          type: string
         at:
           type: string
           format: date-time
+        customer:
+          type: string
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        points:
+          type: integer
+          format: int32
+        type:
+          type: string
+        value:
+          type: string
     LoyaltyEntryRequest:
       type: object
       properties:
         id:
           type: string
           format: uuid
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
         partyId:
           type: string
           format: uuid
-        type:
-          type: string
         points:
           type: integer
           format: int32
-        note:
+        type:
           type: string
+      required:
+      - id
+      - partyId
+      - type
     LoyaltyLedger:
       type: object
       properties:
+        balance:
+          type: integer
+          format: int64
         items:
           type: array
           items:
             $ref: "#/components/schemas/LoyaltyEntry"
-        balance:
-          type: integer
-          format: int64
     LoyaltyProgram:
       type: object
       properties:
         enabled:
           type: boolean
-        pointsPerHundred:
-          type: string
-        pointValue:
-          type: string
         minRedeemPoints:
           type: integer
           format: int32
+        pointValue:
+          type: string
+        pointsPerHundred:
+          type: string
         version:
           type: integer
           format: int64
@@ -61635,16 +61524,21 @@ components:
       properties:
         enabled:
           type: boolean
-        pointsPerHundred:
-          type: string
-        pointValue:
-          type: string
         minRedeemPoints:
           type: integer
           format: int32
+          maximum: 1000000
+          minimum: 0
+        pointValue:
+          type: string
+        pointsPerHundred:
+          type: string
         version:
           type: integer
           format: int64
+      required:
+      - pointValue
+      - pointsPerHundred
     MakerOption:
       type: object
       properties:
@@ -61931,22 +61825,22 @@ components:
     Membership:
       type: object
       properties:
+        customer:
+          type: string
+        endsOn:
+          type: string
+          format: date
+        fee:
+          type: string
         id:
           type: string
           format: uuid
         partyId:
           type: string
           format: uuid
-        customer:
-          type: string
         planName:
           type: string
-        fee:
-          type: string
         startsOn:
-          type: string
-          format: date
-        endsOn:
           type: string
           format: date
         status:
@@ -61954,58 +61848,67 @@ components:
     MembershipBook:
       type: object
       properties:
-        plans:
-          type: array
-          items:
-            $ref: "#/components/schemas/MembershipPlan"
         members:
           type: array
           items:
             $ref: "#/components/schemas/Membership"
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/MembershipPlan"
     MembershipPlan:
       type: object
       properties:
+        active:
+          type: boolean
+        discountPercent:
+          type: string
+        fee:
+          type: string
+        freeDelivery:
+          type: boolean
         id:
           type: string
           format: uuid
         name:
           type: string
-        fee:
-          type: string
         validityDays:
           type: integer
           format: int32
-        discountPercent:
-          type: string
-        freeDelivery:
-          type: boolean
-        active:
-          type: boolean
         version:
           type: integer
           format: int64
     MembershipPlanRequest:
       type: object
       properties:
+        active:
+          type: boolean
+        discountPercent:
+          type: string
+        fee:
+          type: string
+        freeDelivery:
+          type: boolean
         id:
           type: string
           format: uuid
         name:
           type: string
-        fee:
-          type: string
+          maxLength: 100
+          minLength: 0
         validityDays:
           type: integer
           format: int32
-        discountPercent:
-          type: string
-        freeDelivery:
-          type: boolean
-        active:
-          type: boolean
+          maximum: 3650
+          minimum: 1
         version:
           type: integer
           format: int64
+      required:
+      - discountPercent
+      - fee
+      - id
+      - name
     MembershipRequest:
       type: object
       properties:
@@ -62021,6 +61924,11 @@ components:
         startsOn:
           type: string
           format: date
+      required:
+      - id
+      - partyId
+      - planId
+      - startsOn
     MergeResult:
       type: object
       properties:
@@ -74025,19 +73933,19 @@ components:
     SegmentMember:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
         bills:
           type: integer
           format: int64
-        spend:
+        id:
           type: string
+          format: uuid
         lastBill:
           type: string
           format: date
+        name:
+          type: string
+        spend:
+          type: string
     SegmentMemberList:
       type: object
       properties:
@@ -75491,6 +75399,168 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    StockJournalBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    StockJournalDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalLine"
+        notes:
+          type: string
+        reverseReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    StockJournalLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mrp:
+          type: string
+        qty:
+          type: string
+        side:
+          type: string
+        unitCost:
+          type: string
+    StockJournalMake:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+        qty:
+          type: string
+    StockJournalNew:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        makes:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalMake"
+        notes:
+          type: string
+        takes:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalTake"
+    StockJournalOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalBranch"
+        canManage:
+          type: boolean
+        maxLines:
+          type: integer
+          format: int32
+    StockJournalPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    StockJournalReverseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    StockJournalSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+    StockJournalTake:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        qty:
           type: string
     StockLine:
       type: object
@@ -78313,13 +78383,13 @@ components:
     TokenResponse:
       type: object
       properties:
-        licenseCertificate:
-          type: string
         accessToken:
           type: string
         expiresIn:
           type: integer
           format: int64
+        licenseCertificate:
+          type: string
         tokenType:
           type: string
         user:

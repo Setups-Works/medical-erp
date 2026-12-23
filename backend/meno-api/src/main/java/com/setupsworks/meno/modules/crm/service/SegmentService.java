@@ -52,7 +52,7 @@ public class SegmentService {
 
     @Schema(name = "CustomerSegmentRequest")
     public record Save(@NotNull UUID id, @NotBlank @Size(max = 100) String name, @Min(1) @Max(3650) int withinDays,
-            @Min(1) @Max(10000) Integer minBills, @DecimalMin("0.01") BigDecimal minSpend,
+            @Min(1) @Max(10000) Integer minBills, @DecimalMin("0.01") @Schema(type = "string") BigDecimal minSpend,
             @Min(1) @Max(3650) Integer inactiveDays, @Size(max = 50) String scheduleCode, boolean active,
             long version) {
     }
