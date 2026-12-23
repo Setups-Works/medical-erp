@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { Button, Icon, Popover, PopoverContent, PopoverTrigger } from "@meno/ui";
+import { AccountTrigger } from "@/components/layout/AccountTrigger";
 import { ShellFrame } from "@/components/layout/AppShell";
 import { PLATFORM_ITEMS } from "@/config/nav.generated";
 import { buildMenu } from "@/config/nav";
@@ -23,14 +24,14 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
   }, [granted]);
 
   return (
-    <ShellFrame menu={menu} items={PLATFORM_ITEMS} home="/platform/reference-data/" label="Platform" account={<StaffMenu />}>
+    <ShellFrame menu={menu} items={PLATFORM_ITEMS} home="/platform/reference-data/" label="Platform" account={(row) => <StaffMenu row={row} />}>
       {children}
     </ShellFrame>
   );
 }
 
 /** Who is signed in as MENO staff, and sign out (the session lives only in this tab). */
-function StaffMenu() {
+function StaffMenu({ row }: { row: boolean }) {
   const staff = usePlatformStaff();
   const signOut = usePlatformSignOut();
   const router = useRouter();
@@ -38,9 +39,7 @@ function StaffMenu() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Account: ${name}`} data-testid="platform-account">
-          <Icon name="user" />
-        </Button>
+        <AccountTrigger name={name} note="MENO staff" row={row} data-testid="platform-account" />
       </PopoverTrigger>
       <PopoverContent className="w-[260px]">
         <div className="border-b border-line px-2.5 pt-1.5 pb-2.5">

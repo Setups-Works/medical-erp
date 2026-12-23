@@ -20,9 +20,11 @@ test.describe("app shell", () => {
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Users & Roles");
 
     await menu.getByRole("button", { name: "Sales" }).click();
-    // POS Billing is built now; Quotations is still a "Soon" screen, so it stands for the rest.
-    await expect(menu.locator("[aria-disabled=true]", { hasText: "Quotations" })).toContainText("Soon");
-    await expect(menu.getByRole("link", { name: "Quotations" })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Quotations" })).toHaveAttribute("href", "/sales/quotations/");
+    // Fixed Assets has no screen yet, so it stands for the rest.
+    await menu.getByRole("button", { name: "Finance" }).click();
+    await expect(menu.locator("[aria-disabled=true]", { hasText: "Fixed Assets" })).toContainText("Soon");
+    await expect(menu.getByRole("link", { name: "Fixed Assets" })).toHaveCount(0);
   });
 
   test("remembers open groups and the collapsed rail across reloads", async ({ page, isMobile }) => {

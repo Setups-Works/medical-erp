@@ -25,10 +25,17 @@ class CustomerReceiptTotalsService implements CustomerReceiptTotals {
     @Override
     @Transactional(readOnly = true)
     public BigDecimal received(UUID tenantId, LocalDate from, LocalDate to) {
+        return received(tenantId, null, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal received(UUID tenantId, UUID branchId, LocalDate from, LocalDate to) {
         return jdbc.queryForObject("select coalesce(sum(amount), 0) from customer_receipt where tenant_id = :tenantId "
-                + "and status in ('RECORDED', 'CLEARED') and receipt_date between :from and :to",
+                + "and status in ('RECORDED', 'CLEARED') and receipt_date between :from and :to "
+                + "and (cast(:branchId as uuid) is null or branch_id = :branchId)",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("from", Date.valueOf(from))
-                        .addValue("to", Date.valueOf(to)),
+                        .addValue("to", Date.valueOf(to)).addValue("branchId", branchId),
                 BigDecimal.class);
     }
 }

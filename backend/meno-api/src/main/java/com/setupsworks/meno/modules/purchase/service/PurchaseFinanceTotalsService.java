@@ -25,13 +25,20 @@ class PurchaseFinanceTotalsService implements PurchaseFinanceTotals {
     @Override
     @Transactional(readOnly = true)
     public Totals totals(UUID tenantId, LocalDate from, LocalDate to) {
+        return totals(tenantId, null, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Totals totals(UUID tenantId, UUID branchId, LocalDate from, LocalDate to) {
         return jdbc.queryForObject("""
                 select coalesce(sum(grand_total), 0) as total,
                        coalesce(sum(cgst_total + sgst_total + igst_total + cess_total), 0) as tax
                   from purchase_invoice
-                 where tenant_id = :tenantId and status = 'POSTED' and doc_date between :from and :to""",
+                 where tenant_id = :tenantId and status = 'POSTED' and doc_date between :from and :to
+                   and (cast(:branchId as uuid) is null or branch_id = :branchId)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("from", Date.valueOf(from))
-                        .addValue("to", Date.valueOf(to)),
+                        .addValue("to", Date.valueOf(to)).addValue("branchId", branchId),
                 (rs, i) -> new Totals(rs.getBigDecimal("total"), rs.getBigDecimal("tax")));
     }
 

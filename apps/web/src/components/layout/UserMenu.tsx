@@ -2,24 +2,26 @@
 
 import { useRouter } from "next/navigation";
 import { Button, Icon, Popover, PopoverContent, PopoverTrigger } from "@meno/ui";
+import { AccountTrigger } from "./AccountTrigger";
 import { useLogout, useLogoutAll } from "@/features/auth/queries";
 import { useSessionUser } from "@/lib/session";
+import { useActiveBranch } from "@/features/branches/useActiveBranch";
+import { setBranchPickerOpen } from "@/stores/branchPicker";
 
-/** Who is signed in, and sign out (here or everywhere). DESIGN_LANGUAGE §5 "user menu". */
-export function UserMenu() {
+/** Who is signed in, and sign out (here or everywhere). DESIGN_LANGUAGE §5 "user menu". `row` shows the name and role beside the initials. */
+export function UserMenu({ row }: { row: boolean }) {
   const user = useSessionUser();
   const logout = useLogout();
   const logoutAll = useLogoutAll();
   const router = useRouter();
+  const { items: branches, branch } = useActiveBranch();
   const toLogin = { onSettled: () => router.replace("/login/") };
   const name = user?.fullName ?? user?.email ?? "Account";
 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Account: ${name}`} data-testid="user-menu">
-          <Icon name="user" />
-        </Button>
+        <AccountTrigger name={name} note={user?.roles?.join(", ").replaceAll("_", " ").toLowerCase()} row={row} data-testid="user-menu" />
       </PopoverTrigger>
       <PopoverContent className="w-[280px]">
         <div className="border-b border-line px-2.5 pt-1.5 pb-2.5">
@@ -28,6 +30,12 @@ export function UserMenu() {
           {user?.roles?.length ? <p className="mt-0.5 text-[12px] text-ink-4">{user.roles.join(", ").toLowerCase()}</p> : null}
         </div>
         <div className="flex flex-col pt-1.5">
+          {branches.length > 1 && (
+            <Button variant="ghost" className="justify-start" onClick={() => setBranchPickerOpen(true)} data-testid="switch-branch">
+              <Icon name="store" />
+              <span className="min-w-0 truncate">Switch branch{branch ? ` (${branch.name})` : ""}</span>
+            </Button>
+          )}
           <Button variant="ghost" className="justify-start" onClick={() => router.push("/me/shortcuts/")} data-testid="my-shortcuts-link">
             <Icon name="key" />
             Keyboard shortcuts

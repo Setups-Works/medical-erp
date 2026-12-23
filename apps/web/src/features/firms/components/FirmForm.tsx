@@ -3,10 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, type FieldValues, type Path, type UseFormSetError } from "react-hook-form";
-import { isApiError, type FirmOptions, type FirmView } from "@meno/api-client";
+import { isApiError, type FirmOptions, type FirmView, type GstinView } from "@meno/api-client";
 import { Button, Callout, DatePicker, Field, FieldGroup, Icon, Input, Select } from "@meno/ui";
 import { firmEditForm, firmNewForm } from "@meno/validation";
-import { applyApiError } from "@/lib/problem";
+import { useGstinLookup } from "@/features/onboarding/queries";
+import { applyGstin, gstStatusTone } from "@/features/onboarding/utils";
+import { applyApiError, problemMessage } from "@/lib/problem";
 import { useCreateFirm, useUpdateFirm } from "../queries";
 import { firmToForm, formToFirmRequest, emptyFirmForm, type FirmFormValues } from "../utils";
 
@@ -43,6 +45,8 @@ export function FirmForm({ firm, options, onDone }: { firm?: FirmView; options: 
   const create = useCreateFirm();
   const update = useUpdateFirm();
   const [formError, setFormError] = useState<string | null>(null);
+  const lookup = useGstinLookup();
+  const [fetched, setFetched] = useState<GstinView | null>(null);
   const startMonth = options.financialYearStartMonth ?? 4;
   const schema = useMemo(() => (firm ? firmEditForm : firmNewForm(startMonth)), [firm, startMonth]);
   const form = useForm<FirmFormValues>({
@@ -62,8 +66,41 @@ export function FirmForm({ firm, options, onDone }: { firm?: FirmView; options: 
     return () => window.removeEventListener("keydown", onKey);
   }, [onDone]);
 
+  const tone = fetched ? gstStatusTone(fetched.status) : null;
+
+  /** GSTIN Fetch (PTY-15), as in onboarding: replaces only the fields the GST portal knows. */
+  const onFetch = async () => {
+    const value = form.getValues("gstin").trim().toUpperCase();
+    if (!value) {
+      form.setError("gstin", { type: "manual", message: "Enter the GSTIN to fetch details." });
+      return;
+    }
+    if (!(await form.trigger("gstin"))) return;
+    try {
+      const g = await lookup.mutateAsync(value);
+      const current = form.getValues();
+      const codes = (options.registrationTypes ?? []).map((t) => t.code ?? "");
+      form.reset({ ...current, ...(applyGstin({ ...current, gstin: value }, g, codes).values as Partial<FirmFormValues>) }, { keepDefaultValues: true });
+      form.clearErrors();
+      setFetched(g);
+    } catch {
+      setFetched(null); // the message comes from lookup.error below
+    }
+  };
+  const lookupMessage = (() => {
+    if (!lookup.isError) return null;
+    const code = isApiError(lookup.error) ? lookup.error.code : "";
+    if (code === "PARTY_GSTIN_SERVICE_UNAVAILABLE") return "Couldn't verify now. Enter the details by hand; you can save without it.";
+    if (code === "PARTY_GSTIN_NOT_FOUND") return "The GST portal doesn't know this GSTIN. Check it on the GST certificate.";
+    return problemMessage(lookup.error, "Couldn't fetch the GSTIN details.");
+  })();
+
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
+    if (tone === "blocked" && needsGstin) {
+      setFormError("This GSTIN is cancelled on the GST portal. Use an active GSTIN.");
+      return;
+    }
     // A registration type that needs no GSTIN sends none, even if one was typed before the type changed.
     const body = formToFirmRequest(needsGstin ? v : { ...v, gstin: "" });
     try {
@@ -104,9 +141,26 @@ export function FirmForm({ firm, options, onDone }: { firm?: FirmView; options: 
         </div>
         {needsGstin && (
           <Field label="GSTIN" error={errors.gstin?.message} hint="15 characters, for example 33AAJCN0778N1ZZ." required>
-            <Input className="font-mono uppercase sm:max-w-[320px]" maxLength={15} autoComplete="off" readOnly={locked} {...form.register("gstin", { setValueAs: (v: string) => v.toUpperCase() })} />
+            <Input
+              className="font-mono uppercase"
+              maxLength={15}
+              autoComplete="off"
+              readOnly={locked}
+              {...form.register("gstin", { setValueAs: (v: string) => v.toUpperCase() })}
+              suffix={
+                locked ? undefined : (
+                  <Button size="sm" variant="outline" onClick={onFetch} loading={lookup.isPending} data-testid="gstin-fetch">
+                    Fetch
+                  </Button>
+                )
+              }
+            />
           </Field>
         )}
+        {needsGstin && lookupMessage && <Callout tone="warning">{lookupMessage}</Callout>}
+        {needsGstin && fetched && tone === "blocked" && <Callout tone="critical" title="GSTIN cancelled">The GST portal shows this GSTIN as cancelled{fetched.cancelledOn ? ` on ${fetched.cancelledOn}` : ""}. It can&rsquo;t be used for billing.</Callout>}
+        {needsGstin && fetched && tone === "warning" && <Callout tone="warning" title="GSTIN suspended">You can save, but check the status with your tax consultant before billing.</Callout>}
+        {needsGstin && fetched && tone === "ok" && <Callout tone="success">Details filled from the GST portal. Check them before saving.</Callout>}
         <Field label="Legal name" error={errors.legalName?.message} hint="Exactly as on the GST registration." required>
           <Input autoComplete="off" readOnly={nameLocked} {...form.register("legalName")} />
         </Field>

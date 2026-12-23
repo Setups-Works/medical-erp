@@ -39,23 +39,12 @@ const TEXT = ["ink", "ink-2", "ink-3", "critical", "success", "data", "accent-co
 /** `scheme:text:surface`; fixing the colour means deleting its line here. */
 const KNOWN_GAPS = new Set([
   "light:ink-3:sunken",
-  "light:success:side",
-  "light:success:sunken",
   "light:data:side",
   "light:data:sunken",
-  "dark:critical:paper",
-  "dark:critical:side",
-  "dark:critical:raised",
-  "dark:critical:sunken",
-  "dark:success:paper",
-  "dark:success:side",
-  "dark:success:raised",
-  "dark:success:sunken",
   "dark:data:paper",
   "dark:data:side",
   "dark:data:raised",
   "dark:data:sunken",
-  "dark:ink-3:sunken",
 ]);
 
 describe("design token contrast", () => {
@@ -89,8 +78,8 @@ describe("design token contrast", () => {
   });
 
   it("reads the tokens it checks", () => {
-    expect(light.paper).toBe("#ffffff");
-    expect(dark.paper).toBe("#191919");
+    expect(light.paper).toBe("#fbfbfa");
+    expect(dark.paper).toBe("#111213");
     expect(ratio(rgb("#000000"), rgb("#ffffff"))).toBeCloseTo(21, 0);
   });
 });

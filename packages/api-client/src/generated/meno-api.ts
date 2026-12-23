@@ -3410,7 +3410,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Controlled stock */
         get: operations["getControlledStock"];
         put?: never;
         post?: never;
@@ -3427,7 +3426,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Controlled stock file */
         get: operations["exportControlledStock"];
         put?: never;
         post?: never;
@@ -5023,6 +5021,26 @@ export interface paths {
          * @description Widgets and landing rules are configuration (dashboard_widget, dashboard_landing). A widget without permission is left out; one without data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and stock figures cover only the branches the person may use.
          */
         get: operations["get_22"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/home/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home overview for one period and branch: headline figures, the last 7 days and payment modes
+         * @description period is TODAY (default), YESTERDAY, DAYS_7, DAYS_30 or FY. No branchId is every branch. Each figure needs the permission of the matching widget and is left out without it. Receivables and payables are business-wide balances as of now. Money is 2 dp decimal text.
+         */
+        get: operations["overview_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10006,9 +10024,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Payment link connection */
         get: operations["getPaymentGateway"];
-        /** Save payment keys */
         put: operations["connectPaymentGateway"];
         post?: never;
         delete?: never;
@@ -10026,7 +10042,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Test payment keys */
         post: operations["testPaymentGateway"];
         delete?: never;
         options?: never;
@@ -23020,26 +23035,26 @@ export interface components {
             status: string;
         };
         ControlledStock: {
-            schedules?: string[];
             /** Format: date */
             from?: string;
+            items?: components["schemas"]["ControlledStockRow"][];
+            schedules?: string[];
             /** Format: date */
             to?: string;
             truncated?: boolean;
-            items?: components["schemas"]["ControlledStockRow"][];
         };
         ControlledStockRow: {
+            balance?: number;
+            batchNo?: string;
+            branch?: string;
             /** Format: date */
             date?: string;
-            branch?: string;
-            item?: string;
-            schedule?: string;
-            batchNo?: string;
-            type?: string;
             docNo?: string;
-            inward?: string;
-            outward?: string;
-            balance?: string;
+            inward?: number;
+            item?: string;
+            outward?: number;
+            schedule?: string;
+            type?: string;
         };
         ConversionUnit: {
             code?: string;
@@ -27348,6 +27363,12 @@ export interface components {
             landing?: string;
             widgets?: components["schemas"]["HomeWidget"][];
         };
+        HomeDay: {
+            /** Format: date */
+            date?: string;
+            purchases?: string;
+            sales?: string;
+        };
         HomeInsight: {
             code?: string;
             params?: {
@@ -27355,6 +27376,26 @@ export interface components {
             };
             route?: string;
             tone?: string;
+        };
+        HomeKpi: {
+            change?: string;
+            key?: string;
+            value?: string;
+        };
+        HomeOverview: {
+            days?: components["schemas"]["HomeDay"][];
+            /** Format: date */
+            from?: string;
+            kpis?: components["schemas"]["HomeKpi"][];
+            paymentModes?: components["schemas"]["HomePaymentMode"][];
+            paymentTotal?: string;
+            /** Format: date */
+            to?: string;
+        };
+        HomePaymentMode: {
+            paymentMode?: string;
+            sharePct?: string;
+            total?: string;
         };
         HomeWidget: {
             code?: string;
@@ -30727,14 +30768,14 @@ export interface components {
             connected?: boolean;
             enabled?: boolean;
             keyId?: string;
+            lastError?: string;
             /** Format: date-time */
             lastOkAt?: string;
-            lastError?: string;
         };
         PaymentGatewayRequest: {
-            keyId?: string;
-            keySecret?: string;
             enabled?: boolean;
+            keyId: string;
+            keySecret: string;
         };
         PendingBankChange: {
             accountLast4?: string;
@@ -46856,7 +46897,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -46880,13 +46921,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ControlledStock"];
+                    "text/csv": string;
                 };
             };
         };
@@ -50803,6 +50844,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeDashboard"];
+                };
+            };
+        };
+    };
+    overview_3: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOverview"];
+                };
+            };
+            /** @description Unknown period (REPORTING_PERIOD_INVALID) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOverview"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOverview"];
+                };
+            };
+            /** @description Not a branch this person may use (REPORTING_BRANCH_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOverview"];
                 };
             };
         };
@@ -62632,7 +62723,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -62656,7 +62747,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -62676,7 +62767,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;

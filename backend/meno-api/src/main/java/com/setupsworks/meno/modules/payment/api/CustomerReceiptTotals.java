@@ -11,4 +11,7 @@ import java.util.UUID;
 public interface CustomerReceiptTotals {
 
     BigDecimal received(UUID tenantId, LocalDate from, LocalDate to);
+
+    /** The same, for one branch; a null branch is every branch. */
+    BigDecimal received(UUID tenantId, UUID branchId, LocalDate from, LocalDate to);
 }
