@@ -24,10 +24,9 @@ import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.tenancy.service.StorePageService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-/** OMN-01: a branch's public page and its settings. The public call is rate-limited per IP. */
+/** OMN-01: a branch's public page settings. The page itself is served by {@link PublicStoreController}. */
 @Tag(name = "Store page")
 @RestController
 @RequestMapping(path = "/api/v1", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -66,11 +65,5 @@ class StorePageController {
         var hours = r.hours().stream().map(h -> new StorePageService.Hours(h.day(), h.opens(), h.closes())).toList();
         return service.save(id, new StorePageService.Settings(r.slug(), r.published(), r.about(), r.whatsapp(), hours, null, 0),
                 Versions.fromIfMatch(ifMatch));
-    }
-
-    @SecurityRequirements
-    @GetMapping("/public/stores/{slug}")
-    StorePageService.Page getStorePage(@PathVariable String slug) {
-        return service.page(slug);
     }
 }
