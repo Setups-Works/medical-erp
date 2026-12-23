@@ -61353,6 +61353,8 @@ components:
     KeyInventory:
       type: object
       properties:
+        tenantKeys:
+          $ref: "#/components/schemas/TenantKeyState"
         rings:
           type: array
           items:
@@ -79103,6 +79105,19 @@ components:
           - CRITICAL
           - NOT_APPLICABLE
           - UNKNOWN
+    TenantKeyState:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        shredOnExit:
+          type: boolean
+        businesses:
+          type: integer
+          format: int64
+        destroyed:
+          type: integer
+          format: int64
     TenantList:
       type: object
       properties:

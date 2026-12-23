@@ -45,6 +45,10 @@ public class KeyInventoryService {
             new Secret("Medicine lookup key", "MENO_MEDICINE_API_KEY", "MENO_MEDICINE_API_KEY"),
             new Secret("openFDA key", "MENO_OPENFDA_API_KEY", "MENO_OPENFDA_API_KEY"));
 
+    @Schema(name = "TenantKeyState")
+    public record TenantKeyState(boolean enabled, boolean shredOnExit, long businesses, long destroyed) {
+    }
+
     @Schema(name = "KeyRing")
     public record KeyRing(String name, String activeKeyId, List<String> keyIds) {
     }
@@ -59,7 +63,8 @@ public class KeyInventoryService {
     }
 
     @Schema(name = "KeyInventory")
-    public record Inventory(int rotationDays, List<KeyRing> rings, List<Rotation> rotations, List<SecretState> secrets) {
+    public record Inventory(int rotationDays, List<KeyRing> rings, List<Rotation> rotations, List<SecretState> secrets,
+            TenantKeyState tenantKeys) {
     }
 
     private final Environment environment;
@@ -87,7 +92,18 @@ public class KeyInventoryService {
             return new Rotation(rs.getString("vault"), last, rs.getInt("businesses"), due, due.isBefore(now));
         });
         return new Inventory(days, RINGS.stream().map(this::ring).toList(), rotations,
-                SECRETS.stream().map(s -> new SecretState(s.name(), s.variable(), isSet(s.property()))).toList());
+                SECRETS.stream().map(s -> new SecretState(s.name(), s.variable(), isSet(s.property()))).toList(),
+                tenantKeys());
+    }
+
+    private TenantKeyState tenantKeys() {
+        return jdbc.queryForObject("""
+                select count(distinct tenant_id) filter (where wrapped_key is not null) as businesses,
+                       count(*) filter (where wrapped_key is null) as destroyed
+                  from tenant_data_key""", (rs, i) -> new TenantKeyState(
+                environment.getProperty("meno.security.vault.per-tenant", Boolean.class, false),
+                environment.getProperty("meno.security.vault.shred-on-exit", Boolean.class, false),
+                rs.getLong("businesses"), rs.getLong("destroyed")));
     }
 
     /** Only the ids in front of each colon leave this method, never the key bytes. */

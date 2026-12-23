@@ -99,3 +99,9 @@ Each control maps to OWASP ASVS 4.0 (L2) and ISO 27001:2022 Annex A so a custome
 | High | 30 days |
 | Medium | 90 days |
 | Low | Next planned release |
+
+### Per-business data keys (SEC-03)
+Record data key → wrapped by the business's key (`tenant_data_key`) → wrapped by the master key in the keyring (loaded from Azure Key Vault by the deployment).
+- `MENO_SECURITY_VAULT_PERTENANT` / `meno.security.vault.per-tenant` (default **false**): new rows use business keys; each business's "rotate keys" moves old rows.
+- `meno.security.vault.shred-on-exit` (default **false**): destroys a leaving business's keys, only when no retained record is sealed with them. **Cannot be undone.**
+- Turn these on only after the backend tests pass and a database backup exists. Losing a master key still loses the data.
