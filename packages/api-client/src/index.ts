@@ -988,3 +988,4 @@ export type DeliveryRider = S["DeliveryRider"];
 export type BackupStatus = S["BackupStatus"];
 export type Branding = S["Branding"];
 export type SandboxStatus = S["SandboxStatus"];
+export type KeyInventory = S["KeyInventory"];
