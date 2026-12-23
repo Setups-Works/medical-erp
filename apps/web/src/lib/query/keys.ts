@@ -913,4 +913,9 @@ export const keys = {
     order: (id: string) => ["portal", "orders", "one", id] as const,
     outstanding: ["portal", "outstanding"] as const,
   },
+  training: {
+    all: ["training"] as const,
+    mine: ["training", "mine"] as const,
+    staff: (q: string, page: number) => ["training", "staff", q, page] as const,
+  },
 };

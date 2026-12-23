@@ -214,6 +214,7 @@ Rules:
 | Administration | Branding | /admin/branding | B | ADM-20 |  |  | `tenancy.branding.manage` |
 | Administration | Backups | /admin/backups | B | ADM-08 |  |  | `data.exit.manage` |
 | Administration | Help & Support | /help | B | ADM-11, ADM-17 |  |  | `tenancy.support.use` |
+| Administration | Staff Training | /help/training | B | ADM-13 |  |  | `all` |
 | Administration | Data Retention | /admin/retention | B | ADM-09, CMP-07 |  |  | `compliance.retention.view` |
 | Administration | Billing & Invoices | /admin/billing | B | ADM-10 |  |  | `subscription.billing.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  | `notification.whatsapp.manage` |
