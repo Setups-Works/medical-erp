@@ -47,9 +47,6 @@ export const useItemSubstitutes = (id: string) =>
 export const useItemHistory = (id: string) =>
   useQuery({ queryKey: keys.catalog.history(id), queryFn: () => api.get("/api/v1/items/{id}/history", { params: { id } }), enabled: Boolean(id) });
 
-/** Every active manufacturer, dosage forms in use and the schedule list, for the form. */
-export const useItemFormOptions = () => useQuery({ queryKey: keys.catalog.formOptions, queryFn: () => api.get("/api/v1/items/form-options"), staleTime: 60_000 });
-
 /** Saves the whole medicine under its version; the list, options and this medicine reload afterwards. */
 export function useUpdateItem() {
   const qc = useQueryClient();

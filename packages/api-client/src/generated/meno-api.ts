@@ -9803,7 +9803,7 @@ export interface paths {
         get: operations["getItem"];
         /**
          * Change a medicine (whole set of details)
-         * @description If-Match: the medicine's version. Blank text clears a field. manufacturerName picks your manufacturer with that name (ignoring case) or adds it. Saving without changes keeps the version. Audited with the changed values.
+         * @description If-Match: the medicine's version. Blank text clears a field. manufacturerName picks your manufacturer with that name (ignoring case) or adds it. Saving without changes keeps the version. Audited with the changed values. A new marketer and brand are added too, and the salts and composition when the medicine came from the reference or referenceId is sent. classification files the medicine under a category, therapeutic class and pack unit by id, or by name (added when new); without it they stay as they are. A pack unit can be set once, not changed.
          */
         put: operations["updateItem"];
         post?: never;
@@ -32820,6 +32820,17 @@ export interface components {
             itemId?: string;
             items?: components["schemas"]["BundleUse"][];
         };
+        ItemClassification: {
+            /** Format: uuid */
+            categoryId?: string;
+            categoryName?: string;
+            /** Format: uuid */
+            packUnitId?: string;
+            packUnitName?: string;
+            /** Format: uuid */
+            therapeuticClassId?: string;
+            therapeuticClassName?: string;
+        };
         ItemCreateRequest: {
             active?: boolean;
             barcodeEnabled?: boolean;
@@ -32898,6 +32909,7 @@ export interface components {
         ItemDetail: {
             active?: boolean;
             brand?: string;
+            category?: components["schemas"]["Named"];
             code?: string;
             composition?: string;
             /** Format: date-time */
@@ -32923,12 +32935,14 @@ export interface components {
             packLabel?: string;
             packQuantity?: string;
             packType?: string;
+            packUnit?: components["schemas"]["UnitRef"];
             printName?: string;
             replacement?: components["schemas"]["ReplacementItem"];
             rxRequired?: boolean;
             schedule?: string;
             scheduleLabel?: string;
             source?: string;
+            therapeuticClass?: components["schemas"]["Named"];
             /** Format: date-time */
             updatedAt?: string;
             /** Format: int64 */
@@ -33044,6 +33058,7 @@ export interface components {
         ItemUpdateRequest: {
             active: boolean;
             brand?: string;
+            classification?: components["schemas"]["ItemClassification"];
             code?: string;
             composition?: string;
             dosageForm?: string;
@@ -33056,6 +33071,7 @@ export interface components {
             packQuantity?: string;
             packType?: string;
             printName?: string;
+            referenceId?: string;
             rxRequired?: boolean;
             schedule?: string;
         };
@@ -67120,7 +67136,7 @@ export interface operations {
                     "application/json": components["schemas"]["ItemDetail"];
                 };
             };
-            /** @description CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, COMMON_IF_MATCH_INVALID, field errors */
+            /** @description CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, COMMON_IF_MATCH_INVALID, CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, CATALOG_CATEGORY_INACTIVE, CATALOG_CLASS_INACTIVE, CATALOG_UNIT_INACTIVE, CATALOG_UNIT_NAME_INVALID, field errors */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -67147,7 +67163,7 @@ export interface operations {
                     "application/json": components["schemas"]["ItemDetail"];
                 };
             };
-            /** @description CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT */
+            /** @description CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT, CATALOG_ITEM_UNIT_FIXED */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -11,7 +11,7 @@ import { barcodeKind, barcodeProblem, itemAddForm, type ItemAddForm } from "@men
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAddOptions, useCreateItem, useHsnTax, useMedicineReferenceProduct } from "../addQueries";
-import { BARCODE_KIND_LABELS, NOTHING, emptyAddForm, firstErrorTab, formToCreateRequest, gstText, mrpHint, newMasterName, newMasterOptions, referenceToForm, type AddTab, type ReferenceField } from "../addUtils";
+import { ADD_NEW, BARCODE_KIND_LABELS, NOTHING, choose, emptyAddForm, firstErrorTab, formToCreateRequest, groupChoices, gstText, mrpHint, newMasterName, newMasterOptions, referenceToForm, unitChoices, withNew, type AddTab, type ReferenceField } from "../addUtils";
 import { ItemPriceDefaults } from "./ItemPriceDefaults";
 import { ItemStockDefaults } from "./ItemStockDefaults";
 import { StagedPhotos } from "./StagedPhotos";
@@ -103,12 +103,6 @@ export function AddMedicineScreen() {
   );
 }
 
-/** The last choice of a dropdown that can create its own entries without leaving the page. */
-const ADD_NEW = "__ADD_NEW__";
-const withNew = (list: { value: string; label: string }[], noun: string) => [...list, { value: ADD_NEW, label: `+ Add new ${noun}…` }];
-
-const choose = (list: { value: string; label: string }[], none: string) => [{ value: NOTHING, label: none }, ...list];
-
 function AddForm({ options }: { options: ItemAddOptions }) {
   const router = useRouter();
   // Opened from an unknown scan at the counter (CAT-22): the code is filled, and the reference medicine picked there is applied.
@@ -149,12 +143,8 @@ function AddForm({ options }: { options: ItemAddOptions }) {
 
   const departments = choose((options.departments ?? []).map((d) => ({ value: d.code ?? "", label: d.label ?? "" })), "Not set");
   const natures = (options.natures ?? []).map((d) => ({ value: d.code ?? "", label: d.label ?? "" }));
-  const categoryOptions = (list: ItemAddOptions["categories"], none: string) => {
-    const rows = list ?? [];
-    const tops = rows.filter((r) => !r.parentId);
-    return choose(tops.flatMap((t) => [{ value: t.id ?? "", label: t.name ?? "" }, ...rows.filter((r) => r.parentId === t.id).map((c) => ({ value: c.id ?? "", label: `${t.name} › ${c.name}` }))]), none);
-  };
-  const unitOptions = (none: string) => choose((options.units ?? []).map((u) => ({ value: u.id ?? "", label: `${u.name} (${u.code})` })), none);
+  const categoryOptions = (list: ItemAddOptions["categories"], none: string) => choose(groupChoices(list), none);
+  const unitOptions = (none: string) => choose(unitChoices(options.units), none);
   const schedules = choose((options.schedules ?? []).map((s) => ({ value: s.code ?? "", label: s.label ?? "" })), "Not set yet");
   const rates = choose((options.taxRates ?? []).map((r) => ({ value: r.id ?? "", label: r.label ?? "" })), "No own rate");
 

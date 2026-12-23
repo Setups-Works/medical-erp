@@ -39,6 +39,12 @@ describe("medicine list utils", () => {
     expect(formToItemRequest({ ...form, rxRequired: "UNSET" }).rxRequired).toBeUndefined();
   });
 
+  it("sends the category, class and pack unit by id, or by name when new", () => {
+    const form = itemToForm({ name: "Dolo", category: { id: "c1", name: "Pain" }, packUnit: { id: "u1", code: "STRIP", name: "Strip" } });
+    expect(form).toMatchObject({ categoryId: "c1", therapeuticClassId: "", packUnitId: "u1" });
+    expect(formToItemRequest({ ...form, therapeuticClassId: "NEW:Analgesics" }).classification).toEqual({ categoryId: "c1", therapeuticClassName: "Analgesics", packUnitId: "u1" });
+  });
+
   it("links to the edit page with the id as a query parameter (static export)", () => {
     expect(editItemHref("0190-ab")).toBe("/masters/items/edit/?id=0190-ab");
   });

@@ -21926,7 +21926,12 @@ paths:
     put:
       description: "If-Match: the medicine's version. Blank text clears a field. manufacturerName\
         \ picks your manufacturer with that name (ignoring case) or adds it. Saving\
-        \ without changes keeps the version. Audited with the changed values."
+        \ without changes keeps the version. Audited with the changed values. A new\
+        \ marketer and brand are added too, and the salts and composition when the\
+        \ medicine came from the reference or referenceId is sent. classification files\
+        \ the medicine under a category, therapeutic class and pack unit by id, or by\
+        \ name (added when new); without it they stay as they are. A pack unit can\
+        \ be set once, not changed."
       operationId: updateItem
       parameters:
       - in: path
@@ -21959,7 +21964,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ItemDetail"
           description: "CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, COMMON_IF_MATCH_INVALID,\
-            \ field errors"
+            \ CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, CATALOG_UNIT_NOT_FOUND,\
+            \ CATALOG_CATEGORY_INACTIVE, CATALOG_CLASS_INACTIVE, CATALOG_UNIT_INACTIVE,\
+            \ CATALOG_UNIT_NAME_INVALID, field errors"
         "403":
           content:
             application/json:
@@ -21977,7 +21984,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ItemDetail"
-          description: "CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT"
+          description: "CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT, CATALOG_ITEM_UNIT_FIXED"
         "428":
           content:
             application/json:
@@ -71558,6 +71565,33 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BundleUse"
+    ItemClassification:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        categoryName:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        packUnitId:
+          type: string
+          format: uuid
+        packUnitName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        therapeuticClassId:
+          type: string
+          format: uuid
+        therapeuticClassName:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
     ItemCreateRequest:
       type: object
       properties:
@@ -71788,6 +71822,8 @@ components:
           type: boolean
         brand:
           type: string
+        category:
+          $ref: "#/components/schemas/Named"
         code:
           type: string
         composition:
@@ -71832,6 +71868,8 @@ components:
           type: string
         packType:
           type: string
+        packUnit:
+          $ref: "#/components/schemas/UnitRef"
         printName:
           type: string
         replacement:
@@ -71844,6 +71882,8 @@ components:
           type: string
         source:
           type: string
+        therapeuticClass:
+          $ref: "#/components/schemas/Named"
         updatedAt:
           type: string
           format: date-time
@@ -72069,6 +72109,8 @@ components:
           maxLength: 120
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        classification:
+          $ref: "#/components/schemas/ItemClassification"
         code:
           type: string
           maxLength: 30
@@ -72125,6 +72167,9 @@ components:
           maxLength: 200
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        referenceId:
+          type: string
+          pattern: "^(DDID|SEED)[A-Z0-9]{4,20}$"
         rxRequired:
           type: boolean
         schedule:
