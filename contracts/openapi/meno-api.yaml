@@ -242,6 +242,8 @@ tags:
   name: Party transport defaults
 - description: "Find medicines and batches, price a bill and post it."
   name: Counter billing
+- description: "Rates, schemes and stock a distributor sent as a file. Needs purchase.offer.manage."
+  name: Distributor price lists
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "How medicines are stored: temperature range and cold chain."
@@ -255,6 +257,8 @@ tags:
   name: Approvals
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
+- description: "Routes and beats, delivery trips and scheme claims."
+  name: Wholesale planning
 - description: "The business's own details, changed after set-up."
   name: Company profile
 - description: "Pending orders, pick lists and invoices raised from an order (partial\
@@ -307,6 +311,8 @@ tags:
   name: Purchase inbox
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
+- description: "Rates, schemes and stock across distributors. Needs purchase.order.manage."
+  name: Distributor marketplace
 - description: "The warnings and steps counter billing will show for restricted medicines,\
     \ from the pharmacy's own drug classification."
   name: Restricted medicine alerts
@@ -3664,6 +3670,8 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - DELIVERY_TRIP
+          - SCHEME_CLAIM
           - TAX_SECTION
           - TAX_DEDUCTION
           - FIXED_ASSET
@@ -3982,6 +3990,8 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - DELIVERY_TRIP
+          - SCHEME_CLAIM
           - TAX_SECTION
           - TAX_DEDUCTION
           - FIXED_ASSET
@@ -20514,6 +20524,79 @@ paths:
       summary: Change a company (whole set of values)
       tags:
       - Manufacturers
+  /api/v1/marketplace/compare:
+    post:
+      description: "Nothing is saved. Best first: enough stock, then the lowest cost\
+        \ per pack with free goods counted."
+      operationId: compareMarketplace
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketplaceCompareRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceItems"
+          description: OK
+      summary: Price a basket at every distributor
+      tags:
+      - Distributor marketplace
+  /api/v1/marketplace/items:
+    get:
+      description: "Distributors linked on MENO live, the others from their price\
+        \ list or rate contract. Cheapest first."
+      operationId: searchMarketplace
+      parameters:
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceItems"
+          description: OK
+      summary: "Who sells a medicine, and at what rate, scheme and stock"
+      tags:
+      - Distributor marketplace
+  /api/v1/marketplace/orders:
+    post:
+      description: "Needs an Idempotency-Key; repeating it returns the orders already\
+        \ made and tries the failed ones again. 409 TRADE_RATE_CHANGED when any amount\
+        \ or free quantity differs from the one sent: then nothing new is ordered."
+      operationId: placeMarketplaceOrders
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketplaceOrderRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceOrders"
+          description: Created
+      summary: "Order a basket, one purchase order per distributor"
+      tags:
+      - Distributor marketplace
   /api/v1/me/shortcuts:
     delete:
       operationId: resetMyShortcuts
@@ -43863,6 +43946,138 @@ paths:
       summary: Mark a claim as sent to the supplier
       tags:
       - Supplier claims
+  /api/v1/supplier-offers/lines/{id}/match:
+    post:
+      description: Remembered for this supplier's next list.
+      operationId: matchSupplierOffer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierOfferMatchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOfferLine"
+          description: OK
+      summary: Say which of our medicines a line is
+      tags:
+      - Distributor price lists
+  /api/v1/supplier-offers/lists:
+    get:
+      operationId: listSupplierOfferLists
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOfferLists"
+          description: OK
+      summary: The current price list of each distributor who is not on MENO
+      tags:
+      - Distributor price lists
+  /api/v1/supplier-offers/lists/{supplierId}:
+    delete:
+      description: If-Match = the version. Orders already made stay.
+      operationId: removeSupplierOfferList
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      summary: Remove a distributor's price list
+      tags:
+      - Distributor price lists
+    put:
+      description: "Replaces the earlier one. Lines are matched by the supplier's\
+        \ code, an earlier answer or the name. 400 PURCHASE_OFFER_*; 422 PURCHASE_OFFER_SUPPLIER_INACTIVE."
+      operationId: loadSupplierOfferList
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierOfferListRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOfferList"
+          description: OK
+      summary: Load a distributor's price list
+      tags:
+      - Distributor price lists
+  /api/v1/supplier-offers/lists/{supplierId}/lines:
+    get:
+      operationId: listSupplierOfferLines
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: unmatched
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOfferLinePage"
+          description: OK
+      summary: The lines of a price list (page envelope)
+      tags:
+      - Distributor price lists
   /api/v1/supplier-payments:
     get:
       description: "Newest payment date first. status is RECORDED, CLEARED or REVERSED;\
@@ -47363,19 +47578,20 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RoutePlan"
-          description: Success
-      summary: Routes
+          description: OK
+      summary: Routes with visit days and retailers
       tags:
       - Wholesale planning
   /api/v1/wholesale-planning/routes/{id}/days:
     put:
       operationId: setRouteDays
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -47390,49 +47606,26 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RoutePlan"
-          description: Success
-      summary: Visit days
+          description: OK
+      summary: Set a route's visit days
       tags:
       - Wholesale planning
   /api/v1/wholesale-planning/routes/{id}/retailers/{customerId}:
-    put:
-      operationId: addRouteRetailer
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: customerId
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/RoutePlan"
-          description: Success
-      summary: Add retailer
-      tags:
-      - Wholesale planning
     delete:
       operationId: removeRouteRetailer
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
-      - name: customerId
-        in: path
+          format: uuid
+      - in: path
+        name: customerId
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -47441,32 +47634,61 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RoutePlan"
-          description: Success
-      summary: Remove retailer
+          description: OK
+      summary: Take a customer off a route
+      tags:
+      - Wholesale planning
+    put:
+      operationId: addRouteRetailer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutePlan"
+          description: OK
+      summary: Put a customer on a route
       tags:
       - Wholesale planning
   /api/v1/wholesale-planning/scheme-claims:
     get:
       operationId: getSchemeClaims
       parameters:
-      - name: from
-        in: query
-        required: false
+      - in: query
+        name: from
+        required: true
         schema:
           type: string
-      - name: to
-        in: query
-        required: false
+          format: date
+      - in: query
+        name: to
+        required: true
         schema:
           type: string
+          format: date
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SchemeClaimPage"
-          description: Success
-      summary: Claims
+          description: OK
+      summary: "Free goods given in a period, and claims"
       tags:
       - Wholesale planning
     post:
@@ -47483,19 +47705,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SchemeClaimPage"
-          description: Success
-      summary: Record claim
+          description: OK
+      summary: Record a claim on a manufacturer
       tags:
       - Wholesale planning
   /api/v1/wholesale-planning/scheme-claims/{id}/settle:
     post:
       operationId: settleSchemeClaim
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -47508,8 +47731,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SchemeClaimPage"
-          description: Success
-      summary: Settle claim
+          description: OK
+      summary: Record what the manufacturer gave
       tags:
       - Wholesale planning
   /api/v1/wholesale-planning/trips:
@@ -47521,8 +47744,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeliveryPlan"
-          description: Success
-      summary: Plan
+          description: OK
+      summary: "Trips with pick lists, and challans waiting"
       tags:
       - Wholesale planning
     post:
@@ -47539,27 +47762,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeliveryPlan"
-          description: Success
-      summary: Plan trip
+          description: OK
+      summary: Plan a delivery trip
       tags:
       - Wholesale planning
   /api/v1/wholesale-planning/trips/{id}/cancel:
     post:
       operationId: cancelDeliveryTrip
       parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeliveryPlan"
-          description: Success
-      summary: Cancel trip
+          description: OK
+      summary: Cancel a trip and free its challans
       tags:
       - Wholesale planning
   /api/v1/wholesale/invoices/options:
@@ -57151,48 +57375,49 @@ components:
     DeliveryTrip:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
-        date:
-          type: string
-          format: date
-        routeName:
-          type: string
-        vehicleNo:
-          type: string
-        driver:
-          type: string
-        status:
-          type: string
         challans:
           type: array
           items:
             $ref: "#/components/schemas/TripChallan"
+        date:
+          type: string
+          format: date
+        driver:
+          type: string
+        id:
+          type: string
+          format: uuid
         pickList:
           type: array
           items:
             $ref: "#/components/schemas/TripPickLine"
+        routeName:
+          type: string
+        status:
+          type: string
+        vehicleNo:
+          type: string
     DeliveryTripRequest:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
+        challanIds:
+          type: array
+          items:
+            type: string
+            format: uuid
         date:
           type: string
           format: date
+        driver:
+          type: string
+        id:
+          type: string
+          format: uuid
         routeId:
           type: string
           format: uuid
         vehicleNo:
           type: string
-        driver:
-          type: string
-        challanIds:
-          type: array
-          items:
-            type: string
     DepreciationYear:
       type: object
       properties:
@@ -65824,6 +66049,222 @@ components:
         updated:
           type: integer
           format: int32
+    MarketplaceAskLine:
+      type: object
+      description: "offerKeys: the offers to price, as the search returned them"
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        offerKeys:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+            minLength: 0
+          maxItems: 100
+          minItems: 0
+        qty:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - itemId
+      - offerKeys
+      - qty
+    MarketplaceCompareRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceAskLine"
+          minItems: 1
+      required:
+      - lines
+    MarketplaceItem:
+      type: object
+      description: "One of our medicines and who sells it, best first. itemId empty:\
+        \ the offer isn't matched to one of ours yet"
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        offers:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceOffer"
+        packLabel:
+          type: string
+        qty:
+          type: string
+    MarketplaceItems:
+      type: object
+      description: "unavailable: linked distributors that couldn't answer just now"
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceItem"
+        unavailable:
+          type: array
+          items:
+            type: string
+    MarketplaceOffer:
+      type: object
+      description: "key names the offer in a later call. source: MENO (live), LIST\
+        \ (a price list they sent, asOf its date) or CONTRACT (the agreed rate). Money\
+        \ before GST as decimal text. rate empty: they have no rate for us. stockQty\
+        \ empty: not told; inStock empty: not known. freeQty, amount and unitCost\
+        \ (amount over paid and free packs) are for the quantity asked. contractRate:\
+        \ the agreed rate is used. problem: NO_RATE or NOT_MATCHED"
+      properties:
+        amount:
+          type: string
+        asOf:
+          type: string
+          format: date
+        best:
+          type: boolean
+        code:
+          type: string
+        connectionId:
+          type: string
+          format: uuid
+        contractRate:
+          type: boolean
+        discountName:
+          type: string
+        discountPct:
+          type: string
+        distributorItemId:
+          type: string
+          format: uuid
+        distributorName:
+          type: string
+        freeQty:
+          type: string
+        freeScheme:
+          type: string
+        inStock:
+          type: boolean
+        key:
+          type: string
+        manufacturer:
+          type: string
+        name:
+          type: string
+        netRate:
+          type: string
+        offerId:
+          type: string
+          format: uuid
+        packLabel:
+          type: string
+        problem:
+          type: string
+        rate:
+          type: string
+        shortOfStock:
+          type: boolean
+        source:
+          type: string
+        stockQty:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        unitCost:
+          type: string
+    MarketplaceOrder:
+      type: object
+      description: "One distributor's order. status: SENT (at the distributor), WAITING\
+        \ (saved, not at the distributor yet), APPROVAL (needs a second person), ISSUED\
+        \ (send it to them from the purchase order page) or FAILED (problem says why;\
+        \ repeat the request with the same key to try again). itemIds: our medicines\
+        \ on it"
+      properties:
+        distributorName:
+          type: string
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        problem:
+          type: string
+        purchaseOrderId:
+          type: string
+          format: uuid
+        purchaseOrderNo:
+          type: string
+        salesOrderNo:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+        total:
+          type: string
+        tradeOrderId:
+          type: string
+          format: uuid
+    MarketplaceOrderLineRequest:
+      type: object
+      description: amount and freeQty as shown for the chosen offer
+      properties:
+        amount:
+          type: string
+          pattern: "^\\d{1,14}(\\.\\d{1,4})?$"
+        freeQty:
+          type: string
+          pattern: "^\\d{1,14}(\\.\\d{1,4})?$"
+        itemId:
+          type: string
+          format: uuid
+        offerKey:
+          type: string
+          maxLength: 100
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - amount
+      - freeQty
+      - itemId
+      - offerKey
+      - qty
+    MarketplaceOrderRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        expectedDate:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceOrderLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 400
+          minLength: 0
+      required:
+      - lines
+    MarketplaceOrders:
+      type: object
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceOrder"
     MastersCheck:
       type: object
       properties:
@@ -76281,18 +76722,20 @@ components:
           type: array
           items:
             type: integer
+            format: int32
     RoutePlan:
       type: object
       properties:
+        days:
+          type: array
+          items:
+            type: integer
+            format: int32
         id:
           type: string
           format: uuid
         name:
           type: string
-        days:
-          type: array
-          items:
-            type: integer
         retailers:
           type: array
           items:
@@ -78516,61 +78959,61 @@ components:
     SchemeClaim:
       type: object
       properties:
+        claimed:
+          type: string
+        difference:
+          type: string
+        from:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         manufacturerName:
           type: string
-        from:
-          type: string
-          format: date
-        to:
-          type: string
-          format: date
-        claimed:
-          type: string
         received:
-          type: string
-        difference:
           type: string
         reference:
           type: string
         status:
           type: string
+        to:
+          type: string
+          format: date
     SchemeClaimPage:
       type: object
       properties:
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchemeClaim"
         from:
-          type: string
-          format: date
-        to:
           type: string
           format: date
         given:
           type: array
           items:
             $ref: "#/components/schemas/SchemeGiven"
-        claims:
-          type: array
-          items:
-            $ref: "#/components/schemas/SchemeClaim"
+        to:
+          type: string
+          format: date
     SchemeClaimRequest:
       type: object
       properties:
+        claimed:
+          type: number
+        from:
+          type: string
+          format: date
         id:
           type: string
           format: uuid
         manufacturerId:
           type: string
           format: uuid
-        from:
-          type: string
-          format: date
         to:
           type: string
           format: date
-        claimed:
-          type: string
     SchemeEvaluateLine:
       type: object
       properties:
@@ -78646,12 +79089,12 @@ components:
     SchemeGiven:
       type: object
       properties:
+        freeQty:
+          type: string
         manufacturerId:
           type: string
           format: uuid
         manufacturerName:
-          type: string
-        freeQty:
           type: string
         value:
           type: string
@@ -78677,7 +79120,7 @@ components:
       type: object
       properties:
         received:
-          type: string
+          type: number
         reference:
           type: string
     SchemeValueResult:
@@ -82950,6 +83393,188 @@ components:
         maxItems:
           type: integer
           format: int32
+    SupplierOfferLine:
+      type: object
+      description: "itemId empty: say which of our medicines it is. matchedBy: CODE,\
+        \ NAME or PERSON. stockQty empty: not known"
+      properties:
+        code:
+          type: string
+        discountPct:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        manufacturer:
+          type: string
+        matchedBy:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        rate:
+          type: string
+        schemeBuy:
+          type: string
+        schemeFree:
+          type: string
+        stockQty:
+          type: string
+    SupplierOfferLinePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOfferLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SupplierOfferLineRequest:
+      type: object
+      description: One line of the file. Decimal text; leave out what the list doesn't
+        say
+      properties:
+        code:
+          type: string
+          maxLength: 60
+          minLength: 0
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        manufacturer:
+          type: string
+          maxLength: 200
+          minLength: 0
+        name:
+          type: string
+          maxLength: 250
+          minLength: 0
+        packLabel:
+          type: string
+          maxLength: 60
+          minLength: 0
+        rate:
+          type: string
+          maxLength: 11
+          minLength: 0
+        schemeBuy:
+          type: string
+          maxLength: 9
+          minLength: 0
+        schemeFree:
+          type: string
+          maxLength: 9
+          minLength: 0
+        stockQty:
+          type: string
+          maxLength: 13
+          minLength: 0
+      required:
+      - name
+      - rate
+    SupplierOfferList:
+      type: object
+      description: "unmatched: lines that are not one of our medicines yet. expired:\
+        \ no longer compared. columns: which file column was which field last time"
+      properties:
+        asOf:
+          type: string
+          format: date
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        expired:
+          type: boolean
+        fileName:
+          type: string
+        lineCount:
+          type: integer
+          format: int32
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        unmatched:
+          type: integer
+          format: int32
+        updatedAt:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    SupplierOfferListRequest:
+      type: object
+      description: "validTo left out: the prices count for validDays from asOf"
+      properties:
+        asOf:
+          type: string
+          format: date
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        fileName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOfferLineRequest"
+          minItems: 1
+        validTo:
+          type: string
+          format: date
+      required:
+      - asOf
+      - lines
+    SupplierOfferLists:
+      type: object
+      properties:
+        lists:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOfferList"
+        maxLines:
+          type: integer
+          format: int32
+        validDays:
+          type: integer
+          format: int32
+    SupplierOfferMatchRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+      required:
+      - itemId
     SupplierOutstandingAgeing:
       type: object
       properties:
@@ -84730,13 +85355,13 @@ components:
     TripChallan:
       type: object
       properties:
+        customerName:
+          type: string
+        docNo:
+          type: string
         id:
           type: string
           format: uuid
-        docNo:
-          type: string
-        customerName:
-          type: string
     TripPickLine:
       type: object
       properties:

@@ -8762,6 +8762,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/marketplace/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Price a basket at every distributor
+         * @description Nothing is saved. Best first: enough stock, then the lowest cost per pack with free goods counted.
+         */
+        post: operations["compareMarketplace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who sells a medicine, and at what rate, scheme and stock
+         * @description Distributors linked on MENO live, the others from their price list or rate contract. Cheapest first.
+         */
+        get: operations["searchMarketplace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order a basket, one purchase order per distributor
+         * @description Needs an Idempotency-Key; repeating it returns the orders already made and tries the failed ones again. 409 TRADE_RATE_CHANGED when any amount or free quantity differs from the one sent: then nothing new is ordered.
+         */
+        post: operations["placeMarketplaceOrders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/shortcuts": {
         parameters: {
             query?: never;
@@ -18693,6 +18753,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/supplier-offers/lines/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say which of our medicines a line is
+         * @description Remembered for this supplier's next list.
+         */
+        post: operations["matchSupplierOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supplier-offers/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current price list of each distributor who is not on MENO */
+        get: operations["listSupplierOfferLists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supplier-offers/lists/{supplierId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Load a distributor's price list
+         * @description Replaces the earlier one. Lines are matched by the supplier's code, an earlier answer or the name. 400 PURCHASE_OFFER_*; 422 PURCHASE_OFFER_SUPPLIER_INACTIVE.
+         */
+        put: operations["loadSupplierOfferList"];
+        post?: never;
+        /**
+         * Remove a distributor's price list
+         * @description If-Match = the version. Orders already made stay.
+         */
+        delete: operations["removeSupplierOfferList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supplier-offers/lists/{supplierId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lines of a price list (page envelope) */
+        get: operations["listSupplierOfferLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/supplier-payments": {
         parameters: {
             query?: never;
@@ -20041,7 +20179,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Routes */
+        /** Routes with visit days and retailers */
         get: operations["listRoutePlans"];
         put?: never;
         post?: never;
@@ -20059,7 +20197,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Visit days */
+        /** Set a route's visit days */
         put: operations["setRouteDays"];
         post?: never;
         delete?: never;
@@ -20076,10 +20214,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Add retailer */
+        /** Put a customer on a route */
         put: operations["addRouteRetailer"];
         post?: never;
-        /** Remove retailer */
+        /** Take a customer off a route */
         delete: operations["removeRouteRetailer"];
         options?: never;
         head?: never;
@@ -20093,10 +20231,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Claims */
+        /** Free goods given in a period, and claims */
         get: operations["getSchemeClaims"];
         put?: never;
-        /** Record claim */
+        /** Record a claim on a manufacturer */
         post: operations["addSchemeClaim"];
         delete?: never;
         options?: never;
@@ -20113,7 +20251,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Settle claim */
+        /** Record what the manufacturer gave */
         post: operations["settleSchemeClaim"];
         delete?: never;
         options?: never;
@@ -20128,10 +20266,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Plan */
+        /** Trips with pick lists, and challans waiting */
         get: operations["getDeliveryPlan"];
         put?: never;
-        /** Plan trip */
+        /** Plan a delivery trip */
         post: operations["addDeliveryTrip"];
         delete?: never;
         options?: never;
@@ -20148,7 +20286,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel trip */
+        /** Cancel a trip and free its challans */
         post: operations["cancelDeliveryTrip"];
         delete?: never;
         options?: never;
@@ -25127,27 +25265,27 @@ export interface components {
             status: string;
         };
         DeliveryTrip: {
-            /** Format: uuid */
-            id?: string;
+            challans?: components["schemas"]["TripChallan"][];
             /** Format: date */
             date?: string;
-            routeName?: string;
-            vehicleNo?: string;
             driver?: string;
-            status?: string;
-            challans?: components["schemas"]["TripChallan"][];
+            /** Format: uuid */
+            id?: string;
             pickList?: components["schemas"]["TripPickLine"][];
+            routeName?: string;
+            status?: string;
+            vehicleNo?: string;
         };
         DeliveryTripRequest: {
-            /** Format: uuid */
-            id?: string;
+            challanIds?: string[];
             /** Format: date */
             date?: string;
+            driver?: string;
+            /** Format: uuid */
+            id?: string;
             /** Format: uuid */
             routeId?: string;
             vehicleNo?: string;
-            driver?: string;
-            challanIds?: string[];
         };
         DepreciationYear: {
             booked?: boolean;
@@ -29479,6 +29617,99 @@ export interface components {
         MarkedRead: {
             /** Format: int32 */
             updated?: number;
+        };
+        /** @description offerKeys: the offers to price, as the search returned them */
+        MarketplaceAskLine: {
+            /** Format: uuid */
+            itemId: string;
+            offerKeys: string[];
+            qty: string;
+        };
+        MarketplaceCompareRequest: {
+            lines: components["schemas"]["MarketplaceAskLine"][];
+        };
+        /** @description One of our medicines and who sells it, best first. itemId empty: the offer isn't matched to one of ours yet */
+        MarketplaceItem: {
+            /** Format: uuid */
+            itemId?: string;
+            name?: string;
+            offers?: components["schemas"]["MarketplaceOffer"][];
+            packLabel?: string;
+            qty?: string;
+        };
+        /** @description unavailable: linked distributors that couldn't answer just now */
+        MarketplaceItems: {
+            items?: components["schemas"]["MarketplaceItem"][];
+            unavailable?: string[];
+        };
+        /** @description key names the offer in a later call. source: MENO (live), LIST (a price list they sent, asOf its date) or CONTRACT (the agreed rate). Money before GST as decimal text. rate empty: they have no rate for us. stockQty empty: not told; inStock empty: not known. freeQty, amount and unitCost (amount over paid and free packs) are for the quantity asked. contractRate: the agreed rate is used. problem: NO_RATE or NOT_MATCHED */
+        MarketplaceOffer: {
+            amount?: string;
+            /** Format: date */
+            asOf?: string;
+            best?: boolean;
+            code?: string;
+            /** Format: uuid */
+            connectionId?: string;
+            contractRate?: boolean;
+            discountName?: string;
+            discountPct?: string;
+            /** Format: uuid */
+            distributorItemId?: string;
+            distributorName?: string;
+            freeQty?: string;
+            freeScheme?: string;
+            inStock?: boolean;
+            key?: string;
+            manufacturer?: string;
+            name?: string;
+            netRate?: string;
+            /** Format: uuid */
+            offerId?: string;
+            packLabel?: string;
+            problem?: string;
+            rate?: string;
+            shortOfStock?: boolean;
+            source?: string;
+            stockQty?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            unitCost?: string;
+        };
+        /** @description One distributor's order. status: SENT (at the distributor), WAITING (saved, not at the distributor yet), APPROVAL (needs a second person), ISSUED (send it to them from the purchase order page) or FAILED (problem says why; repeat the request with the same key to try again). itemIds: our medicines on it */
+        MarketplaceOrder: {
+            distributorName?: string;
+            itemIds?: string[];
+            problem?: string;
+            /** Format: uuid */
+            purchaseOrderId?: string;
+            purchaseOrderNo?: string;
+            salesOrderNo?: string;
+            source?: string;
+            status?: string;
+            total?: string;
+            /** Format: uuid */
+            tradeOrderId?: string;
+        };
+        /** @description amount and freeQty as shown for the chosen offer */
+        MarketplaceOrderLineRequest: {
+            amount: string;
+            freeQty: string;
+            /** Format: uuid */
+            itemId: string;
+            offerKey: string;
+            qty: string;
+        };
+        MarketplaceOrderRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date */
+            expectedDate?: string;
+            lines: components["schemas"]["MarketplaceOrderLineRequest"][];
+            notes?: string;
+        };
+        MarketplaceOrders: {
+            orders?: components["schemas"]["MarketplaceOrder"][];
         };
         MastersCheck: {
             /** Format: date */
@@ -34798,10 +35029,10 @@ export interface components {
             days?: number[];
         };
         RoutePlan: {
+            days?: number[];
             /** Format: uuid */
             id?: string;
             name?: string;
-            days?: number[];
             retailers?: components["schemas"]["RouteRetailer"][];
         };
         RouteRetailer: {
@@ -35973,37 +36204,37 @@ export interface components {
             receipts?: components["schemas"]["ScheduleXReceipt"][];
         };
         SchemeClaim: {
+            claimed?: string;
+            difference?: string;
+            /** Format: date */
+            from?: string;
             /** Format: uuid */
             id?: string;
             manufacturerName?: string;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            claimed?: string;
             received?: string;
-            difference?: string;
             reference?: string;
             status?: string;
-        };
-        SchemeClaimPage: {
-            /** Format: date */
-            from?: string;
             /** Format: date */
             to?: string;
-            given?: components["schemas"]["SchemeGiven"][];
+        };
+        SchemeClaimPage: {
             claims?: components["schemas"]["SchemeClaim"][];
+            /** Format: date */
+            from?: string;
+            given?: components["schemas"]["SchemeGiven"][];
+            /** Format: date */
+            to?: string;
         };
         SchemeClaimRequest: {
+            claimed?: number;
+            /** Format: date */
+            from?: string;
             /** Format: uuid */
             id?: string;
             /** Format: uuid */
             manufacturerId?: string;
             /** Format: date */
-            from?: string;
-            /** Format: date */
             to?: string;
-            claimed?: string;
         };
         SchemeEvaluateLine: {
             amount: string;
@@ -36041,10 +36272,10 @@ export interface components {
             spend?: string;
         };
         SchemeGiven: {
+            freeQty?: string;
             /** Format: uuid */
             manufacturerId?: string;
             manufacturerName?: string;
-            freeQty?: string;
             value?: string;
         };
         SchemeLineResult: {
@@ -36059,7 +36290,7 @@ export interface components {
             schemePct?: string;
         };
         SchemeSettleRequest: {
-            received?: string;
+            received?: number;
             reference?: string;
         };
         SchemeValueResult: {
@@ -38346,6 +38577,95 @@ export interface components {
             /** Format: int32 */
             maxItems?: number;
         };
+        /** @description itemId empty: say which of our medicines it is. matchedBy: CODE, NAME or PERSON. stockQty empty: not known */
+        SupplierOfferLine: {
+            code?: string;
+            discountPct?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            manufacturer?: string;
+            matchedBy?: string;
+            name?: string;
+            packLabel?: string;
+            rate?: string;
+            schemeBuy?: string;
+            schemeFree?: string;
+            stockQty?: string;
+        };
+        SupplierOfferLinePage: {
+            items?: components["schemas"]["SupplierOfferLine"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        /** @description One line of the file. Decimal text; leave out what the list doesn't say */
+        SupplierOfferLineRequest: {
+            code?: string;
+            discountPct?: string;
+            manufacturer?: string;
+            name: string;
+            packLabel?: string;
+            rate: string;
+            schemeBuy?: string;
+            schemeFree?: string;
+            stockQty?: string;
+        };
+        /** @description unmatched: lines that are not one of our medicines yet. expired: no longer compared. columns: which file column was which field last time */
+        SupplierOfferList: {
+            /** Format: date */
+            asOf?: string;
+            columns?: {
+                [key: string]: string;
+            };
+            expired?: boolean;
+            fileName?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: int32 */
+            unmatched?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: date */
+            validTo?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        /** @description validTo left out: the prices count for validDays from asOf */
+        SupplierOfferListRequest: {
+            /** Format: date */
+            asOf: string;
+            columns?: {
+                [key: string]: string;
+            };
+            fileName?: string;
+            lines: components["schemas"]["SupplierOfferLineRequest"][];
+            /** Format: date */
+            validTo?: string;
+        };
+        SupplierOfferLists: {
+            lists?: components["schemas"]["SupplierOfferList"][];
+            /** Format: int32 */
+            maxLines?: number;
+            /** Format: int32 */
+            validDays?: number;
+        };
+        SupplierOfferMatchRequest: {
+            /** Format: uuid */
+            itemId: string;
+        };
         SupplierOutstandingAgeing: {
             buckets?: components["schemas"]["SupplierOutstandingBucket"][];
             total?: string;
@@ -39279,10 +39599,10 @@ export interface components {
             name?: string;
         };
         TripChallan: {
+            customerName?: string;
+            docNo?: string;
             /** Format: uuid */
             id?: string;
-            docNo?: string;
-            customerName?: string;
         };
         TripPickLine: {
             itemName?: string;
@@ -42958,7 +43278,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -43007,7 +43327,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "TRADE_CONNECTION" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -60290,6 +60610,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Manufacturer"];
+                };
+            };
+        };
+    };
+    compareMarketplace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceCompareRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceItems"];
+                };
+            };
+        };
+    };
+    searchMarketplace: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceItems"];
+                };
+            };
+        };
+    };
+    placeMarketplaceOrders: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceOrders"];
                 };
             };
         };
@@ -82924,6 +83316,126 @@ export interface operations {
             };
         };
     };
+    matchSupplierOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierOfferMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOfferLine"];
+                };
+            };
+        };
+    };
+    listSupplierOfferLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOfferLists"];
+                };
+            };
+        };
+    };
+    loadSupplierOfferList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierOfferListRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOfferList"];
+                };
+            };
+        };
+    };
+    removeSupplierOfferList: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listSupplierOfferLines: {
+        parameters: {
+            query?: {
+                unmatched?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOfferLinePage"];
+                };
+            };
+        };
+    };
     listSupplierPayments: {
         parameters: {
             query?: {
@@ -86647,7 +87159,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -86673,7 +87185,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -86696,7 +87208,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -86719,7 +87231,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -86732,9 +87244,9 @@ export interface operations {
     };
     getSchemeClaims: {
         parameters: {
-            query?: {
-                from?: string;
-                to?: string;
+            query: {
+                from: string;
+                to: string;
             };
             header?: never;
             path?: never;
@@ -86742,7 +87254,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -86766,7 +87278,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -86792,7 +87304,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -86812,7 +87324,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -86836,7 +87348,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -86858,7 +87370,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;

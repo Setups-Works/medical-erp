@@ -16,3 +16,9 @@ Online ordering between two businesses on MENO (MKT-03, `/wholesale/distributor-
 **HSN / GST**: each business keeps its own. A match says when they differ; a medicine added from a distributor takes its HSN, and its schedule stays empty until a pharmacist sets it.
 
 Config: `meno.trade.invite-days` (7), `max-lines` (200), `search-limit` (20). Permissions: `trade.connection.manage`; ordering uses `purchase.order.view` / `purchase.order.manage`.
+
+## Distributor marketplace (PUR-18, `/purchase/marketplace`)
+- `MarketplaceService` compares live distributors (`DistributorGateway`) with `purchase::api` `SupplierOffers` (price lists and rate contracts) and places one order per distributor. It is not `@Transactional`: the gateway must run outside a transaction, and one distributor's failure must not undo another's order.
+- Offer keys: `MENO:<link>:<their item>`, `LIST:<offer>:<supplier>`, `CONTRACT:<supplier>`. A linked supplier's list and contract are hidden: live wins.
+- All prices are checked before the first order (409 `TRADE_RATE_CHANGED`). Each order's key is derived from the request key and the distributor, so repeating a request, even with only the failed lines, never orders twice.
+- `domain/OfferRank` ranks: orderable, not short of stock, lowest cost per pack received, name. The web mock copies it.

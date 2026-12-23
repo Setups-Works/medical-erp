@@ -47,6 +47,10 @@ const ALIASES: Record<string, string[]> = {
   rate: ["rate", "ptr", "price", "purchaserate"],
   mrp: ["mrp"],
   discountPct: ["disc", "discount", "discpct", "discountpercent"],
+  packLabel: ["pack", "packing", "packsize"],
+  manufacturer: ["mfg", "mfr", "maker", "company", "manufacturername"],
+  scheme: ["offer", "deal", "free", "freescheme"],
+  stockQty: ["stock", "qty", "quantity", "balance", "closingstock", "available"],
 };
 
 /** The saved column where the file still has it, else a guess by name; each header is used once. */

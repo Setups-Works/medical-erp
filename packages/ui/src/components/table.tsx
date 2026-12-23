@@ -6,7 +6,7 @@ import { Icon } from "../icons/icon";
 /** Plain table parts for dense data (DESIGN_LANGUAGE §7): hairline rows, tinted header, numbers right-aligned in mono. */
 export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
+    <div className="relative overflow-x-auto rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
       <table className={cn("w-full border-collapse text-left text-[13.5px] text-ink", className)} {...props} />
     </div>
   );

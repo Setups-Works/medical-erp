@@ -515,6 +515,15 @@ The only tables two businesses share. `tenant_id` owns the row, the other busine
 
 Also: `order_source` option `MENO`, permission `trade.connection.manage` (OWNER, BRANCH_MANAGER).
 
+## Price lists of distributors not on MENO (PUR-18, `V202612301200`)
+
+Owned by `purchase`, tenant tables with RLS.
+
+- `supplier_offer_list(tenant_id, party_id, as_of, valid_to, file_name, columns jsonb, version, audit columns)`: one per supplier; loading a new file replaces its lines. After `valid_to` it is not compared.
+- `supplier_offer(tenant_id, line_no, supplier_code, name, pack_label, manufacturer, item_id null, matched_by CODE|NAME|PERSON, rate, discount_pct, scheme_buy / scheme_free, stock_qty null)`: `stock_qty` null means the list doesn't say. A line without `item_id` can't be ordered.
+
+The marketplace itself stores nothing: each order is a `purchase_order` (and a `trade_order` when the distributor is on MENO). Permission `purchase.offer.manage` (OWNER, INVENTORY_MANAGER).
+
 ## GST returns and Schedule X (V202612300100, V202612300300)
 All tenant tables with RLS. `gst_filing_status` (company, period, return: filed date, ARN), `gst_itc_block` (purchase invoice, reason), `gst_2b_invoice` (imported GSTR-2B lines), `gst_rcm_supply` (self-invoice; posted then only cancelled; numbered per company and year), `gst_ims_action` (action on a 2B invoice), `schedule_x_copy` (retained duplicate prescription, keep-until date).
 

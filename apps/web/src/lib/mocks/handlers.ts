@@ -15916,6 +15916,152 @@ const onlineOrderHandlers = [
   ),
 ];
 
+// ---- distributor marketplace (PUR-18): the linked distributor above plus the price lists loaded here. Same ranking as meno-api's
+// OfferRank. "meno.mock.trade" = "changed" (409 once) or "fail" (orders to distributors who are not on MENO fail until cleared).
+type MockOfferLine = { id: string; lineNo: number; code?: string; name: string; packLabel?: string; manufacturer?: string; rate: string; discountPct: string; schemeBuy?: string; schemeFree?: string; stockQty?: string; itemId?: string; itemName?: string; matchedBy?: string };
+type MockOfferList = { supplierId: string; supplierName: string; asOf: string; validTo: string; expired: boolean; fileName?: string; columns: Record<string, string>; updatedAt: string; version: number; lines: MockOfferLine[] };
+const MOCK_OFFER_VALID_DAYS = 7;
+const MOCK_OFFER_MAX_LINES = 5000;
+const marketState = { lists: [] as MockOfferList[], placed: {} as Record<string, Record<string, unknown>> };
+const offerListView = ({ lines, ...l }: MockOfferList) => ({ ...l, lineCount: lines.length, unmatched: lines.filter((x) => !x.itemId).length });
+const offerLoad = (user: MockUser) => permissionsOf(user).includes("purchase.offer.manage");
+type MockOffer = Record<string, unknown> & { key: string; itemId?: string; name: string; packLabel?: string; supplierId: string; distributorName: string; source: string; amount?: string; freeQty: string; unitCost?: string; shortOfStock: boolean; problem?: string };
+function marketOffers(qty: (itemId: string | undefined) => string | undefined): MockOffer[] {
+  const price = (o: Pick<MockOffer, "key" | "name" | "packLabel" | "supplierId" | "distributorName" | "source"> & Record<string, unknown>, itemId: string | undefined, net: string | undefined, buy: string | undefined, free: string | undefined, stock: string | undefined): MockOffer => {
+    const q = qty(itemId);
+    const freeQty = q && buy && free ? d(q).div(buy).floor().times(free) : d(0);
+    const amount = q && net ? fixed(d(q).times(net), 4) : undefined;
+    return { ...o, itemId, netRate: net, freeScheme: buy ? `${buy} + ${free} free` : undefined, stockQty: stock, freeQty: freeQty.toString(), amount, unitCost: q && amount ? fixed(d(amount).div(d(q).plus(freeQty)), 4) : undefined, shortOfStock: stock !== undefined && (q ? d(q).plus(freeQty).gt(stock) : d(stock).lte(0)), problem: !net ? "NO_RATE" : itemId ? undefined : "NOT_MATCHED" };
+  };
+  const link = onlineState.distributors.find((x) => x.status === "ACTIVE");
+  const live = link
+    ? TRADE_ITEMS.map((t) => {
+        const item = tradeItem(t);
+        return price({ key: `MENO:${TRADE_LINK}:${t.distributorItemId}`, source: "MENO", distributorName: String(link.name), supplierId: String(link.supplierId), connectionId: TRADE_LINK, distributorItemId: t.distributorItemId, code: t.code, name: t.name, packLabel: t.packLabel, manufacturer: t.manufacturer, rate: t.rate, discountPct: t.discountPct, inStock: t.inStock }, item.match?.itemId, t.netRate, t.freeScheme ? "10" : undefined, t.freeScheme ? "1" : undefined, t.stockQty);
+      })
+    : [];
+  const listed = marketState.lists
+    .filter((l) => !l.expired && l.supplierId !== link?.supplierId)
+    .flatMap((l) => l.lines.map((x) => price({ key: `LIST:${x.id}:${l.supplierId}`, source: "LIST", distributorName: l.supplierName, supplierId: l.supplierId, offerId: x.id, code: x.code, name: x.name, packLabel: x.packLabel, manufacturer: x.manufacturer, rate: x.rate, discountPct: x.discountPct, asOf: l.asOf, inStock: x.stockQty === undefined ? undefined : d(x.stockQty).gt(0) }, x.itemId, fixed(d(x.rate).times(d(100).minus(x.discountPct)).div(100), 4), x.schemeBuy, x.schemeFree, x.stockQty)));
+  return [...live, ...listed];
+}
+function marketItems(offers: MockOffer[], qty: (itemId: string | undefined) => string | undefined) {
+  const cost = (o: MockOffer) => d(o.unitCost ?? String(o.netRate ?? "0"));
+  const groups = new Map<string, MockOffer[]>();
+  for (const o of offers) groups.set(o.itemId ?? o.key, [...(groups.get(o.itemId ?? o.key) ?? []), o]);
+  return [...groups.values()].map((list) => {
+    const ranked = [...list].sort((a, b) => Number(Boolean(a.problem)) - Number(Boolean(b.problem)) || Number(a.shortOfStock) - Number(b.shortOfStock) || cost(a).comparedTo(cost(b)));
+    const own = mockItems().find((i) => i.id === ranked[0]?.itemId);
+    return { itemId: own?.id, name: own?.name ?? ranked[0]?.name, packLabel: own?.packLabel ?? ranked[0]?.packLabel, qty: qty(own?.id), offers: ranked.map(({ itemId: _own, ...o }, i) => ({ ...o, best: i === 0 && !o.problem && !o.shortOfStock })) };
+  });
+}
+const marketplaceHandlers = [
+  http.get(
+    `${API}/marketplace/items`,
+    withAuth(({ user, request }) => {
+      if (!tradeManage(user)) return denied();
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      const none = () => undefined;
+      return HttpResponse.json({ items: marketItems(marketOffers(none), none).filter((i) => [i.name, ...i.offers.map((o) => o.name)].some((n) => n?.toLowerCase().includes(q))), unavailable: [] });
+    }),
+  ),
+  http.post(
+    `${API}/marketplace/compare`,
+    withAuth(async ({ user, request }) => {
+      if (!tradeManage(user)) return denied();
+      const { lines } = (await request.json()) as { lines: { itemId: string; qty: string; offerKeys: string[] }[] };
+      const qty = (id: string | undefined) => lines.find((l) => l.itemId === id)?.qty;
+      return HttpResponse.json({ items: marketItems(marketOffers(qty).filter((o) => lines.some((l) => l.itemId === o.itemId && l.offerKeys.includes(o.key))), qty), unavailable: [] });
+    }),
+  ),
+  http.post(
+    `${API}/marketplace/orders`,
+    withAuth(async ({ user, request }) => {
+      if (!tradeManage(user)) return denied();
+      if (tradeFlag("changed")) {
+        sessionStorage.removeItem("meno.mock.trade");
+        return problem(409, "TRADE_RATE_CHANGED", "A rate, scheme or medicine changed since you looked. Check the new prices and order again.");
+      }
+      const key = request.headers.get("Idempotency-Key") ?? "";
+      const b = (await request.json()) as { lines: { itemId: string; qty: string; offerKey: string; amount: string }[] };
+      const offers = marketOffers((id) => b.lines.find((l) => l.itemId === id)?.qty);
+      const groups = new Map<string, { offer: MockOffer; lines: typeof b.lines }>();
+      for (const l of b.lines) {
+        const offer = offers.find((o) => o.key === l.offerKey);
+        if (!offer) return problem(409, "TRADE_RATE_CHANGED", "A rate, scheme or medicine changed since you looked. Check the new prices and order again.");
+        groups.set(offer.supplierId, { offer, lines: [...(groups.get(offer.supplierId)?.lines ?? []), l] });
+      }
+      const orders = [...groups.values()].map(({ offer, lines }) => {
+        const base = { distributorName: offer.distributorName, source: offer.source, itemIds: lines.map((l) => l.itemId) };
+        const slot = `${key}:${offer.supplierId}`;
+        if (!marketState.placed[slot] && offer.source !== "MENO" && tradeFlag("fail")) return { ...base, status: "FAILED", problem: "Couldn't save this order. Try again." };
+        return (marketState.placed[slot] ??= {
+          ...base,
+          status: offer.source === "MENO" ? "SENT" : "ISSUED",
+          purchaseOrderId: crypto.randomUUID(),
+          purchaseOrderNo: `PO/26-27/${String(Object.keys(marketState.placed).length + 1).padStart(5, "0")}`,
+          salesOrderNo: offer.source === "MENO" ? "SO/26-27/00001" : undefined,
+          total: fixed(lines.reduce((sum, l) => sum.plus(l.amount), d(0)), 4),
+        });
+      });
+      return HttpResponse.json({ orders });
+    }),
+  ),
+  http.get(
+    `${API}/supplier-offers/lists`,
+    withAuth(({ user }) => (offerLoad(user) ? HttpResponse.json({ lists: marketState.lists.map(offerListView), maxLines: MOCK_OFFER_MAX_LINES, validDays: MOCK_OFFER_VALID_DAYS }) : denied())),
+  ),
+  http.put(
+    `${API}/supplier-offers/lists/:supplierId`,
+    withAuth(async ({ user, params, request }) => {
+      if (!offerLoad(user)) return denied();
+      const supplier = MOCK_SUPPLIERS.find((s) => s.id === params.supplierId);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const b = (await request.json()) as { asOf: string; validTo?: string; fileName?: string; columns?: Record<string, string>; lines: Omit<MockOfferLine, "id" | "lineNo">[] };
+      const earlier = marketState.lists.find((l) => l.supplierId === supplier.id);
+      const validTo = b.validTo ?? new Date(Date.parse(b.asOf) + MOCK_OFFER_VALID_DAYS * 864e5).toISOString().slice(0, 10);
+      const lines = b.lines.map((l, i) => {
+        const known = earlier?.lines.find((x) => x.itemId && x.name === l.name);
+        const own = mockItems().find((x) => x.name.toLowerCase() === l.name.toLowerCase());
+        const match = known ? { itemId: known.itemId, itemName: known.itemName, matchedBy: known.matchedBy } : own ? { itemId: own.id, itemName: own.name, matchedBy: "NAME" } : {};
+        return { ...l, id: crypto.randomUUID(), lineNo: i + 1, discountPct: l.discountPct ?? "0", ...match };
+      });
+      const list: MockOfferList = { supplierId: supplier.id, supplierName: supplier.name, asOf: b.asOf, validTo, expired: validTo < new Date().toISOString().slice(0, 10), fileName: b.fileName, columns: b.columns ?? {}, updatedAt: new Date().toISOString(), version: (earlier?.version ?? -1) + 1, lines };
+      marketState.lists = [...marketState.lists.filter((l) => l !== earlier), list];
+      return HttpResponse.json(offerListView(list));
+    }),
+  ),
+  http.delete(
+    `${API}/supplier-offers/lists/:supplierId`,
+    withAuth(({ user, params }) => {
+      if (!offerLoad(user)) return denied();
+      marketState.lists = marketState.lists.filter((l) => l.supplierId !== params.supplierId);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.get(
+    `${API}/supplier-offers/lists/:supplierId/lines`,
+    withAuth(({ user, params, request }) => {
+      if (!offerLoad(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const list = marketState.lists.find((l) => l.supplierId === params.supplierId);
+      return HttpResponse.json(pageOf((list?.lines ?? []).filter((l) => p.get("unmatched") !== "true" || !l.itemId), p));
+    }),
+  ),
+  http.post(
+    `${API}/supplier-offers/lines/:id/match`,
+    withAuth(async ({ user, params, request }) => {
+      if (!offerLoad(user)) return denied();
+      const line = marketState.lists.flatMap((l) => l.lines).find((l) => l.id === params.id);
+      const { itemId } = (await request.json()) as { itemId: string };
+      const item = mockItems().find((i) => i.id === itemId);
+      if (!line || !item) return problem(404, "PURCHASE_OFFER_NOT_FOUND", "This line is no longer on the price list.");
+      Object.assign(line, { itemId: item.id, itemName: item.name, matchedBy: "PERSON" });
+      return HttpResponse.json(line);
+    }),
+  ),
+];
+
 export const builtHandlers = [
   ...posHandlers,
   ...purchaseImportHandlers,
@@ -16630,6 +16776,7 @@ export const builtHandlers = [
   ...purchaseOrderHandlers,
   ...salesOrderHandlers,
   ...onlineOrderHandlers,
+  ...marketplaceHandlers,
   ...challanHandlers,
   ...dispatchCheckHandlers,
   ...grnCheckHandlers,

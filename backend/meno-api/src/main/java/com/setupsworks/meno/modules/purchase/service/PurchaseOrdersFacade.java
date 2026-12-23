@@ -2,6 +2,7 @@ package com.setupsworks.meno.modules.purchase.service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -26,6 +27,11 @@ class PurchaseOrdersFacade implements PurchaseOrders {
         var o = orders.create(new PurchaseOrderService.NewOrder(supplierId, branchId, expectedDate, notes,
                 lines.stream().map(l -> new PurchaseOrderService.NewLine(l.itemId(), l.qty(), l.rate())).toList()), key).order();
         return new Ref(o.id(), o.docNo(), o.status());
+    }
+
+    @Override
+    public Optional<Ref> placed(UUID key) {
+        return orders.placed(key).map(o -> new Ref(o.id(), o.docNo(), o.status()));
     }
 
     @Override

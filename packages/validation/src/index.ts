@@ -143,6 +143,7 @@ export * from "./greeting";
 export * from "./zoho";
 export * from "./whatsappConnection";
 export * from "./trade";
+export * from "./marketplace";
 export * from "./gstReturn";
 export * from "./gstExtras";
 export * from "./salesTarget";

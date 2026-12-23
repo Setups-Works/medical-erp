@@ -860,5 +860,11 @@ export const keys = {
     items: (connectionId: string, q: string) => ["trade", "items", connectionId, q] as const,
     quote: (connectionId: string, lines: { distributorItemId: string; qty: string }[]) => ["trade", "quote", connectionId, lines] as const,
     quotesAll: ["trade", "quote"] as const,
+    // distributor marketplace (/purchase/marketplace, PUR-18)
+    marketAll: ["trade", "market"] as const,
+    market: (q: string) => ["trade", "market", "items", q] as const,
+    marketCompare: (lines: { itemId: string; qty: string; offerKeys: string[] }[]) => ["trade", "market", "compare", lines] as const,
+    offerLists: ["trade", "market", "lists"] as const,
+    offerLines: (supplierId: string, unmatched: boolean, page: number) => ["trade", "market", "lines", supplierId, unmatched, page] as const,
   },
 };
