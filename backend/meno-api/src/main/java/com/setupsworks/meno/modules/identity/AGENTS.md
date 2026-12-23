@@ -89,3 +89,10 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `GET /api/v1/sandbox` (signed in), `POST` (`tenancy.sandbox.manage`): a second business with its own sign-in, one per business, recorded in `tenant_sandbox`.
 - Copied: units, storage conditions, tax rates, manufacturers, categories, brands, items, settings (`SandboxStore.COPIED`). Not copied: customers and suppliers (personal data), stock, documents, users.
 - It sends no email, SMS or WhatsApp (`OutboundPolicy.blocked`). MENO files no GST returns or e-invoices itself; a future gateway must ask the same policy.
+
+## Staff training (ADM-13, `/help/training`, `V202612302400`)
+- `TrainingService` / `TrainingController` (`/api/v1/training`): `GET` my lessons, `POST /lessons/{code}/attempts`, `POST /certificate` (the same one again while it still covers my lessons), `GET /staff` (`identity.user.view`, same people as the Users page).
+- A lesson belongs to whoever holds `training_lesson.permission_code` (null: everyone). Never pick lessons by role name.
+- The answers leave the server only in the result of an attempt. Pass mark: `meno.identity.training.pass-percent` (75, rounded up).
+- To change a lesson, write a new migration that updates its rows and adds 1 to `version`. Results of the old version then count as "changed".
+- Errors: `IDENTITY_LESSON_NOT_FOUND`, `IDENTITY_LESSON_CHANGED`, `IDENTITY_LESSON_ANSWERS_INVALID`, `IDENTITY_TRAINING_NOT_FINISHED`. Certificates are audited; attempts are not (they are their own insert-only record).

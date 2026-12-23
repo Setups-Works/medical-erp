@@ -21184,6 +21184,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My lessons, how far I am and my certificate */
+        get: operations["getMyTraining"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get my certificate once every lesson is passed */
+        post: operations["issueTrainingCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/lessons/{code}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand in the answers of one quiz (option numbers, from 1) */
+        post: operations["answerTrainingQuiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far each active person is */
+        get: operations["listTrainingStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/unit-conversions": {
         parameters: {
             query?: never;
@@ -32099,6 +32167,14 @@ export interface components {
         MyLanguageRequest: {
             language?: string;
         };
+        MyTraining: {
+            canGetCertificate?: boolean;
+            canSeeStaff?: boolean;
+            certificate?: components["schemas"]["TrainingCertificate"];
+            lessons?: components["schemas"]["TrainingLesson"][];
+            /** Format: int32 */
+            passed?: number;
+        };
         Named: {
             /** Format: uuid */
             id?: string;
@@ -42245,6 +42321,92 @@ export interface components {
         };
         TradeWithdrawRequest: {
             reason: string;
+        };
+        TrainingAttemptRequest: {
+            answers: number[];
+            /** Format: int32 */
+            version: number;
+        };
+        TrainingCertificate: {
+            businessName?: string;
+            current?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            lessons?: string[];
+            number?: string;
+            personName?: string;
+        };
+        TrainingLesson: {
+            /** Format: int32 */
+            attempts?: number;
+            code?: string;
+            /** Format: date-time */
+            lastAt?: string;
+            /** Format: int32 */
+            minutes?: number;
+            /** Format: int32 */
+            needed?: number;
+            questions?: components["schemas"]["TrainingQuestion"][];
+            route?: string;
+            /** @enum {string} */
+            status?: "NOT_STARTED" | "NOT_PASSED" | "PASSED" | "CHANGED";
+            steps?: string[];
+            summary?: string;
+            title?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        TrainingMark: {
+            /** Format: int32 */
+            answer?: number;
+            correct?: boolean;
+            explanation?: string;
+            /** Format: int32 */
+            no?: number;
+        };
+        TrainingQuestion: {
+            /** Format: int32 */
+            no?: number;
+            options?: string[];
+            question?: string;
+        };
+        TrainingResult: {
+            marks?: components["schemas"]["TrainingMark"][];
+            /** Format: int32 */
+            needed?: number;
+            passed?: boolean;
+            /** Format: int32 */
+            score?: number;
+            /** Format: int32 */
+            total?: number;
+        };
+        TrainingStaffPage: {
+            items?: components["schemas"]["TrainingStaffRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        TrainingStaffRow: {
+            certificateCurrent?: boolean;
+            certificateNumber?: string;
+            /** Format: date-time */
+            lastAt?: string;
+            /** Format: int32 */
+            lessons?: number;
+            name?: string;
+            open?: string[];
+            /** Format: int32 */
+            passed?: number;
+            roles?: string[];
+            /** Format: uuid */
+            userId?: string;
         };
         TrialBalance: {
             /** Format: date */
@@ -91052,6 +91214,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TradeScheme"];
+                };
+            };
+        };
+    };
+    getMyTraining: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTraining"];
+                };
+            };
+        };
+    };
+    issueTrainingCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new certificate, or the one I already have */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingCertificate"];
+                };
+            };
+            /** @description IDENTITY_TRAINING_NOT_FINISHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingCertificate"];
+                };
+            };
+        };
+    };
+    answerTrainingQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingAttemptRequest"];
+            };
+        };
+        responses: {
+            /** @description Marked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingResult"];
+                };
+            };
+            /** @description IDENTITY_LESSON_ANSWERS_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingResult"];
+                };
+            };
+            /** @description IDENTITY_LESSON_NOT_FOUND: no such lesson, or not one of mine */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingResult"];
+                };
+            };
+            /** @description IDENTITY_LESSON_CHANGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingResult"];
+                };
+            };
+        };
+    };
+    listTrainingStaff: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingStaffPage"];
                 };
             };
         };
