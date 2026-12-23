@@ -114,7 +114,7 @@ class StockMovementIntegrationTest {
 
         call(get(URL), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.to").value(TODAY.toString())).andExpect(jsonPath("$.from").value(day(29)))
-                .andExpect(jsonPath("$.types.length()").value(12)).andExpect(jsonPath("$.types[0]").value("PURCHASE"))
+                .andExpect(jsonPath("$.types.length()").value(14)).andExpect(jsonPath("$.types[0]").value("PURCHASE"))
                 .andExpect(jsonPath("$.totalItems").value(7)).andExpect(jsonPath("$.totalPages").value(1))
                 .andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.size").value(25))
                 .andExpect(jsonPath("$.items[0].movementType").value("COUNT"))
@@ -228,7 +228,7 @@ class StockMovementIntegrationTest {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "mvempty", "items-terms");
         call(get(URL), owner).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0))
                 .andExpect(jsonPath("$.totalItems").value(0)).andExpect(jsonPath("$.totalPages").value(0))
-                .andExpect(jsonPath("$.types.length()").value(12)).andExpect(jsonPath("$.summary.inQty").value("0.0000"))
+                .andExpect(jsonPath("$.types.length()").value(14)).andExpect(jsonPath("$.summary.inQty").value("0.0000"))
                 .andExpect(jsonPath("$.summary.outQty").value("0.0000")).andExpect(jsonPath("$.summary.netQty").value("0.0000"))
                 .andExpect(jsonPath("$.summary.movementCount").value(0));
     }
