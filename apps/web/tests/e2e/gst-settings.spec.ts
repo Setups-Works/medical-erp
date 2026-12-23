@@ -37,7 +37,8 @@ test.describe("GST configuration", () => {
     await expect(list).toContainText("Demo Dispensary Co");
     await expect(list).toContainText("Composition");
     await expect(page.getByTestId("registrations-note")).toHaveText("Change registrations in Company settings.");
-    await expect(page.getByTestId("gst-not-built")).toContainText("Reverse charge settings");
+    await expect(page.getByTestId("gst-not-built")).toContainText("Composition scheme billing");
+    await expect(page.getByTestId("gst-rcm-link")).toHaveAttribute("href", "/gst/rcm/");
   });
 
   test("owner reads the tax rates and filters them", async ({ page }) => {
@@ -200,6 +201,8 @@ test.describe("GST configuration", () => {
     await expect(page.getByText("No HSN rates yet.")).toBeVisible();
     await expect(page.getByTestId("add-hsn-rate")).toBeDisabled();
     await expect(page.getByTestId("hsn-needs-rate")).toContainText("Add a tax rate first");
+    await page.getByTestId("open-tax-rates").click();
+    await expect(page.getByRole("tab", { name: "Tax rates" })).toHaveAttribute("aria-selected", "true");
   });
 
   test("keyboard: open a form with Enter, close it with Esc, / finds the HSN search", async ({ page }) => {
