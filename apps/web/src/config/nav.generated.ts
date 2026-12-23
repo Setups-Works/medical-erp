@@ -165,6 +165,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Owner Digest","route":"/admin/notifications/digest","edition":"B","features":["NTF-07"],"permission":"reporting.digest.view","live":true},
   {"group":"Administration","label":"WhatsApp Usage","route":"/admin/integrations/whatsapp/usage","edition":"B","features":["NTF-08"],"permission":"notification.whatsapp.view","live":true},
   {"group":"Administration","label":"WhatsApp","route":"/admin/integrations/whatsapp","edition":"B","features":["ENG-01","NTF-03"],"permission":"crm.campaign.manage","live":true},
+  {"group":"Administration","label":"Accounting Export","route":"/admin/integrations/accounting","edition":"B","features":["ACC-10","INT-03","INT-15"],"permission":"accounting.integration.export","live":true},
   {"group":"Administration","label":"Print Designer","route":"/admin/printing/designer","edition":"B","features":["DOC-05"],"permission":"sales.printdesign.view","live":true},
   {"group":"Administration","label":"Accountant Access","route":"/admin/accountant-access","edition":"B","features":["PLT-27"],"permission":"identity.accountant.view","live":true},
   {"group":"Administration","label":"Export Centre","route":"/admin/exports","edition":"B","features":["RPT-11","ADM-07","SEC-11"],"permission":"reporting.export.view","live":true},

@@ -378,6 +378,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/integrations/tally/masters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tally ledgers XML */
+        get: operations["exportTallyMasters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/integrations/tally/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tally vouchers XML */
+        get: operations["exportTallyVouchers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/integrations/zoho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Zoho Books connection */
+        get: operations["getZohoStatus"];
+        /** Connect Zoho Books */
+        put: operations["connectZoho"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/integrations/zoho/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send vouchers to Zoho Books */
+        post: operations["syncZoho"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/journal": {
         parameters: {
             query?: never;
@@ -37156,6 +37225,30 @@ export interface components {
             qty?: string;
             value?: string;
         };
+        ZohoConnectionRequest: {
+            organisationId?: string;
+            clientId?: string;
+            clientSecret?: string;
+            refreshToken?: string;
+            enabled?: boolean;
+        };
+        ZohoStatus: {
+            connected?: boolean;
+            enabled?: boolean;
+            organisationId?: string;
+            clientId?: string;
+            /** Format: date-time */
+            lastOkAt?: string;
+            lastError?: string;
+            /** Format: int64 */
+            synced?: number;
+        };
+        ZohoSyncRequest: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -37722,6 +37815,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinalAccounts"];
+                };
+            };
+        };
+    };
+    exportTallyMasters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
+                };
+            };
+        };
+    };
+    exportTallyVouchers: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
+                };
+            };
+        };
+    };
+    getZohoStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
+                };
+            };
+        };
+    };
+    connectZoho: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZohoConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
+                };
+            };
+        };
+    };
+    syncZoho: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZohoSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZohoStatus"];
                 };
             };
         };
