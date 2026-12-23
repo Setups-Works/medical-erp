@@ -7,18 +7,17 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
-
-import com.setupsworks.meno.support.CrossTenantSupport;
-import com.setupsworks.meno.support.TestcontainersConfiguration;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.setupsworks.meno.security.TenantContext;
+import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.TestcontainersConfiguration;
 
 /** SEC-03: a sealed value reads back through the business key, and another business cannot read it (cross-tenant). */
 @Testcontainers(disabledWithoutDocker = true)
@@ -32,14 +31,14 @@ import com.setupsworks.meno.security.TenantContext;
 class TenantKeysIntegrationTest {
 
     @Autowired
-    private MockMvc mvc;
+    MockMvc mvc;
 
     @Autowired
     private JdbcTemplate jdbc;
 
     @Test
     void eachBusinessHasItsOwnKey() throws Exception {
-        UUID tenant = CrossTenantSupport.signUp(mvc, "keys", "keys-terms").tenantId();
+        UUID tenant = CrossTenantSupport.signUp(mvc, "tenantkeys", "keys-terms").tenantId();
         var cipher = new SensitiveFieldCipher("k1:" + Base64.getEncoder().encodeToString(new byte[32]), "k1",
                 new TenantKeys(jdbc, true));
         UUID record = UUID.randomUUID();
