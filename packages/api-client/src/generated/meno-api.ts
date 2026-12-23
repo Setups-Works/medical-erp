@@ -21324,6 +21324,7 @@ export interface components {
             payeeName?: string;
             payeeType?: string;
             percent?: string;
+            side?: string;
             status?: string;
             tdsAmount?: string;
             tdsPercent?: string;
@@ -21345,6 +21346,7 @@ export interface components {
             percent?: string;
             /** Format: uuid */
             salesmanId?: string;
+            side?: string;
             /** Format: date */
             to: string;
         };

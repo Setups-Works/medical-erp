@@ -15590,8 +15590,8 @@ export const builtHandlers = [
   http.get(`${API}/license/history`, () => HttpResponse.json({ items: [] })),
   http.get(`${API}/accounting/commission-vouchers`, () => HttpResponse.json({ items: mockCommissions, payees: [] })),
   http.post(`${API}/accounting/commission-vouchers`, async ({ request }) => {
-    const b = (await request.json()) as { id: string; agentName: string; from: string; to: string };
-    const made = { id: b.id, number: mockCommissions.length + 1, payeeName: b.agentName, from: b.from, to: b.to, commission: "50.00", tdsAmount: "0.00", status: "POSTED" };
+    const b = (await request.json()) as { id: string; agentName: string; from: string; to: string; side?: string };
+    const made = { id: b.id, side: b.side, number: mockCommissions.length + 1, payeeName: b.agentName, from: b.from, to: b.to, commission: "50.00", tdsAmount: "0.00", status: "POSTED" };
     mockCommissions.unshift(made);
     return HttpResponse.json(made);
   }),

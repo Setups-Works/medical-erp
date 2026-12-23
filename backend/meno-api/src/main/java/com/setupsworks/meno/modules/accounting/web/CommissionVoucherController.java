@@ -35,7 +35,8 @@ class CommissionVoucherController {
     record Request(@NotNull UUID id, @NotBlank @Pattern(regexp = "SALESMAN|AGENT") String payeeType,
             UUID salesmanId, @Size(max = 100) String agentName, LocalDate date, @NotNull LocalDate from,
             @NotNull LocalDate to, @DecimalMin("0.01") @DecimalMax("9999999999") @Schema(type = "string") BigDecimal baseAmount,
-            @DecimalMin("0.01") @DecimalMax("100") @Schema(type = "string") BigDecimal percent, UUID agentId) {
+            @DecimalMin("0.01") @DecimalMax("100") @Schema(type = "string") BigDecimal percent, UUID agentId,
+            @Pattern(regexp = "SALES|PURCHASE") String side) {
     }
 
     @Schema(name = "CommissionCancelRequest")
@@ -60,7 +61,7 @@ class CommissionVoucherController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     CommissionVoucherService.View postCommissionVoucher(@Valid @RequestBody Request r) {
         return service.post(new CommissionVoucherService.Create(r.id(), r.payeeType(), r.salesmanId(), r.agentName(),
-                r.date(), r.from(), r.to(), r.baseAmount(), r.percent(), r.agentId()));
+                r.date(), r.from(), r.to(), r.baseAmount(), r.percent(), r.agentId(), r.side()));
     }
 
     @PostMapping(path = "/{id}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)

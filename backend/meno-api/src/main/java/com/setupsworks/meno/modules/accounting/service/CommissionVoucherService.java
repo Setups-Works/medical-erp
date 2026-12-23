@@ -45,7 +45,7 @@ public class CommissionVoucherService {
     @Schema(name = "CommissionVoucher")
     public record View(UUID id, int number, String payeeType, String payeeName, LocalDate date, LocalDate from,
             LocalDate to, String baseAmount, String percent, String commission, String tdsPercent, String tdsAmount,
-            String payable, String status) {
+            String payable, String status, String side) {
     }
 
     @Schema(name = "CommissionPayee")
@@ -54,7 +54,7 @@ public class CommissionVoucherService {
     }
 
     public record Create(UUID id, String payeeType, UUID salesmanId, String agentName, LocalDate date, LocalDate from,
-            LocalDate to, BigDecimal baseAmount, BigDecimal percent, UUID agentId) {
+            LocalDate to, BigDecimal baseAmount, BigDecimal percent, UUID agentId, String side) {
     }
 
     private final JdbcTemplate jdbc;
@@ -85,7 +85,8 @@ public class CommissionVoucherService {
                 rs.getObject("from_date", LocalDate.class), rs.getObject("to_date", LocalDate.class),
                 money(rs.getBigDecimal("base_amount")), rs.getBigDecimal("percent").toPlainString(),
                 money(commission), rs.getBigDecimal("tds_percent").toPlainString(), money(tds),
-                money(commission.subtract(tds)), rs.getString("status"));
+                money(commission.subtract(tds)), rs.getString("status"),
+                rs.getString("side"));
     };
 
     @Transactional(readOnly = true)
@@ -140,6 +141,11 @@ public class CommissionVoucherService {
         }
         UUID salesmanId = salesman ? in.salesmanId() : null;
         UUID agentId = salesman ? null : in.agentId();
+        String side = in.side() == null ? "SALES" : in.side();
+        boolean purchase = "PURCHASE".equals(side);
+        if (purchase && salesman) {
+            throw bad("Commission on purchases is paid to an agent.");
+        }
         String name;
         BigDecimal base;
         BigDecimal percent;
@@ -153,19 +159,25 @@ public class CommissionVoucherService {
                 throw bad(salesman ? "Choose a salesman." : "Choose an agent.");
             }
             name = line.name();
-            base = line.netSales();
-            commission = line.commission();
-            percent = appliedPercent(line);
+            if (purchase) {
+                // Purchases are not assigned to agents, so the amount is typed; the percent defaults to the master's.
+                percent = in.percent() == null ? line.masterPercent() : in.percent();
+                base = in.baseAmount();
+                commission = percentOf(base, percent);
+            } else {
+                base = line.netSales();
+                commission = line.commission();
+                percent = appliedPercent(line);
+            }
         } else {
             name = in.agentName() == null ? "" : in.agentName().trim();
             percent = in.percent();
             base = in.baseAmount();
-            commission = base == null || percent == null ? null
-                    : base.multiply(percent).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+            commission = percentOf(base, percent);
         }
         if (name.isEmpty() || base == null || percent == null || base.signum() <= 0 || percent.signum() <= 0
                 || percent.compareTo(HUNDRED) > 0) {
-            throw bad("There is no commission to post: enter a name, sales above zero and a percent.");
+            throw bad("There is no commission to post: enter a name, an amount above zero and a percent.");
         }
         if (commission == null || commission.signum() <= 0) {
             throw bad("The commission works out to nothing.");
@@ -174,8 +186,8 @@ public class CommissionVoucherService {
                 select count(*) from commission_voucher
                  where tenant_id = ? and status = 'POSTED' and payee_type = ?
                    and (lower(payee_name) = lower(?) or salesman_id = ? or agent_id = ?)
-                   and from_date <= ? and to_date >= ?""", Integer.class, tenantId, in.payeeType(), name, salesmanId, agentId,
-                Date.valueOf(in.to()), Date.valueOf(in.from()));
+                   and from_date <= ? and to_date >= ? and side = ?""", Integer.class, tenantId, in.payeeType(), name, salesmanId,
+                agentId, Date.valueOf(in.to()), Date.valueOf(in.from()), side);
         if (overlap != null && overlap > 0) {
             throw new MenoException(HttpStatus.CONFLICT, "ACCOUNTING_COMMISSION_OVERLAP",
                     "A voucher already covers part of this period for them.");
@@ -200,13 +212,14 @@ public class CommissionVoucherService {
         jdbc.update("""
                 insert into commission_voucher (id, tenant_id, doc_no, payee_type, salesman_id, agent_id, payee_name,
                     voucher_date, from_date, to_date, base_amount, percent, commission, tds_percent, tds_amount,
-                    created_at, created_by, updated_at, updated_by)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    created_at, created_by, updated_at, updated_by, side)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 in.id(), tenantId, number, in.payeeType(), salesmanId, agentId, name,
                 Date.valueOf(date), Date.valueOf(in.from()), Date.valueOf(in.to()), base, percent, commission,
-                tds.signum() == 0 ? BigDecimal.ZERO : rate, tds, now, by, now, by);
+                tds.signum() == 0 ? BigDecimal.ZERO : rate, tds, now, by, now, by, side);
         List<VoucherStore.Entry> entries = new ArrayList<>();
-        entries.add(entry(tenantId, "COMMISSION_EXPENSE", "DR", commission, by));
+        entries.add(entry(tenantId, purchase ? "COMMISSION_PURCHASE" : "COMMISSION_EXPENSE", "DR", commission,
+                by));
         entries.add(entry(tenantId, "COMMISSION_PAYABLE", "CR", commission.subtract(tds), by));
         if (tds.signum() > 0) {
             entries.add(entry(tenantId, "TDS_PAYABLE", "CR", tds, by));
@@ -216,6 +229,10 @@ public class CommissionVoucherService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.COMMISSION_VOUCHER, in.id().toString(),
                 "Posted commission voucher " + number));
         return find(tenantId, in.id());
+    }
+
+    private static BigDecimal percentOf(BigDecimal base, BigDecimal percent) {
+        return base == null || percent == null ? null : base.multiply(percent).divide(HUNDRED, 2, RoundingMode.HALF_UP);
     }
 
     /** The one percent used, else (customers on different percents) what the commission is of the base. */

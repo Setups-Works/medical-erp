@@ -25,9 +25,11 @@ export function CommissionVouchers() {
   const post = useMutation({
     mutationFn: (v: CommissionValues) => {
       const salesman = v.payeeType === "SALESMAN";
-      const listed = salesman || Boolean(v.agentId);
+      const side = salesman ? "SALES" : v.side;
+      // Sales figures of a listed payee come from the server; purchase figures are typed.
+      const computed = salesman || (Boolean(v.agentId) && side === "SALES");
       return api.post("/api/v1/accounting/commission-vouchers", {
-        body: { id: voucherId, payeeType: v.payeeType, salesmanId: salesman ? v.salesmanId : undefined, agentId: salesman ? undefined : v.agentId || undefined, agentName: listed ? undefined : v.agentName, from: v.from, to: v.to, baseAmount: listed ? undefined : v.baseAmount, percent: listed ? undefined : v.percent },
+        body: { id: voucherId, payeeType: v.payeeType, salesmanId: salesman ? v.salesmanId : undefined, agentId: salesman ? undefined : v.agentId || undefined, agentName: salesman || v.agentId ? undefined : v.agentName, from: v.from, to: v.to, baseAmount: computed ? undefined : v.baseAmount, percent: computed ? undefined : v.percent, side },
       });
     },
     onSettled: refresh,
@@ -36,10 +38,11 @@ export function CommissionVouchers() {
     mutationFn: (id: string) => api.post("/api/v1/accounting/commission-vouchers/{id}/cancel", { params: { id }, body: { reason: "Cancelled from the register" } }),
     onSettled: refresh,
   });
-  const form = useForm<CommissionValues>({ resolver: zodResolver(commissionForm), defaultValues: { payeeType: "SALESMAN", salesmanId: "", agentId: "", agentName: "", from: "", to: "", baseAmount: "", percent: "" } });
+  const form = useForm<CommissionValues>({ resolver: zodResolver(commissionForm), defaultValues: { payeeType: "SALESMAN", side: "SALES", salesmanId: "", agentId: "", agentName: "", from: "", to: "", baseAmount: "", percent: "" } });
   const errors = form.formState.errors;
   const type = form.watch("payeeType");
   const agentId = form.watch("agentId");
+  const purchase = form.watch("side") === "PURCHASE";
   const payees = (kind: "SALESMAN" | "AGENT") => (data.data?.payees ?? []).filter((p) => p.payeeType === kind).map((p) => ({ value: p.id ?? "", label: p.percent ? `${p.name} (${p.percent}%)` : (p.name ?? "") }));
   const submit = form.handleSubmit(async (v) => {
     setError(null);
@@ -72,12 +75,17 @@ export function CommissionVouchers() {
               <Field label="Agent">
                 <Controller control={form.control} name="agentId" render={({ field }) => <Select value={field.value || OTHER} onValueChange={(v) => field.onChange(v === OTHER ? "" : v)} options={[{ value: OTHER, label: "Not on the list" }, ...payees("AGENT")]} />} />
               </Field>
+              <Field label="Commission on">
+                <Controller control={form.control} name="side" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={[{ value: "SALES", label: "Sales" }, { value: "PURCHASE", label: "Purchases" }]} />} />
+              </Field>
               {!agentId && (
+                <Field label="Agent name" error={errors.agentName?.message}>
+                  <Input maxLength={100} {...form.register("agentName")} />
+                </Field>
+              )}
+              {(!agentId || purchase) && (
                 <>
-                  <Field label="Agent name" error={errors.agentName?.message}>
-                    <Input maxLength={100} {...form.register("agentName")} />
-                  </Field>
-                  <Field label="Sales amount" error={errors.baseAmount?.message}>
+                  <Field label={purchase ? "Purchase amount" : "Sales amount"} error={errors.baseAmount?.message}>
                     <Input inputMode="decimal" {...form.register("baseAmount")} />
                   </Field>
                   <Field label="Commission %" error={errors.percent?.message}>
@@ -105,7 +113,7 @@ export function CommissionVouchers() {
         {(data.data?.items ?? []).map((v) => (
           <li key={v.id} className="flex flex-wrap items-center gap-2 py-2 text-[12.5px]">
             <span className="min-w-0 flex-1 text-ink">
-              #{v.number} · {v.payeeName} · {v.from && formatDate(v.from)} to {v.to && formatDate(v.to)}
+              #{v.number} · {v.payeeName}{v.side === "PURCHASE" && " (purchases)"} · {v.from && formatDate(v.from)} to {v.to && formatDate(v.to)}
             </span>
             <span className="text-ink-3">
               {formatMoney(v.commission ?? "0")} less TDS {formatMoney(v.tdsAmount ?? "0")}
