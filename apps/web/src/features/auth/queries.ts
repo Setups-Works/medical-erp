@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { sessionStore } from "@/lib/session";
 import { forgetPractice, isPractising } from "@/stores/practice";
+import { counterLock, languageHold } from "@/stores/counterLock";
 
 /** Restores the session on load from the meno_refresh cookie (one refresh call per page load). */
 export function useSession() {
@@ -25,6 +26,8 @@ export function useSession() {
 function useSignedIn() {
   const qc = useQueryClient();
   return (tokens: Parameters<typeof sessionStore.set>[0]) => {
+    counterLock.unlock();
+    languageHold.set(null);
     sessionStore.set(tokens);
     qc.setQueryData(keys.session, tokens);
     qc.removeQueries({ queryKey: keys.onboarding.all });
@@ -62,6 +65,8 @@ export function useLogout() {
       // The next sign-in asks which branch again.
       setActiveBranch(undefined);
       forgetPractice();
+      languageHold.set(null);
+      counterLock.unlock();
     },
   });
 }
@@ -85,6 +90,8 @@ export function useLogoutAll() {
       // The next sign-in asks which branch again.
       setActiveBranch(undefined);
       forgetPractice();
+      languageHold.set(null);
+      counterLock.unlock();
     },
   });
 }

@@ -7,6 +7,7 @@ import { canOpen, goToKeys, locate } from "@/config/nav";
 import { ALL_SHORTCUTS, combosOf, isSequence, matchesCombo, shortcutById } from "@/config/shortcuts";
 import { useNavItems } from "@/features/edition/queries";
 import { usePermissions } from "./usePermissions";
+import { counterLock } from "@/stores/counterLock";
 
 const WINDOW_MS = 1000; // "press G, then the key, within 1 second" (KEYBOARD_SHORTCUTS.md)
 
@@ -65,7 +66,7 @@ export function useGoToShortcuts() {
       else toast("You don’t have access to that page.", { id: "goto" });
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || counterLock.isLocked()) return;
       const typing = isTyping(e.target);
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       if (plain && !typing) {
