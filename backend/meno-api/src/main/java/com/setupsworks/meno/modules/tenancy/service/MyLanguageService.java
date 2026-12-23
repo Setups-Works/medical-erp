@@ -69,7 +69,8 @@ public class MyLanguageService {
     }
 
     private String one(String sql) {
-        return jdbc.queryForList(sql, scope(), String.class).stream().findFirst().orElse(null);
+        // A column that is null (no language set) is a normal answer; findFirst alone would throw on it.
+        return jdbc.queryForList(sql, scope(), String.class).stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
     }
 
     private static String offered(String code, List<Choice> choices, String otherwise) {

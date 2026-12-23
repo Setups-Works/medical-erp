@@ -2911,6 +2911,272 @@
           "oauth2" : [ "payments.read" ]
         } ]
       }
+    },
+    "/api/v1/eprescriptions" : {
+      "post" : {
+        "operationId" : "receivePrescription",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EprescriptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EprescriptionReceipt"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Send a prescription",
+        "security" : [ {
+          "oauth2" : [ "eprescriptions.write" ]
+        } ],
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "description" : "Send a new UUID for each write. Repeating the call with the same one gives the first answer again.",
+          "schema" : {
+            "type" : "string",
+            "minLength" : 8,
+            "maxLength" : 100
+          }
+        } ]
+      }
+    },
+    "/api/v1/eprescriptions/fhir" : {
+      "post" : {
+        "operationId" : "receiveFhirPrescription",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JsonNode"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EprescriptionReceipt"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Send a FHIR bundle (ABDM integrators)",
+        "security" : [ {
+          "oauth2" : [ "eprescriptions.write" ]
+        } ],
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "description" : "Send a new UUID for each write. Repeating the call with the same one gives the first answer again.",
+          "schema" : {
+            "type" : "string",
+            "minLength" : 8,
+            "maxLength" : 100
+          }
+        } ]
+      }
+    },
+    "/api/v1/hospital/admissions" : {
+      "post" : {
+        "operationId" : "admitPatient",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HospitalAdmissionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HospitalAdmission"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Admit a patient",
+        "security" : [ {
+          "oauth2" : [ "hospital.write" ]
+        } ],
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "description" : "Send a new UUID for each write. Repeating the call with the same one gives the first answer again.",
+          "schema" : {
+            "type" : "string",
+            "minLength" : 8,
+            "maxLength" : 100
+          }
+        } ]
+      },
+      "get" : {
+        "operationId" : "listAdmissions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "ADMITTED|DISCHARGED|CANCELLED"
+          }
+        }, {
+          "in" : "query",
+          "name" : "ipNo",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 25,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HospitalAdmissions"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Find admissions, for example by IP number",
+        "security" : [ {
+          "oauth2" : [ "hospital.write" ]
+        }, {
+          "oauth2" : [ "ipbills.read" ]
+        } ]
+      }
+    },
+    "/api/v1/hospital/admissions/{id}/indents" : {
+      "post" : {
+        "operationId" : "raiseIndent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "description" : "Send a new UUID for each write. Repeating the call with the same one gives the first answer again.",
+          "schema" : {
+            "type" : "string",
+            "minLength" : 8,
+            "maxLength" : 100
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HospitalIndentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HospitalAdmissionDetail"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Raise a ward indent",
+        "security" : [ {
+          "oauth2" : [ "hospital.write" ]
+        } ]
+      }
+    },
+    "/api/v1/hospital/admissions/{id}/statement" : {
+      "get" : {
+        "operationId" : "getIpStatement",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HospitalStatement"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The consolidated bill of an admission",
+        "security" : [ {
+          "oauth2" : [ "ipbills.read" ]
+        } ]
+      }
     }
   },
   "webhooks" : {
@@ -3120,6 +3386,470 @@
             }
           }
         }
+      },
+      "HospitalStatement" : {
+        "type" : "object",
+        "properties" : {
+          "billed" : {
+            "type" : "string"
+          },
+          "bills" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HospitalBill"
+            }
+          },
+          "copayPct" : {
+            "type" : "string"
+          },
+          "frozen" : {
+            "type" : "boolean"
+          },
+          "ipNo" : {
+            "type" : "string"
+          },
+          "net" : {
+            "type" : "string"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientShare" : {
+            "type" : "string"
+          },
+          "payerName" : {
+            "type" : "string"
+          },
+          "payerShare" : {
+            "type" : "string"
+          },
+          "returned" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HospitalBill" : {
+        "type" : "object",
+        "properties" : {
+          "docDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "docNo" : {
+            "type" : "string"
+          },
+          "indentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "invoiceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "net" : {
+            "type" : "string"
+          },
+          "returned" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HospitalAdmissionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "admission" : {
+            "$ref" : "#/components/schemas/HospitalAdmission"
+          },
+          "canManage" : {
+            "type" : "boolean"
+          },
+          "indents" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HospitalIndent"
+            }
+          },
+          "statement" : {
+            "$ref" : "#/components/schemas/HospitalStatement"
+          }
+        }
+      },
+      "HospitalIndent" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HospitalIndentLine"
+            }
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "refNo" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HospitalIndentLine" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemName" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HospitalAdmission" : {
+        "type" : "object",
+        "properties" : {
+          "admittedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "age" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bed" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "copayPct" : {
+            "type" : "string"
+          },
+          "dischargedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "gender" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ipNo" : {
+            "type" : "string"
+          },
+          "mobile" : {
+            "type" : "string"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "payerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "payerName" : {
+            "type" : "string"
+          },
+          "payerRef" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ward" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HospitalIndentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HospitalIndentLineRequest"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
+          "refNo" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          }
+        },
+        "required" : [ "lines", "refNo" ]
+      },
+      "HospitalIndentLineRequest" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemName" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
+          "qty" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          }
+        },
+        "required" : [ "itemName", "qty" ]
+      },
+      "HospitalAdmissions" : {
+        "type" : "object",
+        "properties" : {
+          "canManage" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HospitalAdmission"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "HospitalAdmissionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "admittedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "bed" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
+          "branchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "copayPct" : {
+            "type" : "number",
+            "maximum" : 100,
+            "minimum" : 0
+          },
+          "doctorName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
+          "ipNo" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9/._-]*$"
+          },
+          "patient" : {
+            "$ref" : "#/components/schemas/HospitalPatient"
+          },
+          "payerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "payerRef" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
+          "ward" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          }
+        },
+        "required" : [ "branchId", "ipNo", "patient", "ward" ]
+      },
+      "HospitalPatient" : {
+        "type" : "object",
+        "properties" : {
+          "age" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 130,
+            "minimum" : 0
+          },
+          "gender" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
+          "mobile" : {
+            "type" : "string",
+            "pattern" : "^$|^\\+?[0-9 -]{8,18}$"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "EprescriptionReceipt" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "repeated" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "JsonNode" : { },
+      "EprescriptionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "abhaNumber" : {
+            "type" : "string",
+            "pattern" : "^\\d{14}$"
+          },
+          "age" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 130,
+            "minimum" : 0
+          },
+          "doctorName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "doctorRegistration" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "externalRef" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
+          "gender" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "issuedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "medicines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EprescriptionMedicineRequest"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          },
+          "mobile" : {
+            "type" : "string",
+            "pattern" : "^$|^\\+?[0-9 -]{8,18}$"
+          },
+          "patientName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
+          "source" : {
+            "type" : "string",
+            "pattern" : "EMR|HMIS|ABDM"
+          }
+        },
+        "required" : [ "externalRef", "medicines", "patientName", "source" ]
+      },
+      "EprescriptionMedicineRequest" : {
+        "type" : "object",
+        "properties" : {
+          "instructions" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
+          "quantity" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          }
+        },
+        "required" : [ "name" ]
       },
       "CustomerReceiptDetail" : {
         "type" : "object",
@@ -6998,7 +7728,10 @@
               "orders.write" : "Place sales orders",
               "invoices.read" : "Read sales bills",
               "purchases.read" : "Read purchase bills",
-              "payments.read" : "Read customer payments"
+              "payments.read" : "Read customer payments",
+              "eprescriptions.write" : "Send prescriptions",
+              "hospital.write" : "Send admissions and ward indents",
+              "ipbills.read" : "Read IP bills"
             }
           }
         }

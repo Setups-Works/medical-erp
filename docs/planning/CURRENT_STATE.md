@@ -281,3 +281,5 @@ AI assistant (AIA-01..11 except AIA-12; `/assistant` Hub BE #1732 / FE #1733, `/
 Assistant documents (AIA-12; `/admin/assistant/documents`, Hub BE #1734 / FE #1735): upload SOPs and terms (PDF or text), redacted and searchable by meaning (with an embedding provider) or by words; off until the owner switches it on.
 
 Single sign-on (PLT-33, PLT-34; `/admin/sso`, Hub BE #1740 / FE #1741): OIDC and SAML 2.0 per business, enforce with owner break-glass, just-in-time people, SCIM 2.0 users. Tested against fake providers, not against Microsoft Entra ID or Google Workspace.
+
+Integrations (`/admin/integrations`, Hub BE #1746 / FE #1747): own GSP account for e-invoice and e-way bill; hospital admissions, ward indents, consolidated IP bill, payers and claims; e-prescriptions from clinic software and ABDM integrators (FHIR R4). Tested with fakes, not a real GSP, HMIS, EMR or ABDM. MENO is not ABDM certified.

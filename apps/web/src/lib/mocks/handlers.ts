@@ -7002,6 +7002,78 @@ const ssoHandlers = [
   http.delete(`${API}/admin/sso/scim-tokens/:id`, withAuth(({ params }) => { ssoTokens = ssoTokens.filter((t) => t.id !== params.id); return new HttpResponse(null, { status: 204 }); })),
 ];
 
+// ---- Hospital pharmacy, received prescriptions and the GST provider (INT-01, INT-07..09, INT-13, INT-14): in memory.
+type MockRow = Record<string, unknown> & { id: string };
+let gsp: Record<string, unknown> = { connected: false };
+let payers: MockRow[] = [];
+let admissions: MockRow[] = [];
+let indents: (MockRow & { admissionId: string })[] = [];
+let claimsMock: MockRow[] = [];
+let inbox: MockRow[] = [{ id: "0190aaaa-0000-7000-8000-000000000001", source: "EMR", externalRef: "RX-1", status: "NEW", receivedAt: "2026-12-20T10:00:00Z", patientName: "Test Patient", medicines: [{ name: "Paracetamol 500", quantity: 10 }] }];
+const statementOf = (a: MockRow) => ({ ipNo: a.ipNo, patientName: a.patientName, bills: [], billed: "0.00", returned: "0.00", net: "100.00", patientShare: a.payerId ? "10.00" : "100.00", payerShare: a.payerId ? "90.00" : "0.00", payerName: a.payerName, copayPct: "10.00", frozen: a.status === "DISCHARGED" });
+const detailOf = (a: MockRow) => ({ admission: a, indents: indents.filter((i) => i.admissionId === a.id), statement: statementOf(a), canManage: true });
+const paged = (items: unknown[]) => ({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0, canManage: true });
+const hospitalHandlers = [
+  http.get(`${API}/gst-provider`, withAuth(() => HttpResponse.json(gsp))),
+  http.put(`${API}/gst-provider`, withAuth(async ({ request }) => {
+    const { key, ...body } = (await request.json()) as Record<string, unknown>;
+    void key;
+    gsp = { ...body, connected: true, version: Number(gsp.version ?? -1) + 1 };
+    return HttpResponse.json(gsp);
+  })),
+  http.post(`${API}/gst-provider/test`, withAuth(() => { gsp = { ...gsp, lastError: "The provider refused the key (401)." }; return HttpResponse.json(gsp); })),
+  http.get(`${API}/hospital/payers`, withAuth(() => HttpResponse.json({ items: payers, types: [{ code: "TPA", label: "Third party administrator (TPA)" }], canManage: true }))),
+  http.post(`${API}/hospital/payers`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as Record<string, unknown>;
+    const p = { ...b, id: crypto.randomUUID(), copayPct: Number(b.copayPct).toFixed(2), version: 0 };
+    payers = [...payers, p];
+    return HttpResponse.json(p, { status: 201 });
+  })),
+  http.get(`${API}/hospital/admissions`, withAuth(({ request }) => {
+    const status = new URL(request.url).searchParams.get("status");
+    return HttpResponse.json(paged(admissions.filter((a) => !status || a.status === status)));
+  })),
+  http.post(`${API}/hospital/admissions`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as Record<string, unknown> & { patient: { name: string } };
+    const payer = payers.find((p) => p.id === b.payerId);
+    const a = { ...b, id: crypto.randomUUID(), patientName: b.patient.name, payerName: payer?.name, status: "ADMITTED", source: "MANUAL", admittedOn: "2026-12-20", version: 0 };
+    admissions = [a, ...admissions];
+    return HttpResponse.json(a, { status: 201 });
+  })),
+  http.get(`${API}/hospital/admissions/:id`, withAuth(({ params }) => HttpResponse.json(detailOf(admissions.find((a) => a.id === params.id)!)))),
+  http.post(`${API}/hospital/admissions/:id/indents`, withAuth(async ({ params, request }) => {
+    const b = (await request.json()) as { refNo: string; lines: unknown[] };
+    indents = [...indents, { ...b, id: crypto.randomUUID(), admissionId: String(params.id), status: "OPEN" }];
+    return HttpResponse.json(detailOf(admissions.find((a) => a.id === params.id)!), { status: 201 });
+  })),
+  http.post(`${API}/hospital/admissions/:id/discharge`, withAuth(({ params }) => {
+    const a = admissions.find((x) => x.id === params.id)!;
+    a.status = "DISCHARGED";
+    return HttpResponse.json(detailOf(a));
+  })),
+  http.post(`${API}/hospital/admissions/:id/claim`, withAuth(({ params }) => {
+    const a = admissions.find((x) => x.id === params.id)!;
+    const claim = { id: crypto.randomUUID(), admissionId: a.id, ipNo: a.ipNo, payerName: a.payerName, status: "DRAFT", claimed: "90.00", next: ["SUBMITTED"], version: 0 };
+    claimsMock = [claim];
+    return HttpResponse.json(claim, { status: 201 });
+  })),
+  http.get(`${API}/hospital/claims`, withAuth(() => HttpResponse.json({ items: claimsMock, canManage: true }))),
+  http.put(`${API}/hospital/claims/:id`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as { status: string };
+    claimsMock = claimsMock.map((c) => ({ ...c, status: b.status, next: b.status === "SUBMITTED" ? ["APPROVED", "REJECTED"] : [], version: Number(c.version) + 1 }));
+    return HttpResponse.json(claimsMock[0]);
+  })),
+  http.get(`${API}/eprescriptions`, withAuth(({ request }) => {
+    const status = new URL(request.url).searchParams.get("status") ?? "NEW";
+    return HttpResponse.json(paged(inbox.filter((p) => p.status === status)));
+  })),
+  http.post(`${API}/eprescriptions/:id/reject`, withAuth(async ({ params, request }) => {
+    const b = (await request.json()) as { reason: string };
+    inbox = inbox.map((p) => (p.id === params.id ? { ...p, status: "REJECTED", rejectReason: b.reason } : p));
+    return HttpResponse.json(inbox[0]);
+  })),
+];
+
 const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
 const lowStockHandlers = [
   http.get(
@@ -17847,6 +17919,7 @@ export const builtHandlers = [
   ...customerTicketHandlers,
   ...assistantHandlers,
   ...ssoHandlers,
+  ...hospitalHandlers,
   ...centralControlHandlers,
   ...customFieldHandlers,
   ...branchCloneHandlers,

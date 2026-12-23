@@ -85,7 +85,7 @@ class ApiKeyIntegrationTest {
         token(clientId, secret);
 
         // Taking a scope away or revoking the key stops a token that was already given.
-        call(put(KEY, id).header("If-Match", "\"1\""), a.bearer(), "{\"name\":\"Web shop\",\"scopes\":[\"stock.read\"],\"requestsPerMinute\":5}").andExpect(status().isOk());
+        call(put(KEY, id).header("If-Match", "\"1\""), a.bearer(), "{\"name\":\"Web shop\",\"scopes\":[\"stock.read\"],\"requestsPerMinute\":10}").andExpect(status().isOk());
         call(get("/api/v1/items"), bearer, null).andExpect(status().isForbidden());
         call(get("/api/v1/stock"), bearer, null).andExpect(status().isOk());
         call(get(URL), a.bearer(), null).andExpect(jsonPath("$.items[0].calls").value(6)).andExpect(jsonPath("$.items[0].refused").value(4));
