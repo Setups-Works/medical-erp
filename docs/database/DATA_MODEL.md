@@ -590,3 +590,7 @@ Also: permissions `accounting.incometax.view`, `accounting.incometax.manage` (OW
 
 ### Customer support tickets (CRM-07, V202612301900)
 - Reference rows `crm_ticket_category(code, label, sort_order)` and `crm_ticket_priority(code, label, resolve_hours)`; tenant tables with RLS `crm_ticket_counter`, `crm_ticket(number unique per tenant, party_id?, invoice_id?, contact, subject ≤150, description ≤2000, category, priority, status OPEN|IN_PROGRESS|WAITING|RESOLVED|CLOSED, assignee_id?, due_at, resolution, resolved_at, version)` (resolved or closed needs a resolution) and `crm_ticket_note(kind NOTE|CHANGE, body ≤1000)`, append-only. Permissions `crm.ticket.view|manage` (owner, branch manager, billing operator, pharmacist). Separate from `support_ticket`, which is a business asking the MENO team for help.
+
+## Customer and product intelligence (V202612302100, ANX-04, ANX-10)
+
+No table: it reads posted bills, stock and credit figures. Adds the permissions `reporting.intelligence.view|export`, the settings `reporting.churn_gap_percent` (200) and `reporting.decline_percent` (20), and the index `ix_sales_invoice_party_date`.

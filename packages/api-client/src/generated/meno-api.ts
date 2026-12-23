@@ -15597,6 +15597,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/intelligence/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customers close to their credit limit, lapsed, late against their habit or buying less
+         * @description Needs reporting.intelligence.view. flag OVER_LIMIT, NEAR_LIMIT, LAPSED, AT_RISK or DECLINING. Credit flags need party.outstanding.view and every branch.
+         */
+        get: operations["listFlaggedCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/intelligence/customers/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The flagged customers as CSV
+         * @description Needs reporting.intelligence.export.
+         */
+        get: operations["exportFlaggedCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/intelligence/customers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's latest bills and what they buy less of
+         * @description Also needs party.customer.view and sales.invoice.view.
+         */
+        get: operations["getFlaggedCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/intelligence/medicines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medicines on the shelf that are dead, slow or selling less
+         * @description Needs reporting.intelligence.view. flag DEAD, DECLINING or SLOW.
+         */
+        get: operations["listFlaggedMedicines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/intelligence/medicines/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The flagged medicines as CSV
+         * @description Needs reporting.intelligence.export.
+         */
+        get: operations["exportFlaggedMedicines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/intelligence/medicines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Units sold each month and the latest bills with a medicine
+         * @description Also needs sales.invoice.view. No customer names.
+         */
+        get: operations["getFlaggedMedicine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/intelligence/refills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * When customers are expected to need a medicine again
+         * @description The last purchase plus the middle gap between purchases. state LATE, DUE, UPCOMING or STOPPED. Also needs party.customer.view and sales.invoice.view.
+         */
+        get: operations["listExpectedRefills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/manufacturers": {
         parameters: {
             query?: never;
@@ -30075,6 +30215,178 @@ export interface components {
             neededBy?: string;
             source?: string;
             status?: string;
+        };
+        IntelligenceBill: {
+            amount?: string;
+            branchName?: string;
+            /** Format: date */
+            date?: string;
+            docNo?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            qty?: string;
+        };
+        IntelligenceBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        /** @description flags: OVER_LIMIT, NEAR_LIMIT, LAPSED, AT_RISK, DECLINING. usualGapDays: the middle number of days between bills. outstanding and creditLimit only for those who may see them. */
+        IntelligenceCustomer: {
+            changePct?: string;
+            code?: string;
+            creditLimit?: string;
+            /** Format: int64 */
+            daysSince?: number;
+            flags?: string[];
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            lastBill?: string;
+            name?: string;
+            outstanding?: string;
+            previous?: string;
+            recent?: string;
+            /** Format: int32 */
+            usualGapDays?: number;
+            /** Format: int32 */
+            visits?: number;
+        };
+        /** @description medicines: what they spent on each now and before, the biggest fall first. */
+        IntelligenceCustomerDetail: {
+            bills?: components["schemas"]["IntelligenceBill"][];
+            /** Format: int32 */
+            compareDays?: number;
+            /** Format: uuid */
+            id?: string;
+            medicines?: components["schemas"]["IntelligenceSpend"][];
+        };
+        /** @description counts per flag ignore the chosen flag. creditVisible false: the viewer may not see what customers owe, so there are no credit flags. */
+        IntelligenceCustomerPage: {
+            branches?: components["schemas"]["IntelligenceBranch"][];
+            counts?: {
+                [key: string]: number;
+            };
+            creditVisible?: boolean;
+            items?: components["schemas"]["IntelligenceCustomer"][];
+            /** Format: int32 */
+            page?: number;
+            rules?: components["schemas"]["IntelligenceRulesUsed"];
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        /** @description flag DEAD, SLOW or DECLINING. recent and previous are units sold and only given for DECLINING. */
+        IntelligenceMedicine: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            changePct?: string;
+            flag?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastSale?: string;
+            onHand?: string;
+            previous?: string;
+            recent?: string;
+            value?: string;
+        };
+        IntelligenceMedicineDetail: {
+            bills?: components["schemas"]["IntelligenceBill"][];
+            /** Format: uuid */
+            id?: string;
+            months?: components["schemas"]["IntelligenceMonth"][];
+            name?: string;
+        };
+        /** @description values: the landed cost on the shelf per flag. */
+        IntelligenceMedicinePage: {
+            branches?: components["schemas"]["IntelligenceBranch"][];
+            counts?: {
+                [key: string]: number;
+            };
+            cutShort?: boolean;
+            items?: components["schemas"]["IntelligenceMedicine"][];
+            /** Format: int32 */
+            page?: number;
+            rules?: components["schemas"]["IntelligenceRulesUsed"];
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            values?: {
+                [key: string]: string;
+            };
+        };
+        IntelligenceMonth: {
+            month?: string;
+            qty?: string;
+        };
+        /** @description state LATE, DUE, UPCOMING or STOPPED. expected: the last purchase plus the usual gap. */
+        IntelligenceRefill: {
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            /** Format: date */
+            expected?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastPurchase?: string;
+            phone?: string;
+            /** Format: int32 */
+            purchases?: number;
+            state?: string;
+            /** Format: int32 */
+            usualGapDays?: number;
+        };
+        IntelligenceRefillPage: {
+            branches?: components["schemas"]["IntelligenceBranch"][];
+            counts?: {
+                [key: string]: number;
+            };
+            items?: components["schemas"]["IntelligenceRefill"][];
+            /** Format: int32 */
+            page?: number;
+            rules?: components["schemas"]["IntelligenceRulesUsed"];
+            /** Format: int32 */
+            size?: number;
+            /** Format: int32 */
+            soonDays?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        IntelligenceRulesUsed: {
+            /** Format: int32 */
+            churnGapPct?: number;
+            /** Format: int32 */
+            compareDays?: number;
+            /** Format: int32 */
+            declinePct?: number;
+            /** Format: int32 */
+            lapsedDays?: number;
+            nearLimitPct?: string;
+            /** Format: int32 */
+            refillGracePct?: number;
+        };
+        IntelligenceSpend: {
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastBought?: string;
+            previous?: string;
+            recent?: string;
         };
         InterestNoteRequest: {
             /** Format: date */
@@ -77581,6 +77893,177 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listFlaggedCustomers: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                flag?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntelligenceCustomerPage"];
+                };
+            };
+        };
+    };
+    exportFlaggedCustomers: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                flag?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getFlaggedCustomer: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntelligenceCustomerDetail"];
+                };
+            };
+        };
+    };
+    listFlaggedMedicines: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                flag?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntelligenceMedicinePage"];
+                };
+            };
+        };
+    };
+    exportFlaggedMedicines: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                flag?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getFlaggedMedicine: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntelligenceMedicineDetail"];
+                };
+            };
+        };
+    };
+    listExpectedRefills: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                state?: string;
+                q?: string;
+                soonDays?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntelligenceRefillPage"];
+                };
             };
         };
     };

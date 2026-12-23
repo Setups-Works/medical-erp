@@ -469,6 +469,11 @@ export const keys = {
   manufacturerReport: { all: ["manufacturer-report"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["manufacturer-report", filter, page] as const },
   staffPerformance: { all: ["staff-performance"] as const, list: (by: string, filter: Record<string, string | undefined>, page: number) => ["staff-performance", by, filter, page] as const, counters: (filter: Record<string, string | undefined>, page: number) => ["staff-performance", "counters", filter, page] as const },
   salesPerformance: { all: ["sales-performance"] as const, list: (view: string, filter: Record<string, string | undefined>, page: number) => ["sales-performance", view, filter, page] as const },
+  intelligence: {
+    all: ["intelligence"] as const,
+    list: (tab: string, filter: Record<string, string | undefined>, page: number) => ["intelligence", tab, filter, page] as const,
+    one: (kind: string, id: string, branch?: string) => ["intelligence", kind, id, branch] as const,
+  },
   salesmanReport: { all: ["salesman-report"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["salesman-report", filter, page] as const },
   destruction: { all: ["destruction"] as const, options: ["destruction", "options"] as const, candidates: (q: string) => ["destruction", "candidates", q] as const, list: (filter: Record<string, string | undefined>, page: number) => ["destruction", "list", filter, page] as const, one: (id: string) => ["destruction", "one", id] as const },
   yearClosing: { all: ["year-closing"] as const, years: ["year-closing", "years"] as const, one: (id: string) => ["year-closing", "one", id] as const },

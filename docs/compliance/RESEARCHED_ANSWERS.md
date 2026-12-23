@@ -898,3 +898,9 @@ Services at the counter (POS-26) follow R-34: MENO seeds no service and no rate;
 
 - Answer: what a person takes and when is health information; the DPDP Act 2023 s.6 asks for consent that is free, specific, informed and unambiguous, for a stated purpose, withdrawable as easily as given (s.6(4)) and followed by erasure when the purpose ends (s.8(7)); s.9 asks for verifiable consent of a parent for a person under 18; DPDP Rules 2025 phase these duties in. WhatsApp's Business policy also needs opt-in and an approved template. Decided: a separate, recorded consent per reminder naming who gave it (patient or guardian), withdrawal stops messages at once and erases the medicine name, the name is sealed and left out of messages unless the business switches that on, a time more than 30 minutes past is not sent, and the whole feature ships off.
 - Source: Digital Personal Data Protection Act 2023 ss.6, 8, 9 (meity.gov.in); DPDP Rules 2025; WhatsApp Business Messaging Policy; general reading, not re-read line by line. Date 2026-12-23. Confidence C (ships off behind a business setting).
+
+## Customer and product flags (ANX-04, ANX-10)
+
+- Answer: there is no statutory or agreed rule for "may be leaving", "buying less" or "due for a refill". Decided by the AI: compare each customer with their own habit (the middle gap between bill days, at least three days billed); away longer than 200% of it is a risk; 20% down on the 90 days before is declining. All are settings. A refill date is only an expectation, so the page says to ask first and sends nothing.
+- Medicines a person buys are health information: shown only with the permissions of the customer history page, with no download.
+- Source: design choice, no source. Date 2026-12-23. Confidence C (information only; nothing is blocked, billed or sent because of it).

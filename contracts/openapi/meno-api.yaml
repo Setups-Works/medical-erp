@@ -34645,6 +34645,281 @@ paths:
           description: OK
       tags:
       - Analytics reports
+  /api/v1/reports/intelligence/customers:
+    get:
+      description: "Needs reporting.intelligence.view. flag OVER_LIMIT, NEAR_LIMIT,\
+        \ LAPSED, AT_RISK or DECLINING. Credit flags need party.outstanding.view and\
+        \ every branch."
+      operationId: listFlaggedCustomers
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: flag
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntelligenceCustomerPage"
+          description: OK
+      summary: "Customers close to their credit limit, lapsed, late against their\
+        \ habit or buying less"
+      tags:
+      - Customer and product intelligence
+  /api/v1/reports/intelligence/customers/export:
+    get:
+      description: Needs reporting.intelligence.export.
+      operationId: exportFlaggedCustomers
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: flag
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          description: OK
+      summary: The flagged customers as CSV
+      tags:
+      - Customer and product intelligence
+  /api/v1/reports/intelligence/customers/{id}:
+    get:
+      description: Also needs party.customer.view and sales.invoice.view.
+      operationId: getFlaggedCustomer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntelligenceCustomerDetail"
+          description: OK
+      summary: A customer's latest bills and what they buy less of
+      tags:
+      - Customer and product intelligence
+  /api/v1/reports/intelligence/medicines:
+    get:
+      description: "Needs reporting.intelligence.view. flag DEAD, DECLINING or SLOW."
+      operationId: listFlaggedMedicines
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: flag
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntelligenceMedicinePage"
+          description: OK
+      summary: "Medicines on the shelf that are dead, slow or selling less"
+      tags:
+      - Customer and product intelligence
+  /api/v1/reports/intelligence/medicines/export:
+    get:
+      description: Needs reporting.intelligence.export.
+      operationId: exportFlaggedMedicines
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: flag
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          description: OK
+      summary: The flagged medicines as CSV
+      tags:
+      - Customer and product intelligence
+  /api/v1/reports/intelligence/medicines/{id}:
+    get:
+      description: Also needs sales.invoice.view. No customer names.
+      operationId: getFlaggedMedicine
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntelligenceMedicineDetail"
+          description: OK
+      summary: Units sold each month and the latest bills with a medicine
+      tags:
+      - Customer and product intelligence
+  /api/v1/reports/intelligence/refills:
+    get:
+      description: "The last purchase plus the middle gap between purchases. state\
+        \ LATE, DUE, UPCOMING or STOPPED. Also needs party.customer.view and sales.invoice.view."
+      operationId: listExpectedRefills
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: soonDays
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 7
+          maximum: 60
+          minimum: 1
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntelligenceRefillPage"
+          description: OK
+      summary: When customers are expected to need a medicine again
+      tags:
+      - Customer and product intelligence
   /api/v1/reports/manufacturers:
     get:
       description: "Needs reporting.manufacturer.view. from / to default to the last\
@@ -66534,6 +66809,314 @@ components:
         source:
           type: string
         status:
+          type: string
+    IntelligenceBill:
+      type: object
+      properties:
+        amount:
+          type: string
+        branchName:
+          type: string
+        date:
+          type: string
+          format: date
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+    IntelligenceBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    IntelligenceCustomer:
+      type: object
+      description: "flags: OVER_LIMIT, NEAR_LIMIT, LAPSED, AT_RISK, DECLINING. usualGapDays:\
+        \ the middle number of days between bills. outstanding and creditLimit only\
+        \ for those who may see them."
+      properties:
+        changePct:
+          type: string
+        code:
+          type: string
+        creditLimit:
+          type: string
+        daysSince:
+          type: integer
+          format: int64
+        flags:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+          format: uuid
+        lastBill:
+          type: string
+          format: date
+        name:
+          type: string
+        outstanding:
+          type: string
+        previous:
+          type: string
+        recent:
+          type: string
+        usualGapDays:
+          type: integer
+          format: int32
+        visits:
+          type: integer
+          format: int32
+    IntelligenceCustomerDetail:
+      type: object
+      description: "medicines: what they spent on each now and before, the biggest\
+        \ fall first."
+      properties:
+        bills:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceBill"
+        compareDays:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        medicines:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceSpend"
+    IntelligenceCustomerPage:
+      type: object
+      description: "counts per flag ignore the chosen flag. creditVisible false: the\
+        \ viewer may not see what customers owe, so there are no credit flags."
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceBranch"
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        creditVisible:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceCustomer"
+        page:
+          type: integer
+          format: int32
+        rules:
+          $ref: "#/components/schemas/IntelligenceRulesUsed"
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    IntelligenceMedicine:
+      type: object
+      description: "flag DEAD, SLOW or DECLINING. recent and previous are units sold\
+        \ and only given for DECLINING."
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        changePct:
+          type: string
+        flag:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastSale:
+          type: string
+          format: date
+        onHand:
+          type: string
+        previous:
+          type: string
+        recent:
+          type: string
+        value:
+          type: string
+    IntelligenceMedicineDetail:
+      type: object
+      properties:
+        bills:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceBill"
+        id:
+          type: string
+          format: uuid
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceMonth"
+        name:
+          type: string
+    IntelligenceMedicinePage:
+      type: object
+      description: "values: the landed cost on the shelf per flag."
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceBranch"
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        cutShort:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceMedicine"
+        page:
+          type: integer
+          format: int32
+        rules:
+          $ref: "#/components/schemas/IntelligenceRulesUsed"
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        values:
+          type: object
+          additionalProperties:
+            type: string
+    IntelligenceMonth:
+      type: object
+      properties:
+        month:
+          type: string
+        qty:
+          type: string
+    IntelligenceRefill:
+      type: object
+      description: "state LATE, DUE, UPCOMING or STOPPED. expected: the last purchase\
+        \ plus the usual gap."
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        expected:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastPurchase:
+          type: string
+          format: date
+        phone:
+          type: string
+        purchases:
+          type: integer
+          format: int32
+        state:
+          type: string
+        usualGapDays:
+          type: integer
+          format: int32
+    IntelligenceRefillPage:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceBranch"
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntelligenceRefill"
+        page:
+          type: integer
+          format: int32
+        rules:
+          $ref: "#/components/schemas/IntelligenceRulesUsed"
+        size:
+          type: integer
+          format: int32
+        soonDays:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    IntelligenceRulesUsed:
+      type: object
+      properties:
+        churnGapPct:
+          type: integer
+          format: int32
+        compareDays:
+          type: integer
+          format: int32
+        declinePct:
+          type: integer
+          format: int32
+        lapsedDays:
+          type: integer
+          format: int32
+        nearLimitPct:
+          type: string
+        refillGracePct:
+          type: integer
+          format: int32
+    IntelligenceSpend:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastBought:
+          type: string
+          format: date
+        previous:
+          type: string
+        recent:
           type: string
     InterestNoteRequest:
       type: object

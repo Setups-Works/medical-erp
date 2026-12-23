@@ -533,6 +533,9 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 ## Gift vouchers and flash sales (`/crm/vouchers`, CRM-09)
 `features/giftVouchers` (`features/vouchers` is the stock vouchers screen, something else). The voucher id is made once per open dialog, so a retry sells one voucher. At the counter `VoucherCodeField` asks what is left; saving the bill checks again. A bill with a voucher is never kept offline (`offlineQueue`). Flash sales use the offers API with `flash=true`. Balances have `staleTime: 0`.
 
+## Customer and product intelligence (`/reports/intelligence`, ANX-04, ANX-10)
+`features/intelligence`: three tabs (customers, refills, medicines) that share `ListControls` and `useListState`. Flags, dates and thresholds come from the API; `utils.ts` only words them. The refill tab and a customer's bills need `party.customer.view` and `sales.invoice.view` too.
+
 ## Customer feedback (ENG-02)
 `/crm/feedback` is `features/crm/components/FeedbackScreen.tsx` (summary, list, follow-up, `FeedbackSettingsCard`). `/feedback?t=` (outside the signed-in shell) is `PublicFeedbackScreen.tsx`, the page behind the link on a bill.
 
