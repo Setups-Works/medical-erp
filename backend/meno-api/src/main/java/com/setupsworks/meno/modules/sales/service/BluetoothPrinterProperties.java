@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * MOB-06: how the phone web counter talks to a Bluetooth receipt printer. Printer makers use different GATT services, so
- * the ids are configuration (ADR-0030): add a printer's ids here without releasing the app. {@code chunkBytes} and
+ * the ids are configuration (ADR-0031): add a printer's ids here without releasing the app. {@code chunkBytes} and
  * {@code chunkPause}: how much is written at a time and the wait between writes; {@code columns}: the characters per line
  * of the paper widths offered, narrowest first.
  */

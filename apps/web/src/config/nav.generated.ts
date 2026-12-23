@@ -11,6 +11,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Dashboard","label":"Financial dashboard","route":"/dashboard/finance","edition":"B","features":["DSH-05","ACX-13"],"permission":"finance.reports.view","live":true},
   {"group":"Dashboard","label":"Income-tax overview","route":"/dashboard/income-tax","edition":"B","features":["ACX-10"],"permission":"accounting.incometax.view","live":true},
   {"group":"Dashboard","label":"Branch dashboard","route":"/dashboard/branches","edition":"B","features":["DSH-06","MKT-10","RPT-10"],"permission":"reporting.branch.view","live":true},
+  {"group":"Dashboard","label":"Owner Overview","route":"/dashboard/owner","edition":"B","features":["MOB-01"],"permission":"approval.request.decide","live":true},
   {"group":"Dashboard","label":"Activity timeline","route":"/activity","edition":"B","features":["DSH-07"],"permission":"audit.activity.view","live":true},
   {"group":"Sales","label":"POS Billing","route":"/sales/pos","edition":"R","features":["POS-01","POS-02","POS-03","POS-07","POS-09","POS-10","POS-15"],"shortcut":"G P","permission":"compliance.prescription.link","live":true},
   {"group":"Sales","label":"Quick Bill","route":"/sales/quick-bill","edition":"R","features":["MOB-06"],"permission":"sales.bill.create","live":true},

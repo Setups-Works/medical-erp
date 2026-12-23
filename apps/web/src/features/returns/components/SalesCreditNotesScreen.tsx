@@ -155,7 +155,7 @@ export function SalesCreditNotesScreen() {
             ))}
           </ul>
           <p className="text-[12.5px] text-ink-3" data-testid="scn-not-built">
-            Not built yet: making a credit note, refunding it, adjusting it against what the customer owes, keeping it for future bills, printing and GST. This list is read only.
+            A credit note is raised by posting a sales return, where you choose refund, adjust against dues or carry forward. Printing is not built yet. This list is read only.
           </p>
         </section>
       </ReportPage>

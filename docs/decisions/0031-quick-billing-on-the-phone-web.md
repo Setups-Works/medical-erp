@@ -1,4 +1,4 @@
-# ADR-0030: Small-shop quick billing is a phone web page with Web Bluetooth printing (MOB-06)
+# ADR-0031: Small-shop quick billing is a phone web page with Web Bluetooth printing (MOB-06)
 
 - Status: Proposed (becomes Accepted when Nitheesh changes this line)
 - Date: 2026-12-24

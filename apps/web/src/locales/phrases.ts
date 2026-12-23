@@ -29,6 +29,7 @@ Financial dashboard|நிதி முகப்பு|वित्तीय ड
 Income-tax overview|வருமான வரி மேலோட்டம்|आयकर अवलोकन
 Branch dashboard|கிளை முகப்பு|शाखा डैशबोर्ड
 Activity timeline|செயல்பாட்டு வரிசை|गतिविधि क्रम
+Owner Overview|உரிமையாளர் மேலோட்டம்|मालिक अवलोकन
 POS Billing|கவுண்டர் பில்லிங்|काउंटर बिलिंग
 Quick Bill|விரைவு பில்|झटपट बिल
 Sales Invoices|விற்பனை பில்கள்|बिक्री बिल

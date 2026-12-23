@@ -7,7 +7,7 @@ import { problemMessage } from "@/lib/problem";
 import { setActiveBranch, useStoredBranch } from "@/stores/activeBranch";
 import { QuickCounter } from "./QuickCounter";
 
-/** Phone-first quick billing for a small shop (MOB-06, /sales/quick-bill, ADR-0030). */
+/** Phone-first quick billing for a small shop (MOB-06, /sales/quick-bill, ADR-0031). */
 export function QuickBillScreen() {
   const permissions = usePermissions();
   const canBill = permissions.has("sales.bill.create");

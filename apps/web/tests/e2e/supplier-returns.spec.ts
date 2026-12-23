@@ -19,7 +19,7 @@ test.describe("supplier returns", () => {
     await page.goto("/purchase/returns/");
     await expect(page.getByRole("heading", { level: 1, name: "Supplier returns" })).toBeVisible();
     await expect(page.getByText("No returns to suppliers yet.")).toBeVisible();
-    await expect(page.getByTestId("ret-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("ret-not-built")).toContainText("A draft is a record only");
   });
 
   test("sample returns list, filter by status and reason, and open a read-only drawer", async ({ page }) => {

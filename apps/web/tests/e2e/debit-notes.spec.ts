@@ -15,7 +15,7 @@ test.describe("debit notes", () => {
     await page.goto("/purchase/debit-notes/");
     await expect(page.getByRole("heading", { level: 1, name: "Debit notes" })).toBeVisible();
     await expect(page.getByText("No debit notes yet.")).toBeVisible();
-    await expect(page.getByTestId("dn-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("dn-not-built")).toContainText("raised when a purchase return is posted");
   });
 
   test("sample notes list, filter and open a read-only drawer", async ({ page }) => {

@@ -1,5 +1,5 @@
 /**
- * Bills the phone counter could not send (MOB-06, ADR-0030). A phone browser has nowhere to keep an encrypted offline
+ * Bills the phone counter could not send (MOB-06, ADR-0031). A phone browser has nowhere to keep an encrypted offline
  * copy, so nothing is priced offline and only what is safe to leave on the phone is kept: medicine and batch ids,
  * quantities, discounts and the payment split, under the bill's own Idempotency-Key. No customer, patient, prescription,
  * price list, password or token. The rules of what may wait are those of offline billing (ADR-0029).

@@ -274,4 +274,4 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - An offline payload may carry `offline: {priced, total}`. `priced` bills are posted without offers; a different total raises `SALES_POS_OFFLINE_TOTAL_MISMATCH` and the bill is quarantined. A retry of a quarantined bill posts it at today's prices.
 - The counter's maths is `@meno/billing-engine` `counterBill`, the twin of `PosMaths`; both run `contracts/test-vectors/pricing/counter.json`. Change the vectors first.
 
-- MOB-06 (ADR-0030): `PosOptions.bluetoothPrinter` comes from `BluetoothPrinterProperties` (`meno.sales.bluetooth-printer`), and `PosQuote.onlineOnlyItemIds` names the prescription / register medicines a counter without an offline copy must not keep to send later.
+- MOB-06 (ADR-0031): `PosOptions.bluetoothPrinter` comes from `BluetoothPrinterProperties` (`meno.sales.bluetooth-printer`), and `PosQuote.onlineOnlyItemIds` names the prescription / register medicines a counter without an offline copy must not keep to send later.

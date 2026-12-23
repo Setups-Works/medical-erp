@@ -21,6 +21,7 @@ import {
   usePostSalesInvoice,
   useSalesPrintOptions,
 } from "../queries";
+import { overStock, type PickedBatch } from "../stockCheck";
 
 /** A select option can't have an empty value, so "no party" has its own. */
 const WALK_IN = "walk-in";
@@ -42,6 +43,8 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
   const post = usePostSalesInvoice();
   const [batchSearch, setBatchSearch] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  // The batches chosen so far: a later search must not lose their names or stock figures.
+  const [picked, setPicked] = useState<Record<string, PickedBatch>>({});
 
   const form = useForm<SalesInvoiceCreateValues>({
     resolver: zodResolver(salesInvoiceCreate),
@@ -78,6 +81,8 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
+    const short = overStock(values.lines, picked).find(Boolean);
+    if (short) return setFormError(short);
     try {
       const result = await create.mutateAsync({
         idempotencyKey: idempotency.get(),
@@ -150,6 +155,9 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
     mrp?: string;
     qty?: string;
   }>;
+
+  const batchLabel = (batch: (typeof batchRows)[number]) => `${batch.itemName ?? "Medicine"} · ${batch.batchNo ?? ""} · ₹${batch.mrp ?? "0"} · stock ${batch.qty ?? "0"}`;
+  const short = overStock(form.watch("lines"), picked);
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5" data-testid="new-invoice">
@@ -231,17 +239,20 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
                 onValueChange={(batchId) => {
                   const batch = batchRows.find((row) => row.batchId === batchId);
                   form.setValue(`lines.${index}.batchId`, batchId, { shouldDirty: true });
+                  if (batch) setPicked((all) => ({ ...all, [batchId]: { itemName: batch.itemName ?? "", batchNo: batch.batchNo ?? "", onHand: batch.qty ?? "0", label: batchLabel(batch) } }));
                   if (batch?.itemId) form.setValue(`lines.${index}.itemId`, batch.itemId, { shouldDirty: true });
                 }}
-                options={batchRows.map((batch) => ({
-                  value: batch.batchId ?? "",
-                  label: `${batch.itemName ?? "Medicine"} · ${batch.batchNo ?? ""} · ₹${batch.mrp ?? "0"} · stock ${batch.qty ?? "0"}`,
-                }))}
+                options={[
+                  ...batchRows.map((batch) => ({ value: batch.batchId ?? "", label: batchLabel(batch) })),
+                  ...Object.entries(picked)
+                    .filter(([id]) => id === form.watch(`lines.${index}.batchId`) && !batchRows.some((row) => row.batchId === id))
+                    .map(([id, p]) => ({ value: id, label: p.label })),
+                ]}
                 placeholder={branchId ? "Choose batch" : "Choose branch first"}
                 disabled={!branchId}
               />
             </Field>
-            <Field label="Quantity" error={form.formState.errors.lines?.[index]?.qty?.message}>
+            <Field label="Quantity" error={form.formState.errors.lines?.[index]?.qty?.message ?? (short[index] || undefined)}>
               <Input inputMode="decimal" {...form.register(`lines.${index}.qty`)} />
             </Field>
             <Field label="Discount %"><Input inputMode="decimal" {...form.register(`lines.${index}.discountPct`)} /></Field>

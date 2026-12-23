@@ -144,7 +144,7 @@ meno:
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
     # DSH-02: how many medicines the Retail dashboard's top sellers tile lists.
     dashboard-top-items: ${MENO_SALES_DASHBOARD_TOP_ITEMS:5}
-    # MOB-06 (ADR-0030): Bluetooth receipt printers the phone counter can print to. The ids are the GATT services and
+    # MOB-06 (ADR-0031): Bluetooth receipt printers the phone counter can print to. The ids are the GATT services and
     # write characteristics common BLE thermal printers use; add a printer's own here. Comma-separated full UUIDs.
     bluetooth-printer:
       services: ${MENO_POS_PRINTER_SERVICES:000018f0-0000-1000-8000-00805f9b34fb,e7810a71-73ae-499d-8c15-faa9aef0c3f2,49535343-fe7d-4ae5-8fa9-9fafd205e455}

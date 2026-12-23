@@ -1,7 +1,7 @@
 /**
  * A Bluetooth receipt printer from the phone's browser (MOB-06): Web Bluetooth and ESC/POS. Which services and
  * characteristics a printer may use, how much is written at a time and the paper widths come from the server's
- * configuration (ADR-0030). The desktop counter prints through the operating system instead.
+ * configuration (ADR-0031). The desktop counter prints through the operating system instead.
  */
 import type { PosOptions } from "@meno/api-client";
 import type { ReceiptLine } from "./receipt";

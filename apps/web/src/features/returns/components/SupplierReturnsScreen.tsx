@@ -23,7 +23,7 @@ const FALLBACK_STATUSES = ["DRAFT", "POSTED", "CANCELLED"];
  * status, reason, text (return number or supplier name, 2+ letters) and return date, with server paging. A row opens a
  * read-only drawer with its batch-wise lines. `?supplier=<id>` shows one supplier's returns (the link from Supplier
  * details) with a chip to clear it. Needs returns.purchase.view; the API checks every call. "/" focuses search. New
- * returns are drafts (/purchase/returns/new). Not built yet: posting a return and its debit note.
+ * returns are drafts (/purchase/returns/new). A draft is posted from its drawer.
  */
 export function SupplierReturnsScreen() {
   const router = useRouter();
@@ -129,7 +129,7 @@ export function SupplierReturnsScreen() {
           <ReturnsList rows={rows} loading={returns.isPending} filtered={filtered} showBranch={showBranch} onOpen={(r) => setOpenId(r.id ?? null)} />
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="ret-not-built">
-          A draft is a record only. Not built yet: posting a return (taking the stock out) and its debit note.
+          A draft is a record only. Open it to post it.
         </p>
       </ListPage>
 
