@@ -8,7 +8,7 @@ describe("intelligence wording", () => {
   });
   it("words a medicine's flag", () => {
     expect(medicineReason({ flag: "DEAD" })).toBe("Never sold.");
-    expect(medicineReason({ flag: "DECLINING", recent: "4", previous: "20", changePct: "-80" })).toBe("Sold 4, was 20 (-80%).");
+    expect(medicineReason({ flag: "DECLINING", recent: "4", previous: "20", changePct: "-80" })).toBe("Sold 4, was 20 (80% less).");
   });
   it("puts counts on the options and can hide some", () => {
     expect(flagOptions(MEDICINE_FLAG, { DEAD: 2 }, ["SLOW"]).map((o) => o.label)).toEqual(["All", "Dead stock 2", "Selling less"]);

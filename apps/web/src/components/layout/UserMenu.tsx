@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button, Icon, Popover, PopoverContent, PopoverTrigger } from "@meno/ui";
 import { AccountTrigger } from "./AccountTrigger";
 import { useLogout, useLogoutAll } from "@/features/auth/queries";
+import { LanguagePicker } from "@/features/language/components/LanguagePicker";
 import { useSessionUser } from "@/lib/session";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { setBranchPickerOpen } from "@/stores/branchPicker";
@@ -29,6 +30,7 @@ export function UserMenu({ row }: { row: boolean }) {
           {user?.email && <p className="truncate text-[12.5px] text-ink-3">{user.email}</p>}
           {user?.roles?.length ? <p className="mt-0.5 text-[12px] text-ink-4">{user.roles.join(", ").toLowerCase()}</p> : null}
         </div>
+        <LanguagePicker />
         <div className="flex flex-col pt-1.5">
           {branches.length > 1 && (
             <Button variant="ghost" className="justify-start" onClick={() => setBranchPickerOpen(true)} data-testid="switch-branch">

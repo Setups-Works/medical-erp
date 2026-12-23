@@ -124,7 +124,7 @@ function ProfileForm({ profile, options, canManage, saved, onSaved }: { profile:
           <Field label="Software used before" error={errors.currentSoftware?.message} required>
             {select("currentSoftware", options.currentSoftware, "Choose one")}
           </Field>
-          <Field label="Language" error={errors.language?.message} required>
+          <Field label="Language" error={errors.language?.message} hint="Everyone starts with this language. Each person can choose another in the account menu." required>
             {select("language", options.languages, "Choose the language")}
           </Field>
         </div>

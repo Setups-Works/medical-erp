@@ -594,3 +594,7 @@ Also: permissions `accounting.incometax.view`, `accounting.incometax.manage` (OW
 ## Customer and product intelligence (V202612302100, ANX-04, ANX-10)
 
 No table: it reads posted bills, stock and credit figures. Adds the permissions `reporting.intelligence.view|export`, the settings `reporting.churn_gap_percent` (200) and `reporting.decline_percent` (20), and the index `ix_sales_invoice_party_date`.
+
+## Screen language (V202612302200, PLT-18)
+
+`user_language(tenant_id, user_id, language, updated_at)` (RLS): a person's own screen language; no row means the business's (`tenant.language`). The option list `language` gains `TA` and `HI`; the new list `support_language` holds the languages of support calls.

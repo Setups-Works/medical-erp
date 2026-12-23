@@ -544,3 +544,6 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 
 ## Customer support tickets (CRM-07)
 `/crm/tickets` is `features/crm/components/TicketsScreen.tsx` with `NewTicketForm` and `TicketDetailPanel` (status, assignee, resolution, history and notes).
+
+## Screen languages (PLT-18, ADR-0025)
+Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-runtime`, which translates whole phrases with `src/locales/phrases.ts` when the person chose another language (`features/language`). For a new screen add its phrases there, all columns, one line each. Keep a phrase whole (`"Bill saved"`, not `"Bill " + word`). A file that prints a legal paper starts with `/** @jsxImportSource react */`; `translate="no"` keeps one element in English.

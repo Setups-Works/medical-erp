@@ -32,12 +32,12 @@ export function customerReason(r: IntelligenceCustomer, rules?: IntelligenceRule
   if (flags.includes("OVER_LIMIT") || flags.includes("NEAR_LIMIT")) parts.push(`Owes ${formatMoney(r.outstanding ?? "0")} of a ${formatMoney(r.creditLimit ?? "0")} limit.`);
   if (flags.includes("LAPSED")) parts.push(`No bill for ${days(r.daysSince)}.`);
   if (flags.includes("AT_RISK")) parts.push(`Usually comes every ${days(r.usualGapDays)}, now away ${days(r.daysSince)}.`);
-  if (flags.includes("DECLINING")) parts.push(`Spent ${r.changePct}% against the ${rules?.compareDays ?? ""} days before.`);
+  if (flags.includes("DECLINING")) parts.push(`Spent ${(r.changePct ?? "").replace("-", "")}% less than in the ${rules?.compareDays ?? ""} days before.`);
   return parts.join(" ");
 }
 
 export function medicineReason(r: IntelligenceMedicine): string {
-  if (r.flag === "DECLINING") return `Sold ${r.recent}, was ${r.previous} (${r.changePct}%).`;
+  if (r.flag === "DECLINING") return `Sold ${r.recent}, was ${r.previous} (${(r.changePct ?? "").replace("-", "")}% less).`;
   if (r.flag === "DEAD") return r.lastSale ? "Not sold for a long time." : "Never sold.";
   return "More on the shelf than it sells.";
 }

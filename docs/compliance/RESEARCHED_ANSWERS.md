@@ -904,3 +904,8 @@ Services at the counter (POS-26) follow R-34: MENO seeds no service and no rate;
 - Answer: there is no statutory or agreed rule for "may be leaving", "buying less" or "due for a refill". Decided by the AI: compare each customer with their own habit (the middle gap between bill days, at least three days billed); away longer than 200% of it is a risk; 20% down on the 90 days before is declining. All are settings. A refill date is only an expectation, so the page says to ask first and sends nothing.
 - Medicines a person buys are health information: shown only with the permissions of the customer history page, with no download.
 - Source: design choice, no source. Date 2026-12-23. Confidence C (information only; nothing is blocked, billed or sent because of it).
+
+## Tamil and Hindi screens (PLT-18)
+
+- Answer: no rule found that a pharmacy's software must be in a state language; English is used by default. Decided by the AI: legal papers stay in English, screens follow the person's choice. The translations were written by an AI and need a native speaker's reading, above all the billing words.
+- Source: design choice, no source opened. Date 2026-12-23. Confidence C (off until a person or the business chooses the language).
