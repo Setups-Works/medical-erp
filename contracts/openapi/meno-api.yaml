@@ -224,6 +224,8 @@ tags:
 - description: "The business's stock, pricing and printing settings, grouped for the\
     \ Settings page. Labels, help, limits and options come from data."
   name: Settings
+- description: "Convert or repack stock, for example bulk into loose packs."
+  name: Stock journals
 - description: "Default transporter, transport mode and vehicle type of one supplier\
     \ or customer."
   name: Party transport defaults
@@ -3289,6 +3291,7 @@ paths:
           - INDENT
           - STOCK_TRANSFER
           - STOCK_VOUCHER
+          - STOCK_JOURNAL
           - STOCK_COUNT
           - STOCK_RESERVATION
           - PURCHASE_INVOICE
@@ -3353,6 +3356,7 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - COMPLAINT
           - MEMBERSHIP_PLAN
           - MEMBERSHIP
           - CUSTOMER_SEGMENT
@@ -3586,6 +3590,7 @@ paths:
           - INDENT
           - STOCK_TRANSFER
           - STOCK_VOUCHER
+          - STOCK_JOURNAL
           - STOCK_COUNT
           - STOCK_RESERVATION
           - PURCHASE_INVOICE
@@ -3650,6 +3655,7 @@ paths:
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
+          - COMPLAINT
           - MEMBERSHIP_PLAN
           - MEMBERSHIP
           - CUSTOMER_SEGMENT
@@ -8868,6 +8874,35 @@ paths:
       summary: Set a customer's credit limit and credit days
       tags:
       - Credit limit
+  /api/v1/crm/complaints:
+    get:
+      operationId: getComplaints
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplaintBook"
+          description: OK
+      tags:
+      - CRM
+    post:
+      operationId: saveComplaint
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComplaintRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplaintBook"
+          description: OK
+      tags:
+      - CRM
   /api/v1/crm/dashboard:
     get:
       operationId: getCrmDashboard
@@ -37235,6 +37270,133 @@ paths:
       summary: Cancel a mistaken destruction record
       tags:
       - Stock destruction
+  /api/v1/stock-journals:
+    get:
+      operationId: listStockJournals
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalPage"
+          description: OK
+      summary: "Stock journals, newest first"
+      tags:
+      - Stock journals
+    post:
+      description: Send an Idempotency-Key.
+      operationId: createStockJournal
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockJournalNew"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalDetail"
+          description: OK
+      summary: Post a stock journal
+      tags:
+      - Stock journals
+  /api/v1/stock-journals/options:
+    get:
+      operationId: getStockJournalOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalOptions"
+          description: OK
+      summary: Branches and what the person may do
+      tags:
+      - Stock journals
+  /api/v1/stock-journals/{id}:
+    get:
+      operationId: getStockJournal
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalDetail"
+          description: OK
+      summary: One journal with what it took and made
+      tags:
+      - Stock journals
+  /api/v1/stock-journals/{id}/reverse:
+    post:
+      description: If-Match = version.
+      operationId: reverseStockJournal
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockJournalReverseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockJournalDetail"
+          description: OK
+      summary: Reverse a posted journal
+      tags:
+      - Stock journals
   /api/v1/stock-reallocation/suggestions:
     get:
       description: "Needs inventory.reallocation.view. Only branches the person works\
@@ -49656,9 +49818,7 @@ components:
           maxLength: 100
           minLength: 0
         baseAmount:
-          type: number
-          maximum: 9999999999
-          minimum: 0.01
+          type: string
         date:
           type: string
           format: date
@@ -49673,9 +49833,7 @@ components:
           minLength: 1
           pattern: SALESMAN|AGENT
         percent:
-          type: number
-          maximum: 100
-          minimum: 0.01
+          type: string
         salesmanId:
           type: string
           format: uuid
@@ -50016,6 +50174,105 @@ components:
       - pin
       - registrationType
       - stateCode
+    Complaint:
+      type: object
+      properties:
+        billNo:
+          type: string
+        complainant:
+          type: string
+        details:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        ownerName:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        resolution:
+          type: string
+        status:
+          type: string
+        typeCode:
+          type: string
+        typeLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ComplaintBook:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Complaint"
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComplaintType"
+    ComplaintRequest:
+      type: object
+      properties:
+        billNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        complainant:
+          type: string
+          maxLength: 200
+          minLength: 0
+        details:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        dueDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        ownerName:
+          type: string
+          maxLength: 100
+          minLength: 0
+        partyId:
+          type: string
+          format: uuid
+        resolution:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        status:
+          type: string
+          minLength: 1
+        typeCode:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          format: int64
+      required:
+      - complainant
+      - details
+      - id
+      - status
+      - typeCode
+    ComplaintType:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     Composition:
       type: object
       properties:
@@ -51062,6 +51319,9 @@ components:
           type: integer
           format: int32
         members:
+          type: integer
+          format: int64
+        openComplaints:
           type: integer
           format: int64
         pointsEarned:
@@ -52672,8 +52932,7 @@ components:
           maximum: 10000
           minimum: 1
         minSpend:
-          type: number
-          minimum: 0.01
+          type: string
         name:
           type: string
           maxLength: 100
@@ -61276,13 +61535,9 @@ components:
           maximum: 1000000
           minimum: 0
         pointValue:
-          type: number
-          maximum: 10000
-          minimum: 0
+          type: string
         pointsPerHundred:
-          type: number
-          maximum: 10000
-          minimum: 0
+          type: string
         version:
           type: integer
           format: int64
@@ -61634,12 +61889,9 @@ components:
         active:
           type: boolean
         discountPercent:
-          type: number
-          maximum: 100
-          minimum: 0
+          type: string
         fee:
-          type: number
-          minimum: 0
+          type: string
         freeDelivery:
           type: boolean
         id:
@@ -75152,6 +75404,168 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    StockJournalBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    StockJournalDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalLine"
+        notes:
+          type: string
+        reverseReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    StockJournalLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mrp:
+          type: string
+        qty:
+          type: string
+        side:
+          type: string
+        unitCost:
+          type: string
+    StockJournalMake:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        expiry:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+        qty:
+          type: string
+    StockJournalNew:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        makes:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalMake"
+        notes:
+          type: string
+        takes:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalTake"
+    StockJournalOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalBranch"
+        canManage:
+          type: boolean
+        maxLines:
+          type: integer
+          format: int32
+    StockJournalPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockJournalSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    StockJournalReverseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    StockJournalSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+    StockJournalTake:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        qty:
           type: string
     StockLine:
       type: object

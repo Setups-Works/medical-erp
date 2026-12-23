@@ -64,7 +64,7 @@ class MovementRulesTest {
     void typesAreTheClosedListOfTheLedgerAndMatchExactly() {
         assertThat(MovementType.names()).containsExactly("PURCHASE", "SALE", "SALES_RETURN", "PURCHASE_RETURN",
                 "EXPIRY_RETURN", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "OPENING", "COUNT",
-                "VOUCHER_IN", "VOUCHER_OUT");
+                "VOUCHER_IN", "VOUCHER_OUT", "JOURNAL_IN", "JOURNAL_OUT");
         assertThat(MovementType.parse("SALE")).contains(MovementType.SALE);
         assertThat(MovementType.parse("sale")).isEmpty();
         assertThat(MovementType.parse("NOPE")).isEmpty();

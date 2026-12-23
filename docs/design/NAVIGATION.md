@@ -48,6 +48,7 @@ Rules:
 | Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  | `inventory.stock.view` |
 | Inventory | Batch Recalls | /inventory/recalls | B | INV-20, RPT-14 |  |  | `inventory.stock.view` |
 | Inventory | Stock Vouchers | /inventory/stock-vouchers | B | IJX-01 |  |  | `inventory.voucher.view` |
+| Inventory | Stock Journal | /inventory/stock-journal | B | IJX-02 |  |  | `inventory.journal.view` |
 | Inventory | Stock Reallocation | /inventory/reallocation | B | INV-22 |  |  | `inventory.reallocation.view` |
 | Inventory | Stock Transfers | /inventory/transfers | B | INV-08 |  |  | `inventory.transfer.view` |
 | Inventory | Stock Adjustments | /inventory/adjustments | B | INV-07, MKT-04 |  |  | `inventory.adjustment.view` |
@@ -118,7 +119,7 @@ Rules:
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  | `crm.loyalty.view` |
 | CRM & Engagement | Memberships | /crm/memberships | R | CRM-08 |  |  | `crm.membership.view` |
 | CRM & Engagement | Segments | /crm/segments | B | CRM-10 |  |  | `crm.segment.view` |
-| CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  |  |
+| CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  | `crm.complaint.view` |
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  | `all` |
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  | `reporting.salesregister.view` |

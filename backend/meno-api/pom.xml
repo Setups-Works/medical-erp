@@ -16,6 +16,8 @@
 
 	<properties>
 		<java.version>21</java.version>
+		<!-- CVE-2026-118028 (critical): remove once the Spring Boot parent ships 11.0.29 or later -->
+		<tomcat.version>11.0.29</tomcat.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<!-- 3.2.1 is the first springdoc line built against Spring Boot 4.2 -->
 		<springdoc.version>3.2.1</springdoc.version>

@@ -39,6 +39,7 @@ export const keys = {
   segmentMembers: (id: string) => ["crm", "segments", id, "members"] as const,
   memberships: ["crm", "memberships"] as const,
   crmDashboard: (days: number) => ["crm", "dashboard", days] as const,
+  complaints: ["crm", "complaints"] as const,
   dataHealth: ["admin", "data-health"] as const,
   offlineBills: ["devices", "offline-bills"] as const,
   thisDeviceStatus: (id: string) => ["devices", "this-computer", id] as const,
@@ -537,6 +538,12 @@ export const keys = {
     options: ["stock-counts", "options"] as const,
     list: (status: string, branch: string, page: number) => ["stock-counts", "list", status, branch, page] as const,
     detail: (id: string) => ["stock-counts", "detail", id] as const,
+  },
+  stockJournals: {
+    all: ["stock-journals"] as const,
+    options: ["stock-journals", "options"] as const,
+    list: (q: string, page: number) => ["stock-journals", "list", q, page] as const,
+    detail: (id: string) => ["stock-journals", "detail", id] as const,
   },
   vouchers: {
     all: ["stock-vouchers"] as const,

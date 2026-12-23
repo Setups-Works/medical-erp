@@ -29,7 +29,8 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 | Loyalty transactions `/crm/loyalty/transactions` | Points ledger (CRM-04): earned on posted bills, redeemed or adjusted by hand. Returns do not reverse points. Java not compiled or tested. |
 | Customer segments `/crm/segments` | Rule-based groups with their customers (CRM-10). Not yet used by offers or campaigns. Java not compiled or tested. |
 | Memberships `/crm/memberships` | Partial: plans, members and staff renewal alerts (CRM-08). Fee not posted to the books; no discount or free delivery applied in billing. Java not compiled or tested. |
-| CRM dashboard `/crm` | Partial: active customers, refills due, loyalty, members (CRM-03). No complaints figure (CRM-02 not built). Java not compiled or tested. |
+| CRM dashboard `/crm` | Active customers, refills due, open complaints, loyalty, members (CRM-03). Java not compiled or tested. |
+| Complaints `/crm/complaints` | Register with type, owner, due date, resolution and bill number (CRM-02). Java not compiled or tested. |
 | Data health `/admin/data-health` (ADM-14) | built, backend not verified | Run five checks (stock vs ledger, unbalanced vouchers, medicines without HSN, duplicate parties, batches below zero), each finding linking to the screen that fixes it. |
 | Login history `/admin/login-history` (ADM-05) | built | Sign-ins and sign-outs-everywhere from the audit log (person and date filters), your own active sessions, sign out one or all others. Auditor role gets `audit.log.view`. Failed sign-ins are not listed. |
 | Dosage labels `/sales/labels` (INV-21) | built | Print labels from a posted bill: patient, quantity, dose, frequency, timing, instructions, register number, external-use words. Nothing about the patient is stored; the print is audited. No schema change. Pharmacist review of the sample layout is still advised. |
@@ -217,3 +218,6 @@ Built: `/platform/licenses` (LIC-02 issue, LIC-08 list, detail and changes). Sta
 
 ## License page completion (Hub #1624 / #1625)
 LIC-04, 05, 06, 09, 10 built. Restricted mode, renewal and pro-rata ship off (R-38). Not run locally: backend tests, web tests, Playwright (owner instruction). Production needs a signing key pair before certificates are issued.
+
+## Stock journal page (Hub #1638 / #1639)
+IJX-02 built. Not run locally: backend tests, web tests, Playwright (owner instruction). OpenAPI edited by hand.

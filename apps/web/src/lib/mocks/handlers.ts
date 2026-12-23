@@ -1039,6 +1039,9 @@ const VOUCHER_REASONS = { IN: [{ code: "SAMPLE_RECEIVED", label: "Samples receiv
 const mockVouchers: MockVoucher[] = [];
 const voucherSummary = (v: MockVoucher) => ({ id: v.id, docNo: v.docNo, docDate: v.docDate, direction: v.direction, reasonCode: v.reasonCode, reasonLabel: v.reasonLabel, branchId: v.branchId, branchName: v.branchName, partyName: v.partyName, status: v.status, lines: v.lines.length });
 const voucherHandlers = [
+  // ---- stock journal (IJX-02): an empty list and the form's options.
+  http.get(`${API}/stock-journals/options`, withAuth(() => HttpResponse.json({ branches: [{ id: "b1", name: "Main branch", code: "HO" }], maxLines: 100, canManage: true }))),
+  http.get(`${API}/stock-journals`, withAuth(() => HttpResponse.json({ items: [], page: 0, size: 25, totalItems: 0, totalPages: 0 }))),
   http.get(`${API}/stock-vouchers/options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
     if (!p.includes("inventory.voucher.view")) return denied();
@@ -1289,6 +1292,7 @@ const mockCommissions: Record<string, unknown>[] = [];
 let mockLoyalty = { enabled: false, pointsPerHundred: "0.00", pointValue: "0.00", minRedeemPoints: 0, version: -1 };
 const mockSegments: Record<string, unknown>[] = [];
 const mockMemberships: { plans: Record<string, unknown>[]; members: Record<string, unknown>[] } = { plans: [], members: [] };
+const mockComplaints: Record<string, unknown>[] = [];
 let mockBranding: Record<string, string> = {};
 const auditHandlers = [
   http.get(
@@ -15610,7 +15614,12 @@ export const builtHandlers = [
     mockMemberships.plans.push({ ...((await request.json()) as Record<string, unknown>), version: 0 });
     return HttpResponse.json(mockMemberships);
   }),
-  http.get(`${API}/crm/dashboard`, () => HttpResponse.json({ days: 90, activeCustomers: 12, refillsDue: 3, pointsEarned: 240, pointsRedeemed: 50, members: 2 })),
+  http.get(`${API}/crm/dashboard`, () => HttpResponse.json({ days: 90, activeCustomers: 12, refillsDue: 3, pointsEarned: 240, pointsRedeemed: 50, members: 2, openComplaints: 1 })),
+  http.get(`${API}/crm/complaints`, () => HttpResponse.json({ items: mockComplaints, types: [{ code: "DAMAGED", label: "Damaged" }] })),
+  http.post(`${API}/crm/complaints`, async ({ request }) => {
+    mockComplaints.push({ ...((await request.json()) as Record<string, unknown>), number: mockComplaints.length + 1, typeLabel: "Damaged", version: 0 });
+    return HttpResponse.json({ items: mockComplaints, types: [] });
+  }),
   http.get(`${API}/data-health`, () =>
     HttpResponse.json({
       checkedAt: "2026-12-23T09:00:00Z",

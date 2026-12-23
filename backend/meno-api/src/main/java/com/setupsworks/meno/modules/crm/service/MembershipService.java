@@ -56,9 +56,9 @@ public class MembershipService {
 
     @Schema(name = "MembershipPlanRequest")
     public record SavePlan(@NotNull UUID id, @NotBlank @Size(max = 100) String name,
-            @NotNull @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal fee,
+            @NotNull @DecimalMin("0") @Digits(integer = 10, fraction = 2) @Schema(type = "string") BigDecimal fee,
             @Min(1) @Max(3650) int validityDays,
-            @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal discountPercent, boolean freeDelivery,
+            @NotNull @DecimalMin("0") @DecimalMax("100") @Schema(type = "string") BigDecimal discountPercent, boolean freeDelivery,
             boolean active, long version) {
     }
 
