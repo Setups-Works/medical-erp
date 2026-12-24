@@ -221,7 +221,8 @@ public class StatementService {
             } else {
                 whatsapp.send(new WhatsAppSender.OutgoingWhatsApp("+91" + c.phone(), properties.whatsappTemplate(),
                         List.of(l.partyName(), period, properties.currencyLabel() + " " + l.closing()),
-                        "Statement for " + period + ", closing " + l.closing()));
+                        "Statement for " + period + ", closing " + l.closing())
+                        .with(new WhatsAppSender.Document(fileName(kind, l.partyName(), req.from(), req.to()), b.pdf())));
             }
         } catch (RuntimeException e) {
             failed = true;

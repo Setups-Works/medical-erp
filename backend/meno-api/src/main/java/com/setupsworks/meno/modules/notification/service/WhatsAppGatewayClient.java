@@ -1,20 +1,25 @@
 package com.setupsworks.meno.modules.notification.service;
 
 import java.time.Duration;
+import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.notification.api.WhatsAppMedia;
+import com.setupsworks.meno.modules.notification.api.WhatsAppSender;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -23,6 +28,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 @EnableConfigurationProperties(WhatsAppGatewayProperties.class)
 class WhatsAppGatewayClient {
+
+    private static final Logger log = LoggerFactory.getLogger(WhatsAppGatewayClient.class);
 
     record Session(String state, String qr, String phone) {
     }
@@ -53,15 +60,28 @@ class WhatsAppGatewayClient {
         session(() -> http.delete().uri(session(id)).retrieve().body(String.class));
     }
 
-    /** Queues one text and returns the id its delivery reports will carry. */
-    String send(UUID id, String to, String text) {
+    /** Queues one message and returns the id its delivery reports will carry. A document goes with the text as its caption. */
+    String send(UUID id, String to, String text, WhatsAppSender.Document document) {
         try {
-            String answer = http.post().uri(session(id) + "/messages").contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("to", to, "text", text)).retrieve().body(String.class);
-            return json.readTree(answer).path("messageId").asString("");
+            if (document != null) {
+                try {
+                    return post(id, Map.of("to", to, "text", text, "document", Map.of("fileName", document.fileName(),
+                            "data", Base64.getEncoder().encodeToString(document.content()))));
+                } catch (HttpClientErrorException e) {
+                    // A gateway that cannot take the file refused it, so nothing was queued: the words still go.
+                    log.warn("The linked-phone service refused a document ({}); sending the text only", e.getStatusCode());
+                }
+            }
+            return post(id, Map.of("to", to, "text", text));
         } catch (RestClientException e) {
             throw unreachable();
         }
+    }
+
+    private String post(UUID id, Map<String, Object> message) {
+        String answer = http.post().uri(session(id) + "/messages").contentType(MediaType.APPLICATION_JSON)
+                .body(message).retrieve().body(String.class);
+        return json.readTree(answer).path("messageId").asString("");
     }
 
     WhatsAppMedia.Media media(UUID id, String messageId, long maxBytes) {

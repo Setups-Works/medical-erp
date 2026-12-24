@@ -66,7 +66,31 @@ class SalesInvoicePrintIntegrationTest {
     @MockitoBean
     EmailSender emailSender;
 
+    @Autowired
+    com.setupsworks.meno.modules.notification.api.BillDocuments billDocuments;
+
     private record Books(UUID company, UUID branch, UUID fy) {
+    }
+
+    @Test
+    void theBillPdfForAMessageIsMadeOnlyForThisBusinessAndOnlyWhenPosted() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "sprintpdf", "items-terms");
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "sprintpdfx", "items-terms");
+        Books books = books(owner);
+        UUID posted = invoice(owner, books, "INV/PDF1", "POSTED");
+        UUID draft = invoice(owner, books, "INV/PDF2", "DRAFT");
+
+        var made = TenantContext.callAs(owner.tenantId(), owner.userId(), () -> billDocuments.salesBill(posted));
+        org.assertj.core.api.Assertions.assertThat(made).isPresent();
+        org.assertj.core.api.Assertions.assertThat(made.get().fileName()).isEqualTo("Bill-INV-PDF1.pdf");
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(made.get().content())) {
+            org.assertj.core.api.Assertions.assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(pdf))
+                    .contains("INV/PDF1", "Test Medicals");
+        }
+        org.assertj.core.api.Assertions.assertThat(TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> billDocuments.salesBill(draft))).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(TenantContext.callAs(stranger.tenantId(), stranger.userId(),
+                () -> billDocuments.salesBill(posted))).isEmpty();
     }
 
     @Test

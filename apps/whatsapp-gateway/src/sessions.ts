@@ -11,7 +11,7 @@ import makeWASocket, {
 } from "baileys";
 import type { Logger } from "pino";
 import { encryptedAuthState } from "./authState.ts";
-import { GatewayError, type Gateway, type GatewayEvent, type Media, type SessionState, type SessionStatus } from "./types.ts";
+import { GatewayError, type Attachment, type Gateway, type GatewayEvent, type Media, type SessionState, type SessionStatus } from "./types.ts";
 
 export interface Options {
   dataDir: string;
@@ -30,12 +30,12 @@ interface Session {
   state: SessionState;
   qr: string | null;
   phone: string | null;
-  queue: { messageId: string; to: string; text: string }[];
+  queue: { messageId: string; to: string; text: string; document?: Attachment }[];
   draining: boolean;
   /** Recent attachments customers sent, so the API can fetch one (a prescription photo). */
   media: Map<string, WAMessage>;
-  /** Recent texts we sent, in case the other phone asks for one again. */
-  sent: Map<string, string>;
+  /** What we sent lately (a text, or a whole document message), in case the other phone asks for one again. */
+  sent: Map<string, string | NonNullable<WAMessage["message"]>>;
   attempts: number;
   closed: boolean;
 }
@@ -91,12 +91,12 @@ export class Sessions implements Gateway {
     await rm(join(this.options.dataDir, id), { recursive: true, force: true });
   }
 
-  async send(id: string, to: string, text: string): Promise<{ messageId: string }> {
+  async send(id: string, to: string, text: string, document?: Attachment): Promise<{ messageId: string }> {
     const session = this.sessions.get(id);
     if (!session?.socket || session.state !== "CONNECTED") throw new GatewayError(409, "NOT_CONNECTED");
     if (session.queue.length >= this.options.maxQueue) throw new GatewayError(429, "QUEUE_FULL");
     const messageId = generateMessageIDV2(session.socket.user?.id);
-    session.queue.push({ messageId, to, text });
+    session.queue.push({ messageId, to, text, document });
     void this.drain(id, session);
     return { messageId };
   }
@@ -124,7 +124,11 @@ export class Sessions implements Gateway {
           const found = (await session.socket.onWhatsApp(next.to))?.[0];
           if (!found?.exists) throw new Error("not on WhatsApp");
           remember(session.sent, next.messageId, next.text);
-          await session.socket.sendMessage(found.jid, { text: next.text }, { messageId: next.messageId });
+          const content = next.document
+            ? { document: next.document.bytes, mimetype: "application/pdf", fileName: next.document.fileName, caption: next.text }
+            : { text: next.text };
+          const sent = await session.socket.sendMessage(found.jid, content, { messageId: next.messageId });
+          if (next.document && sent?.message) remember(session.sent, next.messageId, sent.message);
           this.options.report(id, { type: "DELIVERY", messageId: next.messageId, status: "SENT" });
         } catch {
           this.options.report(id, { type: "DELIVERY", messageId: next.messageId, status: "FAILED" });
@@ -153,7 +157,7 @@ export class Sessions implements Gateway {
       syncFullHistory: false,
       getMessage: async (key) => {
         const text = session.sent.get(key.id ?? "");
-        return text ? { conversation: text } : undefined;
+        return typeof text === "string" ? { conversation: text } : text;
       },
     });
     session.socket = socket;

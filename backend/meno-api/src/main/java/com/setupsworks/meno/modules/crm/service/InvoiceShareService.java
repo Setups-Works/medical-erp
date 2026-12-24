@@ -21,6 +21,7 @@ import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.setupsworks.meno.modules.notification.api.BillDocuments;
 import com.setupsworks.meno.modules.notification.api.ReadyTemplates;
 import com.setupsworks.meno.modules.notification.api.TenantSms;
 import com.setupsworks.meno.modules.party.api.PartyContact;
@@ -30,7 +31,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * NTF-03 / POS-11: sends a bill's number and total to its customer, on WhatsApp with their consent, or by SMS through
+ * NTF-03 / POS-11: sends a bill (number, total and, on WhatsApp, its PDF) to its customer, on WhatsApp with their consent, or by SMS through
  * the business's own DLT template (a message about their own purchase, so no marketing consent; RESEARCHED_ANSWERS R-25).
  */
 @Service
@@ -69,10 +70,12 @@ public class InvoiceShareService {
     private final ReadyTemplates readyTemplates;
     private final PartyContact contacts;
     private final TransactionTemplate tx;
+    private final BillDocuments billDocuments;
 
     InvoiceShareService(JdbcTemplate jdbc, CrmMessenger messenger, MessageSettingService settings,
             PermissionChecker permissions, AuditRecorder audit, Clock clock, FeedbackService feedback, TenantSms sms,
-            PartyContact contacts, PlatformTransactionManager transactions, ReadyTemplates readyTemplates) {
+            PartyContact contacts, PlatformTransactionManager transactions, ReadyTemplates readyTemplates, BillDocuments billDocuments) {
+        this.billDocuments = billDocuments;
         this.readyTemplates = readyTemplates;
         this.sms = sms;
         this.contacts = contacts;
@@ -145,7 +148,8 @@ public class InvoiceShareService {
                 : feedback.linkFor(tenantId, in.invoiceId(), bill.partyId());
         boolean fresh = messenger.send(tenantId, bill.partyId(), "INVOICE", in.invoiceId().toString(), null,
                 link.map(FeedbackService.Link::template).orElse(template),
-                link.map(l -> List.of(bill.docNo(), total, l.url())).orElseGet(() -> List.of(bill.docNo(), total)));
+                link.map(l -> List.of(bill.docNo(), total, l.url())).orElseGet(() -> List.of(bill.docNo(), total)),
+                () -> billDocuments.salesBill(in.invoiceId()));
         var outcome = jdbc.queryForMap("""
                 select status, reason from crm_message_log where tenant_id = ? and kind = 'INVOICE' and ref_key = ?""",
                 tenantId, in.invoiceId().toString());
