@@ -2006,6 +2006,14 @@ const addItemHandlers = [
     }),
   ),
   http.get(
+    `${API}/items/hsn-codes`,
+    withAuth(({ user }) =>
+      permissionsOf(user).includes("catalog.item.manage")
+        ? HttpResponse.json({ items: [{ code: "3004", description: "Medicines in doses or retail packs" }, { code: "3005", description: "Bandages, gauze, cotton, dressings" }] })
+        : denied(),
+    ),
+  ),
+  http.get(
     `${API}/items/hsn-tax`,
     withAuth(({ user, request }) => {
       if (!permissionsOf(user).includes("catalog.item.view")) return denied();

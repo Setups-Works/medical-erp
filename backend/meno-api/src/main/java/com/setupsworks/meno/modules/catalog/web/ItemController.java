@@ -8,6 +8,8 @@ import java.util.UUID;
 import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.catalog.domain.BarcodeRules;
 import com.setupsworks.meno.modules.catalog.domain.ItemFieldRules;
+import com.setupsworks.meno.modules.catalog.service.HsnChoiceService;
+import com.setupsworks.meno.modules.catalog.service.HsnChoiceService.HsnChoices;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService.BarcodeView;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService.ItemBarcodes;
@@ -92,10 +94,13 @@ class ItemController {
     private final BarcodeService barcodes;
     private final DrugReferenceService drugReference;
 
+    private final HsnChoiceService hsnChoices;
+
     ItemController(ItemListService service, ItemEditService edits, ItemHistoryService history,
             ItemMergeService merges, ItemExportService exports, ItemSubstituteService substituteService,
             ItemAddService adds, ItemProfileService profiles, BarcodeService barcodes,
-            DrugReferenceService drugReference) {
+            DrugReferenceService drugReference, HsnChoiceService hsnChoices) {
+        this.hsnChoices = hsnChoices;
         this.service = service;
         this.edits = edits;
         this.history = history;
@@ -115,6 +120,16 @@ class ItemController {
     @GetMapping("/add-options")
     AddOptions addOptions() {
         return adds.options();
+    }
+
+    @Operation(summary = "HSN codes to pick from on the medicine form",
+            description = "Common pharmacy HSN codes and the business's own mapped codes, each with its GST today when "
+                    + "it has one. Any other 4, 6 or 8 digit code can still be saved.")
+    @ApiResponse(responseCode = "200", description = "The codes")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/hsn-codes")
+    HsnChoices hsnCodes() {
+        return hsnChoices.choices();
     }
 
     @Operation(summary = "The GST an HSN code carries today",

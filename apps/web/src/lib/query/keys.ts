@@ -245,6 +245,7 @@ export const keys = {
     pick: (q: string) => ["catalog", "pick", q] as const,
     history: (id: string) => ["catalog", "history", id] as const,
     addOptions: ["catalog", "add-options"] as const,
+    hsnCodes: ["catalog", "hsn-codes"] as const,
     hsnTax: (hsn: string) => ["catalog", "hsn-tax", hsn] as const,
     reference: (q: string) => ["catalog", "reference", q] as const,
     profile: (id: string) => ["catalog", "profile", id] as const,

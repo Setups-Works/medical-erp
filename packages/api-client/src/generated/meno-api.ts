@@ -9792,6 +9792,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/hsn-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HSN codes to pick from on the medicine form
+         * @description Common pharmacy HSN codes and the business's own mapped codes, each with its GST today when it has one. Any other 4, 6 or 8 digit code can still be saved.
+         */
+        get: operations["hsnCodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/hsn-tax": {
         parameters: {
             query?: never;
@@ -32090,6 +32110,15 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        HsnChoice: {
+            cess?: string;
+            code?: string;
+            description?: string;
+            rate?: string;
+        };
+        HsnChoices: {
+            items?: components["schemas"]["HsnChoice"][];
         };
         HsnCompanyOption: {
             gstin?: string;
@@ -67418,6 +67447,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemFormOptions"];
+                };
+            };
+        };
+    };
+    hsnCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The codes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnChoices"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnChoices"];
                 };
             };
         };

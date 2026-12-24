@@ -21898,6 +21898,28 @@ paths:
         \ in use, schedules"
       tags:
       - Medicines
+  /api/v1/items/hsn-codes:
+    get:
+      description: "Common pharmacy HSN codes and the business's own mapped codes,\
+        \ each with its GST today when it has one. Any other 4, 6 or 8 digit code\
+        \ can still be saved."
+      operationId: hsnCodes
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnChoices"
+          description: The codes
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnChoices"
+          description: COMMON_PERMISSION_DENIED
+      summary: HSN codes to pick from on the medicine form
+      tags:
+      - Medicines
   /api/v1/items/hsn-tax:
     get:
       description: "From the business's HSN mapping (GST configuration). mapped =\
@@ -70140,6 +70162,24 @@ components:
           format: uuid
         name:
           type: string
+    HsnChoice:
+      type: object
+      properties:
+        cess:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+        rate:
+          type: string
+    HsnChoices:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HsnChoice"
     HsnCompanyOption:
       type: object
       properties:

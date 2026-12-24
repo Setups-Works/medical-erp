@@ -94,6 +94,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 - MENO: seed `hsn_tax` with effective-dated rows from the notification annexures (not from blogs); the GST-15 roll-out handles the change for stock bought at the old rate. Test vectors using 12 % stay as maths examples only.
 - Other software: Accountune and Vyapar pharmacy pages show Nil / 5 % / 18 %; VarthagamSoft advertises "GST 2.0".
 - Sources: EY tax alert on GST reduction for medicines (Sept 2025); Accountune medicine GST rate list; RegisterKaro, TaxGarden. **CA to confirm against the CBIC notification text.**
+- HSN dropdown (24-12-2026, CAT-02, confidence B): short names of common pharmacy headings in `hsn_reference`; chapter 30 ends at 3006. Source: https://www.dgciskol.gov.in/Writereaddata/Downloads/CHP_30.pdf
 - Presets (24-12-2026, GST-09): the GST Council's FAQ on its 56th meeting says all drugs and medicines are at 5 % except those at Nil, and medical devices are at 5 % unless exempted; effective 22-09-2025 (confidence A for 5 % and Nil, B for 18 % as the standard rate for other goods). `tax_rate_preset` holds them; they only fill the add form. Sources: https://www.gstcouncil.gov.in/sites/default/files/2025-09/faq.pdf - https://www.pib.gov.in/PressReleasePage.aspx?PRID=2163555
 
 ### R-02 E-invoice — confidence B
