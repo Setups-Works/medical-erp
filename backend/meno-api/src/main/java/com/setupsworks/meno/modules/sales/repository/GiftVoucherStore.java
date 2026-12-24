@@ -90,6 +90,14 @@ public class GiftVoucherStore {
                 (rs, n) -> new Totals(rs.getBigDecimal("usable"), rs.getBigDecimal("expired"), rs.getLong("expired_count")));
     }
 
+    /** A customer's vouchers that can still pay a bill of this company, the one ending first on top. */
+    public List<Row> usableOf(UUID tenantId, UUID partyId, UUID companyId, LocalDate today, int limit) {
+        return jdbc.query(SELECT + FROM + """
+                 where v.tenant_id = :t and v.party_id = :party and v.company_id = :company and v.status = 'ACTIVE' and v.balance > 0 and v.expires_on >= :today
+                 order by v.expires_on, v.id limit :n""",
+                t(tenantId).addValue("party", partyId).addValue("company", companyId).addValue("today", Date.valueOf(today)).addValue("n", limit), (rs, n) -> row(rs));
+    }
+
     public Optional<Row> find(UUID tenantId, UUID id, boolean forUpdate) {
         return jdbc.query(SELECT + FROM + "where v.tenant_id = :t and v.id = :id" + (forUpdate ? " for update of v" : ""), t(tenantId).addValue("id", id), (rs, n) -> row(rs)).stream().findFirst();
     }

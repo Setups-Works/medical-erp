@@ -199,6 +199,33 @@ class GiftVoucherIntegrationTest {
     }
 
     @Test
+    void theCounterIsRemindedOfACustomersUsableVouchersWithoutTheCode() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "gvremind", "pos-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "gvpeek", "pos-terms");
+        Shop mine = shop(a);
+        Shop theirs = shop(b);
+        UUID party = Uuids.v7();
+        TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.update("insert into party (id, tenant_id, party_type, name, created_at, updated_at) values (?, ?, 'CUSTOMER', 'Test Customer', now(), now())", party, a.tenantId()));
+        UUID id = Uuids.v7();
+        String sold = send(a.bearer(), VOUCHERS, sale(id, "300", "CASH", ",\"partyId\":\"" + party + "\""), null).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String code = JsonPath.read(sold, "$.code");
+        sell(a, "100", "CASH");
+        String url = VOUCHERS + "/usable?partyId=" + party + "&branchId=";
+        String cashier = staff(a, "BILLING_OPERATOR");
+        TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.update("insert into user_branch (user_id, tenant_id, branch_id, created_at) select id, tenant_id, ?, now() from app_user where tenant_id = ? and email like '%@staff.test'",
+                mine.branch(), a.tenantId()));
+        String shown = get(cashier, url + mine.branch()).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].balance").value("300.00"))
+                .andExpect(jsonPath("$[0].last4").value(code.substring(10))).andReturn().getResponse().getContentAsString();
+        assertThat(shown).doesNotContain(code).doesNotContain(code.replace("-", ""));
+        // Another business sees nothing of this customer, at its own branch or at ours.
+        get(b.bearer(), url + theirs.branch()).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        get(b.bearer(), url + mine.branch()).andExpect(status().isBadRequest());
+        // Expired vouchers aren't offered.
+        TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.update("update gift_voucher set sold_on = current_date - 40, expires_on = current_date - 10 where id = ?", id));
+        get(cashier, url + mine.branch()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void aFlashSalePricesEachMedicineForOneStretchOfTime() throws Exception {
         SignedUp o = CrossTenantSupport.signUp(mvc, "gvflash", "pos-terms");
         Shop shop = shop(o);

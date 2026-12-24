@@ -45,6 +45,7 @@ import { PosSearch } from "./PosSearch";
 import { PosTotals } from "./PosTotals";
 import { RecallDialog } from "./RecallDialog";
 import { RepeatWalkInsDialog } from "./RepeatWalkInsDialog";
+import { VoucherReminder } from "./VoucherReminder";
 import { SafetyDialog } from "./SafetyDialog";
 import { ServicesDialog } from "./ServicesDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -512,6 +513,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             onRepeats={() => setLayer("repeat-walk-ins")}
             nameNeeded={nameNeeded}
           />
+          {!local && customer.id && <VoucherReminder partyId={customer.id} branchId={branchId} />}
           {!local && customer.id && lines.length === 0 && (
             <div className="border-b border-line px-4 py-2.5 2xl:px-5">
               <Button variant="outline" size="sm" loading={lastBill.isPending} onClick={() => void repeatLast()} data-testid="pos-repeat">Repeat last bill <Kbd>Alt R</Kbd></Button>

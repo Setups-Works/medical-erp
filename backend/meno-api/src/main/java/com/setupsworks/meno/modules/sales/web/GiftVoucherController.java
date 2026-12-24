@@ -1,6 +1,7 @@
 package com.setupsworks.meno.modules.sales.web;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.modules.sales.service.GiftVoucherService;
@@ -80,6 +81,15 @@ public class GiftVoucherController {
     @GetMapping("/options")
     GiftVoucherService.Options options() {
         return service.options();
+    }
+
+    @Operation(operationId = "listCustomerGiftVouchers", summary = "A customer's vouchers that can pay a bill at this branch, without their codes",
+            description = "Needs sales.bill.create. At most five, the one ending first on top.")
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "SALES_VOUCHER_BRANCH_INVALID")
+    @GetMapping("/usable")
+    List<GiftVoucherService.Reminder> usable(@RequestParam UUID partyId, @RequestParam(required = false) UUID branchId) {
+        return service.ofCustomer(partyId, branchId);
     }
 
     @Operation(operationId = "getGiftVoucher", summary = "One gift voucher with everything that happened on it", description = "The code is only sent to people with sales.voucher.manage.")
