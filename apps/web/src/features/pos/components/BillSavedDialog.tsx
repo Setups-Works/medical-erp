@@ -9,7 +9,7 @@ import { salesInvoiceHref } from "@/features/sales/utils";
 export type SavedBill = { bill: PosBill; customer: string; lineCount: number };
 
 /** The bill is posted: Enter starts the next one, P opens the print page. */
-export function BillSavedDialog({ saved, canPrint, onClose, onClosed }: { saved: SavedBill; canPrint: boolean; onClose: () => void; onClosed: () => void }) {
+export function BillSavedDialog({ saved, whatsapp, canPrint, onClose, onClosed }: { saved: SavedBill; whatsapp?: string; canPrint: boolean; onClose: () => void; onClosed: () => void }) {
   const router = useRouter();
   const { bill, customer, lineCount } = saved;
   const print = () => router.push(printHref(bill.id ?? ""));
@@ -39,6 +39,7 @@ export function BillSavedDialog({ saved, canPrint, onClose, onClosed }: { saved:
           <Row left={`${lineCount} ${lineCount === 1 ? "line" : "lines"}`} right="" />
           <Row left={<b className="font-semibold text-ink">Total</b>} right={<b className="font-mono font-semibold tabular-nums text-ink">{formatMoney(bill.grandTotal)}</b>} />
           {change && <p className="mt-1 text-[15px] font-medium text-ink">Please give change {formatMoney(bill.changeDue)}</p>}
+          {whatsapp && <p className="mt-1 text-[12.5px] text-ink-3" role="status" data-testid="pos-whatsapp">{whatsapp}</p>}
         </div>
       </DialogContent>
     </Dialog>

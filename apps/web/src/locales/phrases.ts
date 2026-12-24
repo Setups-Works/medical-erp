@@ -584,6 +584,8 @@ Keep the bill|பில்லை வைத்திரு|बिल रखें
 Clear bill|பில்லை அழி|बिल साफ़ करें
 New bill (Enter)|புதிய பில் (Enter)|नया बिल (Enter)
 Bill saved|பில் சேமிக்கப்பட்டது|बिल सहेजा गया
+Sending the bill on WhatsApp…|பில் WhatsApp-இல் அனுப்பப்படுகிறது…|बिल WhatsApp पर भेजा जा रहा है…
+Bill sent on WhatsApp.|பில் WhatsApp-இல் அனுப்பப்பட்டது.|बिल WhatsApp पर भेज दिया गया।
 Save bill (F10)|பில்லைச் சேமி (F10)|बिल सहेजें (F10)
 Confirm and save the bill|உறுதிசெய்து பில்லைச் சேமி|पुष्टि करके बिल सहेजें
 Continue billing|பில்லிங்கைத் தொடரவும்|बिलिंग जारी रखें
