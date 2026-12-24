@@ -126,6 +126,20 @@ const pageStageSchema = new Schema({ done: { type: Boolean, default: false }, by
  * Manual ticks from the Pages list; survives re-imports (keyed by section + page name).
  * `done` is the final "built, tested and accepted"; be / fe / qa track the steps towards it.
  */
+/**
+ * Hub → Not built yet: who took a gap and whether its PR merged. The gap itself lives in src/lib/not-built.ts; a gap
+ * with no row here is still open and free.
+ */
+const gapStateSchema = new Schema(
+  {
+    gapId: { type: String, required: true, unique: true },
+    state: { type: String, enum: ["started", "done"], required: true },
+    by: { type: String, default: "" },
+    pr: { type: String, default: "" },
+  },
+  { timestamps: true },
+);
+
 const pageCheckSchema = new Schema(
   {
     key: { type: String, required: true, unique: true },
@@ -173,6 +187,7 @@ export const Counter = model("Counter", counterSchema);
 export const ProductItem = model("ProductItem", productItemSchema);
 export const PageCheck = model("PageCheck", pageCheckSchema);
 export const PasswordReset = model("PasswordReset", passwordResetSchema);
+export const GapState = model("GapState", gapStateSchema);
 
 export async function nextTaskNumber(): Promise<number> {
   const c = await Counter.findByIdAndUpdate("task", { $inc: { seq: 1 } }, { upsert: true, new: true }).lean();

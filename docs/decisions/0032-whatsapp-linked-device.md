@@ -16,7 +16,7 @@ The Meta Cloud API needs a business account, approved templates and a fee per me
 - Using an unofficial client is against WhatsApp's terms. The number can be banned, most likely for bulk or unwanted messages. Sends are paced (3–6 s apart) and capped per day; consent rules are the same as for the Cloud API.
 - WhatsApp changes its protocol without notice; the library must be kept up to date.
 - One gateway process only (sessions are on its disk and its queue is in memory). A restart loses queued messages; they stay "accepted" and never show as delivered.
-- The gateway is a second deployable and needs a persistent disk. Azure hosting is not set up.
+- The gateway is a second deployable and needs a persistent disk. On Azure it is its own app on the API's App Service plan: `infrastructure/azure/setup-whatsapp-gateway.sh`, then the same script with `secrets`.
 
 ## Running it
 `docker compose --profile api --profile whatsapp up -d` with `MENO_WHATSAPP_GATEWAY_URL=http://whatsapp-gateway:8090`, `MENO_WHATSAPP_GATEWAY_SECRET` and `MENO_WHATSAPP_SESSION_KEY` in `.env`. The gateway also reads `MENO_API_URL`, `MENO_WHATSAPP_SEND_GAP_MS` (3000) and `MENO_WHATSAPP_MAX_QUEUE` (1000).

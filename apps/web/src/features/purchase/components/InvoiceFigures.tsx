@@ -1,6 +1,6 @@
 "use client";
 
-import { Skeleton, formatCount, formatMoney, isoDateInZone } from "@meno/ui";
+import { StatStrip, formatCount, formatMoney, isoDateInZone } from "@meno/ui";
 import { usePurchaseHistory } from "@/features/reports/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useInvoices } from "../queries";
@@ -27,17 +27,5 @@ export function InvoiceFigures({ enabled }: { enabled: boolean }) {
       : []),
     ...(enabled && !drafts.isError ? [{ label: "Drafts", value: drafts.data && formatCount(drafts.data.totalItems ?? 0), hint: "not in stock yet" }] : []),
   ];
-  if (figures.length === 0) return null;
-
-  return (
-    <dl className="flex flex-wrap gap-px overflow-hidden rounded-card border border-line bg-line" data-testid="pi-figures">
-      {figures.map((f) => (
-        <div key={f.label} className="flex min-w-[calc(50%-1px)] flex-1 flex-col gap-1.5 bg-raised px-4 py-3.5 sm:px-5 lg:min-w-0">
-          <dt className="text-[12.5px] text-ink-3">{f.label}</dt>
-          <dd className="font-display text-[22px] leading-none font-semibold tracking-[-0.022em] tabular-nums text-ink">{f.value ?? <Skeleton className="h-[22px] w-20" />}</dd>
-          <dd className="text-[12px] text-ink-3">{f.hint}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <StatStrip data-testid="pi-figures" stats={figures} />;
 }

@@ -5,12 +5,14 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isApiError } from "@meno/api-client";
 import type { SalesOrderDetail, SalesOrderSummary } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select } from "@meno/ui";
+import { Button, Callout, ConfirmDialog, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select, formatCount, StatStrip } from "@meno/ui";
 import { SALES_ORDER_DEFAULT_REASON_MAX } from "@meno/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
+import { NewButton } from "@/components/NewButton";
 import { usePermissions } from "@/hooks/usePermissions";
-import { SALES_ORDER_PAGE_SIZE, useConfirmSalesOrder, useSalesOrderOptions, useSalesOrderSources, useSalesOrders } from "../queries";
+import { SALES_ORDER_PAGE_SIZE, useConfirmSalesOrder, useSalesOrderOptions, useSalesOrderSources, useSalesOrders, usePendingOrders } from "../queries";
 import { NEW_SALES_ORDER_HREF, salesOrderErrorMessage, salesOrderStatus, statusFromQuery } from "../utils";
 import { CancelSalesOrderDialog, type SalesOrderRef } from "./CancelSalesOrderDialog";
 import { SalesOrderDrawer } from "./SalesOrderDrawer";
@@ -31,6 +33,7 @@ export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
   const router = useRouter();
   const fromQuery = statusFromQuery(useSearchParams().get("status"));
   const permissions = usePermissions();
+  const area = useDocEyebrow("Sales");
   const canView = permissions.has("sales.order.view");
   const canManage = permissions.has("sales.order.manage");
   const [status, setStatus] = useState(fromQuery ?? (inbox ? "DRAFT" : ALL));
@@ -45,6 +48,12 @@ export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
   const orders = useSalesOrders(filter, page, canView || permissions.isPending);
   const options = useSalesOrderOptions(canManage);
   const confirm = useConfirmSalesOrder();
+  const nAll = useSalesOrders({ incoming: inbox }, 0, canView);
+  const nDraft = useSalesOrders({ status: "DRAFT", incoming: inbox }, 0, canView);
+  const nConfirmed = useSalesOrders({ status: "CONFIRMED", incoming: inbox }, 0, canView);
+  const nCancelled = useSalesOrders({ status: "CANCELLED", incoming: inbox }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, DRAFT: nDraft.data?.totalItems, CONFIRMED: nConfirmed.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
+  const pending = usePendingOrders({}, 0, canView);
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<SalesOrderRef | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -62,13 +71,12 @@ export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
   const ref = (o: SalesOrderSummary | SalesOrderDetail): SalesOrderRef => ({ id: o.id ?? "", docNo: o.docNo ?? "", version: o.version ?? 0 });
 
   const header = {
-    eyebrow: inbox ? "Wholesale" : "Sales",
+    eyebrow: inbox ? "Wholesale" : area,
     title: inbox ? "Retailer orders" : "Sales orders",
-    description: inbox ? "Orders retailers have called or messaged in. Check the credit and confirm, or cancel with a reason." : "What your customers and retailers have asked for, and where each order stands.",
     actions: canManage ? (
-      <Button onClick={() => router.push(NEW_SALES_ORDER_HREF)} data-testid="so-new">
+      <NewButton onClick={() => router.push(NEW_SALES_ORDER_HREF)} data-testid="so-new">
         New sales order
-      </Button>
+      </NewButton>
     ) : undefined,
   };
 
@@ -86,10 +94,21 @@ export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
     <>
       <ListPage
         {...header}
+        figures={
+          <StatStrip
+            data-testid="so-figures"
+            stats={[
+              { label: "Drafts", value: counts.DRAFT === undefined ? undefined : formatCount(counts.DRAFT), hint: "waiting to be confirmed" },
+              { label: "Confirmed", value: counts.CONFIRMED === undefined ? undefined : formatCount(counts.CONFIRMED), hint: "accepted orders" },
+              ...(inbox ? [] : [{ label: "To dispatch", value: pending.data && formatCount(pending.data.totalItems ?? 0), hint: "orders with goods pending" }]),
+              { label: "All orders", value: counts.ALL === undefined ? undefined : formatCount(counts.ALL), hint: "every branch" },
+            ]}
+          />
+        }
         toolbar={
           <>
             <SearchInput value={search} onChange={setSearch} placeholder="Search order number or customer" label={inbox ? "Search retailer orders" : "Search sales orders"} data-testid="so-search" />
-            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
             {inbox && (
               <Select value={source} onValueChange={setSource} options={[{ value: ALL, label: "Any way" }, ...(sources.data ?? []).filter((s) => s.incoming).map((s) => ({ value: s.code ?? "", label: s.label ?? "" }))]} className="sm:w-48" aria-label="How it came in" data-testid="inbox-source" />
             )}
@@ -97,6 +116,11 @@ export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
         }
         hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
         footer={<Pagination page={page} size={SALES_ORDER_PAGE_SIZE} totalItems={orders.data?.totalItems ?? 0} totalPages={orders.data?.totalPages ?? 0} onPageChange={setPage} busy={orders.isFetching} noun="orders" />}
+        note={
+          <span data-testid="so-not-built">
+          Pack and dispatch confirmed orders from Delivery challans. Editing a draft is not built yet.
+          </span>
+        }
       >
         <FilterBar canClear={Boolean(from || to)} onClear={() => { setFrom(""); setTo(""); }} data-testid="so-dates">
           <Field label="Ordered from" optional>
@@ -129,9 +153,6 @@ export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
             onCancel={(r) => setCancelling(ref(r))}
           />
         )}
-        <p className="text-[12.5px] text-ink-3" data-testid="so-not-built">
-          Not built yet: editing a draft, dispatching an order and its delivery challan, and sending an order by WhatsApp.
-        </p>
       </ListPage>
 
       <SalesOrderDrawer

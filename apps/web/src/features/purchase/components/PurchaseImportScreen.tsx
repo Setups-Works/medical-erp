@@ -19,6 +19,7 @@ import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { codeKey, guessColumns, lineProblems, mapRows, parseCsv, templateCsv, toEntryLine } from "../importUtils";
 import { ImportCodeRow, type Chosen } from "./ImportCodeRow";
 import { SearchPicker } from "./SearchPicker";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 const PERMISSION = "purchase.import.manage";
 const STEPS = ["File", "Columns", "Medicines", "Review"] as const;
@@ -293,10 +294,11 @@ function Wizard() {
  */
 export function PurchaseImportScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Purchase");
   const allowed = permissions.isError || permissions.has(PERMISSION);
   return (
     <div className="flex flex-col gap-4" data-testid="purchase-import">
-      <PageHeader eyebrow="Purchase" title="Purchase import" description="Match a distributor's bill file to your medicines once; the next bill matches on its own." className="mb-0" />
+      <PageHeader eyebrow={eyebrow} title="Purchase import" className="mb-0" />
       {permissions.isPending ? (
         <Skeleton className="h-40" />
       ) : allowed ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PurchaseOrderRequest } from "@meno/api-client";
+import type { PurchaseOrderRequest, PurchaseOrderUpdateRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -52,6 +52,15 @@ export function useCreateOrder() {
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: PurchaseOrderRequest; idempotencyKey: string }) => api.post("/api/v1/purchase-orders", { body, idempotencyKey }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.purchase.ordersAll }),
+  });
+}
+
+/** Replaces a draft under the version the person loaded (If-Match). */
+export function useUpdateOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: PurchaseOrderUpdateRequest }) => api.put("/api/v1/purchase-orders/{id}", { params: { id }, body, ifMatch: version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.purchase.ordersAll }),
   });
 }
 

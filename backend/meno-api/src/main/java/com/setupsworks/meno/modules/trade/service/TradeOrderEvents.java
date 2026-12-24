@@ -15,6 +15,7 @@ import com.setupsworks.meno.modules.catalog.api.ItemsMerged;
 import com.setupsworks.meno.modules.party.api.PartiesMerged;
 import com.setupsworks.meno.modules.party.api.PartyLinkCounter;
 import com.setupsworks.meno.modules.purchase.api.PurchaseOrderCancelling;
+import com.setupsworks.meno.modules.purchase.api.PurchaseOrderEditing;
 import com.setupsworks.meno.modules.sales.api.SalesOrderAnswered;
 import com.setupsworks.meno.modules.trade.repository.PortalAccessStore;
 import com.setupsworks.meno.modules.trade.repository.TradeConnectionStore;
@@ -59,6 +60,17 @@ class TradeOrderEvents implements PartyLinkCounter {
             throw new MenoException(HttpStatus.CONFLICT, "TRADE_ORDER_WITHDRAW_FIRST", o.distributorName()
                     + " already has this order. Withdraw it under Distributor orders; if they confirmed it, ask them to cancel it.");
         }
+    }
+
+    /** As the retailer: the online order keeps what was agreed, so its purchase order can't drift away from it. */
+    @EventListener
+    void on(PurchaseOrderEditing e) {
+        orders.findByPurchaseOrder(e.tenantId(), e.orderId())
+                .filter(o -> List.of("WAITING", "SENT", "ACCEPTED").contains(o.status()))
+                .ifPresent(o -> {
+                    throw new MenoException(HttpStatus.CONFLICT, "TRADE_ORDER_NOT_EDITABLE", "This order was placed online with "
+                            + o.distributorName() + ". Withdraw it under Distributor orders and order again.");
+                });
     }
 
     @EventListener

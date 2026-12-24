@@ -245,7 +245,7 @@ function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; pre
             />
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Field label="Claim for" error={errors.claimType?.message} required>
               <Controller control={form.control} name="claimType" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={types.map((t) => ({ value: t.code ?? "", label: t.label ?? "" }))} placeholder="Choose" />} />
             </Field>

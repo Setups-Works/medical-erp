@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isApiError } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented } from "@meno/ui";
+import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount } from "@meno/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
+import { NewButton } from "@/components/NewButton";
 import { usePermissions } from "@/hooks/usePermissions";
 import { INVOICE_PAGE_SIZE, useInvoices } from "../queries";
 import { NEW_INVOICE_HREF, invoiceStatus, orderErrorMessage } from "../utils";
@@ -25,6 +27,7 @@ const STATUSES = ["DRAFT", "POSTED", "REVERSED"];
 export function PurchaseInvoicesScreen() {
   const router = useRouter();
   const permissions = usePermissions();
+  const area = useDocEyebrow("Purchase · supplier bills");
   const canView = permissions.has("purchase.invoice.view");
   const canCreate = permissions.has("purchase.invoice.create");
   const [status, setStatus] = useState(ALL);
@@ -35,6 +38,11 @@ export function PurchaseInvoicesScreen() {
   const [page, setPage] = useState(0);
   const filter = { status: status === ALL ? undefined : status, q, from: from || undefined, to: to || undefined };
   const invoices = useInvoices(filter, page, canView || permissions.isPending);
+  const nAll = useInvoices({}, 0, canView);
+  const nDraft = useInvoices({ status: "DRAFT" }, 0, canView);
+  const nPosted = useInvoices({ status: "POSTED" }, 0, canView);
+  const nReversed = useInvoices({ status: "REVERSED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, DRAFT: nDraft.data?.totalItems, POSTED: nPosted.data?.totalItems, REVERSED: nReversed.data?.totalItems };
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (invoices.isError && isApiError(invoices.error) && invoices.error.status === 403);
 
   useEffect(() => setPage(0), [q, status, from, to]);
@@ -46,12 +54,12 @@ export function PurchaseInvoicesScreen() {
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
 
   const header = {
-    eyebrow: "Purchase · supplier bills",
+    eyebrow: area,
     title: "Purchase invoices",
     actions: canCreate ? (
-      <Button onClick={() => router.push(NEW_INVOICE_HREF)} data-testid="pi-new">
+      <NewButton onClick={() => router.push(NEW_INVOICE_HREF)} data-testid="pi-new">
         New purchase invoice
-      </Button>
+      </NewButton>
     ) : undefined,
   };
 
@@ -72,7 +80,7 @@ export function PurchaseInvoicesScreen() {
       toolbar={
         <>
           <SearchInput value={search} onChange={setSearch} placeholder="Search number, supplier or supplier bill" label="Search purchase invoices" data-testid="pi-search" />
-          <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+          <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
         </>
       }
       hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}

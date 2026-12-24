@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { MarketplaceOrder } from "@meno/api-client";
-import { Badge, Callout, DataTable, formatMoney } from "@meno/ui";
+import { Callout, DataTable, formatMoney, StatusText } from "@meno/ui";
 import { orderHref } from "@/features/purchase/utils";
 import { placedStatus } from "../marketplaceUtils";
 
@@ -39,7 +39,7 @@ export function PlacedOrders({ orders }: { orders: MarketplaceOrder[] }) {
               const s = placedStatus(o);
               return (
                 <span className="flex flex-wrap items-center gap-2 py-1">
-                  <Badge tint={s.tint}>{s.label}</Badge>
+                  <StatusText tint={s.tint}>{s.label}</StatusText>
                   <span className="text-[12.5px] text-ink-3">{s.next}</span>
                 </span>
               );

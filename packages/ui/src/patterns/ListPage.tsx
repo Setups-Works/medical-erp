@@ -17,6 +17,8 @@ type ListPageProps = {
   children: React.ReactNode;
   /** <Pagination> */
   footer?: React.ReactNode;
+  /** One quiet centred line under the list: what the screen does or does not do yet. */
+  note?: React.ReactNode;
   className?: string;
 };
 
@@ -24,7 +26,7 @@ type ListPageProps = {
  * The shell of every master / admin list: header, one toolbar row, the list, the pager. It draws no data and holds no
  * state, so server data stays in TanStack Query hooks and the permission check stays in the screen.
  */
-export function ListPage({ eyebrow, title, description, actions, figures, toolbar, hint, children, footer, className }: ListPageProps) {
+export function ListPage({ eyebrow, title, description, actions, figures, toolbar, hint, children, footer, note, className }: ListPageProps) {
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <PageHeader eyebrow={eyebrow} title={title} description={description} actions={actions} className="mb-0" />
@@ -37,6 +39,7 @@ export function ListPage({ eyebrow, title, description, actions, figures, toolba
       )}
       {children}
       {footer}
+      {note && <p className="mt-3 text-center text-[12px] text-ink-4">{note}</p>}
     </div>
   );
 }

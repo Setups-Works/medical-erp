@@ -8,6 +8,11 @@ package com.setupsworks.meno.modules.purchase.domain;
 public enum PurchaseOrderStatus {
     DRAFT, ISSUED, CANCELLED;
 
+    /** Only a draft may be changed: what was issued to the supplier stays as sent. */
+    public boolean canEdit() {
+        return this == DRAFT;
+    }
+
     public boolean canIssue() {
         return this == DRAFT;
     }

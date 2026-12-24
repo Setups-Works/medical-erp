@@ -89,6 +89,15 @@ public class ApprovalStore {
                 new MapSqlParameterSource("t", tenantId).addValue("id", id).addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now))) == 1;
     }
 
+    /** Cancels a pending or approved request that was not used yet; false when it is already closed. */
+    public boolean withdraw(UUID tenantId, UUID id, UUID by, Instant now) {
+        return jdbc.update("""
+                update approval_request set status = 'CANCELLED', decided_by = :by, decided_at = :now, updated_at = :now,
+                       updated_by = :by, version = version + 1
+                 where tenant_id = :t and id = :id and status in ('PENDING', 'APPROVED') and used_at is null""",
+                new MapSqlParameterSource("t", tenantId).addValue("id", id).addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now))) == 1;
+    }
+
     public UUID insert(UUID tenantId, String type, UUID entityId, String entityNo, UUID branchId, BigDecimal amount, String summary, UUID by, Instant now) {
         UUID id = Uuids.v7();
         jdbc.update("""

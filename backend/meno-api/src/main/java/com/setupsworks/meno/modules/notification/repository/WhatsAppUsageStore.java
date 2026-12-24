@@ -20,6 +20,9 @@ public class WhatsAppUsageStore {
     public record Template(UUID id, String name, String language, String category, String status, String rejectionReason, Instant updatedAt, long version, String body) {
     }
 
+    public record LibraryEntry(String code, String area, String usedFor, String name, String category, String body, String values, String usedOn, boolean automatic, boolean cloudReady) {
+    }
+
     public record Rate(String category, LocalDate effectiveFrom, BigDecimal rate) {
     }
 
@@ -82,6 +85,24 @@ public class WhatsAppUsageStore {
 
     public boolean deleteTemplate(UUID tenantId, UUID id) {
         return jdbc.update("delete from whatsapp_template where tenant_id = :t and id = :id", new MapSqlParameterSource("t", tenantId).addValue("id", id)) == 1;
+    }
+
+    // ---------------------------------------------------------------- the ready-made library
+
+    public List<LibraryEntry> library() {
+        return jdbc.query("select code, area, used_for, name, category, body, values_hint, used_on, automatic, cloud_ready from whatsapp_library_template order by sort_order", new MapSqlParameterSource(),
+                (rs, n) -> new LibraryEntry(rs.getString("code"), rs.getString("area"), rs.getString("used_for"), rs.getString("name"), rs.getString("category"), rs.getString("body"), rs.getString("values_hint"),
+                        rs.getString("used_on"), rs.getBoolean("automatic"), rs.getBoolean("cloud_ready")));
+    }
+
+    /** Writes the wording into a template the business already listed without any. Never overwrites their own. */
+    public boolean fillBody(UUID tenantId, String name, String body, Instant now, UUID by) {
+        return jdbc.update("update whatsapp_template set body = :body, updated_at = :now, updated_by = :by, version = version + 1 where tenant_id = :t and name = :n and body is null",
+                new MapSqlParameterSource("body", body).addValue("now", Timestamp.from(now)).addValue("by", by).addValue("t", tenantId).addValue("n", name)) > 0;
+    }
+
+    public boolean sendsByLinkedPhone(UUID tenantId) {
+        return !jdbc.queryForList("select 1 from whatsapp_channel where tenant_id = :t and provider = 'LINKED_DEVICE'", new MapSqlParameterSource("t", tenantId), Integer.class).isEmpty();
     }
 
     // ---------------------------------------------------------------- rates and cap

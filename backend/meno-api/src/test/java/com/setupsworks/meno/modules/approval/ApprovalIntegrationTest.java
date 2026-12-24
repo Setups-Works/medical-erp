@@ -174,6 +174,25 @@ class ApprovalIntegrationTest {
         assertThat(count(w.owner(), "select count(*) from notification where kind = 'APPROVAL_DECISION'")).isEqualTo(1);
     }
 
+    /** An approval is for what the approver saw: changing the draft withdraws it. */
+    @Test
+    void changingAnApprovedDraftNeedsANewApproval() throws Exception {
+        World w = world("apedit");
+        rule(w, true, "1000", 0);
+        String id = createOrder(w.owner(), w.supplier(), line(w.item(), "100", "20"));      // 2000
+        issue(w.owner().bearer(), id).andExpect(status().isConflict());
+        String list = get1(w.owner().bearer(), BASE + "?type=PURCHASE").andReturn().getResponse().getContentAsString();
+        decide(w.approver(), JsonPath.read(list, "$.items[0].id"), "approve", 0, "ok").andExpect(status().isOk());
+
+        mvc.perform(put(PO + "/" + id).header("Authorization", w.owner().bearer()).header("If-Match", "\"0\"").contentType(JSON)
+                .content(body(w.supplier(), null, null, null, line(w.item(), "1000", "20")))).andExpect(status().isOk());
+
+        mvc.perform(post(PO + "/" + id + "/issue").header("Authorization", w.owner().bearer()).header("If-Match", "\"1\""))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PURCHASE_ORDER_APPROVAL_REQUIRED"));
+        assertThat(count(w.owner(), "select count(*) from approval_request where status = 'CANCELLED'")).isEqualTo(1);
+        assertThat(count(w.owner(), "select count(*) from approval_request where status = 'PENDING' and amount = 20000")).isEqualTo(1);
+    }
+
     @Test
     void aRejectedOrderCanBeAskedAboutAgainAndARequestCanBeWithdrawn() throws Exception {
         World w = world("aprej");

@@ -8,6 +8,7 @@ import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { Button, Callout, Card, Checkbox, Field, Input, PageHeader, Select } from "@meno/ui";
 import { salesInvoiceCreate, type SalesInvoiceCreateValues } from "@meno/validation";
 import { useBranches } from "@/features/branches/queries";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 import { usePickBatches } from "@/features/inventory/queries";
 import { useCustomers } from "@/features/party/queries";
 import { CreditStandingNote } from "@/features/credit/components/CreditStandingNote";
@@ -34,6 +35,7 @@ const SALE_TYPES = [
 /** `wholesale` (WHS-03, /wholesale/billing): the same invoice form opened as a wholesale (B2B, A4) invoice. The buyer's and the seller's drug licence numbers are taken from the party and the branch and printed on the invoice. */
 export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boolean } = {}) {
   const router = useRouter();
+  const eyebrow = useDocEyebrow(wholesale ? "Wholesale" : "Sales · Sales invoices");
   const permissions = usePermissions();
   const branches = useBranches(undefined, 0);
   const printOptions = useSalesPrintOptions();
@@ -122,7 +124,7 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
   if (!permissions.isPending && !canCreate) {
     return (
       <div className="flex flex-col gap-4" data-testid="new-invoice-denied">
-        <PageHeader eyebrow={wholesale ? "Wholesale" : "Sales"} title={wholesale ? "Bulk billing" : "New sales invoice"} description="Create and post a sales invoice." />
+        <PageHeader eyebrow={eyebrow} title={wholesale ? "Bulk billing" : "New sales invoice"} description="Create and post a sales invoice." />
         <Callout tone="warning">You don&rsquo;t have permission to create sales invoices.</Callout>
       </div>
     );
@@ -162,12 +164,20 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
   const batchLabel = (batch: (typeof batchRows)[number]) => `${batch.itemName ?? "Medicine"} · ${batch.batchNo ?? ""} · MRP ₹${batch.mrp ?? "0"}${tradeSale && batch.ptr ? ` · PTR ₹${batch.ptr}` : ""} · stock ${batch.qty ?? "0"}`;
   const short = overStock(form.watch("lines"), picked);
 
+  const busy = create.isPending || post.isPending;
+  const cancel = (
+    <Link href="/sales/invoices/" className="inline-flex h-[34px] items-center rounded-ctl bg-raised px-[13px] text-[13px] font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-hover hover:text-ink pointer-coarse:h-10">
+      Cancel
+    </Link>
+  );
+  const submit = <Button type="submit" loading={busy} disabled={!canCreate}>Create and post</Button>;
+
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5" data-testid="new-invoice">
-      <PageHeader eyebrow={wholesale ? "Wholesale" : "Sales"} title={wholesale ? "Bulk billing" : "New sales invoice"} description={wholesale ? "Make a wholesale GST tax invoice for a retailer, post it and print it on A4 with both drug licence numbers." : "Create a retail or wholesale invoice, post it and print in the selected format."} />
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="new-invoice">
+      <PageHeader eyebrow={eyebrow} title={wholesale ? "Bulk billing" : "New sales invoice"} actions={cancel} className="mb-3" />
       {formError && <Callout tone="critical">{formError}</Callout>}
 
-      <Card className="grid gap-4 sm:grid-cols-2">
+      <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <Field label="Branch" error={form.formState.errors.branchId?.message}>
           <Controller control={form.control} name="branchId" render={({ field }) => (
             <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={branchOptions} placeholder="Choose a branch" />
@@ -185,7 +195,7 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
             />
           )} />
         </Field>
-        <Field label="Party / customer">
+        <Field label="Party / customer" className="sm:col-span-2">
           <Controller control={form.control} name="partyId" render={({ field }) => (
             <Select ref={field.ref} value={field.value || WALK_IN} onValueChange={(v) => field.onChange(v === WALK_IN ? "" : v)} options={partyOptions} />
           )} />
@@ -206,20 +216,6 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
             <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={templateOptions} />
           )} />
         </Field>
-      </Card>
-
-      <Card className="flex flex-col gap-3">
-        <h2 className="text-[14px] font-medium text-ink">Tax options</h2>
-        <label className="flex items-center gap-2 text-[13.5px] text-ink">
-          <Checkbox {...form.register("compositionScheme")} />
-          Composition scheme — bill of supply (OFF by default)
-        </label>
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Field label="TCS %"><Input inputMode="decimal" {...form.register("tcsPct")} /></Field>
-          <Field label="TCS amount"><Input inputMode="decimal" {...form.register("tcsAmount")} /></Field>
-          <Field label="TDS %"><Input inputMode="decimal" {...form.register("tdsPct")} /></Field>
-          <Field label="TDS amount"><Input inputMode="decimal" {...form.register("tdsAmount")} /></Field>
-        </div>
       </Card>
 
       <Card className="flex flex-col gap-3">
@@ -274,10 +270,25 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
         ))}
       </Card>
 
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Card className="flex flex-col gap-3">
+        <h2 className="text-[14px] font-medium text-ink">Tax options</h2>
+        <label className="flex items-center gap-2 text-[13.5px] text-ink">
+          <Checkbox {...form.register("compositionScheme")} />
+          Composition scheme — bill of supply (OFF by default)
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="TCS %"><Input inputMode="decimal" {...form.register("tcsPct")} /></Field>
+          <Field label="TCS amount"><Input inputMode="decimal" {...form.register("tcsAmount")} /></Field>
+          <Field label="TDS %"><Input inputMode="decimal" {...form.register("tdsPct")} /></Field>
+          <Field label="TDS amount"><Input inputMode="decimal" {...form.register("tdsAmount")} /></Field>
+        </div>
+      </Card>
+
       <Card className="flex flex-col gap-3" data-testid="invoice-charges">
         <h2 className="text-[14px] font-medium text-ink">Additional charges</h2>
         <p className="text-[12.5px] text-ink-3">{chargeOptions.data?.chargesGst === "NONE" ? "No GST is charged on these." : "GST is charged on these at the highest rate on the invoice."}</p>
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           {(chargeOptions.data?.chargeKinds ?? []).map((k) => (
             <Field key={k.code} label={k.label ?? ""} error={form.formState.errors.charges?.[k.code ?? ""]?.message}>
               <Input inputMode="decimal" {...form.register(`charges.${k.code ?? ""}`)} data-testid={`charge-${k.code}`} />
@@ -285,11 +296,9 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
           ))}
         </div>
       </Card>
-
-      <div className="flex flex-wrap justify-end gap-2">
-        <Link href="/sales/invoices/" className="inline-flex h-9 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink">Cancel</Link>
-        <Button type="submit" loading={create.isPending || post.isPending} disabled={!canCreate}>Create and post</Button>
       </div>
+
+      <div className="sticky bottom-0 z-10 flex justify-end gap-2 border-t border-line bg-paper py-3">{submit}</div>
     </form>
   );
 }

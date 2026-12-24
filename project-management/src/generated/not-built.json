@@ -1,0 +1,634 @@
+{
+  "notices": [
+    {
+      "file": "apps/web/src/features/catalog/bundles.ts",
+      "line": 12,
+      "text": "Selling a bundle and taking stock from its components needs billing, which is not built yet.",
+      "routes": [
+        "/masters/items/bundles"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/catalog/components/BulkUpdateScreen.tsx",
+      "line": 44,
+      "text": "[\"Rack or location\", \"Category\", \"Discount caps\", \"Reorder levels\", \"Price list\", \"Salesman\", \"Customers and suppliers (the party masters are not built yet)\"];",
+      "routes": [
+        "/masters/bulk-update"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/catalog/components/ExportMedicinesScreen.tsx",
+      "line": 142,
+      "text": "The file is a CSV. It opens in Excel and in any spreadsheet app. An Excel (.xlsx) file is not available yet.",
+      "routes": [
+        "/masters/items/export"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/catalog/components/MedicineHistoryScreen.tsx",
+      "line": 149,
+      "text": "A history of price revisions is not built yet.",
+      "routes": [
+        "/masters/items/history"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/catalog/components/PrintLabelsPanel.tsx",
+      "line": 93,
+      "text": "thermal printer comes with the desktop app and QR labels are not built yet.",
+      "routes": [
+        "/masters/barcodes"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/compliance/billing.ts",
+      "line": 18,
+      "text": "Removing or changing a link. A link is final; correcting one needs a reversal, which is not built yet.",
+      "routes": [
+        "/sales/pos"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/compliance/components/PrescriptionBillingScreen.tsx",
+      "line": 122,
+      "text": "A link is final. Removing or changing one needs a reversal, which is not built yet.",
+      "routes": [
+        "/sales/pos"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/compliance/components/RestrictedAlertsScreen.tsx",
+      "line": 95,
+      "text": "Counter billing is not built yet, so these alerts are not shown at the sale yet. This is what the counter will show.",
+      "routes": [
+        "/compliance/alerts"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/compliance/components/RestrictedAlertsScreen.tsx",
+      "line": 98,
+      "text": "MENO does not come with the legal rules. Every step here is what your pharmacy recorded in",
+      "routes": [
+        "/compliance/alerts"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/compliance/components/RestrictedAlertsScreen.tsx",
+      "line": 102,
+      "text": ". \"Not confirmed yet\" means nobody has recorded that choice. The NPPA ceiling price is the one your pharmacy recorded under Ceiling prices. Not built: blocking a sale, rules per customer, and acknowledging an alert.",
+      "routes": [
+        "/compliance/alerts"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/compliance/components/ScheduleRegisterScreen.tsx",
+      "line": 185,
+      "text": "Counter billing is not built yet, so entries come from captured prescriptions, not from sales. State and narcotic register formats are not confirmed.",
+      "routes": [
+        "/compliance/registers",
+        "/compliance/registers/h1",
+        "/compliance/registers/x"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/compliance/pharmacists.ts",
+      "line": 74,
+      "text": "Not built yet: linking a pharmacist to a login, signing the bill, and matching with the pharmacist in charge entered at onboarding.",
+      "routes": [
+        "/compliance/pharmacists"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/delivery-challans/components/DeliveryChallansScreen.tsx",
+      "line": 128,
+      "text": "Not built yet: scanning items before dispatch, and raising the invoice from a challan.",
+      "routes": [
+        "/sales/challans",
+        "/wholesale/dispatch"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/finance/components/LedgerGroupsScreen.tsx",
+      "line": 90,
+      "text": "The system’s groups can be renamed but never removed; a group of yours can sit under any group. Move and delete are not available yet.",
+      "routes": [
+        "/finance/account-groups"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/inventory/components/BatchDetailsScreen.tsx",
+      "line": 149,
+      "text": "Not built yet: who bought this batch, changing its MRP and returning it to the supplier. A blocked or expired batch can’t be billed in MENO.",
+      "routes": [
+        "/inventory/batches/detail"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/inventory/components/BatchRecallsScreen.tsx",
+      "line": 89,
+      "text": "Not built yet: who bought a batch, and returning it to the supplier. To block, recall or release a batch, open it.",
+      "routes": [
+        "/inventory/recalls"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/inventory/components/DamageManagementScreen.tsx",
+      "line": 143,
+      "text": "Only approved write-offs with the damage reason count, and a claim covers a batch once it names the same medicine, batch number and expiry date. Recording how damaged stock was destroyed is not built yet.",
+      "routes": [
+        "/inventory/damaged"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/inventory/components/ExpiredStockScreen.tsx",
+      "line": 129,
+      "text": "Not built yet: expired stock by supplier. Returning or writing off here does not move stock until the return is posted or the adjustment approved.",
+      "routes": [
+        "/inventory/expired"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/inventory/components/ExpiryScreen.tsx",
+      "line": 120,
+      "text": "These are not built yet, so nothing here changes your stock.",
+      "routes": [
+        "/inventory/expiry"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/inventory/utils.ts",
+      "line": 358,
+      "text": "Putting medicines on racks is not built yet. For now this list only records the places in each branch.",
+      "routes": [
+        "/inventory/racks"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/inventory/utils.ts",
+      "line": 397,
+      "text": "Ordering from these suggestions is not built yet. Purchase from low stock comes later, so for now this page tells you what to buy.",
+      "routes": [
+        "/inventory/low-stock"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/inventory/utils.ts",
+      "line": 451,
+      "text": "Valued at each batch’s landed cost, rule to be confirmed. FIFO and weighted average are not built.",
+      "routes": [
+        "/inventory/valuation"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/inventory/utils.ts",
+      "line": 475,
+      "text": "This compares each batch’s stock balance with its ledger of movements. Counting the shelf against the system needs stock count, which is not built yet.",
+      "routes": [
+        "/inventory/reconciliation"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/onboarding/components/ConfigurationStep.tsx",
+      "line": 145,
+      "text": "A discount limit for each role is set in Settings. Logo and signature images come in a later release. Everything here can be changed in Settings at any time.",
+      "routes": [
+        "/onboarding/configuration"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/onboarding/components/DevicesStep.tsx",
+      "line": 77,
+      "text": "Printing without a dialog, the cash drawer test and the desktop installer come with the desktop app (not built yet).",
+      "routes": [
+        "/onboarding/devices"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/onboarding/components/HelpCallCard.tsx",
+      "line": 25,
+      "text": "Handling call requests is not built into MENO’s team tools yet, so nobody is assigned to a request and you will not get a confirmation message. We keep your request safe until it is.",
+      "routes": [
+        "/onboarding/help"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/onboarding/components/SetUpHelp.tsx",
+      "line": 69,
+      "text": "Chat is not available yet. Ask for a set-up call above instead.",
+      "routes": [
+        "/onboarding/help"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/onboarding/help.ts",
+      "line": 8,
+      "text": "Support tools that use this access are not available yet. Nothing can be viewed or changed with it today.",
+      "routes": [
+        "/onboarding/help"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/party/components/CustomerOutstandingScreen.tsx",
+      "line": 250,
+      "text": "{notes.length === 0 && Payment reminders are not available yet: they need a messaging provider. }",
+      "routes": [
+        "/masters/customers/outstanding"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/party/components/PartyFormScreen.tsx",
+      "line": 384,
+      "text": "{PARTY_RULES_NOTE} Scans and expiry reminders are not built yet.",
+      "routes": [
+        "/masters/customers/new",
+        "/masters/suppliers/new",
+        "/register"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/party/components/SupplierOutstandingScreen.tsx",
+      "line": 257,
+      "text": "{notes.length === 0 && Payment reminders are not available yet: they need a messaging provider. }",
+      "routes": [
+        "/masters/suppliers/outstanding"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/platform/components/AnalyticsPanel.tsx",
+      "line": 77,
+      "text": "From plan list prices; billing and payments are not built yet, so this is not money received.",
+      "routes": [
+        "/platform"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/practice/components/TourList.tsx",
+      "line": 31,
+      "text": "{state === \"done\" ? \"Done\" : state === \"ready\" ? \"Ready\" : \"Not available yet",
+      "routes": [
+        "/onboarding/practice"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/practice/utils.ts",
+      "line": 49,
+      "text": "return `Not available yet: needs ${step.needsFeature ?? \"a later release\"}",
+      "routes": [
+        "/onboarding/practice"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/purchase/components/OrderDetailsScreen.tsx",
+      "line": 287,
+      "text": "Received quantity for each line is not available yet. What is still to come on issued orders is under Purchase orders, \"Pending lines and merge\". This page can’t yet say whether the order is pending, partly received or closed, and it shows no linked goods received notes or invoices.",
+      "routes": [
+        "/purchase/orders/detail"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/purchase/components/OrderDrawer.tsx",
+      "line": 106,
+      "text": "Rates are before GST. Sending by email is not built yet.",
+      "routes": [
+        "/purchase/orders"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/purchase/components/PurchaseOrdersScreen.tsx",
+      "line": 126,
+      "text": "Open an issued order to send it on WhatsApp. Sending by email is not built yet. See Suppliers for each supplier’s agreed rates.",
+      "routes": [
+        "/purchase/orders"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/CustomerClaimsScreen.tsx",
+      "line": 123,
+      "text": "{CUSTOMER_CLAIM_NOT_BUILT} Editing a saved claim is not built; cancel it and record it again.",
+      "routes": [
+        "/purchase/claims",
+        "/wholesale/claims"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/NewReturnScreen.tsx",
+      "line": 251,
+      "text": "Any batch of the branch with stock can be listed. A separate damaged-stock bucket is not built yet, so damaged stock is still counted in the batch’s balance. Tracking the supplier’s credit note is on",
+      "routes": [
+        "/purchase/returns/new"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/NewSalesReturnForm.tsx",
+      "line": 241,
+      "text": "This saves a draft. Stock and the credit note are not touched until the return is posted. A saved draft can’t be edited; cancel it and write it again. A return without the original bill and exchange are not available.",
+      "routes": [
+        "/sales/returns/new"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/NewSalesReturnScreen.tsx",
+      "line": 91,
+      "text": "Not available yet: a return without the original bill (the rule is not confirmed) and exchange.",
+      "routes": [
+        "/sales/returns/new"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/SalesCreditNoteDrawer.tsx",
+      "line": 72,
+      "text": "The settlement was chosen when the return was posted. Printing is not built yet. This credit note is read only.",
+      "routes": [
+        "/sales/credit-notes"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/SalesCreditNotesScreen.tsx",
+      "line": 164,
+      "text": "A credit note is raised by posting a sales return, where you choose refund, adjust against dues or carry forward. Printing is not built yet. This list is read only.",
+      "routes": [
+        "/sales/credit-notes"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/SalesReturnsScreen.tsx",
+      "line": 173,
+      "text": "A new return saves a draft. Open it to post it: saleable stock goes back and a credit note is raised. Exchange is not built yet.",
+      "routes": [
+        "/sales/returns"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/SupplierClaimsScreen.tsx",
+      "line": 122,
+      "text": "{CLAIM_NOT_BUILT} Editing a saved claim is not built; cancel it and raise it again.",
+      "routes": [
+        "/purchase/claims"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/returnInspectionUtils.ts",
+      "line": 13,
+      "text": "Recording the result does not move stock: saleable lines go back when the return is posted. The damaged-stock bucket is not built yet.",
+      "routes": [
+        "/returns/inspection"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/sales-orders/components/NewSalesOrderScreen.tsx",
+      "line": 370,
+      "text": "Pack and dispatch the confirmed order from Delivery challans. Editing a draft is not built yet.",
+      "routes": [
+        "/sales/orders/new"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/sales-orders/components/SalesOrderDrawer.tsx",
+      "line": 101,
+      "text": "Rates are before GST. The order is not a tax document; the invoice is made at dispatch. Pack and dispatch it from Delivery challans. Editing a draft is not built yet.",
+      "routes": [
+        "/sales/orders",
+        "/wholesale/retailer-orders"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/sales-orders/components/SalesOrdersScreen.tsx",
+      "line": 121,
+      "text": "Pack and dispatch confirmed orders from Delivery challans. Editing a draft is not built yet.",
+      "routes": [
+        "/sales/orders",
+        "/wholesale/retailer-orders"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/transfers/components/TransfersScreen.tsx",
+      "line": 202,
+      "text": "The two branches have different GSTINs, so this is a supply: it needs a tax invoice, not just a challan. The tax invoice is not built yet; raise it outside MENO.",
+      "routes": [
+        "/inventory/transfers"
+      ]
+    }
+  ],
+  "unverified": [
+    {
+      "area": "Invoice actions and purchase/sales placeholders wired (24-12-2026)",
+      "note": "Invoice details: Send on WhatsApp, Send by SMS (new `POST /api/v1/crm/invoice-shares/sms`, SMS purpose `INVOICE`, variables name, bill number, total; needs the business's DLT template switched on and an SMS provider on the server) and Cancel invoice, which opens a sales return on that invoice (posting it raises the credit note). Issued purchase orders and confirmed sales orders can be sent from th"
+    },
+    {
+      "area": "Purchase and sales screens, mockup redesign (24-12-2026)",
+      "note": "Purchase and sales pages follow `docs/design/mockups/dashboard-demo.html`: area and branch line, figures strip, filter pills with counts, ledger tables, `C` for new; New purchase order and New sales invoice use the document-form layout. Checked on mock data at 1280 and 375 px; unit and e2e tests not run. No endpoint, so not shown: financial year in the header; open order value and due this week; p"
+    },
+    {
+      "area": "Purchase inbox `/purchase/inbox` (PUR-21)",
+      "note": "Emailed CSV / text-PDF bills become draft purchases, rate changes flagged. Needs a mail provider and domain posting to the inbound endpoint (`MENO_PURCHASE_INBOX_DOMAIN` / `_SECRET`); not verified on staging."
+    },
+    {
+      "area": "Billing & invoices `/admin/billing` (ADM-10)",
+      "note": "MENO invoices with print, balance and payment history; platform staff record payments received. Online collection is not built."
+    },
+    {
+      "area": "Data retention `/admin/retention` (ADM-09, CMP-07)",
+      "note": "Periods per record type (never below the legal minimum), legal hold, deletion requests that remove the health profile and consent. Nothing is deleted automatically."
+    },
+    {
+      "area": "Trust centre `/trust` (SEC-18)",
+      "note": "Public security overview, VAPT status (\"not yet done\" until configured), draft DPA template, sub-processors, questionnaire answers, print to PDF. Text comes from `meno.platform.trust.*`; the DPA needs a lawyer."
+    },
+    {
+      "area": "API keys `/admin/api-keys` (ADM-12)",
+      "note": "Scoped keys, OAuth client-credentials tokens (15 min), calls a minute, address list, expiry, renewal with 24 h overlap, revoke at once, 30 days of use. ADR-0026 is Proposed."
+    },
+    {
+      "area": "Webhooks `/admin/webhooks` (ADM-12, INT-05)",
+      "note": "Signed messages (ids only) for bills, sales orders, purchases and customer payments; queued in the same transaction, retried for about 21 hours, message list with send again, switched off after 10 failures in a row. Not sent: sales returns and credit notes (posting an ordinary sales return announces nothing yet)."
+    },
+    {
+      "area": "Developer portal `/developers` (INT-16, ADM-12)",
+      "note": "First steps, every call a key can make with its fields and errors, OpenAPI download, messages of all webhooks, practice copy as the sandbox. Every write by a key can carry an `Idempotency-Key` (answer kept 24 h)."
+    },
+    {
+      "area": "Staff training `/help/training` (ADM-13)",
+      "note": "12 lessons with quizzes, chosen by the permissions a person holds, marked on the server; pass mark is configuration (75%). Printable certificate once all are passed; staff progress for whoever may see Users. Lesson text is English only."
+    },
+    {
+      "area": "Help & support `/help` (ADM-11, ADM-17)",
+      "note": "Help articles, tickets with priority targets per plan, escalation when overdue, rating; MENO staff answer on the platform home. No attachments or email notices."
+    },
+    {
+      "area": "Home delivery `/delivery` (POS-18, DLV-01)",
+      "note": "Orders (from a posted bill number or an amount), riders, status steps, cash on delivery, rider cash settlement. Settlement posts no voucher."
+    },
+    {
+      "area": "Fleet and riders `/delivery/fleet` (DLV-03)",
+      "note": "Riders with shift, vehicle and licence date, vehicles with insurance and pollution dates, shifts, delivery areas by PIN code with a charge, rider performance. The charge is a figure to put on the bill; it is not collected separately."
+    },
+    {
+      "area": "Order tracking `/track/` (DLV-02)",
+      "note": "A private link shows the customer the order's steps, what to pay and a map link to the rider while the order is out. Riders share their position from their own link in the phone's browser; the page must stay open. The delivery app (MOB-04) can post to the same endpoint later."
+    },
+    {
+      "area": "Store web page `/store/` (OMN-01)",
+      "note": "One public page per branch with address, hours, contact and ordering by WhatsApp message. Off until published from `/admin/branches`."
+    },
+    {
+      "area": "Backup management `/admin/backups` (ADM-08)",
+      "note": "Last successful backup and recent runs, plus the full data download."
+    },
+    {
+      "area": "Branding `/admin/branding` (ADM-20)",
+      "note": "Logo and accent in the app, email footer on every email, WhatsApp footer and custom domain recorded (domain connection is done outside the repo)."
+    },
+    {
+      "area": "Sandbox `/admin/sandbox` (PLT-38)",
+      "note": "A second business with its own sign-in: product masters, tax rates and settings copied; no messages leave it. Customers, suppliers, stock and documents are not copied."
+    },
+    {
+      "area": "Keys & secrets `/platform/keys` (SEC-03, SEC-04)",
+      "note": "Key ids per keyring, last rotation with due date, which secrets are set. SEC-03 open: per-tenant data keys, Key Vault wrapping and automatic yearly rotation."
+    },
+    {
+      "area": "Tax report `/reports/gst` (RPT-08)",
+      "note": "Table, totals and CSV download."
+    },
+    {
+      "area": "Cash flow report `/reports/cash-flow` (ACX-12)",
+      "note": "Table, totals and CSV download."
+    },
+    {
+      "area": "Commission & TDS register `/reports/commissions` (RPT-21)",
+      "note": "Computed register; commission vouchers post to the books; agents come from the agent master (PTY-28)."
+    },
+    {
+      "area": "Customer retention `/reports/retention` (ANX-09)",
+      "note": "Table, totals and CSV download."
+    },
+    {
+      "area": "License `/admin/license` (LIC-09)",
+      "note": "Plan, dates, usage, masked key, history. LIC-04, 05, 06 and 10 are not finished."
+    },
+    {
+      "area": "Loyalty programme `/crm/loyalty`",
+      "note": "Reward rules (PTY-08), off by default; points and member discounts are given at the billing counter as bill discount. Java not compiled or tested."
+    },
+    {
+      "area": "Loyalty transactions `/crm/loyalty/transactions`",
+      "note": "Points ledger (CRM-04): earned on posted bills, redeemed or adjusted by hand. Returns do not reverse points. Java not compiled or tested."
+    },
+    {
+      "area": "Customer segments `/crm/segments`",
+      "note": "Rule-based groups with their customers (CRM-10). Not yet used by offers or campaigns. Java not compiled or tested."
+    },
+    {
+      "area": "Memberships `/crm/memberships`",
+      "note": "Plans, members, staff renewal alerts, member discount at the counter (CRM-08). The fee is recorded, not posted to the books. Java not compiled or tested."
+    },
+    {
+      "area": "CRM dashboard `/crm`",
+      "note": "Active customers, refills due, open complaints, loyalty, members (CRM-03). Java not compiled or tested."
+    },
+    {
+      "area": "Complaints `/crm/complaints`",
+      "note": "Register with type, owner, due date, resolution and bill number (CRM-02). Java not compiled or tested."
+    },
+    {
+      "area": "WhatsApp `/admin/integrations/whatsapp`",
+      "note": "Each business connects its own WhatsApp Business (Meta Cloud API): test, status, delivery reports, campaigns, bill sharing (NTF-03, ENG-01, ADM-01). Never tried with a live account. Java not compiled or tested."
+    },
+    {
+      "area": "Follow-up reminders `/crm/reminders?type=follow-up`",
+      "note": "Staff follow-ups with due date, owner and overdue mark (CRM-06). Java not compiled or tested."
+    },
+    {
+      "area": "Prescription reminders `/crm/reminders?type=refill`",
+      "note": "Refills due, consent, template, send now or every morning (PTY-09). Delivers nothing until a WhatsApp provider exists. Java not compiled or tested."
+    },
+    {
+      "area": "Greetings `/crm/greetings`",
+      "note": "Birthdays, anniversaries, festivals, consent, send today or every morning (CRM-12). Delivers nothing until a WhatsApp provider exists. Java not compiled or tested."
+    },
+    {
+      "area": "Regulatory audit `/compliance/audit`",
+      "note": "Compliance activity and a ZIP inspection pack (CMP-11). Java not compiled or tested."
+    },
+    {
+      "area": "Accounting integrations `/admin/integrations/accounting`",
+      "note": "Tally XML of ledgers and vouchers; Zoho Books sync, off by default (ACC-10, INT-03, INT-15). Never tried against a real Tally or Zoho. Java not compiled or tested."
+    },
+    {
+      "area": "Per-business data keys (SEC-03)",
+      "note": "Built, switched off by default (`meno.security.vault.per-tenant`, `shred-on-exit`). Master keys come from the keyring the deployment fills from Key Vault. Java not compiled or run: test before switching on."
+    },
+    {
+      "area": "GST returns `/gst`, `/gst/gstr-1`, `/gst/gstr-3b`, `/gst/itc`, `/gst/reconciliation`",
+      "note": "Summary and filing record, GSTR-1 JSON/CSV, GSTR-3B, credit register, 2B matching (ACX-09, RPT-08, GST-03/04/05/10). Prepare and export only. Files never checked in the GST offline tool. Java not compiled or tested."
+    },
+    {
+      "area": "`/gst/rcm`, `/gst/ims`, `/gst/gstr-9`, `/compliance/registers` + `/x`",
+      "note": "Reverse-charge self-invoices with voucher and GSTR-3B 3.1(d) (GST-12), IMS actions on imported 2B invoices (GST-14), annual figures (GST-13), retained Schedule X copies and receipts (CMP-02). Java not compiled or tested; state register formats not confirmed."
+    },
+    {
+      "area": "`/compliance/controlled-stock`, payment links on `/admin/integrations`",
+      "note": "Restricted-stock ledger with running balance (CMP-10); Razorpay keys connect/test/status (ADM-01). E-invoice has only the TEST provider. No payment links are created. Java not compiled or tested."
+    },
+    {
+      "area": "`/finance/tds-sections`, `/finance/assets`, `/finance/loans`, `/finance/cash-forecast`, `/finance/bank-reconciliation`",
+      "note": "TDS / TCS sections and deductions (ACX-06), fixed assets and depreciation (ACX-04), loans and EMI (ACX-05), weekly forecast (ACX-18), CSV statement matching (ACC-07). Rates are the business’s own entries. Java not yet compiled or tested."
+    },
+    {
+      "area": "`/wholesale/routes`, `/wholesale/delivery-planning`, `/wholesale/scheme-claims`",
+      "note": "Visit days and retailers per route (WHS-11), trips with pick lists from packed challans (WHS-12), free-goods claims on manufacturers (WHS-14). Java not yet compiled or tested."
+    },
+    {
+      "area": "Data health `/admin/data-health` (ADM-14)",
+      "note": "Run five checks (stock vs ledger, unbalanced vouchers, medicines without HSN, duplicate parties, batches below zero), each finding linking to the screen that fixes it."
+    },
+    {
+      "area": "Status page `/status` (ADM-16)",
+      "note": "Public service status, incident history and planned maintenance (announced 72 h ahead, configurable), staff manage them on `/platform/security` → Status page, and the app shows a banner for an open incident or upcoming maintenance. Staff-written, no automatic uptime probes, no subscribers. Not verified on staging."
+    },
+    {
+      "area": "Privileged access `/platform/privileged-access` (SEC-06)",
+      "note": "FIDO2 hardware keys at staff sign-in, just-in-time elevation with approval and expiry, a two-person rule for destructive actions (suspend a business), and a sealed break-glass account that raises a critical alert and needs a review (an unreviewed use is raised again as a HIGH alert after the configured hours, default 24, until a second person reviews it). All three switches ship OFF (R-70). WebAut"
+    },
+    {
+      "area": "Security disclosure `/.well-known/security.txt` + `/security/disclosure` (SEC-16)",
+      "note": "RFC 9116 file generated by the API from configuration, public policy page with response times, fix targets and the hall of fame (staff manage it on `/platform/security`, tab Hall of fame). Needs `MENO_DISCLOSURE_CONTACT` and `MENO_DISCLOSURE_BASE_URL`; the safe-harbour paragraph ships OFF. No bug bounty. Not verified on staging."
+    },
+    {
+      "area": "Onboarding billing preferences: GST and bill numbers",
+      "note": "`/onboarding/configuration` also adds chosen GST rate presets and creates the missing number series for a branch and the current financial year, using the existing `/api/v1/tax-rates` and `/api/v1/number-series` APIs. Not tested locally beyond typecheck and static checks."
+    },
+    {
+      "area": "Reporting (discount report)",
+      "note": "Discount report `/reports/discounts` (RPT-15 first slice, Hub BE #1264 / FE #1265, partial; a P4 page built during P2): `GET /api/v1/reports/discounts/items` and `/users` (discount given by medicine and by user over posted invoices; branch / date / search filters; paged), permission `reporting.discount.view` (V202612091800, OWNER, BRANCH_MANAGER), `sales.api.SalesDiscountHistory` read facade, no s"
+    },
+    {
+      "area": "Reporting (batch-wise sales)",
+      "note": "Batch-wise sales `/reports/sales/batches` (RPT-14 first slice, Hub BE #1262 / FE #1263, partial; a P4 page built during P2): `GET /api/v1/reports/sales/batches` (per medicine + batch across posted invoices: qty, free qty, bills, expiry, last sold; branch / date / search filters; paged) and `/recipients` (who received one batch, per bill line), permission `reporting.batch.view` (V202612091700, OWNE"
+    },
+    {
+      "area": "Reporting (item-wise sales)",
+      "note": "Item-wise sales `/reports/sales/items` (RPT-02 first slice, Hub BE #1260 / FE #1261, partial; a P4 page built during P2): `GET /api/v1/reports/sales/items` (per medicine over POSTED sales invoices: qty, free qty, bills, taxable, total with GST; branch / date / search filters; paged), permission `reporting.sales.view` (V202612091600, OWNER, BRANCH_MANAGER, INVENTORY_MANAGER), `sales.api.SalesHistor"
+    },
+    {
+      "area": "Administration (payment settings)",
+      "note": "Payment settings `/admin/payment-modes` (ADM-02 first slice, Hub BE #1270 / FE #1271, partial; a P4 page built during P2): the business UPI ID (setting `invoice.upi_id`) and the payment modes list, over the existing `/api/v1/settings` and `/api/v1/document-masters/payment-modes`. Bank accounts: `/api/v1/bank-accounts` (payment module, table `bank_account`, V202612092200), number encrypted at rest "
+    },
+    {
+      "area": "Agents and commission",
+      "note": "Agents `/masters/agents` (PTY-28, Hub BE #1636 / FE #1637, V202612270900): agent master, agent and own commission % (agent and salesman) on the wholesale customer, commission report with CSV, agent commission vouchers worked out by the server. Not run locally before merge (owner decision): CI / follow-up verifies."
+    },
+    {
+      "area": "Reporting (Reports centre)",
+      "note": "Reports centre `/reports` (RPT-13, RPT-16 partly; Hub BE #1258 / FE #1259, partial; a P4 page built during P2): tables `report_type` (platform catalogue, 5 reports today), `report_favourite`, `report_recent`, `report_saved_filter` (V202612091500, RLS, personal); `GET /api/v1/report-centre` (reports the person may open by the permission each names, favourites, 8 recent, saved filters), `PUT` / `DEL"
+    },
+    {
+      "area": "Notifications (email settings)",
+      "note": "Email notifications `/admin/notifications/email` (NTF-02, Hub BE #1256 / FE #1257, partial; a P4 page built during P2): table `email_setting` (V202612092100, one row per business, none stored = email OFF; sender name, reply-to, invoices / reports / alerts allowed), `GET` / `PUT /api/v1/email-settings` (If-Match, audited as EMAIL_SETTING, permissions `notification.email.view` / `.manage`: OWNER onl"
+    },
+    {
+      "area": "Practice mode `/onboarding/practice` (AUT-12)",
+      "note": "Start makes a separate practice company (own tenant) with 5 sample medicines in stock, a supplier and a customer. The four tour steps open there under a practice bar and tick themselves when the document is posted; bills print \"PRACTICE - NOT A TAX INVOICE\". End or go-live closes the company (kept, not erased). V202612303600, `POST /api/v1/auth/practice`."
+    }
+  ]
+}

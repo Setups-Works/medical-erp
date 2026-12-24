@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, StatusText } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useHeldBill } from "../heldQueries";
 import { HELD_NOTE, RESUME_HREF, RESUME_LABEL, billName, canDiscardHeld, customerName, exactTime, heldErrorMessage, heldStatus, qtyWithFree, relativeTime, sentAmount, sentDiscount } from "../heldUtils";
@@ -38,7 +38,7 @@ export function HeldBillDrawer({ id, onClose, canManage, onDiscard }: { id: stri
       ) : (
         <div className="flex flex-col gap-5" data-testid="hld-drawer">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
             <span className="ml-auto flex flex-wrap items-center gap-2">
               {canRecall && b.status === "HELD" && (
                 <Button size="sm" onClick={() => router.push(RESUME_HREF)} data-testid="hld-drawer-resume">

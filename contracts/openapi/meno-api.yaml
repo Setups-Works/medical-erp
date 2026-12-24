@@ -8392,7 +8392,7 @@ paths:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
         \ PAN, state) and a version for If-Match."
-      operationId: get_4
+      operationId: get_5
       responses:
         "200":
           content:
@@ -8418,7 +8418,7 @@ paths:
     put:
       description: "If-Match: its version. The registration of the main firm can't\
         \ change here. Saving without changes keeps the version."
-      operationId: update_3
+      operationId: update_4
       parameters:
       - in: header
         name: If-Match
@@ -10814,6 +10814,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InvoiceShareSettings"
+          description: OK
+      tags:
+      - CRM
+  /api/v1/crm/invoice-shares/sms:
+    post:
+      operationId: shareInvoiceBySms
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceShareRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceShareResult"
           description: OK
       tags:
       - CRM
@@ -16087,7 +16105,7 @@ paths:
   /api/v1/eway-bills/{id}:
     get:
       description: ETag = the version. Needs sales.eway.view.
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -16113,7 +16131,7 @@ paths:
       - E-way bills
     put:
       description: If-Match = the version. Needs sales.eway.manage.
-      operationId: update_2
+      operationId: update_3
       parameters:
       - in: path
         name: id
@@ -17535,7 +17553,7 @@ paths:
       - Free-quantity schemes
   /api/v1/free-qty-schemes/{id}:
     get:
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -17572,7 +17590,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: update_1
+      operationId: update_2
       parameters:
       - in: path
         name: id
@@ -17759,6 +17777,45 @@ paths:
                 $ref: "#/components/schemas/GiftVoucherOptions"
           description: OK
       summary: "Branches, payment modes, the highest value and the usual last day"
+      tags:
+      - Gift vouchers
+  /api/v1/gift-vouchers/usable:
+    get:
+      description: "Needs sales.bill.create. At most five, the one ending first on\
+        \ top."
+      operationId: listCustomerGiftVouchers
+      parameters:
+      - in: query
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GiftVoucherReminder"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GiftVoucherReminder"
+          description: SALES_VOUCHER_BRANCH_INVALID
+      summary: "A customer's vouchers that can pay a bill at this branch, without\
+        \ their codes"
       tags:
       - Gift vouchers
   /api/v1/gift-vouchers/{id}:
@@ -27541,7 +27598,7 @@ paths:
   /api/v1/platform/customers/{tenantId}/subscription:
     get:
       description: subscription is null while the business has no plan.
-      operationId: get_1
+      operationId: get_2
       parameters:
       - in: path
         name: tenantId
@@ -34494,7 +34551,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_14
+      operationId: get_1
       parameters:
       - in: path
         name: id
@@ -34522,6 +34579,79 @@ paths:
                 $ref: "#/components/schemas/OrderDetail"
           description: PURCHASE_ORDER_NOT_FOUND (also another tenant's order)
       summary: One purchase order with its lines
+      tags:
+      - Purchase orders
+    put:
+      description: "DRAFT only. Replaces the supplier, expected date, notes and lines;\
+        \ the number, order date and branch stay. If-Match = the version. Needs purchase.order.manage\
+        \ and the order's branch. When the supplier or a line changes, an approval\
+        \ asked or given for the order is withdrawn."
+      operationId: update_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseOrderUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "Field errors, PURCHASE_ORDER_LINES_REQUIRED, PURCHASE_ORDER_TOO_MANY_LINES,\
+            \ PURCHASE_ORDER_QTY_INVALID, PURCHASE_ORDER_RATE_INVALID, PURCHASE_ORDER_EXPECTED_DATE_INVALID,\
+            \ PURCHASE_ORDER_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PURCHASE_ORDER_NOT_FOUND, PARTY_SUPPLIER_NOT_FOUND, PURCHASE_ORDER_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_ORDER_NOT_DRAFT, TRADE_ORDER_NOT_EDITABLE"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PURCHASE_ORDER_SUPPLIER_INACTIVE, PURCHASE_ORDER_ITEM_INACTIVE,\
+            \ CATALOG_ITEM_DISCONTINUED, PURCHASE_ORDER_DUPLICATE_ITEM"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a draft order
       tags:
       - Purchase orders
   /api/v1/purchase-orders/{id}/cancel:
@@ -34837,7 +34967,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_13
+      operationId: get_14
       parameters:
       - in: path
         name: id
@@ -35919,7 +36049,7 @@ paths:
     get:
       description: With its lines and the supplies recorded. ETag = the version. Needs
         returns.replacement.view.
-      operationId: get_12
+      operationId: get_13
       parameters:
       - in: path
         name: id
@@ -39839,7 +39969,7 @@ paths:
     get:
       description: ETag = the version. salesReturn and invoice are null when the note
         names none. Needs returns.creditnote.view.
-      operationId: get_11
+      operationId: get_12
       parameters:
       - in: path
         name: id
@@ -40224,7 +40354,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to confirm or cancel.
         Needs sales.order.view.
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -40757,7 +40887,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -42247,7 +42377,7 @@ paths:
         \ CANCEL; none is built yet so each says available false with a reason). Money\
         \ and quantities are decimal text with 4 decimals. ETag = version. A draft,\
         \ an unknown id and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_8
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -45959,7 +46089,7 @@ paths:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
         \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
-      operationId: get_7
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -48191,7 +48321,7 @@ paths:
     get:
       description: Needs subscription.plan.view. ETag = the subscription version (absent
         while the business has no plan).
-      operationId: get_6
+      operationId: get_7
       responses:
         "200":
           content:
@@ -48486,7 +48616,7 @@ paths:
       description: ETag = the version; send it back in If-Match to change the claim.
         Each line says whether its expiry date was already past on the claim date
         (expired). Needs returns.claim.view.
-      operationId: get_5
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -52697,6 +52827,45 @@ paths:
                 $ref: "#/components/schemas/WhatsAppCapState"
           description: OK
       summary: Set the monthly cap and the alert percent
+      tags:
+      - WhatsApp usage
+  /api/v1/whatsapp-usage/library:
+    get:
+      description: Needs notification.whatsapp.view. added = the business's list has
+        this name with a message text.
+      operationId: listWhatsAppLibrary
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppLibraryTemplate"
+          description: OK
+      summary: Ready-made wording for every message the business can send
+      tags:
+      - WhatsApp usage
+    post:
+      description: Needs notification.whatsapp.manage. No code = every message not
+        there yet. Adding again changes nothing.
+      operationId: addWhatsAppLibraryTemplates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppLibraryAddRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppLibraryTemplate"
+          description: OK
+      summary: Copy library wording into the business's templates
       tags:
       - WhatsApp usage
   /api/v1/whatsapp-usage/messages:
@@ -67984,6 +68153,17 @@ components:
       required:
       - reason
       - tender
+    GiftVoucherReminder:
+      type: object
+      description: "Never the code: the customer shows it."
+      properties:
+        balance:
+          type: string
+        expiresOn:
+          type: string
+          format: date
+        last4:
+          type: string
     GiftVoucherSaleRequest:
       type: object
       description: "id: made by the screen, so a retry sells one voucher. Without\
@@ -82476,6 +82656,28 @@ components:
       - itemId
       - qty
       - rate
+    PurchaseOrderUpdateRequest:
+      type: object
+      properties:
+        expectedDate:
+          type: string
+          format: date
+          description: Not before the order date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseOrderLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - lines
+      - supplierId
     PurchasePriceDetail:
       type: object
       properties:
@@ -96574,6 +96776,36 @@ components:
       - language
       - phoneNumberId
       - verifyToken
+    WhatsAppLibraryAddRequest:
+      type: object
+      properties:
+        code:
+          type: string
+    WhatsAppLibraryTemplate:
+      type: object
+      properties:
+        added:
+          type: boolean
+        area:
+          type: string
+        automatic:
+          type: boolean
+        body:
+          type: string
+        category:
+          type: string
+        cloudReady:
+          type: boolean
+        code:
+          type: string
+        name:
+          type: string
+        usedFor:
+          type: string
+        usedOn:
+          type: string
+        values:
+          type: string
     WhatsAppLinkRequest:
       type: object
       properties:

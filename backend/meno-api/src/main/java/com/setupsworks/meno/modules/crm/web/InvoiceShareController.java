@@ -29,6 +29,11 @@ class InvoiceShareController {
         return service.share(body);
     }
 
+    @PostMapping("/sms")
+    InvoiceShareService.Result shareInvoiceBySms(@Valid @RequestBody InvoiceShareService.Share body) {
+        return service.shareBySms(body);
+    }
+
     @GetMapping("/settings")
     InvoiceShareService.Settings getInvoiceShareSettings() {
         return service.read();

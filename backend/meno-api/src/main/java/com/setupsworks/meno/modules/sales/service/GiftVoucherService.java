@@ -81,6 +81,10 @@ public class GiftVoucherService {
     public record Check(String last4, String balance, LocalDate expiresOn, String problem) {
     }
 
+    @Schema(name = "GiftVoucherReminder", description = "Never the code: the customer shows it.")
+    public record Reminder(String last4, String balance, LocalDate expiresOn) {
+    }
+
     public record Sale(UUID id, UUID branchId, String value, String tender, String reference, UUID partyId, String recipient, LocalDate expiresOn) {
     }
 
@@ -162,6 +166,15 @@ public class GiftVoucherService {
         Row v = byCode(tenantId, typed, false);
         State state = GiftVoucherRules.state(v.status(), v.balance(), v.expiresOn(), today());
         return new Check(v.code().substring(8), money(v.balance()), v.expiresOn(), GiftVoucherRules.problem(state, v.expiresOn(), v.companyId(), company));
+    }
+
+    /** So the counter can ask for the code. It names no code, so picking a customer is never enough to spend their money. */
+    @Transactional(readOnly = true)
+    public List<Reminder> ofCustomer(UUID partyId, UUID branchId) {
+        permissions.require(BILL);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID company = company(tenantId, branch(tenantId, branchId));
+        return store.usableOf(tenantId, partyId, company, today(), 5).stream().map(v -> new Reminder(v.code().substring(8), money(v.balance()), v.expiresOn())).toList();
     }
 
     // ------------------------------------------------------------------ writes

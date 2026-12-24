@@ -6,10 +6,13 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isApiError } from "@meno/api-client";
 import type { PurchaseOrderDetail, PurchaseOrderSummary } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented } from "@meno/ui";
+import { Button, Callout, ConfirmDialog, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, StatStrip } from "@meno/ui";
 import { ORDER_DEFAULT_REASON_MAX } from "@meno/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
+import { NewButton } from "@/components/NewButton";
+import { usePendingOrderLines } from "../mergeQueries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ORDER_PAGE_SIZE, useIssueOrder, useOrderOptions, useOrders } from "../queries";
 import { NEW_ORDER_HREF, orderErrorMessage, orderStatus } from "../utils";
@@ -26,13 +29,14 @@ const FALLBACK_STATUSES = ["DRAFT", "ISSUED", "CANCELLED"];
 /**
  * Purchase orders (/purchase/orders, PUR-01): orders of every branch newest first, filtered by status, text (order number
  * or supplier name, 2+ letters) and order date, with server paging. A row opens a read-only drawer. People with
- * purchase.order.manage can create an order, issue a draft (confirm) and cancel a draft or issued order (reason). Needs
- * purchase.order.view; the API checks every call. "/" focuses search. Not built yet: sending by email or WhatsApp,
- * editing a draft, receiving goods.
+ * purchase.order.manage can create an order, change or issue a draft (confirm) and cancel a draft or issued order (reason). Needs
+ * purchase.order.view; the API checks every call. "/" focuses search. Not built yet: sending by email,
+ * receiving goods.
  */
 export function PurchaseOrdersScreen() {
   const router = useRouter();
   const permissions = usePermissions();
+  const area = useDocEyebrow("Purchase");
   const canView = permissions.has("purchase.order.view");
   const canManage = permissions.has("purchase.order.manage");
   const [status, setStatus] = useState(ALL);
@@ -45,6 +49,12 @@ export function PurchaseOrdersScreen() {
   const orders = useOrders(filter, page, canView || permissions.isPending);
   const options = useOrderOptions(canManage);
   const issue = useIssueOrder();
+  const nAll = useOrders({}, 0, canView);
+  const nDraft = useOrders({ status: "DRAFT" }, 0, canView);
+  const nIssued = useOrders({ status: "ISSUED" }, 0, canView);
+  const nCancelled = useOrders({ status: "CANCELLED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, DRAFT: nDraft.data?.totalItems, ISSUED: nIssued.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
+  const pending = usePendingOrderLines({}, 0, 1, canView);
   const [openId, setOpenId] = useState<string | null>(null);
   const [issuing, setIssuing] = useState<OrderRef | null>(null);
   const [issueError, setIssueError] = useState<string | null>(null);
@@ -62,18 +72,17 @@ export function PurchaseOrdersScreen() {
   const ref = (o: PurchaseOrderSummary | PurchaseOrderDetail): OrderRef => ({ id: o.id ?? "", docNo: o.docNo ?? "", version: o.version ?? 0 });
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow: area,
     title: "Purchase orders",
-    description: "What you have ordered from your suppliers, and where each order stands.",
     actions: (
       <>
         <Button variant="outline" onClick={() => router.push(MERGE_HREF)} data-testid="po-merge">
           Pending lines and merge
         </Button>
         {canManage && (
-          <Button onClick={() => router.push(NEW_ORDER_HREF)} data-testid="po-new">
+          <NewButton onClick={() => router.push(NEW_ORDER_HREF)} data-testid="po-new">
             New purchase order
-          </Button>
+          </NewButton>
         )}
       </>
     ),
@@ -93,14 +102,30 @@ export function PurchaseOrdersScreen() {
     <>
       <ListPage
         {...header}
+        figures={
+          <StatStrip
+            data-testid="po-figures"
+            stats={[
+              { label: "Open orders", value: counts.ISSUED === undefined ? undefined : formatCount(counts.ISSUED), hint: "issued to the supplier" },
+              { label: "Pending lines", value: pending.data && formatCount(pending.data.totalItems ?? 0), hint: "still to be received" },
+              { label: "Drafts", value: counts.DRAFT === undefined ? undefined : formatCount(counts.DRAFT), hint: "not issued yet" },
+              { label: "All orders", value: counts.ALL === undefined ? undefined : formatCount(counts.ALL), hint: "every branch" },
+            ]}
+          />
+        }
         toolbar={
           <>
             <SearchInput value={search} onChange={setSearch} placeholder="Search order number or supplier" label="Search purchase orders" data-testid="po-search" />
-            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
           </>
         }
         hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
         footer={<Pagination page={page} size={ORDER_PAGE_SIZE} totalItems={orders.data?.totalItems ?? 0} totalPages={orders.data?.totalPages ?? 0} onPageChange={setPage} busy={orders.isFetching} noun="orders" />}
+        note={
+          <span data-testid="po-not-built">
+          Open an issued order to send it on WhatsApp. Sending by email is not built yet. See <Link href="/masters/suppliers/" className="underline">Suppliers</Link> for each supplier&rsquo;s agreed rates.
+          </span>
+        }
       >
         <FilterBar canClear={Boolean(from || to)} onClear={() => { setFrom(""); setTo(""); }} data-testid="po-dates">
           <Field label="Ordered from" optional>
@@ -133,9 +158,6 @@ export function PurchaseOrdersScreen() {
             onCancel={(r) => setCancelling(ref(r))}
           />
         )}
-        <p className="text-[12.5px] text-ink-3" data-testid="po-not-built">
-          Not built yet: sending an order by email or WhatsApp, and editing a draft. See <Link href="/masters/suppliers/" className="underline">Suppliers</Link> for each supplier&rsquo;s agreed rates.
-        </p>
       </ListPage>
 
       <OrderDrawer
@@ -152,8 +174,7 @@ export function PurchaseOrdersScreen() {
         description={
           <>
             {issueError && <span className="mb-2 block text-critical" data-testid="po-issue-error">{issueError}</span>}
-            The order is marked Issued, ready to send to the supplier. A draft can&rsquo;t be edited yet, so check it first. Sending it by email or WhatsApp is not built yet.
-          </>
+            The order is marked Issued, ready to send to the supplier. An issued order can&rsquo;t be changed, so check it first. Open it afterwards to send it on WhatsApp.</>
         }
         confirmLabel="Issue order"
         pending={issue.isPending}

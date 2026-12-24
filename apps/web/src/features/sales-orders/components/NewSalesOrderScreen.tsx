@@ -247,7 +247,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
             />
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Field label="Came in by" error={errors.source?.message} required>
               <Controller control={form.control} name="source" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={sources.map((s) => ({ value: s.code ?? "", label: s.label ?? s.code ?? "" }))} placeholder="Choose" />} />
             </Field>
@@ -367,7 +367,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
             </span>
           </div>
         </Card>
-        <p className="text-[12.5px] text-ink-3">Not built yet: editing a draft, dispatching the order and its delivery challan.</p>
+        <p className="text-[12.5px] text-ink-3">Pack and dispatch the confirmed order from Delivery challans. Editing a draft is not built yet.</p>
       </FormPage>
       <ConfirmDialog
         open={leaving}

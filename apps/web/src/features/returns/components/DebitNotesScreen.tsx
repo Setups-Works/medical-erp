@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { isApiError } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented } from "@meno/ui";
+import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, StatStrip } from "@meno/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DEBIT_NOTE_PAGE_SIZE, useDebitNoteOptions, useDebitNotes } from "../debitNoteQueries";
 import { returnErrorMessage, returnStatus } from "../utils";
@@ -20,6 +21,7 @@ const ALL = "ALL";
  */
 export function DebitNotesScreen() {
   const permissions = usePermissions();
+  const area = useDocEyebrow("Purchase");
   const canView = permissions.has("returns.debitnote.view");
   const [status, setStatus] = useState(ALL);
   const [search, setSearch] = useState("");
@@ -29,6 +31,10 @@ export function DebitNotesScreen() {
   const [page, setPage] = useState(0);
   const notes = useDebitNotes({ status: status === ALL ? undefined : status, q, from: from || undefined, to: to || undefined }, page, canView || permissions.isPending);
   const options = useDebitNoteOptions(canView);
+  const nAll = useDebitNotes({}, 0, canView);
+  const nPosted = useDebitNotes({ status: "POSTED" }, 0, canView);
+  const nCancelled = useDebitNotes({ status: "CANCELLED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, POSTED: nPosted.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
   const [openId, setOpenId] = useState<string | null>(null);
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (notes.isError && isApiError(notes.error) && notes.error.status === 403);
 
@@ -37,7 +43,7 @@ export function DebitNotesScreen() {
   const statusOptions = [{ value: ALL, label: "All" }, ...(options.data?.statuses ?? []).map((s) => ({ value: s, label: returnStatus(s).label }))];
   const filtered = Boolean(q || status !== ALL || from || to);
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
-  const header = { eyebrow: "Purchase", title: "Debit notes", description: "What you have debited to your suppliers, and where each note stands." };
+  const header = { eyebrow: area, title: "Debit notes" };
 
   if (denied) {
     return (
@@ -53,14 +59,24 @@ export function DebitNotesScreen() {
     <>
       <ListPage
         {...header}
+        figures={<StatStrip data-testid="dn-figures" stats={[
+          { label: "Posted", value: counts.POSTED === undefined ? undefined : formatCount(counts.POSTED), hint: "debit notes standing" },
+          { label: "Cancelled", value: counts.CANCELLED === undefined ? undefined : formatCount(counts.CANCELLED), hint: "withdrawn" },
+          { label: "All notes", value: counts.ALL === undefined ? undefined : formatCount(counts.ALL), hint: "every supplier" },
+        ]} />}
         toolbar={
           <>
             <SearchInput value={search} onChange={setSearch} placeholder="Search debit note number or supplier" label="Search debit notes" data-testid="dn-search" />
-            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
           </>
         }
         hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
         footer={<Pagination page={page} size={DEBIT_NOTE_PAGE_SIZE} totalItems={notes.data?.totalItems ?? 0} totalPages={notes.data?.totalPages ?? 0} onPageChange={setPage} busy={notes.isFetching} noun="debit notes" />}
+        note={
+          <span data-testid="dn-not-built">
+          A debit note is raised when a purchase return is posted.
+          </span>
+        }
       >
         <FilterBar canClear={Boolean(from || to)} onClear={() => { setFrom(""); setTo(""); }}>
           <Field label="Dated from" optional>
@@ -84,9 +100,6 @@ export function DebitNotesScreen() {
         ) : (
           <DebitNotesList rows={notes.data?.items ?? []} loading={notes.isPending} filtered={filtered} onOpen={(r) => setOpenId(r.id ?? null)} />
         )}
-        <p className="text-[12.5px] text-ink-3" data-testid="dn-not-built">
-          A debit note is raised when a purchase return is posted.
-        </p>
       </ListPage>
 
       <DebitNoteDrawer id={openId} onClose={() => setOpenId(null)} />

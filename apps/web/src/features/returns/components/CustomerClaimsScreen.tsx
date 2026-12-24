@@ -14,6 +14,7 @@ import { CUSTOMER_CLAIM_NOT_BUILT, NEW_CUSTOMER_CLAIM_HREF, customerClaimErrorMe
 import { CustomerClaimActionDialog, type CustomerClaimDialogState } from "./CustomerClaimActionDialog";
 import { CustomerClaimDrawer } from "./CustomerClaimDrawer";
 import { CustomerClaimsList } from "./CustomerClaimsList";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 const ALL = "ALL";
 const FALLBACK_STATUSES = ["OPEN", "RESOLVED", "REJECTED", "CANCELLED"];
@@ -29,6 +30,7 @@ const FALLBACK_STATUSES = ["OPEN", "RESOLVED", "REJECTED", "CANCELLED"];
 export function CustomerClaimsScreen({ switcher }: { switcher?: ReactNode }) {
   const router = useRouter();
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Wholesale");
   const canView = permissions.has("returns.customerclaim.view");
   const canManage = permissions.has("returns.customerclaim.manage");
   const [status, setStatus] = useState(ALL);
@@ -56,9 +58,9 @@ export function CustomerClaimsScreen({ switcher }: { switcher?: ReactNode }) {
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
 
   const header = {
-    eyebrow: "Wholesale",
+    eyebrow,
     title: "Customer claims",
-    description: "Claims from customers and retailers for short supply, damaged goods or a rate difference, tracked until a credit note resolves them.",
+    
     actions: canManage ? (
       <Button onClick={() => router.push(NEW_CUSTOMER_CLAIM_HREF)} data-testid="ccl-new">
         New claim

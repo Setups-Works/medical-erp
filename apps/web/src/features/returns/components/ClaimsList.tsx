@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupplierClaimSummary } from "@meno/api-client";
-import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { claimStatus } from "../claimUtils";
 
@@ -25,7 +25,7 @@ export function ClaimsList({ rows, loading, filtered, showBranch, onOpen }: Prop
   );
   const badge = (r: SupplierClaimSummary) => {
     const s = claimStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
 
   if (!wide) {

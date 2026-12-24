@@ -109,17 +109,11 @@ test.describe("sales invoices", () => {
     await expect(rowsOf(page)).toHaveCount(25);
   });
 
-  test("Reprint is available while Share and Cancel say what to do instead", async ({ page }) => {
+  test("the list says invoice actions are on each invoice", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto("/sales/invoices/");
-    const actions = page.getByTestId("si-actions");
-    await expect(actions.getByTestId("si-action-reprint").getByRole("button", { name: "Reprint" })).toBeEnabled();
-    for (const [key, name] of [["share", "Share"], ["cancel", "Cancel invoice"]] as const) {
-      const item = actions.getByTestId(`si-action-${key}`);
-      await expect(item.getByRole("button", { name })).toBeDisabled();
-    }
-    await expect(actions.getByTestId("si-action-cancel")).toContainText("Make a sales return");
+    await expect(page.getByTestId("si-note")).toContainText("Open an invoice by its number");
   });
 
   test("a failed load shows a friendly error and Try again", async ({ page }) => {

@@ -67,7 +67,7 @@ class SmsIntegrationIntegrationTest {
         SignedUp b = CrossTenantSupport.signUp(mvc, "smsintb", "items-terms");
 
         call(get(BASE), a).andExpect(status().isOk()).andExpect(jsonPath("$.transportAvailable").value(false)).andExpect(jsonPath("$.setting.enabled").value(false)).andExpect(jsonPath("$.setting.version").value(0))
-                .andExpect(jsonPath("$.templates.length()").value(0)).andExpect(jsonPath("$.purposes.length()").value(3)).andExpect(jsonPath("$.categories.length()").value(4)).andExpect(jsonPath("$.variableMax").value(30));
+                .andExpect(jsonPath("$.templates.length()").value(0)).andExpect(jsonPath("$.purposes.length()").value(4)).andExpect(jsonPath("$.categories.length()").value(4)).andExpect(jsonPath("$.variableMax").value(30));
 
         // Settings rules, one code each.
         settings(a, 0, "{\"enabled\":false,\"senderId\":\"ab\",\"entityId\":\"1234567890123\"}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SMS_SENDER_INVALID"));

@@ -21,14 +21,23 @@ import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.setupsworks.meno.modules.notification.api.TenantSms;
+import com.setupsworks.meno.modules.party.api.PartyContact;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
-/** NTF-03: sends a bill's number and total to its customer on WhatsApp, with their consent. */
+/**
+ * NTF-03 / POS-11: sends a bill's number and total to its customer, on WhatsApp with their consent, or by SMS through
+ * the business's own DLT template (a message about their own purchase, so no marketing consent; RESEARCHED_ANSWERS R-25).
+ */
 @Service
 public class InvoiceShareService {
 
     public static final String SEND = "sales.invoice.print";
+    static final String SMS_PURPOSE = "INVOICE";
+    private static final int SMS_NAME_MAX = 30;
 
     @Schema(name = "InvoiceShareRequest")
     public record Share(@NotNull UUID invoiceId) {
@@ -53,9 +62,16 @@ public class InvoiceShareService {
     private final Clock clock;
 
     private final FeedbackService feedback;
+    private final TenantSms sms;
+    private final PartyContact contacts;
+    private final TransactionTemplate tx;
 
     InvoiceShareService(JdbcTemplate jdbc, CrmMessenger messenger, MessageSettingService settings,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock, FeedbackService feedback) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock, FeedbackService feedback, TenantSms sms,
+            PartyContact contacts, PlatformTransactionManager transactions) {
+        this.sms = sms;
+        this.contacts = contacts;
+        this.tx = new TransactionTemplate(transactions);
         this.feedback = feedback;
         this.jdbc = jdbc;
         this.messenger = messenger;
@@ -97,12 +113,7 @@ public class InvoiceShareService {
     public Result share(Share in) {
         permissions.require(SEND);
         UUID tenantId = TenantContext.requireTenantId();
-        Bill bill = jdbc.query("""
-                select party_id, doc_no, grand_total, status from sales_invoice where tenant_id = ? and id = ?""",
-                (rs, i) -> new Bill(rs.getObject("party_id", UUID.class), rs.getString("doc_no"),
-                        rs.getBigDecimal("grand_total"), rs.getString("status")),
-                tenantId, in.invoiceId()).stream().findFirst().orElseThrow(() -> new MenoException(
-                        HttpStatus.NOT_FOUND, "CRM_BILL_NOT_FOUND", "We couldn’t find that bill."));
+        Bill bill = bill(tenantId, in.invoiceId());
         if (!"POSTED".equals(bill.status()) || bill.partyId() == null) {
             return new Result(false, "Only a posted bill with a named customer can be sent.");
         }
@@ -134,5 +145,46 @@ public class InvoiceShareService {
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_INVOICE, in.invoiceId(),
                 "Shared bill " + bill.docNo() + " on WhatsApp"));
         return new Result(sent, sent ? (fresh ? null : "This bill was already sent.") : (String) outcome.get("reason"));
+    }
+
+    /** Not one transaction: the message goes to the provider only after the bill has been read, and is logged by the SMS channel. */
+    public Result shareBySms(Share in) {
+        permissions.require(SEND);
+        UUID tenantId = TenantContext.requireTenantId();
+        record Target(Bill bill, PartyContact.Contact contact) {
+        }
+        Target target = tx.execute(s -> {
+            Bill bill = bill(tenantId, in.invoiceId());
+            return new Target(bill, bill.partyId() == null ? null : contacts.find(tenantId, bill.partyId()).orElse(null));
+        });
+        Bill bill = target.bill();
+        PartyContact.Contact contact = target.contact();
+        if (!"POSTED".equals(bill.status()) || contact == null || contact.merged()) {
+            return new Result(false, "Only a posted bill with a named customer can be sent.");
+        }
+        if (contact.phone() == null || contact.phone().isBlank()) {
+            return new Result(false, "This customer has no mobile number.");
+        }
+        if (!sms.ready(SMS_PURPOSE)) {
+            return new Result(false, "SMS is not ready: switch it on and add the bill template under Admin, Integrations, SMS. MENO also needs an SMS provider on the server.");
+        }
+        String name = contact.name().strip();
+        var result = sms.send(SMS_PURPOSE, "+91" + contact.phone(), List.of(
+                name.length() > SMS_NAME_MAX ? name.substring(0, SMS_NAME_MAX) : name, bill.docNo(),
+                bill.total().setScale(2, RoundingMode.HALF_UP).toPlainString()));
+        if (result.sent()) {
+            tx.executeWithoutResult(s -> audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_INVOICE,
+                    in.invoiceId(), "Shared bill " + bill.docNo() + " by SMS")));
+        }
+        return new Result(result.sent(), result.sent() ? null : result.error());
+    }
+
+    private Bill bill(UUID tenantId, UUID invoiceId) {
+        return jdbc.query("""
+                select party_id, doc_no, grand_total, status from sales_invoice where tenant_id = ? and id = ?""",
+                (rs, i) -> new Bill(rs.getObject("party_id", UUID.class), rs.getString("doc_no"),
+                        rs.getBigDecimal("grand_total"), rs.getString("status")),
+                tenantId, invoiceId).stream().findFirst().orElseThrow(() -> new MenoException(
+                        HttpStatus.NOT_FOUND, "CRM_BILL_NOT_FOUND", "We couldn’t find that bill."));
     }
 }

@@ -203,7 +203,7 @@ export function DataList<T>({ items, getKey, columns, stacked, compact, onSelect
   const rowClass = (key: string) =>
     cn("w-full px-4 py-2.5 text-left", onSelect && "hover:bg-hover", wide ? "grid min-h-10 items-center gap-3" : "flex flex-col gap-1", selectedKey === key && "bg-accent-wash");
   return (
-    <div className="overflow-hidden rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
+    <div data-slot="datalist" className="overflow-hidden rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
       {wide && (
         <div className="grid gap-3 border-b border-line bg-side px-4 py-2 text-[12.5px] font-medium text-ink-3" style={{ gridTemplateColumns: tracks }} aria-hidden="true">
           {columns.map((c) => (

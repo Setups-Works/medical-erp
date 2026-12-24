@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { isApiError } from "@meno/api-client";
 import { Button, Callout, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, formatCount, formatMoney } from "@meno/ui";
 import { salesInvoiceFilter } from "@meno/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
+import { NewButton } from "@/components/NewButton";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SALES_INVOICE_PAGE_SIZE, useSalesInvoices } from "../queries";
-import { SALES_INVOICE_PERMISSION, actionLabel, isDateRangeError, salesInvoiceErrorMessage } from "../utils";
+import { SALES_INVOICE_PERMISSION, isDateRangeError, salesInvoiceErrorMessage } from "../utils";
 import { SalesInvoiceList } from "./SalesInvoiceList";
 
 type StatusChoice = "ALL" | "POSTED" | "CANCELLED";
@@ -29,7 +32,9 @@ const STATUS_OPTIONS: { value: StatusChoice; label: string }[] = [
  * branch list needs a permission a counter user does not have.
  */
 export function SalesInvoicesScreen() {
+  const router = useRouter();
   const permissions = usePermissions();
+  const area = useDocEyebrow("Sales");
   const canView = permissions.has(SALES_INVOICE_PERMISSION);
   const [status, setStatus] = useState<StatusChoice>("ALL");
   const [search, setSearch] = useState("");
@@ -43,11 +48,15 @@ export function SalesInvoicesScreen() {
   const datesOk = !issue("from") && !issue("to");
   const filter = { q, status: status === "ALL" ? undefined : status, from: from || undefined, to: to || undefined };
   const invoices = useSalesInvoices(filter, page, (canView || permissions.isPending) && datesOk);
+  const nAll = useSalesInvoices({}, 0, canView);
+  const nPosted = useSalesInvoices({ status: "POSTED" }, 0, canView);
+  const nCancelled = useSalesInvoices({ status: "CANCELLED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, POSTED: nPosted.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (invoices.isError && isApiError(invoices.error) && invoices.error.status === 403);
 
   useEffect(() => setPage(0), [q, status, from, to]);
 
-  const header = { eyebrow: "Sales", title: "Sales invoices", description: "Every bill made at the counter or for a retailer, newest first." };
+  const header = { eyebrow: area, title: "Sales invoices" };
   if (denied) {
     return (
       <ReportPage {...header}>
@@ -75,7 +84,7 @@ export function SalesInvoicesScreen() {
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search invoice number, customer or GSTIN" label="Search sales invoices" data-testid="si-search" />
-        <Segmented aria-label="Status" value={status} onValueChange={(v) => setStatus(v as StatusChoice)} options={STATUS_OPTIONS} />
+        <Segmented aria-label="Status" value={status} onValueChange={(v) => setStatus(v as StatusChoice)} options={STATUS_OPTIONS.map((o) => ({ ...o, count: counts[o.value] }))} />
       </div>
       {searchError && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
       <FilterBar canClear={Boolean(from || to)} onClear={() => { setFrom(""); setTo(""); }} data-testid="si-dates">
@@ -115,32 +124,24 @@ export function SalesInvoicesScreen() {
   return (
     <ReportPage
       {...header}
+      actions={
+        <>
+          <Link href="/sales/pos/" className="inline-flex h-[34px] items-center rounded-ctl bg-raised px-[13px] text-[13px] font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-hover hover:text-ink pointer-coarse:h-10">
+            New retail bill
+          </Link>
+          <NewButton onClick={() => router.push("/sales/invoices/new/")} data-testid="si-new">
+            New invoice
+          </NewButton>
+        </>
+      }
       filters={filters}
       figures={figures}
       footer={<Pagination page={page} size={SALES_INVOICE_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={invoices.isFetching} noun="invoices" />}
     >
       {body}
-      <section className="flex flex-col gap-2" aria-label="Invoice actions" data-testid="si-actions">
-        <h2 className="text-[13px] font-medium text-ink">Invoice actions</h2>
-        <ul className="flex flex-col gap-2">
-          <li>
-            <Link href="/sales/invoices/new/" className="inline-flex h-9 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover">
-              New invoice
-            </Link>
-          </li>
-          {(data?.actions ?? []).map((a) => (
-            <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`si-action-${(a.key ?? "").toLowerCase()}`}>
-              <Button variant="outline" size="sm" disabled={!a.available}>
-                {actionLabel(a.key)}
-              </Button>
-              {!a.available && a.reason && <span className="text-[12.5px] text-ink-3">{a.reason}</span>}
-            </li>
-          ))}
-        </ul>
-        <p className="text-[12.5px] text-ink-3" data-testid="si-not-built">
-          Open an invoice by its number to see its lines and print it. This list is read only.
-        </p>
-      </section>
+      <p className="text-center text-[12px] text-ink-4" data-testid="si-note">
+        Open an invoice by its number to print it, send it or raise a return.
+      </p>
     </ReportPage>
   );
 }

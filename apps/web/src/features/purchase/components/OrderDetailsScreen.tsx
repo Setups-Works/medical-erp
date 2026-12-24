@@ -5,21 +5,21 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isApiError, type PurchaseOrderDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { ORDER_DEFAULT_REASON_MAX } from "@meno/validation";
 import { supplierHref } from "@/features/party/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useOrder, useOrderOptions } from "../queries";
-import { ORDERS_HREF, canCancel, canIssue, formatStamp, orderStatus, orderTimeline } from "../utils";
+import { ORDERS_HREF, canCancel, canEdit, canIssue, editOrderHref, formatStamp, orderStatus, orderTimeline } from "../utils";
 import { CancelOrderDialog, type OrderRef } from "./CancelOrderDialog";
 import { IssueOrderDialog } from "./IssueOrderDialog";
 
 /**
  * Purchase order details (/purchase/orders/[id], PUR-13 partly), served at /purchase/orders/detail?id= because the static
  * export can't pre-render ids (ADR-0003). Shows the order, its lines and a timeline of what the API records (created,
- * issued, cancelled). With purchase.order.manage: Issue (draft) and Cancel (draft or issued), with the version the person
+ * issued, cancelled). With purchase.order.manage: Edit and Issue (draft) and Cancel (draft or issued), with the version the person
  * saw. Receiving (pending, partly received, closed, received quantities, linked goods received notes and invoices) needs
  * goods received notes and purchase invoices, which are not built, so that section says so and shows no figure or status.
  * Needs purchase.order.view; the API checks every call. Esc goes back to the list.
@@ -61,13 +61,18 @@ export function OrderDetailsScreen() {
       title={
         <span className="inline-flex flex-wrap items-center gap-2">
           <span data-testid="po-title">{o?.docNo ?? "Purchase order"}</span>
-          {o && <Badge tint={status.tint}>{status.label}</Badge>}
+          {o && <StatusText tint={status.tint}>{status.label}</StatusText>}
         </span>
       }
       description={o?.supplier?.name ? `Order to ${o.supplier.name}.` : "What was ordered, and where the order stands."}
       actions={
         o && canManage && (canIssue(o.status) || canCancel(o.status)) ? (
           <span className="flex flex-wrap gap-2">
+            {canEdit(o.status) && (
+              <Button variant="outline" onClick={() => router.push(editOrderHref(o.id ?? ""))} data-testid="po-page-edit">
+                Edit
+              </Button>
+            )}
             {canIssue(o.status) && (
               <Button onClick={() => { setIssueError(null); setIssuing(ref(o)); }} data-testid="po-page-issue">
                 Issue

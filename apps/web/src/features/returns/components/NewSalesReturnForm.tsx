@@ -156,7 +156,7 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
               Change invoice
             </Button>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Field label="Reason" error={errors.reasonCode?.message} required>
               <Controller control={form.control} name="reasonCode" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={reasons.map((r) => ({ value: r.code ?? "", label: r.label ?? "" }))} placeholder="Choose" />} />
             </Field>

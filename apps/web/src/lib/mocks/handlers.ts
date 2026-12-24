@@ -2345,7 +2345,6 @@ const categoryHandlers = [
       if (ifMatchOf(request) !== row.version) return conflict();
       const checked = checkStorage(await body(request), row.id);
       if (checked instanceof Response) return checked;
-      if (row.active && !checked.active && mockWarehouseDefaults.some((d) => d.inId === row.id || d.outId === row.id)) return problem(409, "TENANCY_WAREHOUSE_IS_BRANCH_DEFAULT", "This is the branch's default warehouse. Choose another default in Warehouse settings first.");
       Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
     }),
@@ -2508,6 +2507,7 @@ const warehouseHandlers = [
       if (ifMatchOf(request) !== row.version) return conflict();
       const checked = checkWarehouse(await body(request), row.id, row.branchId);
       if (checked instanceof Response) return checked;
+      if (row.active && !checked.active && mockWarehouseDefaults.some((d) => d.inId === row.id || d.outId === row.id)) return problem(409, "TENANCY_WAREHOUSE_IS_BRANCH_DEFAULT", "This is the branch's default warehouse. Choose another default in Warehouse settings first.");
       Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
     }),
@@ -5967,7 +5967,7 @@ const stockRequestHandlers = [
 // ---- SMS integration (NTF-04): settings, templates and a log in memory; no provider is connected, so a test says so until a template is live and the "transport" flag is on.
 type MockSmsTemplate = { id: string; purpose: string; purposeLabel: string; name: string; dltTemplateId: string; category: string; categoryLabel: string; body: string; variables: number; active: boolean; version: number };
 const smsState = { setting: { enabled: false, senderId: undefined as string | undefined, entityId: undefined as string | undefined, version: 0, lastStatus: undefined as string | undefined, lastError: undefined as string | undefined, lastSentAt: undefined as string | undefined }, templates: [] as MockSmsTemplate[], recent: [] as { id: string; purpose: string; sentTo: string; status: string; error?: string; createdAt: string }[] };
-const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder" }, { code: "TEST", label: "Test message" }];
+const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder" }, { code: "TEST", label: "Test message" }, { code: "INVOICE", label: "Bill sent to a customer (name, bill number, total)" }];
 const SMS_CATEGORIES = [{ code: "TRANSACTIONAL", label: "Transactional" }, { code: "SERVICE_IMPLICIT", label: "Service (implicit consent)" }, { code: "SERVICE_EXPLICIT", label: "Service (explicit consent)" }, { code: "PROMOTIONAL", label: "Promotional" }];
 const smsView = () => ({ transportAvailable: true, setting: smsState.setting, templates: smsState.templates, recent: smsState.recent, purposes: SMS_PURPOSES, categories: SMS_CATEGORIES, variableMax: 30, bodyMax: 600 });
 const smsTemplateFrom = (b: { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean }, id: string, version: number): MockSmsTemplate => ({ id, purpose: b.purpose, purposeLabel: SMS_PURPOSES.find((p) => p.code === b.purpose)?.label ?? b.purpose, name: b.name, dltTemplateId: b.dltTemplateId, category: b.category, categoryLabel: SMS_CATEGORIES.find((c) => c.code === b.category)?.label ?? b.category, body: b.body, variables: b.body.split("{#var#}").length - 1, active: b.active !== false, version });
@@ -6477,7 +6477,7 @@ const printDesignHandlers = [
 ];
 
 // ---- WhatsApp usage and cost (NTF-08): in memory; two made-up messages so the tables have rows.
-type MockWaTemplate = { id: string; name: string; language: string; category: string; status: string; rejectionReason?: string; updatedAt: string; version: number };
+type MockWaTemplate = { id: string; name: string; language: string; category: string; status: string; rejectionReason?: string; body?: string; updatedAt: string; version: number };
 const waTemplates: MockWaTemplate[] = [];
 const waRates: { category: string; effectiveFrom: string; rate: string }[] = [];
 let waCap = { monthlyMessages: 0, monthlyCost: "0.00", alertPercent: 80, version: undefined as number | undefined };
@@ -6489,6 +6489,15 @@ const waMessages = [
 ];
 const whatsappUsageHandlers = [
   http.get(`${API}/whatsapp-usage/messages`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json({ items: waMessages, page: 0, size: 25, totalItems: waMessages.length, totalPages: 1 }) : denied()))),
+  http.get(`${API}/whatsapp-usage/library`, () => HttpResponse.json(mockLibrary())),
+  http.post(`${API}/whatsapp-usage/library`, async ({ request }) => {
+    const { code } = (await request.json()) as { code?: string };
+    mockLibraryCodes.filter((c) => (!code || c.code === code) && !mockLibraryAdded.has(c.code)).forEach((c) => {
+      mockLibraryAdded.add(c.code);
+      waTemplates.push({ id: crypto.randomUUID(), name: c.name, language: "en", category: c.category, status: "APPROVED", body: c.body, updatedAt: new Date().toISOString(), version: 0 });
+    });
+    return HttpResponse.json(mockLibrary());
+  }),
   http.get(`${API}/whatsapp-usage/templates`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json(waTemplates) : denied()))),
   http.post(`${API}/whatsapp-usage/templates`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
@@ -10666,9 +10675,9 @@ const SAMPLE_SALES_INVOICES = Array.from({ length: 30 }, (_, k) => {
 });
 const SALES_DETAIL_ACTION_REASONS: [string, string][] = [
   ["REPRINT", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."],
-  ["SHARE_WHATSAPP", "Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."],
-  ["SHARE_SMS", "Sharing by SMS needs an SMS provider, which is not set up yet."],
-  ["CANCEL", "A posted invoice is never cancelled. Make a sales return: posting it raises the credit note."],
+  ["SHARE_WHATSAPP", "Only a posted invoice with a named customer can be sent."],
+  ["SHARE_SMS", "Only a posted invoice with a named customer can be sent."],
+  ["CANCEL", "Only a posted invoice can be cancelled, by a sales return."],
 ];
 const salesInvoiceDetail = (row: (typeof SAMPLE_SALES_INVOICES)[number]) => {
   const n = row.lineCount;
@@ -10718,7 +10727,7 @@ const salesInvoiceDetail = (row: (typeof SAMPLE_SALES_INVOICES)[number]) => {
     cancelReason: cancelled ? "Returned by the customer" : null,
     createdByName: "Sample Cashier",
     version: 0,
-    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: key === "REPRINT" && !cancelled, reason })),
+    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: !cancelled && (key === "REPRINT" || key === "CANCEL" || (key.startsWith("SHARE_") && row.partyId !== null)), reason })),
   };
 };
 // Bill reprint: copies printed so far per invoice (in memory, a reload resets it). Copy 1 is the original, later ones are duplicates.
@@ -11747,6 +11756,46 @@ const purchaseOrderHandlers = [
       };
       saveOrderStore(tenant, { orders: [...store.orders, order], counter, keys: key ? { ...store.keys, [key]: order.id } : store.keys });
       return orderReply(order, 201);
+    }),
+  ),
+  http.put(
+    `${API}/purchase-orders/:id`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const o = findOrder(store, params.id);
+      if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+      const v = orderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (orderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status !== "DRAFT") return problem(409, "PURCHASE_ORDER_NOT_DRAFT", `Only a draft order can be changed. This one is ${o.status.toLowerCase()}.`);
+      const b = (await request.json()) as { supplierId?: string; expectedDate?: string; notes?: string; lines?: { itemId?: string; qty?: string; rate?: string }[] };
+      const lines = b.lines ?? [];
+      if (lines.length === 0) return problem(400, "PURCHASE_ORDER_LINES_REQUIRED", "Add at least one medicine to the order.", { field: "lines" });
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const built: MockOrderLine[] = [];
+      for (const [i, l] of lines.entries()) {
+        const item = mockItems().find((x) => x.id === l.itemId);
+        if (!item) return problem(404, "PURCHASE_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field: `lines[${i}].itemId` });
+        if (!ORDER_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "PURCHASE_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
+        if (!ORDER_RATE.test(l.rate ?? "")) return problem(400, "PURCHASE_ORDER_RATE_INVALID", "Enter a rate of 0 or more and below 1000000, with up to 4 decimals.", { field: `lines[${i}].rate` });
+        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, qty: fixed(d(l.qty ?? "0"), 3), rate: fixed(d(l.rate ?? "0"), 4), amount: fixed(d(l.qty ?? "0").times(d(l.rate ?? "0")), 4) });
+      }
+      const next: MockOrder = {
+        ...o,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        supplierCode: supplier.code,
+        expectedDate: b.expectedDate || undefined,
+        notes: (b.notes ?? "").trim() || undefined,
+        lines: built,
+        subtotal: fixed(built.reduce((sum, l) => sum.plus(l.amount), d(0)), 4),
+        version: o.version + 1,
+      };
+      saveOrderStore(tenant, upsertOrder(store, next));
+      return orderReply(next);
     }),
   ),
   http.post(
@@ -14932,7 +14981,7 @@ function posPrice(body: PosMockBill) {
   return { lines, services, grand, couponProblem, offers: offerSum > 0n ? running.slice(0, 1).map((x) => ({ offerId: x.id, name: x.name, couponCode: x.couponCode, discount: posText(offerSum) })) : [], totals: { offerDiscount: posText(offerSum), services: posText(servicesTotal), subTotal: posText(sub), itemDiscount: posText(itemDisc), billDiscount: posText(billDisc), taxable: posText(taxableSum), cgst: posText(cgst), sgst: posText(gstSum - cgst), igst: "0.00", cess: "0.00", roundOff: posText(grand - total), grandTotal: posText(grand) } };
 }
 /** Gift vouchers (/crm/vouchers, CRM-09): a new page load starts without any. */
-type MockGiftVoucher = { id: string; code: string; branchName: string; value: bigint; balance: bigint; soldOn: string; expiresOn: string; recipient?: string; status: string; version: number; entries: Record<string, unknown>[] };
+type MockGiftVoucher = { id: string; code: string; branchName: string; value: bigint; balance: bigint; soldOn: string; expiresOn: string; recipient?: string; partyId?: string; status: string; version: number; entries: Record<string, unknown>[] };
 const giftVoucherStore: MockGiftVoucher[] = [];
 const voucherByCode = (typed: string | undefined) => giftVoucherStore.find((v) => v.code === (typed ?? "").replace(/[\s-]/g, "").toUpperCase());
 const giftVoucherState = (v: MockGiftVoucher) => (v.status !== "ACTIVE" ? v.status : v.balance === 0n ? "USED" : v.expiresOn < offerToday() ? "EXPIRED" : "ACTIVE");
@@ -14965,6 +15014,11 @@ const giftVoucherHandlers = [
   http.get(`${API}/gift-vouchers/options`, withAuth(({ user, tenant }) => (permissionsOf(user).includes("sales.voucher.view")
     ? HttpResponse.json({ branches: giftVoucherBranches(tenant), tenders: giftVoucherTenders, maxValue: "10000", expiresOn: `${Number(offerToday().slice(0, 4)) + 1}${offerToday().slice(4).replace("-02-29", "-02-28")}` })
     : denied()))),
+  http.get(`${API}/gift-vouchers/usable`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.bill.create")) return denied();
+    const partyId = new URL(request.url).searchParams.get("partyId");
+    return HttpResponse.json(giftVoucherStore.filter((v) => v.partyId === partyId && giftVoucherState(v) === "ACTIVE").map((v) => ({ last4: v.code.slice(8), balance: posText(v.balance), expiresOn: v.expiresOn })));
+  })),
   http.get(`${API}/gift-vouchers/:id`, withAuth<{ id: string }>(({ user, params }) => {
     if (!permissionsOf(user).includes("sales.voucher.view")) return denied();
     const v = giftVoucherStore.find((x) => x.id === params.id);
@@ -14977,10 +15031,10 @@ const giftVoucherHandlers = [
   })),
   http.post(`${API}/gift-vouchers`, withAuth(async ({ user, tenant, request }) => {
     if (!permissionsOf(user).includes("sales.voucher.manage")) return denied();
-    const body = (await request.json()) as { id: string; branchId?: string; value: string; tender: string; reference?: string; recipient?: string; expiresOn: string };
+    const body = (await request.json()) as { id: string; branchId?: string; value: string; tender: string; reference?: string; recipient?: string; partyId?: string; expiresOn: string };
     const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => letters[n % letters.length]).join("");
-    const v: MockGiftVoucher = { id: body.id, code, branchName: giftVoucherBranches(tenant).find((b) => b.code === body.branchId)?.label ?? "Main shop", value: posPaise(body.value), balance: posPaise(body.value), soldOn: offerToday(), expiresOn: body.expiresOn, recipient: body.recipient, status: "ACTIVE", version: 0, entries: [] };
+    const v: MockGiftVoucher = { id: body.id, code, branchName: giftVoucherBranches(tenant).find((b) => b.code === body.branchId)?.label ?? "Main shop", value: posPaise(body.value), balance: posPaise(body.value), soldOn: offerToday(), expiresOn: body.expiresOn, recipient: body.recipient, partyId: body.partyId, status: "ACTIVE", version: 0, entries: [] };
     voucherMove(v, "SALE", v.value, { tender: body.tender, reference: body.reference });
     giftVoucherStore.push(v);
     return HttpResponse.json(giftVoucherView(v, true), { status: 201 });
@@ -17304,6 +17358,13 @@ const marketplaceHandlers = [
   ),
 ];
 
+const mockLibraryCodes = [
+  { code: "BILL", area: "Sales", usedFor: "Bill shared with a customer", name: "bill_ready", category: "UTILITY", body: "Hello {{1}}, your bill {{2}} for Rs {{3}} is ready. Thank you for shopping with us.", values: "customer name, bill number, total", usedOn: "/admin/integrations/whatsapp", automatic: false, cloudReady: true },
+  { code: "STOCK_AVAILABLE", area: "Purchase and stock", usedFor: "Requested medicine is in stock", name: "meno_stock_available", category: "UTILITY", body: "Hello {{1}}, {{2}} that you asked for is now available at {{3}}. Please visit us.", values: "customer name, medicine, shop", usedOn: "/crm/stock-requests", automatic: true, cloudReady: true },
+];
+const mockLibraryAdded = new Set<string>();
+const mockLibrary = () => mockLibraryCodes.map((c) => ({ ...c, added: mockLibraryAdded.has(c.code) }));
+
 const mockLinkedDevice = { provider: "CLOUD_API", available: true, linked: false, status: "DISCONNECTED", dailyLimit: 200, maxDailyLimit: 1000, sentToday: 0 };
 
 export const builtHandlers = [
@@ -17486,6 +17547,7 @@ export const builtHandlers = [
     return HttpResponse.json(mockLinkedDevice);
   }),
   http.get(`${API}/crm/invoice-shares/settings`, () => HttpResponse.json({})),
+  http.post(`${API}/crm/invoice-shares/sms`, () => HttpResponse.json({ sent: false, reason: "SMS is not ready: switch it on and add the bill template under Admin, Integrations, SMS." })),
   http.post(`${API}/crm/invoice-shares`, () => HttpResponse.json({ sent: false, reason: "WhatsApp is not connected." })),
   http.get(`${API}/gst/returns/summary`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", months: [{ period: "2026-12", outputTax: "50.00", inputCredit: "20.00", cashPayable: "30.00" }] })),
   http.get(`${API}/gst/returns/gstr1/export`, () => new HttpResponse("{}", { headers: { "Content-Type": "application/json" } })),

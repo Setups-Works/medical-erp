@@ -8,12 +8,14 @@ import { useSuppliers } from "@/features/party/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { PRICE_ANALYSIS_PAGE_SIZE, usePriceAnalysisDetail, usePriceAnalysisItems } from "../queries";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 const VIEW_PERMISSION = "purchase.supplierprice.view";
 const ALL = "all";
 
 export function PurchasePriceAnalysisScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Purchase");
   const canView = permissions.has(VIEW_PERMISSION);
   const [search, setSearch] = useState("");
   const [supplierId, setSupplierId] = useState(ALL);
@@ -50,7 +52,7 @@ export function PurchasePriceAnalysisScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const header = { eyebrow: "Purchase", title: "Purchase price analysis", description: "Compare purchase rates across suppliers and over time." };
+  const header = { eyebrow, title: "Purchase price analysis", };
   if (!permissions.isPending && !canView) {
     return <ReportPage {...header}><Callout tone="warning">You don&rsquo;t have permission to see purchase price analysis. Ask the business owner if you need it.</Callout></ReportPage>;
   }
@@ -71,7 +73,7 @@ export function PurchasePriceAnalysisScreen() {
       data-testid="price-analysis-filters"
     >
       <div className="sm:w-[280px]">
-        <SearchInput value={search} onChange={setSearch} placeholder="Medicine name or code" label="Search medicines" data-testid="price-analysis-search" />
+        <SearchInput className="sm:w-full" value={search} onChange={setSearch} placeholder="Medicine name or code" label="Search medicines" data-testid="price-analysis-search" />
       </div>
       <Field label="Supplier">
         <Select value={supplierId} onValueChange={setSupplierId} options={supplierOptions} />
