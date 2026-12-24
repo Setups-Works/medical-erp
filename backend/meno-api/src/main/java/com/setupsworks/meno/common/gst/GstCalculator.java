@@ -35,8 +35,16 @@ public final class GstCalculator {
      */
     public enum DiscountOrder { SCHEME_FIRST, TRADE_FIRST }
 
-    /** {@code discountPct} and {@code schemePct} may be null (treated as zero). */
-    public record LineInput(BigDecimal rate, BigDecimal qty, BigDecimal discountPct, BigDecimal schemePct, BigDecimal gstRate) {
+    /**
+     * Percentages may be null (treated as zero). Cash then special discount (PTY-27) come off what scheme and trade
+     * discount leave, before GST (CALCULATIONS.md section 2).
+     */
+    public record LineInput(BigDecimal rate, BigDecimal qty, BigDecimal discountPct, BigDecimal schemePct, BigDecimal gstRate,
+            BigDecimal cashDiscountPct, BigDecimal specialDiscountPct) {
+
+        public LineInput(BigDecimal rate, BigDecimal qty, BigDecimal discountPct, BigDecimal schemePct, BigDecimal gstRate) {
+            this(rate, qty, discountPct, schemePct, gstRate, null, null);
+        }
     }
 
     public record LineResult(BigDecimal gross, BigDecimal scheme, BigDecimal discount, BigDecimal taxable, BigDecimal gst,
@@ -67,13 +75,19 @@ public final class GstCalculator {
         return new BigDecimal[] {scheme, discount};
     }
 
+    /** Takes the cash discount, then the special discount, each from what is left, 4 dp. */
+    private static BigDecimal afterCashAndSpecial(BigDecimal amount, LineInput l) {
+        BigDecimal left = amount.subtract(round(div(amount.multiply(orZero(l.cashDiscountPct())), HUNDRED), 4));
+        return left.subtract(round(div(left.multiply(orZero(l.specialDiscountPct())), HUNDRED), 4));
+    }
+
     public static LineResult line(LineInput l, PriceMode mode, boolean intraState, SplitRounding split, DiscountOrder order) {
         BigDecimal g = l.gstRate();
         BigDecimal gross = round(l.rate().multiply(l.qty()), 4);
         BigDecimal[] parts = discounts(gross, l, order);
         BigDecimal scheme = parts[0];
         BigDecimal discount = parts[1];
-        BigDecimal amount = gross.subtract(scheme).subtract(discount);
+        BigDecimal amount = afterCashAndSpecial(gross.subtract(scheme).subtract(discount), l);
         BigDecimal taxable;
         BigDecimal gst;
         if (mode == PriceMode.MRP_INCLUSIVE) {

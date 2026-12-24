@@ -2,7 +2,7 @@ import type { PurchaseEntryDetail } from "@meno/api-client";
 import { calcLine, d, fixed, round, type Dec } from "@meno/billing-engine";
 
 /** The typed parts of a line that the totals need. Money and quantities stay decimal text. */
-export type EstimateLine = { qty: string; freeQty: string; rate: string; schemePct: string; discountPct: string };
+export type EstimateLine = { qty: string; freeQty: string; rate: string; schemePct: string; discountPct: string; cashDiscountPct?: string; specialDiscountPct?: string };
 
 export type LineEstimate = { taxable: string; /** "" while the GST rate is not known. */ gst: string; amount: string };
 
@@ -35,7 +35,7 @@ const qtyText = (x: Dec) => round(x, 3).toString();
 
 /**
  * What the bill adds up to while it is being typed, with the same maths as the server (billing-engine: rate before GST,
- * scheme then trade discount, GST per line). An estimate: the server's figures, tax split and round-off replace it on save.
+ * scheme, trade, cash then special discount, GST per line). An estimate: the server's figures, tax split and round-off replace it on save.
  * `gstRates` is per line; undefined means not known yet.
  */
 export function estimateEntry(lines: readonly EstimateLine[], gstRates: readonly (string | undefined)[], charges: readonly string[]): EntryEstimate {
@@ -45,11 +45,11 @@ export function estimateEntry(lines: readonly EstimateLine[], gstRates: readonly
   const out = lines.map((l, i) => {
     const known = gstRates[i];
     const rate = known === undefined ? undefined : d(known).toString();
-    const r = calcLine({ rate: dec(l.rate).toString(), qty: dec(l.qty).toString(), schemePct: pct(l.schemePct), discountPct: pct(l.discountPct), gstRate: rate ?? "0" }, "EXCLUSIVE", true);
+    const r = calcLine({ rate: dec(l.rate).toString(), qty: dec(l.qty).toString(), schemePct: pct(l.schemePct), discountPct: pct(l.discountPct), cashDiscountPct: pct(l.cashDiscountPct ?? ""), specialDiscountPct: pct(l.specialDiscountPct ?? ""), gstRate: rate ?? "0" }, "EXCLUSIVE", true);
     qty = qty.plus(dec(l.qty));
     free = free.plus(dec(l.freeQty));
     gross = gross.plus(r.gross);
-    discount = discount.plus(r.scheme).plus(r.discount);
+    discount = discount.plus(r.gross).minus(r.taxable);
     taxable = taxable.plus(r.taxable);
     if (rate === undefined) complete = false;
     else {

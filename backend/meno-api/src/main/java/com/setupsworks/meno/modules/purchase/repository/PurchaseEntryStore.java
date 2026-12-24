@@ -41,7 +41,8 @@ public class PurchaseEntryStore {
 
     public record Line(UUID id, int lineNo, UUID itemId, String itemCode, String itemName, String batchNo,
             LocalDate expiry, BigDecimal qty, BigDecimal freeQty, BigDecimal rate, BigDecimal mrp, BigDecimal ptr,
-            BigDecimal pts, BigDecimal sellingRate, BigDecimal schemePct, BigDecimal discountPct, BigDecimal gstRate,
+            BigDecimal pts, BigDecimal sellingRate, BigDecimal schemePct, BigDecimal discountPct, BigDecimal cashDiscountPct,
+            BigDecimal specialDiscountPct, BigDecimal gstRate,
             BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal total) {
     }
 
@@ -168,17 +169,18 @@ public class PurchaseEntryStore {
         for (Line l : lines) {
             jdbc.update("""
                     insert into purchase_line (id, tenant_id, invoice_id, line_no, item_id, batch_no, expiry_date, qty,
-                        free_qty, rate, mrp, ptr, pts, selling_rate, scheme_pct, discount_pct, gst_rate, taxable, cgst,
+                        free_qty, rate, mrp, ptr, pts, selling_rate, scheme_pct, discount_pct, cash_discount_pct,
+                        special_discount_pct, gst_rate, taxable, cgst,
                         sgst, igst, line_total, created_at, created_by, updated_at, updated_by)
                     values (:line, :tenantId, :id, :no, :item, :batchNo, :expiry, :qty, :free, :rate, :mrp, :ptr, :pts,
-                        :selling, :scheme, :disc, :gst, :taxable, :cgst, :sgst, :igst, :total, :now, :by, :now, :by)""",
+                        :selling, :scheme, :disc, :cash, :special, :gst, :taxable, :cgst, :sgst, :igst, :total, :now, :by, :now, :by)""",
                     new MapSqlParameterSource("tenantId", tenantId).addValue("line", l.id()).addValue("id", h.id())
                             .addValue("no", l.lineNo()).addValue("item", l.itemId()).addValue("batchNo", l.batchNo())
                             .addValue("expiry", Date.valueOf(l.expiry())).addValue("qty", l.qty())
                             .addValue("free", l.freeQty()).addValue("rate", l.rate()).addValue("mrp", l.mrp())
                             .addValue("ptr", l.ptr(), Types.NUMERIC).addValue("pts", l.pts(), Types.NUMERIC)
                             .addValue("selling", l.sellingRate(), Types.NUMERIC).addValue("scheme", l.schemePct())
-                            .addValue("disc", l.discountPct()).addValue("gst", l.gstRate())
+                            .addValue("disc", l.discountPct()).addValue("cash", l.cashDiscountPct()).addValue("special", l.specialDiscountPct()).addValue("gst", l.gstRate())
                             .addValue("taxable", l.taxable()).addValue("cgst", l.cgst()).addValue("sgst", l.sgst())
                             .addValue("igst", l.igst()).addValue("total", l.total())
                             .addValue("now", Timestamp.from(now)).addValue("by", userId, Types.OTHER));
@@ -205,7 +207,8 @@ public class PurchaseEntryStore {
     public List<Line> lines(UUID tenantId, UUID invoiceId) {
         return jdbc.query("""
                 select l.id, l.line_no, l.item_id, m.code, m.name, l.batch_no, l.expiry_date, l.qty, l.free_qty,
-                       l.rate, l.mrp, l.ptr, l.pts, l.selling_rate, l.scheme_pct, l.discount_pct, l.gst_rate,
+                       l.rate, l.mrp, l.ptr, l.pts, l.selling_rate, l.scheme_pct, l.discount_pct, l.cash_discount_pct,
+                       l.special_discount_pct, l.gst_rate,
                        l.taxable, l.cgst, l.sgst, l.igst, l.line_total
                   from purchase_line l
                   join item m on m.tenant_id = l.tenant_id and m.id = l.item_id
@@ -217,7 +220,8 @@ public class PurchaseEntryStore {
                         rs.getBigDecimal("qty"), rs.getBigDecimal("free_qty"), rs.getBigDecimal("rate"),
                         rs.getBigDecimal("mrp"), rs.getBigDecimal("ptr"), rs.getBigDecimal("pts"),
                         rs.getBigDecimal("selling_rate"), rs.getBigDecimal("scheme_pct"),
-                        rs.getBigDecimal("discount_pct"), rs.getBigDecimal("gst_rate"), rs.getBigDecimal("taxable"),
+                        rs.getBigDecimal("discount_pct"), rs.getBigDecimal("cash_discount_pct"),
+                        rs.getBigDecimal("special_discount_pct"), rs.getBigDecimal("gst_rate"), rs.getBigDecimal("taxable"),
                         rs.getBigDecimal("cgst"), rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"),
                         rs.getBigDecimal("line_total")));
     }

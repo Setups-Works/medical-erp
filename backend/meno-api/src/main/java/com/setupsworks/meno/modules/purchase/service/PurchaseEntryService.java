@@ -115,7 +115,13 @@ public class PurchaseEntryService {
     /** One line as typed: money and quantities are decimal text, expiry is MM/YYYY. Prices are per pack. */
     public record PurchaseLineInput(UUID itemId, String batchNo, String expiry, String qty, String freeQty,
             String rate, String mrp, String ptr, String pts, String sellingRate, String schemePct,
-            String discountPct) {
+            String discountPct, String cashDiscountPct, String specialDiscountPct) {
+
+        /** A line without cash or special discount (inbox drafts). */
+        public PurchaseLineInput(UUID itemId, String batchNo, String expiry, String qty, String freeQty, String rate,
+                String mrp, String ptr, String pts, String sellingRate, String schemePct, String discountPct) {
+            this(itemId, batchNo, expiry, qty, freeQty, rate, mrp, ptr, pts, sellingRate, schemePct, discountPct, null, null);
+        }
     }
 
     public record PurchaseEntry(UUID supplierId, UUID branchId, String supplierInvoiceNo,
@@ -125,7 +131,8 @@ public class PurchaseEntryService {
 
     public record PurchaseEntryLine(int lineNo, UUID itemId, String itemCode, String itemName, String batchNo,
             String expiry, String qty, String freeQty, String rate, String mrp, String ptr, String pts,
-            String sellingRate, String schemePct, String discountPct, String gstRate, String taxable, String cgst,
+            String sellingRate, String schemePct, String discountPct, String cashDiscountPct, String specialDiscountPct,
+            String gstRate, String taxable, String cgst,
             String sgst, String igst, String total) {
     }
 
@@ -142,7 +149,7 @@ public class PurchaseEntryService {
 
     private record Checked(ItemFacts item, String batchNo, LocalDate expiry, BigDecimal qty, BigDecimal free,
             BigDecimal rate, BigDecimal mrp, BigDecimal ptr, BigDecimal pts, BigDecimal selling, BigDecimal scheme,
-            BigDecimal discount, BigDecimal gstRate) {
+            BigDecimal discount, BigDecimal cashDiscount, BigDecimal specialDiscount, BigDecimal gstRate) {
     }
 
     @Transactional(readOnly = true)
@@ -207,7 +214,7 @@ public class PurchaseEntryService {
             intraState = supplierState.equals(store.branchState(tenantId, branchId));
         }
         var amounts = tax.compute(lines.stream().map(l -> new PurchaseTax.Line(l.rate(), l.qty(), l.scheme(),
-                l.discount(), l.gstRate())).toList(), intraState, settings.flag("pricing.round_grand_total"),
+                l.discount(), l.gstRate(), l.cashDiscount(), l.specialDiscount())).toList(), intraState, settings.flag("pricing.round_grand_total"),
                 "TRADE_FIRST".equals(settings.option("pricing.discount_order")));
 
         UUID id = Uuids.v7();
@@ -217,10 +224,11 @@ public class PurchaseEntryService {
         for (int i = 0; i < lines.size(); i++) {
             Checked l = lines.get(i);
             var a = amounts.lines().get(i);
-            discountTotal = discountTotal.add(a.scheme()).add(a.discount());
+            // Everything taken off the gross: scheme, trade, cash and special discount.
+            discountTotal = discountTotal.add(l.rate().multiply(l.qty()).setScale(4, RoundingMode.HALF_UP).subtract(a.taxable()));
             rows.add(new PurchaseEntryStore.Line(Uuids.v7(), i + 1, l.item().id(), l.item().code(), l.item().name(),
                     l.batchNo(), l.expiry(), l.qty(), l.free(), l.rate(), l.mrp(), l.ptr(), l.pts(), l.selling(),
-                    l.scheme(), l.discount(), l.gstRate(), a.taxable(), a.cgst(), a.sgst(), a.igst(), a.total()));
+                    l.scheme(), l.discount(), l.cashDiscount(), l.specialDiscount(), l.gstRate(), a.taxable(), a.cgst(), a.sgst(), a.igst(), a.total()));
         }
         Header header = new Header(id, branchId, null, fy.id(), docNo, today, supplier.id(), supplier.name(), number,
                 date, "DRAFT", notes, amounts.taxable(), amounts.cgst(), amounts.sgst(), amounts.igst(),
@@ -388,7 +396,9 @@ public class PurchaseEntryService {
             }
             BigDecimal scheme = percent(l.schemePct(), at + "check the scheme %.", i, "schemePct");
             BigDecimal discount = percent(l.discountPct(), at + "check the discount %.", i, "discountPct");
-            out.add(new Checked(item, batch, expiry, qty, free, rate, mrp, ptr, pts, selling, scheme, discount,
+            BigDecimal cash = percent(l.cashDiscountPct(), at + "check the cash discount %.", i, "cashDiscountPct");
+            BigDecimal special = percent(l.specialDiscountPct(), at + "check the special discount %.", i, "specialDiscountPct");
+            out.add(new Checked(item, batch, expiry, qty, free, rate, mrp, ptr, pts, selling, scheme, discount, cash, special,
                     chargesTax ? gstRate(item, invoiceDate, at, i) : BigDecimal.ZERO));
         }
         return out;
@@ -471,7 +481,8 @@ public class PurchaseEntryService {
                 l.itemId(), l.itemCode(), l.itemName(), l.batchNo(),
                 l.expiry() == null ? null : String.format("%02d/%d", l.expiry().getMonthValue(), l.expiry().getYear()),
                 plain(l.qty()), plain(l.freeQty()), plain(l.rate()), plain(l.mrp()), plain(l.ptr()), plain(l.pts()),
-                plain(l.sellingRate()), plain(l.schemePct()), plain(l.discountPct()), plain(l.gstRate()),
+                plain(l.sellingRate()), plain(l.schemePct()), plain(l.discountPct()), plain(l.cashDiscountPct()),
+                plain(l.specialDiscountPct()), plain(l.gstRate()),
                 money(l.taxable()), money(l.cgst()), money(l.sgst()), money(l.igst()), money(l.total()))).toList();
         return new PurchaseEntryDetail(h.id(), h.branchId(), h.branchName(), h.docNo(), h.docDate(), h.supplierId(),
                 h.supplierName(), h.supplierInvoiceNo(), h.supplierInvoiceDate(), h.status(), h.notes(),

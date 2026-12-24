@@ -104,6 +104,8 @@ export function PurchaseInvoiceView({ id }: { id: string }) {
             <Th numeric>Rate</Th>
             <Th numeric>Scheme %</Th>
             <Th numeric>Disc %</Th>
+            <Th numeric>Cash %</Th>
+            <Th numeric>Spl %</Th>
             <Th numeric>GST</Th>
             <Th numeric>Taxable</Th>
             <Th numeric>Amount</Th>
@@ -127,6 +129,8 @@ export function PurchaseInvoiceView({ id }: { id: string }) {
                 <Td numeric>{formatMoney(l.rate)}</Td>
                 <Td numeric>{l.schemePct || "0"}</Td>
                 <Td numeric>{l.discountPct || "0"}</Td>
+                <Td numeric>{l.cashDiscountPct || "0"}</Td>
+                <Td numeric>{l.specialDiscountPct || "0"}</Td>
                 <Td numeric>{l.gstRate}%</Td>
                 <Td numeric>{formatMoney(l.taxable)}</Td>
                 <Td numeric className="font-medium">{formatMoney(l.total)}</Td>

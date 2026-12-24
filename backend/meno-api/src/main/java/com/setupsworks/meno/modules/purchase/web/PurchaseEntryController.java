@@ -46,11 +46,12 @@ class PurchaseEntryController {
             @NotBlank(message = "Enter the rate.") @Size(max = 14) String rate,
             @NotBlank(message = "Enter the MRP.") @Size(max = 14) String mrp, @Size(max = 14) String ptr,
             @Size(max = 14) String pts, @Size(max = 14) String sellingRate, @Size(max = 6) String schemePct,
-            @Size(max = 6) String discountPct) {
+            @Size(max = 6) String discountPct, @Size(max = 6) String cashDiscountPct,
+            @Size(max = 6) String specialDiscountPct) {
 
         PurchaseLineInput input() {
             return new PurchaseLineInput(itemId, batchNo, expiry, qty, freeQty, rate, mrp, ptr, pts, sellingRate,
-                    schemePct, discountPct);
+                    schemePct, discountPct, cashDiscountPct, specialDiscountPct);
         }
     }
 

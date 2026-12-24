@@ -21,6 +21,8 @@ gst            = taxable_after_cd × gst_rate      split CGST+SGST (intra-state)
 line_total     = taxable_after_cd + gst
 ```
 
+Purchase entry (PTY-27): cash discount % then special discount % are each taken from what the scheme and trade discount leave, before GST. Blank means none; the screen starts a new line with the supplier's usual percentages.
+
 **Retail MRP-inclusive billing:** when the rate is MRP (tax-inclusive), back-calculate: `taxable = mrp_total / (1 + gst_rate)`; GST = `mrp_total − taxable`. Discounts on MRP apply before back-calculation.
 
 ## 3. Rounding
