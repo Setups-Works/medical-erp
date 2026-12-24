@@ -9,6 +9,8 @@ export const NEW_INVOICE_HREF = "/purchase/invoices/new/";
 export const NUMBER_SERIES_HREF = "/admin/number-series/";
 /** Full order page: /purchase/orders/[id] in PAGES.md, served with the id in the query because the static export can't pre-render ids (ADR-0003). */
 export const orderHref = (id: string) => `/purchase/orders/detail/?id=${encodeURIComponent(id)}`;
+/** Change a draft order (PUT /purchase-orders/{id}); the id is in the query for the same static-export reason. */
+export const editOrderHref = (id: string) => `/purchase/orders/edit/?id=${encodeURIComponent(id)}`;
 
 /** "04 Dec 2026, 14:05" in the browser's time zone, from an ISO timestamp; "" when missing or not a date. */
 export function formatStamp(value: string | null | undefined): string {
@@ -65,6 +67,7 @@ export function invoiceStatus(status: string | undefined): { label: string; tint
 }
 
 export const canIssue = (status: string | undefined) => status === "DRAFT";
+export const canEdit = (status: string | undefined) => status === "DRAFT";
 export const canCancel = (status: string | undefined) => status === "DRAFT" || status === "ISSUED";
 
 /** Friendly messages for the codes this feature knows; the order screens never show raw server text for any other code. */
@@ -76,7 +79,7 @@ const MESSAGES: Record<string, string> = {
   TENANCY_NUMBER_SERIES_INACTIVE: "The purchase order series for this branch is switched off. Ask the business owner to turn it on under Number series.",
   TENANCY_NUMBER_SERIES_EXHAUSTED: "The purchase order series for this branch has run out of numbers. Ask the business owner to extend it under Number series.",
   PURCHASE_ORDER_NOT_FOUND: "This purchase order doesn't exist any more.",
-  PURCHASE_ORDER_NOT_DRAFT: "Only a draft order can be issued. The list has been reloaded.",
+  PURCHASE_ORDER_NOT_DRAFT: "This order is no longer a draft, so it can't be changed or issued. Reload to see it.",
   PURCHASE_ORDER_NOT_CANCELLABLE: "This order is already cancelled.",
   PURCHASE_ORDER_NO_LINES: "Add at least one medicine before issuing the order.",
   PURCHASE_ORDER_NO_BRANCH: "You are not assigned to a branch yet. Ask the owner to add you to one.",
@@ -94,7 +97,7 @@ const MESSAGES: Record<string, string> = {
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
 };
 /** Codes whose server text names the medicine or the limit, so it is more useful than the generic line above (all user-written). */
-const SERVER_TEXT = new Set(["PURCHASE_ORDER_APPROVAL_REQUIRED", "PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_INVOICE_STATUS_INVALID", "PURCHASE_INVOICE_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
+const SERVER_TEXT = new Set(["PURCHASE_ORDER_APPROVAL_REQUIRED", "TRADE_ORDER_NOT_EDITABLE", "PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_INVOICE_STATUS_INVALID", "PURCHASE_INVOICE_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
 
 export function orderErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback;

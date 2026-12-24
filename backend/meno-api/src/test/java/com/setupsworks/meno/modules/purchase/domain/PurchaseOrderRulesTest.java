@@ -100,6 +100,9 @@ class PurchaseOrderRulesTest {
 
     @Test
     void statusMachineAllowsOnlyTheAgreedTransitions() {
+        assertThat(PurchaseOrderStatus.DRAFT.canEdit()).isTrue();
+        assertThat(PurchaseOrderStatus.ISSUED.canEdit()).isFalse();
+        assertThat(PurchaseOrderStatus.CANCELLED.canEdit()).isFalse();
         assertThat(PurchaseOrderStatus.DRAFT.canIssue()).isTrue();
         assertThat(PurchaseOrderStatus.ISSUED.canIssue()).isFalse();
         assertThat(PurchaseOrderStatus.CANCELLED.canIssue()).isFalse();

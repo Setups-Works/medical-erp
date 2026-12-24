@@ -46,8 +46,8 @@ const header = (
  * Add purchase order (/purchase/orders/new, PUR-01): pick the supplier, add medicines with quantity and the expected rate
  * (filled from the supplier's agreed rate when there is one), see the subtotal, and save a draft. The order number comes
  * from the branch's Purchase order series. Needs purchase.order.manage; the API checks everything again. Ctrl+Enter
- * saves, Esc leaves (asks first when something was entered). Sending it to the supplier, editing a draft and receiving
- * are not built yet.
+ * saves, Esc leaves (asks first when something was entered). Sending it to the supplier and receiving
+ * are not part of this form.
  */
 export function NewPurchaseOrderScreen() {
   const permissions = usePermissions();
@@ -302,7 +302,7 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
             </span>
           </div>
         </Card>
-        <p className="text-[12.5px] text-ink-3">An issued order can be sent on WhatsApp. Editing a draft and sending by email are not built yet.</p>
+        <p className="text-[12.5px] text-ink-3">An issued order can be sent on WhatsApp. Sending by email is not built yet.</p>
       </FormPage>
       <ConfirmDialog
         open={leaving}

@@ -35,6 +35,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -135,6 +136,32 @@ class PurchaseOrderController {
                 .header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
     }
 
+    @Operation(summary = "Change a draft order",
+            description = "DRAFT only. Replaces the supplier, expected date, notes and lines; the number, order date and "
+                    + "branch stay. If-Match = the version. Needs purchase.order.manage and the order's branch. When "
+                    + "the supplier or a line changes, an approval asked or given for the order is withdrawn.")
+    @ApiResponse(responseCode = "200", description = "Saved; ETag = the new version")
+    @ApiResponse(responseCode = "400", description = "Field errors, PURCHASE_ORDER_LINES_REQUIRED, "
+            + "PURCHASE_ORDER_TOO_MANY_LINES, PURCHASE_ORDER_QTY_INVALID, PURCHASE_ORDER_RATE_INVALID, "
+            + "PURCHASE_ORDER_EXPECTED_DATE_INVALID, PURCHASE_ORDER_BRANCH_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PURCHASE_ORDER_NOT_FOUND, PARTY_SUPPLIER_NOT_FOUND, "
+            + "PURCHASE_ORDER_ITEM_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PURCHASE_ORDER_NOT_DRAFT, "
+            + "TRADE_ORDER_NOT_EDITABLE")
+    @ApiResponse(responseCode = "422", description = "PURCHASE_ORDER_SUPPLIER_INACTIVE, PURCHASE_ORDER_ITEM_INACTIVE, "
+            + "CATALOG_ITEM_DISCONTINUED, PURCHASE_ORDER_DUPLICATE_ITEM")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<OrderDetail> update(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody UpdateRequest r) {
+        OrderDetail order = service.update(id, new PurchaseOrderService.ChangedOrder(r.supplierId(), r.expectedDate(),
+                r.notes(), r.lines().stream()
+                        .map(l -> new PurchaseOrderService.NewLine(l.itemId(), l.qty(), l.rate())).toList()), ifMatch);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
+    }
+
     @Operation(summary = "Issue a draft order",
             description = "DRAFT to ISSUED (the order is ready to send to the supplier). If-Match = the version. "
                     + "Needs purchase.order.manage. Sending it by email / WhatsApp is not built.")
@@ -175,6 +202,15 @@ class PurchaseOrderController {
             @NotNull UUID supplierId,
             @Schema(description = "Leave out when you work at one branch only") UUID branchId,
             @Schema(description = "Not before today") LocalDate expectedDate,
+            @Size(max = PurchaseOrderRules.NOTES_MAX) String notes,
+            @NotEmpty @Valid List<LineRequest> lines) {
+    }
+
+    /** The whole draft as it should now be; the branch is fixed because the number belongs to it. */
+    @Schema(name = "PurchaseOrderUpdateRequest")
+    record UpdateRequest(
+            @NotNull UUID supplierId,
+            @Schema(description = "Not before the order date") LocalDate expectedDate,
             @Size(max = PurchaseOrderRules.NOTES_MAX) String notes,
             @NotEmpty @Valid List<LineRequest> lines) {
     }

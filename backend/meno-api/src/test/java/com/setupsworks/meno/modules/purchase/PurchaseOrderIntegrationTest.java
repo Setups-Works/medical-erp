@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -297,6 +298,44 @@ class PurchaseOrderIntegrationTest {
     }
 
     @Test
+    void aDraftCanBeChangedAndNothingElseCan() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "po-edit", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "PO");
+        UUID alpha = party(owner, "SUPPLIER", "Alpha Distributors", true);
+        UUID beta = party(owner, "SUPPLIER", "Beta Pharma", true);
+        UUID amox = item(owner, "Amoxicillin 250", true);
+        UUID cetri = item(owner, "Cetirizine 10", true);
+        String id = createOrder(owner, alpha, line(amox, "10", "12.5"));
+        String url = BASE + "/" + id;
+        String changed = body(beta, null, null, "Call first", line(cetri, "2.5", "3.3333"), line(amox, "4", "12"));
+
+        call(put(url).contentType(JSON).content(changed), owner).andExpect(status().isPreconditionRequired());
+        call(put(url).contentType(JSON).header("If-Match", "\"9\"").content(changed), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        call(put(url).contentType(JSON).header("If-Match", "\"0\"")
+                .content(body(beta, null, null, null, line(cetri, "0", "1"))), owner)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PURCHASE_ORDER_QTY_INVALID"));
+        call(put(url).contentType(JSON).header("If-Match", "\"0\"").content(changed), owner).andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"1\"")).andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.supplier.name").value("Beta Pharma"))
+                .andExpect(jsonPath("$.notes").value("Call first"))
+                .andExpect(jsonPath("$.subtotal").value("56.3333"))
+                .andExpect(jsonPath("$.lines.length()").value(2))
+                .andExpect(jsonPath("$.lines[0].itemName").value("Cetirizine 10"))
+                .andExpect(jsonPath("$.lines[0].amount").value("8.3333"));
+        assertThat(jdbcCount(owner, "select count(*) from audit_log where entity_type = 'PURCHASE_ORDER' "
+                + "and action = 'UPDATE' and before::text like '%125.0000%' and after::text like '%56.3333%'"))
+                .isEqualTo(1);
+
+        // Issued: neither the service nor the database lets its content change.
+        call(post(url + "/issue").header("If-Match", "\"1\""), owner).andExpect(status().isOk());
+        call(put(url).contentType(JSON).header("If-Match", "\"2\"").content(changed), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PURCHASE_ORDER_NOT_DRAFT"));
+        assertRejected(owner, "delete from purchase_order_line where order_id = ?", UUID.fromString(id));
+    }
+
+    @Test
     void everyValidationRuleIsEnforced() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "po-rules", "items-terms");
         Books books = books(owner);
@@ -534,6 +573,9 @@ class PurchaseOrderIntegrationTest {
         call(post(BASE + "/" + orderA + "/issue").header("If-Match", "\"0\""), b).andExpect(status().isNotFound());
         call(post(BASE + "/" + orderA + "/cancel").contentType(JSON).header("If-Match", "\"0\"")
                 .content("{\"reason\":\"hostile\"}"), b).andExpect(status().isNotFound());
+        call(put(BASE + "/" + orderA).contentType(JSON).header("If-Match", "\"0\"")
+                .content(body(supplierB, null, null, null, line(itemB, "1", "1"))), b)
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PURCHASE_ORDER_NOT_FOUND"));
         // The list shows only the caller's own orders, for any filter, including A's supplier id and A's number.
         call(get(BASE), b).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(orderB));
         call(get(BASE + "?supplierId=" + supplierA), b).andExpect(jsonPath("$.totalItems").value(0));
@@ -594,6 +636,8 @@ class PurchaseOrderIntegrationTest {
             mvc.perform(get(BASE + "/options").header("Authorization", bearer)).andExpect(status().isForbidden());
             mvc.perform(post(BASE).header("Authorization", bearer).contentType(JSON).content(createJson))
                     .andExpect(status().isForbidden());
+            mvc.perform(put(BASE + "/" + id).header("Authorization", bearer).contentType(JSON)
+                    .header("If-Match", "\"0\"").content(createJson)).andExpect(status().isForbidden());
             mvc.perform(post(BASE + "/" + id + "/issue").header("Authorization", bearer).header("If-Match", "\"0\""))
                     .andExpect(status().isForbidden());
             mvc.perform(post(BASE + "/" + id + "/cancel").header("Authorization", bearer).contentType(JSON)

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { isApiError } from "@meno/api-client";
-import type { PurchaseOrderOptions } from "@meno/api-client";
+import type { PurchaseOrderDetail, PurchaseOrderOptions } from "@meno/api-client";
 import { BarcodeInput, Button, Callout, Card, DatePicker, Icon, Input, Kbd, PageHeader, Select, Skeleton, Textarea, formatDate, formatMoney } from "@meno/ui";
 import { purchaseOrderFormFor } from "@meno/validation";
 import { useLookupBarcode } from "@/features/catalog/addQueries";
@@ -18,8 +18,8 @@ import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { useCreateOrder, useOrderOptions, useRateLookup } from "../queries";
-import { NUMBER_SERIES_HREF, ORDERS_HREF, isNumberSeriesMissing, lineAmount, orderErrorMessage, orderSubtotal, trimDecimal } from "../utils";
+import { useCreateOrder, useOrder, useOrderOptions, useRateLookup, useUpdateOrder } from "../queries";
+import { NUMBER_SERIES_HREF, ORDERS_HREF, canEdit, isNumberSeriesMissing, isStale, lineAmount, orderErrorMessage, orderHref, orderSubtotal, trimDecimal } from "../utils";
 import { SearchPicker } from "./SearchPicker";
 
 /**
@@ -27,6 +27,8 @@ import { SearchPicker } from "./SearchPicker";
  * save bar. The same API and rules as the form version, laid out for keyboard entry. Supplier, branch and expected date are chosen in a dialog; medicines are found
  * by name or a scanned barcode and added one line each (quantity and the expected rate before GST, filled from the
  * supplier's agreed rate when there is one). Saves a draft with POST /purchase-orders and an Idempotency-Key.
+ * With an order id it changes that draft instead (/purchase/orders/edit?id=): the same layout, filled from the order,
+ * saved with PUT /purchase-orders/{id} under the version that was loaded. The branch and number stay.
  * Keys: F2 search, Enter adds the top match / moves to the next field, F10 saves, Esc closes the dialog.
  */
 type Supplier = { id: string; name: string; code?: string };
@@ -37,15 +39,24 @@ type Pick = { id: string; name: string; pack: string; manufacturer?: string };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export function NewPurchaseOrderPosScreen() {
+  return <OrderScreen />;
+}
+
+export function EditPurchaseOrderScreen({ id }: { id: string }) {
+  return <OrderScreen id={id} />;
+}
+
+function OrderScreen({ id }: { id?: string }) {
   const permissions = usePermissions();
   const canManage = permissions.has("purchase.order.manage");
   const options = useOrderOptions(canManage);
+  const order = useOrder(canManage && id ? id : null);
   const denied = !permissions.isPending && !permissions.isError && !canManage;
 
   if (denied) {
     return (
       <div data-testid="po-denied">
-        <Callout tone="warning">You don&rsquo;t have permission to create purchase orders. Ask the business owner if you need it.</Callout>
+        <Callout tone="warning">You don&rsquo;t have permission to create or change purchase orders. Ask the business owner if you need it.</Callout>
       </div>
     );
   }
@@ -56,30 +67,59 @@ export function NewPurchaseOrderPosScreen() {
       </Callout>
     );
   }
-  if (!options.data) return <Skeleton className="h-64" />;
-  return <PosOrder options={options.data} />;
+  if (id === "" || order.isError) {
+    return (
+      <Callout tone="critical" action={<Link href={ORDERS_HREF} className="text-[13px] text-ink underline">Back to purchase orders</Link>}>
+        {id === "" ? "Pick an order from the list to change it." : problemMessage(order.error, "Couldn't open this purchase order.")}
+      </Callout>
+    );
+  }
+  // An edit starts from what the server has now, never from a cached copy: its version is what the save is checked against.
+  if (!options.data || (id && (!order.data || !order.isFetchedAfterMount))) return <Skeleton className="h-64" />;
+  return <PosOrder key={id ?? "new"} options={options.data} order={id ? order.data : undefined} />;
 }
 
-function PosOrder({ options }: { options: PurchaseOrderOptions }) {
+/** Holds on to the order as it was first loaded, so a background refetch can't swap the version under the person's edits. */
+function PosOrder({ options, order: latest }: { options: PurchaseOrderOptions; order?: PurchaseOrderDetail }) {
+  const [order] = useState(latest);
+  if (order && !canEdit(order.status)) {
+    return (
+      <Callout tone="warning" action={<Link href={orderHref(order.id ?? "")} className="text-[13px] text-ink underline">Open the order</Link>}>
+        <span data-testid="po-not-editable">Only a draft order can be changed. {order.docNo} is no longer a draft.</span>
+      </Callout>
+    );
+  }
+  return <OrderForm options={options} order={order} />;
+}
+
+function OrderForm({ options, order }: { options: PurchaseOrderOptions; order?: PurchaseOrderDetail }) {
   const router = useRouter();
   const eyebrow = useDocEyebrow("Purchase · Purchase orders");
   const branches = useMemo(() => options.branches ?? [], [options.branches]);
   const maxLines = options.maxLines ?? 200;
   const notesMax = options.notesMaxLength ?? 500;
-  const schema = useMemo(() => purchaseOrderFormFor({ maxLines, notesMaxLength: notesMax, branchRequired: branches.length > 1 }), [maxLines, notesMax, branches.length]);
+  // An order being changed keeps its branch, and its expected date is checked against its own order date.
+  const schema = useMemo(() => purchaseOrderFormFor({ maxLines, notesMaxLength: notesMax, branchRequired: !order && branches.length > 1, today: order?.docDate }), [maxLines, notesMax, branches.length, order]);
+  const backHref = order ? orderHref(order.id ?? "") : ORDERS_HREF;
 
-  const [head, setHead] = useState<Header>({ supplier: null, branchId: branches.length === 1 ? (branches[0]?.id ?? "") : "", expected: "" });
+  const [head, setHead] = useState<Header>(() =>
+    order
+      ? { supplier: { id: order.supplier?.id ?? "", name: order.supplier?.name ?? "", code: order.supplier?.code }, branchId: order.branchId ?? "", expected: order.expectedDate ?? "" }
+      : { supplier: null, branchId: branches.length === 1 ? (branches[0]?.id ?? "") : "", expected: "" },
+  );
   // A new order starts by choosing the supplier in this dialog; the Edit button reopens it.
-  const [editing, setEditing] = useState(true);
+  const [editing, setEditing] = useState(!order);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [notes, setNotes] = useState("");
+  const [lines, setLines] = useState<Line[]>(() => (order?.lines ?? []).map((l) => ({ itemId: l.itemId ?? "", name: l.itemName ?? "", pack: "", qty: trimDecimal(l.qty ?? ""), rate: trimDecimal(l.rate ?? "") })));
+  const [notes, setNotes] = useState(order?.notes ?? "");
+  const [stale, setStale] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const create = useCreateOrder();
+  const update = useUpdateOrder();
   const key = useIdempotencyKey();
   const lookupBarcode = useLookupBarcode();
   // BarcodeInput is uncontrolled (it tells a scan from typing by key times), so a cleared query clears the box.
@@ -135,7 +175,7 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
     }
   };
 
-  const closeDialog = () => (head.supplier ? setEditing(false) : router.push(ORDERS_HREF));
+  const closeDialog = () => (head.supplier ? setEditing(false) : router.push(backHref));
 
   const save = async () => {
     setFormError(null);
@@ -149,8 +189,32 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
       const lineNo = first?.path[0] === "lines" && typeof first.path[1] === "number" ? lines[first.path[1]] : undefined;
       return setFormError(lineNo ? `${lineNo.name}: ${first?.message}` : (first?.message ?? "Check the order."));
     }
+    if (order) {
+      try {
+        await update.mutateAsync({
+          id: order.id ?? "",
+          version: order.version ?? 0,
+          body: {
+            supplierId: parsed.data.supplierId,
+            expectedDate: parsed.data.expectedDate || undefined,
+            notes: parsed.data.notes.trim() || undefined,
+            lines: parsed.data.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, rate: l.rate })),
+          },
+        });
+        toast.success(`Purchase order ${order.docNo} saved.`);
+        router.push(backHref);
+      } catch (e) {
+        setStale(isStale(e));
+        setFormError(
+          isApiError(e) && e.code === "COMMON_VERSION_CONFLICT"
+            ? "Someone else changed this order just now. Reload to see the latest, then make your changes again."
+            : orderErrorMessage(e, "Couldn't save the order. Try again."),
+        );
+      }
+      return;
+    }
     try {
-      const order = await create.mutateAsync({
+      const created = await create.mutateAsync({
         body: {
           supplierId: parsed.data.supplierId,
           branchId: parsed.data.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
@@ -161,7 +225,7 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
         idempotencyKey: key.get(),
       });
       key.reset();
-      toast.success(`Purchase order ${order.docNo} created as a draft.`);
+      toast.success(`Purchase order ${created.docNo} created as a draft.`);
       router.push(ORDERS_HREF);
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't create the order. Try again.");
@@ -205,21 +269,21 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
     }
   };
 
-  const branchName = branches.find((b) => b.id === head.branchId)?.name ?? branches[0]?.name ?? "";
+  const branchName = order?.branchName ?? branches.find((b) => b.id === head.branchId)?.name ?? branches[0]?.name ?? "";
   const GRID = "grid-cols-[1.5rem_minmax(10rem,1fr)_6rem_7rem_7rem_2rem]";
   const num = "text-right tabular-nums";
-  const busy = create.isPending;
+  const busy = create.isPending || update.isPending;
 
   return (
     <div className="flex min-h-[calc(100dvh-8rem)] flex-col gap-4" data-testid="po-pos">
       <PageHeader
         eyebrow={eyebrow}
-        title="New purchase order"
+        title={order ? `Edit purchase order ${order.docNo}` : "New purchase order"}
         className="mb-3"
         actions={
           <>
-            <Button variant="outline" onClick={() => router.push(ORDERS_HREF)}>Cancel</Button>
-            <Button variant="outline" onClick={() => { setLines([]); setQuery(""); setFormError(null); search.current?.focus(); }}>Clear order</Button>
+            <Button variant="outline" onClick={() => router.push(backHref)}>{order ? "Discard changes" : "Cancel"}</Button>
+            <Button variant="outline" onClick={() => { setLines([]); setQuery(""); setFormError(null); search.current?.focus(); }}>Clear lines</Button>
           </>
         }
       />
@@ -233,7 +297,11 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
           <span data-testid="po-series-error">{seriesError}</span>
         </Callout>
       )}
-      {formError && <Callout tone="critical"><span data-testid="pos-error">{formError}</span></Callout>}
+      {formError && (
+        <Callout tone="critical" action={stale ? <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Reload</Button> : undefined}>
+          <span data-testid="pos-error">{formError}</span>
+        </Callout>
+      )}
 
       <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
@@ -244,7 +312,7 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
           </span>
           {head.supplier && rates.isSuccess && agreed.size > 0 && <span className="text-[12.5px] text-ink-3">Rates are filled from this supplier&rsquo;s agreed rates where there is one.</span>}
         </div>
-        <HeadValue label="PO number" value="Assigned on save" />
+        <HeadValue label="PO number" value={order?.docNo ?? "Assigned on save"} />
         <HeadValue label="Deliver to" value={branchName || "—"} />
         <HeadValue label="Expected delivery" value={head.expected ? formatDate(head.expected) : "Not set"} />
       </Card>
@@ -339,13 +407,14 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
       <div className="sticky bottom-0 z-20 -mx-4 mt-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-line bg-paper px-4 py-3 sm:-mx-8 sm:px-8" data-testid="pos-sticky">
         <span className="mr-auto text-[12.5px] tabular-nums text-ink-3" data-testid="pos-footer-total">{units} units · Subtotal {formatMoney(subtotal)}</span>
         <span className="hidden text-[12px] text-ink-4 md:inline"><Kbd>F2</Kbd> search · <Kbd>Enter</Kbd> next field · <Kbd>↑</Kbd><Kbd>↓</Kbd> line · <Kbd>Ctrl</Kbd>+<Kbd>Del</Kbd> remove</span>
-        <Button onClick={() => void save()} loading={busy} data-testid="pos-save">Save draft <Kbd className="text-current">F10</Kbd></Button>
+        <Button onClick={() => void save()} loading={busy} data-testid="pos-save">{order ? "Save changes" : "Save draft"} <Kbd className="text-current">F10</Kbd></Button>
       </div>
 
       {editing && (
         <OrderDialog
           head={head}
-          branches={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))}
+          branches={order ? [] : branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))}
+          minDate={order?.docDate}
           isNew={!head.supplier}
           onClose={closeDialog}
           onSave={(h) => {
@@ -371,7 +440,7 @@ function HeadValue({ label, value }: { label: string; value: string }) {
 }
 
 /** The header fields the endpoint takes: supplier (searched), branch (when there is more than one) and expected date (not before today). */
-function OrderDialog({ head, branches, isNew, onClose, onSave }: { head: Header; branches: { value: string; label: string }[]; isNew: boolean; onClose: () => void; onSave: (h: Header) => void }) {
+function OrderDialog({ head, branches, minDate, isNew, onClose, onSave }: { head: Header; branches: { value: string; label: string }[]; minDate?: string; isNew: boolean; onClose: () => void; onSave: (h: Header) => void }) {
   const [h, setH] = useState(head);
   const [text, setText] = useState("");
   const q = searchTerm(useDebouncedValue(text));
@@ -428,7 +497,7 @@ function OrderDialog({ head, branches, isNew, onClose, onSave }: { head: Header;
           )}
           <label className="flex flex-col gap-1 text-[12px] text-ink-3">
             Expected date (optional)
-            <DatePicker value={h.expected} onChange={(v) => setH({ ...h, expected: v })} min={today} placeholder="Pick a date" />
+            <DatePicker value={h.expected} onChange={(v) => setH({ ...h, expected: v })} min={minDate ?? today} placeholder="Pick a date" />
           </label>
         </div>
         <div className="mt-5 flex justify-end gap-2">

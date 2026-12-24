@@ -56,4 +56,10 @@ public interface ApprovalGate {
 
     /** True when the entity has an APPROVED request whose value is at least {@code atLeast}. */
     boolean approved(String type, UUID entityId, BigDecimal atLeast);
+
+    /**
+     * The document changed, so what was asked or approved no longer describes it: cancels its pending or approved, not yet
+     * used, request. Does nothing when there is none. Call it inside the change's own transaction.
+     */
+    void withdraw(String type, UUID entityId, UUID by);
 }
