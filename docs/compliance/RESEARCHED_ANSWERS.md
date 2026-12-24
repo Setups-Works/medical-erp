@@ -932,3 +932,11 @@ Services at the counter (POS-26) follow R-34: Marunthagam seeds no service and n
 - e-Way bill response: `ewayBillNo`, `ewayBillDate`, `validUpto` (`dd/MM/yyyy hh:mm:ss a`); the invoice-portal form is `EwbNo`, `EwbDt`, `EwbValidTill`. Sources: https://docs.mastersindia.co/eway/generate-e-way-bill · https://docs.atlas.vayana.com/reference/generateewaybill
 - Built as: the `GSP` e-invoice provider and the e-way address of the business's own connection (`/admin/integrations`). Nothing is sent until the business enters its account and chooses the provider. A provider that wraps the answer differently from `data` / `result`, or signs in by a token exchange instead of a fixed header key, needs its own adapter. Not tried against a real GSP.
 - ABDM (R-32): Marunthagam accepts FHIR R4 bundles from the business's ABDM integrator; it does not call ABDM and is not certified.
+
+### R-78 GST rates of pharmacy HSN codes — confidence B (searched 24-12-2026)
+- Source (primary, official): PIB press release "Recommendations of the 56th Meeting of the GST Council" (03-09-2025), annexure, https://gstcouncil.gov.in/sites/default/files/2025-09/press_release_press_information_bureau_0.pdf. Goods rates apply from 22-09-2025. The legal instrument (Notification 9/2025-CT(Rate)) was **not** read: cbic-gst.gov.in refused the automated request.
+- Drugs and medicines and the medical goods listed in `V202612312000`: 5% (33 named life-saving drugs from 12% and 3 from 5% go to nil).
+- The 57th meeting release (08-10-2026) shows no change to these headings in a text search. Notifications of 27-10-2026 (02/2026 to 10/2026, from 01-11-2026) were not read ⚠.
+- **Not listed: sanitary pads (9619, exempt status not confirmed) ⚠.**
+- Decision (AI): ship as suggestions. Nothing is saved until a person with `taxation.settings.manage` presses Fetch GST, which saves the general rate (owner's choice, 24-12-2026).
+- Third-party rate APIs rejected: gstaccelerator.in returned 5% for split air conditioners (taxed at 18%); hsn.krakelabsindia.com still returns 12% for HSN 3004.

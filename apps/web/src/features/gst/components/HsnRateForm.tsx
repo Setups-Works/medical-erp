@@ -10,6 +10,7 @@ import { useCreateHsnRate } from "../queries";
 import { applyGstError } from "../errors";
 import { emptyHsnRateForm, formToNewHsnRateRequest, rateLabel } from "../utils";
 import { useEscapeClose } from "../useEscapeClose";
+import { HsnFetch } from "./HsnFetch";
 import { OptionalDate } from "./OptionalDate";
 
 const FIELDS = ["hsn", "taxRateId", "validFrom", "validTo"] as const;
@@ -37,17 +38,25 @@ export function HsnRateForm({ rates, onDone }: { rates: TaxRate[]; onDone: () =>
     }
   });
 
+  const pick = (taxRateId: string, validFrom: string) => {
+    form.setValue("taxRateId", taxRateId, { shouldValidate: true });
+    form.setValue("validFrom", validFrom, { shouldValidate: true });
+  };
+
   const options = rates.map((r) => ({ value: r.id ?? "", label: rateLabel(r) }));
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-card p-3 shadow-[inset_0_0_0_1px_var(--line)]" data-testid="hsn-rate-form" aria-label="Add HSN rate">
       {formError && <Callout tone="critical">{formError}</Callout>}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      {/* One column: the sheet is narrow, and the Tax rate field has Get GST inside it. */}
+      <div className="grid gap-3">
         <Field label="HSN code" error={errors.hsn?.message} hint="4, 6 or 8 digits." required>
           <Input autoComplete="off" autoFocus inputMode="numeric" maxLength={8} className="font-mono" {...form.register("hsn")} />
         </Field>
         <Field label="Tax rate" error={errors.taxRateId?.message} required>
-          <Controller control={form.control} name="taxRateId" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={options} placeholder="Choose a tax rate" />} />
+          <HsnFetch hsn={form.watch("hsn") ?? ""} onPick={pick}>
+            <Controller control={form.control} name="taxRateId" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={(v) => v && field.onChange(v)} options={options} placeholder="Choose a tax rate" />} />
+          </HsnFetch>
         </Field>
         <Field label="Valid from" error={errors.validFrom?.message} required>
           <Controller control={form.control} name="validFrom" render={({ field }) => <DatePicker ref={field.ref} value={field.value} onChange={field.onChange} />} />

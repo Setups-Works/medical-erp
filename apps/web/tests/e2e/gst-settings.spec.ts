@@ -4,7 +4,7 @@ import { signUpThroughForm } from "./fixtures";
 /**
  * GST configuration happy path (GST-09) on the MSW mocks: the owner reads the registrations, the tax rates and the HSN
  * rates, adds a rate and an HSN rate, is told about duplicates, overlaps and a rate that doesn't cover the start,
- * ends a rate, and uses the keyboard. With no rates the add button is off and the screen says so. Someone without the
+ * ends a rate, and uses the keyboard. With no rates the screen says so. Someone without the
  * permission is turned away. Every percentage and code is a synthetic placeholder, not a real rate.
  */
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -25,6 +25,23 @@ async function openTab(page: Page, name: "Registrations" | "Tax rates" | "HSN ra
 }
 
 test.describe("GST configuration", () => {
+  test("owner fetches the listed GST of a pharmacy HSN and saves it", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/gst/settings/");
+    await openTab(page, "HSN rates");
+    await page.getByTestId("add-hsn-rate").click();
+    const form = page.getByTestId("hsn-rate-form");
+    await expect(form.getByTestId("hsn-fetch")).toBeDisabled();
+    await form.getByLabel(/HSN code/).fill("30049099");
+    // Get GST creates the tax rate if needed and selects it; Save writes the HSN rate.
+    await form.getByTestId("hsn-fetch").click();
+    await expect(form.getByTestId("hsn-fetch-result")).toContainText("CGST 2.50% + SGST 2.50%");
+    await page.screenshot({ path: "test-results/hsn-fetch.png" });
+    await form.getByRole("button", { name: "Save HSN rate" }).click();
+    await expect(form).toHaveCount(0);
+    await expect(page.getByTestId("hsn-rate-list")).toContainText("30049099");
+  });
+
   test("owner reads the registrations", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/gst/settings/");
@@ -199,8 +216,8 @@ test.describe("GST configuration", () => {
     await expect(page.getByText("pick a common medicine rate")).toBeVisible();
     await openTab(page, "HSN rates");
     await expect(page.getByText("No HSN rates yet.")).toBeVisible();
-    await expect(page.getByTestId("add-hsn-rate")).toBeDisabled();
-    await expect(page.getByTestId("hsn-needs-rate")).toContainText("Add a tax rate first");
+    await expect(page.getByTestId("add-hsn-rate")).toBeEnabled();
+    await expect(page.getByTestId("hsn-needs-rate")).toContainText("No tax rates yet");
     await page.getByTestId("open-tax-rates").click();
     await expect(page.getByRole("tab", { name: "Tax rates" })).toHaveAttribute("aria-selected", "true");
   });

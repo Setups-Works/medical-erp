@@ -597,3 +597,7 @@ Write screens in plain English as before. JSX is compiled against `@marunthagam/
 - Never use a quote while `isPlaceholderData`: offline, the previous bill's total would stand in for the new one.
 - `printer.ts` (Web Bluetooth) takes every id from `PosOptions.bluetoothPrinter`; `receipt.ts` builds the roll from the invoice's print view.
 - `hooks/useBarcodeCamera.ts` is the camera scan shared with the stock count.
+
+## Look-up fields (PIN, IFSC, HSN)
+
+Reuse `PinLookup`, `IfscLookup` and `HsnFetch` (**Get GST**); rules in `docs/design/DESIGN_LANGUAGE.md` → Look-up fields.

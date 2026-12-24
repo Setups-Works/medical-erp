@@ -29,6 +29,10 @@ TAX_RATE_NOT_FOUND (404 for a path id, also another tenant's; 400 with `field: t
 2. Calculator is pure (no DB) — rates passed in.
 3. GSP adapter in integrations/gst behind an interface; sandbox in staging.
 
+## Fetch GST for an HSN (GST-09, 24-12-2026)
+- `GET /api/v1/hsn-rates/lookup?hsn=` (`taxation.settings.manage` or `catalog.item.manage`): `hsn_gst_reference` rows of the longest listed heading, plus the business's own rate for the exact code. Read only; R-78.
+- The web `HsnFetch` is the one **Get GST** button (pattern: DESIGN_LANGUAGE.md, look-up fields). On add / edit medicine it sits in the HSN field and saves the tax rate and HSN rate; on Add HSN rate it sits in the Tax rate field, creates and selects the tax rate and leaves the HSN rate to Save. Both use `POST /tax-rates` and `POST /hsn-rates`, so overlap rules, approval and audit apply.
+
 ## Built so far (P2, GST configuration, Hub BE #1068, 02-12-2026)
 **Status: the business rules of this page are NOT confirmed by the BA / CA. The developer chose to proceed. Every rule below
 marked "mine" is this task's own choice; Prakalya to confirm (open questions go on Hub task #1068).**
