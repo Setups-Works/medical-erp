@@ -7019,7 +7019,7 @@ const assistantHandlers = [
   })),
   http.put(`${API}/assistant/messages/:id/rating`, withAuth(() => new HttpResponse(null, { status: 204 }))),
   http.delete(`${API}/assistant/conversations/:id`, withAuth(({ params }) => { aiChats.delete(String(params.id)); return new HttpResponse(null, { status: 204 }); })),
-  http.get(`${API}/assistant`, withAuth(({ user }) => (permissionsOf(user).includes("assistant.chat.use") ? HttpResponse.json({ enabled: aiSettings.enabled, providerReady: true, questionsLeft: 48, suggestions: ["How were sales today?"], conversations: [] }) : denied()))),
+  http.get(`${API}/assistant`, withAuth(({ user }) => (permissionsOf(user).includes("assistant.chat.use") ? HttpResponse.json({ enabled: aiSettings.enabled, providerReady: true, questionsLeft: 48, suggestions: ["How were sales today?"], conversations: [...aiChats].reverse().map(([id, m]) => ({ id, title: m[0]?.text, updatedAt: m.at(-1)?.at })) }) : denied()))),
 ];
 
 // ---- Single sign-on (PLT-33, PLT-34): in memory.
