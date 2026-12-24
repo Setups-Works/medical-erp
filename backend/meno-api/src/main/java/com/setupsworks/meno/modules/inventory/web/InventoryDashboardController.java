@@ -31,8 +31,8 @@ class InventoryDashboardController {
                     + "(default 90, to confirm). LOW_STOCK is AVAILABLE: the medicines (per branch) with a reorder level "
                     + "that are at or below it, out-of-stock ones included (the same rule as GET /stock/low-stock view "
                     + "LOW = low + out, summed over all branches; builder's choice, Prakalya to confirm whether out of "
-                    + "stock is counted separately). DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE with a null value "
-                    + "and a reason. value is always a decimal string, never a number.")
+                    + "stock is counted separately). DEAD_STOCK counts the medicines (per branch) that GET "
+                    + "/stock/non-moving calls dead; PENDING_GRNS the purchase order lines still to come. value is always a decimal string, never a number.")
     @ApiResponse(responseCode = "200", description = "The dashboard tiles")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping

@@ -5996,7 +5996,7 @@ export interface paths {
         };
         /**
          * Inventory dashboard tiles
-         * @description Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch counts as text) are AVAILABLE with a value; a tenant with no stock shows 0. Stock value uses the unconfirmed batch-cost valuation (qty x landed cost, else purchase rate); near expiry uses meno.inventory.near-expiry-days (default 90, to confirm). LOW_STOCK is AVAILABLE: the medicines (per branch) with a reorder level that are at or below it, out-of-stock ones included (the same rule as GET /stock/low-stock view LOW = low + out, summed over all branches; builder's choice, Prakalya to confirm whether out of stock is counted separately). DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE with a null value and a reason. value is always a decimal string, never a number.
+         * @description Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch counts as text) are AVAILABLE with a value; a tenant with no stock shows 0. Stock value uses the unconfirmed batch-cost valuation (qty x landed cost, else purchase rate); near expiry uses meno.inventory.near-expiry-days (default 90, to confirm). LOW_STOCK is AVAILABLE: the medicines (per branch) with a reorder level that are at or below it, out-of-stock ones included (the same rule as GET /stock/low-stock view LOW = low + out, summed over all branches; builder's choice, Prakalya to confirm whether out of stock is counted separately). DEAD_STOCK counts the medicines (per branch) that GET /stock/non-moving calls dead; PENDING_GRNS the purchase order lines still to come. value is always a decimal string, never a number.
          */
         get: operations["getInventoryDashboard"];
         put?: never;
@@ -6016,7 +6016,7 @@ export interface paths {
         };
         /**
          * Purchase dashboard tiles
-         * @description Tiles OPEN_POS, PENDING_GRNS, PAYABLES_DUE and PRICE_CHANGES. While purchase orders, goods received notes and supplier payments don't exist each tile has status NOT_AVAILABLE, a null value and a reason; value is a decimal string once a tile is real, never a number.
+         * @description Tiles OPEN_POS, PENDING_GRNS, PAYABLES_DUE and PRICE_CHANGES. OPEN_POS: issued orders with goods still to come; PENDING_GRNS: their open lines; PAYABLES_DUE: owed to suppliers (2 decimals); PRICE_CHANGES: medicines whose last purchase rate differs from the one before. value is always text, never a number.
          */
         get: operations["getPurchaseDashboard"];
         put?: never;
@@ -18985,7 +18985,7 @@ export interface paths {
         };
         /**
          * Held bills (page envelope)
-         * @description Newest first. status = HELD (default), DISCARDED or ALL; branchId; q finds a label, customer name or medicine name (2+ characters); mine = true shows only the bills the signed-in person held. The summary counts follow branchId and mine, not status or q. actions says what the screen may offer (RESUME is not available yet). Needs sales.held.view.
+         * @description Newest first. status = HELD (default), DISCARDED or ALL; branchId; q finds a label, customer name or medicine name (2+ characters); mine = true shows only the bills the signed-in person held. The summary counts follow branchId and mine, not status or q. actions says what the screen may offer (RESUME: recall it at the counter). Needs sales.held.view.
          */
         get: operations["listHeldBills"];
         put?: never;

@@ -9,7 +9,7 @@ test.describe("non-moving stock", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Non-moving stock" })).toBeVisible();
     await expect(page.getByTestId("nm-list")).toContainText("Old Cough Syrup");
     await expect(page.getByTestId("nm-list")).toContainText("Slow Vitamin C");
-    await expect(page.getByText("Dead stock").first()).toBeVisible();
+    await expect(page.getByRole("term").filter({ hasText: "Dead stock" })).toBeVisible();
     await page.getByRole("radio", { name: "Dead", exact: true }).click();
     await expect(page.getByTestId("nm-list")).not.toContainText("Slow Vitamin C");
     await page.getByTestId("nm-search").fill("vitamin");

@@ -13,10 +13,17 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     /** Login lookup across tenants (one email = one user). Needs an RLS exemption when RLS lands (#7). */
     Optional<AppUser> findByEmail(String email);
 
-    boolean existsByEmail(String email);
+    /** As {@link #findByEmail}, holding the row until the transaction ends, so sign-ins of one person at the same moment are counted one after another. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from AppUser u where u.email = :email")
+    Optional<AppUser> lockByEmail(String email);
 
-    /** Login by mobile (E.164); unique like email (ux_app_user_mobile). Same RLS exemption as findByEmail. */
-    Optional<AppUser> findByMobile(String mobile);
+    /** As {@link #lockByEmail}, by mobile (E.164); unique like email (ux_app_user_mobile). */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from AppUser u where u.mobile = :mobile")
+    Optional<AppUser> lockByMobile(String mobile);
+
+    boolean existsByEmail(String email);
 
     boolean existsByMobile(String mobile);
 

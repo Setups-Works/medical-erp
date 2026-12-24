@@ -67,7 +67,7 @@ class ExpiryDashboardServiceTest {
         assertThat(page.windows()).containsExactly(15, 45); // sorted, sent to the UI
         assertThat(page.window()).isEqualTo("15"); // the smallest is the default
         assertThat(page.summary()).extracting(ExpiryDashboardService.ExpirySummary::window).containsExactly("15", "45", "EXPIRED");
-        assertThat(page.actions()).extracting(ExpiryDashboardService.ExpiryAction::available).containsOnly(false);
+        assertThat(page.actions()).extracting(ExpiryDashboardService.ExpiryAction::available).containsOnly(true);
         // 04 Dec 20:00 UTC is 05 Dec in Asia/Kolkata: window 15 ends on 20 Dec.
         verify(store).count(tenant, new Range(false, LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 20)), null, null);
         // 30 is not configured here, so it is refused.

@@ -25,9 +25,10 @@ class PurchaseDashboardController {
     }
 
     @Operation(summary = "Purchase dashboard tiles",
-            description = "Tiles OPEN_POS, PENDING_GRNS, PAYABLES_DUE and PRICE_CHANGES. While purchase orders, goods "
-                    + "received notes and supplier payments don't exist each tile has status NOT_AVAILABLE, a null "
-                    + "value and a reason; value is a decimal string once a tile is real, never a number.")
+            description = "Tiles OPEN_POS, PENDING_GRNS, PAYABLES_DUE and PRICE_CHANGES. OPEN_POS: issued "
+                    + "orders with goods still to come; PENDING_GRNS: their open lines; PAYABLES_DUE: owed to suppliers "
+                    + "(2 decimals); PRICE_CHANGES: medicines whose last purchase rate differs from the one before. "
+                    + "value is always text, never a number.")
     @ApiResponse(responseCode = "200", description = "The dashboard tiles")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping

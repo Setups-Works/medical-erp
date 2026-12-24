@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -10,6 +11,13 @@ import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.meno.support.TestcontainersConfiguration;
 
 import jakarta.servlet.http.Cookie;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +35,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(properties = {
         "meno.security.jwt.allow-ephemeral-key=true",
         "meno.auth.refresh-cookie-secure=false",
-        "meno.signup.terms-version=login-terms"
+        "meno.signup.terms-version=login-terms",
+        "meno.identity.max-failed-attempts=5"
 })
 @AutoConfigureMockMvc
 class LoginAndLogoutAllIntegrationTest {
@@ -90,6 +99,34 @@ class LoginAndLogoutAllIntegrationTest {
         mvc.perform(post("/api/v1/auth/refresh").cookie(otherTenant)).andExpect(status().isOk());
         // Signing in again still works.
         login(owner.email(), PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void signInsAtTheSameMomentAllSucceedAndWrongPasswordsAllCount() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "atonce", "login-terms");
+        assertThat(together(6, owner.email(), PASSWORD)).containsOnly(200);
+
+        assertThat(together(5, owner.email(), "wrong-password")).containsOnly(401);
+        login(owner.email(), PASSWORD).andExpect(status().isLocked()).andExpect(jsonPath("$.code").value("AUTH_LOCKED"));
+    }
+
+    private List<Integer> together(int times, String identifier, String password) throws Exception {
+        CountDownLatch go = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(times)) {
+            List<Future<Integer>> answers = new ArrayList<>();
+            for (int i = 0; i < times; i++) {
+                answers.add(pool.submit(() -> {
+                    go.await();
+                    return login(identifier, password).andReturn().getResponse().getStatus();
+                }));
+            }
+            go.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> a : answers) {
+                statuses.add(a.get());
+            }
+            return statuses;
+        }
     }
 
     @Test

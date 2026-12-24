@@ -4,7 +4,7 @@ import { signUpThroughForm } from "./fixtures";
 /**
  * Sales invoice list (POS-20, read only) on the MSW mocks: the honest empty state, thirty made-up invoices over two pages
  * with the figures of the whole filtered set, the status, search and date filters, the API's date-range message, Reprint /
- * Share / Cancel shown disabled as "Not built yet", a failed load with Try again, a person without the permission and the
+ * Share / Cancel shown disabled with what to do instead, a failed load with Try again, a person without the permission and the
  * keyboard. Counter billing is not built, so nothing can be created here.
  */
 const rowsOf = (page: Page) => page.locator('[data-testid="si-table"] tbody tr, [data-testid="si-row"]');
@@ -20,7 +20,7 @@ test.describe("sales invoices", () => {
     await expect(page.getByText("No sales invoices yet. Invoices appear here once counter billing is in.")).toBeVisible();
     await expect(figures(page)).toContainText("Invoices");
     await expect(figures(page)).toContainText("₹0.00");
-    await expect(page.getByTestId("si-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("si-not-built")).toContainText("read only");
     await expect(page.getByRole("link", { name: /new invoice/i })).toHaveAttribute("href", "/sales/invoices/new/");
   });
 
@@ -109,7 +109,7 @@ test.describe("sales invoices", () => {
     await expect(rowsOf(page)).toHaveCount(25);
   });
 
-  test("Reprint is available while Share and Cancel say Not built yet", async ({ page }) => {
+  test("Reprint is available while Share and Cancel say what to do instead", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto("/sales/invoices/");
@@ -118,9 +118,8 @@ test.describe("sales invoices", () => {
     for (const [key, name] of [["share", "Share"], ["cancel", "Cancel invoice"]] as const) {
       const item = actions.getByTestId(`si-action-${key}`);
       await expect(item.getByRole("button", { name })).toBeDisabled();
-      await expect(item).toContainText("Not built yet");
     }
-    await expect(actions.getByTestId("si-action-cancel")).toContainText("credit notes");
+    await expect(actions.getByTestId("si-action-cancel")).toContainText("Make a sales return");
   });
 
   test("a failed load shows a friendly error and Try again", async ({ page }) => {

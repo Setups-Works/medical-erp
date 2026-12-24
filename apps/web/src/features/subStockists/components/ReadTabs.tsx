@@ -42,7 +42,7 @@ export function StockTab({ id }: { id: string }) {
 }
 
 const SUPPLIES: DataColumn<SubStockistSupply>[] = [
-  { id: "bill", header: "Bill", track: "minmax(0,1.4fr)", cell: (s) => <Link className="font-mono text-[13px] text-ink underline" href={`/sales/invoices/detail?id=${encodeURIComponent(s.invoiceId ?? "")}`}>{s.docNo}</Link> },
+  { id: "bill", header: "Bill", track: "minmax(0,1.4fr)", cell: (s) => <Link className="font-mono text-[13px] text-ink underline" href={`/sales/invoices/detail/?id=${encodeURIComponent(s.invoiceId ?? "")}`}>{s.docNo}</Link> },
   { id: "date", header: "Date", track: "minmax(0,1fr)", cell: (s) => number(formatDate(s.docDate)) },
   { id: "taxable", header: "Before GST", track: "minmax(0,1fr)", cell: (s) => number(formatMoney(s.taxable)) },
   { id: "total", header: "Total", track: "minmax(0,1fr)", cell: (s) => number(formatMoney(s.total)) },

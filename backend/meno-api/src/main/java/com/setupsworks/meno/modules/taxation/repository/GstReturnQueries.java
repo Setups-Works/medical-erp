@@ -42,11 +42,26 @@ public class GstReturnQueries {
               from scope c
               join sales_invoice s on s.tenant_id = c.tenant and s.company_id = c.company and s.status = 'POSTED'
                    and s.doc_date between c.d1 and c.d2
-              join (select tenant_id, invoice_id, hsn_code as hsn, qty, gst_rate, taxable, cgst, sgst, igst
-                      from sales_line
+              join (select sl.tenant_id, sl.invoice_id, coalesce(sl.hsn_code, i.hsn_code) as hsn, sl.qty, sl.gst_rate, sl.taxable,
+                           sl.cgst, sl.sgst, sl.igst
+                      from sales_line sl left join item i on i.id = sl.item_id and i.tenant_id = sl.tenant_id
                     union all
                     select tenant_id, invoice_id, sac_code, qty, gst_rate, taxable, cgst, sgst, igst
-                      from sales_service_line) l on l.invoice_id = s.id and l.tenant_id = s.tenant_id
+                      from sales_service_line
+                    union all
+                    -- Freight, packing... taxed on the invoice (DOC-06): part of the supply, so under the HSN whose rate they took.
+                    select x.tenant_id, x.invoice_id,
+                           (select coalesce(sl.hsn_code, i.hsn_code) from sales_line sl
+                              left join item i on i.id = sl.item_id and i.tenant_id = sl.tenant_id
+                             where sl.tenant_id = x.tenant_id and sl.invoice_id = x.invoice_id
+                             order by sl.gst_rate desc, sl.line_no limit 1),
+                           0, x.gst_rate, x.amount,
+                           case when h.igst_total = 0 then x.gst_amount / 2 else 0 end,
+                           case when h.igst_total = 0 then x.gst_amount / 2 else 0 end,
+                           case when h.igst_total = 0 then 0 else x.gst_amount end
+                      from sales_invoice_charge x
+                      join sales_invoice h on h.id = x.invoice_id and h.tenant_id = x.tenant_id
+                     where x.gst_rate > 0) l on l.invoice_id = s.id and l.tenant_id = s.tenant_id
             union all
             select true, n.id, n.credit_note_no, n.note_date, n.customer_gstin, o.place_of_supply, n.grand_total,
                    o.grand_total, n.cess_total, l.hsn, l.qty, l.gst_rate, l.taxable, l.cgst, l.sgst, l.igst

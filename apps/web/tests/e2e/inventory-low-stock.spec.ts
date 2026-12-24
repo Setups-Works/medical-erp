@@ -37,7 +37,7 @@ test.describe("low stock", () => {
     await expect(low).toContainText("325"); // 500 maximum - 175 on hand
     await expect(rows(page).filter({ hasText: "Amoxicillin" })).toContainText("50"); // no maximum: the reorder quantity
 
-    await expect(page.getByTestId("low-not-built")).toContainText("Ordering from these suggestions is not built yet");
+    await expect(page.getByTestId("low-not-built")).toContainText("raise an indent or a purchase order");
     await expect(page.getByTestId("low-note")).toContainText("rule to be confirmed");
   });
 

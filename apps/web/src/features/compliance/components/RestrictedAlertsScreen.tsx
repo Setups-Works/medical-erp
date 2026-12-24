@@ -92,7 +92,7 @@ export function RestrictedAlertsScreen() {
     >
       <div className="flex flex-col gap-2" data-testid="alert-notices">
         <Callout tone="warning">
-          Counter billing is not built yet, so these alerts are not shown at the sale yet. This is what the counter will show.
+          Counter billing stops a sale without a prescription only for schedules where your pharmacy recorded that one is needed.
         </Callout>
         <Callout tone="info">
           MENO does not come with the legal rules. Every step here is what your pharmacy recorded in{" "}

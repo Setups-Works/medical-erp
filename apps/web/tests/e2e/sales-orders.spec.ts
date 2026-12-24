@@ -171,8 +171,8 @@ test.describe("sales orders", () => {
     await expect(page.getByRole("button", { name: /Open SO\// })).toBeVisible();
 
     await page.goto("/sales/orders/?status=pending");
-    await expect(page.getByRole("radio", { name: "Confirmed", checked: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Open SO\// })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Pending orders" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pick list" })).toBeVisible();
   });
 
   test("an empty order, a bad quantity and a missing source say what is wrong", async ({ page }) => {

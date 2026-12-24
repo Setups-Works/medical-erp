@@ -43,7 +43,7 @@ export function PatientHistoryScreen() {
             {!purpose ? <p className="text-[13px] text-ink-3" data-testid="patient-choose">Nothing is shown until you choose a purpose. Each prescription you open is recorded with that purpose.</p>
               : q.isError ? <Callout tone="critical">{problemMessage(q.error, "Couldn’t load the history.")}</Callout>
               : q.isPending ? <Skeleton className="h-32" />
-              : !d?.consentRecorded ? <Callout tone="info" data-testid="patient-no-consent">This customer has not given consent to keep health details, so their prescription history is closed. Record consent on the <Link className="underline" href={`/masters/customers/detail?id=${id}`}>customer&rsquo;s page</Link> first.</Callout>
+              : !d?.consentRecorded ? <Callout tone="info" data-testid="patient-no-consent">This customer has not given consent to keep health details, so their prescription history is closed. Record consent on the <Link className="underline" href={`/masters/customers/detail/?id=${id}`}>customer&rsquo;s page</Link> first.</Callout>
               : (d.items ?? []).length === 0 ? <Callout tone="info" data-testid="patient-empty">No prescription is linked to this customer&rsquo;s bills at the branches you work at.</Callout>
               : (
                 <>

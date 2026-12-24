@@ -110,7 +110,7 @@ public class HeldBillService {
             String status, String notes, long version) {
     }
 
-    /** What the screen may offer on a bill and why not. Resuming needs the POS screen, which is not built yet. */
+    /** What the screen may offer on a bill and why not. A held bill is resumed at the counter (POS billing, Recall). */
     public record HeldBillAction(String key, boolean available, String reason) {
     }
 
@@ -176,7 +176,7 @@ public class HeldBillService {
                 : store.page(tenantId, filter, (int) offset, size).stream().map(h -> summary(h, names)).toList();
         HeldBillStore.Counts counts = store.counts(tenantId, f.branchId(), holder);
         return new HeldBillPage(rows, page, size, total, (int) ((total + size - 1) / size),
-                new HeldBillSummaryCounts(counts.open(), counts.discarded()), actions(),
+                new HeldBillSummaryCounts(counts.open(), counts.discarded()), actions(true),
                 new HeldBillLimits(properties.heldMaxLines(), properties.heldMaxOpen()));
     }
 
@@ -415,9 +415,8 @@ public class HeldBillService {
                 "Status must be HELD, DISCARDED or ALL.").setProperty("field", "status");
     }
 
-    private static List<HeldBillAction> actions() {
-        return List.of(new HeldBillAction("RESUME", false,
-                "Resuming a held bill needs the POS billing screen, which is not built yet."));
+    private static List<HeldBillAction> actions(boolean held) {
+        return List.of(new HeldBillAction("RESUME", held, held ? null : "Only a bill that is still on hold can be recalled at the counter."));
     }
 
     private static String name(Map<UUID, String> names, UUID id) {
@@ -440,7 +439,7 @@ public class HeldBillService {
         return new HeldBillDetail(h.id(), h.branchId(), h.branchName(), h.label(), h.partyId(), h.customerName(),
                 h.notes(), h.status(), h.heldAt(), h.heldBy(), name(names, h.heldBy()), h.discardedAt(),
                 h.discardedBy(), name(names, h.discardedBy()), h.lineCount(), HeldBillRules.plain(h.qtyTotal()),
-                h.version(), lines, actions());
+                h.version(), lines, actions(HeldBillStatus.HELD.name().equals(h.status())));
     }
 
     /** What the audit trail keeps of a new bill: the header and the lines as saved (no customer name: personal data). */

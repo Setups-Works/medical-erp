@@ -163,15 +163,12 @@ public class ExpiryDashboardService {
                 value == null ? null : StockRules.text(value), r.status());
     }
 
-    /** The actions of INV-05, honestly not available: each needs a module that does not exist yet. */
+    /** The actions of INV-05. Each is done on its own page, which checks its own permission. */
     static List<ExpiryAction> actions() {
         return List.of(
-                new ExpiryAction("RETURN_TO_SUPPLIER", false,
-                        "Needs purchase returns (RET-03), which are not built yet."),
-                new ExpiryAction("DISCOUNT", false,
-                        "Needs pricing and schemes (the pricing module), which are not built yet."),
-                new ExpiryAction("TRANSFER", false,
-                        "Needs stock transfers between branches (INV-06), which are not built yet."));
+                new ExpiryAction("RETURN_TO_SUPPLIER", true, "Make a purchase return for the batches the supplier takes back."),
+                new ExpiryAction("DISCOUNT", true, "Set up an offer so the batch sells before it expires."),
+                new ExpiryAction("TRANSFER", true, "Send stock to a branch that sells it faster."));
     }
 
     static String search(String q) {

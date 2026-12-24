@@ -170,6 +170,7 @@ class OnboardingFlowIntegrationTest {
         call(get("/api/v1/onboarding/go-live"), owner, null)
                 .andExpect(jsonPath("$.ready").value(false))
                 .andExpect(jsonPath("$.checks[?(@.code == 'OWNER_EMAIL_VERIFIED')].passed").value(false))
+                .andExpect(jsonPath("$.checks[?(@.code == 'INVOICE_SERIES')].passed").value(false))
                 .andExpect(jsonPath("$.checks[?(@.code == 'STEP_COMPANY')].passed").value(true));
         call(post("/api/v1/onboarding/go-live"), owner, "{\"goLiveDate\":\"%s\"}".formatted(LocalDate.now()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TENANCY_NOT_READY"));

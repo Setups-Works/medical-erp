@@ -33,7 +33,7 @@ export function MedicineSheet({ row, onClose }: { row: IntelligenceMedicine | nu
             </section>
           </>
         )}
-        {row?.itemId && <Link href={`/masters/items/detail?id=${encodeURIComponent(row.itemId)}`} className="text-[13px] text-ink underline underline-offset-2">Open medicine</Link>}
+        {row?.itemId && <Link href={`/masters/items/detail/?id=${encodeURIComponent(row.itemId)}`} className="text-[13px] text-ink underline underline-offset-2">Open medicine</Link>}
       </div>
     </Sheet>
   );

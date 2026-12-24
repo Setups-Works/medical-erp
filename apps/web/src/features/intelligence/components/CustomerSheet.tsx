@@ -39,7 +39,7 @@ export function CustomerSheet({ row, branchId, rules, onClose }: Props) {
             </section>
           </>
         )}
-        {row?.id && <Link href={`/crm/customers/detail?id=${encodeURIComponent(row.id)}`} className="text-[13px] text-ink underline underline-offset-2">Open customer history</Link>}
+        {row?.id && <Link href={`/crm/customers/detail/?id=${encodeURIComponent(row.id)}`} className="text-[13px] text-ink underline underline-offset-2">Open customer history</Link>}
       </div>
     </Sheet>
   );

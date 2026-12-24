@@ -58,10 +58,10 @@ public class PriceAnalysisStore {
                       join purchase_invoice i on i.id = l.invoice_id and i.tenant_id = l.tenant_id
                       join party s on s.id = i.party_id and s.tenant_id = i.tenant_id
                      where l.tenant_id = :tenantId and i.status = 'POSTED'
-                       and (:supplierId is null or i.party_id = :supplierId)
-                       and (:branchId is null or i.branch_id = :branchId)
-                       and (:from is null or i.doc_date >= :from)
-                       and (:to is null or i.doc_date <= :to)
+                       and (cast(:supplierId as uuid) is null or i.party_id = :supplierId)
+                       and (cast(:branchId as uuid) is null or i.branch_id = :branchId)
+                       and (cast(:from as date) is null or i.doc_date >= :from)
+                       and (cast(:to as date) is null or i.doc_date <= :to)
                 ),
                 ranked as (
                     select p.*,
@@ -87,7 +87,7 @@ public class PriceAnalysisStore {
                   from aggregates a
                   join item m on m.id = a.item_id and m.tenant_id = :tenantId
                   join latest l on l.item_id = a.item_id
-                 where (:search is null or lower(m.name) like :pattern escape '\\' or lower(m.code) like :pattern escape '\\')
+                 where (cast(:search as text) is null or lower(m.name) like :pattern escape '\\' or lower(m.code) like :pattern escape '\\')
                  order by lower(m.name), m.id
                  offset :offset limit :limit""",
                 p, (rs, n) -> new ItemRow(
@@ -97,6 +97,21 @@ public class PriceAnalysisStore {
                         rs.getString("latest_supplier_name"), rs.getDate("latest_date").toLocalDate(),
                         rs.getLong("supplier_count"), rs.getLong("purchase_count"),
                         rs.getBigDecimal("previous_rate"), null));
+    }
+
+    /** Medicines whose last posted purchase rate differs from the purchase before it. */
+    public long changedItems(UUID tenantId) {
+        Long n = jdbc.queryForObject("""
+                select count(*) from (
+                    select l.rate,
+                           lead(l.rate) over w as earlier, row_number() over w as nth
+                      from purchase_line l
+                      join purchase_invoice i on i.id = l.invoice_id and i.tenant_id = l.tenant_id
+                     where l.tenant_id = :tenantId and i.status = 'POSTED'
+                    window w as (partition by l.item_id order by i.doc_date desc, i.posted_at desc, i.id desc, l.line_no desc)) r
+                 where r.nth = 1 and r.earlier is not null and r.rate <> r.earlier""",
+                new MapSqlParameterSource("tenantId", tenantId), Long.class);
+        return n == null ? 0 : n;
     }
 
     public boolean itemExists(UUID tenantId, UUID itemId) {
@@ -114,10 +129,10 @@ public class PriceAnalysisStore {
                   from purchase_line l
                   join purchase_invoice i on i.id = l.invoice_id and i.tenant_id = l.tenant_id
                  where l.tenant_id = :tenantId and i.status = 'POSTED' and l.item_id = :itemId
-                   and (:supplierId is null or i.party_id = :supplierId)
-                   and (:branchId is null or i.branch_id = :branchId)
-                   and (:from is null or i.doc_date >= :from)
-                   and (:to is null or i.doc_date <= :to)
+                   and (cast(:supplierId as uuid) is null or i.party_id = :supplierId)
+                   and (cast(:branchId as uuid) is null or i.branch_id = :branchId)
+                   and (cast(:from as date) is null or i.doc_date >= :from)
+                   and (cast(:to as date) is null or i.doc_date <= :to)
                 """, p, Long.class);
         return count == null ? 0 : count;
     }
@@ -138,10 +153,10 @@ public class PriceAnalysisStore {
                       join purchase_invoice i on i.id = l.invoice_id and i.tenant_id = l.tenant_id
                       join party s on s.id = i.party_id and s.tenant_id = i.tenant_id
                      where l.tenant_id = :tenantId and i.status = 'POSTED' and l.item_id = :itemId
-                       and (:supplierId is null or i.party_id = :supplierId)
-                       and (:branchId is null or i.branch_id = :branchId)
-                       and (:from is null or i.doc_date >= :from)
-                       and (:to is null or i.doc_date <= :to)
+                       and (cast(:supplierId as uuid) is null or i.party_id = :supplierId)
+                       and (cast(:branchId as uuid) is null or i.branch_id = :branchId)
+                       and (cast(:from as date) is null or i.doc_date >= :from)
+                       and (cast(:to as date) is null or i.doc_date <= :to)
                 )
                 select supplier_id, supplier_name, invoice_id, doc_no, supplier_invoice_no, doc_date,
                        rate, qty, previous_rate

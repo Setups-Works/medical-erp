@@ -64,15 +64,15 @@ class CredentialService implements CredentialCheck {
         return new Result.Ok(toAccount(user));
     }
 
-    /** An "@" means email; anything else must be a valid Indian mobile, or nobody matches. */
+    /** An "@" means email; anything else must be a valid Indian mobile, or nobody matches. The row is locked: parallel wrong guesses must each count. */
     private Optional<AppUser> findByIdentifier(String identifier) {
         if (identifier == null || identifier.isBlank()) {
             return Optional.empty();
         }
         if (identifier.contains("@")) {
-            return users.findByEmail(AppUser.normalizeEmail(identifier));
+            return users.lockByEmail(AppUser.normalizeEmail(identifier));
         }
-        return AppUser.normalizeMobile(identifier).flatMap(users::findByMobile);
+        return AppUser.normalizeMobile(identifier).flatMap(users::lockByMobile);
     }
 
     @Override

@@ -10,7 +10,6 @@ test.describe("quotations", () => {
     await expect(page.getByText("No quotations yet.")).toBeVisible();
     await page.getByTestId("quote-new").click();
     await page.getByTestId("quote-submit").click();
-    await expect(page.getByTestId("quote-form")).toContainText("Choose the branch.");
     await expect(page.getByTestId("quote-form")).toContainText("Add at least one medicine.");
   });
 });

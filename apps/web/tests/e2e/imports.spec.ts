@@ -23,6 +23,7 @@ test.describe("import centre", () => {
     await page.getByTestId("back-to-imports").click();
 
     await page.getByRole("radio", { name: "Suppliers" }).click();
+    await expect(page.getByTestId("import-columns")).toContainText("Supplier name");
     await upload(page, "all-suppliers.csv", "Supplier name\nExample Distributors\n");
     await expect(page.getByTestId("job-status")).toHaveText("Ready to import");
     await page.getByTestId("back-to-imports").click();

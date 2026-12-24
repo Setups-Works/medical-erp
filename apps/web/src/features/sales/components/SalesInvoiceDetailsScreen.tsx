@@ -11,7 +11,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSalesInvoice } from "../queries";
 import { PRINT_PERMISSION, printHref } from "../printUtils";
-import { NOT_BUILT_YET, SALES_INVOICES_HREF, SALES_INVOICE_PERMISSION, actionLabel, customerLabel, hasAmount, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceStatus } from "../utils";
+import { SALES_INVOICES_HREF, SALES_INVOICE_PERMISSION, actionLabel, customerLabel, hasAmount, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceStatus } from "../utils";
 
 /**
  * Sales invoice details (/sales/invoices/[id], POS-20 second half, POS-11 share), served at /sales/invoices/detail?id=
@@ -295,7 +295,6 @@ function Actions({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
             </Button>
             {!a.available && (
               <span className="text-[12.5px] text-ink-3">
-                {a.key === "REPRINT" ? "" : `${NOT_BUILT_YET}${a.reason ? ": " : ""}`}
                 {a.reason ?? ""}
               </span>
             )}

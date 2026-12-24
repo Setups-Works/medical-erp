@@ -63,6 +63,8 @@ export function tileText(key: string | undefined, value: string): string {
 /** The small word under a count tile ("batches"; "1 batch" when it is one); none for money. */
 export function tileUnit(key: string | undefined, value: string): string | undefined {
   if (key && REORDER_COUNT_TILES.has(key)) return value.trim() === "1" ? "medicine at or below its reorder level" : "medicines at or below their reorder level";
+  if (key === "DEAD_STOCK") return value.trim() === "1" ? "medicine that has stopped selling" : "medicines that have stopped selling";
+  if (key === "PENDING_GRNS") return value.trim() === "1" ? "order line still to come" : "order lines still to come";
   if (!key || !BATCH_COUNT_TILES.has(key)) return undefined;
   return value.trim() === "1" ? "batch" : "batches";
 }
@@ -249,6 +251,8 @@ export function expiryStateWords(days: number | null | undefined): string {
 export const expiryRowTone = (days: number | null | undefined): ExpiryTone =>
   days === null || days === undefined ? null : days < 0 ? { label: "Expired", tint: "red" } : { label: expiryStateWords(days), tint: "amber" };
 
+const ACTION_HREFS: Record<string, string> = { RETURN_TO_SUPPLIER: "/purchase/returns/new/", DISCOUNT: "/crm/offers/", TRANSFER: "/inventory/transfers/" };
+export const actionHref = (key: string | undefined): string | undefined => (key ? ACTION_HREFS[key] : undefined);
 const ACTION_LABELS: Record<string, string> = { RETURN_TO_SUPPLIER: "Return to supplier", DISCOUNT: "Discount", TRANSFER: "Transfer" };
 
 /** An action key in words; a key we don't know reads from the key. */
@@ -394,7 +398,7 @@ export const descriptionOrUndefined = (description: string) => (description.trim
 export const LOW_STOCK_HREF = "/inventory/low-stock/";
 export const LOWSTOCK_VIEW = "inventory.lowstock.view";
 export const REORDER_MANAGE = "inventory.reorder.manage";
-export const LOW_STOCK_NOT_BUILT = "Ordering from these suggestions is not built yet. Purchase from low stock comes later, so for now this page tells you what to buy.";
+export const LOW_STOCK_NOT_BUILT = "To order these, raise an indent or a purchase order.";
 export const SUGGESTION_NOTE = "The suggested order is the maximum minus what is on hand; with no maximum it is the reorder quantity (rule to be confirmed).";
 
 export const LOW_VIEW_OPTIONS = [
@@ -472,7 +476,7 @@ export const RECONCILIATION_HREF = "/inventory/reconciliation/";
 export const RECONCILIATION_VIEW = "inventory.reconciliation.view";
 export const RECONCILIATION_RUN = "inventory.reconciliation.run";
 export const RECONCILIATION_NOTES = [
-  "This compares each batch’s stock balance with its ledger of movements. Counting the shelf against the system needs stock count, which is not built yet.",
+  "This compares each batch’s stock balance with its ledger of movements. To count the shelf against the system, use Stock audit.",
   "It only reports: it never changes a balance. A check also runs by itself every night.",
 ];
 

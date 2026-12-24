@@ -28,7 +28,7 @@ test.describe("bundles / kits", () => {
   test("owner sees the bundles with counts, searches, and is told billing is not built", async ({ page }) => {
     await signUpThroughForm(page);
     await openBundles(page);
-    await expect(page.getByTestId("bundle-not-built")).toContainText("Selling a bundle and taking stock from its components needs billing, which is not built yet.");
+    await expect(page.getByTestId("bundle-not-built")).toContainText("each component goes on the bill as its own line");
     await expect(rows(page)).toHaveCount(2); // the inactive one is under its own tab
     await expect(rows(page).filter({ hasText: "Cold and flu kit" })).toContainText("Paracetamol 650 Tablet × 1");
     await expect(page.getByRole("radio", { name: "Active (2)" })).toBeVisible();
@@ -55,7 +55,7 @@ test.describe("bundles / kits", () => {
     await expect(details).toContainText("Fever care kit");
     await expect(page.getByTestId("bundle-component-list").locator("li")).toHaveCount(2);
     await expect(page.getByTestId("bundle-component-list")).toContainText("× 0.5");
-    await expect(details).toContainText("not built yet");
+    await expect(details).toContainText("each component goes on the bill");
     await page.keyboard.press("Escape");
     await expect(details).toBeHidden();
   });

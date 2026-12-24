@@ -313,8 +313,8 @@ class HeldBillServiceTest {
         assertThat(page.limits().maxOpenPerBranch()).isEqualTo(3);
         assertThat(page.actions()).singleElement().satisfies(a -> {
             assertThat(a.key()).isEqualTo("RESUME");
-            assertThat(a.available()).isFalse();
-            assertThat(a.reason()).isNotBlank();
+            assertThat(a.available()).isTrue();
+            assertThat(a.reason()).isNull();
         });
 
         asUser(() -> service.list(new Filters("all", null, null, true), 0, 25));

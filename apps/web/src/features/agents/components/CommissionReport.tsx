@@ -80,7 +80,7 @@ export function CommissionReport() {
               {permissions.has("accounting.commission.post") && (
                 <>
                   {" "}
-                  <Link href="/reports/commissions" className="underline underline-offset-2">Post it to the books</Link>
+                  <Link href="/reports/commissions/" className="underline underline-offset-2">Post it to the books</Link>
                 </>
               )}
             </p>

@@ -67,6 +67,12 @@ public class OrderReceiptStore {
         return n == null ? 0 : n;
     }
 
+    /** Issued orders with at least one line still to come. */
+    public long openOrders(UUID tenantId) {
+        Long n = jdbc.queryForObject("select count(distinct o.id)" + OPEN, new MapSqlParameterSource("tenantId", tenantId), Long.class);
+        return n == null ? 0 : n;
+    }
+
     /** Grouped for reading: supplier, then the oldest order first, then the order's own line order. */
     public List<OpenLine> page(UUID tenantId, Filter f, int offset, int limit) {
         MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId).addValue("offset", offset)

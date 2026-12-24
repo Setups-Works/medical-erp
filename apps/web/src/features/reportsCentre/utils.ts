@@ -13,6 +13,9 @@ export function groupReports(reports: readonly ReportCentreReport[]): { group: s
   return out;
 }
 
+/** A report's address as the static site serves it, with the closing slash; without it the page reloads in full. */
+export const reportHref = (route: string | undefined): string => `${(route ?? "/reports").replace(/\/$/, "")}/`;
+
 /** Where a saved filter opens: the report's route with the filter in the address (from, to, q), which the report reads. */
 export function filterHref(route: string, f: Pick<ReportCentreFilter, "from" | "to" | "search">): string {
   const p = new URLSearchParams();
@@ -20,7 +23,7 @@ export function filterHref(route: string, f: Pick<ReportCentreFilter, "from" | "
   if (f.to) p.set("to", f.to);
   if (f.search) p.set("q", f.search);
   const q = p.toString();
-  return q ? `${route}?${q}` : route;
+  return q ? `${reportHref(route)}?${q}` : reportHref(route);
 }
 
 /** "01 Oct 2026 to 31 Dec 2026" / "from 01 Oct 2026" / "until 31 Dec 2026", then the search in quotes. */

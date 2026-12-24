@@ -19,6 +19,7 @@ function fixLink(code: string | undefined, checklist: Checklist | undefined): { 
     return step?.route ? { href: withSlash(step.route), label: stepCopy(step.code).title } : null;
   }
   if (code === "LICENCES_VALID") return { href: "/onboarding/licences/", label: "Licences" };
+  if (code === "INVOICE_SERIES") return { href: "/onboarding/configuration/", label: "Bill numbers" };
   if (code === "OWNER_EMAIL_VERIFIED") return { href: "/verify/", label: "Verify email" };
   return null;
 }
@@ -26,6 +27,7 @@ function fixLink(code: string | undefined, checklist: Checklist | undefined): { 
 function checkLabel(code: string | undefined, checklist: Checklist | undefined, message: string | undefined) {
   if (code?.startsWith("STEP_")) return `${stepCopy(code.slice(5)).title} complete`;
   if (code === "LICENCES_VALID") return "Drug licences valid today";
+  if (code === "INVOICE_SERIES") return "Bill numbers ready for every branch";
   if (code === "OWNER_EMAIL_VERIFIED") return "Owner's email confirmed";
   void checklist;
   return message ?? code ?? "";

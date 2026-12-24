@@ -155,7 +155,7 @@ class ExpiryDashboardIntegrationTest {
     }
 
     @Test
-    void theActionsAreHonestlyNotAvailable() throws Exception {
+    void theActionsPointToTheirPages() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "expact", "items-terms");
         call(get(URL), owner).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0))
                 .andExpect(jsonPath("$.totalItems").value(0)).andExpect(jsonPath("$.totalPages").value(0))
@@ -164,9 +164,9 @@ class ExpiryDashboardIntegrationTest {
                 .andExpect(jsonPath("$.actions[0].key").value("RETURN_TO_SUPPLIER"))
                 .andExpect(jsonPath("$.actions[1].key").value("DISCOUNT"))
                 .andExpect(jsonPath("$.actions[2].key").value("TRANSFER"))
-                .andExpect(jsonPath("$.actions[0].available").value(false))
-                .andExpect(jsonPath("$.actions[1].available").value(false))
-                .andExpect(jsonPath("$.actions[2].available").value(false))
+                .andExpect(jsonPath("$.actions[0].available").value(true))
+                .andExpect(jsonPath("$.actions[1].available").value(true))
+                .andExpect(jsonPath("$.actions[2].available").value(true))
                 .andExpect(jsonPath("$.actions[0].reason").isNotEmpty()).andExpect(jsonPath("$.actions[2].reason").isNotEmpty());
     }
 

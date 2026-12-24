@@ -106,7 +106,7 @@ class HeldBillIntegrationTest {
                 .andExpect(jsonPath("$.lines[0].discountPct").value("10"))
                 .andExpect(jsonPath("$.lines[1].batchId").doesNotExist()).andExpect(jsonPath("$.lines[1].mrp").doesNotExist())
                 .andExpect(jsonPath("$.lines[1].freeQty").value("0")).andExpect(jsonPath("$.lines[1].qty").value("2.5"))
-                .andExpect(jsonPath("$.actions[0].key").value("RESUME")).andExpect(jsonPath("$.actions[0].available").value(false))
+                .andExpect(jsonPath("$.actions[0].key").value("RESUME")).andExpect(jsonPath("$.actions[0].available").value(true))
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(created, "$.id");
 
@@ -236,8 +236,8 @@ class HeldBillIntegrationTest {
                 .andExpect(jsonPath("$.totalItems").value(0)).andExpect(jsonPath("$.totalPages").value(0))
                 .andExpect(jsonPath("$.summary.openCount").value(0)).andExpect(jsonPath("$.summary.discardedCount").value(0))
                 .andExpect(jsonPath("$.limits.maxLines").value(3)).andExpect(jsonPath("$.limits.maxOpenPerBranch").value(6))
-                .andExpect(jsonPath("$.actions[0].key").value("RESUME")).andExpect(jsonPath("$.actions[0].available").value(false))
-                .andExpect(jsonPath("$.actions[0].reason").isNotEmpty());
+                .andExpect(jsonPath("$.actions[0].key").value("RESUME")).andExpect(jsonPath("$.actions[0].available").value(true))
+                .andExpect(jsonPath("$.actions[0].reason").doesNotExist());
 
         String first = holdAs(owner, "{\"branchId\":\"%s\",\"label\":\"Counter 1\",\"customerName\":\"Meena Kumari\",\"lines\":[%s]}"
                 .formatted(books.branch(), line(amox, null, "2", null, null, null, null)));

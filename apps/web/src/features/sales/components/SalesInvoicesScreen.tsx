@@ -9,7 +9,7 @@ import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SALES_INVOICE_PAGE_SIZE, useSalesInvoices } from "../queries";
-import { NOT_BUILT_YET, SALES_INVOICE_PERMISSION, actionLabel, isDateRangeError, salesInvoiceErrorMessage } from "../utils";
+import { SALES_INVOICE_PERMISSION, actionLabel, isDateRangeError, salesInvoiceErrorMessage } from "../utils";
 import { SalesInvoiceList } from "./SalesInvoiceList";
 
 type StatusChoice = "ALL" | "POSTED" | "CANCELLED";
@@ -124,7 +124,7 @@ export function SalesInvoicesScreen() {
         <h2 className="text-[13px] font-medium text-ink">Invoice actions</h2>
         <ul className="flex flex-col gap-2">
           <li>
-            <Link href="/sales/invoices/new" className="inline-flex h-9 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover">
+            <Link href="/sales/invoices/new/" className="inline-flex h-9 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover">
               New invoice
             </Link>
           </li>
@@ -133,12 +133,12 @@ export function SalesInvoicesScreen() {
               <Button variant="outline" size="sm" disabled={!a.available}>
                 {actionLabel(a.key)}
               </Button>
-              {!a.available && <span className="text-[12.5px] text-ink-3">{NOT_BUILT_YET}{a.reason ? `: ${a.reason}` : ""}</span>}
+              {!a.available && a.reason && <span className="text-[12.5px] text-ink-3">{a.reason}</span>}
             </li>
           ))}
         </ul>
         <p className="text-[12.5px] text-ink-3" data-testid="si-not-built">
-          Not built yet: counter billing and the actions above. Open an invoice by its number to see its lines. This list is read only.
+          Open an invoice by its number to see its lines and print it. This list is read only.
         </p>
       </section>
     </ReportPage>

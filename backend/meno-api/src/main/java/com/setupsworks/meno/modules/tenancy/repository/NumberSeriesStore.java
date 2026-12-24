@@ -114,6 +114,19 @@ public class NumberSeriesStore {
                                 rs.getString("status"))).stream().findFirst();
     }
 
+    /** Every branch has its own active series of this type in the financial year holding {@code on} (false with no branch). */
+    public boolean everyBranchHas(UUID tenantId, String docType, LocalDate on) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select count(*) > 0 and bool_and(exists (
+                           select 1 from number_series s
+                             join financial_year y on y.id = s.fy_id and y.tenant_id = s.tenant_id
+                            where s.tenant_id = b.tenant_id and s.branch_id = b.id and s.doc_type = :docType
+                              and s.device_id is null and s.is_active and :on between y.start_date and y.end_date))
+                  from branch b where b.tenant_id = :tenantId""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("docType", docType)
+                        .addValue("on", java.sql.Date.valueOf(on)), Boolean.class));
+    }
+
     /** A series for this branch, type and year already exists (the branch's own, no device). */
     public boolean scopeTaken(UUID tenantId, UUID branchId, String docType, UUID fyId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""

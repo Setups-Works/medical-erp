@@ -113,7 +113,7 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
       const id = (result as { id: string }).id;
       await post.mutateAsync({ id, version: 0 });
       idempotency.reset();
-      router.push(wholesale ? `/wholesale/invoices/detail?id=${encodeURIComponent(id)}` : `/sales/invoices/detail?id=${encodeURIComponent(id)}`);
+      router.push(wholesale ? `/wholesale/invoices/detail/?id=${encodeURIComponent(id)}` : `/sales/invoices/detail/?id=${encodeURIComponent(id)}`);
     } catch (error) {
       setFormError(problemMessage(error, "Couldn't create or post this invoice."));
     }
@@ -153,10 +153,13 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
     itemName?: string;
     batchNo?: string;
     mrp?: string;
+    ptr?: string | null;
     qty?: string;
   }>;
 
-  const batchLabel = (batch: (typeof batchRows)[number]) => `${batch.itemName ?? "Medicine"} · ${batch.batchNo ?? ""} · ₹${batch.mrp ?? "0"} · stock ${batch.qty ?? "0"}`;
+  // A retailer pays the PTR (before GST), so a wholesale line shows it beside the MRP.
+  const tradeSale = form.watch("saleType") === "WHOLESALE";
+  const batchLabel = (batch: (typeof batchRows)[number]) => `${batch.itemName ?? "Medicine"} · ${batch.batchNo ?? ""} · MRP ₹${batch.mrp ?? "0"}${tradeSale && batch.ptr ? ` · PTR ₹${batch.ptr}` : ""} · stock ${batch.qty ?? "0"}`;
   const short = overStock(form.watch("lines"), picked);
 
   return (
@@ -221,7 +224,12 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
 
       <Card className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[14px] font-medium text-ink">Lines</h2>
+          <div>
+            <h2 className="text-[14px] font-medium text-ink">Lines</h2>
+            <p className="text-[12.5px] text-ink-3">
+              {tradeSale ? "Billed at the customer’s price list rate, else the batch’s PTR, plus GST." : "Billed at the MRP, which includes GST."}
+            </p>
+          </div>
           <Button type="button" variant="outline" size="sm" onClick={() => lines.append({ itemId: "", batchId: "", qty: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "", replacement: false })}>
             Add line
           </Button>
@@ -279,7 +287,7 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
       </Card>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Link href="/sales/invoices" className="inline-flex h-9 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink">Cancel</Link>
+        <Link href="/sales/invoices/" className="inline-flex h-9 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink">Cancel</Link>
         <Button type="submit" loading={create.isPending || post.isPending} disabled={!canCreate}>Create and post</Button>
       </div>
     </form>

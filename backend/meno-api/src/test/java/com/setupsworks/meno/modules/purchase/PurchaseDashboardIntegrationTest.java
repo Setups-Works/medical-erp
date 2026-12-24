@@ -59,7 +59,7 @@ class PurchaseDashboardIntegrationTest {
     EmailSender emailSender;
 
     @Test
-    void ownerSeesEveryTileAsNotAvailable() throws Exception {
+    void aNewBusinessSeesHonestZeros() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "purdashowner", "items-terms");
 
         mvc.perform(get(URL).header("Authorization", owner.bearer())).andExpect(status().isOk())
@@ -69,10 +69,8 @@ class PurchaseDashboardIntegrationTest {
                 .andExpect(jsonPath("$.tiles[2].key").value("PAYABLES_DUE"))
                 .andExpect(jsonPath("$.tiles[3].key").value("PRICE_CHANGES"))
                 .andExpect(jsonPath("$.tiles[*].status").value(org.hamcrest.Matchers.everyItem(
-                        org.hamcrest.Matchers.is("NOT_AVAILABLE"))))
-                .andExpect(jsonPath("$.tiles[*].value").value(org.hamcrest.Matchers.everyItem(
-                        org.hamcrest.Matchers.nullValue())))
-                .andExpect(jsonPath("$.tiles[0].reason").value("Needs purchase orders (not built yet)."));
+                        org.hamcrest.Matchers.is("AVAILABLE"))))
+                .andExpect(jsonPath("$.tiles[*].value").value(org.hamcrest.Matchers.contains("0", "0", "0.00", "0")));
     }
 
     @Test

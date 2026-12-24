@@ -60,7 +60,7 @@ class InventoryDashboardIntegrationTest {
     EmailSender emailSender;
 
     @Test
-    void ownerSeesZeroStockAndTwoNotAvailableTiles() throws Exception {
+    void aNewBusinessSeesHonestZeros() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "invdashowner", "items-terms");
 
         mvc.perform(get(URL).header("Authorization", owner.bearer())).andExpect(status().isOk())
@@ -80,10 +80,11 @@ class InventoryDashboardIntegrationTest {
                 .andExpect(jsonPath("$.tiles[3].status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.tiles[3].value").value("0"))
                 .andExpect(jsonPath("$.tiles[4].key").value("DEAD_STOCK"))
-                .andExpect(jsonPath("$.tiles[4].status").value("NOT_AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[4].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[4].value").value("0"))
                 .andExpect(jsonPath("$.tiles[5].key").value("PENDING_GRNS"))
-                .andExpect(jsonPath("$.tiles[5].status").value("NOT_AVAILABLE"))
-                .andExpect(jsonPath("$.tiles[5].value").doesNotExist());
+                .andExpect(jsonPath("$.tiles[5].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[5].value").value("0"));
     }
 
     @Test

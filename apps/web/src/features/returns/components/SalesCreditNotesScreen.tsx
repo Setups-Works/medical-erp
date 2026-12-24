@@ -9,7 +9,6 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SALES_CREDIT_NOTE_PAGE_SIZE, useSalesCreditNoteOptions, useSalesCreditNotes } from "../salesCreditNoteQueries";
 import { HEADER_ACTION_KEY, SALES_CREDIT_NOTE_PERMISSION, creditNoteActionLabel, isCreditNoteDateRangeError, salesCreditNoteErrorMessage } from "../salesCreditNoteUtils";
-import { NOT_BUILT_YET } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 import { SalesCreditNoteDrawer } from "./SalesCreditNoteDrawer";
 import { SalesCreditNotesList } from "./SalesCreditNotesList";
@@ -59,7 +58,7 @@ export function SalesCreditNotesScreen() {
         {actions
           .filter((a) => a.key === HEADER_ACTION_KEY)
           .map((a) => (
-            <Button key={a.key} disabled={!a.available} title={a.available ? undefined : `${NOT_BUILT_YET}${a.reason ? `: ${a.reason}` : ""}`} data-testid={`scn-action-btn-${(a.key ?? "").toLowerCase()}`}>
+            <Button key={a.key} disabled={!a.available} title={a.available ? undefined : a.reason} data-testid={`scn-action-btn-${(a.key ?? "").toLowerCase()}`}>
               {creditNoteActionLabel(a.key)}
             </Button>
           ))}
@@ -144,8 +143,8 @@ export function SalesCreditNotesScreen() {
         footer={<Pagination page={page} size={SALES_CREDIT_NOTE_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={notes.isFetching} noun="credit notes" />}
       >
         {body}
-        <section className="flex flex-col gap-2" aria-label="Not built yet" data-testid="scn-actions">
-          <h2 className="text-[13px] font-medium text-ink">{NOT_BUILT_YET}</h2>
+        <section className="flex flex-col gap-2" aria-label="Where these are done" data-testid="scn-actions">
+          <h2 className="text-[13px] font-medium text-ink">Where these are done</h2>
           <ul className="flex flex-col gap-1">
             {actions.map((a) => (
               <li key={a.key} className="text-[12.5px] text-ink-3" data-testid={`scn-action-${(a.key ?? "").toLowerCase()}`}>

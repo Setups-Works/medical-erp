@@ -42,9 +42,10 @@ public class SalesInvoiceStore {
     public record PartyFacts(UUID id, String name, String gstin, String dlNo, BigDecimal discountPct,
             BigDecimal cashDiscountPct, BigDecimal specialDiscountPct) {}
 
+    /** {@code gstRate} is null when no rate is set for the HSN: 0 % is a real rate, so it can't stand for "not set". */
     public record ItemFacts(UUID id, String name, BigDecimal gstRate, BigDecimal unitsPerPack) {}
 
-    public record BatchFacts(UUID id, String batchNo, LocalDate expiry, BigDecimal mrp, BigDecimal stock) {}
+    public record BatchFacts(UUID id, String batchNo, LocalDate expiry, BigDecimal mrp, BigDecimal ptr, BigDecimal stock) {}
 
     public record PharmacistFacts(UUID id, String name, String regNo, String councilState) {}
 
@@ -181,7 +182,7 @@ public class SalesInvoiceStore {
         return jdbc.query("""
                 select id from sales_invoice
                  where tenant_id = :tenantId and idempotency_key = :key
-                   and (:userId is null or created_by = :userId)
+                   and (cast(:userId as uuid) is null or created_by = :userId)
                  limit 1""",
                 tenant(tenantId).addValue("key", idempotencyKey).addValue("userId", userId),
                 (rs, n) -> rs.getObject("id", UUID.class)).stream().findFirst();
@@ -209,12 +210,12 @@ public class SalesInvoiceStore {
     public Optional<ItemFacts> item(UUID tenantId, UUID itemId) {
         return jdbc.query("""
                 select i.id, i.name, i.pack_quantity as units_per_pack,
-                       coalesce((select hr.rate from hsn_tax h
+                       (select hr.rate from hsn_tax h
                                   join tax_rate hr on hr.id = h.tax_rate_id and hr.tenant_id = h.tenant_id
                                  where h.tenant_id = :tenantId and h.hsn = i.hsn_code
                                    and h.valid_from <= (now() at time zone 'Asia/Kolkata')::date
                                    and (h.valid_to is null or h.valid_to >= (now() at time zone 'Asia/Kolkata')::date)
-                                 order by h.valid_from desc limit 1), 0) as gst_rate
+                                 order by h.valid_from desc limit 1) as gst_rate
                   from item i
                  where i.tenant_id = :tenantId and i.id = :id and i.is_active
                  limit 1""",
@@ -225,7 +226,7 @@ public class SalesInvoiceStore {
 
     public Optional<BatchFacts> batch(UUID tenantId, UUID branchId, UUID batchId) {
         return jdbc.query("""
-                select b.id, b.batch_no, b.expiry_date, b.mrp,
+                select b.id, b.batch_no, b.expiry_date, b.mrp, b.ptr,
                        coalesce(sb.qty, 0) as stock
                   from batch b
                   left join stock_balance sb on sb.batch_id = b.id and sb.tenant_id = b.tenant_id
@@ -234,7 +235,7 @@ public class SalesInvoiceStore {
                 tenant(tenantId).addValue("branchId", branchId).addValue("id", batchId),
                 (rs, n) -> new BatchFacts(rs.getObject("id", UUID.class), rs.getString("batch_no"),
                         rs.getDate("expiry_date").toLocalDate(), rs.getBigDecimal("mrp"),
-                        rs.getBigDecimal("stock"))).stream().findFirst();
+                        rs.getBigDecimal("ptr"), rs.getBigDecimal("stock"))).stream().findFirst();
     }
 
     public Optional<PharmacistFacts> pharmacist(UUID tenantId, UUID branchId, UUID pharmacistId) {
@@ -342,7 +343,8 @@ public class SalesInvoiceStore {
         }
     }
 
-    public void insert(UUID tenantId, CreateHeader h, List<CreateLine> lines,
+    /** {@code placeOfSupply} is the GST state code of the buyer (GST-01). The medicine's HSN, maker, pack and schedule are copied onto each line. */
+    public void insert(UUID tenantId, CreateHeader h, List<CreateLine> lines, String placeOfSupply,
             UUID idempotencyKey, UUID userId, Instant now) {
         Timestamp ts = Timestamp.from(now);
         MapSqlParameterSource p = tenant(tenantId)
@@ -361,6 +363,7 @@ public class SalesInvoiceStore {
                 .addValue("pharmacistId", h.pharmacistId(), Types.OTHER)
                 .addValue("pharmacistName", h.pharmacistName()).addValue("pharmacistRegNo", h.pharmacistRegNo())
                 .addValue("pharmacistCouncilState", h.pharmacistCouncilState())
+                .addValue("place", placeOfSupply, Types.VARCHAR)
                 .addValue("key", idempotencyKey, Types.OTHER).addValue("now", ts).addValue("by", userId, Types.OTHER);
         jdbc.update("""
                 insert into sales_invoice (
@@ -369,13 +372,13 @@ public class SalesInvoiceStore {
                     taxable_total, cgst_total, sgst_total, igst_total, cess_total, round_off, grand_total,
                     idempotency_key, print_template, composition_scheme, bill_of_supply, tcs_pct, tcs_amount,
                     tds_pct, tds_amount, buyer_dl_no, seller_dl_no, pharmacist_id, pharmacist_name,
-                    pharmacist_reg_no, pharmacist_council_state, created_at, created_by, updated_at, updated_by
+                    pharmacist_reg_no, pharmacist_council_state, place_of_supply, created_at, created_by, updated_at, updated_by
                 ) values (
                     :id, :tenantId, :branchId, :companyId, :fyId, :docNo, :docDate, :saleType, :partyId,
                     :customerName, :customerGstin, :paymentMode, 'DRAFT', :gross, :discount, :taxable, :cgst,
                     :sgst, :igst, :cess, :roundOff, :net, :key, :printTemplate, :composition, :billOfSupply,
                     :tcsPct, :tcsAmount, :tdsPct, :tdsAmount, :buyerDl, :sellerDl, :pharmacistId,
-                    :pharmacistName, :pharmacistRegNo, :pharmacistCouncilState, :now, :by, :now, :by
+                    :pharmacistName, :pharmacistRegNo, :pharmacistCouncilState, :place, :now, :by, :now, :by
                 )""", p);
         for (CreateLine l : lines) {
             MapSqlParameterSource lp = tenant(tenantId).addValue("id", l.id()).addValue("branchId", h.branchId())
@@ -394,11 +397,17 @@ public class SalesInvoiceStore {
                         id, tenant_id, branch_id, invoice_id, line_no, item_id, item_name, batch_id,
                         batch_no, expiry_date, qty, free_qty, mrp, rate, discount_pct, cash_discount_pct,
                         special_discount_pct, discount, gst_rate, taxable, cgst, sgst, igst, line_total,
+                        hsn_code, manufacturer_name, pack_label, schedule_code,
                         created_at, created_by, updated_at, updated_by
                     ) values (
                         :id, :tenantId, :branchId, :invoiceId, :lineNo, :itemId, :itemName, :batchId,
                         :batchNo, :expiry, :qty, :freeQty, :mrp, :rate, :discountPct, :cashDiscountPct,
                         :specialDiscountPct, :discount, :gstRate, :taxable, :cgst, :sgst, :igst, :lineTotal,
+                        (select i.hsn_code from item i where i.tenant_id = :tenantId and i.id = :itemId),
+                        (select m.name from item i join manufacturer m on m.id = i.manufacturer_id and m.tenant_id = i.tenant_id
+                          where i.tenant_id = :tenantId and i.id = :itemId),
+                        (select left(i.pack_label, 100) from item i where i.tenant_id = :tenantId and i.id = :itemId),
+                        (select i.schedule from item i where i.tenant_id = :tenantId and i.id = :itemId),
                         :now, :by, :now, :by
                     )""", lp);
         }

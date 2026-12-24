@@ -1,17 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { isApiError, type PurchaseTile } from "@meno/api-client";
 import { Button, Callout, Card, PageHeader, Skeleton } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePurchaseDashboard } from "../queries";
-import { sortTiles, tileTitle, tileView } from "../utils";
+import { sortTiles, tileHref, tileTitle, tileUnit, tileView } from "../utils";
 
 const PERMISSION = "purchase.dashboard.view";
 
 /**
- * Purchase dashboard (/purchase, PUR-12). Four headline tiles from GET /api/v1/dashboard/purchase. There are no
- * purchase order, GRN, payment or purchase invoice tables yet, so every tile arrives "not available" with the server's reason: it is said plainly
- * and nothing is shown as 0. A real value, when one arrives, is printed exactly as the server sent it (no number maths).
+ * Purchase dashboard (/purchase, PUR-12). Four headline tiles from GET /api/v1/dashboard/purchase, each linked to the page
+ * behind its figure. A tile the server can't work out says why and is never shown as 0. No number maths here.
  */
 export function PurchaseDashboardScreen() {
   const permissions = usePermissions();
@@ -62,7 +62,6 @@ export function PurchaseDashboardScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="purchase-dashboard">
       {header}
-      <Callout tone="info">Figures appear here once purchase orders, goods received notes (GRNs), supplier payments and purchase invoices are built.</Callout>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="purchase-tiles">
         {tiles.map((tile) => (
           <li key={tile.key ?? tileTitle(tile.key)} className="min-w-0">
@@ -76,13 +75,18 @@ export function PurchaseDashboardScreen() {
 
 function Tile({ tile }: { tile: PurchaseTile }) {
   const view = tileView(tile);
+  const unit = view.kind === "value" ? tileUnit(tile.key, view.value) : undefined;
+  const href = tileHref(tile.key);
   return (
     <Card className="flex h-full flex-col gap-2" data-testid={`tile-${tile.key ?? "unknown"}`}>
       <h2 className="text-[13px] font-medium text-ink-3">{tileTitle(tile.key)}</h2>
       {view.kind === "value" ? (
-        <p className="break-words text-[24px] font-medium tabular-nums text-ink" data-testid="tile-value">
-          {view.value}
-        </p>
+        <>
+          <p className="break-words text-[24px] font-medium tabular-nums text-ink" data-testid="tile-value">
+            {href ? <Link href={href} className="hover:underline">{view.value}</Link> : view.value}
+          </p>
+          {unit && <p className="text-[12.5px] text-ink-3">{unit}</p>}
+        </>
       ) : (
         <>
           <p className="text-[15px] text-ink-3" data-testid="tile-unavailable">

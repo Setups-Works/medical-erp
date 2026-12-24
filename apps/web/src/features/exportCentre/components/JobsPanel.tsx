@@ -27,7 +27,7 @@ export function JobsPanel() {
       <span className="flex flex-wrap justify-end gap-2">
         {r.canDownload && <Button size="sm" variant="outline" loading={download.isPending && download.variables === r.id} onClick={(e) => { e.stopPropagation(); download.mutate(r.id ?? "", { onSuccess: (n) => toast.success(`Downloaded ${n}.`), onError: (err) => toast.error(problemMessage(err, "Couldn’t download the file.")) }); }} data-testid="export-download">Download</Button>}
         {r.canRun && <Button size="sm" loading={run.isPending && run.variables === r.id} onClick={(e) => { e.stopPropagation(); run.mutate(r.id ?? "", { onSuccess: (j) => (j.status === "READY" ? toast.success("Your file is ready.") : toast.error(j.message ?? "The export could not be made.")), onError: (err) => toast.error(problemMessage(err, "Couldn’t run the export.")) }); }} data-testid="export-run">Run now</Button>}
-        {r.status === "PENDING_APPROVAL" && <Link href="/admin/approvals" className="text-[13px] text-ink-2 underline-offset-2 hover:underline">Approval inbox</Link>}
+        {r.status === "PENDING_APPROVAL" && <Link href="/admin/approvals/" className="text-[13px] text-ink-2 underline-offset-2 hover:underline">Approval inbox</Link>}
         {r.canCancel && <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setCancelling(r); }} data-testid="export-cancel">Cancel</Button>}
       </span>);
   const columns: DataColumn<ExportJob>[] = [

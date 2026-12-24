@@ -91,7 +91,7 @@ class WholesaleInvoiceIntegrationTest {
     private record Stock(UUID branch, UUID fy, UUID pharmacist, UUID customer, UUID amox, UUID cetri, UUID amoxBatch, UUID cetriBatch) {
     }
 
-    /** Series, a customer, two medicines with a batch each (amox 6 in stock, MRP 100; cetri 50, MRP 40), a pharmacist and the A4 template. */
+    /** Series, a customer, two medicines with a batch each (amox 6 in stock, PTR 100, MRP 140; cetri 50, PTR 40, MRP 60), a pharmacist and the A4 template. */
     private Stock shop(SignedUp o) throws Exception {
         Books b = books(o);
         series(o, b.branch(), b.fy(), "SO", "SO");
@@ -103,9 +103,9 @@ class WholesaleInvoiceIntegrationTest {
         UUID cetriBatch = Uuids.v7();
         UUID pharmacist = Uuids.v7();
         TenantContext.callAs(o.tenantId(), o.userId(), () -> {
-            for (Object[] r : new Object[][] { { amoxBatch, amox, "AMX-1", "100", 6 }, { cetriBatch, cetri, "CET-1", "40", 50 } }) {
-                jdbc.update("insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, status, created_at, updated_at) values (?, ?, ?, ?, ?, current_date + 365, ?::numeric, 'ACTIVE', now(), now())",
-                        r[0], o.tenantId(), b.branch(), r[1], r[2], r[3]);
+            for (Object[] r : new Object[][] { { amoxBatch, amox, "AMX-1", "100", 6, "140" }, { cetriBatch, cetri, "CET-1", "40", 50, "60" } }) {
+                jdbc.update("insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, ptr, mrp, status, created_at, updated_at) values (?, ?, ?, ?, ?, current_date + 365, ?::numeric, ?::numeric, 'ACTIVE', now(), now())",
+                        r[0], o.tenantId(), b.branch(), r[1], r[2], r[3], r[5]);
                 jdbc.update("insert into stock_balance (batch_id, tenant_id, branch_id, qty, created_at, updated_at) values (?, ?, ?, ?, now(), now())", r[0], o.tenantId(), b.branch(), r[4]);
             }
             jdbc.update("insert into pharmacist (id, tenant_id, name, reg_no, council_state, is_active, created_at, updated_at) values (?, ?, 'Test Pharmacist', 'REG-1', '33', true, now(), now())", pharmacist, o.tenantId());
@@ -185,6 +185,66 @@ class WholesaleInvoiceIntegrationTest {
         }
     }
 
+    private java.math.BigDecimal column(SignedUp o, String invoiceId, String column) {
+        return TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select " + column + " from sales_invoice where id = ?::uuid", java.math.BigDecimal.class, invoiceId));
+    }
+
+    private String draft(SignedUp o, String body) throws Exception {
+        String created = call(post(INV).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(body), o).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(created, "$.id");
+    }
+
+    /** PRC-02 / DPCO: a retailer pays the trade rate plus GST; a patient never pays more than the MRP, which already holds the GST. */
+    @Test
+    void wholesaleBillsTheTradeRateAndRetailTheMrpWithItsTaxInside() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-price", "items-terms");
+        Stock s = shop(o);
+
+        // No GST rate for the medicine: refused, never billed at 0%.
+        call(post(INV).contentType(JSON).content(invoiceBody(s, "")), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_TAX_RATE_MISSING"));
+        gst(o, s);
+
+        // Wholesale, 6 x PTR 100 + 12%: 672. TDS is held back by the buyer when paying, so it never raises the invoice.
+        call(post(INV).contentType(JSON).content(invoiceBody(s, ",\"tdsPct\":\"1\",\"tdsAmount\":\"6\"")), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_TCS_TDS_DISABLED"));
+        setting(o, "taxation.tcs_tds.enabled", "true");
+        String wholesale = draft(o, invoiceBody(s, ",\"tdsPct\":\"1\",\"tdsAmount\":\"6\""));
+        assertThat(column(o, wholesale, "taxable_total")).isEqualByComparingTo("600");
+        assertThat(column(o, wholesale, "grand_total")).isEqualByComparingTo("672");
+        assertThat(column(o, wholesale, "tds_amount")).isEqualByComparingTo("6");
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select hsn_code from sales_line where invoice_id = ?::uuid and line_no = 1", String.class, wholesale))).isEqualTo("3004");
+
+        // Retail, 6 x MRP 140 = 840 with the GST inside: 750 + 90.
+        String retail = draft(o, invoiceBody(s, "").replace("WHOLESALE", "RETAIL"));
+        assertThat(column(o, retail, "grand_total")).isEqualByComparingTo("840");
+        assertThat(column(o, retail, "taxable_total")).isEqualByComparingTo("750");
+
+        // A trade rate that passes the MRP once GST is added is a wrong rate.
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update batch set ptr = 130 where id = ?", s.amoxBatch()));
+        call(post(INV).contentType(JSON).content(invoiceBody(s, "")), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_ABOVE_MRP"));
+
+        // Composition: off until switched on, then a bill of supply with no GST.
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update batch set ptr = 100 where id = ?", s.amoxBatch()));
+        String supply = invoiceBody(s, "").replace("\"compositionScheme\":false", "\"compositionScheme\":true");
+        call(post(INV).contentType(JSON).content(supply), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_COMPOSITION_DISABLED"));
+        setting(o, "taxation.composition.enabled", "true");
+        assertThat(column(o, draft(o, supply), "grand_total")).isEqualByComparingTo("600");
+    }
+
+    /** GST-02 / GST-03: freight taxed on the invoice is part of the supply, so the returns must add up to the ledger. */
+    @Test
+    void chargesReachTheGstReturnAndTheHsnSummary() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-gstr", "items-terms");
+        Stock s = shop(o);
+        gst(o, s);
+        postedInvoice(o, s, ",\"charges\":[{\"kind\":\"FREIGHT\",\"amount\":\"100\"}]");
+        String month = java.time.YearMonth.now(java.time.ZoneId.of("Asia/Kolkata")).toString();
+        get(o.bearer(), "/api/v1/gst/returns/gstr3b?period=" + month).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].taxable").value("700.00")).andExpect(jsonPath("$.rows[0].cgst").value("42.00"));
+        String day = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString();
+        get(o.bearer(), "/api/v1/gst/hsn-summary?from=" + day + "&to=" + day).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.taxable").value("700.0000")).andExpect(jsonPath("$.totals.totalTax").value("84.0000"));
+    }
+
     @Test
     void additionalChargesTheCombinedBillAndDispatchDetails() throws Exception {
         SignedUp o = CrossTenantSupport.signUp(mvc, "wh-main", "items-terms");
@@ -196,7 +256,7 @@ class WholesaleInvoiceIntegrationTest {
         call(post(INV).contentType(JSON).content(invoiceBody(s, ",\"charges\":[{\"kind\":\"TIPS\",\"amount\":\"5\"}]")), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_CHARGE_KIND_INVALID"));
         call(post(INV).contentType(JSON).content(invoiceBody(s, ",\"charges\":[{\"kind\":\"FREIGHT\",\"amount\":\"0\"}]")), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_CHARGE_AMOUNT_INVALID"));
 
-        // 5 packs + 1 replacement pack at MRP 100: taxable 600, GST 12% = 72. Freight 100 + packing 50 carry GST at the same 12% (18). Total 600 + 150 + 90 = 840.
+        // 5 packs + 1 replacement pack at the PTR 100: taxable 600, GST 12% = 72. Freight 100 + packing 50 carry GST at the same 12% (18). Total 600 + 150 + 90 = 840.
         String charges = ",\"charges\":[{\"kind\":\"FREIGHT\",\"amount\":\"100\"},{\"kind\":\"PACKING\",\"amount\":\"50\"}]";
         var r0 = call(post(INV).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(invoiceBody(s, charges)), o).andReturn().getResponse();
         assertThat(r0.getStatus()).as(r0.getContentAsString()).isEqualTo(201);

@@ -128,7 +128,7 @@ public class LoanService {
                 || in.loanDate().isAfter(today()) || in.principal() == null || in.principal().signum() <= 0 || in.annualRatePct() == null
                 || in.annualRatePct().signum() < 0 || in.annualRatePct().compareTo(HUNDRED) > 0 || in.months() == null || in.months() < 1 || in.months() > 360
                 || !List.of("CASH", "BANK_DEFAULT").contains(in.account() == null ? "" : in.account())) {
-            throw bad("Check the lender, date, amount, yearly rate and number of months.");
+            throw bad("Check the lender, date, amount, yearly rate, number of months, and that the money came in cash or by bank.");
         }
         UUID by = TenantContext.userId().orElse(null);
         int made = jdbc.update("""

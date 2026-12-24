@@ -35,7 +35,7 @@ test.describe("cash and day book pages", () => {
     await page.getByRole("checkbox", { name: /Cheque from Ravi Medicals/ }).check();
     await page.getByTestId("bank-mark").click();
     await expect(page.getByTestId("bank-entries")).not.toContainText("Cheque from Ravi Medicals");
-    await page.getByRole("radio", { name: "Cleared" }).click();
+    await page.getByRole("radio", { name: "Cleared", exact: true }).click();
     await page.getByRole("checkbox", { name: /Cheque from Ravi Medicals/ }).check();
     await page.getByTestId("bank-unmark").click();
     await expect(page.getByTestId("bank-entries")).not.toContainText("Cheque from Ravi Medicals");

@@ -79,7 +79,7 @@ public class PlatformAuthService {
     @Transactional(noRollbackFor = MenoException.class)
     public Session login(String email, String password) {
         Instant now = clock.instant();
-        PlatformUser user = users.findByEmail(PlatformUser.normalizeEmail(email)).orElse(null);
+        PlatformUser user = users.lockByEmail(PlatformUser.normalizeEmail(email)).orElse(null);
         if (user == null) {
             passwordEncoder.matches(password, dummyHash);
             throw invalid();

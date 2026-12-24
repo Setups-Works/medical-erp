@@ -42,7 +42,7 @@ export function WarehousesScreen() {
       actions={
         <>
           {permissions.has("tenancy.warehousesetting.manage") && (
-            <Button variant="outline" onClick={() => router.push("/admin/warehouses")} data-testid="warehouse-settings-link">
+            <Button variant="outline" onClick={() => router.push("/admin/warehouses/")} data-testid="warehouse-settings-link">
               Warehouse settings
             </Button>
           )}

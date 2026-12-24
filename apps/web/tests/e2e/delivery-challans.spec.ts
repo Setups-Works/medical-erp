@@ -106,12 +106,13 @@ test.describe("delivery challans and dispatch", () => {
     await page.getByRole("option").first().click();
     await page.getByTestId("case-qty").first().fill("9");
     await page.getByTestId("cases-save").click();
-    await expect(page.getByTestId("cases-error").or(page.getByText(/only 6\.000 left/))).toBeVisible();
+    await expect(page.getByTestId("cases-error")).toContainText("only 6.000 left");
     await page.getByTestId("case-qty").first().fill("4");
     await page.getByTestId("cases-save").click();
     await expect(page.getByTestId("dc-case").first()).toContainText("Case 1");
     await expect(page.getByTestId("dc-unassigned")).toContainText("2.000");
     await expect(page.getByTestId("dc-print-slips")).toBeVisible();
+    await expect(page.getByTestId("cases-save")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Acknowledgements (POD)" }).or(page.getByRole("radio", { name: "Acknowledgements (POD)" })).click();
     await expect(page.getByTestId("pod-report")).toBeVisible();
@@ -153,6 +154,6 @@ test.describe("delivery challans and dispatch", () => {
     await page.getByRole("button", { name: "Close and reload the list" }).click();
     await setFlag(page, "error");
     await page.goto("/sales/challans/");
-    await expect(page.getByText("Couldn't load the delivery challans.")).toBeVisible();
+    await expect(page.getByText("Something went wrong on our side. Try again in a moment.")).toBeVisible();
   });
 });

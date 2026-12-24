@@ -9,7 +9,7 @@ export function BillList({ bills }: { bills: IntelligenceBill[] }) {
       {bills.map((b) => (
         <li key={b.invoiceId} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
           <span className="min-w-0">
-            <Link href={`/sales/invoices/detail?id=${encodeURIComponent(b.invoiceId ?? "")}`} className="font-mono text-ink underline underline-offset-2">{b.docNo}</Link>
+            <Link href={`/sales/invoices/detail/?id=${encodeURIComponent(b.invoiceId ?? "")}`} className="font-mono text-ink underline underline-offset-2">{b.docNo}</Link>
             <span className="block text-[12px] text-ink-3">{formatDate(b.date ?? "")} at {b.branchName}{b.qty ? `, ${b.qty} units` : ""}</span>
           </span>
           <span className="tabular-nums text-ink">{formatMoney(b.amount ?? "0")}</span>
