@@ -205,6 +205,7 @@ GST Reconciliation|GST ஒத்திசைவு|GST मिलान
 Invoice Management|பில் மேலாண்மை|इनवॉइस प्रबंधन
 Reverse Charge|ரிவர்ஸ் சார்ஜ்|रिवर्स चार्ज
 GSTR-9 Summary|GSTR-9 சுருக்கம்|GSTR-9 सारांश
+Composition Returns|காம்போசிஷன் வரி அறிக்கைகள்|कंपोज़िशन रिटर्न
 E-invoice & E-way Bill|இ-இன்வாய்ஸ் மற்றும் இ-வே பில்|ई-इनवॉइस और ई-वे बिल
 Statutory Registers|சட்டப்பூர்வ பதிவேடுகள்|वैधानिक रजिस्टर
 Schedule X Records|அட்டவணை X பதிவுகள்|शेड्यूल X रिकॉर्ड
