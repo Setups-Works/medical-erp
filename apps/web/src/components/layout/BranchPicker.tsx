@@ -23,7 +23,8 @@ export function BranchPicker() {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && choose(branch?.id ?? ALL_BRANCHES)}>
       <DialogContent title="Choose your branch" data-testid="branch-picker">
-        <ul className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
+        {/* The padding keeps the keyboard focus outline inside the scroll box, which would otherwise cut it off. */}
+        <ul className="-m-1 flex max-h-[60vh] flex-col gap-2 overflow-y-auto p-1">
           {items.map((b) => (
             <BranchCard key={b.id} selected={stored === b.id} onClick={() => choose(b.id ?? "")}>
               <span className="flex items-center gap-2">
