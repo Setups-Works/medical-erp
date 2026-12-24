@@ -87430,6 +87430,8 @@ components:
     SalesPrintLetterhead:
       type: object
       properties:
+        billStatement:
+          type: string
         branchAddress:
           type: string
         branchPhone:
